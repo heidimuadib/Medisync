@@ -2,7 +2,8 @@
   "name": "medisync-mobile",
   "version": "0.1.0",
   "private": true,
-  "main": "App.tsx",
+  "main": "node_modules/expo/AppEntry.js",
+  "web": "index.web.js",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
@@ -11,6 +12,9 @@
   },
   "dependencies": {
     "@expo/metro-config": "~0.20.0",
+    "@expo/metro-runtime": "~5.0.4",
+    "@expo/webpack-config": "^19.0.1",
+    "@react-native-vector-icons/material-design-icons": "^12.3.0",
     "@react-navigation/bottom-tabs": "^6.6.1",
     "@react-navigation/native": "^6.1.18",
     "@react-navigation/native-stack": "^6.10.1",
@@ -24,6 +28,7 @@
     "metro-runtime": "^0.80.4",
     "nativewind": "^2.0.11",
     "react": "19.0.0",
+    "react-dom": "^19.0.0",
     "react-native": "0.79.5",
     "react-native-gesture-handler": "~2.24.0",
     "react-native-paper": "^5.12.5",
@@ -31,11 +36,12 @@
     "react-native-safe-area-context": "5.4.0",
     "react-native-screens": "~4.11.1",
     "react-native-vector-icons": "^10.1.0",
+    "react-native-web": "^0.20.0",
     "socket.io-client": "^4.7.5"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
-    "@types/react": "~18.2.79",
+    "@types/react": "19.0.0",
     "@types/react-native": "^0.72.8",
     "typescript": "^5.4.5"
   }
