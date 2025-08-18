@@ -1,0 +1,216 @@
+-- MEDISYNC: PostgreSQL Database Schema
+-- This schema supports a web and mobile platform for integrated healthcare
+-- appointments, queue management, and a management information system.
+
+-- It is recommended to install the uuid-ossp extension for UUID generation.
+-- You can do this by running: CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- Ensure uuid-ossp is available for uuid_generate_v4()
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- -------------------------------------------
+-- ENUMERATED TYPES
+-- Using ENUMs for fixed sets of values ensures data consistency.
+-- -------------------------------------------
+
+CREATE TYPE user_role AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN');
+CREATE TYPE gender_type AS ENUM ('MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY');
+CREATE TYPE appointment_status AS ENUM ('SCHEDULED', 'COMPLETED', 'CANCELLED', 'NO_SHOW', 'IN_PROGRESS');
+CREATE TYPE queue_status AS ENUM ('WAITING', 'IN_CONSULTATION', 'FINISHED');
+CREATE TYPE notification_type AS ENUM ('APPOINTMENT_REMINDER', 'QUEUE_UPDATE', 'CHAT_MESSAGE', 'ANNOUNCEMENT');
+
+
+-- -------------------------------------------
+-- CORE TABLES
+-- -------------------------------------------
+
+-- Table: users
+-- Stores login and basic profile information for all individuals.
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    phone_number VARCHAR(20) UNIQUE,
+    role user_role NOT NULL,
+    profile_picture_url TEXT,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+-- Index for faster email lookups during login
+CREATE INDEX idx_users_email ON users(email);
+
+
+-- Table: specializations
+-- Stores the different medical specializations available (e.g., Cardiology, Pediatrics).
+CREATE TABLE specializations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(100) UNIQUE NOT NULL,
+    description TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+
+-- Table: doctors
+-- Extends the 'users' table with doctor-specific information.
+CREATE TABLE doctors (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    specialization_id UUID NOT NULL REFERENCES specializations(id) ON DELETE RESTRICT,
+    license_number VARCHAR(50) UNIQUE NOT NULL,
+    bio TEXT,
+    consultation_fee NUMERIC(10, 2) DEFAULT 0.00,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+-- Index for quick lookup of doctors by specialization
+CREATE INDEX idx_doctors_specialization_id ON doctors(specialization_id);
+
+
+-- Table: patients
+-- Extends the 'users' table with patient-specific information.
+CREATE TABLE patients (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    date_of_birth DATE NOT NULL,
+    gender gender_type,
+    address TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+
+-- Table: schedules
+-- Defines the availability of doctors on specific days.
+CREATE TABLE schedules (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    day_of_week INT NOT NULL, -- 0=Sunday, 1=Monday, ..., 6=Saturday
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT unique_doctor_day UNIQUE (doctor_id, day_of_week)
+);
+-- Index for finding a doctor's schedule quickly
+CREATE INDEX idx_schedules_doctor_id ON schedules(doctor_id);
+
+
+-- -------------------------------------------
+-- TRANSACTIONAL TABLES
+-- -------------------------------------------
+
+-- Table: appointments
+-- The core table for managing all appointment bookings.
+CREATE TABLE appointments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    schedule_id UUID REFERENCES schedules(id) ON DELETE SET NULL, -- Can be null if it's a special appointment
+    appointment_date DATE NOT NULL,
+    appointment_time TIME NOT NULL,
+    status appointment_status DEFAULT 'SCHEDULED',
+    reason_for_visit TEXT,
+    notes TEXT, -- Doctor's notes after consultation
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+-- Indexes for common queries
+CREATE INDEX idx_appointments_patient_id ON appointments(patient_id);
+CREATE INDEX idx_appointments_doctor_id ON appointments(doctor_id);
+CREATE INDEX idx_appointments_date_status ON appointments(appointment_date, status);
+
+
+-- Table: queue
+-- Manages the real-time patient queue for a doctor on a given day.
+CREATE TABLE queue (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    appointment_id UUID UNIQUE NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    queue_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    queue_number INT NOT NULL,
+    status queue_status DEFAULT 'WAITING',
+    check_in_time TIMESTAMPTZ DEFAULT NOW(),
+    consultation_start_time TIMESTAMPTZ,
+    consultation_end_time TIMESTAMPTZ,
+    CONSTRAINT unique_queue_doctor_date_number UNIQUE (doctor_id, queue_date, queue_number)
+);
+-- Index for fetching the queue for a doctor on a specific day
+CREATE INDEX idx_queue_doctor_date ON queue(doctor_id, queue_date);
+
+
+-- Table: medical_records
+-- Stores patient medical history and documents.
+CREATE TABLE medical_records (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    record_date TIMESTAMPTZ DEFAULT NOW(),
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    document_url TEXT, -- URL to a stored document (e.g., in S3)
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+-- Index for fetching a patient's medical records
+CREATE INDEX idx_medical_records_patient_id ON medical_records(patient_id);
+
+
+-- -------------------------------------------
+-- REAL-TIME FEATURES TABLES
+-- -------------------------------------------
+
+-- Table: chat_messages
+-- Stores all chat messages for the real-time chat feature.
+CREATE TABLE chat_messages (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    message_text TEXT NOT NULL,
+    sent_at TIMESTAMPTZ DEFAULT NOW(),
+    is_read BOOLEAN DEFAULT false
+);
+-- Index for efficiently fetching chat history between two users
+CREATE INDEX idx_chat_messages_sender_receiver ON chat_messages(sender_id, receiver_id);
+
+
+-- Table: notifications
+-- Stores push notifications for users.
+CREATE TABLE notifications (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notification_type notification_type NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    is_read BOOLEAN DEFAULT false,
+    related_entity_id UUID, -- e.g., an appointment_id or chat_message_id
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+-- Index for fetching a user's notifications
+CREATE INDEX idx_notifications_user_id ON notifications(user_id);
+
+
+-- -------------------------------------------
+-- DEVICE TOKENS AND REFRESH TOKENS
+-- -------------------------------------------
+
+-- Stores Expo push tokens per user/device for mobile notifications
+CREATE TABLE device_tokens (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expo_push_token TEXT NOT NULL,
+    platform VARCHAR(20) NOT NULL, -- ios | android | web
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (user_id, expo_push_token)
+);
+CREATE INDEX idx_device_tokens_user_id ON device_tokens(user_id);
+
+-- Optional: persistent refresh tokens for longer sessions
+CREATE TABLE refresh_tokens (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens(user_id);
