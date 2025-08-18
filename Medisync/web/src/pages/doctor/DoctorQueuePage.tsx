@@ -35,6 +35,7 @@ const DoctorQueuePage = () => {
   });
 
   useEffect(() => {
+    if (!socket) return;
     socket.connect();
     socket.emit('chat:join', { roomId });
 
@@ -55,6 +56,7 @@ const DoctorQueuePage = () => {
   }, [socket, roomId]);
 
   const handleSendMessage = () => {
+    if (!socket) return;
     socket.emit('chat:message', { roomId, message: newMessage });
     setNewMessage('');
   };

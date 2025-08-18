@@ -17,7 +17,7 @@ const LoginPage = () => {
       const response = await api.post('/auth/login', { email, password });
       const { token, user } = response.data;
       localStorage.setItem('token', token);
-      login(user);
+      login(user, token);
       navigate('/');
     } catch (err) {
       setError('Failed to login. Please check your credentials.');

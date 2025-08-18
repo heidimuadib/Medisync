@@ -23,25 +23,3 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 export function useSocket() {
   return useContext(SocketContext);
 }
-
-import { createContext, useContext, ReactNode } from 'react';
-import { Socket } from 'socket.io-client';
-import { socket } from '../services/socket';
-
-const SocketContext = createContext<Socket | undefined>(undefined);
-
-export const SocketProvider = ({ children }: { children: ReactNode }) => {
-  return (
-    <SocketContext.Provider value={socket}>
-      {children}
-    </SocketContext.Provider>
-  );
-};
-
-export const useSocket = () => {
-  const context = useContext(SocketContext);
-  if (context === undefined) {
-    throw new Error('useSocket must be used within a SocketProvider');
-  }
-  return context;
-};
