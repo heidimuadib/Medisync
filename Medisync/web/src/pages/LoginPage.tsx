@@ -16,9 +16,17 @@ const LoginPage = () => {
     try {
       const response = await api.post('/auth/login', { email, password });
       const { token, user } = response.data;
-      localStorage.setItem('token', token);
+      localStorage.setItem('access_token', token);
       login(user, token);
-      navigate('/');
+      
+      // Redirect based on user role
+      if (user.role === 'ADMIN') {
+        navigate('/admin/dashboard');
+      } else if (user.role === 'DOCTOR') {
+        navigate('/doctor/queue');
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       setError('Failed to login. Please check your credentials.');
     }

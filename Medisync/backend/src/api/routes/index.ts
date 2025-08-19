@@ -9,6 +9,39 @@ router.get('/health', (req, res) => {
   res.json({ ok: true, service: 'medisync-backend', time: new Date().toISOString() });
 });
 
+// Add database connection test endpoint
+router.get('/db-test', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const client = await pool.connect();
+    const result = await client.query('SELECT NOW() as current_time');
+    client.release();
+    res.json({ 
+      ok: true, 
+      message: 'Database connected successfully',
+      currentTime: result.rows[0].current_time,
+      dbConfig: {
+        host: process.env.DB_HOST || 'localhost',
+        port: process.env.DB_PORT || 5432,
+        user: process.env.DB_USER || 'user',
+        database: process.env.DB_NAME || 'medisync'
+      }
+    });
+  } catch (error: any) {
+    res.status(500).json({ 
+      ok: false, 
+      message: 'Database connection failed',
+      error: error.message,
+      dbConfig: {
+        host: process.env.DB_HOST || 'localhost',
+        port: process.env.DB_PORT || 5432,
+        user: process.env.DB_USER || 'user',
+        database: process.env.DB_NAME || 'medisync'
+      }
+    });
+  }
+});
+
 router.use('/auth', authRoutes);
 router.use('/queue', queueRoutes);
 router.use('/dashboard', dashboardRoutes);

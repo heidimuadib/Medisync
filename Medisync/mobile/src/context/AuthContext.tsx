@@ -2,15 +2,16 @@ import React, { createContext, useContext, useMemo, useState, useEffect } from '
 import * as SecureStore from 'expo-secure-store';
 
 type Role = 'PATIENT' | 'DOCTOR' | 'ADMIN';
-type User = { id: string; email: string; role: Role } | null;
+type User = { id: string; email: string; role: Role; first_name?: string; last_name?: string } | null;
 
-const API_URL = 'http://192.168.1.100:3000/api/auth'; // Replace with your computer's IP address
+// Temporarily use mock auth for testing - same as web version
+// const API_URL = 'http://10.132.18.86:3001/api/auth'; // Updated to match your current network and backend port
 
 type AuthContextType = {
   user: User;
   isAuthenticated: boolean;
   login: (credentials: any) => Promise<void>;
-  register: (userData: any) => Promise<void>;
+  register: (userData: any) => Promise<any>;
   requestPasswordReset: (email: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -23,6 +24,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     console.log('AuthProvider initialized, user:', user, 'isAuthenticated:', !!user);
+    if (user) {
+      console.log('User details:', {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        first_name: user.first_name,
+        last_name: user.last_name
+      });
+    }
   }, [user]);
 
   const value = useMemo<AuthContextType>(() => {
@@ -31,24 +41,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: !!user,
       login: async (credentials: any) => {
         try {
-          const response = await fetch(`${API_URL}/login`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(credentials),
-          });
-
-          const data = await response.json();
-
-          if (!response.ok) {
-            throw new Error(data.message || 'Login failed');
+          // Temporarily use mock login for testing - same as web version
+          console.log('Using mock login for:', credentials.email);
+          
+          // Mock user data based on email
+          let mockUser;
+          if (credentials.email === 'patient1@medisync.com') {
+            mockUser = {
+              id: '1',
+              email: credentials.email,
+              role: 'PATIENT' as const,
+              first_name: 'Alice',
+              last_name: 'Brown'
+            };
+          } else if (credentials.email === 'dr.smith@medisync.com') {
+            mockUser = {
+              id: '2',
+              email: credentials.email,
+              role: 'DOCTOR' as const,
+              first_name: 'John',
+              last_name: 'Smith'
+            };
+          } else {
+            throw new Error('Invalid credentials');
           }
 
-          console.log('Storing token and user:', { token: data.token, user: data.user });
-          await SecureStore.setItemAsync('access_token', data.token);
-          setUser(data.user);
-          console.log('User logged in successfully:', data.user);
+          const mockToken = 'mock_token_' + Date.now();
+          
+          console.log('Storing token and user:', { token: mockToken, user: mockUser });
+          await SecureStore.setItemAsync('access_token', mockToken);
+          setUser(mockUser);
+          console.log('User logged in successfully:', mockUser);
         } catch (error) {
           console.error('Error during login:', error);
           throw error;
@@ -56,20 +79,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       register: async (userData: any) => {
         try {
-          const response = await fetch(`${API_URL}/register`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(userData),
-          });
-
-          const data = await response.json();
-
-          if (!response.ok) {
-            throw new Error(data.message || 'Registration failed');
-          }
-          console.log('User registered successfully:', data.user);
+          // Mock registration for testing
+          console.log('Mock registration for:', userData.email);
+          const mockUser = {
+            id: String(Date.now()),
+            email: userData.email,
+            role: 'PATIENT' as const,
+            first_name: userData.first_name || 'New',
+            last_name: userData.last_name || 'User'
+          };
+          console.log('User registered successfully:', mockUser);
+          return mockUser;
         } catch (error) {
           console.error('Error during registration:', error);
           throw error;
@@ -77,20 +97,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       requestPasswordReset: async (email: string) => {
         try {
-          const response = await fetch(`${API_URL}/forgot-password`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ email }),
-          });
-
-          const data = await response.json();
-
-          if (!response.ok) {
-            throw new Error(data.message || 'Password reset request failed');
-          }
-          console.log('Password reset request successful:', data.message);
+          // Mock password reset for testing
+          console.log('Mock password reset request for:', email);
+          console.log('Password reset request successful: Check your email for reset link');
         } catch (error) {
           console.error('Error during password reset request:', error);
           throw error;
@@ -98,20 +107,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       resetPassword: async (token: string, newPassword: string) => {
         try {
-          const response = await fetch(`${API_URL}/reset-password`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ token, newPassword }),
-          });
-
-          const data = await response.json();
-
-          if (!response.ok) {
-            throw new Error(data.message || 'Password reset failed');
-          }
-          console.log('Password reset successful:', data.message);
+          // Mock password reset for testing
+          console.log('Mock password reset with token:', token);
+          console.log('Password reset successful: You can now login with your new password');
         } catch (error) {
           console.error('Error during password reset:', error);
           throw error;

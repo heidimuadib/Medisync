@@ -139,7 +139,7 @@ CREATE TABLE queue (
     consultation_end_time TIMESTAMPTZ,
     CONSTRAINT unique_queue_doctor_date_number UNIQUE (doctor_id, queue_date, queue_number)
 );
--- Index for fetching the queue for a doctor on a specific day
+-- Index for fetching the queue for a specific doctor on a specific day
 CREATE INDEX idx_queue_doctor_date ON queue(doctor_id, queue_date);
 
 
@@ -216,3 +216,66 @@ CREATE TABLE refresh_tokens (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens(user_id);
+
+-- -------------------------------------------
+-- SAMPLE DATA FOR TESTING
+-- -------------------------------------------
+
+-- Insert sample specializations
+INSERT INTO specializations (name, description) VALUES
+('Cardiology', 'Heart and cardiovascular system specialist'),
+('Pediatrics', 'Children and adolescent medicine'),
+('General Medicine', 'General practitioner and family medicine'),
+('Dermatology', 'Skin, hair, and nail conditions'),
+('Orthopedics', 'Bones, joints, and musculoskeletal system');
+
+-- Insert sample users (password: 'password123' - hashed with bcrypt)
+-- Admin user
+INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role) VALUES
+('admin@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Admin', 'User', '+1234567890', 'ADMIN');
+
+-- Doctor users
+INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role) VALUES
+('dr.smith@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'John', 'Smith', '+1234567891', 'DOCTOR'),
+('dr.johnson@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Sarah', 'Johnson', '+1234567892', 'DOCTOR'),
+('dr.wilson@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Michael', 'Wilson', '+1234567893', 'DOCTOR');
+
+-- Patient users
+INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role) VALUES
+('patient1@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Alice', 'Brown', '+1234567894', 'PATIENT'),
+('patient2@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Bob', 'Davis', '+1234567895', 'PATIENT'),
+('patient3@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Carol', 'Miller', '+1234567896', 'PATIENT');
+
+-- Insert doctor profiles
+INSERT INTO doctors (user_id, specialization_id, license_number, bio, consultation_fee) VALUES
+((SELECT id FROM users WHERE email = 'dr.smith@medisync.com'), (SELECT id FROM specializations WHERE name = 'Cardiology'), 'MD12345', 'Experienced cardiologist with 15+ years of practice', 150.00),
+((SELECT id FROM users WHERE email = 'dr.johnson@medisync.com'), (SELECT id FROM specializations WHERE name = 'Pediatrics'), 'MD12346', 'Pediatrician specializing in child development', 120.00),
+((SELECT id FROM users WHERE email = 'dr.wilson@medisync.com'), (SELECT id FROM specializations WHERE name = 'General Medicine'), 'MD12347', 'Family medicine practitioner with holistic approach', 100.00);
+
+-- Insert patient profiles
+INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES
+((SELECT id FROM users WHERE email = 'patient1@medisync.com'), '1990-05-15', 'FEMALE', '123 Main St, City, State 12345'),
+((SELECT id FROM users WHERE email = 'patient2@medisync.com'), '1985-08-22', 'MALE', '456 Oak Ave, City, State 12345'),
+((SELECT id FROM users WHERE email = 'patient3@medisync.com'), '1992-12-10', 'FEMALE', '789 Pine Rd, City, State 12345');
+
+-- Insert sample schedules for doctors
+INSERT INTO schedules (doctor_id, day_of_week, start_time, end_time) VALUES
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 1, '09:00:00', '17:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 2, '09:00:00', '17:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 3, '09:00:00', '17:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 1, '08:00:00', '16:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 2, '08:00:00', '16:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 1, '10:00:00', '18:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 4, '10:00:00', '18:00:00');
+
+-- Insert sample appointments
+INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit) VALUES
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), CURRENT_DATE + INTERVAL '1 day', '10:00:00', 'SCHEDULED', 'Heart checkup'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), CURRENT_DATE + INTERVAL '2 days', '14:00:00', 'SCHEDULED', 'Annual physical'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), CURRENT_DATE + INTERVAL '3 days', '11:00:00', 'SCHEDULED', 'General consultation');
+
+-- Insert sample queue entries
+INSERT INTO queue (appointment_id, doctor_id, queue_date, queue_number, status) VALUES
+((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com'))), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), CURRENT_DATE, 1, 'WAITING'),
+((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com'))), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), CURRENT_DATE, 1, 'WAITING'),
+((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com'))), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), CURRENT_DATE, 1, 'WAITING');

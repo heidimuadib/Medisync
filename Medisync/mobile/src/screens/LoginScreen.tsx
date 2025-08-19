@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 
 type RootStackParamList = {
   Login: undefined;
@@ -25,6 +26,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuth();
   const navigation = useNavigation<NavigationProp>();
 
@@ -41,10 +43,20 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       console.log('Attempting login with:', email);
+      console.log('Password length:', password.length);
+      
+      // Test credentials for debugging
+      const testCredentials = ['patient1@medisync.com', 'dr.smith@medisync.com'];
+      if (!testCredentials.includes(email)) {
+        Alert.alert('Error', 'Please use one of these test emails:\n\n• patient1@medisync.com (Patient)\n• dr.smith@medisync.com (Doctor)\n\nPassword: password123\n\nNote: Admin access is only available on the web interface.');
+        setLoading(false);
+        return;
+      }
+      
       await login({ email, password }); // Call the actual login function
       console.log('Login successful');
-      // Navigate to the home screen or dashboard after successful login
-      navigation.navigate('Home');
+      // Navigation is handled automatically by RootNavigator based on user role
+      // DOCTOR → DoctorDashboard, PATIENT → PatientDashboard
     } catch (error: any) {
       console.error('Login error:', error);
       Alert.alert('Error', error.message || 'Login failed. Please try again.');
@@ -60,6 +72,31 @@ export default function LoginScreen() {
       
       <Text style={styles.testText}>Form should appear below:</Text>
       
+      {/* Test buttons for debugging */}
+      <View style={styles.testButtons}>
+        <TouchableOpacity 
+          style={styles.testButton} 
+          onPress={() => {
+            setEmail('patient1@medisync.com');
+            setPassword('password123');
+          }}
+        >
+          <Text style={styles.testButtonText}>Test Patient</Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity 
+          style={styles.testButton} 
+          onPress={() => {
+            setEmail('dr.smith@medisync.com');
+            setPassword('password123');
+          }}
+        >
+          <Text style={styles.testButtonText}>Test Doctor</Text>
+        </TouchableOpacity>
+        
+
+      </View>
+      
       <View style={styles.form}>
         <TextInput
           style={styles.input}
@@ -71,14 +108,26 @@ export default function LoginScreen() {
           autoCorrect={false}
         />
         
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
-        />
+        <View style={styles.passwordContainer}>
+          <TextInput
+            style={styles.passwordInput}
+            placeholder="Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+          />
+          <TouchableOpacity
+            style={styles.eyeIcon}
+            onPress={() => setShowPassword(!showPassword)}
+          >
+            <Ionicons
+              name={showPassword ? 'eye-off' : 'eye'}
+              size={24}
+              color="#7f8c8d"
+            />
+          </TouchableOpacity>
+        </View>
         
         <TouchableOpacity
           style={[styles.button, loading && styles.buttonDisabled]}
@@ -131,6 +180,24 @@ const styles = StyleSheet.create({
     color: '#555',
     marginBottom: 20,
   },
+  testButtons: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+    marginBottom: 20,
+  },
+  testButton: {
+    backgroundColor: '#95a5a6',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    marginHorizontal: 4,
+  },
+  testButtonText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
   form: {
     width: '100%',
     marginBottom: 24,
@@ -146,6 +213,29 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     width: '100%',
     minHeight: 50,
+  },
+  passwordContainer: {
+    position: 'relative',
+    width: '100%',
+    marginBottom: 16,
+  },
+  passwordInput: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e1e8ed',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingRight: 50, // Space for the eye icon
+    fontSize: 16,
+    width: '100%',
+    minHeight: 50,
+  },
+  eyeIcon: {
+    position: 'absolute',
+    right: 16,
+    top: 13,
+    padding: 5,
   },
   button: {
     backgroundColor: '#3498db',

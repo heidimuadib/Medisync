@@ -7,6 +7,8 @@ import RegisterScreen from '../screens/RegisterScreen';
 import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen';
 import HomeScreen from '../screens/HomeScreen';
+import DoctorDashboard from '../screens/DoctorDashboard';
+import PatientDashboard from '../screens/PatientDashboard';
 
 const Stack = createNativeStackNavigator();
 
@@ -16,14 +18,52 @@ export default function RootNavigator() {
   console.log('RootNavigator - Auth State:', { isAuthenticated, user });
   console.log('RootNavigator - Will render:', isAuthenticated ? 'HomeScreen' : 'LoginScreen');
   
+  // Determine which screen to show based on user role
+  const getInitialRoute = () => {
+    if (!isAuthenticated) return 'Login';
+    
+    console.log('Determining route for user role:', user?.role);
+    
+    switch (user?.role) {
+      case 'DOCTOR':
+        console.log('Routing DOCTOR to DoctorDashboard');
+        return 'DoctorDashboard';
+      case 'PATIENT':
+        console.log('Routing PATIENT to Home');
+        return 'Home';
+      case 'ADMIN':
+        console.log('Routing ADMIN to Home');
+        return 'Home';
+      default:
+        console.log('Routing default to Home');
+        return 'Home';
+    }
+  };
+  
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={isAuthenticated ? "Home" : "Login"}>
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="Register" component={RegisterScreen} />
-        <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-        <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
-        <Stack.Screen name="Home" component={HomeScreen} />
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {!isAuthenticated ? (
+          // Auth screens when not authenticated
+          <>
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="Register" component={RegisterScreen} />
+            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+            <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+          </>
+                 ) : (
+           // App screens when authenticated
+           <>
+             {user?.role === 'DOCTOR' ? (
+               <Stack.Screen name="DoctorDashboard" component={DoctorDashboard} />
+             ) : user?.role === 'PATIENT' ? (
+               <Stack.Screen name="PatientDashboard" component={PatientDashboard} />
+             ) : (
+               // Fallback for any other roles (shouldn't happen in mobile)
+               <Stack.Screen name="Login" component={LoginScreen} />
+             )}
+           </>
+         )}
       </Stack.Navigator>
     </NavigationContainer>
   );
