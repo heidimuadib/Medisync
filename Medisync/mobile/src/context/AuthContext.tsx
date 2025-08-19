@@ -1,12 +1,21 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import axios from 'axios'; // Import axios
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
 type Role = 'PATIENT' | 'DOCTOR' | 'ADMIN';
 type User = { id: string; email: string; role: Role; first_name?: string; last_name?: string } | null;
 
-// Define your API base URL
-const API_BASE_URL = 'http://192.168.58.86:3001/api'; // Adjust if your backend is on a different IP/port
+// Define your API base URL (Expo-aware, with emulator/simulator friendly fallbacks)
+const expoHost = Constants?.expoConfig?.hostUri?.split(':')[0];
+const API_BASE_URL = (expoHost
+  ? `http://${expoHost}:3001/api`
+  : Platform.select({
+      android: 'http://10.0.2.2:3001/api',
+      ios: 'http://localhost:3001/api',
+      default: 'http://localhost:3001/api',
+    })) as string;
 
 type AuthContextType = {
   user: User;
