@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native'; // Add this import
 import { useAuth } from '../context/AuthContext';
 
 export default function RegisterScreen() {
@@ -16,7 +17,8 @@ export default function RegisterScreen() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { register } = useAuth(); // Change from login to register
+  const navigation = useNavigation(); // Get navigation object
 
   const handleRegister = async () => {
     if (!email || !password || !confirmPassword || !firstName || !lastName) {
@@ -31,17 +33,12 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      // Mock registration - replace with actual API call
-      const mockUser = {
-        id: '1',
-        email: email,
-        role: 'PATIENT' as const,
-      };
-      const mockToken = 'mock_token_123';
-      
-      await login(mockUser, mockToken);
-    } catch (error) {
-      Alert.alert('Error', 'Registration failed. Please try again.');
+      await register({ email, password, first_name: firstName, last_name: lastName });
+      Alert.alert('Success', 'Registration successful! Please log in.');
+      navigation.navigate('Login'); // Navigate back to login screen
+    } catch (error: any) {
+      console.error('Registration error:', error);
+      Alert.alert('Error', error.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }

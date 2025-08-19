@@ -37,7 +37,9 @@ CREATE TABLE users (
     profile_picture_url TEXT,
     is_active BOOLEAN DEFAULT true,
     created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    reset_password_token VARCHAR(255),
+    reset_password_expires TIMESTAMPTZ
 );
 -- Index for faster email lookups during login
 CREATE INDEX idx_users_email ON users(email);

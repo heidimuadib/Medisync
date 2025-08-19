@@ -8,12 +8,25 @@ import {
   Alert,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+type RootStackParamList = {
+  Login: undefined;
+  Register: undefined;
+  ForgotPassword: undefined;
+  ResetPassword: undefined;
+  Home: undefined;
+};
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
+  const navigation = useNavigation<NavigationProp>();
 
   useEffect(() => {
     console.log('LoginScreen rendered on mobile');
@@ -27,19 +40,14 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      const mockUser = {
-        id: '1',
-        email: email,
-        role: 'PATIENT' as const,
-      };
-      const mockToken = 'mock_token_123';
-      
       console.log('Attempting login with:', email);
-      await login(mockUser, mockToken);
+      await login({ email, password }); // Call the actual login function
       console.log('Login successful');
-    } catch (error) {
+      // Navigate to the home screen or dashboard after successful login
+      navigation.navigate('Home');
+    } catch (error: any) {
       console.error('Login error:', error);
-      Alert.alert('Error', 'Login failed. Please try again.');
+      Alert.alert('Error', error.message || 'Login failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -83,13 +91,13 @@ export default function LoginScreen() {
         </TouchableOpacity>
       </View>
       
-      <TouchableOpacity style={styles.forgotPassword}>
+      <TouchableOpacity style={styles.forgotPassword} onPress={() => navigation.navigate('ForgotPassword')}>
         <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
       </TouchableOpacity>
       
       <View style={styles.footer}>
         <Text style={styles.footerText}>Don't have an account? </Text>
-        <TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate('Register')}>
           <Text style={styles.signUpText}>Sign Up</Text>
         </TouchableOpacity>
       </View>
