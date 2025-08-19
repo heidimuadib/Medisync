@@ -45,13 +45,7 @@ export default function LoginScreen() {
       console.log('Attempting login with:', email);
       console.log('Password length:', password.length);
       
-      // Test credentials for debugging
-      const testCredentials = ['patient1@medisync.com', 'dr.smith@medisync.com'];
-      if (!testCredentials.includes(email)) {
-        Alert.alert('Error', 'Please use one of these test emails:\n\n• patient1@medisync.com (Patient)\n• dr.smith@medisync.com (Doctor)\n\nPassword: password123\n\nNote: Admin access is only available on the web interface.');
-        setLoading(false);
-        return;
-      }
+      
       
       await login({ email, password }); // Call the actual login function
       console.log('Login successful');
@@ -70,32 +64,7 @@ export default function LoginScreen() {
       <Text style={styles.title}>MediSync</Text>
       <Text style={styles.subtitle}>Your Health, Simplified</Text>
       
-      <Text style={styles.testText}>Form should appear below:</Text>
       
-      {/* Test buttons for debugging */}
-      <View style={styles.testButtons}>
-        <TouchableOpacity 
-          style={styles.testButton} 
-          onPress={() => {
-            setEmail('patient1@medisync.com');
-            setPassword('password123');
-          }}
-        >
-          <Text style={styles.testButtonText}>Test Patient</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
-          style={styles.testButton} 
-          onPress={() => {
-            setEmail('dr.smith@medisync.com');
-            setPassword('password123');
-          }}
-        >
-          <Text style={styles.testButtonText}>Test Doctor</Text>
-        </TouchableOpacity>
-        
-
-      </View>
       
       <View style={styles.form}>
         <TextInput
@@ -175,29 +144,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 48,
   },
-  testText: {
-    fontSize: 16,
-    color: '#555',
-    marginBottom: 20,
-  },
-  testButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    width: '100%',
-    marginBottom: 20,
-  },
-  testButton: {
-    backgroundColor: '#95a5a6',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginHorizontal: 4,
-  },
-  testButtonText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
+  
   form: {
     width: '100%',
     marginBottom: 24,

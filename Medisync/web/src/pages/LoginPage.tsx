@@ -16,17 +16,18 @@ const LoginPage = () => {
     try {
       const response = await api.post('/auth/login', { email, password });
       const { token, user } = response.data;
+      
+      // SECURITY: Only allow ADMIN users to access web interface
+      if (user.role !== 'ADMIN') {
+        setError('Access denied. This interface is for administrators only. Patients and doctors should use the mobile app.');
+        return;
+      }
+      
       localStorage.setItem('access_token', token);
       login(user, token);
       
-      // Redirect based on user role
-      if (user.role === 'ADMIN') {
-        navigate('/admin/dashboard');
-      } else if (user.role === 'DOCTOR') {
-        navigate('/doctor/queue');
-      } else {
-        navigate('/');
-      }
+      // Admin users go to admin dashboard
+      navigate('/admin/dashboard');
     } catch (err) {
       setError('Failed to login. Please check your credentials.');
     }
@@ -36,7 +37,12 @@ const LoginPage = () => {
     <Container maxWidth="xs">
       <Box sx={{ mt: 8, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <Typography component="h1" variant="h5">
-          Sign in
+          Admin Access Only
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1, textAlign: 'center' }}>
+          This interface is for system administrators only.
+          <br />
+          Patients and doctors should use the mobile app.
         </Typography>
         {error && <Typography color="error">{error}</Typography>}
         <Box component="form" onSubmit={handleSubmit} noValidate sx={{ mt: 1 }}>

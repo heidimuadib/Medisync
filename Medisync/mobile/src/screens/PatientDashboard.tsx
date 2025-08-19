@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,15 +6,79 @@ import {
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
+  Alert,
+  RefreshControl,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import { fetchPatientActivity, fetchPatientHealthTips, fetchPatientAppointments } from '../services/patientService';
+
+interface Activity {
+  id: string;
+  title: string;
+  time: string;
+  description: string;
+}
+
+interface HealthTip {
+  id: string;
+  title: string;
+  content: string;
+}
+
+interface Appointment {
+  id: string;
+  appointmentTime: string;
+  doctorName: string;
+  appointmentReason: string;
+  appointmentLocation: string;
+}
 
 export default function PatientDashboard() {
   const { user, logout } = useAuth();
+  const [activity, setActivity] = useState<Activity[]>([]);
+  const [healthTips, setHealthTips] = useState<HealthTip[]>([]);
+  const [upcomingAppointments, setUpcomingAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    try {
+      const fetchedActivity = await fetchPatientActivity();
+      const fetchedHealthTips = await fetchPatientHealthTips();
+      const fetchedAppointments = await fetchPatientAppointments();
+
+      setActivity(fetchedActivity);
+      setHealthTips(fetchedHealthTips);
+      setUpcomingAppointments(fetchedAppointments);
+    } catch (error) {
+      console.error('Error fetching patient dashboard data:', error);
+      Alert.alert('Error', 'Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchDashboardData();
+    setRefreshing(false);
+  };
 
   const handleLogout = async () => {
     await logout();
   };
+
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <Text>Loading dashboard...</Text>
+      </View>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -25,7 +89,13 @@ export default function PatientDashboard() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        style={styles.content} 
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Patient Dashboard</Text>
           <Text style={styles.sectionSubtitle}>Manage your healthcare journey</Text>
@@ -62,48 +132,51 @@ export default function PatientDashboard() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Recent Activity</Text>
-          <View style={styles.activityCard}>
-            <Text style={styles.activityTitle}>Appointment Confirmed</Text>
-            <Text style={styles.activityTime}>2 hours ago</Text>
-            <Text style={styles.activityDescription}>
-              Your appointment with Dr. Smith has been confirmed for tomorrow at 2:00 PM
-            </Text>
-          </View>
-          
-          <View style={styles.activityCard}>
-            <Text style={styles.activityTitle}>Prescription Renewed</Text>
-            <Text style={styles.activityTime}>1 day ago</Text>
-            <Text style={styles.activityDescription}>
-              Your prescription for blood pressure medication has been renewed
-            </Text>
-          </View>
+          {activity.length > 0 ? (
+            activity.map((item) => (
+              <View key={item.id} style={styles.activityCard}>
+                <Text style={styles.activityTitle}>{item.title}</Text>
+                <Text style={styles.activityTime}>{item.time}</Text>
+                <Text style={styles.activityDescription}>
+                  {item.description}
+                </Text>
+              </View>
+            ))
+          ) : (
+            <Text>No recent activity.</Text>
+          )}
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Health Tips</Text>
-          <View style={styles.tipCard}>
-            <Text style={styles.tipTitle}>Stay Hydrated</Text>
-            <Text style={styles.tipContent}>
-              Drinking 8 glasses of water daily helps maintain good health and energy levels.
-            </Text>
-          </View>
-          
-          <View style={styles.tipCard}>
-            <Text style={styles.tipTitle}>Regular Exercise</Text>
-            <Text style={styles.tipContent}>
-              Aim for at least 30 minutes of moderate exercise most days of the week.
-            </Text>
-          </View>
+          {healthTips.length > 0 ? (
+            healthTips.map((tip) => (
+              <View key={tip.id} style={styles.tipCard}>
+                <Text style={styles.tipTitle}>{tip.title}</Text>
+                <Text style={styles.tipContent}>
+                  {tip.content}
+                </Text>
+              </View>
+            ))
+          ) : (
+            <Text>No health tips available.</Text>
+          )}
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Upcoming Appointments</Text>
-          <View style={styles.appointmentCard}>
-            <Text style={styles.appointmentTime}>Tomorrow, 2:00 PM</Text>
-            <Text style={styles.doctorName}>Dr. John Smith</Text>
-            <Text style={styles.appointmentReason}>Cardiology Consultation</Text>
-            <Text style={styles.appointmentLocation}>Room 205, Cardiology Wing</Text>
-          </View>
+          {upcomingAppointments.length > 0 ? (
+            upcomingAppointments.map((appointment) => (
+              <View key={appointment.id} style={styles.appointmentCard}>
+                <Text style={styles.appointmentTime}>{appointment.appointmentTime}</Text>
+                <Text style={styles.doctorName}>{appointment.doctorName}</Text>
+                <Text style={styles.appointmentReason}>{appointment.appointmentReason}</Text>
+                <Text style={styles.appointmentLocation}>{appointment.appointmentLocation}</Text>
+              </View>
+            ))
+          ) : (
+            <Text>No upcoming appointments.</Text>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>

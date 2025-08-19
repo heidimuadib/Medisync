@@ -56,8 +56,8 @@ export default function RootNavigator() {
            <>
              {user?.role === 'DOCTOR' ? (
                <Stack.Screen name="DoctorDashboard" component={DoctorDashboard} />
-             ) : user?.role === 'PATIENT' ? (
-               <Stack.Screen name="PatientDashboard" component={PatientDashboard} />
+             ) : (user?.role === 'PATIENT' || user?.role === 'ADMIN') ? (
+               <Stack.Screen name="Home" component={HomeScreen} />
              ) : (
                // Fallback for any other roles (shouldn't happen in mobile)
                <Stack.Screen name="Login" component={LoginScreen} />

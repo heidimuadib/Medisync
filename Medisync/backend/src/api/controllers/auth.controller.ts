@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import * as authService from '../services/auth.service.temp';
+import * as authService from '../services/auth.service';
 
 export const register = async (req: Request, res: Response) => {
   try {

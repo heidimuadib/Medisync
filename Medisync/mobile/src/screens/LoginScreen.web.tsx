@@ -23,15 +23,20 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      // Mock login - replace with actual API call
-      const mockUser = {
-        id: '1',
-        email: email,
-        role: 'PATIENT' as const,
-      };
-      const mockToken = 'mock_token_123';
-      
-      await login(mockUser, mockToken);
+      const apiUrl = 'http://localhost:3001/api/auth/login';
+      const response = await fetch(
+        apiUrl,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        }
+      );
+      if (!response.ok) {
+        throw new Error('Invalid credentials');
+      }
+      const { user, token } = await response.json();
+      await login(user, token);
     } catch (error) {
       Alert.alert('Error', 'Login failed. Please try again.');
     } finally {

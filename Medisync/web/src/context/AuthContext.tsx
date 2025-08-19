@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState, ReactNode } from 'react';
 
-type Role = 'PATIENT' | 'DOCTOR' | 'ADMIN';
-type User = { id: string; email: string; role: Role } | null;
+type Role = 'ADMIN';
+type User = { id: string; email: string; role: Role; first_name?: string; last_name?: string } | null;
 
 type AuthContextType = {
   user: User;

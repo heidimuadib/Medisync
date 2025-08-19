@@ -6,7 +6,7 @@ import RegisterPage from './pages/RegisterPage';
 
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import AdminDashboard from './pages/admin/AdminDashboard';
-import DoctorQueuePage from './pages/doctor/DoctorQueuePage';
+
 
 function App() {
   return (
@@ -19,19 +19,11 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
-          {/* Protected Routes */}
-          <Route
-            path="/doctor/queue"
-            element={
-              <ProtectedRoute roles={['DOCTOR']}>
-                <DoctorQueuePage />
-              </ProtectedRoute>
-            }
-          />
+          {/* Admin-Only Routes */}
           <Route
             path="/admin/dashboard"
             element={
-              <ProtectedRoute roles={['ADMIN']}>
+              <ProtectedRoute>
                 <AdminDashboard />
               </ProtectedRoute>
             }

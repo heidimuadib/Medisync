@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import axios from 'axios'; // Import axios
 
 type Role = 'PATIENT' | 'DOCTOR' | 'ADMIN';
 type User = { id: string; email: string; role: Role; first_name?: string; last_name?: string } | null;
 
-// Temporarily use mock auth for testing - same as web version
-// const API_URL = 'http://10.132.18.86:3001/api/auth'; // Updated to match your current network and backend port
+// Define your API base URL
+const API_BASE_URL = 'http://192.168.58.86:3001/api'; // Adjust if your backend is on a different IP/port
 
 type AuthContextType = {
   user: User;
@@ -41,78 +42,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: !!user,
       login: async (credentials: any) => {
         try {
-          // Temporarily use mock login for testing - same as web version
-          console.log('Using mock login for:', credentials.email);
+          const response = await axios.post(`${API_BASE_URL}/auth/login`, credentials);
+          const { user: loggedInUser, token } = response.data;
           
-          // Mock user data based on email
-          let mockUser;
-          if (credentials.email === 'patient1@medisync.com') {
-            mockUser = {
-              id: '1',
-              email: credentials.email,
-              role: 'PATIENT' as const,
-              first_name: 'Alice',
-              last_name: 'Brown'
-            };
-          } else if (credentials.email === 'dr.smith@medisync.com') {
-            mockUser = {
-              id: '2',
-              email: credentials.email,
-              role: 'DOCTOR' as const,
-              first_name: 'John',
-              last_name: 'Smith'
-            };
-          } else {
-            throw new Error('Invalid credentials');
-          }
-
-          const mockToken = 'mock_token_' + Date.now();
-          
-          console.log('Storing token and user:', { token: mockToken, user: mockUser });
-          await SecureStore.setItemAsync('access_token', mockToken);
-          setUser(mockUser);
-          console.log('User logged in successfully:', mockUser);
-        } catch (error) {
-          console.error('Error during login:', error);
-          throw error;
+          await SecureStore.setItemAsync('access_token', token);
+          setUser(loggedInUser);
+          console.log('User logged in successfully:', loggedInUser);
+        } catch (error: any) {
+          console.error('Error during login:', error.response?.data || error.message);
+          throw new Error(error.response?.data?.message || 'Login failed. Please check your credentials.');
         }
       },
       register: async (userData: any) => {
         try {
-          // Mock registration for testing
-          console.log('Mock registration for:', userData.email);
-          const mockUser = {
-            id: String(Date.now()),
-            email: userData.email,
-            role: 'PATIENT' as const,
-            first_name: userData.first_name || 'New',
-            last_name: userData.last_name || 'User'
-          };
-          console.log('User registered successfully:', mockUser);
-          return mockUser;
-        } catch (error) {
-          console.error('Error during registration:', error);
-          throw error;
+          const response = await axios.post(`${API_BASE_URL}/auth/register`, userData);
+          console.log('User registered successfully:', response.data.user);
+          return response.data.user;
+        } catch (error: any) {
+          console.error('Error during registration:', error.response?.data || error.message);
+          throw new Error(error.response?.data?.message || 'Registration failed.');
         }
       },
       requestPasswordReset: async (email: string) => {
         try {
-          // Mock password reset for testing
-          console.log('Mock password reset request for:', email);
+          await axios.post(`${API_BASE_URL}/auth/forgot-password`, { email });
           console.log('Password reset request successful: Check your email for reset link');
-        } catch (error) {
-          console.error('Error during password reset request:', error);
-          throw error;
+        } catch (error: any) {
+          console.error('Error during password reset request:', error.response?.data || error.message);
+          throw new Error(error.response?.data?.message || 'Password reset request failed.');
         }
       },
       resetPassword: async (token: string, newPassword: string) => {
         try {
-          // Mock password reset for testing
-          console.log('Mock password reset with token:', token);
+          await axios.post(`${API_BASE_URL}/auth/reset-password`, { token, newPassword });
           console.log('Password reset successful: You can now login with your new password');
-        } catch (error) {
-          console.error('Error during password reset:', error);
-          throw error;
+        } catch (error: any) {
+          console.error('Error during password reset:', error.response?.data || error.message);
+          throw new Error(error.response?.data?.message || 'Password reset failed.');
         }
       },
       logout: async () => {

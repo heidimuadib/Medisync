@@ -9,6 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import { fetchDoctorAppointments, fetchDoctorQueue } from '../services/doctorService';
 
 interface Appointment {
   id: string;
@@ -40,40 +41,11 @@ export default function DoctorDashboard() {
 
   const fetchDashboardData = async () => {
     try {
-      // Mock data - replace with actual API calls
-      setAppointments([
-        {
-          id: '1',
-          patientName: 'Alice Brown',
-          appointmentTime: '10:00 AM',
-          reason: 'Heart checkup',
-          status: 'SCHEDULED',
-        },
-        {
-          id: '2',
-          patientName: 'Bob Davis',
-          appointmentTime: '2:00 PM',
-          reason: 'Follow-up consultation',
-          status: 'SCHEDULED',
-        },
-      ]);
+      const fetchedAppointments = await fetchDoctorAppointments();
+      const fetchedQueue = await fetchDoctorQueue();
 
-      setQueueItems([
-        {
-          id: '1',
-          patientName: 'Alice Brown',
-          queueNumber: 1,
-          status: 'WAITING',
-          checkInTime: '09:30 AM',
-        },
-        {
-          id: '2',
-          patientName: 'Bob Davis',
-          queueNumber: 2,
-          status: 'WAITING',
-          checkInTime: '09:45 AM',
-        },
-      ]);
+      setAppointments(fetchedAppointments);
+      setQueueItems(fetchedQueue);
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
       Alert.alert('Error', 'Failed to load dashboard data');
@@ -459,3 +431,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
