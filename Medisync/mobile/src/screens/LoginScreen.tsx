@@ -17,6 +17,7 @@ type RootStackParamList = {
   Register: undefined;
   ForgotPassword: undefined;
   ResetPassword: undefined;
+  ResendVerification: { email: string };
   Home: undefined;
 };
 
@@ -53,7 +54,23 @@ export default function LoginScreen() {
       // DOCTOR → DoctorDashboard, PATIENT → PatientDashboard
     } catch (error: any) {
       console.error('Login error:', error);
-      Alert.alert('Error', error.message || 'Login failed. Please try again.');
+      
+      // Handle email verification errors
+      if (error.message?.includes('verify your email')) {
+        Alert.alert(
+          'Email Not Verified',
+          'Please verify your email before logging in. Would you like to resend the verification code?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { 
+              text: 'Resend Code', 
+              onPress: () => navigation.navigate('ResendVerification', { email }) 
+            }
+          ]
+        );
+      } else {
+        Alert.alert('Error', error.message || 'Login failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }

@@ -16,6 +16,7 @@ type RootStackParamList = {
   Register: undefined;
   ForgotPassword: undefined;
   ResetPassword: undefined;
+  EmailVerification: { email: string };
   Home: undefined;
 };
 
@@ -44,9 +45,19 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      await register({ email, password, first_name: firstName, last_name: lastName });
-      Alert.alert('Success', 'Registration successful! Please log in.');
-      navigation.navigate('Login'); // Navigate back to login screen
+      const result = await register({ email, password, first_name: firstName, last_name: lastName });
+      
+      // Show success message and navigate to email verification
+      Alert.alert(
+        'Registration Successful!',
+        'Please check your email for a verification code to complete your registration.',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('EmailVerification', { email })
+          }
+        ]
+      );
     } catch (error: any) {
       console.error('Registration error:', error);
       Alert.alert('Error', error.message || 'Registration failed. Please try again.');

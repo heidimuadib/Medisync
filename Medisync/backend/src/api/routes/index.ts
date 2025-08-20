@@ -18,8 +18,8 @@ router.get('/db-test', async (req, res) => {
     const client = await pool.connect();
     const result = await client.query('SELECT NOW() as current_time');
     client.release();
-    res.json({ 
-      ok: true, 
+    res.json({
+      ok: true,
       message: 'Database connected successfully',
       currentTime: result.rows[0].current_time,
       dbConfig: {
@@ -30,8 +30,8 @@ router.get('/db-test', async (req, res) => {
       }
     });
   } catch (error: any) {
-    res.status(500).json({ 
-      ok: false, 
+    res.status(500).json({
+      ok: false,
       message: 'Database connection failed',
       error: error.message,
       dbConfig: {
@@ -40,6 +40,62 @@ router.get('/db-test', async (req, res) => {
         user: process.env.DB_USER || 'user',
         database: process.env.DB_NAME || 'medisync'
       }
+    });
+  }
+});
+
+router.get('/email-test', async (req, res) => {
+  try {
+    const { sendVerificationEmail } = await import('../../services/email.service');
+    const result = await sendVerificationEmail('test@example.com', '123456', 'Test User');
+    res.json({
+      ok: true,
+      message: 'Email test completed',
+      emailSent: result
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      ok: false,
+      message: 'Email test failed',
+      error: error.message
+    });
+  }
+});
+
+// Simple test endpoint for debugging
+router.get('/simple-test', (req, res) => {
+  res.json({ 
+    ok: true, 
+    message: 'Simple endpoint working',
+    timestamp: new Date().toISOString(),
+    headers: req.headers
+  });
+});
+
+// Test POST endpoint
+router.post('/test-post', (req, res) => {
+  res.json({ 
+    ok: true, 
+    message: 'POST endpoint working',
+    body: req.body,
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Cleanup endpoint for expired unverified users
+router.post('/cleanup-users', async (req, res) => {
+  try {
+    const { cleanupExpiredUnverifiedUsers } = await import('../services/auth.service');
+    const count = await cleanupExpiredUnverifiedUsers();
+    res.json({
+      ok: true,
+      message: `Cleanup completed. Removed ${count} expired users.`
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      ok: false,
+      message: 'Cleanup failed',
+      error: error.message
     });
   }
 });

@@ -7,13 +7,25 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext.web';
+
+type RootStackParamList = {
+  Login: undefined;
+  Register: undefined;
+  ForgotPassword: undefined;
+  ResendVerification: { email: string };
+};
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
+  const navigation = useNavigation<NavigationProp>();
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -33,12 +45,28 @@ export default function LoginScreen() {
         }
       );
       if (!response.ok) {
-        throw new Error('Invalid credentials');
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Invalid credentials');
       }
       const { user, token } = await response.json();
       await login(user, token);
-    } catch (error) {
-      Alert.alert('Error', 'Login failed. Please try again.');
+    } catch (error: any) {
+      // Handle email verification errors
+      if (error.message?.includes('verify your email')) {
+        Alert.alert(
+          'Email Not Verified',
+          'Please verify your email before logging in. Would you like to resend the verification code?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { 
+              text: 'Resend Code', 
+              onPress: () => navigation.navigate('ResendVerification', { email }) 
+            }
+          ]
+        );
+      } else {
+        Alert.alert('Error', error.message || 'Login failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -81,13 +109,16 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
         
-        <TouchableOpacity style={styles.forgotPassword}>
+        <TouchableOpacity 
+          style={styles.forgotPassword}
+          onPress={() => navigation.navigate('ForgotPassword')}
+        >
           <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
         </TouchableOpacity>
         
         <View style={styles.footer}>
           <Text style={styles.footerText}>Don't have an account? </Text>
-          <TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('Register')}>
             <Text style={styles.signUpText}>Sign Up</Text>
           </TouchableOpacity>
         </View>

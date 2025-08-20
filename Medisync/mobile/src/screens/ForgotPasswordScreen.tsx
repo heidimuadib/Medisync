@@ -8,13 +8,24 @@ import {
   Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
+
+type RootStackParamList = {
+  Login: undefined;
+  Register: undefined;
+  ForgotPassword: undefined;
+  ResetPassword: { email: string };
+  Home: undefined;
+};
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const { requestPasswordReset } = useAuth();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
 
   const handleRequestReset = async () => {
     if (!email) {
@@ -27,9 +38,14 @@ export default function ForgotPasswordScreen() {
       await requestPasswordReset(email);
       Alert.alert(
         'Success',
-        'If an account with that email exists, a password reset link has been sent.'
+        'If an account with that email exists, a password reset code has been sent to your email.',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('ResetPassword', { email })
+          }
+        ]
       );
-      navigation.goBack(); // Go back to login screen
     } catch (error: any) {
       console.error('Password reset request error:', error);
       Alert.alert('Error', error.message || 'Failed to request password reset. Please try again.');

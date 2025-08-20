@@ -15,30 +15,30 @@ type RootStackParamList = {
   Login: undefined;
   Register: undefined;
   ForgotPassword: undefined;
-  ResetPassword: undefined;
+  ResetPassword: { email: string };
   Home: undefined;
 };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function ResetPasswordScreen() {
+  const [resetCode, setResetCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const { resetPassword } = useAuth();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute();
-  const { token } = route.params as { token: string }; // Assuming token is passed via route params
+  const { email } = route.params as { email: string };
 
   useEffect(() => {
-    if (!token) {
-      Alert.alert('Error', 'No reset token found.');
+    if (!email) {
+      Alert.alert('Error', 'No email found.');
       navigation.goBack();
     }
-  }, [token, navigation]);
+  }, [email, navigation]);
 
   const handleResetPassword = async () => {
-    if (!password || !confirmPassword) {
+    if (!resetCode || !password || !confirmPassword) {
       Alert.alert('Error', 'Please fill in all fields.');
       return;
     }
@@ -48,11 +48,32 @@ export default function ResetPasswordScreen() {
       return;
     }
 
+    if (password.length < 8) {
+      Alert.alert('Error', 'Password must be at least 8 characters long.');
+      return;
+    }
+
     setLoading(true);
     try {
-      await resetPassword(token, password);
-      Alert.alert('Success', 'Your password has been reset successfully. Please log in.');
-      navigation.navigate('Login'); // Navigate back to login screen
+      const response = await fetch('http://localhost:3001/api/auth/reset-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          token: resetCode,
+          newPassword: password
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to reset password');
+      }
+
+      const result = await response.json();
+      Alert.alert('Success', result.message);
+      navigation.navigate('Login');
     } catch (error: any) {
       console.error('Password reset error:', error);
       Alert.alert('Error', error.message || 'Failed to reset password. Please try again.');
@@ -65,10 +86,20 @@ export default function ResetPasswordScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>Reset Password</Text>
       <Text style={styles.subtitle}>
-        Enter your new password.
+        Enter the reset code from your email and your new password.
       </Text>
 
       <View style={styles.form}>
+        <TextInput
+          style={styles.input}
+          placeholder="Reset Code (6 digits)"
+          value={resetCode}
+          onChangeText={setResetCode}
+          keyboardType="numeric"
+          maxLength={6}
+          autoCapitalize="none"
+        />
+        
         <TextInput
           style={styles.input}
           placeholder="New Password"
