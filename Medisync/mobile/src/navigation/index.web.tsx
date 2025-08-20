@@ -4,7 +4,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext.web';
 import LoginScreen from '../screens/LoginScreen.web';
 import HomeScreen from '../screens/HomeScreen.web';
-import DoctorDashboard from '../screens/DoctorDashboard';
+import DoctorWebNavigator from './DoctorWebNavigator';
+import PatientWebNavigator from './PatientWebNavigator';
 
 const Stack = createNativeStackNavigator();
 
@@ -18,9 +19,12 @@ export default function RootNavigator() {
           <Stack.Screen name="Login" component={LoginScreen} />
         )}
         {isAuthenticated && user?.role === 'DOCTOR' && (
-          <Stack.Screen name="Doctor" component={DoctorDashboard} />
+          <Stack.Screen name="DoctorApp" component={DoctorWebNavigator} />
         )}
         {isAuthenticated && user?.role === 'PATIENT' && (
+          <Stack.Screen name="PatientApp" component={PatientWebNavigator} />
+        )}
+        {isAuthenticated && user?.role === 'ADMIN' && (
           <Stack.Screen name="Home" component={HomeScreen} />
         )}
       </Stack.Navigator>

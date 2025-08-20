@@ -11,6 +11,7 @@ const baseOrigins = [
   process.env.CORS_ORIGIN_WEB || 'http://localhost:5173',
   process.env.CORS_ORIGIN_MOBILE || 'http://localhost:3000',
   'http://localhost:19006', // Expo web default
+  'http://localhost:8081', // Expo web alternative port
 ];
 const extraOrigins = (process.env.CORS_ORIGINS || '')
   .split(',')

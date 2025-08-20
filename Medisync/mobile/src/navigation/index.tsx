@@ -7,8 +7,8 @@ import RegisterScreen from '../screens/RegisterScreen';
 import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen';
 import HomeScreen from '../screens/HomeScreen';
-import DoctorDashboard from '../screens/DoctorDashboard';
-import PatientDashboard from '../screens/PatientDashboard';
+import DoctorBottomTabNavigator from './DoctorBottomTabNavigator';
+import PatientBottomTabNavigator from './PatientBottomTabNavigator';
 
 const Stack = createNativeStackNavigator();
 
@@ -26,11 +26,11 @@ export default function RootNavigator() {
     
     switch (user?.role) {
       case 'DOCTOR':
-        console.log('Routing DOCTOR to DoctorDashboard');
-        return 'DoctorDashboard';
+        console.log('Routing DOCTOR to DoctorTabs');
+        return 'DoctorTabs';
       case 'PATIENT':
-        console.log('Routing PATIENT to Home');
-        return 'Home';
+        console.log('Routing PATIENT to PatientTabs');
+        return 'PatientTabs';
       case 'ADMIN':
         console.log('Routing ADMIN to Home');
         return 'Home';
@@ -55,8 +55,10 @@ export default function RootNavigator() {
            // App screens when authenticated
            <>
              {user?.role === 'DOCTOR' ? (
-               <Stack.Screen name="DoctorDashboard" component={DoctorDashboard} />
-             ) : (user?.role === 'PATIENT' || user?.role === 'ADMIN') ? (
+               <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
+             ) : user?.role === 'PATIENT' ? (
+               <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
+             ) : user?.role === 'ADMIN' ? (
                <Stack.Screen name="Home" component={HomeScreen} />
              ) : (
                // Fallback for any other roles (shouldn't happen in mobile)
