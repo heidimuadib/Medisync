@@ -12,6 +12,10 @@ const baseOrigins = [
   process.env.CORS_ORIGIN_MOBILE || 'http://localhost:3000',
   'http://localhost:19006', // Expo web default
   'http://localhost:8081', // Expo web alternative port
+  // Allow external network access
+  /^http:\/\/10\.\d+\.\d+\.\d+:\d+$/, // 10.x.x.x network
+  /^http:\/\/192\.168\.\d+\.\d+:\d+$/, // 192.168.x.x network
+  /^http:\/\/172\.\d+\.\d+\.\d+:\d+$/, // 172.x.x.x network
 ];
 const extraOrigins = (process.env.CORS_ORIGINS || '')
   .split(',')
@@ -31,6 +35,17 @@ const corsOptions: CorsOptions = allowAllOrigins
       origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
         if (!origin) return callback(null, true);
         if (allowedOrigins.includes(origin)) return callback(null, true);
+        
+        // Allow network IPs for development
+        if (origin && (
+          origin.includes('10.219.159.86') ||
+          origin.includes('localhost') ||
+          origin.includes('127.0.0.1')
+        )) {
+          return callback(null, true);
+        }
+        
+        console.log('CORS blocked origin:', origin);
         return callback(new Error('Not allowed by CORS'));
       },
       credentials: true,
@@ -49,6 +64,31 @@ import './config/database';
 import apiRouter from './api/routes/index';
 
 app.use('/api', apiRouter);
+
+// Test endpoint to verify backend is working
+app.get('/test', (req, res) => {
+  res.json({ 
+    message: 'Backend is running!', 
+    timestamp: new Date().toISOString(),
+    cors: {
+      allowedOrigins,
+      allowAllOrigins
+    }
+  });
+});
+
+// Health endpoint for network testing
+app.get('/api/health', (req, res) => {
+  res.json({ 
+    status: 'OK',
+    message: 'Backend is healthy!',
+    timestamp: new Date().toISOString(),
+    cors: {
+      allowedOrigins,
+      allowAllOrigins
+    }
+  });
+});
 
 export default app;
 

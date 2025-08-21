@@ -112,13 +112,17 @@ export default function AdminDashboard() {
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: '#f8fafc' }}>
-      {/* Collapsible Sidebar */}
+      {/* Fixed Collapsible Sidebar */}
       <Box
         sx={{
           width: sidebarCollapsed ? 70 : 280,
           bgcolor: '#1e293b',
           transition: 'width 0.3s ease',
-          position: 'relative',
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          height: '100vh',
+          zIndex: 1200,
           boxShadow: 2,
         }}
       >
@@ -139,7 +143,22 @@ export default function AdminDashboard() {
 
         <Divider sx={{ bgcolor: '#334155' }} />
 
-        <Box sx={{ p: 2, mt: 2 }}>
+        <Box sx={{ 
+          p: 2, 
+          mt: 2,
+          height: 'calc(100vh - 80px)', // Account for header height
+          overflowY: 'auto', // Allow scrolling if content is too long
+          '&::-webkit-scrollbar': {
+            width: '4px',
+          },
+          '&::-webkit-scrollbar-track': {
+            background: '#334155',
+          },
+          '&::-webkit-scrollbar-thumb': {
+            background: '#64748b',
+            borderRadius: '2px',
+          },
+        }}>
           <SidebarItem
             icon={<DashboardIcon />}
             label="Dashboard"
@@ -181,8 +200,13 @@ export default function AdminDashboard() {
         </Box>
       </Box>
 
-      {/* Main Content */}
-      <Box sx={{ flex: 1, p: 3 }}>
+      {/* Main Content with left margin for fixed sidebar */}
+      <Box sx={{ 
+        flex: 1, 
+        p: 3, 
+        ml: sidebarCollapsed ? '70px' : '280px', // Account for fixed sidebar width
+        transition: 'margin-left 0.3s ease'
+      }}>
       {/* Header */}
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
         <Box>

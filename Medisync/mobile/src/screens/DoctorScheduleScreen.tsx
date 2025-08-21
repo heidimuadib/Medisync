@@ -9,7 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { fetchDoctorAppointments } from '../services/doctorService';
+import { fetchDoctorAppointments } from '../services/doctorService.web';
 
 interface Appointment {
   id: string;

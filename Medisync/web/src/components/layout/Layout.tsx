@@ -12,9 +12,11 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   return (
     <div className="flex flex-col min-h-screen">
-      <Navbar />
+      {/* Only show Navbar for DOCTOR role, not ADMIN (who has their own header) */}
+      {user && user.role === 'DOCTOR' && <Navbar />}
       <div className="flex flex-1">
-        {user && (user.role === 'ADMIN' || user.role === 'DOCTOR') && <Sidebar />}
+        {/* Only show generic sidebar for DOCTOR role, not ADMIN */}
+        {user && user.role === 'DOCTOR' && <Sidebar />}
         <main className="flex-1 p-4">
           {children}
         </main>

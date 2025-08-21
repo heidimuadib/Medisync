@@ -1,13 +1,27 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
 
 type Role = 'PATIENT' | 'DOCTOR' | 'ADMIN';
-type User = { id: string; email: string; role: Role } | null;
+type User = { 
+  id: string; 
+  email: string; 
+  role: Role; 
+  first_name?: string; 
+  last_name?: string;
+  is_email_verified?: boolean;
+  specialization?: string;
+} | null;
 
 type AuthContextType = {
   user: User;
   isAuthenticated: boolean;
   login: (user: NonNullable<User>, token: string) => Promise<void>;
   logout: () => Promise<void>;
+  register: (userData: any) => Promise<any>;
+  initiateSignup: (email: string) => Promise<any>;
+  verifyEmail: (token: string) => Promise<any>;
+  completeSignup: (token: string, password: string) => Promise<any>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  resetPassword: (token: string, newPassword: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -15,25 +29,54 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
 
+  // Initialize user from localStorage on mount
+  useEffect(() => {
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      try {
+        setUser(JSON.parse(storedUser));
+      } catch (error) {
+        console.error('Error parsing stored user:', error);
+        localStorage.removeItem('user');
+      }
+    }
+  }, []);
+
   const value = useMemo<AuthContextType>(() => ({
     user,
     isAuthenticated: !!user,
     login: async (u, token) => {
       // Use localStorage for web
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('access_token', token);
-        localStorage.setItem('user', JSON.stringify(u));
-      }
+      localStorage.setItem('access_token', token);
+      localStorage.setItem('user', JSON.stringify(u));
       setUser(u);
+      console.log('User logged in successfully:', u);
     },
     logout: async () => {
       // Clear localStorage for web
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('user');
-      }
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('user');
       setUser(null);
-    }
+    },
+    register: async (userData: any) => {
+      // Web registration would typically go through the web interface
+      throw new Error('Registration not supported in mobile web context');
+    },
+    initiateSignup: async (email: string) => {
+      throw new Error('Signup not supported in mobile web context');
+    },
+    verifyEmail: async (token: string) => {
+      throw new Error('Email verification not supported in mobile web context');
+    },
+    completeSignup: async (token: string, password: string) => {
+      throw new Error('Signup completion not supported in mobile web context');
+    },
+    requestPasswordReset: async (email: string) => {
+      throw new Error('Password reset not supported in mobile web context');
+    },
+    resetPassword: async (token: string, newPassword: string) => {
+      throw new Error('Password reset not supported in mobile web context');
+    },
   }), [user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

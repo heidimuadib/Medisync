@@ -4,7 +4,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 // Import screens
 import DoctorDashboard from '../screens/DoctorDashboard';
 import DoctorScheduleScreen from '../screens/DoctorScheduleScreen';
-import ChatScreen from '../screens/ChatScreen';
+import DoctorChatScreen from '../screens/DoctorChatScreen';
 import PatientListScreen from '../screens/PatientListScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
@@ -18,7 +18,7 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '📊', component: DoctorDashboard },
   { id: 'schedule', label: 'Schedule', icon: '🗓️', component: DoctorScheduleScreen },
-  { id: 'chat', label: 'Chat', icon: '💬', component: ChatScreen },
+  { id: 'chat', label: 'Chat', icon: '💬', component: DoctorChatScreen },
   { id: 'patients', label: 'Patients', icon: '👥', component: PatientListScreen },
   { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];

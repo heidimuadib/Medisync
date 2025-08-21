@@ -10,6 +10,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext.web';
+import { getApiUrl } from '../utils/networkConfig';
 
 type RootStackParamList = {
   Login: undefined;
@@ -27,6 +28,8 @@ export default function LoginScreen() {
   const { login } = useAuth();
   const navigation = useNavigation<NavigationProp>();
 
+
+
   const handleLogin = async () => {
     if (!email || !password) {
       Alert.alert('Error', 'Please fill in all fields');
@@ -35,7 +38,7 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      const apiUrl = 'http://localhost:3001/api/auth/login';
+      const apiUrl = getApiUrl('/auth/login');
       const response = await fetch(
         apiUrl,
         {

@@ -10,7 +10,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { fetchPatientActivity, fetchPatientHealthTips, fetchPatientAppointments } from '../services/patientService';
+import { fetchPatientActivity, fetchPatientHealthTips, fetchPatientAppointments } from '../services/patientService.web';
 
 interface Activity {
   id: string;
@@ -47,13 +47,22 @@ export default function PatientDashboard() {
 
   const fetchDashboardData = async () => {
     try {
-      const fetchedActivity = await fetchPatientActivity();
-      const fetchedHealthTips = await fetchPatientHealthTips();
-      const fetchedAppointments = await fetchPatientAppointments();
-
-      setActivity(fetchedActivity);
-      setHealthTips(fetchedHealthTips);
-      setUpcomingAppointments(fetchedAppointments);
+      setLoading(true);
+      console.log('Fetching dashboard data...');
+      
+      const [activityData, healthTipsData, appointmentsData] = await Promise.all([
+        fetchPatientActivity(),
+        fetchPatientHealthTips(),
+        fetchPatientAppointments(),
+      ]);
+      
+      console.log('Activity data:', activityData);
+      console.log('Health tips data:', healthTipsData);
+      console.log('Appointments data:', appointmentsData);
+      
+      setActivity(activityData as Activity[]);
+      setHealthTips(healthTipsData as HealthTip[]);
+      setUpcomingAppointments(appointmentsData as Appointment[]);
     } catch (error) {
       console.error('Error fetching patient dashboard data:', error);
       Alert.alert('Error', 'Failed to load dashboard data');

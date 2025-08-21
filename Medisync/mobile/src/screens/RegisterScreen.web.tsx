@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext.web';
+import { getApiUrl } from '../utils/networkConfig';
 
 type RootStackParamList = {
   Login: undefined;
@@ -29,10 +30,10 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      console.log('Attempting to connect to:', 'http://localhost:3001/api/auth/initiate-signup');
+      console.log('Attempting to connect to:', getApiUrl('/auth/initiate-signup'));
       console.log('Sending data:', { email });
       
-      const response = await fetch('http://localhost:3001/api/auth/initiate-signup', {
+      const response = await fetch(getApiUrl('/auth/initiate-signup'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -75,7 +76,7 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:3001/api/auth/verify-email', {
+      const response = await fetch(getApiUrl('/auth/verify-email'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -115,7 +116,7 @@ export default function RegisterScreen() {
 
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:3001/api/auth/complete-signup', {
+      const response = await fetch(getApiUrl('/auth/complete-signup'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -148,13 +149,13 @@ export default function RegisterScreen() {
       
       // Test simple GET endpoint
       console.log('Testing GET endpoint...');
-      const getResponse = await fetch('http://localhost:3001/api/simple-test');
+      const getResponse = await fetch(getApiUrl('/simple-test'));
       const getResult = await getResponse.json();
       console.log('GET test result:', getResult);
       
       // Test POST endpoint
       console.log('Testing POST endpoint...');
-      const postResponse = await fetch('http://localhost:3001/api/test-post', {
+      const postResponse = await fetch(getApiUrl('/test-post'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -191,7 +192,7 @@ export default function RegisterScreen() {
           onClick={async () => {
             try {
               console.log('Testing auth endpoint specifically...');
-              const response = await fetch('http://localhost:3001/api/auth/initiate-signup', {
+              const response = await fetch(getApiUrl('/auth/initiate-signup'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: 'test@example.com' })

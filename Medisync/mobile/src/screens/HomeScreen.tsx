@@ -10,7 +10,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { fetchPatientActivity, fetchPatientHealthTips } from '../services/patientService';
+import { fetchPatientActivity, fetchPatientHealthTips } from '../services/patientService.web';
 
 interface Activity {
   id: string;
@@ -41,8 +41,8 @@ export default function HomeScreen() {
       const fetchedActivity = await fetchPatientActivity();
       const fetchedHealthTips = await fetchPatientHealthTips();
 
-      setActivity(fetchedActivity);
-      setHealthTips(fetchedHealthTips);
+      setActivity(fetchedActivity as Activity[]);
+      setHealthTips(fetchedHealthTips as HealthTip[]);
     } catch (error) {
       console.error('Error fetching home screen data:', error);
       Alert.alert('Error', 'Failed to load home screen data');
