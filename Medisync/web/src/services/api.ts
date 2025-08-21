@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+// Use the local IP from environment variables or fallback to localhost
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001/api',
+  baseURL: API_BASE_URL,
 });
 
 // Add a request interceptor to include the token in headers

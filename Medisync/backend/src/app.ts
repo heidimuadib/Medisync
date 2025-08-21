@@ -38,9 +38,11 @@ const corsOptions: CorsOptions = allowAllOrigins
         
         // Allow network IPs for development
         if (origin && (
-          origin.includes('10.219.159.86') ||
           origin.includes('localhost') ||
-          origin.includes('127.0.0.1')
+          origin.includes('127.0.0.1') ||
+          /^http:\/\/10\.\d+\.\d+\.\d+:\d+$/.test(origin) ||
+          /^http:\/\/192\.168\.\d+\.\d+:\d+$/.test(origin) ||
+          /^http:\/\/172\.\d+\.\d+\.\d+:\d+$/.test(origin)
         )) {
           return callback(null, true);
         }
