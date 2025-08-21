@@ -37,6 +37,8 @@ export default function ResetPasswordScreen() {
     }
   }, [email, navigation]);
 
+  const { resetPassword } = useAuth();
+
   const handleResetPassword = async () => {
     if (!resetCode || !password || !confirmPassword) {
       Alert.alert('Error', 'Please fill in all fields.');
@@ -55,24 +57,8 @@ export default function ResetPasswordScreen() {
 
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:3001/api/auth/reset-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          token: resetCode,
-          newPassword: password
-        }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to reset password');
-      }
-
-      const result = await response.json();
-      Alert.alert('Success', result.message);
+      await resetPassword(resetCode, password);
+      Alert.alert('Success', 'Password has been reset successfully.');
       navigation.navigate('Login');
     } catch (error: any) {
       console.error('Password reset error:', error);

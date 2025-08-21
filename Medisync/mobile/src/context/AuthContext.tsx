@@ -17,6 +17,11 @@ const API_BASE_URL = (expoHost
       default: 'http://localhost:3001/api',
     })) as string;
 
+// For debugging - log the API URL being used
+console.log('API_BASE_URL:', API_BASE_URL);
+console.log('Platform:', Platform.OS);
+console.log('Expo Host:', expoHost);
+
 type AuthContextType = {
   user: User;
   isAuthenticated: boolean;

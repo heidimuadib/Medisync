@@ -3,6 +3,8 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 
+import { useAuth } from '../context/AuthContext.web';
+
 type RootStackParamList = {
   Login: undefined;
   ResetPassword: { email: string };
@@ -19,6 +21,7 @@ export default function ResetPasswordScreen() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RoutePropType>();
   const { email } = route.params;
+  const { resetPassword } = useAuth();
 
   const handleResetPassword = async () => {
     if (!resetCode || !password || !confirmPassword) {
@@ -38,24 +41,8 @@ export default function ResetPasswordScreen() {
 
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:3001/api/auth/reset-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          token: resetCode,
-          newPassword: password
-        }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to reset password');
-      }
-
-      const result = await response.json();
-      console.log(result.message);
+      await resetPassword(resetCode, password);
+      console.log('Password has been reset successfully.');
       navigation.navigate('Login');
     } catch (error: any) {
       console.error('Password reset error:', error);

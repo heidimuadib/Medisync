@@ -41,22 +41,29 @@ export const updateUser = async (id: string, updates: Partial<User>): Promise<Us
   const values: any[] = [];
   let paramIndex = 1;
 
-  for (const key in updates) {
-    if (updates.hasOwnProperty(key)) {
-      setClauses.push(`${key} = ${paramIndex}`);
-      values.push((updates as any)[key]);
+  // Filter out undefined values and build the query safely
+  for (const [key, value] of Object.entries(updates)) {
+    if (value !== undefined && value !== null) {
+      setClauses.push(`${key} = $${paramIndex}`);
+      values.push(value);
       paramIndex++;
     }
   }
 
   if (setClauses.length === 0) {
-    return findUserByEmail((updates as any).email); // No updates, return current user
+    return null; // No updates to perform
   }
 
-  values.push(id); // Add id for WHERE clause
-  const query = `UPDATE users SET ${setClauses.join(', ')} WHERE id = ${paramIndex} RETURNING *`;
-  const { rows } = await pool.query(query, values);
-  return rows[0] || null;
+  values.push(id); // Add id for the WHERE clause
+  const query = `UPDATE users SET ${setClauses.join(', ')} WHERE id = $${paramIndex} RETURNING *`;
+  
+  try {
+    const { rows } = await pool.query(query, values);
+    return rows[0] || null;
+  } catch (error) {
+    console.error('Error updating user:', error);
+    throw new Error('Failed to update user');
+  }
 };
 
 export const findUserByResetToken = async (token: string): Promise<User | null> => {
