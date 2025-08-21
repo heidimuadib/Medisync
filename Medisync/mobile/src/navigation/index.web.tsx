@@ -11,6 +11,7 @@ import ResendVerificationScreen from '../screens/ResendVerificationScreen.web';
 import HomeScreen from '../screens/HomeScreen.web';
 import DoctorWebNavigator from './DoctorWebNavigator';
 import PatientWebNavigator from './PatientWebNavigator';
+import AdminWebNavigator from './AdminWebNavigator';
 
 const Stack = createNativeStackNavigator();
 
@@ -37,7 +38,7 @@ export default function RootNavigator() {
           <Stack.Screen name="PatientApp" component={PatientWebNavigator} />
         )}
         {isAuthenticated && user?.role === 'ADMIN' && (
-          <Stack.Screen name="Home" component={HomeScreen} />
+          <Stack.Screen name="AdminApp" component={AdminWebNavigator} />
         )}
       </Stack.Navigator>
     </NavigationContainer>

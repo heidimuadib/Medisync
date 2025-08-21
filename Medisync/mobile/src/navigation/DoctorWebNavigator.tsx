@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 
 // Import screens
 import DoctorDashboard from '../screens/DoctorDashboard';
@@ -25,44 +26,72 @@ const menuItems: MenuItem[] = [
 
 export default function DoctorWebNavigator() {
   const [activeScreen, setActiveScreen] = useState('dashboard');
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
 
   const ActiveComponent = menuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard;
 
   return (
     <View style={styles.container}>
-      {/* Sidebar */}
-      <View style={styles.sidebar}>
-        <View style={styles.sidebarHeader}>
-          <Text style={styles.appTitle}>MediSync</Text>
-          <Text style={styles.appSubtitle}>Doctor Portal</Text>
+      {/* Sidebar - Only show on desktop */}
+      {!isMobile && (
+        <View style={styles.sidebar}>
+          <View style={styles.sidebarHeader}>
+            <Text style={styles.appTitle}>MediSync</Text>
+            <Text style={styles.appSubtitle}>Doctor Portal</Text>
+          </View>
+          
+          <View style={styles.menu}>
+            {menuItems.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={[
+                  styles.menuItem,
+                  activeScreen === item.id && styles.activeMenuItem
+                ]}
+                onPress={() => setActiveScreen(item.id)}
+              >
+                <Text style={styles.menuIcon}>{item.icon}</Text>
+                <Text style={[
+                  styles.menuLabel,
+                  activeScreen === item.id && styles.activeMenuLabel
+                ]}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
-        
-        <View style={styles.menu}>
+      )}
+
+      {/* Main Content */}
+      <View style={[styles.main, isMobile && styles.mobileMain]}>
+        <ActiveComponent />
+      </View>
+
+      {/* Bottom Navigation Bar - Only show on mobile */}
+      {isMobile && (
+        <View style={styles.bottomNav}>
           {menuItems.map((item) => (
             <TouchableOpacity
               key={item.id}
               style={[
-                styles.menuItem,
-                activeScreen === item.id && styles.activeMenuItem
+                styles.bottomNavItem,
+                activeScreen === item.id && styles.activeBottomNavItem
               ]}
               onPress={() => setActiveScreen(item.id)}
             >
-              <Text style={styles.menuIcon}>{item.icon}</Text>
+              <Text style={styles.bottomNavIcon}>{item.icon}</Text>
               <Text style={[
-                styles.menuLabel,
-                activeScreen === item.id && styles.activeMenuLabel
+                styles.bottomNavLabel,
+                activeScreen === item.id && styles.activeBottomNavLabel
               ]}>
                 {item.label}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
-      </View>
-
-      {/* Main Content */}
-      <View style={styles.main}>
-        <ActiveComponent />
-      </View>
+      )}
     </View>
   );
 }
@@ -72,6 +101,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     backgroundColor: '#f8f9fa',
+    position: 'relative',
   },
   sidebar: {
     width: 250,
@@ -128,5 +158,48 @@ const styles = StyleSheet.create({
   main: {
     flex: 1,
     backgroundColor: '#ffffff',
+  },
+  mobileMain: {
+    paddingBottom: 80, // Space for bottom nav
+  },
+  bottomNav: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#e9ecef',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 8,
+  },
+  bottomNavItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  activeBottomNavItem: {
+    backgroundColor: '#f0f9ff',
+  },
+  bottomNavIcon: {
+    fontSize: 20,
+    marginBottom: 4,
+  },
+  bottomNavLabel: {
+    fontSize: 10,
+    color: '#6b7280',
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  activeBottomNavLabel: {
+    color: '#27ae60',
+    fontWeight: '600',
   },
 });
