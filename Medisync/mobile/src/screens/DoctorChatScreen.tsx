@@ -12,7 +12,7 @@ import {
   Animated,
   Alert,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import * as SecureStore from 'expo-secure-store';
 import io from 'socket.io-client';
@@ -33,12 +33,10 @@ const SOCKET_URL = API_BASE_URL.replace('/api', '');
 
 interface Patient {
   id: string;
-  first_name: string;
-  last_name: string;
+  name: string;
   email: string;
-  lastMessage?: string;
-  lastMessageTime?: string;
-  unreadCount: number;
+  isOnline: boolean;
+  lastSeen?: string;
 }
 
 interface Message {
@@ -54,18 +52,20 @@ interface Message {
 
 export default function DoctorChatScreen() {
   const navigation = useNavigation();
+  const route = useRoute();
   const { user } = useAuth();
+  
+  // Get patient data from navigation params
+  const { patient } = route.params as { patient: Patient };
   
   // Debug logging
   console.log('DoctorChatScreen - User data:', user);
+  console.log('DoctorChatScreen - Patient data:', patient);
   
   const scrollViewRef = useRef<FlatList>(null);
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
-  const [patientsLoading, setPatientsLoading] = useState(true);
   const [socket, setSocket] = useState<any>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [typingTimeout, setTypingTimeout] = useState<NodeJS.Timeout | null>(null);
@@ -82,39 +82,8 @@ export default function DoctorChatScreen() {
     }
   }, [user, navigation]);
 
-  // Fetch patients with conversations
-  const fetchPatients = async () => {
-    try {
-      setPatientsLoading(true);
-      const token = await SecureStore.getItemAsync('access_token');
-      
-      if (!token) {
-        throw new Error('No authentication token');
-      }
-
-      const response = await axios.get(`${API_BASE_URL}/users/patients/conversations`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      console.log('Patients response:', response.data);
-      
-      if (response.data && Array.isArray(response.data)) {
-        setPatients(response.data);
-      } else {
-        setPatients([]);
-      }
-    } catch (error) {
-      console.error('Error fetching patients:', error);
-      setPatients([]);
-    } finally {
-      setPatientsLoading(false);
-    }
-  };
-
-  // Fetch messages for selected patient
-  const fetchMessages = async (patientId: string) => {
+  // Fetch messages for the patient
+  const fetchMessages = async () => {
     try {
       setLoading(true);
       const token = await SecureStore.getItemAsync('access_token');
@@ -123,7 +92,7 @@ export default function DoctorChatScreen() {
         throw new Error('No authentication token');
       }
 
-      const response = await axios.get(`${API_BASE_URL}/chat/messages/${patientId}`, {
+      const response = await axios.get(`${API_BASE_URL}/chat/messages/${patient.id}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -132,18 +101,18 @@ export default function DoctorChatScreen() {
       console.log('Messages response:', response.data);
       
       if (response.data && Array.isArray(response.data)) {
-        const apiMessages: Message[] = response.data.map((msg: any) => ({
+        const messagesData: Message[] = response.data.map((msg: any) => ({
           id: msg.id,
           senderId: msg.sender_id,
-          senderName: msg.sender_id === user?.id ? `${user?.first_name || ''} ${user?.last_name || ''}` : `${selectedPatient?.first_name || ''} ${selectedPatient?.last_name || ''}`,
+          senderName: msg.sender_name,
           receiverId: msg.receiver_id,
           content: msg.content,
           timestamp: msg.created_at,
-          isRead: msg.is_read || false,
-          status: 'read',
+          isRead: msg.is_read,
+          status: 'read' as const
         }));
         
-        setMessages(apiMessages);
+        setMessages(messagesData);
       } else {
         setMessages([]);
       }
@@ -152,6 +121,56 @@ export default function DoctorChatScreen() {
       setMessages([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Send message
+  const sendMessage = async () => {
+    if (!newMessage.trim() || !patient || !user) return;
+
+    const messageData = {
+      content: newMessage.trim(),
+      receiverId: patient.id,
+    };
+
+    try {
+      const token = await SecureStore.getItemAsync('access_token');
+      
+      if (!token) {
+        throw new Error('No authentication token');
+      }
+
+      const response = await axios.post(`${API_BASE_URL}/chat/send`, messageData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      console.log('Message sent:', response.data);
+      
+      // Add message to local state
+      const newMsg: Message = {
+        id: (response.data as any)?.id || Date.now().toString(),
+        senderId: user.id,
+        senderName: `${user.first_name} ${user.last_name}`,
+        receiverId: patient.id,
+        content: newMessage.trim(),
+        timestamp: new Date().toISOString(),
+        isRead: false,
+        status: 'sent'
+      };
+
+      setMessages(prev => [...prev, newMsg]);
+      setNewMessage('');
+      
+      // Scroll to bottom
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+
+    } catch (error) {
+      console.error('Error sending message:', error);
+      Alert.alert('Error', 'Failed to send message. Please try again.');
     }
   };
 
@@ -189,12 +208,48 @@ export default function DoctorChatScreen() {
           ]).start();
         });
 
-        newSocket.on('connect_error', (error) => {
-          console.error('Socket connection error:', error);
+        newSocket.on('disconnect', () => {
+          console.log('Disconnected from socket.io');
         });
 
         newSocket.on('error', (error) => {
           console.error('Socket error:', error);
+        });
+
+        // Listen for new messages
+        newSocket.on('new_message', (data) => {
+          console.log('New message received:', data);
+          if (data.senderId === patient?.id) {
+            const newMsg: Message = {
+              id: data.id,
+              senderId: data.senderId,
+              senderName: data.senderName,
+              receiverId: data.receiverId,
+              content: data.content,
+              timestamp: data.timestamp,
+              isRead: false,
+              status: 'delivered'
+            };
+            setMessages(prev => [...prev, newMsg]);
+            
+            // Scroll to bottom
+            setTimeout(() => {
+              scrollViewRef.current?.scrollToEnd({ animated: true });
+            }, 100);
+          }
+        });
+
+        // Listen for typing events
+        newSocket.on('typing_start', (data) => {
+          if (data.senderId === patient?.id) {
+            setIsTyping(true);
+          }
+        });
+
+        newSocket.on('typing_stop', (data) => {
+          if (data.senderId === patient?.id) {
+            setIsTyping(false);
+          }
         });
 
         setSocket(newSocket);
@@ -207,178 +262,40 @@ export default function DoctorChatScreen() {
 
     return () => {
       if (socket) {
-        console.log('Cleaning up socket connection');
         socket.disconnect();
       }
     };
-  }, [user]);
+  }, [user, patient]);
 
-  // Fetch patients on mount
+  // Fetch messages on mount
   useEffect(() => {
-    fetchPatients();
+    fetchMessages();
   }, []);
 
-  // Socket event handlers for selected patient
-  useEffect(() => {
-    if (!socket || !selectedPatient) return;
-
-    const roomId = `chat_${user?.id}_${selectedPatient.id}`;
-    
-    // Join chat room
-    socket.emit('chat:join', { roomId });
-
-    // Listen for new messages
-    socket.on('chat:message', (receivedMessage: any) => {
-      console.log('Received message:', receivedMessage);
-      
-      if ((receivedMessage.senderId === selectedPatient.id && receivedMessage.receiverId === user?.id) ||
-          (receivedMessage.senderId === user?.id && receivedMessage.receiverId === selectedPatient.id)) {
-        
-        setMessages((prevMessages) => {
-          // Replace optimistic message if it's our own
-          if (receivedMessage.senderId === user?.id) {
-            return prevMessages.map(msg => 
-              msg.id.startsWith('temp_') && msg.senderId === user?.id && msg.content === receivedMessage.messageText
-                ? {
-                    id: receivedMessage.id,
-                    senderId: receivedMessage.senderId,
-                    senderName: `${user?.first_name || ''} ${user?.last_name || ''}`,
-                    receiverId: receivedMessage.receiverId,
-                    content: receivedMessage.messageText,
-                    timestamp: receivedMessage.sent_at,
-                    isRead: false,
-                    status: 'delivered',
-                  }
-                : msg
-            );
-          }
-          
-          // Add new message from patient
-          const messageExists = prevMessages.some(msg => msg.id === receivedMessage.id);
-          if (messageExists) return prevMessages;
-          
-          const newMsg: Message = {
-            id: receivedMessage.id,
-            senderId: receivedMessage.senderId,
-            senderName: receivedMessage.senderId === user?.id ? `${user?.first_name || ''} ${user?.last_name || ''}` : `${selectedPatient?.first_name || ''} ${selectedPatient?.last_name || ''}`,
-            receiverId: receivedMessage.receiverId,
-            content: receivedMessage.messageText,
-            timestamp: receivedMessage.sent_at,
-            isRead: false,
-            status: 'delivered',
-          };
-          
-          return [...prevMessages, newMsg];
-        });
-
-        // Mark as read if we're the receiver
-        if (receivedMessage.senderId !== user?.id) {
-          socket.emit('chat:read', { 
-            messageId: receivedMessage.id,
-            roomId: `chat_${user?.id}_${selectedPatient.id}`
-          });
-        }
-      }
-    });
-
-    // Typing indicators
-    socket.on('typing:start', (data: any) => {
-      if (data.senderId === selectedPatient.id) {
-        setIsTyping(true);
-      }
-    });
-
-    socket.on('typing:stop', (data: any) => {
-      if (data.senderId === selectedPatient.id) {
-        setIsTyping(false);
-      }
-    });
-
-    return () => {
-      socket.emit('chat:leave', { roomId });
-      socket.off('chat:message');
-      socket.off('typing:start');
-      socket.off('typing:stop');
-    };
-  }, [socket, selectedPatient, user]);
-
-  // Typing indicator
-  useEffect(() => {
-    if (typingTimeout) {
-      clearTimeout(typingTimeout);
-    }
-
-    if (newMessage.trim() && selectedPatient) {
-      socket?.emit('typing:start', { 
-        receiverId: selectedPatient.id,
-        roomId: `chat_${user?.id}_${selectedPatient.id}`
+  // Handle typing
+  const handleTyping = useCallback(() => {
+    if (socket && patient) {
+      socket.emit('typing_start', {
+        receiverId: patient.id,
+        senderId: user?.id
       });
 
-      const timeout = setTimeout(() => {
-        socket?.emit('typing:stop', { 
-          receiverId: selectedPatient.id,
-          roomId: `chat_${user?.id}_${selectedPatient.id}`
-        });
-      }, 1000);
-
-      setTypingTimeout(timeout);
-    } else if (selectedPatient) {
-      socket?.emit('typing:stop', { 
-        receiverId: selectedPatient.id,
-        roomId: `chat_${user?.id}_${selectedPatient.id}`
-      });
-    }
-
-    return () => {
       if (typingTimeout) {
         clearTimeout(typingTimeout);
       }
-    };
-  }, [newMessage, selectedPatient, socket, user]);
 
-  const sendMessage = useCallback(async () => {
-    if (!newMessage.trim() || !selectedPatient || !socket || !user) return;
+      const timeout = setTimeout(() => {
+        if (socket) {
+          socket.emit('typing_stop', {
+            receiverId: patient.id,
+            senderId: user?.id
+          });
+        }
+      }, 1000);
 
-    const messageToSend = {
-      roomId: `chat_${user.id}_${selectedPatient.id}`,
-      receiverId: selectedPatient.id,
-      messageText: newMessage.trim(),
-    };
-
-    // Create optimistic message
-    const optimisticMessage: Message = {
-      id: `temp_${Date.now()}`,
-      senderId: user.id,
-      senderName: `${user.first_name || ''} ${user.last_name || ''}`,
-      receiverId: selectedPatient.id,
-      content: newMessage.trim(),
-      timestamp: new Date().toISOString(),
-      isRead: false,
-      status: 'sending',
-    };
-
-    // Add optimistic message immediately
-    setMessages((prev) => [...prev, optimisticMessage]);
-    
-    // Clear input
-    setNewMessage('');
-    
-    // Send via socket
-    socket.emit('chat:message', messageToSend);
-    
-    // Add timeout for failed messages
-    setTimeout(() => {
-      setMessages((prev) => prev.map(msg => 
-        msg.id === optimisticMessage.id ? { ...msg, status: 'failed' } : msg
-      ));
-    }, 10000);
-  }, [newMessage, selectedPatient, socket, user]);
-
-  const handlePatientSelect = (patient: Patient) => {
-    setSelectedPatient(patient);
-    setMessages([]);
-    fetchMessages(patient.id);
-  };
+      setTypingTimeout(timeout);
+    }
+  }, [socket, patient, user, typingTimeout]);
 
   const formatTime = (timestamp: string): string => {
     const date = new Date(timestamp);
@@ -431,7 +348,7 @@ export default function DoctorChatScreen() {
 
   return (
     <Animated.View style={[styles.container, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-      {/* Header */}
+      {/* Modern Blue Header */}
       <View style={styles.header}>
         <TouchableOpacity 
           style={styles.backButton}
@@ -442,74 +359,40 @@ export default function DoctorChatScreen() {
         <Text style={styles.headerTitle}>Patient Chat</Text>
         <TouchableOpacity 
           style={styles.refreshButton}
-          onPress={fetchPatients}
+          onPress={() => navigation.goBack()}
         >
-          <Text style={styles.refreshButtonText}>🔄</Text>
+          <Text style={styles.refreshButtonText}>←</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
-        {/* Patients List */}
-        <View style={styles.patientsSection}>
-          <Text style={styles.sectionTitle}>Patients</Text>
-          {patientsLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#3b82f6" />
-              <Text style={styles.loadingText}>Loading patients...</Text>
-            </View>
-          ) : (
-            <FlatList
-              data={patients}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[
-                    styles.patientCard,
-                    selectedPatient?.id === item.id && styles.selectedPatientCard
-                  ]}
-                  onPress={() => handlePatientSelect(item)}
-                >
-                  <View style={styles.patientAvatar}>
-                    <Text style={styles.patientAvatarText}>
-                      {getInitials(`${item.first_name} ${item.last_name}`)}
-                    </Text>
-                  </View>
-                  <Text style={styles.patientName} numberOfLines={1}>
-                    {item.first_name} {item.last_name}
-                  </Text>
-                  {item.unreadCount > 0 && (
-                    <View style={styles.unreadBadge}>
-                      <Text style={styles.unreadCount}>{item.unreadCount}</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              )}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.patientsList}
-            />
-          )}
-        </View>
-
         {/* Chat Area */}
-        {selectedPatient ? (
-          <View style={styles.chatSection}>
-            {/* Chat Header */}
-            <View style={styles.chatHeader}>
-              <View style={styles.chatHeaderInfo}>
-                <View style={styles.chatHeaderAvatar}>
-                  <Text style={styles.chatHeaderAvatarText}>
-                    {getInitials(`${selectedPatient.first_name} ${selectedPatient.last_name}`)}
-                  </Text>
-                </View>
-                <View>
-                  <Text style={styles.chatHeaderName}>
-                    {selectedPatient.first_name} {selectedPatient.last_name}
-                  </Text>
-                  <Text style={styles.chatHeaderEmail}>{selectedPatient.email}</Text>
-                </View>
+        <View style={styles.chatSection}>
+          {/* Modern Blue Chat Header */}
+          <View style={styles.chatHeader}>
+            <View style={styles.chatHeaderInfo}>
+              <View style={styles.chatHeaderAvatar}>
+                <Text style={styles.chatHeaderAvatarText}>
+                  {getInitials(patient.name)}
+                </Text>
+              </View>
+              <View style={styles.chatHeaderDetails}>
+                <Text style={styles.chatHeaderName}>
+                  {patient.name}
+                </Text>
+                <Text style={styles.chatHeaderEmail}>{patient.email}</Text>
               </View>
             </View>
+            
+            <View style={styles.headerActions}>
+              <TouchableOpacity style={styles.actionButton}>
+                <Text style={styles.actionIcon}>📞</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.actionButton}>
+                <Text style={styles.actionIcon}>📹</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
 
             {/* Messages */}
             {loading ? (
@@ -541,7 +424,7 @@ export default function DoctorChatScreen() {
                         {!isOwnMessage && (
                           <View style={styles.otherMessageAvatar}>
                             <Text style={styles.otherMessageAvatarText}>
-                              {getInitials(`${selectedPatient.first_name} ${selectedPatient.last_name}`)}
+                              {getInitials(patient.name)}
                             </Text>
                           </View>
                         )}
@@ -599,11 +482,18 @@ export default function DoctorChatScreen() {
               style={styles.inputContainer}
             >
               <View style={styles.inputWrapper}>
+                <TouchableOpacity style={styles.attachButton}>
+                  <Text style={styles.attachIcon}>📷</Text>
+                </TouchableOpacity>
+                
                 <TextInput
                   style={styles.messageInput}
-                  placeholder="Type your message..."
+                  placeholder="Type Your Message"
                   value={newMessage}
-                  onChangeText={setNewMessage}
+                  onChangeText={(text) => {
+                    setNewMessage(text);
+                    handleTyping();
+                  }}
                   multiline
                   maxLength={500}
                   placeholderTextColor="#94a3b8"
@@ -622,14 +512,7 @@ export default function DoctorChatScreen() {
               </View>
             </KeyboardAvoidingView>
           </View>
-        ) : (
-          <View style={styles.noPatientContainer}>
-            <Text style={styles.noPatientIcon}>💬</Text>
-            <Text style={styles.noPatientTitle}>Select a Patient</Text>
-            <Text style={styles.noPatientSubtitle}>Choose a patient from the list to start chatting</Text>
-          </View>
-        )}
-      </View>
+        </View>
     </Animated.View>
   );
 }
@@ -639,6 +522,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f8fafc',
   },
+
+  // Modern Blue Header
   header: {
     backgroundColor: '#3b82f6',
     paddingTop: 60,
@@ -647,6 +532,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 8,
   },
   backButton: {
     padding: 8,
@@ -668,9 +560,12 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: '#ffffff',
   },
+
   content: {
     flex: 1,
   },
+
+  // Patients Section
   patientsSection: {
     padding: 20,
     borderBottomWidth: 1,
@@ -694,6 +589,11 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
     minWidth: 80,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   selectedPatientCard: {
     borderColor: '#3b82f6',
@@ -735,16 +635,28 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
   },
+
   chatSection: {
     flex: 1,
   },
+
+  // Modern Blue Chat Header
   chatHeader: {
-    backgroundColor: '#ffffff',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    backgroundColor: '#3b82f6',
+    padding: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 8,
   },
   chatHeaderInfo: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -752,25 +664,43 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#ffffff',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
   chatHeaderAvatarText: {
-    color: '#ffffff',
+    color: '#3b82f6',
     fontWeight: '600',
     fontSize: 14,
+  },
+  chatHeaderDetails: {
+    flex: 1,
   },
   chatHeaderName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1e293b',
+    color: '#ffffff',
+    marginBottom: 2,
   },
   chatHeaderEmail: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#dbeafe',
   },
+  headerActions: {
+    flexDirection: 'row',
+    marginLeft: 16,
+  },
+  actionButton: {
+    padding: 8,
+    marginLeft: 8,
+  },
+  actionIcon: {
+    fontSize: 24,
+    color: '#ffffff',
+  },
+
+  // Messages
   messagesList: {
     paddingHorizontal: 20,
     paddingVertical: 16,
@@ -868,6 +798,8 @@ const styles = StyleSheet.create({
   statusFailed: {
     color: '#ef4444',
   },
+
+  // Typing Indicator
   typingContainer: {
     paddingHorizontal: 20,
     paddingVertical: 8,
@@ -892,6 +824,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#64748b',
     marginHorizontal: 2,
   },
+
+  // Input Area
   inputContainer: {
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
@@ -933,6 +867,14 @@ const styles = StyleSheet.create({
   sendButtonText: {
     fontSize: 18,
   },
+  attachButton: {
+    padding: 8,
+  },
+  attachIcon: {
+    fontSize: 24,
+  },
+
+  // No Patient State
   noPatientContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -956,6 +898,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 24,
   },
+
+  // Loading States
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',

@@ -12,6 +12,7 @@ import HomeScreen from '../screens/HomeScreen';
 import ChatScreen from '../screens/ChatScreen';
 import DoctorBottomTabNavigator from './DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './PatientBottomTabNavigator';
+import DoctorChatScreen from '../screens/DoctorChatScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -62,6 +63,7 @@ export default function RootNavigator() {
              {user?.role === 'DOCTOR' ? (
                <>
                  <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
+                 <Stack.Screen name="DoctorChat" component={DoctorChatScreen} />
                </>
              ) : user?.role === 'PATIENT' ? (
                <>
