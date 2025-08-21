@@ -9,6 +9,7 @@ import ResetPasswordScreen from '../screens/ResetPasswordScreen';
 import EmailVerificationScreen from '../screens/EmailVerificationScreen';
 import ResendVerificationScreen from '../screens/ResendVerificationScreen';
 import HomeScreen from '../screens/HomeScreen';
+import ChatScreen from '../screens/ChatScreen';
 import DoctorBottomTabNavigator from './DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './PatientBottomTabNavigator';
 
@@ -59,11 +60,19 @@ export default function RootNavigator() {
            // App screens when authenticated
            <>
              {user?.role === 'DOCTOR' ? (
-               <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
+               <>
+                 <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
+               </>
              ) : user?.role === 'PATIENT' ? (
-               <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
+               <>
+                 <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
+                 <Stack.Screen name="Chat" component={ChatScreen} />
+               </>
              ) : user?.role === 'ADMIN' ? (
-               <Stack.Screen name="Home" component={HomeScreen} />
+               <>
+                 <Stack.Screen name="Home" component={HomeScreen} />
+                 <Stack.Screen name="Chat" component={ChatScreen} />
+               </>
              ) : (
                // Fallback for any other roles (shouldn't happen in mobile)
                <Stack.Screen name="Login" component={LoginScreen} />

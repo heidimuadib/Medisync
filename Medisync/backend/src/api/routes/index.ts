@@ -5,6 +5,8 @@ import dashboardRoutes from './dashboard.routes';
 import doctorRoutes from './doctor.routes';
 import adminRoutes from './admin.routes';
 import patientRoutes from './patient.routes';
+import usersRoutes from './users.routes';
+import chatRoutes from './chat.routes';
 
 const router = Router();
 
@@ -107,6 +109,8 @@ router.use('/dashboard', dashboardRoutes);
 router.use('/doctor', doctorRoutes);
 router.use('/patient', patientRoutes);
 router.use('/admin', adminRoutes);
+router.use('/users', usersRoutes);
+router.use('/chat', chatRoutes);
 // Other routes will be added here
 
 export default router;

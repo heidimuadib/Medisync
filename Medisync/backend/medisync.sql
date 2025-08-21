@@ -99,8 +99,21 @@ CREATE TABLE schedules (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     CONSTRAINT unique_doctor_day UNIQUE (doctor_id, day_of_week)
 );
--- Index for finding a doctor's schedule quickly
-CREATE INDEX idx_schedules_doctor_id ON schedules(doctor_id);
+
+-- Table: messages
+-- Stores chat messages between users
+CREATE TABLE messages (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    is_read BOOLEAN DEFAULT false,
+    read_at TIMESTAMPTZ
+);
+-- Indexes for faster message queries
+CREATE INDEX idx_messages_sender_receiver ON messages(sender_id, receiver_id);
+CREATE INDEX idx_messages_created_at ON messages(created_at);
 
 
 -- -------------------------------------------
@@ -164,20 +177,6 @@ CREATE INDEX idx_medical_records_patient_id ON medical_records(patient_id);
 -- -------------------------------------------
 -- REAL-TIME FEATURES TABLES
 -- -------------------------------------------
-
--- Table: chat_messages
--- Stores all chat messages for the real-time chat feature.
-CREATE TABLE chat_messages (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    message_text TEXT NOT NULL,
-    sent_at TIMESTAMPTZ DEFAULT NOW(),
-    is_read BOOLEAN DEFAULT false
-);
--- Index for efficiently fetching chat history between two users
-CREATE INDEX idx_chat_messages_sender_receiver ON chat_messages(sender_id, receiver_id);
-
 
 -- Table: notifications
 -- Stores push notifications for users.
@@ -282,3 +281,7 @@ INSERT INTO queue (appointment_id, doctor_id, queue_date, queue_number, status) 
 ((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com'))), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), CURRENT_DATE, 1, 'WAITING'),
 ((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com'))), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), CURRENT_DATE, 1, 'WAITING'),
 ((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com'))), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), CURRENT_DATE, 1, 'WAITING');
+
+
+
+-- Sample chat messages removed - chat will start empty for real conversations

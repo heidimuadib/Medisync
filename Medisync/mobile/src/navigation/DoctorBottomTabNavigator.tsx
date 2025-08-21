@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 // Import screens
 import DoctorDashboard from '../screens/DoctorDashboard';
 import DoctorScheduleScreen from '../screens/DoctorScheduleScreen';
-import ChatScreen from '../screens/ChatScreen';
+import DoctorChatScreen from '../screens/DoctorChatScreen';
 import PatientListScreen from '../screens/PatientListScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
@@ -64,7 +64,7 @@ export default function DoctorBottomTabNavigator() {
       />
       <Tab.Screen 
         name="Chat" 
-        component={ChatScreen}
+        component={DoctorChatScreen}
         options={{
           tabBarIcon: ({ focused }) => <TabIcon name="💬" focused={focused} />,
           tabBarLabel: 'Chat',

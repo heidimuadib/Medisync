@@ -6,7 +6,9 @@ import RegisterPage from './pages/RegisterPage';
 import Layout from './components/layout/Layout';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import AdminDashboard from './pages/admin/AdminDashboard';
-
+import DoctorDashboard from './pages/doctor/DoctorDashboard';
+import DoctorChatPage from './pages/doctor/DoctorChatPage';
+import DoctorQueuePage from './pages/doctor/DoctorQueuePage';
 
 function App() {
   return (
@@ -21,9 +23,41 @@ function App() {
         <Route
           path="/admin/dashboard"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={['ADMIN']}>
               <Layout>
                 <AdminDashboard />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Doctor-Only Routes */}
+        <Route
+          path="/doctor"
+          element={
+            <ProtectedRoute roles={['DOCTOR']}>
+              <Layout>
+                <DoctorDashboard />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/chat"
+          element={
+            <ProtectedRoute roles={['DOCTOR']}>
+              <Layout>
+                <DoctorChatPage />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/queue"
+          element={
+            <ProtectedRoute roles={['DOCTOR']}>
+              <Layout>
+                <DoctorQueuePage />
               </Layout>
             </ProtectedRoute>
           }
