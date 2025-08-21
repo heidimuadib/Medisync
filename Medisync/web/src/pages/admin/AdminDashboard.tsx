@@ -1,20 +1,45 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Container,
-  Grid,
-  Paper,
-  Typography,
+import { 
   Box,
+  Typography,
   Card,
   CardContent,
   Button,
-  List,
-  ListItem,
-  ListItemText,
-  ListItemAvatar,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Paper,
   Avatar,
   Chip,
+  IconButton,
+  Collapse,
+  Divider,
+  Tooltip,
+  Badge,
+  LinearProgress,
 } from '@mui/material';
+import {
+  Dashboard as DashboardIcon,
+  People as PeopleIcon,
+  Event as EventIcon,
+  Settings as SettingsIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
+  Visibility as ViewIcon,
+  Edit as EditIcon,
+  Add as AddIcon,
+  Schedule as ScheduleIcon,
+  Warning as WarningIcon,
+  CheckCircle as CheckCircleIcon,
+  TrendingUp as TrendingUpIcon,
+  Person as PersonIcon,
+  LocalHospital as HospitalIcon,
+  Notifications as NotificationsIcon,
+} from '@mui/icons-material';
+import { getDashboardStats, getRecentUsers } from '../../services/adminService';
 import { useAuth } from '../../context/AuthContext';
 
 interface DashboardStats {
@@ -29,14 +54,15 @@ interface DashboardStats {
 interface User {
   id: string;
   email: string;
-  firstName: string;
-  lastName: string;
+  first_name: string;
+  last_name: string;
   role: string;
-  isActive: boolean;
+  is_active: boolean;
 }
 
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [stats, setStats] = useState<DashboardStats>({
     totalUsers: 0,
     totalDoctors: 0,
@@ -54,21 +80,10 @@ export default function AdminDashboard() {
 
   const fetchDashboardData = async () => {
     try {
-      // Mock data for now - replace with actual API calls
-      setStats({
-        totalUsers: 15,
-        totalDoctors: 3,
-        totalPatients: 12,
-        totalAppointments: 25,
-        pendingAppointments: 8,
-        todayAppointments: 3,
-      });
-
-      setRecentUsers([
-        { id: '1', email: 'dr.smith@medisync.com', firstName: 'John', lastName: 'Smith', role: 'DOCTOR', isActive: true },
-        { id: '2', email: 'patient1@medisync.com', firstName: 'Alice', lastName: 'Brown', role: 'PATIENT', isActive: true },
-        { id: '3', email: 'admin@medisync.com', firstName: 'Admin', lastName: 'User', role: 'ADMIN', isActive: true },
-      ]);
+      const statsData = await getDashboardStats();
+      const recentUsersData = await getRecentUsers();
+      setStats(statsData);
+      setRecentUsers(recentUsersData);
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
     } finally {
@@ -84,240 +99,505 @@ export default function AdminDashboard() {
     }
   };
 
-  const StatCard = ({ title, value, icon, color }: { title: string; value: number; icon: string; color: string }) => (
-    <Card sx={{ height: '100%', borderLeft: `4px solid ${color}` }}>
-      <CardContent>
-        <Box display="flex" alignItems="center" justifyContent="space-between">
-          <Box>
-            <Typography variant="h4" component="div" color="text.primary" gutterBottom>
-              {value}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {title}
-            </Typography>
-          </Box>
-          <Box color={color} fontSize="2rem">
-            {icon}
-          </Box>
-        </Box>
-      </CardContent>
-    </Card>
-  );
-
-  const ActionCard = ({ title, subtitle, icon, onClick }: { title: string; subtitle: string; icon: string; onClick: () => void }) => (
-    <Card sx={{ height: '100%', cursor: 'pointer', '&:hover': { boxShadow: 4 } }} onClick={onClick}>
-      <CardContent sx={{ textAlign: 'center', py: 3 }}>
-        <Box color="primary.main" mb={2} fontSize="2rem">
-          {icon}
-        </Box>
-        <Typography variant="h6" component="div" gutterBottom>
-          {title}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {subtitle}
-        </Typography>
-      </CardContent>
-    </Card>
-  );
+  const toggleSidebar = () => setSidebarCollapsed(!sidebarCollapsed);
 
   if (loading) {
     return (
-      <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-        <Typography>Loading dashboard...</Typography>
-      </Container>
+      <Box sx={{ width: '100%', p: 3 }}>
+        <LinearProgress />
+        <Typography variant="h6" sx={{ mt: 2 }}>Loading dashboard...</Typography>
+      </Box>
     );
   }
 
   return (
-    <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
+    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: '#f8fafc' }}>
+      {/* Collapsible Sidebar */}
+      <Box
+        sx={{
+          width: sidebarCollapsed ? 70 : 280,
+          bgcolor: '#1e293b',
+          transition: 'width 0.3s ease',
+          position: 'relative',
+          boxShadow: 2,
+        }}
+      >
+        <Box sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          {!sidebarCollapsed && (
+            <Typography variant="h6" sx={{ color: 'white', fontWeight: 600 }}>
+              MediSync
+            </Typography>
+          )}
+          <IconButton
+            onClick={toggleSidebar}
+            sx={{ color: 'white', ml: 'auto' }}
+            size="small"
+          >
+            {sidebarCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+          </IconButton>
+        </Box>
+
+        <Divider sx={{ bgcolor: '#334155' }} />
+
+        <Box sx={{ p: 2, mt: 2 }}>
+          <SidebarItem
+            icon={<DashboardIcon />}
+            label="Dashboard"
+            active={true}
+            collapsed={sidebarCollapsed}
+            onClick={() => {}}
+          />
+          <SidebarItem
+            icon={<PeopleIcon />}
+            label="Users"
+            active={false}
+            collapsed={sidebarCollapsed}
+            onClick={() => {}}
+          />
+          <SidebarItem
+            icon={<EventIcon />}
+            label="Appointments"
+            active={false}
+            collapsed={sidebarCollapsed}
+            onClick={() => {}}
+          />
+          <SidebarItem
+            icon={<ScheduleIcon />}
+            label="Schedules"
+            active={false}
+            collapsed={sidebarCollapsed}
+            onClick={() => {}}
+          />
+          
+          <Divider sx={{ bgcolor: '#334155', my: 2 }} />
+          
+          <SidebarItem
+            icon={<SettingsIcon />}
+            label="Settings"
+            active={false}
+            collapsed={sidebarCollapsed}
+            onClick={() => {}}
+          />
+        </Box>
+      </Box>
+
+      {/* Main Content */}
+      <Box sx={{ flex: 1, p: 3 }}>
       {/* Header */}
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
         <Box>
-          <Typography variant="h3" component="h1" gutterBottom>
-            Admin Dashboard
+            <Typography variant="h4" sx={{ fontWeight: 700, color: '#1e293b', mb: 1 }}>
+              Welcome back, Admin!
           </Typography>
-          <Typography variant="h6" color="text.secondary">
-            Welcome back, {user?.email}
+            <Typography variant="body1" sx={{ color: '#64748b' }}>
+              Here's what's happening with your system today
           </Typography>
         </Box>
+          
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Tooltip title="Notifications">
+              <IconButton sx={{ bgcolor: '#f1f5f9', '&:hover': { bgcolor: '#e2e8f0' } }}>
+                <Badge badgeContent={3} color="error">
+                  <NotificationsIcon />
+                </Badge>
+              </IconButton>
+            </Tooltip>
+            
+            <Tooltip title="Profile & Settings">
+              <Avatar
+                sx={{
+                  bgcolor: '#3b82f6',
+                  cursor: 'pointer',
+                  '&:hover': { bgcolor: '#2563eb' },
+                }}
+                onClick={() => {}}
+              >
+                A
+              </Avatar>
+            </Tooltip>
         <Button
-          variant="contained"
-          color="error"
+              variant="outlined"
+              size="small"
           onClick={handleLogout}
+              sx={{
+                borderColor: '#e2e8f0',
+                color: '#64748b',
+                '&:hover': {
+                  borderColor: '#3b82f6',
+                  color: '#3b82f6',
+                },
+              }}
         >
           Logout
         </Button>
+          </Box>
       </Box>
 
-      {/* Statistics Section */}
-      <Typography variant="h5" gutterBottom sx={{ mb: 3 }}>
-        System Overview
+        {/* Key Metrics */}
+        <Typography variant="h5" sx={{ fontWeight: 600, color: '#1e293b', mb: 3 }}>
+          Key Metrics
       </Typography>
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={6} md={4}>
-          <StatCard
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 3, mb: 4 }}>
+          <MetricCard
             title="Total Users"
             value={stats.totalUsers}
-            icon="👥"
-            color="#3498db"
+            subtitle="Active accounts"
+            icon={<PeopleIcon />}
+            color="#3b82f6"
+            trend="+12% this week"
+            onClick={() => {}}
           />
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <StatCard
-            title="Doctors"
-            value={stats.totalDoctors}
-            icon="🏥"
-            color="#27ae60"
-          />
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <StatCard
-            title="Patients"
-            value={stats.totalPatients}
-            icon="👤"
-            color="#e74c3c"
-          />
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <StatCard
+          <MetricCard
             title="Appointments"
             value={stats.totalAppointments}
-            icon="📅"
-            color="#f39c12"
+            subtitle={`${stats.pendingAppointments} pending, ${stats.todayAppointments} today`}
+            icon={<EventIcon />}
+            color="#10b981"
+            trend="+5% this week"
+            onClick={() => {}}
           />
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <StatCard
-            title="Pending"
-            value={stats.pendingAppointments}
-            icon="⏳"
-            color="#9b59b6"
+          <MetricCard
+            title="Medical Staff"
+            value={stats.totalDoctors}
+            subtitle={`${stats.totalPatients} patients`}
+            icon={<HospitalIcon />}
+            color="#f59e0b"
+            trend="2 new this month"
+            onClick={() => {}}
           />
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <StatCard
-            title="Today"
-            value={stats.todayAppointments}
-            icon="✅"
-            color="#1abc9c"
-          />
-        </Grid>
-      </Grid>
+        </Box>
 
-      {/* Quick Actions */}
-      <Typography variant="h5" gutterBottom sx={{ mb: 3 }}>
-        Quick Actions
+        {/* Action Center */}
+        <Typography variant="h5" sx={{ fontWeight: 600, color: '#1e293b', mb: 3 }}>
+          Action Center
       </Typography>
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={6} md={3}>
-          <ActionCard
-            title="Manage Users"
-            subtitle="Add, edit, or deactivate users"
-            icon="👥"
-            onClick={() => console.log('Manage Users clicked')}
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 3, mb: 4 }}>
+          <ActionAlert
+            title="Pending Appointments"
+            message={`${stats.pendingAppointments} appointments need your attention`}
+            severity="warning"
+            actionLabel="View Queue"
+            onClick={() => {}}
           />
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
           <ActionCard
-            title="Doctor Management"
-            subtitle="Manage doctor schedules and specializations"
-            icon="🏥"
-            onClick={() => console.log('Doctor Management clicked')}
+            title="Add New User"
+            subtitle="Create doctor or patient accounts"
+            icon={<AddIcon />}
+            onClick={() => {}}
           />
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
           <ActionCard
-            title="Reports"
-            subtitle="View system analytics and reports"
-            icon="📊"
-            onClick={() => console.log('Reports clicked')}
+            title="Manage Schedules"
+            subtitle="Update doctor availability"
+            icon={<ScheduleIcon />}
+            onClick={() => {}}
           />
-        </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <ActionCard
-            title="System Settings"
-            subtitle="Configure system parameters"
-            icon="⚙️"
-            onClick={() => console.log('System Settings clicked')}
-          />
-        </Grid>
-      </Grid>
+        </Box>
 
-      {/* Recent Users */}
-      <Typography variant="h5" gutterBottom sx={{ mb: 3 }}>
+        {/* Recent Users Table */}
+        <Typography variant="h5" sx={{ fontWeight: 600, color: '#1e293b', mb: 3 }}>
         Recent Users
       </Typography>
-      <Paper sx={{ mb: 4 }}>
-        <List>
+        <TableContainer component={Paper} sx={{ boxShadow: 2, borderRadius: 2, mb: 4 }}>
+          <Table>
+            <TableHead>
+              <TableRow sx={{ bgcolor: '#f8fafc' }}>
+                <TableCell sx={{ fontWeight: 600 }}>User</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>Email</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>Role</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
           {recentUsers.map((user) => (
-            <ListItem key={user.id} divider>
-              <ListItemAvatar>
-                <Avatar sx={{ bgcolor: getRoleColor(user.role) }}>
-                  {user.firstName.charAt(0)}
+                <TableRow key={user.id} sx={{ '&:hover': { bgcolor: '#f8fafc' } }}>
+                  <TableCell>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                      <Avatar sx={{ bgcolor: getRoleColor(user.role), width: 32, height: 32 }}>
+                  {user.first_name.charAt(0)}
                 </Avatar>
-              </ListItemAvatar>
-              <ListItemText
-                primary={`${user.firstName} ${user.lastName}`}
-                secondary={user.email}
-              />
-              <Box display="flex" alignItems="center" gap={2}>
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                        {user.first_name} {user.last_name}
+                      </Typography>
+                    </Box>
+                  </TableCell>
+                  <TableCell>
+                    <Typography variant="body2" sx={{ color: '#64748b' }}>
+                      {user.email}
+                    </Typography>
+                  </TableCell>
+                  <TableCell>
                 <Chip
                   label={user.role}
                   size="small"
-                  color={getRoleColor(user.role) === '#e74c3c' ? 'error' : 'primary'}
-                />
+                      sx={{
+                        bgcolor: getRoleChipColor(user.role),
+                        color: 'white',
+                        fontWeight: 500,
+                      }}
+                    />
+                  </TableCell>
+                  <TableCell>
                 <Chip
-                  label={user.isActive ? 'Active' : 'Inactive'}
+                  label={user.is_active ? 'Active' : 'Inactive'}
                   size="small"
-                  color={user.isActive ? 'success' : 'default'}
-                />
+                  color={user.is_active ? 'success' : 'default'}
+                      icon={user.is_active ? <CheckCircleIcon /> : <WarningIcon />}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Box sx={{ display: 'flex', gap: 1 }}>
+                      <Tooltip title="View Profile">
+                        <IconButton size="small" sx={{ color: '#64748b' }}>
+                          <ViewIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Edit User">
+                        <IconButton size="small" sx={{ color: '#64748b' }}>
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
               </Box>
-            </ListItem>
-          ))}
-        </List>
-      </Paper>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
 
-      {/* System Health */}
-      <Typography variant="h5" gutterBottom sx={{ mb: 3 }}>
-        System Health
+        {/* System Health Footer */}
+        <Box sx={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'center',
+          p: 2,
+          bgcolor: 'white',
+          borderRadius: 2,
+          boxShadow: 1,
+          border: '1px solid #e2e8f0'
+        }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981' }} />
+              <Typography variant="body2" sx={{ color: '#64748b' }}>
+                Database: Healthy
       </Typography>
-      <Grid container spacing={3}>
-        <Grid item xs={12} md={4}>
-          <Paper sx={{ p: 3, textAlign: 'center' }}>
-            <Typography variant="h6" gutterBottom>
-              Database Status
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981' }} />
+              <Typography variant="body2" sx={{ color: '#64748b' }}>
+                API: Online
             </Typography>
-            <Chip label="Healthy" color="success" />
-          </Paper>
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <Paper sx={{ p: 3, textAlign: 'center' }}>
-            <Typography variant="h6" gutterBottom>
-              API Status
+            </Box>
+          </Box>
+          <Typography variant="body2" sx={{ color: '#64748b' }}>
+            Last Backup: 2 hours ago
             </Typography>
-            <Chip label="Online" color="success" />
-          </Paper>
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <Paper sx={{ p: 3, textAlign: 'center' }}>
-            <Typography variant="h6" gutterBottom>
-              Last Backup
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              2 hours ago
-            </Typography>
-          </Paper>
-        </Grid>
-      </Grid>
-    </Container>
+        </Box>
+      </Box>
+    </Box>
   );
 }
 
+// Sidebar Item Component
+const SidebarItem = ({ 
+  icon, 
+  label, 
+  active, 
+  collapsed, 
+  onClick 
+}: { 
+  icon: React.ReactNode; 
+  label: string; 
+  active: boolean; 
+  collapsed: boolean; 
+  onClick: () => void; 
+}) => (
+  <Box
+    onClick={onClick}
+    sx={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: 2,
+      p: 2,
+      borderRadius: 2,
+      cursor: 'pointer',
+      transition: 'all 0.2s ease',
+      bgcolor: active ? '#3b82f6' : 'transparent',
+      color: active ? 'white' : '#94a3b8',
+      '&:hover': {
+        bgcolor: active ? '#2563eb' : '#334155',
+        color: 'white',
+      },
+      mb: 1,
+    }}
+  >
+    {icon}
+    {!collapsed && (
+      <Typography variant="body2" sx={{ fontWeight: 500 }}>
+        {label}
+      </Typography>
+    )}
+  </Box>
+);
+
+// Metric Card Component
+const MetricCard = ({ 
+  title, 
+  value, 
+  subtitle, 
+  icon, 
+  color, 
+  trend, 
+  onClick 
+}: { 
+  title: string; 
+  value: number; 
+  subtitle: string; 
+  icon: React.ReactNode; 
+  color: string; 
+  trend: string; 
+  onClick: () => void; 
+}) => (
+  <Card
+    sx={{
+      cursor: 'pointer',
+      transition: 'all 0.2s ease',
+      '&:hover': {
+        transform: 'translateY(-4px)',
+        boxShadow: 4,
+      },
+      border: '1px solid #e2e8f0',
+    }}
+    onClick={onClick}
+  >
+    <CardContent sx={{ p: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+        <Box sx={{ color, p: 1, borderRadius: 2, bgcolor: `${color}15` }}>
+          {icon}
+        </Box>
+        <Typography variant="body2" sx={{ color: '#10b981', fontWeight: 500 }}>
+          {trend}
+        </Typography>
+      </Box>
+      <Typography variant="h3" sx={{ fontWeight: 700, color: '#1e293b', mb: 1 }}>
+        {value}
+      </Typography>
+      <Typography variant="h6" sx={{ color: '#1e293b', mb: 1 }}>
+        {title}
+      </Typography>
+      <Typography variant="body2" sx={{ color: '#64748b' }}>
+        {subtitle}
+      </Typography>
+    </CardContent>
+  </Card>
+);
+
+// Action Alert Component
+const ActionAlert = ({ 
+  title, 
+  message, 
+  severity, 
+  actionLabel, 
+  onClick 
+}: { 
+  title: string; 
+  message: string; 
+  severity: 'warning' | 'error' | 'info'; 
+  actionLabel: string; 
+  onClick: () => void; 
+}) => (
+  <Card
+    sx={{
+      bgcolor: severity === 'warning' ? '#fef3c7' : '#fee2e2',
+      border: `1px solid ${severity === 'warning' ? '#f59e0b' : '#ef4444'}`,
+      cursor: 'pointer',
+      transition: 'all 0.2s ease',
+      '&:hover': {
+        transform: 'translateY(-2px)',
+        boxShadow: 3,
+      },
+    }}
+    onClick={onClick}
+  >
+    <CardContent sx={{ p: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+        <WarningIcon sx={{ color: '#f59e0b', fontSize: 28 }} />
+        <Typography variant="h6" sx={{ fontWeight: 600, color: '#92400e' }}>
+          {title}
+        </Typography>
+      </Box>
+      <Typography variant="body2" sx={{ color: '#92400e', mb: 3 }}>
+        {message}
+      </Typography>
+      <Button
+        variant="contained"
+        size="small"
+        sx={{
+          bgcolor: '#f59e0b',
+          color: 'white',
+          '&:hover': { bgcolor: '#d97706' },
+        }}
+      >
+        {actionLabel}
+      </Button>
+    </CardContent>
+  </Card>
+);
+
+// Action Card Component
+const ActionCard = ({ 
+  title, 
+  subtitle, 
+  icon, 
+  onClick 
+}: { 
+  title: string; 
+  subtitle: string; 
+  icon: React.ReactNode; 
+  onClick: () => void; 
+}) => (
+  <Card
+    sx={{
+      cursor: 'pointer',
+      transition: 'all 0.2s ease',
+      border: '1px solid #e2e8f0',
+      '&:hover': {
+        transform: 'translateY(-2px)',
+        boxShadow: 3,
+        borderColor: '#3b82f6',
+      },
+    }}
+    onClick={onClick}
+  >
+    <CardContent sx={{ p: 3, textAlign: 'center' }}>
+      <Box sx={{ color: '#3b82f6', mb: 2, fontSize: '2rem' }}>
+        {icon}
+      </Box>
+      <Typography variant="h6" sx={{ fontWeight: 600, color: '#1e293b', mb: 1 }}>
+        {title}
+      </Typography>
+      <Typography variant="body2" sx={{ color: '#64748b' }}>
+        {subtitle}
+      </Typography>
+    </CardContent>
+  </Card>
+);
+
 const getRoleColor = (role: string): string => {
   switch (role) {
-    case 'ADMIN': return '#e74c3c';
-    case 'DOCTOR': return '#27ae60';
-    case 'PATIENT': return '#3498db';
-    default: return '#7f8c8d';
+    case 'ADMIN': return '#ef4444';
+    case 'DOCTOR': return '#10b981';
+    case 'PATIENT': return '#3b82f6';
+    default: return '#64748b';
+  }
+};
+
+const getRoleChipColor = (role: string): string => {
+  switch (role) {
+    case 'ADMIN': return '#ef4444';
+    case 'DOCTOR': return '#10b981';
+    case 'PATIENT': return '#3b82f6';
+    default: return '#64748b';
   }
 };
