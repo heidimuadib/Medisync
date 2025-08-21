@@ -86,10 +86,10 @@ export const initiateSignup = async (req: Request, res: Response) => {
 
 export const completeSignup = async (req: Request, res: Response) => {
   try {
-    const { token, password, firstName, lastName } = req.body;
+    const { token, password } = req.body;
     
-    if (!token || !password || !firstName || !lastName) {
-      return res.status(400).json({ message: 'All fields are required' });
+    if (!token || !password) {
+      return res.status(400).json({ message: 'Verification token and password are required' });
     }
     
     const result = await authService.completeSignup(token, password);

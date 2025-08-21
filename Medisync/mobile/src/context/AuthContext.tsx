@@ -22,6 +22,9 @@ type AuthContextType = {
   isAuthenticated: boolean;
   login: (credentials: any) => Promise<void>;
   register: (userData: any) => Promise<any>;
+  initiateSignup: (email: string) => Promise<any>;
+  verifyEmail: (token: string) => Promise<any>;
+  completeSignup: (token: string, password: string) => Promise<any>;
   requestPasswordReset: (email: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -70,6 +73,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (error: any) {
           console.error('Error during registration:', error.response?.data || error.message);
           throw new Error(error.response?.data?.message || 'Registration failed.');
+        }
+      },
+      initiateSignup: async (email: string) => {
+        try {
+          const response = await axios.post(`${API_BASE_URL}/auth/initiate-signup`, { email });
+          console.log('Signup initiated successfully:', response.data);
+          return response.data;
+        } catch (error: any) {
+          console.error('Error during signup initiation:', error.response?.data || error.message);
+          throw new Error(error.response?.data?.message || 'Failed to initiate signup.');
+        }
+      },
+      verifyEmail: async (token: string) => {
+        try {
+          const response = await axios.post(`${API_BASE_URL}/auth/verify-email`, { token });
+          console.log('Email verified successfully:', response.data);
+          return response.data;
+        } catch (error: any) {
+          console.error('Error during email verification:', error.response?.data || error.message);
+          throw new Error(error.response?.data?.message || 'Email verification failed.');
+        }
+      },
+      completeSignup: async (token: string, password: string) => {
+        try {
+          const response = await axios.post(`${API_BASE_URL}/auth/complete-signup`, { token, password });
+          console.log('Signup completed successfully:', response.data);
+          return response.data;
+        } catch (error: any) {
+          console.error('Error during signup completion:', error.response?.data || error.message);
+          throw new Error(error.response?.data?.message || 'Failed to complete signup.');
         }
       },
       requestPasswordReset: async (email: string) => {

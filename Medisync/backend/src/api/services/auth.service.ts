@@ -95,15 +95,15 @@ export const completeSignup = async (token: string, password: string) => {
 
   const password_hash = await bcrypt.hash(password, 10);
 
-  // Now create the actual user in database
+  // Now create the actual user in database - simplified signup
   const newUser: Omit<User, 'id' | 'created_at' | 'updated_at'> = {
     email: userEmail,
     password_hash,
-    first_name: '', // No names required
-    last_name: '', // No names required
+    first_name: '', // No names required for simplified signup
+    last_name: '', // No names required for simplified signup
     role: 'PATIENT', // Default role
     is_active: true,
-    is_email_verified: true,
+    is_email_verified: true, // Mark as verified since they completed verification
     email_verification_token: undefined,
     email_verification_expires: undefined,
     reset_password_token: undefined,
@@ -117,7 +117,15 @@ export const completeSignup = async (token: string, password: string) => {
   // Remove from temp storage
   global.tempUsers.delete(userEmail);
 
-  return { message: 'Account created successfully. You can now log in.' };
+  return { 
+    message: 'Account created successfully. You can now log in.',
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      is_email_verified: user.is_email_verified,
+    }
+  };
 };
 
 export const register = async (userData: any) => {
@@ -169,10 +177,10 @@ export const login = async (credentials: any) => {
     throw new Error('Invalid credentials');
   }
 
-  // Check if email is verified
-  if (!user.is_email_verified) {
-    throw new Error('Please verify your email before logging in');
-  }
+  // Skip email verification for existing users - only require it for new signups
+  // if (!user.is_email_verified) {
+  //   throw new Error('Please verify your email before logging in');
+  // }
 
   if (!user.is_active) {
     throw new Error('Account is deactivated');

@@ -234,20 +234,20 @@ INSERT INTO specializations (name, description) VALUES
 
 -- Insert sample users (password: 'password123' - hashed with bcrypt)
 -- Admin user
-INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role) VALUES
-('admin@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Admin', 'User', '+1234567890', 'ADMIN');
+INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified) VALUES
+('admin@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Admin', 'User', '+1234567890', 'ADMIN', true);
 
 -- Doctor users
-INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role) VALUES
-('dr.smith@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'John', 'Smith', '+1234567891', 'DOCTOR'),
-('dr.johnson@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Sarah', 'Johnson', '+1234567892', 'DOCTOR'),
-('dr.wilson@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Michael', 'Wilson', '+1234567893', 'DOCTOR');
+INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified) VALUES
+('dr.smith@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'John', 'Smith', '+1234567891', 'DOCTOR', true),
+('dr.johnson@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Sarah', 'Johnson', '+1234567892', 'DOCTOR', true),
+('dr.wilson@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Michael', 'Wilson', '+1234567893', 'DOCTOR', true);
 
 -- Patient users
-INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role) VALUES
-('patient1@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Alice', 'Brown', '+1234567894', 'PATIENT'),
-('patient2@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Bob', 'Davis', '+1234567895', 'PATIENT'),
-('patient3@medisync.com', '$2b$10$rQZ8K9LmN2PqR3S4T5U6V7W8X9Y0Z1A2B3C4D5E6F7G8H9I0J1K2L3M4N5O6P', 'Carol', 'Miller', '+1234567896', 'PATIENT');
+INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified) VALUES
+('patient1@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Alice', 'Brown', '+1234567894', 'PATIENT', true),
+('patient2@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Bob', 'Davis', '+1234567895', 'PATIENT', true),
+('patient3@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Carol', 'Miller', '+1234567896', 'PATIENT', true);
 
 -- Insert doctor profiles
 INSERT INTO doctors (user_id, specialization_id, license_number, bio, consultation_fee) VALUES

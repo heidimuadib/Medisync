@@ -10,31 +10,16 @@ interface EmailOptions {
 
 // Create transporter
 const createTransporter = async () => {
-  // For development, use Ethereal Email (fake SMTP service)
-  // For production, replace with your actual SMTP settings
-  if (process.env.NODE_ENV === 'production') {
-    return nodemailer.createTransport({
-      host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port: parseInt(process.env.SMTP_PORT || '587'),
-      secure: false,
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-    });
-  } else {
-         // Use Ethereal for development - create a test account
-     const testAccount = await nodemailer.createTestAccount();
-     return nodemailer.createTransport({
-       host: 'smtp.ethereal.email',
-       port: 587,
-       secure: false,
-       auth: {
-         user: testAccount.user,
-         pass: testAccount.pass,
-       },
-     });
-  }
+  // Use the SMTP settings from your .env file
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: parseInt(process.env.SMTP_PORT || '587'),
+    secure: (process.env.SMTP_PORT === '465'), // true for 465, false for other ports
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
 };
 
 // Send email
@@ -43,19 +28,14 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
     const transporter = await createTransporter();
     
     const mailOptions = {
-      from: process.env.FROM_EMAIL || '"MediSync" <noreply@medisync.com>',
+      from: process.env.FROM_EMAIL,
       to: options.to,
       subject: options.subject,
       html: options.html,
       text: options.text || options.html.replace(/<[^>]*>/g, ''), // Strip HTML for text version
     };
 
-    const info = await transporter.sendMail(mailOptions);
-    
-    // Log preview URL for development (Ethereal Email)
-    if (process.env.NODE_ENV !== 'production') {
-      console.log('Preview URL: %s', nodemailer.getTestMessageUrl(info));
-    }
+    await transporter.sendMail(mailOptions);
     
     console.log('Email sent successfully to:', options.to);
     return true;
