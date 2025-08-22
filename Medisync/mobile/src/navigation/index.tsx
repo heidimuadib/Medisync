@@ -8,11 +8,11 @@ import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen';
 import EmailVerificationScreen from '../screens/EmailVerificationScreen';
 import ResendVerificationScreen from '../screens/ResendVerificationScreen';
-import HomeScreen from '../screens/HomeScreen';
-import ChatScreen from '../screens/ChatScreen';
+import HomeScreen from '../screens/patientmobscreen/HomeScreen';
+import ChatScreen from '../screens/patientmobscreen/ChatScreen';
 import DoctorBottomTabNavigator from './DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './PatientBottomTabNavigator';
-import DoctorChatScreen from '../screens/DoctorChatScreen';
+import DoctorChatScreen from '../screens/docmobscreen/DoctorChatScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -35,9 +35,7 @@ export default function RootNavigator() {
       case 'PATIENT':
         console.log('Routing PATIENT to PatientTabs');
         return 'PatientTabs';
-      case 'ADMIN':
-        console.log('Routing ADMIN to Home');
-        return 'Home';
+
       default:
         console.log('Routing default to Home');
         return 'Home';
@@ -68,11 +66,6 @@ export default function RootNavigator() {
              ) : user?.role === 'PATIENT' ? (
                <>
                  <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
-                 <Stack.Screen name="Chat" component={ChatScreen} />
-               </>
-             ) : user?.role === 'ADMIN' ? (
-               <>
-                 <Stack.Screen name="Home" component={HomeScreen} />
                  <Stack.Screen name="Chat" component={ChatScreen} />
                </>
              ) : (

@@ -3,6 +3,7 @@ import { Server } from 'socket.io';
 import app from './app';
 import { config } from './config';
 import registerSocketHandlers from './sockets';
+import { socketService } from './services/socket.service';
 
 const port = Number(config.port);
 
@@ -25,6 +26,7 @@ export const io = new Server(httpServer, {
 });
 
 registerSocketHandlers(io);
+socketService.setIO(io);
 
 // Listen on all network interfaces (0.0.0.0) to allow external access
 httpServer.listen(port, '0.0.0.0', () => {

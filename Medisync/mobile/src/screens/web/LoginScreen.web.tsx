@@ -9,8 +9,8 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useAuth } from '../context/AuthContext.web';
-import { getApiUrl } from '../utils/networkConfig';
+import { useAuth } from '../../context/AuthContext.web';
+import { getApiUrl } from '../../utils/networkConfig';
 
 type RootStackParamList = {
   Login: undefined;
@@ -223,3 +223,4 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
+

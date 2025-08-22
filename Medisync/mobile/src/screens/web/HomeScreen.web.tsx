@@ -9,8 +9,8 @@ import {
   Alert,
   RefreshControl,
 } from 'react-native';
-import { useAuth } from '../context/AuthContext';
-import { fetchPatientActivity, fetchPatientHealthTips, fetchPatientAppointments } from '../services/patientService.web';
+import { useAuth } from '../../context/AuthContext.web';
+import { fetchPatientActivity, fetchPatientHealthTips } from '../../services/patientService.web';
 
 interface Activity {
   id: string;
@@ -25,19 +25,10 @@ interface HealthTip {
   content: string;
 }
 
-interface Appointment {
-  id: string;
-  appointmentTime: string;
-  doctorName: string;
-  appointmentReason: string;
-  appointmentLocation: string;
-}
-
-export default function PatientDashboard() {
+export default function HomeScreen() {
   const { user, logout } = useAuth();
   const [activity, setActivity] = useState<Activity[]>([]);
   const [healthTips, setHealthTips] = useState<HealthTip[]>([]);
-  const [upcomingAppointments, setUpcomingAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -47,25 +38,14 @@ export default function PatientDashboard() {
 
   const fetchDashboardData = async () => {
     try {
-      setLoading(true);
-      console.log('Fetching dashboard data...');
-      
-      const [activityData, healthTipsData, appointmentsData] = await Promise.all([
-        fetchPatientActivity(),
-        fetchPatientHealthTips(),
-        fetchPatientAppointments(),
-      ]);
-      
-      console.log('Activity data:', activityData);
-      console.log('Health tips data:', healthTipsData);
-      console.log('Appointments data:', appointmentsData);
-      
-      setActivity(activityData as Activity[]);
-      setHealthTips(healthTipsData as HealthTip[]);
-      setUpcomingAppointments(appointmentsData as Appointment[]);
+      const fetchedActivity = await fetchPatientActivity();
+      const fetchedHealthTips = await fetchPatientHealthTips();
+
+      setActivity(fetchedActivity as Activity[]);
+      setHealthTips(fetchedHealthTips as HealthTip[]);
     } catch (error) {
-      console.error('Error fetching patient dashboard data:', error);
-      Alert.alert('Error', 'Failed to load dashboard data');
+      console.error('Error fetching home screen data:', error);
+      Alert.alert('Error', 'Failed to load home screen data');
     } finally {
       setLoading(false);
     }
@@ -84,7 +64,7 @@ export default function PatientDashboard() {
   if (loading) {
     return (
       <View style={styles.container}>
-        <Text>Loading dashboard...</Text>
+        <Text>Loading home screen...</Text>
       </View>
     );
   }
@@ -92,7 +72,7 @@ export default function PatientDashboard() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.welcomeText}>Welcome back, {user?.first_name}!</Text>
+        <Text style={styles.welcomeText}>Welcome back, {user?.email}!</Text>
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Text style={styles.logoutButtonText}>Logout</Text>
         </TouchableOpacity>
@@ -106,11 +86,6 @@ export default function PatientDashboard() {
         }
       >
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Patient Dashboard</Text>
-          <Text style={styles.sectionSubtitle}>Manage your healthcare journey</Text>
-        </View>
-
-        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
           <View style={styles.quickActions}>
             <TouchableOpacity style={styles.actionCard}>
@@ -120,15 +95,15 @@ export default function PatientDashboard() {
             </TouchableOpacity>
             
             <TouchableOpacity style={styles.actionCard}>
-              <Text style={styles.actionIcon}>📋</Text>
-              <Text style={styles.actionTitle}>My Appointments</Text>
-              <Text style={styles.actionSubtitle}>View upcoming visits</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.actionCard}>
               <Text style={styles.actionIcon}>💬</Text>
               <Text style={styles.actionTitle}>Chat Support</Text>
               <Text style={styles.actionSubtitle}>Get help instantly</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.actionCard}>
+              <Text style={styles.actionIcon}>📋</Text>
+              <Text style={styles.actionTitle}>My Appointments</Text>
+              <Text style={styles.actionSubtitle}>View upcoming visits</Text>
             </TouchableOpacity>
             
             <TouchableOpacity style={styles.actionCard}>
@@ -169,22 +144,6 @@ export default function PatientDashboard() {
             ))
           ) : (
             <Text>No health tips available.</Text>
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Upcoming Appointments</Text>
-          {upcomingAppointments.length > 0 ? (
-            upcomingAppointments.map((appointment) => (
-              <View key={appointment.id} style={styles.appointmentCard}>
-                <Text style={styles.appointmentTime}>{appointment.appointmentTime}</Text>
-                <Text style={styles.doctorName}>{appointment.doctorName}</Text>
-                <Text style={styles.appointmentReason}>{appointment.appointmentReason}</Text>
-                <Text style={styles.appointmentLocation}>{appointment.appointmentLocation}</Text>
-              </View>
-            ))
-          ) : (
-            <Text>No upcoming appointments.</Text>
           )}
         </View>
       </ScrollView>
@@ -234,11 +193,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     color: '#2c3e50',
-    marginBottom: 8,
-  },
-  sectionSubtitle: {
-    fontSize: 14,
-    color: '#7f8c8d',
     marginBottom: 16,
   },
   quickActions: {
@@ -327,32 +281,5 @@ const styles = StyleSheet.create({
     color: '#2c3e50',
     lineHeight: 20,
   },
-  appointmentCard: {
-    backgroundColor: '#fff3cd',
-    padding: 20,
-    borderRadius: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: '#ffc107',
-  },
-  appointmentTime: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#856404',
-    marginBottom: 8,
-  },
-  doctorName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 4,
-  },
-  appointmentReason: {
-    fontSize: 14,
-    color: '#7f8c8d',
-    marginBottom: 4,
-  },
-  appointmentLocation: {
-    fontSize: 12,
-    color: '#856404',
-  },
 });
+

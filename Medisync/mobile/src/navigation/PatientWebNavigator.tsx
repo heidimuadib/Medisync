@@ -3,9 +3,9 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 
 // Import screens
-import PatientDashboard from '../screens/PatientDashboard';
-import AppointmentsScreen from '../screens/AppointmentsScreen';
-import PatientChatScreen from '../screens/PatientChatScreen.web';
+import PatientDashboard from '../screens/patientmobscreen/PatientDashboard';
+import AppointmentsScreen from '../screens/patientmobscreen/AppointmentsScreen';
+import MessagesScreen from '../screens/patientwebscreen/PatientMessagesScreen.web';
 import ProfileScreen from '../screens/ProfileScreen';
 
 interface MenuItem {
@@ -18,7 +18,7 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   { id: 'home', label: 'Home', icon: '🏠', component: PatientDashboard },
   { id: 'appointments', label: 'Appointments', icon: '🗓️', component: AppointmentsScreen },
-  { id: 'messages', label: 'Messages', icon: '💬', component: PatientChatScreen },
+  { id: 'messages', label: 'Messages', icon: '💬', component: MessagesScreen },
   { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];
 
@@ -67,7 +67,7 @@ export default function PatientWebNavigator() {
         <ActiveComponent />
       </View>
 
-      {/* Bottom Navigation Bar - Only show on mobile */}
+      {/* Bottom Navigation Bar - Only show on mobile, matching native design */}
       {isMobile && (
         <View style={styles.bottomNav}>
           {menuItems.map((item) => (
@@ -79,7 +79,12 @@ export default function PatientWebNavigator() {
               ]}
               onPress={() => setActiveScreen(item.id)}
             >
-              <Text style={styles.bottomNavIcon}>{item.icon}</Text>
+              <Text style={[
+                styles.bottomNavIcon,
+                activeScreen === item.id && styles.activeBottomNavIcon
+              ]}>
+                {item.icon}
+              </Text>
               <Text style={[
                 styles.bottomNavLabel,
                 activeScreen === item.id && styles.activeBottomNavLabel
@@ -169,8 +174,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#e9ecef',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingBottom: 8,
+    paddingTop: 8,
+    height: 70,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.1,
@@ -180,24 +186,29 @@ const styles = StyleSheet.create({
   bottomNavItem: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 8,
     borderRadius: 8,
   },
   activeBottomNavItem: {
-    backgroundColor: '#f0f9ff',
+    backgroundColor: 'transparent',
   },
   bottomNavIcon: {
     fontSize: 20,
-    marginBottom: 4,
+    color: '#7f8c8d',
+    marginBottom: 2,
+  },
+  activeBottomNavIcon: {
+    color: '#3498db',
   },
   bottomNavLabel: {
-    fontSize: 10,
-    color: '#6b7280',
-    fontWeight: '500',
+    fontSize: 12,
+    color: '#7f8c8d',
+    fontWeight: '600',
     textAlign: 'center',
+    marginTop: 4,
   },
   activeBottomNavLabel: {
     color: '#3498db',
-    fontWeight: '600',
   },
 });

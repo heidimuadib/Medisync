@@ -9,8 +9,8 @@ import {
   Alert,
   RefreshControl,
 } from 'react-native';
-import { useAuth } from '../context/AuthContext';
-import { fetchPatientActivity, fetchPatientHealthTips } from '../services/patientService.web';
+import { useAuth } from '../../context/AuthContext';
+import { fetchPatientActivity, fetchPatientHealthTips } from '../../services/patientService';
 
 interface Activity {
   id: string;
@@ -99,6 +99,18 @@ export default function HomeScreen() {
               <Text style={styles.actionTitle}>Chat Support</Text>
               <Text style={styles.actionSubtitle}>Get help instantly</Text>
             </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.actionCard}>
+              <Text style={styles.actionIcon}>📋</Text>
+              <Text style={styles.actionTitle}>My Appointments</Text>
+              <Text style={styles.actionSubtitle}>View upcoming visits</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.actionCard}>
+              <Text style={styles.actionIcon}>📊</Text>
+              <Text style={styles.actionTitle}>Health Records</Text>
+              <Text style={styles.actionSubtitle}>View medical history</Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -150,14 +162,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 16,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#3498db',
     borderBottomWidth: 1,
-    borderBottomColor: '#e1e8ed',
+    borderBottomColor: '#2980b9',
   },
   welcomeText: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: '#ffffff',
   },
   logoutButton: {
     backgroundColor: '#e74c3c',
@@ -185,15 +197,16 @@ const styles = StyleSheet.create({
   },
   quickActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: 12,
   },
   actionCard: {
-    flex: 1,
     backgroundColor: '#ffffff',
     padding: 20,
     borderRadius: 12,
-    marginHorizontal: 4,
     alignItems: 'center',
+    minWidth: '48%',
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
@@ -208,11 +221,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   actionTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: '#2c3e50',
-    marginBottom: 4,
     textAlign: 'center',
+    marginBottom: 4,
   },
   actionSubtitle: {
     fontSize: 12,
@@ -223,6 +236,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     padding: 20,
     borderRadius: 12,
+    marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
@@ -254,6 +268,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderLeftWidth: 4,
     borderLeftColor: '#27ae60',
+    marginBottom: 12,
   },
   tipTitle: {
     fontSize: 16,
@@ -267,3 +282,4 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 });
+

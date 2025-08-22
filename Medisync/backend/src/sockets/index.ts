@@ -37,6 +37,14 @@ export default function registerSocketHandlers(io: Server) {
     socket.on('chat:join', ({ roomId }) => socket.join(`chat:dm:${roomId}`));
     socket.on('chat:leave', ({ roomId }) => socket.leave(`chat:dm:${roomId}`));
     
+    // Listen for new_message events from the mobile app (for real-time updates)
+    socket.on('new_message', (data: any) => {
+      console.log('📱 Received new_message event from mobile app:', data);
+      // This event is emitted by the mobile app when sending messages
+      // The actual message saving is handled by the API endpoint
+      // This is just for real-time synchronization
+    });
+
     socket.on('chat:message', async ({ roomId, receiverId, messageText }) => {
       try {
         console.log('=== SOCKET MESSAGE DEBUG ===');

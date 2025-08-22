@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { pool } from '../../config/database';
+import { socketService } from '../../services/socket.service';
 
 // Get chat messages between two users
 export const getMessages = async (req: Request, res: Response) => {
@@ -47,7 +48,12 @@ export const sendMessage = async (req: Request, res: Response) => {
       `;
       
       const result = await pool.query(query, [senderId, receiverId, content]);
-      res.status(201).json(result.rows[0]);
+      const savedMessage = result.rows[0];
+      
+      // Broadcast the new message via Socket.IO for real-time updates
+      socketService.broadcastNewMessage(savedMessage);
+      
+      res.status(201).json(savedMessage);
     } catch (error) {
       // If messages table doesn't exist, return a mock response
       console.log('Messages table not found, returning mock response');
@@ -59,6 +65,10 @@ export const sendMessage = async (req: Request, res: Response) => {
         created_at: new Date().toISOString(),
         is_read: false
       };
+      
+      // Broadcast the mock message via Socket.IO for real-time updates
+      socketService.broadcastNewMessage(mockMessage);
+      
       res.status(201).json(mockMessage);
     }
   } catch (error) {

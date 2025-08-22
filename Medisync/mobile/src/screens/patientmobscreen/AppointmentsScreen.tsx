@@ -1,15 +1,11 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-} from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 
 export default function AppointmentsScreen() {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Appointments</Text>
-      <Text style={styles.subtitle}>Appointment booking coming soon...</Text>
+      <Text style={styles.text}>Appointments Screen</Text>
+      <Text style={styles.subtext}>Coming soon...</Text>
     </View>
   );
 }
@@ -17,21 +13,19 @@ export default function AppointmentsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    backgroundColor: '#f8f9fa',
   },
-  title: {
+  text: {
     fontSize: 24,
     fontWeight: 'bold',
     color: '#2c3e50',
-    textAlign: 'center',
     marginBottom: 8,
   },
-  subtitle: {
+  subtext: {
     fontSize: 16,
     color: '#7f8c8d',
-    textAlign: 'center',
   },
 });
+

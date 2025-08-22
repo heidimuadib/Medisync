@@ -4,7 +4,7 @@ import axios from 'axios'; // Import axios
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
-type Role = 'PATIENT' | 'DOCTOR' | 'ADMIN';
+type Role = 'PATIENT' | 'DOCTOR';
 type User = { id: string; email: string; role: Role; first_name?: string; last_name?: string } | null;
 
 // Define your API base URL (Expo-aware, with emulator/simulator friendly fallbacks)

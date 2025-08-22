@@ -3,10 +3,10 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text, View } from 'react-native';
 
 // Import screens
-import DoctorDashboard from '../screens/DoctorDashboard';
-import DoctorScheduleScreen from '../screens/DoctorScheduleScreen';
-import DoctorMessagesScreen from '../screens/DoctorMessagesScreen';
-import PatientListScreen from '../screens/PatientListScreen';
+import DoctorDashboard from '../screens/docmobscreen/DoctorDashboard';
+import DoctorScheduleScreen from '../screens/docmobscreen/DoctorScheduleScreen';
+import DoctorMessagesScreen from '../screens/docmobscreen/DoctorMessagesScreen';
+import PatientListScreen from '../screens/docwebscreen/PatientListScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
 const Tab = createBottomTabNavigator();

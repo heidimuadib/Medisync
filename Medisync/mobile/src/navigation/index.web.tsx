@@ -2,16 +2,16 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext.web';
-import LoginScreen from '../screens/LoginScreen.web';
-import RegisterScreen from '../screens/RegisterScreen.web';
-import ForgotPasswordScreen from '../screens/ForgotPasswordScreen.web';
-import ResetPasswordScreen from '../screens/ResetPasswordScreen.web';
-import EmailVerificationScreen from '../screens/EmailVerificationScreen.web';
-import ResendVerificationScreen from '../screens/ResendVerificationScreen.web';
-import HomeScreen from '../screens/HomeScreen.web';
+import LoginScreen from '../screens/web/LoginScreen.web';
+import RegisterScreen from '../screens/web/RegisterScreen.web';
+import ForgotPasswordScreen from '../screens/web/ForgotPasswordScreen.web';
+import ResetPasswordScreen from '../screens/web/ResetPasswordScreen.web';
+import EmailVerificationScreen from '../screens/web/EmailVerificationScreen.web';
+import ResendVerificationScreen from '../screens/web/ResendVerificationScreen.web';
+import HomeScreen from '../screens/web/HomeScreen.web';
 import DoctorWebNavigator from './DoctorWebNavigator';
 import PatientWebNavigator from './PatientWebNavigator';
-import AdminWebNavigator from './AdminWebNavigator';
+
 
 const Stack = createNativeStackNavigator();
 
@@ -37,9 +37,7 @@ export default function RootNavigator() {
         {isAuthenticated && user?.role === 'PATIENT' && (
           <Stack.Screen name="PatientApp" component={PatientWebNavigator} />
         )}
-        {isAuthenticated && user?.role === 'ADMIN' && (
-          <Stack.Screen name="AdminApp" component={AdminWebNavigator} />
-        )}
+
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -92,6 +92,38 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Test Socket.IO broadcasting endpoint
+app.post('/api/test-socket', (req, res) => {
+  try {
+    const { message } = req.body;
+    if (!message) {
+      return res.status(400).json({ error: 'Message is required' });
+    }
+    
+    // Import socket service here to avoid circular dependencies
+    const { socketService } = require('./services/socket.service');
+    
+    // Broadcast a test message
+    socketService.broadcastNewMessage({
+      id: 'test-' + Date.now(),
+      sender_id: 'test-sender',
+      receiver_id: 'test-receiver',
+      content: message,
+      created_at: new Date().toISOString(),
+      is_read: false
+    });
+    
+    res.json({ 
+      success: true, 
+      message: 'Test message broadcasted via Socket.IO',
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Error testing socket:', error);
+    res.status(500).json({ error: 'Failed to test socket' });
+  }
+});
+
 export default app;
 
 

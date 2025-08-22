@@ -3,10 +3,10 @@ import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-nati
 import { useWindowDimensions } from 'react-native';
 
 // Import screens
-import DoctorDashboard from '../screens/DoctorDashboard';
-import DoctorScheduleScreen from '../screens/DoctorScheduleScreen';
-import DoctorChatScreen from '../screens/DoctorChatScreen';
-import PatientListScreen from '../screens/PatientListScreen';
+import DoctorDashboard from '../screens/docmobscreen/DoctorDashboard';
+import DoctorScheduleScreen from '../screens/docmobscreen/DoctorScheduleScreen';
+import DoctorMessagesScreen from '../screens/docmobscreen/DoctorMessagesScreen';
+import PatientListScreen from '../screens/docwebscreen/PatientListScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
 interface MenuItem {
@@ -19,7 +19,7 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '📊', component: DoctorDashboard },
   { id: 'schedule', label: 'Schedule', icon: '🗓️', component: DoctorScheduleScreen },
-  { id: 'chat', label: 'Chat', icon: '💬', component: DoctorChatScreen },
+  { id: 'messages', label: 'Messages', icon: '💬', component: DoctorMessagesScreen },
   { id: 'patients', label: 'Patients', icon: '👥', component: PatientListScreen },
   { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];
@@ -69,7 +69,7 @@ export default function DoctorWebNavigator() {
         <ActiveComponent />
       </View>
 
-      {/* Bottom Navigation Bar - Only show on mobile */}
+      {/* Bottom Navigation Bar - Only show on mobile, matching native design */}
       {isMobile && (
         <View style={styles.bottomNav}>
           {menuItems.map((item) => (
@@ -81,7 +81,12 @@ export default function DoctorWebNavigator() {
               ]}
               onPress={() => setActiveScreen(item.id)}
             >
-              <Text style={styles.bottomNavIcon}>{item.icon}</Text>
+              <Text style={[
+                styles.bottomNavIcon,
+                activeScreen === item.id && styles.activeBottomNavIcon
+              ]}>
+                {item.icon}
+              </Text>
               <Text style={[
                 styles.bottomNavLabel,
                 activeScreen === item.id && styles.activeBottomNavLabel
@@ -171,8 +176,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#e9ecef',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingBottom: 8,
+    paddingTop: 8,
+    height: 70,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.1,
@@ -182,24 +188,29 @@ const styles = StyleSheet.create({
   bottomNavItem: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 8,
     borderRadius: 8,
   },
   activeBottomNavItem: {
-    backgroundColor: '#f0f9ff',
+    backgroundColor: 'transparent',
   },
   bottomNavIcon: {
     fontSize: 20,
-    marginBottom: 4,
+    color: '#7f8c8d',
+    marginBottom: 2,
+  },
+  activeBottomNavIcon: {
+    color: '#27ae60',
   },
   bottomNavLabel: {
-    fontSize: 10,
-    color: '#6b7280',
-    fontWeight: '500',
+    fontSize: 12,
+    color: '#7f8c8d',
+    fontWeight: '600',
     textAlign: 'center',
+    marginTop: 4,
   },
   activeBottomNavLabel: {
     color: '#27ae60',
-    fontWeight: '600',
   },
 });

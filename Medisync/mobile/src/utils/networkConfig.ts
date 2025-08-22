@@ -1,34 +1,16 @@
-// Network configuration - automatically detect the current host
+// Network configuration for mobile app
+// For mobile development, use your computer's IP address instead of localhost
+
+// Replace this with your computer's actual IP address on your local network
+const LOCAL_IP = '10.225.26.86'; // Your actual IP address
+
 export const getNetworkConfig = () => {
-  if (typeof (globalThis as any).window === 'undefined') {
-    return {
-      backendUrl: 'http://localhost:3001',
-      socketUrl: 'http://localhost:3001',
-      isExternalAccess: false,
-      currentUrl: 'http://localhost:8081',
-    };
-  }
-  
-  const window = (globalThis as any).window;
-  const hostname = window.location.hostname;
-  const port = window.location.port;
-  
-  // If accessing from external IP, use that IP for backend
-  if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-    return {
-      backendUrl: `http://${hostname}:3001`,
-      socketUrl: `http://${hostname}:3001`,
-      isExternalAccess: true,
-      currentUrl: `${window.location.protocol}//${hostname}:${port}`,
-    };
-  }
-  
-  // Local development
+  // For mobile development, always use the local IP address
   return {
-    backendUrl: 'http://localhost:3001',
-    socketUrl: 'http://localhost:3001',
-    isExternalAccess: false,
-    currentUrl: `${window.location.protocol}//${hostname}:${port}`,
+    backendUrl: `http://${LOCAL_IP}:3001`,
+    socketUrl: `http://${LOCAL_IP}:3001`,
+    isExternalAccess: true,
+    currentUrl: `http://${LOCAL_IP}:8081`,
   };
 };
 

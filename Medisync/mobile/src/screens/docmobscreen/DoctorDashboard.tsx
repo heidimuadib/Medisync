@@ -8,8 +8,8 @@ import {
   Alert,
   RefreshControl,
 } from 'react-native';
-import { useAuth } from '../context/AuthContext';
-import { fetchDoctorAppointments, fetchDoctorQueue } from '../services/doctorService.web';
+import { useAuth } from '../../context/AuthContext';
+import { fetchDoctorAppointments, fetchDoctorQueue } from '../../services/doctorService';
 
 interface Appointment {
   id: string;

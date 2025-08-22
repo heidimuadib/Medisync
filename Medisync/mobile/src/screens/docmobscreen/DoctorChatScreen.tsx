@@ -13,7 +13,7 @@ import {
   Alert,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import * as SecureStore from 'expo-secure-store';
 import io from 'socket.io-client';
 import axios from 'axios';

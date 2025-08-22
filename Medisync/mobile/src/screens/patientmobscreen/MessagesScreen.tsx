@@ -11,20 +11,10 @@ import {
   Platform,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { useAuth } from '../context/AuthContext';
-import * as SecureStore from 'expo-secure-store';
+import { useAuth } from '../../context/AuthContext';
 import axios from 'axios';
-import Constants from 'expo-constants';
-
-// Use the same API configuration as AuthContext for consistency
-const expoHost = Constants?.expoConfig?.hostUri?.split(':')[0];
-const API_BASE_URL = (expoHost
-  ? `http://${expoHost}:3001/api`
-  : Platform.select({
-      android: 'http://10.0.2.2:3001/api',
-      ios: 'http://localhost:3001/api',
-      default: 'http://localhost:3001/api',
-    })) as string;
+import * as SecureStore from 'expo-secure-store';
+import { getApiUrl } from '../../utils/networkConfig';
 
 interface Doctor {
   id: string;
@@ -40,12 +30,29 @@ interface Doctor {
 }
 
 export default function MessagesScreen() {
-  const navigation = useNavigation();
   const { user } = useAuth();
+  const navigation = useNavigation();
   const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [conversations, setConversations] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredDoctors, setFilteredDoctors] = useState<Doctor[]>([]);
+
+  useEffect(() => {
+    fetchDoctors();
+  }, []);
+
+  useEffect(() => {
+    if (searchQuery.trim() === '') {
+      setFilteredDoctors(doctors);
+    } else {
+      const filtered = doctors.filter(doctor =>
+        `${doctor.first_name} ${doctor.last_name}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        doctor.specialization.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      setFilteredDoctors(filtered);
+    }
+  }, [searchQuery, doctors]);
 
   // Fetch doctors from database
   const fetchDoctors = async () => {
@@ -54,13 +61,14 @@ export default function MessagesScreen() {
       const token = await SecureStore.getItemAsync('access_token');
       
       if (!token) {
-        console.error('No authentication token');
+        console.error('No access token found');
         return;
       }
 
-      console.log('Fetching doctors from:', `${API_BASE_URL}/users/doctors/conversations`);
+      const apiUrl = getApiUrl('/users/doctors/conversations');
+      console.log('Fetching doctors from:', apiUrl);
       
-      const response = await axios.get(`${API_BASE_URL}/users/doctors/conversations`, {
+      const response = await axios.get(apiUrl, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -74,7 +82,7 @@ export default function MessagesScreen() {
           first_name: doctor.first_name || '',
           last_name: doctor.last_name || '',
           email: doctor.email,
-          specialization: doctor.specialization || 'General Medicine',
+          specialization: doctor.specialization || 'General',
           lastMessage: doctor.lastMessage || 'No messages yet',
           lastMessageTime: doctor.lastMessageTime,
           unreadCount: doctor.unreadCount || 0,
@@ -82,79 +90,73 @@ export default function MessagesScreen() {
           lastSeen: doctor.lastSeen || 'No recent activity'
         }));
         
+        // Separate doctors with conversations and sort by last message time
+        const withConversations = doctorsData
+          .filter((doctor: Doctor) => doctor.lastMessage && doctor.lastMessage !== 'No messages yet')
+          .sort((a, b) => {
+            if (!a.lastMessageTime || !b.lastMessageTime) return 0;
+            return new Date(b.lastMessageTime).getTime() - new Date(a.lastMessageTime).getTime();
+          });
+        
+        const withoutConversations = doctorsData.filter((doctor: Doctor) => 
+          !doctor.lastMessage || doctor.lastMessage === 'No messages yet'
+        );
+        
+        // Set all doctors for the carousel, conversations for the list
         setDoctors(doctorsData);
         setFilteredDoctors(doctorsData);
+        setConversations(withConversations);
+        
+        // Log conversation data for debugging
+        console.log('Doctors with conversations:', withConversations.length);
+        console.log('Doctors without conversations:', withoutConversations.length);
+        if (withConversations.length > 0) {
+          console.log('Sample conversation:', withConversations[0]);
+        }
       } else {
         console.log('No doctors data or invalid response format');
         setDoctors([]);
         setFilteredDoctors([]);
+        setConversations([]);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching doctors:', error);
-      setDoctors([]);
-      setFilteredDoctors([]);
+      if (error.response) {
+        console.error('Response status:', error.response.status);
+        console.error('Response data:', error.response.data);
+      } else if (error.request) {
+        console.error('Request error:', error.request);
+      } else {
+        console.error('Error message:', error.message);
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  // Filter doctors based on search query
-  useEffect(() => {
-    if (searchQuery.trim() === '') {
-      setFilteredDoctors(doctors);
-    } else {
-      const filtered = doctors.filter(doctor => 
-        doctor.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        doctor.last_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        doctor.specialization.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-      setFilteredDoctors(filtered);
-    }
-  }, [searchQuery, doctors]);
-
-  // Fetch doctors on component mount
-  useEffect(() => {
-    fetchDoctors();
-  }, []);
-
-  // Navigate to chat with selected doctor
   const handleDoctorPress = (doctor: Doctor) => {
-    console.log('Navigating to chat with:', doctor);
-    (navigation as any).navigate('Chat', { 
-      doctor: {
-        id: doctor.id,
-        name: `${doctor.first_name} ${doctor.last_name}`,
-        specialization: doctor.specialization,
-        isOnline: doctor.isOnline,
-        lastSeen: doctor.lastSeen
-      }
+    navigation.navigate('Chat', {
+      doctorId: doctor.id,
+      doctorName: `${doctor.first_name} ${doctor.last_name}`,
     });
   };
 
-  // Get initials for avatar
-  const getInitials = (firstName: string, lastName: string): string => {
-    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
-  };
-
-  // Format last message time
-  const formatLastMessageTime = (timestamp: string | undefined): string => {
-    if (!timestamp) return '';
-    
-    const date = new Date(timestamp);
+  const formatTimeAgo = (timestamp: string) => {
     const now = new Date();
-    const diffInHours = (now.getTime() - date.getTime()) / (1000 * 60 * 60);
+    const messageTime = new Date(timestamp);
+    const diffInMinutes = Math.floor((now.getTime() - messageTime.getTime()) / (1000 * 60));
     
-    if (diffInHours < 1) return 'Just now';
-    if (diffInHours < 24) return `${Math.floor(diffInHours)}h ago`;
-    if (diffInHours < 48) return 'Yesterday';
-      return date.toLocaleDateString();
+    if (diffInMinutes < 1) return 'Just now';
+    if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
+    return `${Math.floor(diffInMinutes / 1440)}d ago`;
   };
 
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#ffffff" />
-        <Text style={styles.loadingText}>Loading doctors...</Text>
+        <ActivityIndicator size="large" color="#3b82f6" />
+        <Text style={styles.loadingText}>Loading messages...</Text>
       </View>
     );
   }
@@ -165,33 +167,33 @@ export default function MessagesScreen() {
       <View style={styles.header}>
         <TouchableOpacity style={styles.menuButton}>
           <Text style={styles.menuIcon}>☰</Text>
-          </TouchableOpacity>
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>MESSAGES</Text>
         <TouchableOpacity style={styles.userAvatar}>
           <Text style={styles.userAvatarText}>
-            {user ? getInitials(user.first_name || '', user.last_name || '') : 'U'}
-            </Text>
+            {user?.first_name?.charAt(0)}{user?.last_name?.charAt(0)}
+          </Text>
         </TouchableOpacity>
-          </View>
+      </View>
 
       {/* Search Bar */}
       <View style={styles.searchContainer}>
-        <View style={styles.searchWrapper}>
+        <View style={styles.searchBar}>
           <Text style={styles.searchIcon}>🔍</Text>
           <TextInput
             style={styles.searchInput}
             placeholder="Search doctors..."
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholderTextColor="#94a3b8"
+            placeholderTextColor="#9ca3af"
           />
         </View>
-              </View>
-              
-      {/* Horizontal Doctors Carousel */}
-      {filteredDoctors.length > 0 && (
-        <View style={styles.carouselSection}>
-          <Text style={styles.sectionTitle}>Available Doctors</Text>
+      </View>
+
+      {/* Available Doctors (Horizontal Carousel) */}
+      <View style={styles.carouselSection}>
+        <Text style={styles.sectionTitle}>Available Doctors</Text>
+        {filteredDoctors.length > 0 ? (
           <FlatList
             data={filteredDoctors}
             horizontal
@@ -206,101 +208,95 @@ export default function MessagesScreen() {
                 {/* Avatar with Unread Badge */}
                 <View style={styles.avatarContainer}>
                   <Text style={styles.avatarText}>
-                    {getInitials(item.first_name, item.last_name)}
+                    {item.first_name.charAt(0)}{item.last_name.charAt(0)}
                   </Text>
                   {item.unreadCount > 0 && (
                     <View style={styles.unreadBadge}>
                       <Text style={styles.unreadCount}>{item.unreadCount}</Text>
                     </View>
                   )}
+                  {item.isOnline && <View style={styles.onlineIndicator} />}
                 </View>
                 
-                {/* Doctor Name */}
+                {/* Doctor Info */}
                 <Text style={styles.doctorName} numberOfLines={1}>
                   Dr. {item.first_name} {item.last_name}
                 </Text>
-                
-                {/* Specialization */}
                 <Text style={styles.doctorSpecialization} numberOfLines={1}>
                   {item.specialization}
                 </Text>
-            </TouchableOpacity>
+              </TouchableOpacity>
             )}
             keyExtractor={(item) => item.id}
           />
-                  </View>
-                )}
-                
-      {/* Recent Conversations List */}
+        ) : (
+          <View style={styles.emptyCarouselState}>
+            <Text style={styles.emptyStateText}>No doctors available</Text>
+            <Text style={styles.emptyStateSubtext}>Check back later</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Recent Conversations */}
       <View style={styles.conversationsSection}>
         <Text style={styles.sectionTitle}>Recent Conversations</Text>
-        {filteredDoctors.length > 0 ? (
-          <FlatList
-            data={filteredDoctors}
-            showsVerticalScrollIndicator={false}
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                style={styles.conversationItem}
-                onPress={() => handleDoctorPress(item)}
-                activeOpacity={0.7}
-              >
-                {/* Avatar */}
-                <View style={styles.conversationAvatar}>
-                  <Text style={styles.conversationAvatarText}>
-                    {getInitials(item.first_name, item.last_name)}
-                  </Text>
-                </View>
-
-                {/* Conversation Details */}
-                <View style={styles.conversationContent}>
-                  <View style={styles.conversationHeader}>
-                    <Text style={styles.conversationName}>
-                      Dr. {item.first_name} {item.last_name}
-                    </Text>
-                    <Text style={styles.conversationTime}>
-                      {formatLastMessageTime(item.lastMessageTime)}
-                    </Text>
-                  </View>
-                  
-                  <Text style={styles.lastMessage} numberOfLines={1}>
-                    {item.lastMessage}
-                  </Text>
-                </View>
-
-                {/* Unread Badge */}
-                {item.unreadCount > 0 && (
+        {conversations.length > 0 ? (
+          conversations.map((doctor) => (
+            <TouchableOpacity
+              key={doctor.id}
+              style={styles.conversationItem}
+              onPress={() => handleDoctorPress(doctor)}
+              activeOpacity={0.7}
+            >
+              {/* Avatar */}
+              <View style={styles.conversationAvatar}>
+                <Text style={styles.conversationAvatarText}>
+                  {doctor.first_name.charAt(0)}{doctor.last_name.charAt(0)}
+                </Text>
+                {doctor.unreadCount > 0 && (
                   <View style={styles.conversationUnreadBadge}>
-                    <Text style={styles.conversationUnreadCount}>{item.unreadCount}</Text>
-              </View>
+                    <Text style={styles.conversationUnreadCount}>{doctor.unreadCount}</Text>
+                  </View>
                 )}
-              </TouchableOpacity>
-            )}
-          keyExtractor={(item) => item.id}
-        />
+              </View>
+              
+              {/* Conversation Details */}
+              <View style={styles.conversationDetails}>
+                <View style={styles.conversationHeader}>
+                  <Text style={styles.conversationName}>
+                    Dr. {doctor.first_name} {doctor.last_name}
+                  </Text>
+                  {doctor.lastMessageTime && (
+                    <Text style={styles.conversationTime}>
+                      {formatTimeAgo(doctor.lastMessageTime)}
+                    </Text>
+                  )}
+                </View>
+                
+                {doctor.lastMessage && doctor.lastMessage !== 'No messages yet' ? (
+                  <Text style={styles.lastMessage} numberOfLines={1}>
+                    {doctor.lastMessage}
+                  </Text>
+                ) : (
+                  <Text style={styles.noMessageText} numberOfLines={1}>
+                    Start a conversation
+                  </Text>
+                )}
+              </View>
+            </TouchableOpacity>
+          ))
         ) : (
-        <View style={styles.emptyState}>
-            <Text style={styles.emptyStateTitle}>
-              {searchQuery.trim() ? 'No doctors found' : 'No conversations yet'}
-            </Text>
-            <Text style={styles.emptyStateSubtitle}>
-              {searchQuery.trim() 
-                ? 'Try adjusting your search terms'
-              : 'Start a conversation with your doctor'
-            }
-          </Text>
-        </View>
-      )}
+          <View style={styles.emptyConversationsState}>
+            <Text style={styles.emptyStateText}>No conversations yet</Text>
+            <Text style={styles.emptyStateSubtext}>Start a conversation with your doctor</Text>
+          </View>
+        )}
       </View>
-        </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8fafc',
-  },
-  
   // Loading State
   loadingContainer: {
     flex: 1,
@@ -314,10 +310,16 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
 
+  // Main Container
+  container: {
+    flex: 1,
+    backgroundColor: '#f8f9fa',
+  },
+
   // Modern Blue Header
   header: {
     backgroundColor: '#3b82f6',
-    paddingTop: 60,
+    paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
@@ -365,11 +367,11 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     backgroundColor: '#ffffff',
   },
-  searchWrapper: {
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#f1f5f9',
-    borderRadius: 16,
+    borderRadius: 25,
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -388,6 +390,7 @@ const styles = StyleSheet.create({
   carouselSection: {
     backgroundColor: '#ffffff',
     paddingVertical: 16,
+    marginBottom: 8,
   },
   sectionTitle: {
     fontSize: 18,
@@ -401,13 +404,13 @@ const styles = StyleSheet.create({
   },
   doctorCard: {
     alignItems: 'center',
-    marginRight: 20,
+    marginRight: 16,
     width: 80,
   },
   avatarContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: '#3b82f6',
     justifyContent: 'center',
     alignItems: 'center',
@@ -416,17 +419,17 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     color: '#ffffff',
-    fontWeight: '700',
     fontSize: 18,
+    fontWeight: '700',
   },
   unreadBadge: {
     position: 'absolute',
     top: -2,
     right: -2,
     backgroundColor: '#ef4444',
-    borderRadius: 12,
-    minWidth: 24,
-    height: 24,
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
@@ -434,8 +437,19 @@ const styles = StyleSheet.create({
   },
   unreadCount: {
     color: '#ffffff',
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '700',
+  },
+  onlineIndicator: {
+    position: 'absolute',
+    bottom: 2,
+    right: 2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#10b981',
+    borderWidth: 2,
+    borderColor: '#ffffff',
   },
   doctorName: {
     fontSize: 12,
@@ -449,12 +463,27 @@ const styles = StyleSheet.create({
     color: '#64748b',
     textAlign: 'center',
   },
+  emptyCarouselState: {
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  emptyStateText: {
+    fontSize: 16,
+    color: '#64748b',
+    marginBottom: 4,
+  },
+  emptyStateSubtext: {
+    fontSize: 14,
+    color: '#94a3b8',
+  },
 
   // Recent Conversations
   conversationsSection: {
-    flex: 1,
     backgroundColor: '#ffffff',
     paddingTop: 16,
+    flex: 0,
+    marginTop: 8,
   },
   conversationItem: {
     flexDirection: 'row',
@@ -472,13 +501,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
+    position: 'relative',
   },
   conversationAvatarText: {
     color: '#ffffff',
-    fontWeight: '700',
     fontSize: 16,
+    fontWeight: '700',
   },
-  conversationContent: {
+  conversationUnreadBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    backgroundColor: '#ef4444',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#ffffff',
+  },
+  conversationUnreadCount: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  conversationDetails: {
     flex: 1,
   },
   conversationHeader: {
@@ -501,38 +549,26 @@ const styles = StyleSheet.create({
     color: '#64748b',
     lineHeight: 20,
   },
-  conversationUnreadBadge: {
-    backgroundColor: '#3b82f6',
-    borderRadius: 12,
-    minWidth: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  conversationUnreadCount: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
+     emptyConversationsState: {
+     paddingHorizontal: 20,
+     paddingVertical: 40,
+     alignItems: 'center',
+   },
+   emptyStateText: {
+     fontSize: 16,
+     fontWeight: '600',
+     color: '#64748b',
+     marginBottom: 8,
+   },
+   emptyStateSubtext: {
+     fontSize: 14,
+     color: '#94a3b8',
+   },
+   noMessageText: {
+     fontSize: 14,
+     color: '#94a3b8',
+     fontStyle: 'italic',
+     lineHeight: 20,
+   },
+ });
 
-  // Empty State
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-  },
-  emptyStateTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#1e293b',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  emptyStateSubtitle: {
-    fontSize: 16,
-    color: '#64748b',
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-});
