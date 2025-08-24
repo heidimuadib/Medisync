@@ -28,6 +28,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login: (u, token) => {
       localStorage.setItem('access_token', token);
       setUser(u);
+      // Trigger socket re-initialization if available
+      try {
+        (window as any).__MEDISYNC_SOCKET_REFRESH__?.();
+      } catch {}
     },
     logout: () => {
       localStorage.removeItem('access_token');

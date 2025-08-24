@@ -44,7 +44,7 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", $backendCommand -W
 Start-Sleep -Seconds 3
 
 # Start web app in a new window with environment variables
-$webCommand = "cd 'Medisync\web'; `$env:VITE_API_URL='http://$localIP`:3001/api'; `$env:VITE_SOCKET_URL='http://$localIP`:4000'; npm run dev"
+$webCommand = "cd 'Medisync\web'; `$env:VITE_API_URL='http://$localIP`:3001/api'; `$env:VITE_SOCKET_URL='http://$localIP`:3001'; npm run dev"
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $webCommand -WindowStyle Normal
 
 Write-Host ""

@@ -135,7 +135,7 @@ export const useDoctorChatLogic = () => {
 	// Socket event handlers for selected patient
 	useEffect(() => {
 		if (!socket || !selectedPatient || !user) return;
-		const roomId = `chat_${user.id}_${selectedPatient.id}`;
+		const roomId = `chat_${Math.min(parseInt(user.id), parseInt(selectedPatient.id))}_${Math.max(parseInt(user.id), parseInt(selectedPatient.id))}`;
 		socket.emit('chat:join', { roomId });
 		const onMessage = (receivedMessage: any) => {
 			if ((receivedMessage.senderId === selectedPatient.id && receivedMessage.receiverId === user.id) ||
@@ -172,7 +172,7 @@ export const useDoctorChatLogic = () => {
 
 	const sendMessage = useCallback(async () => {
 		if (!newMessage.trim() || !selectedPatient || !socket || !user) return;
-		const messageToSend = { roomId: `chat_${user.id}_${selectedPatient.id}`, receiverId: selectedPatient.id, messageText: newMessage.trim() };
+		const messageToSend = { roomId: `chat_${Math.min(parseInt(user.id), parseInt(selectedPatient.id))}_${Math.max(parseInt(user.id), parseInt(selectedPatient.id))}`, receiverId: selectedPatient.id, messageText: newMessage.trim() };
 		const optimisticMessage: Message = { id: `temp_${Date.now()}`, senderId: user.id, senderName: `${user.first_name || ''} ${user.last_name || ''}`, receiverId: selectedPatient.id, content: newMessage.trim(), timestamp: new Date().toISOString(), isRead: false, status: 'sending' };
 		setMessages((prev) => [...prev, optimisticMessage]);
 		setNewMessage('');

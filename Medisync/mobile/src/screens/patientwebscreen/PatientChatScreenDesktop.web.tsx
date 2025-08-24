@@ -108,7 +108,7 @@ export default function PatientChatScreenDesktop() {
 		if (!socket || !selectedDoctor || !user) return;
 		// fetch on select
 		fetchMessages(selectedDoctor.id);
-		const roomId = `chat_${user.id}_${selectedDoctor.id}`;
+		const roomId = `chat_${Math.min(parseInt(user.id), parseInt(selectedDoctor.id))}_${Math.max(parseInt(user.id), parseInt(selectedDoctor.id))}`;
 		socket.emit('chat:join', { roomId });
 		const onMessage = (receivedMessage: any) => {
 			if ((receivedMessage.senderId === selectedDoctor.id && receivedMessage.receiverId === user.id) || (receivedMessage.senderId === user.id && receivedMessage.receiverId === selectedDoctor.id)) {
@@ -142,7 +142,7 @@ export default function PatientChatScreenDesktop() {
 
 	const sendMessage = useCallback(async () => {
 		if (!newMessage.trim() || !selectedDoctor || !socket || !user) return;
-		const messageToSend = { roomId: `chat_${user.id}_${selectedDoctor.id}`, receiverId: selectedDoctor.id, messageText: newMessage.trim() };
+		const messageToSend = { roomId: `chat_${Math.min(parseInt(user.id), parseInt(selectedDoctor.id))}_${Math.max(parseInt(user.id), parseInt(selectedDoctor.id))}`, receiverId: selectedDoctor.id, messageText: newMessage.trim() };
 		const optimisticMessage: Message = { id: `temp_${Date.now()}`, senderId: user.id, senderName: `${user.first_name || ''} ${user.last_name || ''}`, receiverId: selectedDoctor.id, content: newMessage.trim(), timestamp: new Date().toISOString(), isRead: false, status: 'sending' };
 		setMessages((prev) => [...prev, optimisticMessage]);
 		setNewMessage('');

@@ -163,6 +163,20 @@ export default function DoctorChatScreen() {
       setMessages(prev => [...prev, newMsg]);
       setNewMessage('');
       
+      // Emit socket event for real-time delivery to web clients
+      if (socket) {
+        console.log('DoctorChatScreen - Emitting new_message event for real-time delivery to web');
+        socket.emit('new_message', {
+          id: newMsg.id,
+          content: newMsg.content,
+          senderId: user.id,
+          senderName: `${user.first_name} ${user.last_name}`,
+          receiverId: patient.id,
+          timestamp: newMsg.timestamp,
+          isRead: false,
+        });
+      }
+      
       // Scroll to bottom
       setTimeout(() => {
         scrollViewRef.current?.scrollToEnd({ animated: true });
@@ -216,17 +230,17 @@ export default function DoctorChatScreen() {
           console.error('Socket error:', error);
         });
 
-        // Listen for new messages
-        newSocket.on('new_message', (data) => {
+        // Listen for new messages from both events for compatibility
+        const handleNewMessage = (data: any) => {
           console.log('New message received:', data);
           if (data.senderId === patient?.id) {
             const newMsg: Message = {
               id: data.id,
               senderId: data.senderId,
-              senderName: data.senderName,
+              senderName: data.senderName || data.sender_name,
               receiverId: data.receiverId,
-              content: data.content,
-              timestamp: data.timestamp,
+              content: data.content || data.messageText,
+              timestamp: data.timestamp || data.sent_at,
               isRead: false,
               status: 'delivered'
             };
@@ -237,7 +251,16 @@ export default function DoctorChatScreen() {
               scrollViewRef.current?.scrollToEnd({ animated: true });
             }, 100);
           }
-        });
+        };
+
+        newSocket.on('new_message', handleNewMessage);
+        newSocket.on('chat:message', handleNewMessage); // Listen for web messages
+
+        // Join chat room for real-time communication (standardized format)
+        // Always use the format: chat_${smallerId}_${largerId} for consistency
+        const roomId = `chat_${Math.min(parseInt(user?.id || '0'), parseInt(patient?.id || '0'))}_${Math.max(parseInt(user?.id || '0'), parseInt(patient?.id || '0'))}`;
+        console.log('DoctorChatScreen - Joining standardized chat room:', roomId);
+        newSocket.emit('chat:join', { roomId });
 
         // Listen for typing events
         newSocket.on('typing_start', (data) => {
@@ -262,6 +285,16 @@ export default function DoctorChatScreen() {
 
     return () => {
       if (socket) {
+        // Leave chat room before disconnecting
+        if (user && patient) {
+          const roomId = `chat_${Math.min(parseInt(user.id), parseInt(patient.id))}_${Math.max(parseInt(user.id), parseInt(patient.id))}`;
+          socket.emit('chat:leave', { roomId });
+        }
+        
+        socket.off('new_message');
+        socket.off('chat:message');
+        socket.off('typing_start');
+        socket.off('typing_stop');
         socket.disconnect();
       }
     };

@@ -61,7 +61,8 @@ const fetchMessages = async (patientId: string) => {
 };
 
 const DoctorChatPage = () => {
-  const socket = useSocket();
+  const socketContext = useSocket();
+  const socket = socketContext.socket;
   const { user } = useAuth();
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -110,8 +111,11 @@ const DoctorChatPage = () => {
   useEffect(() => {
     if (!socket || !selectedPatient) return;
 
-    const roomId = `chat_${user?.id}_${selectedPatient.id}`;
+    // Use standardized room ID format for consistency
+    // Always use the format: chat_${smallerId}_${largerId}
+    const roomId = `chat_${Math.min(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}_${Math.max(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}`;
     
+    console.log('Web - Joining standardized chat room:', roomId);
     // Join chat room
     socket.emit('chat:join', { roomId });
 
@@ -119,19 +123,24 @@ const DoctorChatPage = () => {
     socket.on('chat:message', (receivedMessage: any) => {
       console.log('Received message:', receivedMessage);
       
-      if ((receivedMessage.senderId === selectedPatient.id && receivedMessage.receiverId === user?.id) ||
-          (receivedMessage.senderId === user?.id && receivedMessage.receiverId === selectedPatient.id)) {
+      // Normalize IDs to strings to avoid type mismatch (server may send numbers)
+      const sId = String(receivedMessage.senderId);
+      const rId = String(receivedMessage.receiverId);
+      const me = String(user?.id || '');
+      const patient = String(selectedPatient.id);
+      
+      if ((sId === patient && rId === me) || (sId === me && rId === patient)) {
         
         setMessages((prevMessages) => {
           // Replace optimistic message if it's our own
-          if (receivedMessage.senderId === user?.id) {
+          if (sId === me) {
             return prevMessages.map(msg => 
               msg.id.startsWith('temp_') && msg.senderId === user?.id && msg.content === receivedMessage.messageText
                 ? {
                     id: receivedMessage.id,
-                    senderId: receivedMessage.senderId,
+                    senderId: sId,
                     senderName: `${user?.first_name || ''} ${user?.last_name || ''}`,
-                    receiverId: receivedMessage.receiverId,
+                    receiverId: rId,
                     content: receivedMessage.messageText,
                     timestamp: receivedMessage.sent_at,
                     isRead: false,
@@ -147,9 +156,9 @@ const DoctorChatPage = () => {
           
           const newMsg: Message = {
             id: receivedMessage.id,
-            senderId: receivedMessage.senderId,
-            senderName: receivedMessage.senderId === user?.id ? `${user?.first_name || ''} ${user?.last_name || ''}` : `${selectedPatient?.first_name || ''} ${selectedPatient?.last_name || ''}`,
-            receiverId: receivedMessage.receiverId,
+            senderId: sId,
+            senderName: sId === me ? `${user?.first_name || ''} ${user?.last_name || ''}` : `${selectedPatient?.first_name || ''} ${selectedPatient?.last_name || ''}`,
+            receiverId: rId,
             content: receivedMessage.messageText,
             timestamp: receivedMessage.sent_at,
             isRead: false,
@@ -160,10 +169,10 @@ const DoctorChatPage = () => {
         });
 
         // Mark as read if we're the receiver
-        if (receivedMessage.senderId !== user?.id) {
+        if (sId !== me) {
           socket.emit('chat:read', { 
             messageId: receivedMessage.id,
-            roomId: `chat_${user?.id}_${selectedPatient.id}`
+            roomId: roomId
           });
         }
       }
@@ -197,23 +206,27 @@ const DoctorChatPage = () => {
     }
 
     if (newMessage.trim() && selectedPatient) {
+      const roomId = `chat_${Math.min(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}_${Math.max(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}`;
+      
       socket?.emit('typing:start', { 
         receiverId: selectedPatient.id,
-        roomId: `chat_${user?.id}_${selectedPatient.id}`
+        roomId: roomId
       });
 
       const timeout = setTimeout(() => {
         socket?.emit('typing:stop', { 
           receiverId: selectedPatient.id,
-          roomId: `chat_${user?.id}_${selectedPatient.id}`
+          roomId: roomId
         });
       }, 1000);
 
       setTypingTimeout(timeout);
     } else if (selectedPatient) {
+      const roomId = `chat_${Math.min(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}_${Math.max(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}`;
+      
       socket?.emit('typing:stop', { 
         receiverId: selectedPatient.id,
-        roomId: `chat_${user?.id}_${selectedPatient.id}`
+        roomId: roomId
       });
     }
 
@@ -227,8 +240,11 @@ const DoctorChatPage = () => {
   const sendMessage = useCallback(async () => {
     if (!newMessage.trim() || !selectedPatient || !socket || !user) return;
 
+    // Use standardized room ID format for consistency
+    const standardizedRoomId = `chat_${Math.min(parseInt(user.id), parseInt(selectedPatient.id))}_${Math.max(parseInt(user.id), parseInt(selectedPatient.id))}`;
+
     const messageToSend = {
-      roomId: `chat_${user.id}_${selectedPatient.id}`,
+      roomId: standardizedRoomId,
       receiverId: selectedPatient.id,
       messageText: newMessage.trim(),
     };
@@ -323,44 +339,40 @@ const DoctorChatPage = () => {
             ) : (
               <List sx={{ maxHeight: '60vh', overflow: 'auto' }}>
                 {patients?.map((patient) => (
-                  <ListItem
+                  <Box
                     key={patient.id}
-                    button
-                    selected={selectedPatient?.id === patient.id}
                     onClick={() => handlePatientSelect(patient)}
                     sx={{
+                      p: 2,
                       borderRadius: 1,
                       mb: 1,
-                      '&.Mui-selected': {
-                        backgroundColor: 'primary.light',
-                        '&:hover': {
-                          backgroundColor: 'primary.light',
-                        },
-                      },
+                      cursor: 'pointer',
+                      bgcolor: selectedPatient?.id === patient.id ? 'primary.light' : 'transparent',
+                      '&:hover': { bgcolor: 'action.hover' }
                     }}
                   >
-                    <Avatar sx={{ mr: 2, bgcolor: 'primary.main' }}>
-                      {getInitials(`${patient.first_name} ${patient.last_name}`)}
-                    </Avatar>
-                    <ListItemText
-                      primary={`${patient.first_name} ${patient.last_name}`}
-                      secondary={
-                        <Box>
-                          <Typography variant="body2" color="text.secondary" noWrap>
-                            {patient.lastMessage || 'No messages yet'}
+                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                      <Avatar sx={{ mr: 2, bgcolor: 'primary.main' }}>
+                        {getInitials(`${patient.first_name} ${patient.last_name}`)}
+                      </Avatar>
+                      <Box sx={{ flex: 1 }}>
+                        <Typography variant="body1">
+                          {patient.first_name} {patient.last_name}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" noWrap>
+                          {patient.lastMessage || 'No messages yet'}
+                        </Typography>
+                        {patient.lastMessageTime && (
+                          <Typography variant="caption" color="text.secondary">
+                            {formatDate(patient.lastMessageTime)}
                           </Typography>
-                          {patient.lastMessageTime && (
-                            <Typography variant="caption" color="text.secondary">
-                              {formatDate(patient.lastMessageTime)}
-                            </Typography>
-                          )}
-                        </Box>
-                      }
-                    />
-                    {patient.unreadCount > 0 && (
-                      <Badge badgeContent={patient.unreadCount} color="error" />
-                    )}
-                  </ListItem>
+                        )}
+                      </Box>
+                      {patient.unreadCount > 0 && (
+                        <Badge badgeContent={patient.unreadCount} color="error" />
+                      )}
+                    </Box>
+                  </Box>
                 ))}
               </List>
             )}

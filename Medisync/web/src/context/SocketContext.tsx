@@ -19,6 +19,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [tokenVersion, setTokenVersion] = useState(0);
 
   const createSocketConnection = (): Socket | null => {
     try {
@@ -93,8 +94,15 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Initialize on mount and whenever token changes (e.g., after login)
   useEffect(() => {
     try {
+      // Clean up any existing socket before creating a new one
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+
       const newSocket = createSocketConnection();
       if (newSocket) {
         socketRef.current = newSocket;
@@ -110,6 +118,13 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         socketRef.current.disconnect();
       }
     };
+  }, [tokenVersion]);
+
+  // Expose a way for AuthContext to bump token version after login
+  useEffect(() => {
+    const listener = () => setTokenVersion(v => v + 1);
+    (window as any).__MEDISYNC_SOCKET_REFRESH__ = listener;
+    return () => { delete (window as any).__MEDISYNC_SOCKET_REFRESH__; };
   }, []);
 
   const retryConnection = () => {

@@ -319,23 +319,43 @@ export default function ChatScreen() {
 
     const handleNewMessage = (data: any) => {
       console.log('ChatScreen - Real-time message received via socket:', data);
+      
+      // Handle both chat:message and new_message events for compatibility
+      const messageContent = data.content || data.messageText || data.text || 'No content';
+      const messageTimestamp = data.timestamp || data.sent_at || data.created_at || Date.now();
+      
       if (data.senderId === doctorId || data.receiverId === doctorId) {
         const newMessage: Message = {
           id: data.id,
-          text: data.content || data.text || 'No content',
+          text: messageContent,
           senderId: data.senderId,
           senderName: data.senderId === user.id 
             ? `${user.first_name} ${user.last_name}`
             : `${doctorName || 'Doctor'}`,
-          timestamp: new Date(data.timestamp || data.created_at || Date.now()),
+          timestamp: new Date(messageTimestamp),
           isRead: data.isRead || false,
         };
         
         setMessages(prev => {
+          // If this is our own message, replace the optimistic temp message
+          if (data.senderId === user.id) {
+            let replaced = false;
+            const updated = prev.map(msg => {
+              if (msg.id.startsWith('temp_') && msg.senderId === user.id && msg.text === messageContent) {
+                replaced = true;
+                return newMessage;
+              }
+              return msg;
+            });
+            if (replaced) {
+              lastMessageIdRef.current = newMessage.id;
+              return updated;
+            }
+          }
+          // Otherwise, append if not already present
           const exists = prev.some(msg => msg.id === newMessage.id);
           if (!exists) {
             const updatedMessages = [...prev, newMessage];
-            // Update the last message ID reference
             lastMessageIdRef.current = newMessage.id;
             return updatedMessages;
           }
@@ -365,89 +385,71 @@ export default function ChatScreen() {
     };
 
     socket.on('new_message', handleNewMessage);
+    socket.on('chat:message', handleNewMessage); // Listen for web messages
+    socket.on('mobile_message', handleNewMessage); // Listen for mobile fallback messages
     socket.on('message:read', handleMessageRead);
     socket.on('chat:typing', handleTyping);
-    console.log('ChatScreen - Socket event listeners set up for: new_message, message:read, chat:typing');
+    console.log('ChatScreen - Socket event listeners set up for: new_message, chat:message, mobile_message, message:read, chat:typing');
+
+    // Join chat room for real-time communication (standardized format)
+    // Always use the format: chat_${smallerId}_${largerId} for consistency
+    const roomId = `chat_${Math.min(parseInt(user.id), parseInt(doctorId))}_${Math.max(parseInt(user.id), parseInt(doctorId))}`;
+    console.log('ChatScreen - Joining standardized chat room:', roomId);
+    socket.emit('chat:join', { roomId });
 
     return () => {
-      console.log('ChatScreen - Cleaning up socket listeners');
+      console.log('ChatScreen - Cleaning up socket listeners and leaving room');
       socket.off('new_message', handleNewMessage);
+      socket.off('chat:message', handleNewMessage);
+      socket.off('mobile_message', handleNewMessage);
       socket.off('message:read', handleMessageRead);
       socket.off('chat:typing', handleTyping);
+      
+      // Leave chat room
+      const roomId = `chat_${Math.min(parseInt(user.id), parseInt(doctorId))}_${Math.max(parseInt(user.id), parseInt(doctorId))}`;
+      socket.emit('chat:leave', { roomId });
     };
   }, [socket, doctorId, user?.id, doctorName]);
 
   const sendMessage = async () => {
     if (!newMessage.trim() || !user) return;
 
-    try {
-      setLoading(true);
-      
-      const token = await SecureStore.getItemAsync('access_token');
-      if (!token) {
-        throw new Error('No authentication token');
-      }
+    // Optimistically add message to local state
+    const newMessageObj: Message = {
+      id: `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      text: newMessage.trim(),
+      senderId: user.id,
+      senderName: `${user.first_name} ${user.last_name}`,
+      timestamp: new Date(),
+      isRead: false,
+    };
 
-      // Send message via API
-      const messageData = {
-        content: newMessage.trim(),
+    setMessages(prev => [...prev, newMessageObj]);
+    setNewMessage('');
+
+    // Emit message via socket for real-time delivery
+    if (socket) {
+      const roomId = `chat_${Math.min(parseInt(user.id), parseInt(doctorId))}_${Math.max(parseInt(user.id), parseInt(doctorId))}`;
+      
+      const payload = {
+        roomId,
         receiverId: doctorId,
+        messageText: newMessage.trim(),
       };
-
-      const response = await axios.post(getApiUrl('/chat/send'), messageData, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      console.log('Message sent via API:', response.data);
       
-      // Add message to local state immediately
-      const newMessageObj: Message = {
-        id: (response.data as any)?.id || `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        text: newMessage.trim(),
-        senderId: user.id,
-        senderName: `${user.first_name} ${user.last_name}`,
-        timestamp: new Date(),
-        isRead: false,
-      };
-
-      setMessages(prev => [...prev, newMessageObj]);
-      setNewMessage('');
-      
-      // Emit socket event for real-time delivery to doctor (match doctor side event name)
-      if (socket) {
-        console.log('ChatScreen - Emitting new_message event for real-time delivery');
-        socket.emit('new_message', {
-          id: newMessageObj.id,
-          content: newMessage.trim(),
-          senderId: user.id,
-          senderName: `${user.first_name} ${user.last_name}`,
-          receiverId: doctorId,
-          timestamp: new Date().toISOString(),
-          isRead: false,
-        });
-      }
-      
-      // Scroll to bottom
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-      
-      // Update the message with the real ID from the API response when available
-      if (response.data && (response.data as any)?.id && (response.data as any).id !== newMessageObj.id) {
-        setMessages(prev => 
-          prev.map(msg => 
-            msg.id === newMessageObj.id ? { ...msg, id: (response.data as any).id } : msg
-          )
-        );
-      }
-    } catch (error) {
-      console.error('Error sending message:', error);
-      Alert.alert('Error', 'Failed to send message');
-    } finally {
-      setLoading(false);
+      console.log('ChatScreen - Emitting chat:message via socket', payload);
+      socket.emit('chat:message', payload);
+    } else {
+      console.error('ChatScreen - Socket not connected, message not sent');
+      Alert.alert('Error', 'Not connected to chat. Please try again.');
+      // Revert optimistic update if socket is not available
+      setMessages(prev => prev.filter(msg => msg.id !== newMessageObj.id));
     }
+    
+    // Scroll to bottom
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    }, 100);
   };
 
   // Handler for manual refresh button

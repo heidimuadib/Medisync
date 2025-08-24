@@ -53,7 +53,10 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         reconnectionDelay: 2000,
         reconnectionDelayMax: 10000,
         forceNew: false,
-        autoConnect: true
+        autoConnect: true,
+        extraHeaders: {
+          'Authorization': `Bearer ${token}`
+        }
       });
 
       // Add connection event listeners

@@ -4,7 +4,7 @@ import io from 'socket.io-client';
 import { usePatientWebNav } from '../../navigation/PatientWebNavContext';
 import type { Doctor as SharedDoctor } from './shared/PatientMessagesShared';
 
-// Web-specific socket URL (dynamic)
+// Web-specific socket URL (dynamic) - keeping for backward compatibility
 const getSocketUrl = (): string => {
   if (typeof window !== 'undefined') {
     const hostname = window.location.hostname;
@@ -32,12 +32,17 @@ export default function PatientChatScreen() {
   const { user } = useAuth();
   const { selectedDoctor, setSelectedDoctor, setActiveScreen } = usePatientWebNav();
   
+  // Enhanced socket state for real-time communication
+  const [isConnected, setIsConnected] = useState(false);
+  const [isUserTyping, setIsUserTyping] = useState<Map<string, boolean>>(new Map());
+  const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
+  
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [doctorsLoading, setDoctorsLoading] = useState(true);
-  const [socket, setSocket] = useState<any>(null);
+  const [socket, setSocket] = useState<any>(null); // Legacy socket for backward compatibility
   const [isTyping, setIsTyping] = useState(false);
   const [typingTimeout, setTypingTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isMobile, setIsMobile] = useState(false);
@@ -141,7 +146,7 @@ export default function PatientChatScreen() {
     }
   }, [user, selectedDoctor]);
 
-  // Socket.IO setup
+  // Legacy Socket.IO setup for backward compatibility
   useEffect(() => {
     if (!user) return;
 
@@ -155,15 +160,31 @@ export default function PatientChatScreen() {
     };
   }, [user]);
 
-  // Join room and listen when selectedDoctor changes
+  // Enhanced room management with socket
   useEffect(() => {
-    if (!socket || !selectedDoctor || !user) return;
+    if (!selectedDoctor || !user) return;
 
     // Fetch messages when a doctor is selected
     fetchMessages(selectedDoctor.id);
 
-    const roomId = `chat_${user.id}_${selectedDoctor.id}`;
-    socket.emit('chat:join', { roomId });
+    const roomId = `chat_${Math.min(parseInt(user.id), parseInt(selectedDoctor.id))}_${Math.max(parseInt(user.id), parseInt(selectedDoctor.id))}`;
+    
+    // Join room with socket
+    if (socket) {
+      socket.emit('chat:join', { roomId });
+    }
+
+    return () => {
+      // Leave room with socket
+      if (socket) {
+        socket.emit('chat:leave', { roomId });
+      }
+    };
+  }, [selectedDoctor, user, fetchMessages, socket]);
+
+  // Enhanced message handling with socket
+  useEffect(() => {
+    if (!socket || !selectedDoctor || !user) return;
 
     const onMessage = (receivedMessage: any) => {
       if (
@@ -208,23 +229,24 @@ export default function PatientChatScreen() {
         });
 
         if (receivedMessage.senderId !== user.id) {
-          socket.emit('chat:read', { messageId: receivedMessage.id, roomId });
+          // Mark as read with socket
+          socket.emit('chat:read', { messageId: receivedMessage.id, roomId: `chat_${Math.min(parseInt(user.id), parseInt(selectedDoctor.id))}_${Math.max(parseInt(user.id), parseInt(selectedDoctor.id))}` });
         }
       }
     };
 
     socket.on('chat:message', onMessage);
     return () => {
-      socket.emit('chat:leave', { roomId });
       socket.off('chat:message', onMessage);
     };
-  }, [socket, selectedDoctor, user, fetchMessages]);
+  }, [socket, selectedDoctor, user]);
 
+  // Enhanced send message with socket
   const sendMessage = useCallback(async () => {
-    if (!newMessage.trim() || !selectedDoctor || !socket || !user) return;
+    if (!newMessage.trim() || !selectedDoctor || !user) return;
 
     const messageToSend = {
-      roomId: `chat_${user.id}_${selectedDoctor.id}`,
+      roomId: `chat_${Math.min(parseInt(user.id), parseInt(selectedDoctor.id))}_${Math.max(parseInt(user.id), parseInt(selectedDoctor.id))}`,
       receiverId: selectedDoctor.id,
       messageText: newMessage.trim(),
     };
@@ -242,422 +264,283 @@ export default function PatientChatScreen() {
 
     setMessages((prev) => [...prev, optimisticMessage]);
     setNewMessage('');
-    socket.emit('chat:message', messageToSend);
     
+    // Send via socket
+    if (socket) {
+      socket.emit('chat:message', messageToSend);
+    }
+    
+    // Enhanced timeout handling
     setTimeout(() => {
       setMessages((prev) => prev.map((msg) => (msg.id === optimisticMessage.id ? { ...msg, status: 'failed' } : msg)));
     }, 10000);
-  }, [newMessage, selectedDoctor, socket, user, fetchMessages]);
+  }, [newMessage, selectedDoctor, user, socket]);
+
+  // Enhanced typing indicator
+  const handleTyping = useCallback((isTyping: boolean) => {
+    if (!selectedDoctor || !user) return;
+    
+    const roomId = `chat_${Math.min(parseInt(user.id), parseInt(selectedDoctor.id))}_${Math.max(parseInt(user.id), parseInt(selectedDoctor.id))}`;
+    
+    // Send typing indicator via socket
+    if (socket) {
+      socket.emit('chat:typing', { roomId, isTyping });
+    }
+  }, [selectedDoctor, user, socket]);
+
+  // Handle input change with typing indicator
+  const handleInputChange = useCallback((text: string) => {
+    setNewMessage(text);
+    
+    // Clear existing typing timeout
+    if (typingTimeout) {
+      clearTimeout(typingTimeout);
+    }
+    
+    // Set typing indicator
+    handleTyping(true);
+    
+    // Clear typing indicator after delay
+    const timeout = setTimeout(() => {
+      handleTyping(false);
+    }, 1000);
+    
+    setTypingTimeout(timeout);
+  }, [typingTimeout, handleTyping]);
 
   const formatTime = (timestamp: string): string => {
     const date = new Date(timestamp);
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
+
   const formatDate = (timestamp: string): string => {
     const date = new Date(timestamp);
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
-    if (date.toDateString() === today.toDateString()) return 'Today';
-    if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+
+    if (date.toDateString() === today.toDateString()) {
+      return 'Today';
+    } else if (date.toDateString() === yesterday.toDateString()) {
+      return 'Yesterday';
+    } else {
       return date.toLocaleDateString();
+    }
   };
-  const getInitials = (name: string): string => name.split(' ').map((n) => n[0]).join('').toUpperCase();
+
+  const getInitials = (name: string): string => {
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  // Enhanced connection status display
+  const getConnectionStatus = () => {
+    if (socket?.connected) return '🟢 Connected';
+    return '🔴 Disconnected';
+  };
+
+  if (loading || doctorsLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-500"></div>
+      </div>
+    );
+  }
 
   if (!user || user.role !== 'PATIENT') {
     return (
-      <div className="container">
-        <div className="error-text">Access denied. Only patients can view this screen.</div>
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">Access Denied</h2>
+          <p className="text-gray-600">Only patients can access this screen.</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="chat-container">
+    <div className="flex flex-col h-screen bg-gray-50">
       {/* Header */}
-      <div className="chat-header">
-        <h1 className="header-title">Doctor Chat</h1>
+      <div className="bg-white shadow-sm border-b border-gray-200 px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <button
+              onClick={() => setActiveScreen('messages')}
+              className="text-gray-600 hover:text-gray-800 transition-colors"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h1 className="text-xl font-semibold text-gray-800">Chat with Doctors</h1>
+          </div>
+          
+          {/* Connection Status */}
+          <div className="text-sm text-gray-600">
+            {getConnectionStatus()}
+          </div>
+        </div>
       </div>
 
-      <div
-        className="chat-content"
-        style={{
-          ['--mobile-show-doctors' as any]: isMobile ? (selectedDoctor ? 'none' : 'block') : 'block',
-          ['--mobile-show-chat' as any]: isMobile ? (selectedDoctor ? 'block' : 'none') : 'block',
-        }}
-      >
+      <div className="flex flex-1 overflow-hidden">
         {/* Doctors List */}
-        <div className="doctors-section">
-          <h2 className="section-title">Doctors</h2>
-          {doctorsLoading ? (
-            <div className="loading-container">
-              <div className="loading-text">Loading doctors...</div>
-            </div>
-          ) : (
-            <div className="doctors-list">
-              {doctors.map((doctor) => (
-                <div
-                  key={doctor.id}
-                  className={`doctor-card ${selectedDoctor?.id === doctor.id ? 'selected' : ''}`}
-                  onClick={() => {
-                    setSelectedDoctor(doctor);
-                    fetchMessages(doctor.id);
-                  }}
-                >
-                  <div className="doctor-avatar">
-                    <span className="avatar-text">{getInitials(`${doctor.first_name} ${doctor.last_name}`)}</span>
-                  </div>
-                  <div className="doctor-info">
-                    <div className="doctor-name">Dr. {doctor.first_name} {doctor.last_name}</div>
-                    <div className="doctor-specialization">{doctor.specialization || 'General Medicine'}</div>
-                    {doctor.lastMessage && (
-                      <div className="last-message">
-                        {doctor.lastMessage}
+        <div className="w-80 bg-white border-r border-gray-200 overflow-y-auto">
+          <div className="p-4">
+            <h2 className="text-lg font-semibold text-gray-800 mb-4">Doctors</h2>
+            {doctors.length === 0 ? (
+              <p className="text-gray-500 text-center py-4">No doctors found</p>
+            ) : (
+              <div className="space-y-2">
+                {doctors.map((doctor) => (
+                  <div
+                    key={doctor.id}
+                    onClick={() => setSelectedDoctor(doctor)}
+                    className={`p-3 rounded-lg cursor-pointer transition-colors ${
+                      selectedDoctor?.id === doctor.id
+                        ? 'bg-blue-50 border border-blue-200'
+                        : 'hover:bg-gray-50'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-3">
+                      <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                        <span className="text-blue-600 font-semibold">
+                          {getInitials(`${doctor.first_name} ${doctor.last_name}`)}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                  {doctor.unreadCount > 0 && (
-                    <div className="unread-badge">
-                      <span className="unread-count">{doctor.unreadCount}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-gray-800 truncate">
+                          {doctor.first_name} {doctor.last_name}
+                        </p>
+                        <p className="text-sm text-gray-500 truncate">{doctor.specialization}</p>
+                        
+                        {/* Online Status */}
+                        <div className="flex items-center space-x-1 mt-1">
+                          <div className="w-2 h-2 rounded-full bg-gray-400"></div>
+                          <span className="text-xs text-gray-500">
+                            Offline
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Chat Area */}
-        {selectedDoctor ? (
-          <div className="chat-section">
-            {/* Chat Header - Fixed */}
-            <div className="chat-header-info">
-              {isMobile && (
-                <button className="mobile-back-button" onClick={() => {
-                  setSelectedDoctor(null);
-                  setActiveScreen('messages');
-                }}>← Back</button>
-              )}
-              <div className="chat-header-avatar">
-                <span className="chat-avatar-text">
-                  {getInitials(`${selectedDoctor.first_name} ${selectedDoctor.last_name}`)}
-                </span>
-              </div>
-              <div>
-                <div className="chat-header-name">
-                  Dr. {selectedDoctor.first_name} {selectedDoctor.last_name}
-                </div>
-                <div className="chat-header-specialization">
-                  {selectedDoctor.specialization || 'General Medicine'}
-                </div>
-              </div>
-            </div>
-
-            {/* Messages */}
-            {loading ? (
-              <div className="loading-container">
-                <div className="loading-text">Loading messages...</div>
-              </div>
-            ) : (
-              <div className="messages-container">
-                {messages.map((message, index) => {
-                  const isOwnMessage = message.senderId === user?.id;
-                  const showDate = index === 0 || 
-                    formatDate(message.timestamp) !== formatDate(messages[index - 1].timestamp);
-                  
-                  return (
-                    <div key={message.id}>
-                      {showDate && (
-                        <div className="date-separator">
-                          <span className="date-separator-text">{formatDate(message.timestamp)}</span>
-                        </div>
-                      )}
+        <div className="flex-1 flex flex-col">
+          {selectedDoctor ? (
+            <>
+              {/* Chat Header */}
+              <div className="bg-white border-b border-gray-200 px-6 py-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                      <span className="text-blue-600 font-semibold">
+                        {getInitials(`${selectedDoctor.first_name} ${selectedDoctor.last_name}`)}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-800">
+                        {selectedDoctor.first_name} {selectedDoctor.last_name}
+                      </h3>
+                      <p className="text-sm text-gray-500">{selectedDoctor.specialization}</p>
                       
-                      <div className={`message-container ${isOwnMessage ? 'own-message' : 'other-message'}`}>
-                        {!isOwnMessage && (
-                          <div className="other-message-avatar">
-                            <span className="other-avatar-text">
-                              {getInitials(`${selectedDoctor.first_name} ${selectedDoctor.last_name}`)}
-                            </span>
-                          </div>
+                                             {/* Enhanced Status Display */}
+                       <div className="flex items-center space-x-2 mt-1">
+                         <div className="w-2 h-2 rounded-full bg-gray-400"></div>
+                         <span className="text-xs text-gray-500">
+                           Offline
+                         </span>
+                         
+                         {/* Typing Indicator */}
+                         {isTyping && (
+                           <span className="text-xs text-blue-500">typing...</span>
+                         )}
+                       </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Messages */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={`flex ${message.senderId === user.id ? 'justify-end' : 'justify-start'}`}
+                  >
+                    <div
+                      className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
+                        message.senderId === user.id
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-gray-200 text-gray-800'
+                      }`}
+                    >
+                      <p className="text-sm">{message.content}</p>
+                      <div className="flex items-center justify-between mt-1">
+                        <span className="text-xs opacity-75">
+                          {formatTime(message.timestamp)}
+                        </span>
+                        {message.senderId === user.id && (
+                          <span className="text-xs opacity-75">
+                            {message.status === 'sending' && '⏳'}
+                            {message.status === 'sent' && '✓'}
+                            {message.status === 'delivered' && '✓✓'}
+                            {message.status === 'read' && '✓✓'}
+                            {message.status === 'failed' && '❌'}
+                          </span>
                         )}
-                        
-                        <div className={`message-bubble ${isOwnMessage ? 'own-bubble' : 'other-bubble'}`}>
-                          <div className="message-text">
-                            {message.content}
-                          </div>
-                          <div className="message-footer">
-                            <span className={`message-time ${isOwnMessage ? 'own-time' : 'other-time'}`}>
-                              {formatTime(message.timestamp)}
-                            </span>
-                          </div>
-                        </div>
                       </div>
                     </div>
-                  );
-                })}
-                {/* Invisible div for auto-scroll */}
+                  </div>
+                ))}
                 <div ref={messagesEndRef} />
               </div>
-            )}
 
-
-
-            {/* Message Input */}
-            <div className="input-container">
-              <div className="input-wrapper">
-                <textarea
-                  className="message-input"
-                  placeholder="Type your message..."
-                  value={newMessage}
-                  onChange={(e) => setNewMessage((e.target as any).value)}
-                  maxLength={500}
-                  rows={1}
-                />
-                
-                <button 
-                  className={`send-button ${newMessage.trim() ? 'active' : 'inactive'}`}
-                  onClick={sendMessage}
-                  disabled={!newMessage.trim()}
-                >
-                  📤
-                </button>
+              {/* Input Area */}
+              <div className="bg-white border-t border-gray-200 p-4">
+                <div className="flex space-x-3">
+                  <input
+                    type="text"
+                    value={newMessage}
+                    onChange={(e) => handleInputChange(e.target.value)}
+                    placeholder="Type a message..."
+                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter') {
+                        sendMessage();
+                      }
+                    }}
+                  />
+                  <button
+                    onClick={sendMessage}
+                    disabled={!newMessage.trim()}
+                    className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Send
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="flex-1 flex items-center justify-center">
+              <div className="text-center text-gray-500">
+                <svg className="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+                <p className="text-lg">Select a doctor to start chatting</p>
               </div>
             </div>
-          </div>
-        ) : (
-          <div className="no-doctor-container">
-            <div className="no-doctor-icon">💬</div>
-            <div className="no-doctor-title">Select a Doctor</div>
-            <div className="no-doctor-subtitle">Choose a doctor from the list to start chatting</div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-
-      <style dangerouslySetInnerHTML={{
-        __html: `
-          .chat-container {
-            display: flex;
-            flex-direction: column;
-            min-height: 100vh;
-            background-color: #f8fafc;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-          }
-
-          .chat-header {
-            background-color: #3498db;
-            padding: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            color: white;
-          }
-
-          .header-title {
-            margin: 0;
-            font-size: 24px;
-            font-weight: 600;
-          }
-
-          .chat-content {
-            display: flex;
-            flex: 1;
-            overflow: hidden;
-            position: relative;
-            min-height: 0;
-            height: 100%;
-          }
-
-          .doctors-section {
-            width: 300px;
-            border-right: 1px solid #e2e8f0;
-            background-color: white;
-            padding: 20px;
-            overflow-y: auto;
-          }
-
-          .section-title {
-            font-size: 18px;
-            font-weight: 600;
-            color: #1e293b;
-            margin-bottom: 16px;
-            margin-top: 0;
-          }
-
-          .doctors-list { display: flex; flex-direction: column; gap: 8px; }
-          .doctor-card { display: flex; align-items: center; padding: 12px; background-color: white; border-radius: 8px; border: 1px solid #e2e8f0; cursor: pointer; transition: all 0.2s ease; }
-          .doctor-card:hover { border-color: #3498db; background-color: #f8fafc; }
-          .doctor-card.selected { border-color: #3498db; background-color: #ebf8ff; }
-          .doctor-avatar { width: 40px; height: 40px; border-radius: 20px; background-color: #3498db; display: flex; justify-content: center; align-items: center; margin-right: 12px; flex-shrink: 0; }
-          .avatar-text { color: white; font-weight: 600; font-size: 14px; }
-          .doctor-info { flex: 1; min-width: 0; }
-          .doctor-name { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-          .doctor-specialization { font-size: 12px; color: #64748b; margin-bottom: 2px; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-          .last-message { font-size: 12px; color: #94a3b8; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-          .unread-badge { background-color: #ef4444; border-radius: 10px; min-width: 20px; height: 20px; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
-          .unread-count { color: white; font-size: 10px; font-weight: 600; }
-
-          .chat-section { 
-            flex: 1; 
-            display: flex; 
-            flex-direction: column; 
-            background-color: white; 
-            min-height: 0;
-            overflow: hidden;
-            height: 100%;
-          }
-          .chat-header-info { 
-            background-color: white; 
-            padding: 16px; 
-            border-bottom: 1px solid #e2e8f0; 
-            display: flex; 
-            align-items: center; 
-            gap: 12px; 
-            position: sticky;
-            top: 0;
-            z-index: 10;
-          }
-          .chat-header-avatar { width: 40px; height: 40px; border-radius: 20px; background-color: #3498db; display: flex; justify-content: center; align-items: center; }
-          .chat-avatar-text { color: white; font-weight: 600; font-size: 14px; }
-          .chat-header-name { font-size: 16px; font-weight: 600; color: #1e293b; }
-          .chat-header-specialization { font-size: 12px; color: #64748b; font-style: italic; }
-
-          .messages-container { 
-            flex: 1; 
-            padding: 20px; 
-            padding-bottom: 120px; 
-            overflow-y: auto; 
-            display: flex; 
-            flex-direction: column; 
-            gap: 8px; 
-            -webkit-overflow-scrolling: touch;
-            scroll-behavior: smooth;
-            min-height: 0;
-            height: 100%;
-            max-height: 100%;
-          }
-          .date-separator { text-align: center; margin: 16px 0; }
-          .date-separator-text { font-size: 12px; color: #64748b; background-color: #f1f5f9; padding: 6px 12px; border-radius: 12px; font-weight: 500; }
-
-          .message-container { display: flex; align-items: flex-end; gap: 8px; }
-          .message-container.own-message { justify-content: flex-end; }
-          .message-container.other-message { justify-content: flex-start; }
-          .other-message-avatar { width: 32px; height: 32px; border-radius: 16px; background-color: #3498db; display: flex; justify-content: center; align-items: center; margin-right: 8px; flex-shrink: 0; }
-          .other-avatar-text { color: white; font-weight: 600; font-size: 12px; }
-
-          .message-bubble { max-width: 90%; padding: 12px 16px; border-radius: 20px; position: relative; }
-          .own-bubble { background-color: #3498db; color: white; border-bottom-right-radius: 6px; }
-          .other-bubble { background-color: #f1f5f9; color: #1e293b; border-bottom-left-radius: 6px; }
-
-          .message-text { font-size: 16px; line-height: 22px; margin-bottom: 6px; word-wrap: break-word; word-break: break-word; }
-          .message-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
-          .message-time { font-size: 11px; font-weight: 500; }
-          .own-time { color: #dbeafe; text-align: right; }
-          .other-time { color: #94a3b8; }
-
-          .input-container { 
-            background-color: white; 
-            border-top: 1px solid #e2e8f0; 
-            padding: 20px; 
-            position: fixed; 
-            bottom: 0; 
-            left: 0; 
-            right: 0; 
-            z-index: 1000; 
-            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
-            pointer-events: auto;
-          }
-          .input-wrapper { display: flex; align-items: flex-end; gap: 12px; }
-          .message-input { flex: 1; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 24px; padding: 12px 20px; font-size: 16px; color: #1e293b; resize: none; font-family: inherit; outline: none; transition: border-color 0.2s; }
-          .message-input:focus { border-color: #3498db; }
-          .send-button { width: 44px; height: 44px; border-radius: 22px; border: none; display: flex; justify-content: center; align-items: center; cursor: pointer; font-size: 18px; transition: background-color 0.2s; }
-          .send-button.active { background-color: #3498db; }
-          .send-button.inactive { background-color: #e2e8f0; cursor: not-allowed; }
-          .send-button.active:hover { background-color: #2980b9; }
-
-          .no-doctor-container { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 40px; text-align: center; }
-          .no-doctor-icon { font-size: 64px; margin-bottom: 16px; opacity: 0.5; }
-          .no-doctor-title { font-size: 20px; font-weight: 600; color: #64748b; margin-bottom: 8px; }
-          .no-doctor-subtitle { font-size: 16px; color: #94a3b8; line-height: 24px; }
-
-          .loading-container { flex: 1; display: flex; justify-content: center; align-items: center; }
-          .loading-text { font-size: 16px; color: #64748b; }
-          .error-text { font-size: 16px; color: #ef4444; text-align: center; margin-top: 100px; }
-
-          .mobile-back-button { background: none; border: none; color: #3498db; font-weight: 600; margin-right: 8px; cursor: pointer; padding: 8px; }
-
-
-
-          @media (max-width: 768px) {
-            .chat-container {
-              height: 100vh;
-              position: fixed;
-              top: 0;
-              left: 0;
-              right: 0;
-              bottom: 0;
-              z-index: 999;
-              overflow: hidden;
-              display: flex;
-              flex-direction: column;
-            }
-            
-            .chat-content { 
-              flex-direction: column; 
-              overflow: hidden;
-            }
-            
-            .doctors-section { 
-              width: 100%; 
-              border-right: none; 
-              border-bottom: 1px solid #e2e8f0; 
-              display: var(--mobile-show-doctors); 
-              overflow-y: auto;
-              max-height: 40vh;
-            }
-            
-            .chat-section { 
-              display: var(--mobile-show-chat); 
-              overflow: hidden;
-              flex: 1;
-            }
-            
-            .chat-header-info {
-              position: fixed;
-              top: 0;
-              left: 0;
-              right: 0;
-              z-index: 1000;
-              background-color: white;
-              box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            }
-            
-            .message-bubble { max-width: 100%; }
-            .messages-container { 
-              padding-top: 80px;
-              padding-bottom: 120px; 
-              overflow-y: auto;
-              -webkit-overflow-scrolling: touch;
-              flex: 1;
-              min-height: 0;
-              height: calc(100vh - 160px);
-              max-height: calc(100vh - 160px);
-            }
-            
-            .input-container {
-              left: 0;
-              right: 0;
-              bottom: 0;
-              position: fixed;
-            }
-
-          }
-
-          @media (min-width: 769px) {
-            .mobile-back-button { display: none; }
-          }
-        `
-      }} />
     </div>
   );
 }

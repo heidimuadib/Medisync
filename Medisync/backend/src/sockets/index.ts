@@ -3,6 +3,9 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config';
 import { pool } from '../config/database';
 
+// Track online users and their socket connections
+const onlineUsers = new Map<string, { socketId: string; lastSeen: Date; isTyping: Map<string, boolean> }>();
+
 export default function registerSocketHandlers(io: Server) {
   io.use((socket, next) => {
     try {
@@ -30,19 +33,143 @@ export default function registerSocketHandlers(io: Server) {
   });
 
   io.on('connection', (socket: Socket) => {
-    console.log('a user connected', socket.id);
+    const user = (socket as any).data?.user;
+    console.log('🔌 User connected:', socket.id, user ? `(User: ${user.id})` : '(Unauthenticated)');
 
-    socket.on('queue:join', ({ doctorId }) => socket.join(`queue:doctor:${doctorId}`));
-    socket.on('queue:leave', ({ doctorId }) => socket.leave(`queue:doctor:${doctorId}`));
-    socket.on('chat:join', ({ roomId }) => socket.join(`chat:dm:${roomId}`));
-    socket.on('chat:leave', ({ roomId }) => socket.leave(`chat:dm:${roomId}`));
-    
+    // Track online user
+    if (user) {
+      onlineUsers.set(user.id, {
+        socketId: socket.id,
+        lastSeen: new Date(),
+        isTyping: new Map()
+      });
+
+      // Broadcast online status to all connected clients
+      io.emit('user:online_status', {
+        userId: user.id,
+        isOnline: true,
+        lastSeen: new Date()
+      });
+    }
+
+    socket.on('queue:join', ({ doctorId }) => {
+      console.log('📋 User joining queue for doctor:', doctorId);
+      socket.join(`queue:doctor:${doctorId}`);
+    });
+
+    socket.on('queue:leave', ({ doctorId }) => {
+      console.log('📋 User leaving queue for doctor:', doctorId);
+      socket.leave(`queue:doctor:${doctorId}`);
+    });
+
+    socket.on('chat:join', ({ roomId }) => {
+      console.log('💬 User joining chat room:', roomId);
+      
+      // Join both room formats for compatibility
+      // chat:dm: prefix for web clients, no prefix for mobile clients
+      socket.join(`chat:dm:${roomId}`);
+      socket.join(roomId);
+      
+      console.log('✅ User joined rooms:', [`chat:dm:${roomId}`, roomId]);
+    });
+
+    socket.on('chat:leave', ({ roomId }) => {
+      console.log('💬 User leaving chat room:', roomId);
+      
+      // Leave both room formats
+      socket.leave(`chat:dm:${roomId}`);
+      socket.leave(roomId);
+      
+      console.log('✅ User left rooms:', [`chat:dm:${roomId}`, roomId]);
+    });
+
+    // Handle typing indicators
+    socket.on('chat:typing', ({ roomId, isTyping }) => {
+      if (!user) return;
+      
+      console.log('⌨️ Typing indicator:', { userId: user.id, roomId, isTyping });
+      
+      // Update typing status for the user
+      const userStatus = onlineUsers.get(user.id);
+      if (userStatus) {
+        userStatus.isTyping.set(roomId, isTyping);
+      }
+
+      // Broadcast typing indicator to room
+      socket.to(`chat:dm:${roomId}`).emit('chat:typing', {
+        roomId,
+        userId: user.id,
+        isTyping
+      });
+    });
+
     // Listen for new_message events from the mobile app (for real-time updates)
     socket.on('new_message', (data: any) => {
       console.log('📱 Received new_message event from mobile app:', data);
-      // This event is emitted by the mobile app when sending messages
-      // The actual message saving is handled by the API endpoint
-      // This is just for real-time synchronization
+      
+      // Create standardized room ID that works for both sender and receiver
+      // Always use the format: chat_${smallerId}_${largerId} for consistency
+      const senderId = parseInt(data.senderId);
+      const receiverId = parseInt(data.receiverId);
+      const roomId = `chat_${Math.min(senderId, receiverId)}_${Math.max(senderId, receiverId)}`;
+      
+      console.log('🔧 Standardized room ID:', roomId, 'from sender:', senderId, 'receiver:', receiverId);
+      
+      // Emit to the standardized room format for all clients
+      io.to(`chat:dm:${roomId}`).emit('chat:message', {
+        id: data.id,
+        senderId: data.senderId,
+        receiverId: data.receiverId,
+        messageText: data.content,
+        sent_at: data.timestamp,
+        ts: Date.now()
+      });
+      
+      // Also emit to the room without chat:dm prefix for mobile clients
+      io.to(roomId).emit('chat:message', {
+        id: data.id,
+        senderId: data.senderId,
+        receiverId: data.receiverId,
+        messageText: data.content,
+        sent_at: data.timestamp,
+        ts: Date.now()
+      });
+      
+      console.log('✅ Mobile message broadcasted to all clients');
+      console.log('📡 Emitted to rooms:', [`chat:dm:${roomId}`, roomId]);
+    });
+
+    // Listen for mobile_message events (fallback for mobile apps)
+    socket.on('mobile_message', (data: any) => {
+      console.log('📱 Received mobile_message event (fallback):', data);
+      
+      // Create standardized room ID
+      const senderId = parseInt(data.senderId);
+      const receiverId = parseInt(data.receiverId);
+      const roomId = `chat_${Math.min(senderId, receiverId)}_${Math.max(senderId, receiverId)}`;
+      
+      console.log('🔧 Standardized room ID for mobile:', roomId);
+      
+      // Broadcast to all clients in the room
+      io.to(`chat:dm:${roomId}`).emit('chat:message', {
+        id: data.id || `mobile_${Date.now()}`,
+        senderId: data.senderId,
+        receiverId: data.receiverId,
+        messageText: data.content || data.messageText,
+        sent_at: data.timestamp || new Date().toISOString(),
+        ts: Date.now()
+      });
+      
+      io.to(roomId).emit('chat:message', {
+        id: data.id || `mobile_${Date.now()}`,
+        senderId: data.senderId,
+        receiverId: data.receiverId,
+        messageText: data.content || data.messageText,
+        sent_at: data.timestamp || new Date().toISOString(),
+        ts: Date.now()
+      });
+      
+      console.log('✅ Mobile message broadcasted via fallback event');
     });
 
     socket.on('chat:message', async ({ roomId, receiverId, messageText }) => {
@@ -53,9 +180,24 @@ export default function registerSocketHandlers(io: Server) {
         console.log('Receiver ID:', receiverId);
         console.log('Message Text:', messageText);
         
-        const senderId = (socket as any).data?.user?.id;
+        let senderId = (socket as any).data?.user?.id;
         console.log('Sender ID from socket data:', senderId);
         console.log('Full socket data:', (socket as any).data);
+        
+        // If no sender ID from socket data, try to get from auth headers
+        if (!senderId) {
+          const authHeader = socket.handshake.headers.authorization;
+          if (authHeader && authHeader.startsWith('Bearer ')) {
+            try {
+              const token = authHeader.substring(7);
+              const payload = jwt.verify(token, config.jwtSecret) as any;
+              senderId = payload.id;
+              console.log('✅ Extracted sender ID from auth header:', senderId);
+            } catch (e) {
+              console.log('❌ Failed to verify token from auth header:', e);
+            }
+          }
+        }
         
         if (!senderId) {
           console.log('❌ Unauthenticated socket message attempt - no sender ID');
@@ -97,6 +239,17 @@ export default function registerSocketHandlers(io: Server) {
         console.log('✅ Message emitted successfully');
         console.log('=== END SOCKET MESSAGE DEBUG ===');
         
+        // Stop typing indicator after sending message
+        const userStatus = onlineUsers.get(senderId);
+        if (userStatus) {
+          userStatus.isTyping.set(roomId, false);
+          socket.to(`chat:dm:${roomId}`).emit('chat:typing', {
+            roomId,
+            userId: senderId,
+            isTyping: false
+          });
+        }
+        
       } catch (error: any) {
         console.error('❌ Error saving chat message:', error);
         console.error('Error details:', {
@@ -107,8 +260,78 @@ export default function registerSocketHandlers(io: Server) {
       }
     });
 
-    socket.on('disconnect', () => {
-      console.log('user disconnected', socket.id);
+    // Handle message read receipts
+    socket.on('chat:read', async ({ messageId, roomId }) => {
+      if (!user) return;
+      
+      try {
+        console.log('📖 Marking message as read:', { messageId, roomId, userId: user.id });
+        
+        // Update message as read in database
+        const query = `
+          UPDATE messages 
+          SET is_read = true, read_at = NOW() 
+          WHERE id = $1 AND receiver_id = $2
+        `;
+        
+        await pool.query(query, [messageId, user.id]);
+        
+        // Broadcast read receipt to room
+        io.to(`chat:dm:${roomId}`).emit('chat:read_receipt', {
+          messageId,
+          readBy: user.id,
+          roomId
+        });
+        
+        console.log('✅ Message marked as read successfully');
+      } catch (error) {
+        console.error('❌ Error marking message as read:', error);
+      }
+    });
+
+    // Handle user activity (for online status)
+    socket.on('user:activity', () => {
+      if (!user) return;
+      
+      const userStatus = onlineUsers.get(user.id);
+      if (userStatus) {
+        userStatus.lastSeen = new Date();
+      }
+    });
+
+    socket.on('disconnect', (reason) => {
+      console.log('🔌 User disconnected:', socket.id, reason);
+      
+      // Update offline status
+      if (user) {
+        onlineUsers.delete(user.id);
+        
+        // Broadcast offline status to all connected clients
+        io.emit('user:online_status', {
+          userId: user.id,
+          isOnline: false,
+          lastSeen: new Date()
+        });
+      }
     });
   });
+
+  // Periodically clean up inactive users and broadcast online status
+  setInterval(() => {
+    const now = new Date();
+    const inactiveThreshold = 5 * 60 * 1000; // 5 minutes
+    
+    for (const [userId, userStatus] of onlineUsers.entries()) {
+      if (now.getTime() - userStatus.lastSeen.getTime() > inactiveThreshold) {
+        console.log('🕐 Marking user as inactive:', userId);
+        onlineUsers.delete(userId);
+        
+        io.emit('user:online_status', {
+          userId,
+          isOnline: false,
+          lastSeen: userStatus.lastSeen
+        });
+      }
+    }
+  }, 60000); // Check every minute
 }
