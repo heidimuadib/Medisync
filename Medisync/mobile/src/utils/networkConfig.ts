@@ -1,20 +1,33 @@
-// Network configuration for mobile app
-// For mobile development, use your computer's IP address instead of localhost
+import Constants from 'expo-constants';
 
-// Replace this with your computer's actual IP address on your local network
-const LOCAL_IP = '10.225.26.86'; // Your actual IP address
+// --- Dynamically Get the Host URI ---
+// This function extracts the IP address from the Expo Go manifest.
+// It's the recommended way to get your development machine's IP.
+const getHostUri = (): string => {
+  // Check if the manifest2 is available (modern Expo versions)
+  if (Constants.expoConfig?.hostUri) {
+    return Constants.expoConfig.hostUri.split(':')[0];
+  }
+  // Fallback for older Expo manifest formats
+  if (Constants.manifest?.debuggerHost) {
+    return Constants.manifest.debuggerHost.split(':')[0];
+  }
+  // Final fallback if no host is found (e.g., in production)
+  return 'localhost';
+};
 
+// The dynamically determined IP address of your development machine
+const LOCAL_IP = getHostUri();
+
+// --- Network Configuration ---
 export const getNetworkConfig = () => {
-  // For mobile development, always use the local IP address
   return {
     backendUrl: `http://${LOCAL_IP}:3001`,
     socketUrl: `http://${LOCAL_IP}:3001`,
-    isExternalAccess: true,
-    currentUrl: `http://${LOCAL_IP}:8081`,
   };
 };
 
-// Convenience functions
+// --- Convenience Functions ---
 export const getBackendUrl = () => getNetworkConfig().backendUrl;
 export const getSocketUrl = () => getNetworkConfig().socketUrl;
 export const getApiUrl = (endpoint: string) => `${getBackendUrl()}/api${endpoint}`;

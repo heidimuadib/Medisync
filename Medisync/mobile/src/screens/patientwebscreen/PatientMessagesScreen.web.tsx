@@ -38,7 +38,7 @@ export default function PatientMessagesScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredDoctors, setFilteredDoctors] = useState<Doctor[]>([]);
 
-  const isMobile = width < 768;
+  const isMobile = width < 1024; // Better breakpoint for tablets and mobile
 
   const fetchDoctors = async () => {
     try {
@@ -51,9 +51,14 @@ export default function PatientMessagesScreen() {
         return;
       }
 
+      console.log('Fetching doctors from:', `${API_BASE_URL}/users/doctors/conversations`);
+      
       const response = await axios.get(`${API_BASE_URL}/users/doctors/conversations`, {
         headers: { Authorization: `Bearer ${token}` },
+        timeout: 10000, // 10 second timeout
       });
+      
+      console.log('Doctors response:', response.data);
       
       if (response.data && Array.isArray(response.data)) {
         const doctorsData: Doctor[] = response.data.map((doctor: any) => ({
@@ -71,12 +76,54 @@ export default function PatientMessagesScreen() {
         
         setDoctors(doctorsData);
         setFilteredDoctors(doctorsData);
+        console.log('Successfully loaded doctors:', doctorsData.length);
       } else {
-        setDoctors([]);
-        setFilteredDoctors([]);
+        console.log('No doctors data or invalid response format');
+        // Even if no conversations, try to get all doctors
+        try {
+          const allDoctorsResponse = await axios.get(`${API_BASE_URL}/users/doctors`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          
+          if (allDoctorsResponse.data && Array.isArray(allDoctorsResponse.data)) {
+            const allDoctorsData: Doctor[] = allDoctorsResponse.data.map((doctor: any) => ({
+              id: doctor.id,
+              first_name: doctor.first_name || '',
+              last_name: doctor.last_name || '',
+              email: doctor.email,
+              specialization: doctor.specialization || 'General Medicine',
+              lastMessage: 'No messages yet',
+              lastMessageTime: undefined,
+              unreadCount: 0,
+              isOnline: false,
+              lastSeen: 'No recent activity'
+            }));
+            
+            setDoctors(allDoctorsData);
+            setFilteredDoctors(allDoctorsData);
+            console.log('Loaded all doctors as fallback:', allDoctorsData.length);
+          } else {
+            setDoctors([]);
+            setFilteredDoctors([]);
+          }
+        } catch (fallbackError) {
+          console.error('Fallback fetch also failed:', fallbackError);
+          setDoctors([]);
+          setFilteredDoctors([]);
+        }
       }
     } catch (error: any) {
       console.error('Error fetching doctors:', error);
+      if (error.response) {
+        console.error('Response status:', error.response.status);
+        console.error('Response data:', error.response.data);
+      } else if (error.request) {
+        console.error('Request error:', error.request);
+      } else {
+        console.error('Error message:', error.message);
+      }
+      
+      // Set empty state
       setDoctors([]);
       setFilteredDoctors([]);
     } finally {
@@ -210,8 +257,12 @@ export default function PatientMessagesScreen() {
             />
           ) : (
             <View style={styles.mobileEmptyCarouselState}>
+              <Text style={styles.mobileEmptyCarouselIcon}>👨‍⚕️</Text>
               <Text style={styles.mobileEmptyCarouselText}>No doctors available</Text>
-              <Text style={styles.mobileEmptyCarouselSubtext}>Check back later</Text>
+              <Text style={styles.mobileEmptyCarouselSubtext}>Check your network connection or try refreshing</Text>
+              <TouchableOpacity style={styles.mobileRefreshButton} onPress={fetchDoctors}>
+                <Text style={styles.mobileRefreshButtonText}>Refresh</Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -342,7 +393,12 @@ export default function PatientMessagesScreen() {
             </ScrollView>
           ) : (
             <View style={styles.desktopEmptyState}>
+              <Text style={styles.desktopEmptyStateIcon}>👨‍⚕️</Text>
               <Text style={styles.desktopEmptyStateText}>No doctors available</Text>
+              <Text style={styles.desktopEmptyStateSubtext}>Check your network connection or try refreshing</Text>
+              <TouchableOpacity style={styles.desktopRefreshButton} onPress={fetchDoctors}>
+                <Text style={styles.desktopRefreshButtonText}>Refresh</Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -550,17 +606,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     alignItems: 'center',
     marginTop: 16,
+    paddingBottom: 20,
+  },
+  mobileEmptyCarouselIcon: {
+    fontSize: 48,
+    marginBottom: 12,
   },
   mobileEmptyCarouselText: {
     fontSize: 18,
     fontWeight: '600',
     color: '#1e293b',
     marginBottom: 8,
+    textAlign: 'center',
   },
   mobileEmptyCarouselSubtext: {
     fontSize: 14,
     color: '#64748b',
     textAlign: 'center',
+    marginBottom: 16,
+  },
+  mobileRefreshButton: {
+    backgroundColor: '#3b82f6',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  mobileRefreshButtonText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
   },
   mobileConversationsSection: {
     backgroundColor: '#ffffff',
@@ -699,12 +773,16 @@ const styles = StyleSheet.create({
   desktopContent: {
     flexDirection: 'row',
     flex: 1,
+    minHeight: 0, // Prevent overflow
   },
   desktopLeftPanel: {
     width: '30%',
-    paddingRight: 10,
+    minWidth: 280, // Increased minimum width to prevent text overlap
+    maxWidth: 400, // Increased maximum width for larger screens
+    paddingRight: 20,
     borderRightWidth: 1,
     borderRightColor: '#e2e8f0',
+    overflow: 'hidden', // Prevent content overflow
   },
   desktopSearchContainer: {
     paddingHorizontal: 16,
@@ -778,11 +856,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#1e293b',
-    marginBottom: 2,
+    marginBottom: 4,
+    flexWrap: 'wrap',
+    flexShrink: 1,
   },
   desktopDoctorSpecialization: {
     fontSize: 12,
     color: '#64748b',
+    flexWrap: 'wrap',
+    flexShrink: 1,
   },
   desktopEmptyState: {
     flex: 1,
@@ -790,15 +872,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 40,
   },
+  desktopEmptyStateIcon: {
+    fontSize: 64,
+    marginBottom: 16,
+  },
   desktopEmptyStateText: {
     fontSize: 18,
     fontWeight: '600',
     color: '#1e293b',
     marginBottom: 8,
+    textAlign: 'center',
+  },
+  desktopRefreshButton: {
+    backgroundColor: '#3b82f6',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 24,
+    marginTop: 16,
+  },
+  desktopRefreshButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   desktopRightPanel: {
     width: '70%',
-    paddingLeft: 10,
+    minWidth: 450, // Increased minimum width to prevent text overlap
+    paddingLeft: 20,
+    overflow: 'hidden', // Prevent content overflow
   },
   desktopConversationsList: {
     flex: 1,
@@ -847,6 +948,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#64748b',
     lineHeight: 20,
+    flexWrap: 'wrap',
+    flexShrink: 1,
   },
   desktopConversationUnreadBadge: {
     backgroundColor: '#3b82f6',

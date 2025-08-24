@@ -16,6 +16,18 @@ import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { getApiUrl } from '../../utils/networkConfig';
 
+// Define navigation types
+type RootStackParamList = {
+  Chat: {
+    doctorId: string;
+    doctorName: string;
+  };
+};
+
+type NavigationProp = {
+  navigate: (screen: keyof RootStackParamList, params?: RootStackParamList[keyof RootStackParamList]) => void;
+};
+
 interface Doctor {
   id: string;
   first_name: string;
@@ -31,16 +43,35 @@ interface Doctor {
 
 export default function MessagesScreen() {
   const { user } = useAuth();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp>();
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [conversations, setConversations] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredDoctors, setFilteredDoctors] = useState<Doctor[]>([]);
+  const [networkError, setNetworkError] = useState(false);
 
   useEffect(() => {
     fetchDoctors();
   }, []);
+
+  // Network diagnostic function
+  const testNetworkConnection = async () => {
+    try {
+      const baseUrl = getApiUrl('');
+      console.log('Testing network connection to:', baseUrl);
+      
+      // Simple ping to base API
+      const response = await axios.get(`${baseUrl.replace('/api', '')}/health`, {
+        timeout: 5000,
+      });
+      console.log('Network test successful:', response.status);
+      return true;
+    } catch (error) {
+      console.log('Network test failed:', error);
+      return false;
+    }
+  };
 
   useEffect(() => {
     if (searchQuery.trim() === '') {
@@ -58,10 +89,12 @@ export default function MessagesScreen() {
   const fetchDoctors = async () => {
     try {
       setLoading(true);
+      setNetworkError(false);
       const token = await SecureStore.getItemAsync('access_token');
       
       if (!token) {
         console.error('No access token found');
+        setLoading(false);
         return;
       }
 
@@ -72,6 +105,7 @@ export default function MessagesScreen() {
         headers: {
           Authorization: `Bearer ${token}`,
         },
+        timeout: 10000, // 10 second timeout
       });
 
       console.log('Doctors response:', response.data);
@@ -82,7 +116,7 @@ export default function MessagesScreen() {
           first_name: doctor.first_name || '',
           last_name: doctor.last_name || '',
           email: doctor.email,
-          specialization: doctor.specialization || 'General',
+          specialization: doctor.specialization || 'General Medicine',
           lastMessage: doctor.lastMessage || 'No messages yet',
           lastMessageTime: doctor.lastMessageTime,
           unreadCount: doctor.unreadCount || 0,
@@ -98,26 +132,53 @@ export default function MessagesScreen() {
             return new Date(b.lastMessageTime).getTime() - new Date(a.lastMessageTime).getTime();
           });
         
-        const withoutConversations = doctorsData.filter((doctor: Doctor) => 
-          !doctor.lastMessage || doctor.lastMessage === 'No messages yet'
-        );
-        
         // Set all doctors for the carousel, conversations for the list
         setDoctors(doctorsData);
         setFilteredDoctors(doctorsData);
         setConversations(withConversations);
         
         // Log conversation data for debugging
+        console.log('Total doctors:', doctorsData.length);
         console.log('Doctors with conversations:', withConversations.length);
-        console.log('Doctors without conversations:', withoutConversations.length);
-        if (withConversations.length > 0) {
-          console.log('Sample conversation:', withConversations[0]);
-        }
+        console.log('Sample doctor data:', doctorsData.length > 0 ? doctorsData[0] : 'No data');
       } else {
         console.log('No doctors data or invalid response format');
-        setDoctors([]);
-        setFilteredDoctors([]);
-        setConversations([]);
+        // Even if no conversations, try to get all doctors
+        try {
+          const allDoctorsUrl = getApiUrl('/users/doctors');
+          const allDoctorsResponse = await axios.get(allDoctorsUrl, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          
+          if (allDoctorsResponse.data && Array.isArray(allDoctorsResponse.data)) {
+            const allDoctorsData: Doctor[] = allDoctorsResponse.data.map((doctor: any) => ({
+              id: doctor.id,
+              first_name: doctor.first_name || '',
+              last_name: doctor.last_name || '',
+              email: doctor.email,
+              specialization: doctor.specialization || 'General Medicine',
+              lastMessage: 'No messages yet',
+              lastMessageTime: undefined,
+              unreadCount: 0,
+              isOnline: false,
+              lastSeen: 'No recent activity'
+            }));
+            
+            setDoctors(allDoctorsData);
+            setFilteredDoctors(allDoctorsData);
+            setConversations([]);
+            console.log('Loaded all doctors as fallback:', allDoctorsData.length);
+          } else {
+            setDoctors([]);
+            setFilteredDoctors([]);
+            setConversations([]);
+          }
+        } catch (fallbackError) {
+          console.error('Fallback fetch also failed:', fallbackError);
+          setDoctors([]);
+          setFilteredDoctors([]);
+          setConversations([]);
+        }
       }
     } catch (error: any) {
       console.error('Error fetching doctors:', error);
@@ -129,6 +190,14 @@ export default function MessagesScreen() {
       } else {
         console.error('Error message:', error.message);
       }
+      
+      // Set network error state
+      setNetworkError(true);
+      
+      // Set empty state when network fails
+      setDoctors([]);
+      setFilteredDoctors([]);
+      setConversations([]);
     } finally {
       setLoading(false);
     }
@@ -161,6 +230,8 @@ export default function MessagesScreen() {
     );
   }
 
+
+
   return (
     <View style={styles.container}>
       {/* Modern Blue Header */}
@@ -175,6 +246,14 @@ export default function MessagesScreen() {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Network Status Banner */}
+      {networkError && (
+        <View style={styles.networkErrorBanner}>
+          <Text style={styles.networkErrorIcon}>⚠️</Text>
+          <Text style={styles.networkErrorText}>Network connection failed. Showing sample data.</Text>
+        </View>
+      )}
 
       {/* Search Bar */}
       <View style={styles.searchContainer}>
@@ -231,8 +310,19 @@ export default function MessagesScreen() {
           />
         ) : (
           <View style={styles.emptyCarouselState}>
-            <Text style={styles.emptyStateText}>No doctors available</Text>
-            <Text style={styles.emptyStateSubtext}>Check back later</Text>
+            <Text style={styles.emptyStateIcon}>👨‍⚕️</Text>
+            <Text style={styles.emptyStateText}>
+              {doctors.length === 0 ? 'Network Connection Issue' : 'No doctors available'}
+            </Text>
+            <Text style={styles.emptyStateSubtext}>
+              {doctors.length === 0 
+                ? 'Check your network connection and backend server' 
+                : 'Check back later'
+              }
+            </Text>
+            <TouchableOpacity style={styles.refreshButton} onPress={fetchDoctors}>
+              <Text style={styles.refreshButtonText}>Retry Connection</Text>
+            </TouchableOpacity>
           </View>
         )}
       </View>
@@ -361,6 +451,33 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 
+  // Network Error Banner
+  networkErrorBanner: {
+    backgroundColor: '#fef3c7',
+    borderColor: '#f59e0b',
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginTop: 8,
+    borderRadius: 8,
+  },
+  networkErrorIcon: {
+    fontSize: 20,
+    marginRight: 10,
+  },
+  networkErrorText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#92400e',
+    fontWeight: '500',
+    marginBottom: 8,
+  },
+
+
   // Search Bar
   searchContainer: {
     paddingHorizontal: 20,
@@ -467,15 +584,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     alignItems: 'center',
     marginTop: 20,
+    paddingBottom: 20,
+  },
+  emptyStateIcon: {
+    fontSize: 48,
+    marginBottom: 12,
   },
   emptyStateText: {
     fontSize: 16,
+    fontWeight: '600',
     color: '#64748b',
     marginBottom: 4,
+    textAlign: 'center',
   },
   emptyStateSubtext: {
     fontSize: 14,
     color: '#94a3b8',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  refreshButton: {
+    backgroundColor: '#3b82f6',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  refreshButtonText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
   },
 
   // Recent Conversations
@@ -549,26 +686,16 @@ const styles = StyleSheet.create({
     color: '#64748b',
     lineHeight: 20,
   },
-     emptyConversationsState: {
-     paddingHorizontal: 20,
-     paddingVertical: 40,
-     alignItems: 'center',
-   },
-   emptyStateText: {
-     fontSize: 16,
-     fontWeight: '600',
-     color: '#64748b',
-     marginBottom: 8,
-   },
-   emptyStateSubtext: {
-     fontSize: 14,
-     color: '#94a3b8',
-   },
-   noMessageText: {
-     fontSize: 14,
-     color: '#94a3b8',
-     fontStyle: 'italic',
-     lineHeight: 20,
-   },
+       emptyConversationsState: {
+    paddingHorizontal: 20,
+    paddingVertical: 40,
+    alignItems: 'center',
+  },
+  noMessageText: {
+    fontSize: 14,
+    color: '#94a3b8',
+    fontStyle: 'italic',
+    lineHeight: 20,
+  },
  });
 

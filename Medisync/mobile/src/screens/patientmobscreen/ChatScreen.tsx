@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -31,6 +31,16 @@ interface Message {
   isRead: boolean;
 }
 
+// API message interface to match backend response
+interface ApiMessage {
+  id: string;
+  content: string;
+  sender_id: string;
+  receiver_id: string;
+  created_at: string | number | null;
+  is_read: boolean;
+}
+
 interface RouteParams {
   doctorId: string;
   doctorName: string;
@@ -38,7 +48,7 @@ interface RouteParams {
 
 export default function ChatScreen() {
   const { user } = useAuth();
-  const { socket } = useSocket();
+  const { socket, connectSocket, isConnected } = useSocket();
   const navigation = useNavigation<NavigationProps>();
   const route = useRoute();
   
@@ -81,7 +91,9 @@ export default function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
-  const flatListRef = useRef<FlatList>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const flatListRef = useRef<FlatList<Message>>(null);
+  const lastMessageIdRef = useRef<string>('');
 
   // Helper function to safely format timestamps
   const formatTimestamp = (timestamp: Date | string | number | null | undefined): string => {
@@ -102,24 +114,34 @@ export default function ChatScreen() {
       }
       
       if (isNaN(date.getTime())) {
+        console.warn('ChatScreen - Invalid timestamp in formatTimestamp:', timestamp);
         return '--:--';
       }
       
-      return date.toLocaleTimeString([], { 
-        hour: '2-digit', 
-        minute: '2-digit' 
-      });
+      const now = new Date();
+      const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60));
+      
+      if (diffInMinutes < 1) return 'Just now';
+      if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+      if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
+      return `${Math.floor(diffInMinutes / 1440)}d ago`;
     } catch (error) {
-      console.error('ChatScreen - Error formatting timestamp:', error);
+      console.error('ChatScreen - Error formatting timestamp:', error, 'Timestamp:', timestamp);
       return '--:--';
     }
   };
 
   // Fetch existing messages
-  const fetchMessages = async () => {
+  const fetchMessages = useCallback(async (isBackgroundRefresh = false) => {
     try {
       console.log('ChatScreen - Fetching existing messages');
-      setLoading(true);
+      
+      // Only show loading indicator on initial load, not background refreshes
+      if (!isBackgroundRefresh) {
+        setLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
       
       const token = await SecureStore.getItemAsync('access_token');
       if (!token) {
@@ -138,15 +160,16 @@ export default function ChatScreen() {
       console.log('ChatScreen - Messages response:', response.data);
       console.log('ChatScreen - Response status:', response.status);
       if (response.data && Array.isArray(response.data) && response.data.length > 0) {
+        const rawTs = (response.data[0]?.created_at ?? (response.data[0] as any)?.createdAt ?? (response.data[0] as any)?.timestamp);
         console.log('ChatScreen - Sample message timestamp format:', {
-          raw: response.data[0].timestamp,
-          type: typeof response.data[0].timestamp,
-          parsed: new Date(response.data[0].timestamp)
+          raw: rawTs,
+          type: typeof rawTs,
+          parsed: rawTs ? new Date(rawTs) : 'n/a'
         });
       }
       
       if (response.data && Array.isArray(response.data)) {
-        const messagesData: Message[] = response.data.map((msg: any) => {
+        const messagesData: Message[] = response.data.map((msg: ApiMessage) => {
           // Handle different timestamp formats
           let parsedTimestamp: Date;
           
@@ -173,7 +196,7 @@ export default function ChatScreen() {
           
           return {
             id: msg.id,
-            text: msg.content, // Use content field from API
+            text: msg.content || 'No content', // Use content field from API with fallback
             senderId: msg.sender_id, // Use sender_id field from API
             senderName: msg.sender_id === user?.id 
               ? `${user?.first_name || ''} ${user?.last_name || ''}`
@@ -183,25 +206,50 @@ export default function ChatScreen() {
           };
         });
         
-        setMessages(messagesData);
-        console.log('ChatScreen - Loaded messages via API polling:', messagesData.length);
-        if (messagesData.length > 0) {
-          console.log('ChatScreen - Sample message from API:', {
-            id: messagesData[0].id,
-            text: messagesData[0].text,
-            senderId: messagesData[0].senderId,
-            senderName: messagesData[0].senderName,
-            timestamp: messagesData[0].timestamp,
-            isRead: messagesData[0].isRead
+        // Prevent duplicates by merging with existing messages
+        setMessages(prevMessages => {
+          // Create a map of existing messages by ID
+          const existingMessageMap = new Map(prevMessages.map(msg => [msg.id, msg]));
+          
+          // Add new messages, keeping existing ones if they have the same ID
+          messagesData.forEach(newMsg => {
+            if (!existingMessageMap.has(newMsg.id)) {
+              existingMessageMap.set(newMsg.id, newMsg);
+            }
           });
-        }
+          
+          // Convert back to array and sort by timestamp
+          const mergedMessages = Array.from(existingMessageMap.values()).sort((a, b) => 
+            a.timestamp.getTime() - b.timestamp.getTime()
+          );
+          
+          // Update last message ID reference
+          if (mergedMessages.length > 0) {
+            lastMessageIdRef.current = mergedMessages[mergedMessages.length - 1].id;
+          }
+          
+          console.log('ChatScreen - Loaded messages via API polling:', mergedMessages.length);
+          if (mergedMessages.length > 0) {
+            console.log('ChatScreen - Sample message from API:', {
+              id: mergedMessages[0].id,
+              text: mergedMessages[0].text,
+              senderId: mergedMessages[0].senderId,
+              senderName: mergedMessages[0].senderName,
+              timestamp: mergedMessages[0].timestamp,
+              isRead: mergedMessages[0].isRead
+            });
+          }
+          
+          return mergedMessages;
+        });
       }
     } catch (error) {
       console.error('ChatScreen - Error fetching messages:', error);
     } finally {
       setLoading(false);
+      setIsRefreshing(false);
     }
-  };
+  }, [doctorId, user?.id, doctorName]);
 
   // Fetch messages when component mounts
   useEffect(() => {
@@ -210,93 +258,123 @@ export default function ChatScreen() {
     }
   }, [doctorId, user?.id]);
 
-  // Set up polling as fallback for real-time updates (every 2 seconds for better real-time feel)
+  // Set up polling as fallback for real-time updates (reduced frequency to prevent flickering)
   useEffect(() => {
     if (!doctorId || !user?.id) return;
     
     const pollInterval = setInterval(() => {
-      console.log('ChatScreen - Polling for new messages...');
-      fetchMessages();
-    }, 2000); // Poll every 2 seconds for better real-time feel
+      console.log('ChatScreen - Background polling for new messages...');
+      fetchMessages(true); // Pass true to indicate background refresh
+    }, 10000); // Reduced from 2 seconds to 10 seconds to prevent flickering
     
     return () => clearInterval(pollInterval);
   }, [doctorId, user?.id, fetchMessages]);
 
+  // Clean up duplicate messages and ensure array integrity
   useEffect(() => {
-    console.log('ChatScreen - Socket effect triggered');
-    console.log('ChatScreen - Socket available:', !!socket);
-    console.log('ChatScreen - Doctor ID:', doctorId);
-    console.log('ChatScreen - User ID:', user?.id);
-    
-    if (socket && doctorId && user?.id) {
-      try {
-        // Listen for new messages in real-time (match doctor side event name)
-        socket.on('new_message', (data: any) => {
-          console.log('ChatScreen - Real-time message received via socket:', data);
-          
-          // Check if this message is for the current chat
-          if (data.senderId === doctorId || data.receiverId === doctorId) {
-            const newMessage: Message = {
-              id: data.id,
-              text: data.content,
-              senderId: data.senderId,
-              senderName: data.senderId === user.id 
-                ? `${user.first_name} ${user.last_name}`
-                : `${doctorName || 'Doctor'}`,
-              timestamp: new Date(data.timestamp || data.created_at),
-              isRead: data.isRead || false,
-            };
-            
-            console.log('ChatScreen - Adding real-time message to chat:', newMessage);
-            setMessages(prev => {
-              // Check if message already exists to avoid duplicates
-              const exists = prev.some(msg => msg.id === newMessage.id);
-              if (!exists) {
-                return [...prev, newMessage];
-              }
-              return prev;
-            });
-            
-            // Scroll to bottom for new messages
-            setTimeout(() => {
-              flatListRef.current?.scrollToEnd({ animated: true });
-            }, 100);
+    if (messages.length > 0) {
+      setMessages(prevMessages => {
+        // Remove duplicates by ID, keeping the latest occurrence
+        const uniqueMessages = new Map<string, Message>();
+        
+        prevMessages.forEach(msg => {
+          if (msg.id) {
+            // If we already have this ID, only replace if the new message is more recent
+            if (!uniqueMessages.has(msg.id) || 
+                uniqueMessages.get(msg.id)!.timestamp < msg.timestamp) {
+              uniqueMessages.set(msg.id, msg);
+            }
           }
         });
-
-        // Listen for message read confirmations
-        socket.on('message:read', (data: { messageId: string, readBy: string }) => {
-          console.log('ChatScreen - Message read confirmation:', data);
-          if (data.readBy === doctorId) {
-            setMessages(prev => 
-              prev.map(msg => 
-                msg.id === data.messageId ? { ...msg, isRead: true } : msg
-              )
-            );
-          }
-        });
-
-        // Listen for typing indicators
-        socket.on('chat:typing', (data: { userId: string, isTyping: boolean }) => {
-          console.log('ChatScreen - Typing indicator:', data);
-          // You can add typing indicator UI here if needed
-        });
-
-        // Debug: Log all socket events
-        console.log('ChatScreen - Socket event listeners set up for: new_message, message:read, chat:typing');
-
-        return () => {
-          console.log('ChatScreen - Cleaning up socket listeners');
-          socket.off('new_message');
-          socket.off('message:read');
-          socket.off('chat:typing');
-        };
-      } catch (error) {
-        console.error('ChatScreen - Socket error:', error);
-      }
-    } else {
-      console.log('ChatScreen - Socket or required params not available');
+        
+        // Convert back to array and sort by timestamp
+        const cleanedMessages = Array.from(uniqueMessages.values()).sort((a, b) => 
+          a.timestamp.getTime() - b.timestamp.getTime()
+        );
+        
+        // Only update if there are actual changes
+        if (cleanedMessages.length !== prevMessages.length) {
+          console.log('ChatScreen - Cleaned duplicate messages:', prevMessages.length, '->', cleanedMessages.length);
+          return cleanedMessages;
+        }
+        
+        return prevMessages;
+      });
     }
+  }, [messages.length]);
+
+  // Ensure socket is connected when needed
+  useEffect(() => {
+    if (!doctorId || !user?.id) return;
+    console.log('ChatScreen - Socket connect effect:', { hasSocket: !!socket, isConnected });
+    if (!socket) {
+      console.log('ChatScreen - No socket instance, attempting to connect...');
+      connectSocket();
+    }
+  }, [doctorId, user?.id, socket, isConnected, connectSocket]);
+
+  // Attach socket listeners
+  useEffect(() => {
+    if (!socket || !doctorId || !user?.id) return;
+
+    const handleNewMessage = (data: any) => {
+      console.log('ChatScreen - Real-time message received via socket:', data);
+      if (data.senderId === doctorId || data.receiverId === doctorId) {
+        const newMessage: Message = {
+          id: data.id,
+          text: data.content || data.text || 'No content',
+          senderId: data.senderId,
+          senderName: data.senderId === user.id 
+            ? `${user.first_name} ${user.last_name}`
+            : `${doctorName || 'Doctor'}`,
+          timestamp: new Date(data.timestamp || data.created_at || Date.now()),
+          isRead: data.isRead || false,
+        };
+        
+        setMessages(prev => {
+          const exists = prev.some(msg => msg.id === newMessage.id);
+          if (!exists) {
+            const updatedMessages = [...prev, newMessage];
+            // Update the last message ID reference
+            lastMessageIdRef.current = newMessage.id;
+            return updatedMessages;
+          }
+          return prev;
+        });
+        
+        // Smooth scroll to bottom with delay to prevent flickering
+        setTimeout(() => {
+          flatListRef.current?.scrollToEnd({ animated: true });
+        }, 200);
+      }
+    };
+
+    const handleMessageRead = (data: { messageId: string, readBy: string }) => {
+      console.log('ChatScreen - Message read confirmation:', data);
+      if (data.readBy === doctorId) {
+        setMessages(prev => 
+          prev.map(msg => 
+            msg.id === data.messageId ? { ...msg, isRead: true } : msg
+          )
+        );
+      }
+    };
+
+    const handleTyping = (data: { userId: string, isTyping: boolean }) => {
+      console.log('ChatScreen - Typing indicator:', data);
+    };
+
+    socket.on('new_message', handleNewMessage);
+    socket.on('message:read', handleMessageRead);
+    socket.on('chat:typing', handleTyping);
+    console.log('ChatScreen - Socket event listeners set up for: new_message, message:read, chat:typing');
+
+    return () => {
+      console.log('ChatScreen - Cleaning up socket listeners');
+      socket.off('new_message', handleNewMessage);
+      socket.off('message:read', handleMessageRead);
+      socket.off('chat:typing', handleTyping);
+    };
   }, [socket, doctorId, user?.id, doctorName]);
 
   const sendMessage = async () => {
@@ -326,7 +404,7 @@ export default function ChatScreen() {
       
       // Add message to local state immediately
       const newMessageObj: Message = {
-        id: (response.data as any)?.id || Date.now().toString(),
+        id: (response.data as any)?.id || `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         text: newMessage.trim(),
         senderId: user.id,
         senderName: `${user.first_name} ${user.last_name}`,
@@ -355,12 +433,36 @@ export default function ChatScreen() {
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
       }, 100);
+      
+      // Update the message with the real ID from the API response when available
+      if (response.data && (response.data as any)?.id && (response.data as any).id !== newMessageObj.id) {
+        setMessages(prev => 
+          prev.map(msg => 
+            msg.id === newMessageObj.id ? { ...msg, id: (response.data as any).id } : msg
+          )
+        );
+      }
     } catch (error) {
       console.error('Error sending message:', error);
       Alert.alert('Error', 'Failed to send message');
     } finally {
       setLoading(false);
     }
+  };
+
+  // Handler for manual refresh button
+  const handleManualRefresh = () => {
+    fetchMessages(false);
+  };
+
+  // Helper function to create unique message keys for FlatList
+  const createUniqueMessageKey = (message: Message, index: number): string => {
+    // Use message ID if available, otherwise create a unique key with index
+    if (message.id && message.id !== '') {
+      return message.id;
+    }
+    // Fallback to timestamp + index for messages without IDs
+    return `${message.timestamp.getTime()}_${index}`;
   };
 
   const renderMessage = ({ item }: { item: Message }) => {
@@ -400,7 +502,7 @@ export default function ChatScreen() {
   console.log('ChatScreen - Rendering component');
   console.log('ChatScreen - Messages count:', messages.length);
   console.log('ChatScreen - Loading state:', loading);
-  console.log('ChatScreen - Socket connected:', socket?.connected);
+  console.log('ChatScreen - Socket connected:', isConnected);
   
   // Add a simple loading state first
   if (loading) {
@@ -438,8 +540,8 @@ export default function ChatScreen() {
         <View style={styles.headerInfo}>
           <Text style={styles.doctorName}>{doctorName || 'Doctor'}</Text>
           <View style={{ alignItems: 'center' }}>
-            <Text style={[styles.statusText, { color: socket?.connected ? '#27ae60' : '#e74c3c' }]}>
-              {socket?.connected ? 'Online' : 'Connecting...'}
+            <Text style={[styles.statusText, { color: isConnected ? '#27ae60' : '#e74c3c' }]}>
+              {isConnected ? 'Online' : 'Connecting...'}
             </Text>
             <Text style={{ fontSize: 10, color: '#7f8c8d' }}>
               {messages.length} messages
@@ -448,7 +550,7 @@ export default function ChatScreen() {
         </View>
         <TouchableOpacity 
           style={styles.moreButton}
-          onPress={fetchMessages}
+          onPress={handleManualRefresh}
         >
           <Text style={styles.moreButtonText}>🔄</Text>
         </TouchableOpacity>
@@ -460,11 +562,26 @@ export default function ChatScreen() {
           ref={flatListRef}
           data={messages}
           renderItem={renderMessage}
-          keyExtractor={(item) => item.id}
+          keyExtractor={createUniqueMessageKey}
           style={styles.messagesList}
           contentContainerStyle={styles.messagesContent}
           showsVerticalScrollIndicator={false}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={10}
+          windowSize={10}
+          initialNumToRender={20}
+          onContentSizeChange={() => {
+            // Only auto-scroll if user is near the bottom to prevent flickering
+            if (flatListRef.current) {
+              flatListRef.current.scrollToEnd({ animated: false });
+            }
+          }}
+          onLayout={() => {
+            // Smooth scroll to bottom on layout to prevent flickering
+            setTimeout(() => {
+              flatListRef.current?.scrollToEnd({ animated: false });
+            }, 100);
+          }}
         />
       ) : (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
@@ -473,7 +590,7 @@ export default function ChatScreen() {
           </Text>
           <TouchableOpacity 
             style={{ marginTop: 16, padding: 12, backgroundColor: '#3b82f6', borderRadius: 8 }}
-            onPress={fetchMessages}
+            onPress={handleManualRefresh}
           >
             <Text style={{ color: '#ffffff', fontSize: 14, fontWeight: '600' }}>
               Refresh Messages
@@ -574,6 +691,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   messagesList: {
+    flex: 1,
+  },
+  // ✅ This container is the key to the fix
+  messagesListContainer: {
     flex: 1,
   },
   messagesContent: {

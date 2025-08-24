@@ -30,6 +30,7 @@ export const getDoctors = async (req: Request, res: Response) => {
 export const getDoctorsWithConversations = async (req: Request, res: Response) => {
   try {
     const currentUserId = (req as any).user.id;
+    console.log('Fetching doctors with conversations for user:', currentUserId);
     
     // Get doctors with their latest conversation info
     const query = `
@@ -76,6 +77,7 @@ export const getDoctorsWithConversations = async (req: Request, res: Response) =
     `;
     
     const result = await pool.query(query, [currentUserId]);
+    console.log('Query result:', result.rows.length, 'doctors found');
     
     // Transform the data to include formatted time and online status
     const doctorsWithConversations = result.rows.map((doctor: any) => ({
@@ -91,6 +93,7 @@ export const getDoctorsWithConversations = async (req: Request, res: Response) =
       lastSeen: doctor.last_message_time ? formatTimeAgo(doctor.last_message_time) : 'No recent activity'
     }));
     
+    console.log('Returning', doctorsWithConversations.length, 'doctors with conversations');
     res.json(doctorsWithConversations);
   } catch (error) {
     console.error('Error fetching doctors with conversations:', error);
