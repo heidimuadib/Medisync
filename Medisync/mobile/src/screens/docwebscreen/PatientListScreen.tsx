@@ -184,6 +184,15 @@ export default function PatientListScreen() {
         ))}
       </ScrollView>
 
+      {/* Network Status (Development Only) */}
+      {__DEV__ && (
+        <View style={styles.networkStatus}>
+          <Text style={styles.networkStatusTitle}>🌐 Network Status</Text>
+          <Text style={styles.networkStatusText}>Backend: http://10.210.26.86:3001</Text>
+          <Text style={styles.networkStatusText}>Socket: Active</Text>
+        </View>
+      )}
+
       {/* Patient List */}
       <ScrollView
         style={styles.content}
@@ -434,5 +443,29 @@ const styles = StyleSheet.create({
     marginTop: 50,
     fontSize: 16,
     color: '#7f8c8d',
+  },
+  networkStatus: {
+    backgroundColor: '#ffffff',
+    padding: 16,
+    borderRadius: 12,
+    marginTop: 10,
+    marginHorizontal: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  networkStatusTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#27ae60',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  networkStatusText: {
+    fontSize: 14,
+    color: '#7f8c8d',
+    textAlign: 'center',
   },
 });

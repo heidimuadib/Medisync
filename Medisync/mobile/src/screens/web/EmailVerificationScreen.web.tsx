@@ -1,10 +1,4 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-} from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 
 interface RouteParams {
@@ -21,131 +15,169 @@ export default function EmailVerificationScreen() {
   const { email } = route.params as RouteParams;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.content}>
-        <Text style={styles.icon}>📧</Text>
-        <Text style={styles.title}>Check Your Email</Text>
-        <Text style={styles.subtitle}>
+    <div className="email-verification-container">
+      <div className="email-verification-content">
+        <div className="email-verification-icon">📧</div>
+        <h1 className="email-verification-title">Check Your Email</h1>
+        <p className="email-verification-subtitle">
           We've sent a verification link to:
-        </Text>
-        <Text style={styles.email}>{email}</Text>
+        </p>
+        <div className="email-verification-email">{email}</div>
         
-        <Text style={styles.description}>
+        <p className="email-verification-description">
           Click the link in your email to verify your account and complete the registration process.
-        </Text>
+        </p>
         
-        <View style={styles.actions}>
-          <TouchableOpacity 
-            style={styles.primaryButton}
-            onPress={() => navigation.navigate('Login')}
+        <div className="email-verification-actions">
+          <button 
+            className="primary-button"
+            onClick={() => navigation.navigate('Login')}
           >
-            <Text style={styles.primaryButtonText}>Go to Login</Text>
-          </TouchableOpacity>
+            Go to Login
+          </button>
           
-          <TouchableOpacity 
-            style={styles.secondaryButton}
-            onPress={() => navigation.navigate('ResendVerification', { email })}
+          <button 
+            className="secondary-button"
+            onClick={() => navigation.navigate('ResendVerification', { email })}
           >
-            <Text style={styles.secondaryButtonText}>Resend Email</Text>
-          </TouchableOpacity>
-        </View>
+            Resend Email
+          </button>
+        </div>
         
-        <Text style={styles.footer}>
+        <p className="email-verification-footer">
           Didn't receive the email? Check your spam folder or try resending.
-        </Text>
-      </View>
-    </View>
+        </p>
+      </div>
+
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          .email-verification-container {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+          }
+          
+          .email-verification-content {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            max-width: 450px;
+            width: 100%;
+            text-align: center;
+          }
+          
+          .email-verification-icon {
+            font-size: 64px;
+            margin-bottom: 24px;
+          }
+          
+          .email-verification-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 16px;
+            margin-top: 0;
+          }
+          
+          .email-verification-subtitle {
+            font-size: 16px;
+            color: #7f8c8d;
+            margin-bottom: 8px;
+            margin-top: 0;
+          }
+          
+          .email-verification-email {
+            font-size: 18px;
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 24px;
+            padding: 12px 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+            word-break: break-all;
+          }
+          
+          .email-verification-description {
+            font-size: 16px;
+            color: #64748b;
+            line-height: 1.6;
+            margin-bottom: 32px;
+            margin-top: 0;
+          }
+          
+          .email-verification-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 24px;
+          }
+          
+          .primary-button {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+          }
+          
+          .primary-button:hover {
+            background: #5a6fd8;
+          }
+          
+          .secondary-button {
+            background: none;
+            color: #667eea;
+            border: 1px solid #667eea;
+            border-radius: 12px;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+          }
+          
+          .secondary-button:hover {
+            background: #667eea;
+            color: white;
+          }
+          
+          .email-verification-footer {
+            font-size: 14px;
+            color: #94a3b8;
+            line-height: 1.5;
+            margin: 0;
+            padding: 16px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+          }
+          
+          @media (max-width: 480px) {
+            .email-verification-content {
+              padding: 24px;
+            }
+            
+            .email-verification-title {
+              font-size: 24px;
+            }
+            
+            .email-verification-icon {
+              font-size: 48px;
+            }
+          }
+        `
+      }} />
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 40,
-    maxWidth: 400,
-    alignSelf: 'center',
-    width: '100%',
-    alignItems: 'center',
-  },
-  icon: {
-    fontSize: 64,
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#2c3e50',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  email: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#3498db',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  description: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 32,
-  },
-  actions: {
-    width: '100%',
-    gap: 16,
-    marginBottom: 32,
-  },
-  primaryButton: {
-    backgroundColor: '#3498db',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  primaryButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  secondaryButton: {
-    backgroundColor: 'transparent',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#3498db',
-  },
-  secondaryButtonText: {
-    color: '#3498db',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  footer: {
-    fontSize: 14,
-    color: '#95a5a6',
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-});
 

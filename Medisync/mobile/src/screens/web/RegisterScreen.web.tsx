@@ -3,7 +3,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth } from '../../context/AuthContext.web';
 import { getApiUrl } from '../../utils/networkConfig';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 
 type RootStackParamList = {
   Login: undefined;
@@ -25,7 +24,7 @@ export default function RegisterScreen() {
 
   const handleInitiateSignup = async () => {
     if (!email) {
-      console.log('Please enter your email address');
+      alert('Please enter your email address');
       return;
     }
 
@@ -64,6 +63,8 @@ export default function RegisterScreen() {
         console.log('2. Frontend port is allowed in CORS');
         console.log('3. No firewall blocking the connection');
       }
+      
+      alert(error.message || 'Failed to initiate signup. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -71,7 +72,7 @@ export default function RegisterScreen() {
 
   const handleVerifyCode = async () => {
     if (!verificationCode || verificationCode.length !== 6) {
-      console.log('Please enter the 6-digit verification code');
+      alert('Please enter the 6-digit verification code');
       return;
     }
 
@@ -93,7 +94,7 @@ export default function RegisterScreen() {
       setStep(3); // Move to password & profile step
     } catch (error: any) {
       console.error('Verification error:', error);
-      console.log(error.message || 'Verification failed. Please try again.');
+      alert(error.message || 'Verification failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -101,17 +102,17 @@ export default function RegisterScreen() {
 
   const handleCompleteSignup = async () => {
     if (!password || !confirmPassword) {
-      console.log('Please fill in all fields');
+      alert('Please fill in all fields');
       return;
     }
 
     if (password !== confirmPassword) {
-      console.log('Passwords do not match');
+      alert('Passwords do not match');
       return;
     }
 
     if (password.length < 6) {
-      console.log('Password must be at least 6 characters');
+      alert('Password must be at least 6 characters long');
       return;
     }
 
@@ -122,264 +123,348 @@ export default function RegisterScreen() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ 
-          email, 
+        body: JSON.stringify({
+          token: verificationCode,
           password,
-          token: verificationCode 
         }),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Registration failed');
+        throw new Error(error.message || 'Failed to complete signup');
       }
 
-      const result = await response.json();
-      console.log('Registration successful:', result);
-      
-      // Navigate to email verification
-      navigation.navigate('EmailVerification', { email });
+      alert('Registration successful! Please log in.');
+      navigation.navigate('Login');
     } catch (error: any) {
-      console.error('Registration error:', error);
-      console.log(error.message || 'Registration failed. Please try again.');
+      console.error('Complete signup error:', error);
+      alert(error.message || 'Failed to complete signup. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   const renderStep1 = () => (
-    <View style={styles.step}>
-      <Text style={styles.stepTitle}>Step 1: Enter Your Email</Text>
-      <Text style={styles.stepDescription}>
-        We'll send you a verification code to get started
-      </Text>
+    <div className="register-step">
+      <h2 className="step-title">Create Your Account</h2>
+      <p className="step-description">
+        Enter your email address to get started with MediSync
+      </p>
       
-      <TextInput
-        style={styles.input}
-        placeholder="Email address"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
+      <div className="form-group">
+        <label className="form-label">Email Address</label>
+        <input
+          type="email"
+          className="form-input"
+          placeholder="Enter your email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+        />
+      </div>
       
-      <TouchableOpacity
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleInitiateSignup}
+      <button
+        className={`register-button ${loading ? 'register-button-disabled' : ''}`}
+        onClick={handleInitiateSignup}
         disabled={loading}
       >
-        <Text style={styles.buttonText}>
-          {loading ? 'Sending Code...' : 'Send Verification Code'}
-        </Text>
-      </TouchableOpacity>
-    </View>
+        {loading ? 'Sending...' : 'Continue'}
+      </button>
+    </div>
   );
 
   const renderStep2 = () => (
-    <View style={styles.step}>
-      <Text style={styles.stepTitle}>Step 2: Verify Your Email</Text>
-      <Text style={styles.stepDescription}>
-        Enter the 6-digit code sent to {email}
-      </Text>
+    <div className="register-step">
+      <h2 className="step-title">Verify Your Email</h2>
+      <p className="step-description">
+        We've sent a 6-digit verification code to <strong>{email}</strong>
+      </p>
       
-      <TextInput
-        style={styles.input}
-        placeholder="6-digit code"
-        value={verificationCode}
-        onChangeText={setVerificationCode}
-        keyboardType="numeric"
-        maxLength={6}
-      />
+      <div className="form-group">
+        <label className="form-label">Verification Code</label>
+        <input
+          type="text"
+          className="form-input verification-input"
+          placeholder="Enter 6-digit code"
+          value={verificationCode}
+          onChange={(e) => setVerificationCode(e.target.value)}
+          maxLength={6}
+          autoComplete="one-time-code"
+        />
+      </div>
       
-      <TouchableOpacity
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleVerifyCode}
+      <button
+        className={`register-button ${loading ? 'register-button-disabled' : ''}`}
+        onClick={handleVerifyCode}
         disabled={loading}
       >
-        <Text style={styles.buttonText}>
-          {loading ? 'Verifying...' : 'Verify Code'}
-        </Text>
-      </TouchableOpacity>
+        {loading ? 'Verifying...' : 'Verify Code'}
+      </button>
       
-      <TouchableOpacity 
-        style={styles.backButton}
-        onPress={() => setStep(1)}
+      <button
+        className="back-button"
+        onClick={() => setStep(1)}
+        disabled={loading}
       >
-        <Text style={styles.backButtonText}>Back to Email</Text>
-      </TouchableOpacity>
-    </View>
+        ← Back to Email
+      </button>
+    </div>
   );
 
   const renderStep3 = () => (
-    <View style={styles.step}>
-      <Text style={styles.stepTitle}>Step 3: Create Your Password</Text>
-      <Text style={styles.stepDescription}>
-        Choose a secure password for your account
-      </Text>
+    <div className="register-step">
+      <h2 className="step-title">Set Your Password</h2>
+      <p className="step-description">
+        Create a strong password to secure your account
+      </p>
       
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoCapitalize="none"
-      />
+      <div className="form-group">
+        <label className="form-label">Password</label>
+        <input
+          type="password"
+          className="form-input"
+          placeholder="Enter your password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+        />
+      </div>
       
-      <TextInput
-        style={styles.input}
-        placeholder="Confirm Password"
-        value={confirmPassword}
-        onChangeText={setConfirmPassword}
-        secureTextEntry
-        autoCapitalize="none"
-      />
+      <div className="form-group">
+        <label className="form-label">Confirm Password</label>
+        <input
+          type="password"
+          className="form-input"
+          placeholder="Confirm your password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          autoComplete="new-password"
+        />
+      </div>
       
-      <TouchableOpacity
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleCompleteSignup}
+      <button
+        className={`register-button ${loading ? 'register-button-disabled' : ''}`}
+        onClick={handleCompleteSignup}
         disabled={loading}
       >
-        <Text style={styles.buttonText}>
-          {loading ? 'Creating Account...' : 'Create Account'}
-        </Text>
-      </TouchableOpacity>
+        {loading ? 'Creating Account...' : 'Create Account'}
+      </button>
       
-      <TouchableOpacity 
-        style={styles.backButton}
-        onPress={() => setStep(2)}
+      <button
+        className="back-button"
+        onClick={() => setStep(2)}
+        disabled={loading}
       >
-        <Text style={styles.backButtonText}>Back to Verification</Text>
-      </TouchableOpacity>
-    </View>
+        ← Back to Verification
+      </button>
+    </div>
   );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.content}>
-        <Text style={styles.title}>Create Account</Text>
-        <Text style={styles.subtitle}>Join MediSync today</Text>
+    <div className="register-container">
+      <div className="register-content">
+        <div className="register-header">
+          <h1 className="register-title">MediSync</h1>
+          <p className="register-subtitle">Join the Future of Healthcare</p>
+        </div>
         
-        {step === 1 && renderStep1()}
-        {step === 2 && renderStep2()}
-        {step === 3 && renderStep3()}
+        <div className="register-form">
+          {step === 1 && renderStep1()}
+          {step === 2 && renderStep2()}
+          {step === 3 && renderStep3()}
+        </div>
         
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Already have an account? </Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-            <Text style={styles.signInText}>Sign In</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </View>
+        <div className="register-footer">
+          <span className="footer-text">Already have an account? </span>
+          <button 
+            className="login-link"
+            onClick={() => navigation.navigate('Login')}
+          >
+            Sign In
+          </button>
+        </div>
+      </div>
+
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          .register-container {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+          }
+          
+          .register-content {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            max-width: 450px;
+            width: 100%;
+            text-align: center;
+          }
+          
+          .register-header {
+            margin-bottom: 32px;
+          }
+          
+          .register-title {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 8px;
+          }
+          
+          .register-subtitle {
+            font-size: 16px;
+            color: #7f8c8d;
+            margin: 0;
+          }
+          
+          .register-form {
+            margin-bottom: 24px;
+          }
+          
+          .register-step {
+            text-align: left;
+          }
+          
+          .step-title {
+            font-size: 24px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 8px;
+            text-align: center;
+          }
+          
+          .step-description {
+            font-size: 14px;
+            color: #64748b;
+            margin-bottom: 24px;
+            text-align: center;
+            line-height: 1.5;
+          }
+          
+          .form-group {
+            margin-bottom: 20px;
+          }
+          
+          .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 6px;
+            text-align: left;
+          }
+          
+          .form-input {
+            width: 100%;
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            padding: 14px 16px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+            box-sizing: border-box;
+          }
+          
+          .form-input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+          }
+          
+          .verification-input {
+            text-align: center;
+            letter-spacing: 2px;
+            font-size: 18px;
+            font-weight: 600;
+          }
+          
+          .register-button {
+            width: 100%;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            margin-bottom: 16px;
+          }
+          
+          .register-button:hover:not(:disabled) {
+            background: #5a6fd8;
+          }
+          
+          .register-button-disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+          }
+          
+          .back-button {
+            width: 100%;
+            background: none;
+            color: #667eea;
+            border: 1px solid #667eea;
+            border-radius: 12px;
+            padding: 14px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+          }
+          
+          .back-button:hover:not(:disabled) {
+            background: #667eea;
+            color: white;
+          }
+          
+          .register-footer {
+            border-top: 1px solid #e9ecef;
+            padding-top: 24px;
+          }
+          
+          .footer-text {
+            color: #7f8c8d;
+            font-size: 14px;
+          }
+          
+          .login-link {
+            background: none;
+            border: none;
+            color: #667eea;
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: underline;
+            font-weight: 600;
+          }
+          
+          .login-link:hover {
+            color: #5a6fd8;
+          }
+          
+          @media (max-width: 480px) {
+            .register-content {
+              padding: 24px;
+            }
+            
+            .register-title {
+              font-size: 28px;
+            }
+            
+            .step-title {
+              font-size: 20px;
+            }
+          }
+        `
+      }} />
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 40,
-    maxWidth: 400,
-    alignSelf: 'center',
-    width: '100%',
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2c3e50',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    textAlign: 'center',
-    marginBottom: 48,
-  },
-  step: {
-    marginBottom: 24,
-  },
-  stepTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#2c3e50',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  stepDescription: {
-    fontSize: 14,
-    color: '#7f8c8d',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  input: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e1e8ed',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    fontSize: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  button: {
-    backgroundColor: '#3498db',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  buttonDisabled: {
-    backgroundColor: '#bdc3c7',
-  },
-  buttonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  backButton: {
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  backButtonText: {
-    color: '#7f8c8d',
-    fontSize: 14,
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  footerText: {
-    color: '#7f8c8d',
-    fontSize: 14,
-  },
-  signInText: {
-    color: '#3498db',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-});
 

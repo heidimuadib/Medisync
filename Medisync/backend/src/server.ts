@@ -11,15 +11,25 @@ const httpServer = http.createServer(app);
 export const io = new Server(httpServer, {
   cors: {
     origin: [
-      config.cors.origin_web, 
-      config.cors.origin_mobile,
-      'http://localhost:8081', // Mobile web port
-      'http://localhost:5173', // Web app port
-      'http://localhost:3000', // Alternative port
-      // Allow external network access
+      // Web development ports on localhost
+      'http://localhost:5173', // Vite default
+      'http://localhost:3000', // React default
+      'http://localhost:8080', // Common dev port
+      'http://localhost:8081', // Alternative port
+      'http://localhost:4173', // Vite preview
+      'http://localhost:5174', // Vite alternative
+      
+      // Allow any localhost port for development
+      /^http:\/\/localhost:\d+$/,
+      
+      // Allow any network IP on any port (for mobile access)
       /^http:\/\/10\.\d+\.\d+\.\d+:\d+$/, // 10.x.x.x network
       /^http:\/\/192\.168\.\d+\.\d+:\d+$/, // 192.168.x.x network
       /^http:\/\/172\.\d+\.\d+\.\d+:\d+$/, // 172.x.x.x network
+      /^http:\/\/169\.254\.\d+\.\d+:\d+$/, // Link-local addresses
+      
+      // Allow any private network IP (covers all common private IP ranges)
+      /^http:\/\/(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|169\.254\.)\d+\.\d+:\d+$/,
     ],
     credentials: true
   }

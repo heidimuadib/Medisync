@@ -1,12 +1,4 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { getApiUrl } from '../../utils/networkConfig';
 
@@ -17,7 +9,7 @@ export default function ForgotPasswordScreen() {
 
   const handleResetPassword = async () => {
     if (!email) {
-      Alert.alert('Error', 'Please enter your email address');
+      alert('Please enter your email address');
       return;
     }
 
@@ -36,142 +28,177 @@ export default function ForgotPasswordScreen() {
         throw new Error(errorData.message || 'Failed to send reset email');
       }
 
-      Alert.alert(
-        'Success',
-        'Password reset instructions have been sent to your email',
-        [
-          {
-            text: 'OK',
-            onPress: () => navigation.goBack(),
-          },
-        ]
-      );
+      alert('Password reset instructions have been sent to your email');
+      navigation.goBack();
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to send reset email');
+      alert(error.message || 'Failed to send reset email');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.content}>
-        <Text style={styles.title}>Reset Password</Text>
-        <Text style={styles.subtitle}>
-          Enter your email address and we'll send you instructions to reset your password
-        </Text>
+    <div className="forgot-password-container">
+      <div className="forgot-password-content">
+        <div className="forgot-password-header">
+          <h1 className="forgot-password-title">Reset Password</h1>
+          <p className="forgot-password-subtitle">
+            Enter your email address and we'll send you instructions to reset your password
+          </p>
+        </div>
         
-        <View style={styles.form}>
-          <TextInput
-            style={styles.input}
-            placeholder="Email"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
+        <div className="forgot-password-form">
+          <div className="form-group">
+            <label className="form-label">Email Address</label>
+            <input
+              type="email"
+              className="form-input"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+            />
+          </div>
           
-          <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
-            onPress={handleResetPassword}
+          <button
+            className={`reset-button ${loading ? 'reset-button-disabled' : ''}`}
+            onClick={handleResetPassword}
             disabled={loading}
           >
-            <Text style={styles.buttonText}>
-              {loading ? 'Sending...' : 'Send Reset Email'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+            {loading ? 'Sending...' : 'Send Reset Email'}
+          </button>
+        </div>
         
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
+        <button 
+          className="back-button"
+          onClick={() => navigation.goBack()}
         >
-          <Text style={styles.backButtonText}>Back to Login</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+          ← Back to Login
+        </button>
+      </div>
+
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          .forgot-password-container {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+          }
+          
+          .forgot-password-content {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+          }
+          
+          .forgot-password-header {
+            margin-bottom: 32px;
+          }
+          
+          .forgot-password-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 12px;
+          }
+          
+          .forgot-password-subtitle {
+            font-size: 16px;
+            color: #7f8c8d;
+            line-height: 1.5;
+            margin: 0;
+          }
+          
+          .forgot-password-form {
+            margin-bottom: 24px;
+            text-align: left;
+          }
+          
+          .form-group {
+            margin-bottom: 20px;
+          }
+          
+          .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 6px;
+          }
+          
+          .form-input {
+            width: 100%;
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            padding: 14px 16px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+            box-sizing: border-box;
+          }
+          
+          .form-input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+          }
+          
+          .reset-button {
+            width: 100%;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+          }
+          
+          .reset-button:hover:not(:disabled) {
+            background: #5a6fd8;
+          }
+          
+          .reset-button-disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+          }
+          
+          .back-button {
+            background: none;
+            border: none;
+            color: #667eea;
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: underline;
+            font-weight: 500;
+          }
+          
+          .back-button:hover {
+            color: #5a6fd8;
+          }
+          
+          @media (max-width: 480px) {
+            .forgot-password-content {
+              padding: 24px;
+            }
+            
+            .forgot-password-title {
+              font-size: 24px;
+            }
+          }
+        `
+      }} />
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 40,
-    maxWidth: 400,
-    alignSelf: 'center',
-    width: '100%',
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2c3e50',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    textAlign: 'center',
-    marginBottom: 48,
-    lineHeight: 24,
-  },
-  form: {
-    marginBottom: 24,
-  },
-  input: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e1e8ed',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    fontSize: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  button: {
-    backgroundColor: '#3498db',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  buttonDisabled: {
-    backgroundColor: '#bdc3c7',
-  },
-  buttonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  backButton: {
-    alignItems: 'center',
-  },
-  backButtonText: {
-    color: '#3498db',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-});
 

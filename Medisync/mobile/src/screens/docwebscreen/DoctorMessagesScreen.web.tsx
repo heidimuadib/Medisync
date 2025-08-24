@@ -10,10 +10,10 @@ import {
   FlatList,
   Platform,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext.web';
 import { useWindowDimensions } from 'react-native';
 import { getApiUrl } from '../../utils/networkConfig';
+import DoctorChatScreen from './DoctorChatScreen.web';
 
 interface Patient {
   id: string;
@@ -27,8 +27,11 @@ interface Patient {
   lastSeen?: string;
 }
 
-export default function DoctorMessagesScreen() {
-  const navigation = useNavigation<any>();
+interface DoctorMessagesScreenProps {
+  onChatModeChange?: (chatActive: boolean) => void;
+}
+
+export default function DoctorMessagesScreen({ onChatModeChange }: DoctorMessagesScreenProps) {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
@@ -37,6 +40,15 @@ export default function DoctorMessagesScreen() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+
+  // Notify parent when chat mode changes
+  useEffect(() => {
+    console.log('Chat mode changed:', !!selectedPatient, 'selectedPatient:', selectedPatient?.first_name);
+    if (onChatModeChange) {
+      onChatModeChange(!!selectedPatient);
+    }
+  }, [selectedPatient, onChatModeChange]);
 
   // Fetch patients from database
   const fetchPatients = async () => {
@@ -111,46 +123,30 @@ export default function DoctorMessagesScreen() {
   }, []);
 
   const handlePatientPress = (patient: Patient) => {
-    navigation.navigate('DoctorChat', {
-      patientId: patient.id,
-      patientName: `${patient.first_name} ${patient.last_name}`
-    });
+    console.log('Patient clicked:', patient.first_name, 'showChat will be set to true');
+    setSelectedPatient(patient);
   };
 
-  const renderPatientItem = ({ item }: { item: Patient }) => (
-    <TouchableOpacity
-      style={styles.patientItem}
-      onPress={() => handlePatientPress(item)}
-    >
-      <View style={styles.patientAvatar}>
-        <Text style={styles.avatarText}>
-          {item.first_name.charAt(0)}{item.last_name.charAt(0)}
-        </Text>
-      </View>
-      
-      <View style={styles.patientInfo}>
-        <Text style={styles.patientName}>
-          {item.first_name} {item.last_name}
-        </Text>
-        <Text style={styles.lastMessage} numberOfLines={1}>
-          {item.lastMessage}
-        </Text>
-        <Text style={styles.lastMessageTime}>
-          {item.lastMessageTime || 'No recent activity'}
-        </Text>
-      </View>
-      
-      <View style={styles.patientStatus}>
-        {item.unreadCount > 0 && (
-          <View style={styles.unreadBadge}>
-            <Text style={styles.unreadCount}>{item.unreadCount}</Text>
-          </View>
-        )}
-        <View style={[styles.onlineIndicator, { backgroundColor: item.isOnline ? '#27ae60' : '#95a5a6' }]} />
-      </View>
-    </TouchableOpacity>
-  );
+  const handleBackToMessages = () => {
+    // Hide the chat view but keep the selected patient and conversation state
+    console.log('Back button clicked, hiding chat view');
+    // Direct state change to prevent flickering
+    setSelectedPatient(null);
+  };
 
+
+
+  // If chat is active, show the chat screen
+  if (selectedPatient) {
+    return (
+      <View style={styles.chatContainer}>
+        {/* Remove the duplicate header - let the chat screen handle its own header */}
+        <DoctorChatScreen selectedPatient={selectedPatient} onBackToMessages={handleBackToMessages} />
+      </View>
+    );
+  }
+
+  // Show patient list (either mobile or desktop)
   if (isMobile) {
     return (
       <View style={styles.mobileContainer}>
@@ -182,18 +178,54 @@ export default function DoctorMessagesScreen() {
             </Text>
           </View>
         ) : (
-          <FlatList
-            data={filteredPatients}
-            renderItem={renderPatientItem}
-            keyExtractor={(item) => item.id}
-            style={styles.patientsList}
-            showsVerticalScrollIndicator={false}
-          />
+          <ScrollView style={styles.patientsList} showsVerticalScrollIndicator={false}>
+            {filteredPatients.map((patient) => (
+              <TouchableOpacity
+                key={patient.id}
+                style={[
+                  styles.patientItem,
+                  selectedPatient ? (selectedPatient as Patient).id === patient.id && styles.selectedPatientItem : false
+                ]}
+                onPress={() => handlePatientPress(patient)}
+              >
+                <View style={styles.patientAvatar}>
+                  <Text style={styles.avatarText}>
+                    {patient.first_name.charAt(0)}{patient.last_name.charAt(0)}
+                  </Text>
+                </View>
+                
+                <View style={styles.patientInfo}>
+                  <Text style={styles.patientName}>
+                    {patient.first_name} {patient.last_name}
+                  </Text>
+                  <Text style={styles.lastMessage} numberOfLines={1}>
+                    {patient.lastMessage}
+                  </Text>
+                  <Text style={styles.lastMessageTime}>
+                    {patient.lastMessageTime || 'No recent activity'}
+                  </Text>
+                  {selectedPatient ? (selectedPatient as Patient).id === patient.id && (
+                    <Text style={styles.selectedPatientText}>← Continue chat</Text>
+                  ) : null}
+                </View>
+                
+                <View style={styles.patientStatus}>
+                  {patient.unreadCount > 0 && (
+                    <View style={styles.unreadBadge}>
+                      <Text style={styles.unreadCount}>{patient.unreadCount}</Text>
+                    </View>
+                  )}
+                  <View style={[styles.onlineIndicator, { backgroundColor: patient.isOnline ? '#27ae60' : '#95a5a6' }]} />
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         )}
       </View>
     );
   }
 
+  // Desktop version
   return (
     <View style={styles.desktopContainer}>
       <View style={styles.header}>
@@ -201,116 +233,171 @@ export default function DoctorMessagesScreen() {
         <Text style={styles.headerSubtitle}>Chat with your patients</Text>
       </View>
 
-      <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search patients..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-      </View>
+      <View style={styles.content}>
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search patients..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+        </View>
 
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#3498db" />
-          <Text style={styles.loadingText}>Loading patients...</Text>
-        </View>
-      ) : filteredPatients.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyIcon}>👥</Text>
-          <Text style={styles.emptyTitle}>No Patients Found</Text>
-          <Text style={styles.emptySubtitle}>
-            {searchQuery ? 'Try adjusting your search' : 'You don\'t have any patients yet'}
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filteredPatients}
-          renderItem={renderPatientItem}
-          keyExtractor={(item) => item.id}
-          style={styles.patientsList}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#3498db" />
+            <Text style={styles.loadingText}>Loading patients...</Text>
+          </View>
+        ) : filteredPatients.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyIcon}>👥</Text>
+            <Text style={styles.emptyTitle}>No Patients Found</Text>
+            <Text style={styles.emptySubtitle}>
+              {searchQuery ? 'Try adjusting your search' : 'You don\'t have any patients yet'}
+            </Text>
+          </View>
+        ) : (
+          <ScrollView style={styles.patientsList}>
+            {filteredPatients.map((patient) => (
+              <TouchableOpacity
+                key={patient.id}
+                style={[
+                  styles.patientItem,
+                  selectedPatient ? (selectedPatient as Patient).id === patient.id && styles.selectedPatientItem : false
+                ]}
+                onPress={() => handlePatientPress(patient)}
+              >
+                <View style={styles.patientAvatar}>
+                  <Text style={styles.avatarText}>
+                    {patient.first_name.charAt(0)}{patient.last_name.charAt(0)}
+                  </Text>
+                </View>
+                
+                <View style={styles.patientInfo}>
+                  <Text style={styles.patientName}>
+                    {patient.first_name} {patient.last_name}
+                  </Text>
+                  <Text style={styles.lastMessage} numberOfLines={1}>
+                    {patient.lastMessage}
+                  </Text>
+                  <Text style={styles.lastMessageTime}>
+                    {patient.lastMessageTime || 'No recent activity'}
+                  </Text>
+                  {selectedPatient ? (selectedPatient as Patient).id === patient.id && (
+                    <Text style={styles.selectedPatientText}>← Continue chat</Text>
+                  ) : null}
+                </View>
+                
+                <View style={styles.patientStatus}>
+                  {patient.unreadCount > 0 && (
+                    <View style={styles.unreadBadge}>
+                      <Text style={styles.unreadCount}>{patient.unreadCount}</Text>
+                    </View>
+                  )}
+                  <View style={[styles.onlineIndicator, { backgroundColor: patient.isOnline ? '#27ae60' : '#95a5a6' }]} />
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Chat container styles
+  chatContainer: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  chatHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: 'white',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  backButton: {
+    marginRight: 16,
+    padding: 8,
+  },
+  backButtonText: {
+    fontSize: 16,
+    color: '#3b82f6',
+    fontWeight: '600',
+  },
+  chatHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1e293b',
+  },
+
+  // Mobile container styles
   mobileContainer: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
-    paddingHorizontal: 16,
-    paddingTop: 20,
-  },
-  desktopContainer: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-    paddingHorizontal: 24,
-    paddingTop: 32,
+    backgroundColor: '#f8fafc',
+    padding: 20,
   },
   header: {
     marginBottom: 24,
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#2c3e50',
+    fontSize: 24,
+    fontWeight: '600',
+    color: '#1e293b',
     marginBottom: 8,
   },
   headerSubtitle: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: '#64748b',
   },
   searchContainer: {
-    marginBottom: 24,
+    marginBottom: 20,
   },
   searchInput: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'white',
     borderWidth: 1,
-    borderColor: '#e1e8ed',
+    borderColor: '#e2e8f0',
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    padding: 16,
     fontSize: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
+    color: '#1e293b',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 40,
   },
   loadingText: {
-    marginTop: 16,
     fontSize: 16,
-    color: '#7f8c8d',
+    color: '#64748b',
+    marginTop: 16,
   },
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 40,
   },
   emptyIcon: {
     fontSize: 64,
     marginBottom: 16,
+    opacity: 0.5,
   },
   emptyTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#2c3e50',
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#64748b',
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 16,
-    color: '#7f8c8d',
+    color: '#94a3b8',
     textAlign: 'center',
+    lineHeight: 24,
   },
   patientsList: {
     flex: 1,
@@ -318,32 +405,40 @@ const styles = StyleSheet.create({
   patientItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
     padding: 16,
-    marginBottom: 12,
+    backgroundColor: 'white',
     borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  selectedPatientItem: {
+    borderColor: '#3b82f6',
+    borderWidth: 2,
+    shadowColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  selectedPatientText: {
+    fontSize: 14,
+    color: '#3b82f6',
+    marginTop: 8,
   },
   patientAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#3498db',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#3b82f6',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
   },
   avatarText: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: 'bold',
+    color: 'white',
+    fontWeight: '600',
+    fontSize: 16,
   },
   patientInfo: {
     flex: 1,
@@ -351,23 +446,23 @@ const styles = StyleSheet.create({
   patientName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2c3e50',
+    color: '#1e293b',
     marginBottom: 4,
   },
   lastMessage: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: '#64748b',
     marginBottom: 4,
   },
   lastMessageTime: {
     fontSize: 12,
-    color: '#95a5a6',
+    color: '#94a3b8',
   },
   patientStatus: {
-    alignItems: 'center',
+    alignItems: 'flex-end',
   },
   unreadBadge: {
-    backgroundColor: '#e74c3c',
+    backgroundColor: '#ef4444',
     borderRadius: 10,
     minWidth: 20,
     height: 20,
@@ -376,13 +471,23 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   unreadCount: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: 'bold',
+    color: 'white',
+    fontSize: 10,
+    fontWeight: '600',
   },
   onlineIndicator: {
     width: 12,
     height: 12,
     borderRadius: 6,
+  },
+
+  // Desktop container styles
+  desktopContainer: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+    padding: 24,
+  },
+  content: {
+    flex: 1,
   },
 });

@@ -26,10 +26,23 @@ const menuItems: MenuItem[] = [
 
 export default function DoctorWebNavigator() {
   const [activeScreen, setActiveScreen] = useState('dashboard');
+  const [isChatActive, setIsChatActive] = useState(false);
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
 
   const ActiveComponent = menuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard;
+
+  // Handle chat mode changes
+  const handleChatModeChange = (chatActive: boolean) => {
+    setIsChatActive(chatActive);
+  };
+
+  // Reset chat mode when navigating away from messages
+  useEffect(() => {
+    if (activeScreen !== 'messages') {
+      setIsChatActive(false);
+    }
+  }, [activeScreen]);
 
   return (
     <View style={styles.container}>
@@ -65,12 +78,20 @@ export default function DoctorWebNavigator() {
       )}
 
       {/* Main Content */}
-      <View style={[styles.main, isMobile && styles.mobileMain]}>
-        <ActiveComponent />
+      <View style={[
+        styles.main, 
+        isMobile && styles.mobileMain,
+        isMobile && isChatActive && styles.mobileMainChat
+      ]}>
+        {activeScreen === 'messages' ? (
+          <DoctorMessagesScreen onChatModeChange={handleChatModeChange} />
+        ) : (
+          <ActiveComponent />
+        )}
       </View>
 
-      {/* Bottom Navigation Bar - Only show on mobile, matching native design */}
-      {isMobile && (
+      {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
+      {isMobile && !isChatActive && (
         <View style={styles.bottomNav}>
           {menuItems.map((item) => (
             <TouchableOpacity
@@ -166,6 +187,9 @@ const styles = StyleSheet.create({
   },
   mobileMain: {
     paddingBottom: 80, // Space for bottom nav
+  },
+  mobileMainChat: {
+    paddingBottom: 0, // Remove bottom padding when chat is active
   },
   bottomNav: {
     position: 'absolute',

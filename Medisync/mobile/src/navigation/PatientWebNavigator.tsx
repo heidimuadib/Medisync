@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React from 'react';
 import { useWindowDimensions } from 'react-native';
+import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext';
 
 // Import screens
 import PatientDashboard from '../screens/patientmobscreen/PatientDashboard';
 import AppointmentsScreen from '../screens/patientmobscreen/AppointmentsScreen';
 import MessagesScreen from '../screens/patientwebscreen/PatientMessagesScreen.web';
 import ProfileScreen from '../screens/ProfileScreen';
+import PatientChatScreen from '../screens/patientwebscreen/PatientChatScreenmobile.web';
+import PatientChatScreenDesktop from '../screens/patientwebscreen/PatientChatScreenDesktop.web';
 
 interface MenuItem {
   id: string;
@@ -22,193 +24,199 @@ const menuItems: MenuItem[] = [
   { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];
 
-export default function PatientWebNavigator() {
-  const [activeScreen, setActiveScreen] = useState('home');
+function NavigatorInner() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+  const { activeScreen, setActiveScreen } = usePatientWebNav();
 
-  const ActiveComponent = menuItems.find(item => item.id === activeScreen)?.component || PatientDashboard;
+  const ActiveComponent =
+    activeScreen === 'chat'
+      ? (isMobile ? PatientChatScreen : PatientChatScreenDesktop)
+      : (menuItems.find((item) => item.id === activeScreen)?.component || PatientDashboard);
 
   return (
-    <View style={styles.container}>
+    <div className="navigator-container">
       {/* Sidebar - Only show on desktop */}
       {!isMobile && (
-        <View style={styles.sidebar}>
-          <View style={styles.sidebarHeader}>
-            <Text style={styles.appTitle}>MediSync</Text>
-            <Text style={styles.appSubtitle}>Patient Portal</Text>
-          </View>
+        <div className="sidebar">
+          <div className="sidebar-header">
+            <div className="app-title">MediSync</div>
+            <div className="app-subtitle">Patient Portal</div>
+          </div>
           
-          <View style={styles.menu}>
+          <div className="menu">
             {menuItems.map((item) => (
-              <TouchableOpacity
+              <button
                 key={item.id}
-                style={[
-                  styles.menuItem,
-                  activeScreen === item.id && styles.activeMenuItem
-                ]}
-                onPress={() => setActiveScreen(item.id)}
+                className={`menu-item ${activeScreen === item.id ? 'active' : ''}`}
+                onClick={() => setActiveScreen(item.id as any)}
               >
-                <Text style={styles.menuIcon}>{item.icon}</Text>
-                <Text style={[
-                  styles.menuLabel,
-                  activeScreen === item.id && styles.activeMenuLabel
-                ]}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
+                <span className="menu-icon">{item.icon}</span>
+                <span className="menu-label">{item.label}</span>
+              </button>
             ))}
-          </View>
-        </View>
+          </div>
+        </div>
       )}
 
       {/* Main Content */}
-      <View style={[styles.main, isMobile && styles.mobileMain]}>
+      <div className={`main ${isMobile ? `mobile-main ${activeScreen === 'chat' ? 'chat-mode' : ''}` : ''}`}>
         <ActiveComponent />
-      </View>
+      </div>
 
-      {/* Bottom Navigation Bar - Only show on mobile, matching native design */}
-      {isMobile && (
-        <View style={styles.bottomNav}>
+      {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
+      {isMobile && activeScreen !== 'chat' && (
+        <div className="bottom-nav">
           {menuItems.map((item) => (
-            <TouchableOpacity
+            <button
               key={item.id}
-              style={[
-                styles.bottomNavItem,
-                activeScreen === item.id && styles.activeBottomNavItem
-              ]}
-              onPress={() => setActiveScreen(item.id)}
+              className={`bottom-nav-item ${activeScreen === item.id ? 'active' : ''}`}
+              onClick={() => setActiveScreen(item.id as any)}
             >
-              <Text style={[
-                styles.bottomNavIcon,
-                activeScreen === item.id && styles.activeBottomNavIcon
-              ]}>
-                {item.icon}
-              </Text>
-              <Text style={[
-                styles.bottomNavLabel,
-                activeScreen === item.id && styles.activeBottomNavLabel
-              ]}>
-                {item.label}
-              </Text>
-            </TouchableOpacity>
+              <span className="bottom-nav-icon">{item.icon}</span>
+              <span className="bottom-nav-label">{item.label}</span>
+            </button>
           ))}
-        </View>
+        </div>
       )}
-    </View>
+
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          .navigator-container {
+            display: flex;
+            min-height: 100vh;
+            background-color: #f8fafc;
+          }
+          
+          .sidebar {
+            width: 280px;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            padding: 24px 0;
+            display: flex;
+            flex-direction: column;
+          }
+          
+          .sidebar-header {
+            padding: 0 24px 24px;
+            border-bottom: 1px solid #e2e8f0;
+            margin-bottom: 24px;
+          }
+          
+          .app-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 4px;
+          }
+          
+          .app-subtitle {
+            font-size: 14px;
+            color: #64748b;
+          }
+          
+          .menu {
+            flex: 1;
+            padding: 0 16px;
+          }
+          
+          .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 4px;
+          }
+          
+          .menu-item:hover {
+            background-color: #f1f5f9;
+          }
+          
+          .menu-item.active {
+            background-color: #3b82f6;
+            color: white;
+          }
+          
+          .menu-icon {
+            font-size: 18px;
+          }
+          
+          .menu-label {
+            font-size: 16px;
+            font-weight: 500;
+          }
+          
+          .main {
+            flex: 1;
+            overflow: auto;
+          }
+          
+          .mobile-main {
+            padding-bottom: 80px;
+          }
+          
+          .mobile-main.chat-mode {
+            padding-bottom: 0;
+          }
+          
+          .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            padding: 8px 0;
+            z-index: 1000;
+          }
+          
+          .bottom-nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 8px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            transition: all 0.2s;
+          }
+          
+          .bottom-nav-item:hover {
+            background-color: #f1f5f9;
+          }
+          
+          .bottom-nav-item.active {
+            color: #3b82f6;
+          }
+          
+          .bottom-nav-icon {
+            font-size: 20px;
+          }
+          
+          .bottom-nav-label {
+            font-size: 12px;
+            font-weight: 500;
+          }
+        `
+      }} />
+    </div>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: '#f8f9fa',
-    position: 'relative',
-  },
-  sidebar: {
-    width: 250,
-    backgroundColor: '#3498db',
-    paddingVertical: 20,
-  },
-  sidebarHeader: {
-    paddingHorizontal: 20,
-    paddingBottom: 30,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2980b9',
-    marginBottom: 20,
-  },
-  appTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#ffffff',
-    marginBottom: 4,
-  },
-  appSubtitle: {
-    fontSize: 14,
-    color: '#e8f4fd',
-  },
-  menu: {
-    paddingHorizontal: 10,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    borderRadius: 8,
-    marginBottom: 4,
-    cursor: 'pointer',
-  },
-  activeMenuItem: {
-    backgroundColor: '#2980b9',
-  },
-  menuIcon: {
-    fontSize: 18,
-    marginRight: 12,
-    width: 20,
-    textAlign: 'center',
-  },
-  menuLabel: {
-    fontSize: 16,
-    color: '#ffffff',
-    fontWeight: '500',
-  },
-  activeMenuLabel: {
-    color: '#ffffff',
-    fontWeight: '600',
-  },
-  main: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  mobileMain: {
-    paddingBottom: 80, // Space for bottom nav
-  },
-  bottomNav: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderTopColor: '#e9ecef',
-    paddingBottom: 8,
-    paddingTop: 8,
-    height: 70,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 8,
-  },
-  bottomNavItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  activeBottomNavItem: {
-    backgroundColor: 'transparent',
-  },
-  bottomNavIcon: {
-    fontSize: 20,
-    color: '#7f8c8d',
-    marginBottom: 2,
-  },
-  activeBottomNavIcon: {
-    color: '#3498db',
-  },
-  bottomNavLabel: {
-    fontSize: 12,
-    color: '#7f8c8d',
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  activeBottomNavLabel: {
-    color: '#3498db',
-  },
-});
+export default function PatientWebNavigator() {
+  return (
+    <PatientWebNavProvider>
+      <NavigatorInner />
+    </PatientWebNavProvider>
+  );
+}
