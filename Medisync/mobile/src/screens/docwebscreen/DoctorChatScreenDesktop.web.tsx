@@ -1,5 +1,5 @@
 import React from 'react';
-import { useDoctorChatLogic } from './DoctorChatShared';
+import { useDoctorChatLogic } from './shared/DoctorChatShared';
 
 interface DoctorChatScreenDesktopProps {
   selectedPatient?: any;

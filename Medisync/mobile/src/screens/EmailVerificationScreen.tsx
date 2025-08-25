@@ -12,6 +12,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { getApiUrl } from '../utils/networkConfig';
 
 type RootStackParamList = {
   EmailVerification: { email: string };
@@ -38,7 +39,7 @@ export default function EmailVerificationScreen() {
 
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:3001/api/auth/verify-email', {
+      const response = await fetch(getApiUrl('/auth/verify-email'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

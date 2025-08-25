@@ -14,17 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import * as SecureStore from 'expo-secure-store';
 import axios from 'axios';
-import Constants from 'expo-constants';
-
-// Use the same API configuration as AuthContext for consistency
-const expoHost = Constants?.expoConfig?.hostUri?.split(':')[0];
-const API_BASE_URL = (expoHost
-  ? `http://${expoHost}:3001/api`
-  : Platform.select({
-      android: 'http://10.0.2.2:3001/api',
-      ios: 'http://localhost:3001/api',
-      default: 'http://localhost:3001/api',
-    })) as string;
+import { getApiUrl } from '../../utils/networkConfig';
 
 interface Patient {
   id: string;
@@ -57,9 +47,9 @@ export default function DoctorMessagesScreen() {
         return;
       }
 
-      console.log('Fetching patients from:', `${API_BASE_URL}/users/patients/conversations`);
+      console.log('Fetching patients from:', getApiUrl('/users/patients/conversations'));
       
-      const response = await axios.get(`${API_BASE_URL}/users/patients/conversations`, {
+      const response = await axios.get(getApiUrl('/users/patients/conversations'), {
         headers: {
           Authorization: `Bearer ${token}`,
         },

@@ -1,6 +1,7 @@
 import axios from 'axios';
+import { getApiUrl } from '../utils/networkConfig';
 
-const API_BASE_URL = 'http://localhost:3001/api';
+// Use dynamic API URL for web
 
 const getAuthHeaders = async () => {
   const token = localStorage.getItem('access_token');
@@ -14,9 +15,9 @@ const getAuthHeaders = async () => {
 
 export const fetchPatientActivity = async () => {
   try {
-    console.log('Fetching patient activity from:', `${API_BASE_URL}/patient/activity`);
+    console.log('Fetching patient activity from:', getApiUrl('/patient/activity'));
     const headers = await getAuthHeaders();
-    const response = await axios.get(`${API_BASE_URL}/patient/activity`, headers);
+    const response = await axios.get(getApiUrl('/patient/activity'), headers);
     console.log('Patient activity response:', response.data);
     return response.data;
   } catch (error) {
@@ -27,12 +28,12 @@ export const fetchPatientActivity = async () => {
 
 export const fetchPatientHealthTips = async () => {
   const headers = await getAuthHeaders();
-  const response = await axios.get(`${API_BASE_URL}/patient/health-tips`, headers);
+  const response = await axios.get(getApiUrl('/patient/health-tips'), headers);
   return response.data;
 };
 
 export const fetchPatientAppointments = async () => {
   const headers = await getAuthHeaders();
-  const response = await axios.get(`${API_BASE_URL}/patient/appointments`, headers);
+  const response = await axios.get(getApiUrl('/patient/appointments'), headers);
   return response.data;
 };

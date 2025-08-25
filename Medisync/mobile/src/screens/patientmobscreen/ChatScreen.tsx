@@ -384,29 +384,27 @@ export default function ChatScreen() {
       console.log('ChatScreen - Typing indicator:', data);
     };
 
-    socket.on('new_message', handleNewMessage);
-    socket.on('chat:message', handleNewMessage); // Listen for web messages
-    socket.on('mobile_message', handleNewMessage); // Listen for mobile fallback messages
-    socket.on('message:read', handleMessageRead);
+    socket.on('chat:message', handleNewMessage);
+    socket.on('chat:read_receipt', handleMessageRead);
     socket.on('chat:typing', handleTyping);
-    console.log('ChatScreen - Socket event listeners set up for: new_message, chat:message, mobile_message, message:read, chat:typing');
+    console.log('ChatScreen - Socket event listeners set up for: chat:message, chat:read_receipt, chat:typing');
 
     // Join chat room for real-time communication (standardized format)
     // Always use the format: chat_${smallerId}_${largerId} for consistency
-    const roomId = `chat_${Math.min(parseInt(user.id), parseInt(doctorId))}_${Math.max(parseInt(user.id), parseInt(doctorId))}`;
+    const sortedIds = [String(user.id), String(doctorId)].sort();
+    const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
     console.log('ChatScreen - Joining standardized chat room:', roomId);
     socket.emit('chat:join', { roomId });
 
     return () => {
       console.log('ChatScreen - Cleaning up socket listeners and leaving room');
-      socket.off('new_message', handleNewMessage);
       socket.off('chat:message', handleNewMessage);
-      socket.off('mobile_message', handleNewMessage);
-      socket.off('message:read', handleMessageRead);
+      socket.off('chat:read_receipt', handleMessageRead);
       socket.off('chat:typing', handleTyping);
       
       // Leave chat room
-      const roomId = `chat_${Math.min(parseInt(user.id), parseInt(doctorId))}_${Math.max(parseInt(user.id), parseInt(doctorId))}`;
+      const sortedIds = [user.id, doctorId].sort();
+      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       socket.emit('chat:leave', { roomId });
     };
   }, [socket, doctorId, user?.id, doctorName]);
@@ -429,7 +427,8 @@ export default function ChatScreen() {
 
     // Emit message via socket for real-time delivery
     if (socket) {
-      const roomId = `chat_${Math.min(parseInt(user.id), parseInt(doctorId))}_${Math.max(parseInt(user.id), parseInt(doctorId))}`;
+      const sortedIds = [user.id, doctorId].sort();
+      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       
       const payload = {
         roomId,

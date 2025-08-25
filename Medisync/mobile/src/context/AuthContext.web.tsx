@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
+import axios from 'axios';
+import { getApiUrl } from '../utils/networkConfig';
 
 type Role = 'PATIENT' | 'DOCTOR';
 type User = { 
@@ -14,7 +16,7 @@ type User = {
 type AuthContextType = {
   user: User;
   isAuthenticated: boolean;
-  login: (user: NonNullable<User>, token: string) => Promise<void>;
+  login: (credentials: any) => Promise<void>;
   logout: () => Promise<void>;
   register: (userData: any) => Promise<any>;
   initiateSignup: (email: string) => Promise<any>;
@@ -45,12 +47,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthContextType>(() => ({
     user,
     isAuthenticated: !!user,
-    login: async (u, token) => {
-      // Use localStorage for web
+    login: async (credentials: any) => {
+      const response = await axios.post(getApiUrl('/auth/login'), credentials);
+      const { user: u, token } = response.data as { user: NonNullable<User>; token: string };
       localStorage.setItem('access_token', token);
       localStorage.setItem('user', JSON.stringify(u));
       setUser(u);
-      console.log('User logged in successfully:', u);
+      console.log('User logged in successfully (web):', u);
     },
     logout: async () => {
       // Clear localStorage for web

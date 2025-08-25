@@ -37,12 +37,30 @@ class SocketService {
 
       console.log('🔔 Broadcasting new message via Socket.IO:', messageToEmit);
       
-      // Emit to all connected clients (they can filter on their end)
+      // Back-compat broadcast (to be removed later)
       this.io.emit('new_message', messageToEmit);
       
-      // Also emit to specific room if needed
-      const roomId = `chat_${message.sender_id}_${message.receiver_id}`;
-      this.io.to(roomId).emit('new_message', messageToEmit);
+      // Standardized room ID using sorted user IDs
+      const sortedIds = [String(message.sender_id), String(message.receiver_id)].sort();
+      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+      
+      // Emit standardized event to both room formats for broad client compatibility
+      this.io.to(`chat:dm:${roomId}`).emit('chat:message', {
+        id: messageToEmit.id,
+        senderId: messageToEmit.senderId,
+        receiverId: messageToEmit.receiverId,
+        messageText: messageToEmit.content,
+        sent_at: messageToEmit.timestamp,
+        ts: messageToEmit.ts
+      });
+      this.io.to(roomId).emit('chat:message', {
+        id: messageToEmit.id,
+        senderId: messageToEmit.senderId,
+        receiverId: messageToEmit.receiverId,
+        messageText: messageToEmit.content,
+        sent_at: messageToEmit.timestamp,
+        ts: messageToEmit.ts
+      });
       
       console.log('✅ Message broadcasted successfully');
     } catch (error) {

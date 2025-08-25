@@ -121,7 +121,7 @@ export default function PatientAppointmentsScreen() {
         }
         
         // Make direct API call with auth token
-        const base = 'http://localhost:3001/api';
+        const base = getApiUrl('');
         const resp = await axios.get(`${base}/users/doctors`, {
           headers: { Authorization: `Bearer ${token}` }
         });

@@ -11,6 +11,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { getApiUrl } from '../utils/networkConfig';
 
 type RootStackParamList = {
   ResendVerification: { email: string };
@@ -30,7 +31,7 @@ export default function ResendVerificationScreen() {
   const handleResendCode = async () => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:3001/api/auth/resend-verification', {
+      const response = await fetch(getApiUrl('/auth/resend-verification'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

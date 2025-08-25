@@ -1,0 +1,254 @@
+import { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../../../context/AuthContext.web';
+import { usePatientWebNav } from '../../../navigation/PatientWebNavContext';
+import { io, Socket } from 'socket.io-client';
+import { getApiUrl, getSocketUrl } from '../../../utils/networkConfig';
+import axios from 'axios';
+
+// Use shared network config
+const API_BASE_URL = getApiUrl('');
+
+export interface Doctor {
+	id: string;
+	first_name: string;
+	last_name: string;
+	email: string;
+	specialization: string;
+	lastMessage?: string;
+	lastMessageTime?: string;
+	unreadCount: number;
+	isOnline: boolean;
+	lastSeen?: string;
+}
+
+export interface Message {
+	id: string;
+	sender_id: string;
+	receiver_id: string;
+	content: string;
+	timestamp: string;
+	is_read: boolean;
+}
+
+export const useChatLogic = () => {
+	const { user } = useAuth();
+	const { selectedDoctor, setActiveScreen } = usePatientWebNav();
+	
+	const [doctors, setDoctors] = useState<Doctor[]>([]);
+	const [messages, setMessages] = useState<Message[]>([]);
+	const [newMessage, setNewMessage] = useState('');
+	const [loading, setLoading] = useState(true);
+	const [socket, setSocket] = useState<Socket | null>(null);
+	const [isTyping, setIsTyping] = useState(false);
+	const [typingTimeout, setTypingTimeout] = useState<NodeJS.Timeout | null>(null);
+	const messagesEndRef = useRef<HTMLDivElement>(null);
+
+	const fetchDoctors = async () => {
+		try {
+			const token = localStorage.getItem('access_token');
+			if (!token) return;
+
+			const response = await axios.get(getApiUrl('/users/doctors'), {
+				headers: { Authorization: `Bearer ${token}` },
+			});
+
+			if (Array.isArray(response.data)) {
+				const doctorsData = response.data.map((doctor: any) => ({
+					id: doctor.id,
+					first_name: doctor.first_name || '',
+					last_name: doctor.last_name || '',
+					email: doctor.email,
+					specialization: doctor.specialization || 'General Medicine',
+					lastMessage: 'No messages yet',
+					lastMessageTime: undefined,
+					unreadCount: 0,
+					isOnline: false,
+					lastSeen: 'No recent activity',
+				}));
+				setDoctors(doctorsData);
+			}
+		} catch (error) {
+			console.error('Error fetching doctors:', error);
+		}
+	};
+
+	const fetchMessages = async () => {
+		if (!selectedDoctor) return;
+		
+		try {
+			setLoading(true);
+			const token = localStorage.getItem('access_token');
+			if (!token) return;
+
+			const response = await axios.get(getApiUrl(`/chat/messages/${selectedDoctor.id}`), {
+				headers: { Authorization: `Bearer ${token}` },
+			});
+
+			if (Array.isArray(response.data)) {
+				setMessages(response.data);
+			}
+		} catch (error) {
+			console.error('Error fetching messages:', error);
+		} finally {
+			setLoading(false);
+		}
+	};
+
+	useEffect(() => {
+		fetchDoctors();
+	}, []);
+
+	useEffect(() => {
+		if (selectedDoctor) {
+			fetchMessages();
+		}
+	}, [selectedDoctor]);
+
+	useEffect(() => {
+		if (!user || !selectedDoctor) return;
+
+		const newSocket = io(getSocketUrl(), {
+			auth: {
+				token: localStorage.getItem('access_token'),
+			},
+		});
+
+		newSocket.on('connect', () => {
+			console.log('Connected to chat server');
+			const sortedIds = [String(user.id), String(selectedDoctor.id)].sort();
+			const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+			newSocket.emit('chat:join', { roomId });
+		});
+
+		newSocket.on('chat:message', (received: any) => {
+			const mapped: Message = {
+				id: received.id,
+				sender_id: received.senderId,
+				receiver_id: received.receiverId,
+				content: received.messageText,
+				timestamp: received.sent_at,
+				is_read: false,
+			};
+			setMessages(prev => [...prev, mapped]);
+			if (received.senderId !== user.id) {
+				const sortedIds = [String(user.id), String(selectedDoctor.id)].sort();
+				const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+				newSocket.emit('chat:read', { messageId: received.id, roomId });
+			}
+		});
+
+		newSocket.on('chat:read_receipt', (data: { messageId: string; readBy: string; roomId: string }) => {
+			setMessages(prev => prev.map(m => m.id === data.messageId ? { ...m, is_read: true } : m));
+		});
+
+		newSocket.on('chat:typing', (data: { userId: string; isTyping: boolean; roomId: string }) => {
+			const sortedIds = [String(user?.id), String(selectedDoctor?.id)].sort();
+			const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+			if (data.roomId === roomId && data.userId === selectedDoctor?.id) {
+				setIsTyping(data.isTyping);
+			}
+		});
+
+		setSocket(newSocket);
+
+		return () => {
+			newSocket.close();
+		};
+	}, [user, selectedDoctor]);
+
+	useEffect(() => {
+		messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+	}, [messages]);
+
+	const sendMessage = () => {
+		if (!newMessage.trim() || !socket || !selectedDoctor || !user) return;
+
+		const sortedIds = [String(user.id), String(selectedDoctor.id)].sort();
+		const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+		const messageText = newMessage.trim();
+
+		const optimistic: Message = {
+			id: `temp_${Date.now()}`,
+			sender_id: user.id,
+			receiver_id: selectedDoctor.id,
+			content: messageText,
+			timestamp: new Date().toISOString(),
+			is_read: false,
+		};
+
+		setMessages(prev => [...prev, optimistic]);
+		setNewMessage('');
+
+		socket.emit('chat:message', { roomId, receiverId: selectedDoctor.id, messageText });
+	};
+
+	const handleTyping = () => {
+		if (!socket || !selectedDoctor || !user) return;
+		const sortedIds = [String(user.id), String(selectedDoctor.id)].sort();
+		const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+
+		socket.emit('chat:typing', { roomId, isTyping: true, userId: user.id });
+
+		if (typingTimeout) {
+			clearTimeout(typingTimeout);
+		}
+
+		const timeout = setTimeout(() => {
+			socket.emit('chat:typing', { roomId, isTyping: false, userId: user.id });
+		}, 1000);
+
+		setTypingTimeout(timeout);
+	};
+
+	const goBack = () => {
+		setActiveScreen('messages');
+	};
+
+	// Helper functions
+	const formatTime = (timestamp: string) => {
+		const date = new Date(timestamp);
+		return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+	};
+
+	const formatDate = (timestamp: string) => {
+		const date = new Date(timestamp);
+		const today = new Date();
+		const yesterday = new Date(today);
+		yesterday.setDate(yesterday.getDate() - 1);
+
+		if (date.toDateString() === today.toDateString()) {
+			return 'Today';
+		} else if (date.toDateString() === yesterday.toDateString()) {
+			return 'Yesterday';
+		} else {
+			return date.toLocaleDateString();
+		}
+	};
+
+	const getInitials = (firstName: string, lastName: string) => {
+		return `${firstName?.charAt(0) || ''}${lastName?.charAt(0) || ''}`.toUpperCase();
+	};
+
+	return {
+		// State
+		user,
+		selectedDoctor,
+		doctors,
+		messages,
+		newMessage,
+		loading,
+		isTyping,
+		messagesEndRef,
+		
+		// Actions
+		setNewMessage,
+		sendMessage,
+		handleTyping,
+		goBack,
+		
+		// Helper functions
+		formatTime,
+		formatDate,
+		getInitials,
+	};
+};

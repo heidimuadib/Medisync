@@ -30,24 +30,8 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      const apiUrl = getApiUrl('/auth/login');
-      
-      const response = await fetch(
-        apiUrl,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        }
-      );
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Invalid credentials');
-      }
-      
-      const { user, token } = await response.json();
-      await login(user, token);
+      // Use AuthContext to login and persist token/user
+      await login({ email, password });
     } catch (error: any) {
       // Handle email verification errors
       if (error.message?.includes('verify your email')) {

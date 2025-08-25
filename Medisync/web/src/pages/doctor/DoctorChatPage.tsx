@@ -112,8 +112,9 @@ const DoctorChatPage = () => {
     if (!socket || !selectedPatient) return;
 
     // Use standardized room ID format for consistency
-    // Always use the format: chat_${smallerId}_${largerId}
-    const roomId = `chat_${Math.min(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}_${Math.max(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}`;
+    // Always use the format: chat_${sortedIds} for UUID compatibility
+    const sortedIds = [user?.id || '', selectedPatient.id || ''].sort();
+    const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
     
     console.log('Web - Joining standardized chat room:', roomId);
     // Join chat room
@@ -206,7 +207,8 @@ const DoctorChatPage = () => {
     }
 
     if (newMessage.trim() && selectedPatient) {
-      const roomId = `chat_${Math.min(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}_${Math.max(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}`;
+      const sortedIds = [user?.id || '', selectedPatient.id || ''].sort();
+      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       
       socket?.emit('typing:start', { 
         receiverId: selectedPatient.id,
@@ -222,7 +224,8 @@ const DoctorChatPage = () => {
 
       setTypingTimeout(timeout);
     } else if (selectedPatient) {
-      const roomId = `chat_${Math.min(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}_${Math.max(parseInt(user?.id || '0'), parseInt(selectedPatient.id || '0'))}`;
+      const sortedIds = [user?.id || '', selectedPatient.id || ''].sort();
+      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       
       socket?.emit('typing:stop', { 
         receiverId: selectedPatient.id,
@@ -241,7 +244,8 @@ const DoctorChatPage = () => {
     if (!newMessage.trim() || !selectedPatient || !socket || !user) return;
 
     // Use standardized room ID format for consistency
-    const standardizedRoomId = `chat_${Math.min(parseInt(user.id), parseInt(selectedPatient.id))}_${Math.max(parseInt(user.id), parseInt(selectedPatient.id))}`;
+    const sortedIds = [user.id, selectedPatient.id].sort();
+    const standardizedRoomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
 
     const messageToSend = {
       roomId: standardizedRoomId,

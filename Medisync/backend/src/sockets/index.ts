@@ -103,15 +103,16 @@ export default function registerSocketHandlers(io: Server) {
       });
     });
 
-    // Listen for new_message events from the mobile app (for real-time updates)
+    // Legacy: Listen for new_message events from older clients (to be deprecated)
     socket.on('new_message', (data: any) => {
       console.log('📱 Received new_message event from mobile app:', data);
       
       // Create standardized room ID that works for both sender and receiver
-      // Always use the format: chat_${smallerId}_${largerId} for consistency
-      const senderId = parseInt(data.senderId);
-      const receiverId = parseInt(data.receiverId);
-      const roomId = `chat_${Math.min(senderId, receiverId)}_${Math.max(senderId, receiverId)}`;
+      // Always use the format: chat_${sortedIds} for UUID compatibility
+      const senderId = data.senderId;
+      const receiverId = data.receiverId;
+      const sortedIds = [senderId, receiverId].sort();
+      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       
       console.log('🔧 Standardized room ID:', roomId, 'from sender:', senderId, 'receiver:', receiverId);
       
@@ -139,14 +140,15 @@ export default function registerSocketHandlers(io: Server) {
       console.log('📡 Emitted to rooms:', [`chat:dm:${roomId}`, roomId]);
     });
 
-    // Listen for mobile_message events (fallback for mobile apps)
+    // Legacy: Listen for mobile_message events (fallback, to be deprecated)
     socket.on('mobile_message', (data: any) => {
       console.log('📱 Received mobile_message event (fallback):', data);
       
       // Create standardized room ID
-      const senderId = parseInt(data.senderId);
-      const receiverId = parseInt(data.receiverId);
-      const roomId = `chat_${Math.min(senderId, receiverId)}_${Math.max(senderId, receiverId)}`;
+      const senderId = data.senderId;
+      const receiverId = data.receiverId;
+      const sortedIds = [senderId, receiverId].sort();
+      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       
       console.log('🔧 Standardized room ID for mobile:', roomId);
       

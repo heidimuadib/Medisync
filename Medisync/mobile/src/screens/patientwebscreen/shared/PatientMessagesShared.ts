@@ -1,21 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import { getApiUrl } from '../../../utils/networkConfig';
 
-// Dynamic API URL that works on both web and mobile
-const getApiBaseUrl = (): string => {
-	if (typeof window !== 'undefined') {
-		// For web, use current hostname
-		const hostname = window.location.hostname;
-		if (hostname === 'localhost' || hostname === '127.0.0.1') {
-			return 'http://localhost:3001/api';
-		}
-		return `http://${hostname}:3001/api`;
-	}
-	// For mobile, use localhost (mobile app runs on device)
-	return 'http://localhost:3001/api';
-};
-
-export const API_BASE_URL = getApiBaseUrl();
+export const API_BASE_URL = getApiUrl('');
 
 export interface Doctor {
 	id: string;
@@ -48,7 +35,7 @@ export function usePatientMessagesData() {
 
 			let allDoctorsData: Doctor[] = [];
 			try {
-				const allDoctorsResponse = await axios.get(`${API_BASE_URL}/users/doctors`, {
+				const allDoctorsResponse = await axios.get(getApiUrl('/users/doctors'), {
 					headers: { Authorization: `Bearer ${token}` },
 				});
 				
@@ -71,7 +58,7 @@ export function usePatientMessagesData() {
 			}
 
 			try {
-				const convResponse = await axios.get(`${API_BASE_URL}/users/doctors/conversations`, {
+				const convResponse = await axios.get(getApiUrl('/users/doctors/conversations'), {
 					headers: { Authorization: `Bearer ${token}` },
 					timeout: 10000,
 				});

@@ -14,22 +14,11 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
+import { useSocket } from '../../context/SocketContext';
+import { getApiUrl } from '../../utils/networkConfig';
 import * as SecureStore from 'expo-secure-store';
-import io from 'socket.io-client';
 import axios from 'axios';
-import Constants from 'expo-constants';
 
-// Use the same API configuration as AuthContext for consistency
-const expoHost = Constants?.expoConfig?.hostUri?.split(':')[0];
-const API_BASE_URL = (expoHost
-  ? `http://${expoHost}:3001/api`
-  : Platform.select({
-      android: 'http://10.0.2.2:3001/api',
-      ios: 'http://localhost:3001/api',
-      default: 'http://localhost:3001/api',
-    })) as string;
-
-const SOCKET_URL = API_BASE_URL.replace('/api', '');
 
 interface Patient {
   id: string;
@@ -66,7 +55,7 @@ export default function DoctorChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
-  const [socket, setSocket] = useState<any>(null);
+  const { socket } = useSocket();
   const [isTyping, setIsTyping] = useState(false);
   const [typingTimeout, setTypingTimeout] = useState<NodeJS.Timeout | null>(null);
   
@@ -92,7 +81,7 @@ export default function DoctorChatScreen() {
         throw new Error('No authentication token');
       }
 
-      const response = await axios.get(`${API_BASE_URL}/chat/messages/${patient.id}`, {
+      const response = await axios.get(getApiUrl(`/chat/messages/${patient.id}`), {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -140,7 +129,7 @@ export default function DoctorChatScreen() {
         throw new Error('No authentication token');
       }
 
-      const response = await axios.post(`${API_BASE_URL}/chat/send`, messageData, {
+      const response = await axios.post(getApiUrl('/chat/send'), messageData, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -163,17 +152,15 @@ export default function DoctorChatScreen() {
       setMessages(prev => [...prev, newMsg]);
       setNewMessage('');
       
-      // Emit socket event for real-time delivery to web clients
+      // Emit standardized socket event for real-time delivery
       if (socket) {
-        console.log('DoctorChatScreen - Emitting new_message event for real-time delivery to web');
-        socket.emit('new_message', {
-          id: newMsg.id,
-          content: newMsg.content,
-          senderId: user.id,
-          senderName: `${user.first_name} ${user.last_name}`,
+        const sortedIds = [String(user.id), String(patient.id)].sort();
+        const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+        console.log('DoctorChatScreen - Emitting chat:message to room:', roomId);
+        socket.emit('chat:message', {
+          roomId,
           receiverId: patient.id,
-          timestamp: newMsg.timestamp,
-          isRead: false,
+          messageText: newMsg.content,
         });
       }
       
@@ -188,117 +175,58 @@ export default function DoctorChatScreen() {
     }
   };
 
-  // Socket.IO setup
+  // Socket events via shared SocketContext
   useEffect(() => {
-    if (!user) return;
+    if (!user || !patient || !socket) return;
 
-    const setupSocket = async () => {
-      try {
-        const token = await SecureStore.getItemAsync('access_token');
-        if (!token) {
-          console.log('No access token found');
-          return;
-        }
+    // Animate in when socket is connected
+    if ((socket as any).connected) {
+      Animated.parallel([
+        Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
+        Animated.timing(slideAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
+      ]).start();
+    }
 
-        console.log('Setting up socket connection to:', SOCKET_URL);
-        const newSocket = io(SOCKET_URL, {
-          auth: { token },
-        });
+    // Join standardized room
+    const sortedIds = [String(user.id), String(patient.id)].sort();
+    const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+    socket.emit('chat:join', { roomId });
 
-        newSocket.on('connect', () => {
-          console.log('Connected to socket.io from DoctorChatScreen');
-          // Animate in on connection
-          Animated.parallel([
-            Animated.timing(fadeAnim, {
-              toValue: 1,
-              duration: 500,
-              useNativeDriver: true,
-            }),
-            Animated.timing(slideAnim, {
-              toValue: 0,
-              duration: 500,
-              useNativeDriver: true,
-            }),
-          ]).start();
-        });
-
-        newSocket.on('disconnect', () => {
-          console.log('Disconnected from socket.io');
-        });
-
-        newSocket.on('error', (error) => {
-          console.error('Socket error:', error);
-        });
-
-        // Listen for new messages from both events for compatibility
-        const handleNewMessage = (data: any) => {
-          console.log('New message received:', data);
-          if (data.senderId === patient?.id) {
-            const newMsg: Message = {
-              id: data.id,
-              senderId: data.senderId,
-              senderName: data.senderName || data.sender_name,
-              receiverId: data.receiverId,
-              content: data.content || data.messageText,
-              timestamp: data.timestamp || data.sent_at,
-              isRead: false,
-              status: 'delivered'
-            };
-            setMessages(prev => [...prev, newMsg]);
-            
-            // Scroll to bottom
-            setTimeout(() => {
-              scrollViewRef.current?.scrollToEnd({ animated: true });
-            }, 100);
-          }
+    const handleNewMessage = (data: any) => {
+      if (
+        (data.senderId === patient.id && data.receiverId === user.id) ||
+        (data.senderId === user.id && data.receiverId === patient.id)
+      ) {
+        const newMsg: Message = {
+          id: data.id,
+          senderId: data.senderId,
+          senderName: data.senderName || data.sender_name,
+          receiverId: data.receiverId,
+          content: data.messageText || data.content,
+          timestamp: data.sent_at || data.timestamp,
+          isRead: false,
+          status: 'delivered',
         };
-
-        newSocket.on('new_message', handleNewMessage);
-        newSocket.on('chat:message', handleNewMessage); // Listen for web messages
-
-        // Join chat room for real-time communication (standardized format)
-        // Always use the format: chat_${smallerId}_${largerId} for consistency
-        const roomId = `chat_${Math.min(parseInt(user?.id || '0'), parseInt(patient?.id || '0'))}_${Math.max(parseInt(user?.id || '0'), parseInt(patient?.id || '0'))}`;
-        console.log('DoctorChatScreen - Joining standardized chat room:', roomId);
-        newSocket.emit('chat:join', { roomId });
-
-        // Listen for typing events
-        newSocket.on('typing_start', (data) => {
-          if (data.senderId === patient?.id) {
-            setIsTyping(true);
-          }
-        });
-
-        newSocket.on('typing_stop', (data) => {
-          if (data.senderId === patient?.id) {
-            setIsTyping(false);
-          }
-        });
-
-        setSocket(newSocket);
-      } catch (error) {
-        console.error('Error setting up socket:', error);
+        setMessages(prev => [...prev, newMsg]);
+        setTimeout(() => {
+          scrollViewRef.current?.scrollToEnd({ animated: true });
+        }, 100);
       }
     };
 
-    setupSocket();
+    const handleTypingEvent = (data: { userId: string; isTyping: boolean; roomId: string }) => {
+      if (data.userId === patient.id) setIsTyping(data.isTyping);
+    };
+
+    socket.on('chat:message', handleNewMessage);
+    socket.on('chat:typing', handleTypingEvent);
 
     return () => {
-      if (socket) {
-        // Leave chat room before disconnecting
-        if (user && patient) {
-          const roomId = `chat_${Math.min(parseInt(user.id), parseInt(patient.id))}_${Math.max(parseInt(user.id), parseInt(patient.id))}`;
-          socket.emit('chat:leave', { roomId });
-        }
-        
-        socket.off('new_message');
-        socket.off('chat:message');
-        socket.off('typing_start');
-        socket.off('typing_stop');
-        socket.disconnect();
-      }
+      socket.emit('chat:leave', { roomId });
+      socket.off('chat:message', handleNewMessage);
+      socket.off('chat:typing', handleTypingEvent);
     };
-  }, [user, patient]);
+  }, [socket, user, patient]);
 
   // Fetch messages on mount
   useEffect(() => {
@@ -308,9 +236,10 @@ export default function DoctorChatScreen() {
   // Handle typing
   const handleTyping = useCallback(() => {
     if (socket && patient) {
-      socket.emit('typing_start', {
-        receiverId: patient.id,
-        senderId: user?.id
+      socket.emit('chat:typing', {
+        roomId: `chat_${[String(user?.id), String(patient.id)].sort().join('_')}`,
+        userId: user?.id,
+        isTyping: true,
       });
 
       if (typingTimeout) {
@@ -319,9 +248,10 @@ export default function DoctorChatScreen() {
 
       const timeout = setTimeout(() => {
         if (socket) {
-          socket.emit('typing_stop', {
-            receiverId: patient.id,
-            senderId: user?.id
+          socket.emit('chat:typing', {
+            roomId: `chat_${[String(user?.id), String(patient.id)].sort().join('_')}`,
+            userId: user?.id,
+            isTyping: false,
           });
         }
       }, 1000);
