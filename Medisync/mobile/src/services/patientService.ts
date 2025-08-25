@@ -38,3 +38,26 @@ export const fetchPatientAppointments = async () => {
   const response = await axios.get(`${API_BASE_URL}/patient/appointments`, headers);
   return response.data;
 };
+
+export const bookAppointment = async (params: {
+  doctorUserId: string;
+  appointmentDate: string; // YYYY-MM-DD
+  appointmentTime: string; // HH:mm
+  reasonForVisit?: string;
+}) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.post(`${API_BASE_URL}/patient/appointments`, params, headers);
+  return response.data;
+};
+
+export const cancelAppointment = async (appointmentId: string) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.delete(`${API_BASE_URL}/patient/appointments/${appointmentId}`, headers);
+  return response.data;
+};
+
+export const fetchDoctors = async () => {
+  const headers = await getAuthHeaders();
+  const response = await axios.get(`${API_BASE_URL}/users/doctors`, headers);
+  return response.data;
+};

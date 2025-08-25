@@ -4,7 +4,7 @@ import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext'
 
 // Import screens
 import PatientDashboard from '../screens/patientmobscreen/PatientDashboard';
-import AppointmentsScreen from '../screens/patientmobscreen/AppointmentsScreen';
+import AppointmentsScreen from '../screens/patientwebscreen/appointments/PatientAppointmentsScreen.web';
 import MessagesScreen from '../screens/patientwebscreen/PatientMessagesScreen.web';
 import ProfileScreen from '../screens/ProfileScreen';
 import PatientChatScreen from '../screens/patientwebscreen/PatientChatScreenmobile.web';

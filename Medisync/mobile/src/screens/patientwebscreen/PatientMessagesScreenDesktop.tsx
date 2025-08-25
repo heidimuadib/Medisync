@@ -1,26 +1,27 @@
 import React from 'react';
-import { useAuth } from '../../context/AuthContext.web';
-import { usePatientMessagesData, getInitials, formatLastMessageTime } from './shared/PatientMessagesShared';
-import { usePatientWebNav } from '../../navigation/PatientWebNavContext';
+import { getInitials, formatLastMessageTime, Doctor } from './shared/PatientMessagesShared';
 
-export default function PatientMessagesScreenDesktop() {
-	const { user } = useAuth();
-	const { setActiveScreen, setSelectedDoctor } = usePatientWebNav();
-	const {
-		loading,
-		searchQuery,
-		setSearchQuery,
-		filteredDoctors,
-		filteredConversations,
-		handleDoctorPress,
-	} = usePatientMessagesData();
+// Define the props interface
+interface PatientMessagesDesktopUIProps {
+	user: any;
+	loading: boolean;
+	searchQuery: string;
+	setSearchQuery: (query: string) => void;
+	filteredDoctors: Doctor[];
+	filteredConversations: Doctor[];
+	goToChat: (doctor: Doctor) => void;
+}
 
-	const goToChat = (doctor: any) => {
-		setSelectedDoctor(doctor);
-		setActiveScreen('chat');
-		if (handleDoctorPress) handleDoctorPress(doctor);
-	};
-
+// Pure presentational component - receives all data as props
+export default function PatientMessagesScreenDesktop({
+	user,
+	loading,
+	searchQuery,
+	setSearchQuery,
+	filteredDoctors,
+	filteredConversations,
+	goToChat,
+}: PatientMessagesDesktopUIProps) {
 	if (loading) {
 		return (
 			<div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', background: '#f8fafc' }}>

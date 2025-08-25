@@ -52,7 +52,7 @@ const DoctorDashboard = () => {
       title: 'Schedule',
       description: 'View and manage your appointments',
       icon: <ScheduleIcon sx={{ fontSize: 40, color: 'success.main' }} />,
-      action: () => navigate('/doctor/schedule'),
+      action: () => navigate('/doctor/appointments'),
       color: 'success.main',
     },
     {

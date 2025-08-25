@@ -60,3 +60,90 @@ export const getPatientAppointments = async (patientId: string) => {
     };
   });
 };
+
+export const bookPatientAppointment = async (
+  patientUserId: string,
+  doctorUserId: string,
+  appointmentDate: string,
+  appointmentTime: string,
+  reasonForVisit?: string
+) => {
+  // Resolve patient_id and doctor_id from user IDs
+  const patientRes = await pool.query(
+    `SELECT id FROM patients WHERE user_id = $1`,
+    [patientUserId]
+  );
+  if (patientRes.rowCount === 0) {
+    throw new Error('Patient profile not found for current user');
+  }
+  const patientIdDb = patientRes.rows[0].id as string;
+
+  const doctorRes = await pool.query(
+    `SELECT id FROM doctors WHERE user_id = $1`,
+    [doctorUserId]
+  );
+  if (doctorRes.rowCount === 0) {
+    throw new Error('Doctor not found');
+  }
+  const doctorIdDb = doctorRes.rows[0].id as string;
+
+  // Check for conflicts (doctor)
+  const conflictDoctor = await pool.query(
+    `SELECT 1 FROM appointments 
+     WHERE doctor_id = $1 AND appointment_date = $2 AND appointment_time = $3
+       AND status IN ('SCHEDULED','IN_PROGRESS')
+     LIMIT 1`,
+    [doctorIdDb, appointmentDate, appointmentTime]
+  );
+  const conflictDoctorCount = conflictDoctor?.rowCount || 0;
+  if (conflictDoctorCount > 0) {
+    throw new Error('Selected time is not available for the doctor');
+  }
+
+  // Check for conflicts (patient)
+  const conflictPatient = await pool.query(
+    `SELECT 1 FROM appointments 
+     WHERE patient_id = $1 AND appointment_date = $2 AND appointment_time = $3
+       AND status IN ('SCHEDULED','IN_PROGRESS')
+     LIMIT 1`,
+    [patientIdDb, appointmentDate, appointmentTime]
+  );
+  const conflictPatientCount = conflictPatient?.rowCount || 0;
+  if (conflictPatientCount > 0) {
+    throw new Error('You already have an appointment at this time');
+  }
+
+  // Create appointment
+  const insertRes = await pool.query(
+    `INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit)
+     VALUES ($1, $2, $3, $4, 'SCHEDULED', $5)
+     RETURNING id, appointment_date, appointment_time` ,
+    [patientIdDb, doctorIdDb, appointmentDate, appointmentTime, reasonForVisit || null]
+  );
+
+  return insertRes.rows[0];
+};
+
+export const cancelPatientAppointment = async (
+  patientUserId: string,
+  appointmentId: string
+) => {
+  // Verify ownership and status
+  const verify = await pool.query(
+    `SELECT a.id
+     FROM appointments a
+     JOIN patients p ON a.patient_id = p.id
+     WHERE a.id = $1 AND p.user_id = $2 AND a.status = 'SCHEDULED'`,
+    [appointmentId, patientUserId]
+  );
+  if (verify.rowCount === 0) {
+    throw new Error('Appointment not cancellable or not owned by patient');
+  }
+
+  await pool.query(
+    `UPDATE appointments SET status = 'CANCELLED', updated_at = NOW() WHERE id = $1`,
+    [appointmentId]
+  );
+
+  return { id: appointmentId, status: 'CANCELLED' };
+};

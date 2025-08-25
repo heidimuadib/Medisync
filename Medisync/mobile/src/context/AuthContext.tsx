@@ -60,9 +60,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login: async (credentials: any) => {
         try {
           const response = await axios.post(`${API_BASE_URL}/auth/login`, credentials);
-          const { user: loggedInUser, token } = response.data;
+          const { user: loggedInUser, token } = response.data as { user: any; token: string };
           
+          // Store token in both SecureStore (mobile) and web storage (web)
           await SecureStore.setItemAsync('access_token', token);
+          
+          // Also store in web storage for web compatibility
+          if (Platform.OS === 'web') {
+            sessionStorage.setItem('access_token', token);
+            localStorage.setItem('access_token', token);
+          }
+          
           setUser(loggedInUser);
           console.log('User logged in successfully:', loggedInUser);
         } catch (error: any) {
@@ -73,8 +81,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       register: async (userData: any) => {
         try {
           const response = await axios.post(`${API_BASE_URL}/auth/register`, userData);
-          console.log('User registered successfully:', response.data.user);
-          return response.data.user;
+          console.log('User registered successfully:', (response.data as any).user);
+          return (response.data as any).user;
         } catch (error: any) {
           console.error('Error during registration:', error.response?.data || error.message);
           throw new Error(error.response?.data?.message || 'Registration failed.');
@@ -132,6 +140,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           console.log('Logging out user');
           await SecureStore.deleteItemAsync('access_token');
+          
+          // Also clear web storage
+          if (Platform.OS === 'web') {
+            sessionStorage.removeItem('access_token');
+            localStorage.removeItem('access_token');
+          }
+          
           setUser(null);
           console.log('User logged out successfully');
         } catch (error) {

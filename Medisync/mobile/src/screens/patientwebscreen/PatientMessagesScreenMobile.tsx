@@ -1,26 +1,27 @@
 import React from 'react';
-import { useAuth } from '../../context/AuthContext.web';
-import { usePatientMessagesData, getInitials, formatLastMessageTime } from './shared/PatientMessagesShared';
-import { usePatientWebNav } from '../../navigation/PatientWebNavContext';
+import { getInitials, formatLastMessageTime, Doctor } from './shared/PatientMessagesShared';
 
-export default function PatientMessagesScreenMobile() {
-	const { user } = useAuth();
-	const { setActiveScreen, setSelectedDoctor } = usePatientWebNav();
-	const {
-		loading,
-		searchQuery,
-		setSearchQuery,
-		filteredDoctors,
-		filteredConversations,
-		handleDoctorPress,
-	} = usePatientMessagesData();
+// Define the props interface
+interface PatientMessagesMobileUIProps {
+	user: any;
+	loading: boolean;
+	searchQuery: string;
+	setSearchQuery: (query: string) => void;
+	filteredDoctors: Doctor[];
+	filteredConversations: Doctor[];
+	goToChat: (doctor: Doctor) => void;
+}
 
-	const goToChat = (doctor: any) => {
-		setSelectedDoctor(doctor);
-		setActiveScreen('chat');
-		if (handleDoctorPress) handleDoctorPress(doctor);
-	};
-
+// Pure presentational component - receives all data as props
+export default function PatientMessagesScreenMobile({
+	user,
+	loading,
+	searchQuery,
+	setSearchQuery,
+	filteredDoctors,
+	filteredConversations,
+	goToChat,
+}: PatientMessagesMobileUIProps) {
 	if (loading) {
 		return (
 			<div className="loading-container">
@@ -35,7 +36,7 @@ export default function PatientMessagesScreenMobile() {
 			</div>
 		);
 	}
-
+	
 	return (
 		<div className="mobile-messages-container">
 			<div className="mobile-header">

@@ -32,3 +32,9 @@ export const fetchDoctorQueue = async () => {
   const response = await axios.get(`${API_BASE_URL}/doctor/queue`, headers);
   return response.data;
 };
+
+export const updateAppointmentStatus = async (appointmentId: string, status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'IN_PROGRESS') => {
+  const headers = await getAuthHeaders();
+  const response = await axios.patch(`${API_BASE_URL}/doctor/appointments/${appointmentId}/status`, { status }, headers);
+  return response.data;
+};

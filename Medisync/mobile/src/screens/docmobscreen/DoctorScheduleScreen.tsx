@@ -9,7 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { fetchDoctorAppointments } from '../../services/doctorService';
+import { fetchDoctorAppointments, updateAppointmentStatus } from '../../services/doctorService';
 
 interface Appointment {
   id: string;
@@ -159,10 +159,45 @@ export default function DoctorScheduleScreen() {
                   <TouchableOpacity style={styles.actionButton}>
                     <Text style={styles.actionButtonText}>View Details</Text>
                   </TouchableOpacity>
-                  
+
                   {appointment.status === 'SCHEDULED' && (
-                    <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#e74c3c' }]}>
-                      <Text style={styles.actionButtonText}>Cancel</Text>
+                    <>
+                      <TouchableOpacity 
+                        style={[styles.actionButton, { backgroundColor: '#f39c12' }]}
+                        onPress={async () => {
+                          try {
+                            await updateAppointmentStatus(appointment.id, 'IN_PROGRESS');
+                            setSchedule(prev => prev.map(d => ({...d, appointments: d.appointments.map(ap => ap.id === appointment.id ? { ...ap, status: 'IN_PROGRESS' } : ap)})));
+                          } catch {}
+                        }}
+                      >
+                        <Text style={styles.actionButtonText}>Start</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity 
+                        style={[styles.actionButton, { backgroundColor: '#e74c3c' }]}
+                        onPress={async () => {
+                          try {
+                            await updateAppointmentStatus(appointment.id, 'CANCELLED');
+                            setSchedule(prev => prev.map(d => ({...d, appointments: d.appointments.map(ap => ap.id === appointment.id ? { ...ap, status: 'CANCELLED' } : ap)})));
+                          } catch {}
+                        }}
+                      >
+                        <Text style={styles.actionButtonText}>Cancel</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+
+                  {appointment.status === 'IN_PROGRESS' && (
+                    <TouchableOpacity 
+                      style={[styles.actionButton, { backgroundColor: '#27ae60' }]}
+                      onPress={async () => {
+                        try {
+                          await updateAppointmentStatus(appointment.id, 'COMPLETED');
+                          setSchedule(prev => prev.map(d => ({...d, appointments: d.appointments.map(ap => ap.id === appointment.id ? { ...ap, status: 'COMPLETED' } : ap)})));
+                        } catch {}
+                      }}
+                    >
+                      <Text style={styles.actionButtonText}>Complete</Text>
                     </TouchableOpacity>
                   )}
                 </View>

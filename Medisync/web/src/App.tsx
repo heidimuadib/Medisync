@@ -9,6 +9,8 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import DoctorDashboard from './pages/doctor/DoctorDashboard';
 import DoctorChatPage from './pages/doctor/DoctorChatPage';
 import DoctorQueuePage from './pages/doctor/DoctorQueuePage';
+import PatientAppointmentsPage from './pages/PatientAppointmentsPage';
+import DoctorAppointmentsPage from './pages/doctor/DoctorAppointmentsPage';
 
 function App() {
   return (
@@ -58,6 +60,28 @@ function App() {
             <ProtectedRoute roles={['DOCTOR']}>
               <Layout>
                 <DoctorQueuePage />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/appointments"
+          element={
+            <ProtectedRoute roles={['DOCTOR']}>
+              <Layout>
+                <DoctorAppointmentsPage />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Patient-Only Routes */}
+        <Route
+          path="/patient/appointments"
+          element={
+            <ProtectedRoute roles={['PATIENT']}>
+              <Layout>
+                <PatientAppointmentsPage />
               </Layout>
             </ProtectedRoute>
           }
