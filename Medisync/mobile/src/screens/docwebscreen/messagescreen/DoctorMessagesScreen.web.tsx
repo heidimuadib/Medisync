@@ -10,10 +10,10 @@ import {
   FlatList,
   Platform,
 } from 'react-native';
-import { useAuth } from '../../context/AuthContext.web';
+import { useAuth } from '../../../context/AuthContext.web';
 import { useWindowDimensions } from 'react-native';
-import { getApiUrl } from '../../utils/networkConfig';
-import DoctorChatScreen from './DoctorChatScreen.web';
+import { getApiUrl } from '../../../utils/networkConfig';
+import DoctorChatScreen from '../chatscreen/DoctorChatScreen.web';
 
 interface Patient {
   id: string;
