@@ -2,23 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { 
   View, 
   Text, 
-  StyleSheet, 
   ScrollView, 
   TouchableOpacity, 
-  TextInput, 
   Alert, 
-  Platform, 
-  Dimensions,
   Animated,
   StatusBar,
   SafeAreaView
 } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { fetchPatientAppointments, bookAppointment, cancelAppointment, fetchDoctors as fetchDoctorsService } from '../../../services/patientService';
-import axios from 'axios';
-import { BookingModal, BookingPayload } from './AppointmentsDesign';
-
-const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
+import { BookingModal, BookingPayload, appointmentStyles } from './AppointmentsDesign';
 
 export default function AppointmentsScreen() {
   const { user } = useAuth();
@@ -62,7 +55,6 @@ export default function AppointmentsScreen() {
     try {
       // Use the authenticated service function
       const doctors = await fetchDoctorsService();
-      console.log('Doctors fetched:', doctors);
       return doctors;
     } catch (e) {
       console.error('Error fetching doctors:', e);
@@ -158,46 +150,46 @@ export default function AppointmentsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={appointmentStyles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
       
       {/* Beautiful Header */}
-      <View style={styles.header}>
-        <View style={styles.headerContent}>
-          <Text style={styles.headerTitle}>My Appointments</Text>
-          <Text style={styles.headerSubtitle}>Manage your healthcare schedule</Text>
+      <View style={appointmentStyles.header}>
+        <View style={appointmentStyles.headerContent}>
+          <Text style={appointmentStyles.headerTitle}>My Appointments</Text>
+          <Text style={appointmentStyles.headerSubtitle}>Manage your healthcare schedule</Text>
         </View>
-        <View style={styles.headerIcon}>
-          <Text style={styles.headerIconText}>📅</Text>
+        <View style={appointmentStyles.headerIcon}>
+          <Text style={appointmentStyles.headerIconText}>📅</Text>
         </View>
       </View>
       
       {/* Enhanced Tab Navigation */}
-      <View style={styles.tabContainer}>
+      <View style={appointmentStyles.tabContainer}>
         <TouchableOpacity 
-          style={[styles.tab, activeTab === 'upcoming' && styles.activeTab]}
+          style={[appointmentStyles.tab, activeTab === 'upcoming' && appointmentStyles.activeTab]}
           onPress={() => setActiveTab('upcoming')}
         >
-          <Text style={[styles.tabText, activeTab === 'upcoming' ? styles.activeTabText : styles.inactiveTabText]}>
+          <Text style={[appointmentStyles.tabText, activeTab === 'upcoming' ? appointmentStyles.activeTabText : appointmentStyles.inactiveTabText]}>
             Upcoming
           </Text>
-          {activeTab === 'upcoming' && <View style={styles.activeTabIndicator} />}
+          {activeTab === 'upcoming' && <View style={appointmentStyles.activeTabIndicator} />}
         </TouchableOpacity>
         <TouchableOpacity 
-          style={[styles.tab, activeTab === 'past' && styles.activeTab]}
+          style={[appointmentStyles.tab, activeTab === 'past' && appointmentStyles.activeTab]}
           onPress={() => setActiveTab('past')}
         >
-          <Text style={[styles.tabText, activeTab === 'past' ? styles.activeTabText : styles.inactiveTabText]}>
+          <Text style={[appointmentStyles.tabText, activeTab === 'past' ? appointmentStyles.activeTabText : appointmentStyles.inactiveTabText]}>
             Past
           </Text>
-          {activeTab === 'past' && <View style={styles.activeTabIndicator} />}
+          {activeTab === 'past' && <View style={appointmentStyles.activeTabIndicator} />}
         </TouchableOpacity>
       </View>
 
       {/* Main Content */}
       <Animated.View 
         style={[
-          styles.contentContainer,
+          appointmentStyles.contentContainer,
           {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
@@ -205,26 +197,26 @@ export default function AppointmentsScreen() {
         ]}
       >
         <ScrollView 
-          style={styles.scrollView} 
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 140 }]}
+          style={appointmentStyles.scrollView} 
+          contentContainerStyle={[appointmentStyles.scrollContent, { paddingBottom: 140 }]}
           showsVerticalScrollIndicator={false}
         >
           {loading ? (
-            <View style={styles.loadingContainer}>
-              <View style={styles.loadingSpinner}>
-                <Text style={styles.loadingIcon}>⏳</Text>
+            <View style={appointmentStyles.loadingContainer}>
+              <View style={appointmentStyles.loadingSpinner}>
+                <Text style={appointmentStyles.loadingIcon}>⏳</Text>
               </View>
-              <Text style={styles.loadingText}>Loading your appointments...</Text>
+              <Text style={appointmentStyles.loadingText}>Loading your appointments...</Text>
             </View>
           ) : (
-            <View style={styles.appointmentsContainer}>
+            <View style={appointmentStyles.appointmentsContainer}>
               {filterByTab(appointments, activeTab).length === 0 ? (
-                <View style={styles.emptyState}>
-                  <View style={styles.emptyIconContainer}>
-                    <Text style={styles.emptyIcon}>📅</Text>
+                <View style={appointmentStyles.emptyState}>
+                  <View style={appointmentStyles.emptyIconContainer}>
+                    <Text style={appointmentStyles.emptyIcon}>📅</Text>
                   </View>
-                  <Text style={styles.emptyTitle}>No {activeTab} appointments</Text>
-                  <Text style={styles.emptySubtitle}>
+                  <Text style={appointmentStyles.emptyTitle}>No {activeTab} appointments</Text>
+                  <Text style={appointmentStyles.emptySubtitle}>
                     {activeTab === 'upcoming' 
                       ? 'Book your first appointment to get started on your health journey'
                       : 'Your past appointments will appear here for reference'
@@ -232,10 +224,10 @@ export default function AppointmentsScreen() {
                   </Text>
                   {activeTab === 'upcoming' && (
                     <TouchableOpacity 
-                      style={styles.emptyActionButton}
+                      style={appointmentStyles.emptyActionButton}
                       onPress={() => setShowBookingModal(true)}
                     >
-                      <Text style={styles.emptyActionButtonText}>Book Appointment</Text>
+                      <Text style={appointmentStyles.emptyActionButtonText}>Book Appointment</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -244,7 +236,7 @@ export default function AppointmentsScreen() {
                   <Animated.View 
                     key={appointment.id} 
                     style={[
-                      styles.appointmentCard,
+                      appointmentStyles.appointmentCard,
                       { 
                         transform: [{ 
                           translateY: fadeAnim.interpolate({
@@ -256,63 +248,63 @@ export default function AppointmentsScreen() {
                       }
                     ]}
                   >
-                    <View style={styles.appointmentHeader}>
-                      <View style={styles.appointmentTimeContainer}>
-                        <Text style={styles.appointmentTime}>
+                    <View style={appointmentStyles.appointmentHeader}>
+                      <View style={appointmentStyles.appointmentTimeContainer}>
+                        <Text style={appointmentStyles.appointmentTime}>
                           {formatAppointmentTime(appointment.appointmentTime)}
                         </Text>
-                        <Text style={styles.appointmentDate}>
+                        <Text style={appointmentStyles.appointmentDate}>
                           {formatAppointmentDate(appointment.appointmentTime)}
                         </Text>
                       </View>
-                      <View style={styles.appointmentStatus}>
-                        <View style={[styles.statusBadge, { backgroundColor: getStatusColor(appointment.status) }]}>
-                          <Text style={styles.statusText}>
+                      <View style={appointmentStyles.appointmentStatus}>
+                        <View style={[appointmentStyles.statusBadge, { backgroundColor: getStatusColor(appointment.status) }]}>
+                          <Text style={appointmentStyles.statusText}>
                             {appointment.status || 'Scheduled'}
                           </Text>
                         </View>
                       </View>
                     </View>
                     
-                    <View style={styles.appointmentDetails}>
-                      <View style={styles.doctorInfoRow}>
-                        <View style={styles.doctorAvatar}>
-                          <Text style={styles.doctorInitials}>
+                    <View style={appointmentStyles.appointmentDetails}>
+                      <View style={appointmentStyles.doctorInfoRow}>
+                        <View style={appointmentStyles.doctorAvatar}>
+                          <Text style={appointmentStyles.doctorInitials}>
                             {appointment.doctorName ? 
                               appointment.doctorName.split(' ').slice(1).map((n: string) => n[0]).join('') || 'DR' :
                               'DR'
                             }
                           </Text>
                         </View>
-                        <View style={styles.doctorTextInfo}>
-                          <Text style={styles.doctorDisplayName}>
+                        <View style={appointmentStyles.doctorTextInfo}>
+                          <Text style={appointmentStyles.doctorDisplayName}>
                             {appointment.doctorName || 'Dr. Unknown'}
                           </Text>
-                          <Text style={styles.appointmentReason}>
+                          <Text style={appointmentStyles.appointmentReason}>
                             {appointment.appointmentReason || 'General consultation'}
                           </Text>
                         </View>
                       </View>
                       
-                      <View style={styles.appointmentLocation}>
-                        <Text style={styles.locationIcon}>📍</Text>
-                        <Text style={styles.locationText}>Clinic Consultation</Text>
+                      <View style={appointmentStyles.appointmentLocation}>
+                        <Text style={appointmentStyles.locationIcon}>📍</Text>
+                        <Text style={appointmentStyles.locationText}>Clinic Consultation</Text>
                       </View>
                     </View>
                     
                     {activeTab === 'upcoming' && (
-                      <View style={styles.appointmentActions}>
-                        <TouchableOpacity style={styles.actionButton}>
-                          <Text style={styles.actionButtonText}>📅 Calendar</Text>
+                      <View style={appointmentStyles.appointmentActions}>
+                        <TouchableOpacity style={appointmentStyles.actionButton}>
+                          <Text style={appointmentStyles.actionButtonText}>📅 Calendar</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.actionButton}>
-                          <Text style={styles.actionButtonText}>🔄 Reschedule</Text>
+                        <TouchableOpacity style={appointmentStyles.actionButton}>
+                          <Text style={appointmentStyles.actionButtonText}>🔄 Reschedule</Text>
                         </TouchableOpacity>
                         <TouchableOpacity 
-                          style={[styles.actionButton, styles.cancelButton]} 
+                          style={[appointmentStyles.actionButton, appointmentStyles.cancelButton]} 
                           onPress={() => handleCancel(appointment.id)}
                         >
-                          <Text style={styles.cancelButtonText}>❌ Cancel</Text>
+                          <Text style={appointmentStyles.cancelButtonText}>❌ Cancel</Text>
                         </TouchableOpacity>
                       </View>
                     )}
@@ -326,13 +318,13 @@ export default function AppointmentsScreen() {
 
       {/* Enhanced Floating Action Button */}
       <TouchableOpacity 
-        style={[styles.fab, { bottom: 24 }]}
+        style={[appointmentStyles.fab, { bottom: 24 }]}
         onPress={() => setShowBookingModal(true)}
         activeOpacity={0.8}
       >
-        <View style={styles.fabContent}>
-          <Text style={styles.fabIcon}>+</Text>
-          <Text style={styles.fabText}>Book</Text>
+        <View style={appointmentStyles.fabContent}>
+          <Text style={appointmentStyles.fabIcon}>+</Text>
+          <Text style={appointmentStyles.fabText}>Book</Text>
         </View>
       </TouchableOpacity>
 
@@ -346,326 +338,4 @@ export default function AppointmentsScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  header: {
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 20,
-    paddingVertical: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e1e8ed',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  headerContent: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#2c3e50',
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  },
-  headerIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#3498db',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerIconText: {
-    fontSize: 24,
-  },
-  tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    marginHorizontal: 20,
-    marginTop: 20,
-    marginBottom: 20,
-    borderRadius: 16,
-    padding: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 16,
-    alignItems: 'center',
-    borderRadius: 12,
-    position: 'relative',
-  },
-  activeTab: {
-    backgroundColor: '#3498db',
-  },
-  tabText: {
-    fontWeight: '600',
-    fontSize: 16,
-  },
-  activeTabText: {
-    color: '#ffffff',
-  },
-  inactiveTabText: {
-    color: '#7f8c8d',
-  },
-  activeTabIndicator: {
-    position: 'absolute',
-    bottom: 4,
-    width: 20,
-    height: 3,
-    backgroundColor: '#ffffff',
-    borderRadius: 2,
-  },
-  contentContainer: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 100,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 80,
-  },
-  loadingSpinner: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#3498db',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  loadingIcon: {
-    fontSize: 24,
-  },
-  loadingText: {
-    fontSize: 18,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  },
-  appointmentsContainer: {
-    gap: 16,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 80,
-  },
-  emptyIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#ecf0f1',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  emptyIcon: {
-    fontSize: 40,
-  },
-  emptyTitle: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    textAlign: 'center',
-    maxWidth: 280,
-    lineHeight: 24,
-    marginBottom: 32,
-  },
-  emptyActionButton: {
-    backgroundColor: '#3498db',
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  emptyActionButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  appointmentCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: '#f0f0f0',
-  },
-  appointmentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 20,
-  },
-  appointmentTimeContainer: {
-    flex: 1,
-  },
-  appointmentTime: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#2c3e50',
-    marginBottom: 4,
-  },
-  appointmentDate: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  },
-  appointmentStatus: {
-    alignItems: 'flex-end',
-  },
-  statusBadge: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  statusText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  appointmentDetails: {
-    marginBottom: 24,
-  },
-  doctorInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  doctorAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#3498db',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  doctorInitials: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#ffffff',
-  },
-  doctorTextInfo: {
-    flex: 1,
-  },
-  doctorDisplayName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 4,
-  },
-  appointmentReason: {
-    fontSize: 14,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  },
-  appointmentLocation: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  locationIcon: {
-    fontSize: 16,
-    marginRight: 8,
-  },
-  locationText: {
-    fontSize: 14,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  },
-  appointmentActions: {
-    flexDirection: 'row',
-    gap: 12,
-    flexWrap: 'wrap',
-  },
-  actionButton: {
-    backgroundColor: '#f8f9fa',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e1e8ed',
-    flex: 1,
-    minWidth: '30%',
-  },
-  actionButtonText: {
-    color: '#2c3e50',
-    fontSize: 14,
-    fontWeight: '500',
-    textAlign: 'center',
-  },
-  cancelButton: {
-    backgroundColor: '#fff5f5',
-    borderColor: '#fed7d7',
-  },
-  cancelButtonText: {
-    color: '#e53e3e',
-  },
-  fab: {
-    position: 'absolute',
-    bottom: 30,
-    left: '50%',
-    marginLeft: -40,
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#3498db',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  fabContent: {
-    alignItems: 'center',
-  },
-  fabIcon: {
-    color: '#ffffff',
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 2,
-  },
-  fabText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-});
 
