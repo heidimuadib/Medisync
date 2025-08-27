@@ -8,7 +8,6 @@ import {
   TextInput, 
   Alert, 
   Platform, 
-  Modal, 
   Dimensions,
   Animated,
   StatusBar,
@@ -17,6 +16,7 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { fetchPatientAppointments, bookAppointment, cancelAppointment, fetchDoctors as fetchDoctorsService } from '../../../services/patientService';
 import axios from 'axios';
+import { BookingModal, BookingPayload } from './AppointmentsDesign';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -27,11 +27,7 @@ export default function AppointmentsScreen() {
   const [doctorList, setDoctorList] = useState<{ id: string; name: string; specialization: string }[]>([]);
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
   const [showBookingModal, setShowBookingModal] = useState(false);
-  const [selectedDoctor, setSelectedDoctor] = useState<{ id: string; name: string; specialization: string } | null>(null);
-  const [date, setDate] = useState(''); // YYYY-MM-DD
-  const [time, setTime] = useState(''); // HH:mm
-  const [reason, setReason] = useState('');
-  const [bookingStep, setBookingStep] = useState<'doctor' | 'datetime' | 'confirm'>('doctor');
+  // legacy booking state removed in favor of BookingModal
   
   // Animation values
   const fadeAnim = useState(new Animated.Value(0))[0];
@@ -75,25 +71,13 @@ export default function AppointmentsScreen() {
     }
   };
 
-  const handleBook = async () => {
+  const handleDesignSubmit = async (payload: BookingPayload) => {
     try {
-      if (!selectedDoctor?.id || !date || !time) {
-        Alert.alert('Missing Information', 'Please select a doctor, date, and time');
-        return;
-      }
-      const created = await bookAppointment({
-        doctorUserId: selectedDoctor.id,
-        appointmentDate: date,
-        appointmentTime: time,
-        reasonForVisit: reason || undefined,
-      });
+      await bookAppointment(payload);
       Alert.alert('Success! 🎉', 'Your appointment has been booked successfully');
-      // refresh list
       const apps = await fetchPatientAppointments();
       setAppointments(Array.isArray(apps) ? apps : []);
-      setSelectedDoctor(null); setDate(''); setTime(''); setReason('');
       setShowBookingModal(false);
-      setBookingStep('doctor');
     } catch (e: any) {
       Alert.alert('Booking Failed', e?.response?.data?.message || e?.message || 'Unable to book appointment. Please try again.');
     }
@@ -150,11 +134,6 @@ export default function AppointmentsScreen() {
 
   const resetBooking = () => {
     setShowBookingModal(false);
-    setSelectedDoctor(null);
-    setDate('');
-    setTime('');
-    setReason('');
-    setBookingStep('doctor');
   };
 
   const getStatusColor = (status: string) => {
@@ -164,6 +143,18 @@ export default function AppointmentsScreen() {
       case 'cancelled': return '#e74c3c';
       default: return '#3498db';
     }
+  };
+
+  const now = new Date();
+  const isAccepted = (a: any) => String(a.status || '').toLowerCase() === 'confirmed';
+  const isPast = (a: any) => new Date(a.appointmentTime).getTime() < now.getTime();
+  const filterByTab = (list: any[], tab: 'upcoming' | 'past') => {
+    if (tab === 'upcoming') {
+      // Hide past items unless accepted
+      return list.filter(a => !isPast(a) || isAccepted(a));
+    }
+    // Past tab shows true past (accepted or not)
+    return list.filter(a => isPast(a));
   };
 
   return (
@@ -215,7 +206,7 @@ export default function AppointmentsScreen() {
       >
         <ScrollView 
           style={styles.scrollView} 
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 140 }]}
           showsVerticalScrollIndicator={false}
         >
           {loading ? (
@@ -227,7 +218,7 @@ export default function AppointmentsScreen() {
             </View>
           ) : (
             <View style={styles.appointmentsContainer}>
-              {appointments.length === 0 ? (
+              {filterByTab(appointments, activeTab).length === 0 ? (
                 <View style={styles.emptyState}>
                   <View style={styles.emptyIconContainer}>
                     <Text style={styles.emptyIcon}>📅</Text>
@@ -249,7 +240,7 @@ export default function AppointmentsScreen() {
                   )}
                 </View>
               ) : (
-                appointments.map((appointment, index) => (
+                filterByTab(appointments, activeTab).map((appointment, index) => (
                   <Animated.View 
                     key={appointment.id} 
                     style={[
@@ -335,7 +326,7 @@ export default function AppointmentsScreen() {
 
       {/* Enhanced Floating Action Button */}
       <TouchableOpacity 
-        style={styles.fab} 
+        style={[styles.fab, { bottom: 24 }]}
         onPress={() => setShowBookingModal(true)}
         activeOpacity={0.8}
       >
@@ -345,215 +336,13 @@ export default function AppointmentsScreen() {
         </View>
       </TouchableOpacity>
 
-      {/* Enhanced Booking Modal */}
-      <Modal 
-        visible={showBookingModal} 
-        animationType="slide" 
-        presentationStyle="pageSheet"
-        onRequestClose={resetBooking}
-      >
-        <SafeAreaView style={styles.modalContainer}>
-          {/* Modal Header */}
-          <View style={styles.modalHeader}>
-            <View style={styles.modalHeaderContent}>
-              <Text style={styles.modalTitle}>Book New Appointment</Text>
-              <Text style={styles.modalSubtitle}>Schedule your healthcare visit</Text>
-            </View>
-            <TouchableOpacity onPress={resetBooking} style={styles.closeButton}>
-              <Text style={styles.closeButtonText}>✕</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Step Indicator */}
-          <View style={styles.stepIndicator}>
-            <View style={[styles.stepDot, bookingStep === 'doctor' && styles.activeStepDot]} />
-            <View style={styles.stepLine} />
-            <View style={[styles.stepDot, bookingStep === 'datetime' && styles.activeStepDot]} />
-            <View style={styles.stepLine} />
-            <View style={[styles.stepDot, bookingStep === 'confirm' && styles.activeStepDot]} />
-          </View>
-
-          {/* Step 1: Choose Doctor */}
-          {bookingStep === 'doctor' && (
-            <View style={styles.modalContent}>
-              <View style={styles.stepHeader}>
-                <Text style={styles.stepTitle}>Choose Your Doctor</Text>
-                <Text style={styles.stepSubtitle}>Select a healthcare provider based on your needs</Text>
-              </View>
-              
-              <ScrollView style={styles.doctorsList} showsVerticalScrollIndicator={false}>
-                {doctorList.map(doctor => (
-                  <TouchableOpacity 
-                    key={doctor.id} 
-                    style={styles.doctorCard}
-                    onPress={() => {
-                      setSelectedDoctor(doctor);
-                      setBookingStep('datetime');
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.doctorCardHeader}>
-                      <View style={styles.doctorAvatar}>
-                        <Text style={styles.doctorInitials}>
-                          {doctor.name ? 
-                            doctor.name.split(' ').slice(1).map((n: string) => n[0]).join('') || 'DR' :
-                            'DR'
-                          }
-                        </Text>
-                      </View>
-                      <View style={styles.doctorCardInfo}>
-                        <Text style={styles.doctorCardName}>{doctor.name}</Text>
-                        <Text style={styles.doctorSpecialty}>{doctor.specialization}</Text>
-                      </View>
-                      <View style={styles.selectIndicator}>
-                        <Text style={styles.selectIndicatorText}>→</Text>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          )}
-
-          {/* Step 2: Select Date & Time */}
-          {bookingStep === 'datetime' && (
-            <View style={styles.modalContent}>
-              <View style={styles.stepHeader}>
-                <Text style={styles.stepTitle}>Select Date & Time</Text>
-                <Text style={styles.stepSubtitle}>Choose when you'd like to see {selectedDoctor?.name}</Text>
-              </View>
-              
-              <View style={styles.selectedDoctorInfo}>
-                <View style={styles.selectedDoctorAvatar}>
-                                          <Text style={styles.selectedDoctorInitials}>
-                          {selectedDoctor?.name ? 
-                            selectedDoctor.name.split(' ').slice(1).map((n: string) => n[0]).join('') || 'DR' :
-                            'DR'
-                          }
-                        </Text>
-                </View>
-                <View style={styles.selectedDoctorDetails}>
-                  <Text style={styles.selectedDoctorName}>{selectedDoctor?.name}</Text>
-                  <Text style={styles.selectedDoctorSpecialty}>{selectedDoctor?.specialization}</Text>
-                </View>
-              </View>
-              
-              <View style={styles.formContainer}>
-                <View style={styles.formRow}>
-                  <Text style={styles.formLabel}>📅 Date</Text>
-                  <TextInput 
-                    value={date} 
-                    onChangeText={setDate} 
-                    placeholder="YYYY-MM-DD (e.g., 2025-09-01)" 
-                    style={styles.formInput}
-                    placeholderTextColor="#bdc3c7"
-                  />
-                </View>
-                
-                <View style={styles.formRow}>
-                  <Text style={styles.formLabel}>🕐 Time</Text>
-                  <TextInput 
-                    value={time} 
-                    onChangeText={setTime} 
-                    placeholder="HH:MM (e.g., 10:00)" 
-                    style={styles.formInput}
-                    placeholderTextColor="#bdc3c7"
-                  />
-                </View>
-                
-                <View style={styles.formRow}>
-                  <Text style={styles.formLabel}>📝 Reason for Visit (Optional)</Text>
-                  <TextInput 
-                    value={reason} 
-                    onChangeText={setReason} 
-                    placeholder="Describe your symptoms or reason for the appointment" 
-                    style={[styles.formInput, styles.textArea]}
-                    multiline
-                    numberOfLines={3}
-                    placeholderTextColor="#bdc3c7"
-                  />
-                </View>
-              </View>
-
-              <View style={styles.modalActions}>
-                <TouchableOpacity 
-                  style={[styles.modalButton, styles.secondaryButton]} 
-                  onPress={() => setBookingStep('doctor')}
-                >
-                  <Text style={styles.secondaryButtonText}>← Back</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={[styles.modalButton, styles.primaryButton]} 
-                  onPress={() => setBookingStep('confirm')}
-                >
-                  <Text style={styles.primaryButtonText}>Continue →</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
-          {/* Step 3: Confirm Appointment */}
-          {bookingStep === 'confirm' && (
-            <View style={styles.modalContent}>
-              <View style={styles.stepHeader}>
-                <Text style={styles.stepTitle}>Confirm Your Appointment</Text>
-                <Text style={styles.stepSubtitle}>Please review the details below</Text>
-              </View>
-              
-              <View style={styles.confirmationCard}>
-                <View style={styles.confirmationDoctor}>
-                  <View style={styles.confirmationAvatar}>
-                                            <Text style={styles.confirmationInitials}>
-                          {selectedDoctor?.name ? 
-                            selectedDoctor.name.split(' ').slice(1).map((n: string) => n[0]).join('') || 'DR' :
-                            'DR'
-                          }
-                        </Text>
-                  </View>
-                  <View style={styles.confirmationDoctorInfo}>
-                    <Text style={styles.confirmationDoctorName}>{selectedDoctor?.name}</Text>
-                    <Text style={styles.confirmationDoctorSpecialty}>{selectedDoctor?.specialization}</Text>
-                  </View>
-                </View>
-                
-                <View style={styles.confirmationDivider} />
-                
-                <View style={styles.confirmationDetails}>
-                  <View style={styles.confirmationRow}>
-                    <Text style={styles.confirmationLabel}>📅 Date:</Text>
-                    <Text style={styles.confirmationValue}>{date}</Text>
-                  </View>
-                  <View style={styles.confirmationRow}>
-                    <Text style={styles.confirmationLabel}>🕐 Time:</Text>
-                    <Text style={styles.confirmationValue}>{time}</Text>
-                  </View>
-                  {reason && (
-                    <View style={styles.confirmationRow}>
-                      <Text style={styles.confirmationLabel}>📝 Reason:</Text>
-                      <Text style={styles.confirmationValue}>{reason}</Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-
-              <View style={styles.modalActions}>
-                <TouchableOpacity 
-                  style={[styles.modalButton, styles.secondaryButton]} 
-                  onPress={() => setBookingStep('datetime')}
-                >
-                  <Text style={styles.secondaryButtonText}>← Back</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={[styles.modalButton, styles.primaryButton]} 
-                  onPress={handleBook}
-                >
-                  <Text style={styles.primaryButtonText}>✅ Confirm Booking</Text>
-                </TouchableOpacity>
-              </View>
-    </View>
-          )}
-        </SafeAreaView>
-      </Modal>
+      {/* New Booking Modal */}
+      <BookingModal
+        visible={showBookingModal}
+        doctors={doctorList}
+        onClose={resetBooking}
+        onSubmit={handleDesignSubmit}
+      />
     </SafeAreaView>
   );
 }
@@ -877,305 +666,6 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 12,
     fontWeight: '600',
-  },
-  modalContainer: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 20,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e1e8ed',
-  },
-  modalHeaderContent: {
-    flex: 1,
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#2c3e50',
-    marginBottom: 4,
-  },
-  modalSubtitle: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  },
-  closeButton: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: '#f8f9fa',
-  },
-  closeButtonText: {
-    fontSize: 20,
-    color: '#7f8c8d',
-    fontWeight: '600',
-  },
-  stepIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 20,
-    backgroundColor: '#ffffff',
-  },
-  stepDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#e1e8ed',
-  },
-  activeStepDot: {
-    backgroundColor: '#3498db',
-  },
-  stepLine: {
-    width: 40,
-    height: 2,
-    backgroundColor: '#e1e8ed',
-    marginHorizontal: 8,
-  },
-  modalContent: {
-    flex: 1,
-    padding: 20,
-  },
-  stepHeader: {
-    marginBottom: 32,
-  },
-  stepTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#2c3e50',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  stepSubtitle: {
-    fontSize: 16,
-    color: '#7f8c8d',
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  selectedDoctorInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f8f9fa',
-    padding: 20,
-    borderRadius: 16,
-    marginBottom: 32,
-  },
-  selectedDoctorAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#3498db',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  selectedDoctorInitials: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#ffffff',
-  },
-  selectedDoctorDetails: {
-    flex: 1,
-  },
-  selectedDoctorName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 4,
-  },
-  selectedDoctorSpecialty: {
-    fontSize: 14,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  },
-  formContainer: {
-    gap: 20,
-    marginBottom: 32,
-  },
-  formRow: {
-    gap: 8,
-  },
-  formLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 8,
-  },
-  formInput: {
-    backgroundColor: '#ffffff',
-    borderWidth: 2,
-    borderColor: '#e1e8ed',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: '#2c3e50',
-  },
-  textArea: {
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  doctorsList: {
-    flex: 1,
-  },
-  doctorCard: {
-    backgroundColor: '#ffffff',
-    padding: 20,
-    borderRadius: 16,
-    marginBottom: 16,
-    borderWidth: 2,
-    borderColor: '#e1e8ed',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  doctorCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  doctorCardAvatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#3498db',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  doctorCardInitials: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#ffffff',
-  },
-  doctorCardInfo: {
-    flex: 1,
-  },
-  doctorCardName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 4,
-  },
-  doctorSpecialty: {
-    fontSize: 14,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  },
-  selectIndicator: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#f8f9fa',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  selectIndicatorText: {
-    fontSize: 16,
-    color: '#3498db',
-    fontWeight: 'bold',
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 16,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  primaryButton: {
-    backgroundColor: '#3498db',
-  },
-  secondaryButton: {
-    backgroundColor: '#95a5a6',
-  },
-  primaryButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  secondaryButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  confirmationCard: {
-    backgroundColor: '#ffffff',
-    padding: 24,
-    borderRadius: 16,
-    marginBottom: 32,
-    borderWidth: 1,
-    borderColor: '#e1e8ed',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  confirmationDoctor: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  confirmationAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#3498db',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  confirmationInitials: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#ffffff',
-  },
-  confirmationDoctorInfo: {
-    flex: 1,
-  },
-  confirmationDoctorName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 4,
-  },
-  confirmationDoctorSpecialty: {
-    fontSize: 14,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  },
-  confirmationDivider: {
-    height: 1,
-    backgroundColor: '#e1e8ed',
-    marginVertical: 20,
-  },
-  confirmationDetails: {
-    gap: 16,
-  },
-  confirmationRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  confirmationLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#7f8c8d',
-  },
-  confirmationValue: {
-    fontSize: 16,
-    color: '#2c3e50',
-    fontWeight: '500',
   },
 });
 
