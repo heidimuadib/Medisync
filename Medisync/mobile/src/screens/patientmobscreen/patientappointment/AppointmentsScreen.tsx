@@ -14,8 +14,8 @@ import {
   StatusBar,
   SafeAreaView
 } from 'react-native';
-import { useAuth } from '../../context/AuthContext';
-import { fetchPatientAppointments, bookAppointment, cancelAppointment, fetchDoctors as fetchDoctorsService } from '../../services/patientService';
+import { useAuth } from '../../../context/AuthContext';
+import { fetchPatientAppointments, bookAppointment, cancelAppointment, fetchDoctors as fetchDoctorsService } from '../../../services/patientService';
 import axios from 'axios';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');

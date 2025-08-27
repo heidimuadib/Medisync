@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 // Import screens
 import PatientDashboard from '../screens/patientmobscreen/PatientDashboard';
-import AppointmentsScreen from '../screens/patientmobscreen/AppointmentsScreen';
+import AppointmentsScreen from '../screens/patientmobscreen/patientappointment/AppointmentsScreen';
 import MessagesScreen from '../screens/patientmobscreen/MessagesScreen';
 import ProfileScreen from '../screens/lsmobile/ProfileScreen';
 
