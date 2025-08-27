@@ -6,7 +6,7 @@ import { Text, View } from 'react-native';
 import PatientDashboard from '../screens/patientmobscreen/PatientDashboard';
 import AppointmentsScreen from '../screens/patientmobscreen/patientappointment/AppointmentsScreen';
 import MessagesScreen from '../screens/patientmobscreen/MessagesScreen';
-import ProfileScreen from '../screens/lsmobile/ProfileScreen';
+import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 

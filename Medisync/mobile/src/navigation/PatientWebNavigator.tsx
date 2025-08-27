@@ -6,7 +6,7 @@ import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext'
 import PatientDashboard from '../screens/patientmobscreen/PatientDashboard';
 import AppointmentsScreen from '../screens/patientwebscreen/appointments/PatientAppointmentsScreen.web';
 import MessagesScreen from '../screens/patientwebscreen/PatientMessagesScreen.web';
-import ProfileScreen from '../screens/lsmobile/ProfileScreen';
+import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 import PatientChatScreen from '../screens/patientwebscreen/ChatScreen.web';
 
 interface MenuItem {
