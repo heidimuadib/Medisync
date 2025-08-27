@@ -23,6 +23,15 @@ const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
   </View>
 );
 
+const tabBarStyle = {
+  backgroundColor: '#ffffff',
+  borderTopWidth: 1,
+  borderTopColor: '#e9ecef',
+  paddingBottom: 8,
+  paddingTop: 8,
+  height: 70,
+};
+
 export default function PatientBottomTabNavigator() {
   return (
     <Tab.Navigator
@@ -30,14 +39,7 @@ export default function PatientBottomTabNavigator() {
         headerShown: false,
         tabBarActiveTintColor: '#3498db',
         tabBarInactiveTintColor: '#7f8c8d',
-        tabBarStyle: {
-          backgroundColor: '#ffffff',
-          borderTopWidth: 1,
-          borderTopColor: '#e9ecef',
-          paddingBottom: 8,
-          paddingTop: 8,
-          height: 70,
-        },
+        tabBarStyle,
         tabBarLabelStyle: {
           fontSize: 12,
           fontWeight: '600',
@@ -67,14 +69,6 @@ export default function PatientBottomTabNavigator() {
         options={{
           tabBarIcon: ({ focused }) => <TabIcon name="💬" focused={focused} />,
           tabBarLabel: 'Messages',
-          tabBarStyle: {
-            backgroundColor: '#ffffff',
-            borderTopWidth: 1,
-            borderTopColor: '#e9ecef',
-            paddingBottom: 8,
-            paddingTop: 8,
-            height: 70,
-          },
         }}
       />
       <Tab.Screen 

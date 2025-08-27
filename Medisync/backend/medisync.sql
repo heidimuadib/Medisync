@@ -18,6 +18,8 @@ CREATE TYPE gender_type AS ENUM ('MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY')
 CREATE TYPE appointment_status AS ENUM ('SCHEDULED', 'COMPLETED', 'CANCELLED', 'NO_SHOW', 'IN_PROGRESS');
 CREATE TYPE queue_status AS ENUM ('WAITING', 'IN_CONSULTATION', 'FINISHED');
 CREATE TYPE notification_type AS ENUM ('APPOINTMENT_REMINDER', 'QUEUE_UPDATE', 'CHAT_MESSAGE', 'ANNOUNCEMENT');
+CREATE TYPE invoice_status AS ENUM ('UNPAID', 'PAID', 'PARTIALLY_PAID', 'OVERDUE', 'CANCELLED');
+CREATE TYPE payment_method AS ENUM ('CASH', 'G-CASH', 'MAYA');
 
 
 -- -------------------------------------------
@@ -174,6 +176,82 @@ CREATE TABLE medical_records (
 CREATE INDEX idx_medical_records_patient_id ON medical_records(patient_id);
 
 
+-- Table: prescriptions
+-- Stores prescriptions issued by doctors for a specific appointment.
+CREATE TABLE prescriptions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    appointment_id UUID UNIQUE NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    issue_date DATE NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+-- Indexes for common prescription queries
+CREATE INDEX idx_prescriptions_patient_id ON prescriptions(patient_id);
+CREATE INDEX idx_prescriptions_doctor_id ON prescriptions(doctor_id);
+
+
+-- Table: prescription_items
+-- Line items for each prescription, detailing medications and instructions.
+CREATE TABLE prescription_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    prescription_id UUID NOT NULL REFERENCES prescriptions(id) ON DELETE CASCADE,
+    medication_name VARCHAR(255) NOT NULL,
+    dosage VARCHAR(100),
+    frequency VARCHAR(100),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_prescription_items_prescription_id ON prescription_items(prescription_id);
+
+
+-- Table: invoices
+-- Billing records tied to appointments/patients
+CREATE TABLE invoices (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    appointment_id UUID UNIQUE NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    total_amount NUMERIC(10, 2) NOT NULL,
+    issue_date DATE NOT NULL,
+    due_date DATE NOT NULL,
+    status invoice_status DEFAULT 'UNPAID',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_invoices_patient_id ON invoices(patient_id);
+CREATE INDEX idx_invoices_status ON invoices(status);
+
+
+-- Table: payments
+-- Payments made against invoices
+CREATE TABLE payments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    invoice_id UUID NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    amount_paid NUMERIC(10, 2) NOT NULL,
+    payment_date TIMESTAMPTZ NOT NULL,
+    payment_method payment_method NOT NULL,
+    transaction_ref VARCHAR(255),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_payments_invoice_id ON payments(invoice_id);
+
+
+-- Table: reviews
+-- Patient reviews/ratings for completed appointments
+CREATE TABLE reviews (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    appointment_id UUID NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    rating INT NOT NULL,
+    comment TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT rating_range CHECK (rating >= 1 AND rating <= 5),
+    CONSTRAINT unique_review_per_appointment UNIQUE (appointment_id, patient_id)
+);
+CREATE INDEX idx_reviews_doctor_id ON reviews(doctor_id);
+CREATE INDEX idx_reviews_patient_id ON reviews(patient_id);
+
+
 -- -------------------------------------------
 -- REAL-TIME FEATURES TABLES
 -- -------------------------------------------
@@ -272,15 +350,31 @@ INSERT INTO schedules (doctor_id, day_of_week, start_time, end_time) VALUES
 
 -- Insert sample appointments
 INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit) VALUES
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), CURRENT_DATE + INTERVAL '1 day', '10:00:00', 'SCHEDULED', 'Heart checkup'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), CURRENT_DATE + INTERVAL '2 days', '14:00:00', 'SCHEDULED', 'Annual physical'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), CURRENT_DATE + INTERVAL '3 days', '11:00:00', 'SCHEDULED', 'General consultation');
+-- Today's appointments for Dr. Smith
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '09:00:00', 'SCHEDULED', 'Heart checkup - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '14:00:00', 'SCHEDULED', 'Blood pressure check - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '16:00:00', 'IN_PROGRESS', 'ECG Test - Today'),
+
+-- Tomorrow's appointments for Dr. Smith
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-28', '10:00:00', 'SCHEDULED', 'Follow-up consultation'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-28', '15:00:00', 'SCHEDULED', 'Cardiac stress test'),
+
+-- Day after tomorrow for Dr. Smith
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-29', '11:00:00', 'SCHEDULED', 'Echocardiogram'),
+
+-- This week appointments for Dr. Johnson
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-28', '14:00:00', 'SCHEDULED', 'Child wellness check'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-30', '09:00:00', 'SCHEDULED', 'Vaccination appointment'),
+
+-- This week appointments for Dr. Wilson
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-29', '11:00:00', 'SCHEDULED', 'General consultation'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-31', '13:00:00', 'SCHEDULED', 'Annual physical exam');
 
 -- Insert sample queue entries
 INSERT INTO queue (appointment_id, doctor_id, queue_date, queue_number, status) VALUES
-((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com'))), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), CURRENT_DATE, 1, 'WAITING'),
-((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com'))), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), CURRENT_DATE, 1, 'WAITING'),
-((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com'))), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), CURRENT_DATE, 1, 'WAITING');
+((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')) AND appointment_date = '2025-08-27' LIMIT 1), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', 1, 'WAITING'),
+((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')) AND appointment_date = '2025-08-28' LIMIT 1), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-28', 1, 'WAITING'),
+((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')) AND appointment_date = '2025-08-29' LIMIT 1), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-29', 1, 'WAITING');
 
 
 

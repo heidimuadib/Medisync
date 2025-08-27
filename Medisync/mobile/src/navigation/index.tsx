@@ -8,39 +8,15 @@ import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen';
 import EmailVerificationScreen from '../screens/EmailVerificationScreen';
 import ResendVerificationScreen from '../screens/ResendVerificationScreen';
-import HomeScreen from '../screens/patientmobscreen/HomeScreen';
-import ChatScreen from '../screens/patientmobscreen/ChatScreen';
 import DoctorBottomTabNavigator from './DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './PatientBottomTabNavigator';
 import DoctorChatScreen from '../screens/docmobscreen/DoctorChatScreen';
+import ChatScreen from '../screens/patientmobscreen/ChatScreen';
 
 const Stack = createNativeStackNavigator();
 
 export default function RootNavigator() {
   const { isAuthenticated, user } = useAuth();
-  
-  console.log('RootNavigator - Auth State:', { isAuthenticated, user });
-  console.log('RootNavigator - Will render:', isAuthenticated ? 'HomeScreen' : 'LoginScreen');
-  
-  // Determine which screen to show based on user role
-  const getInitialRoute = () => {
-    if (!isAuthenticated) return 'Login';
-    
-    console.log('Determining route for user role:', user?.role);
-    
-    switch (user?.role) {
-      case 'DOCTOR':
-        console.log('Routing DOCTOR to DoctorTabs');
-        return 'DoctorTabs';
-      case 'PATIENT':
-        console.log('Routing PATIENT to PatientTabs');
-        return 'PatientTabs';
-
-      default:
-        console.log('Routing default to Home');
-        return 'Home';
-    }
-  };
   
   return (
     <NavigationContainer>
@@ -55,25 +31,25 @@ export default function RootNavigator() {
             <Stack.Screen name="EmailVerification" component={EmailVerificationScreen} />
             <Stack.Screen name="ResendVerification" component={ResendVerificationScreen} />
           </>
-                 ) : (
-           // App screens when authenticated
-           <>
-             {user?.role === 'DOCTOR' ? (
-               <>
-                 <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
-                 <Stack.Screen name="DoctorChat" component={DoctorChatScreen} />
-               </>
-             ) : user?.role === 'PATIENT' ? (
-               <>
-                 <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
-                 <Stack.Screen name="Chat" component={ChatScreen} />
-               </>
-             ) : (
-               // Fallback for any other roles (shouldn't happen in mobile)
-               <Stack.Screen name="Login" component={LoginScreen} />
-             )}
-           </>
-         )}
+        ) : (
+          // App screens when authenticated
+          <>
+            {user?.role === 'DOCTOR' ? (
+              <>
+                <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
+                <Stack.Screen name="DoctorChat" component={DoctorChatScreen} />
+              </>
+            ) : user?.role === 'PATIENT' ? (
+              <>
+                <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
+                <Stack.Screen name="Chat" component={ChatScreen} />
+              </>
+            ) : (
+              // Fallback for any other roles
+              <Stack.Screen name="Login" component={LoginScreen} />
+            )}
+          </>
+        )}
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -8,7 +8,6 @@ import AppointmentsScreen from '../screens/patientwebscreen/appointments/Patient
 import MessagesScreen from '../screens/patientwebscreen/PatientMessagesScreen.web';
 import ProfileScreen from '../screens/ProfileScreen';
 import PatientChatScreen from '../screens/patientwebscreen/ChatScreen.web';
-import PatientChatScreenDesktop from '../screens/patientwebscreen/ChatScreen.web';
 
 interface MenuItem {
   id: string;
@@ -31,28 +30,28 @@ function NavigatorInner() {
 
   const ActiveComponent =
     activeScreen === 'chat'
-      ? (isMobile ? PatientChatScreen : PatientChatScreenDesktop)
+      ? PatientChatScreen
       : (menuItems.find((item) => item.id === activeScreen)?.component || PatientDashboard);
 
   return (
     <div className="navigator-container">
-      {/* Sidebar - Only show on desktop */}
+      {/* Top Navigation Bar - Only show on desktop */}
       {!isMobile && (
-        <div className="sidebar">
-          <div className="sidebar-header">
+        <div className="top-nav">
+          <div className="top-nav-header">
             <div className="app-title">MediSync</div>
             <div className="app-subtitle">Patient Portal</div>
           </div>
           
-          <div className="menu">
+          <div className="top-nav-menu">
             {menuItems.map((item) => (
               <button
                 key={item.id}
-                className={`menu-item ${activeScreen === item.id ? 'active' : ''}`}
+                className={`top-nav-item ${activeScreen === item.id ? 'active' : ''}`}
                 onClick={() => setActiveScreen(item.id as any)}
               >
-                <span className="menu-icon">{item.icon}</span>
-                <span className="menu-label">{item.label}</span>
+                <span className="top-nav-icon">{item.icon}</span>
+                <span className="top-nav-label">{item.label}</span>
               </button>
             ))}
           </div>
@@ -60,7 +59,7 @@ function NavigatorInner() {
       )}
 
       {/* Main Content */}
-      <div className={`main ${isMobile ? `mobile-main ${activeScreen === 'chat' ? 'chat-mode' : ''}` : ''}`}>
+      <div className={`main ${isMobile ? `mobile-main ${activeScreen === 'chat' ? 'chat-mode' : ''}` : 'desktop-main'}`}>
         <ActiveComponent />
       </div>
 
@@ -84,23 +83,22 @@ function NavigatorInner() {
         __html: `
           .navigator-container {
             display: flex;
+            flex-direction: column;
             min-height: 100vh;
             background-color: #f8fafc;
           }
           
-          .sidebar {
-            width: 280px;
+          .top-nav {
             background: white;
-            border-right: 1px solid #e2e8f0;
-            padding: 24px 0;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 16px 24px;
             display: flex;
             flex-direction: column;
+            gap: 16px;
           }
           
-          .sidebar-header {
-            padding: 0 24px 24px;
-            border-bottom: 1px solid #e2e8f0;
-            margin-bottom: 24px;
+          .top-nav-header {
+            text-align: center;
           }
           
           .app-title {
@@ -115,47 +113,49 @@ function NavigatorInner() {
             color: #64748b;
           }
           
-          .menu {
-            flex: 1;
-            padding: 0 16px;
+          .top-nav-menu {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
           }
           
-          .menu-item {
+          .top-nav-item {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 12px 16px;
+            gap: 8px;
+            padding: 10px 16px;
             border: none;
             background: none;
-            width: 100%;
-            text-align: left;
             border-radius: 8px;
             cursor: pointer;
             transition: all 0.2s;
-            margin-bottom: 4px;
           }
           
-          .menu-item:hover {
+          .top-nav-item:hover {
             background-color: #f1f5f9;
           }
           
-          .menu-item.active {
+          .top-nav-item.active {
             background-color: #3b82f6;
             color: white;
           }
           
-          .menu-icon {
-            font-size: 18px;
+          .top-nav-icon {
+            font-size: 16px;
           }
           
-          .menu-label {
-            font-size: 16px;
+          .top-nav-label {
+            font-size: 14px;
             font-weight: 500;
           }
           
           .main {
             flex: 1;
             overflow: auto;
+          }
+          
+          .desktop-main {
+            padding: 20px;
           }
           
           .mobile-main {

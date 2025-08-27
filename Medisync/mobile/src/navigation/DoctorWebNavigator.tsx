@@ -46,28 +46,28 @@ export default function DoctorWebNavigator() {
 
   return (
     <View style={styles.container}>
-      {/* Sidebar - Only show on desktop */}
+      {/* Top Navigation Bar - Only show on desktop */}
       {!isMobile && (
-        <View style={styles.sidebar}>
-          <View style={styles.sidebarHeader}>
+        <View style={styles.topNav}>
+          <View style={styles.topNavHeader}>
             <Text style={styles.appTitle}>MediSync</Text>
             <Text style={styles.appSubtitle}>Doctor Portal</Text>
           </View>
           
-          <View style={styles.menu}>
+          <View style={styles.topNavMenu}>
             {menuItems.map((item) => (
               <TouchableOpacity
                 key={item.id}
                 style={[
-                  styles.menuItem,
-                  activeScreen === item.id && styles.activeMenuItem
+                  styles.topNavItem,
+                  activeScreen === item.id && styles.activeTopNavItem
                 ]}
                 onPress={() => setActiveScreen(item.id)}
               >
-                <Text style={styles.menuIcon}>{item.icon}</Text>
+                <Text style={styles.topNavIcon}>{item.icon}</Text>
                 <Text style={[
-                  styles.menuLabel,
-                  activeScreen === item.id && styles.activeMenuLabel
+                  styles.topNavLabel,
+                  activeScreen === item.id && styles.activeTopNavLabel
                 ]}>
                   {item.label}
                 </Text>
@@ -81,7 +81,8 @@ export default function DoctorWebNavigator() {
       <View style={[
         styles.main, 
         isMobile && styles.mobileMain,
-        isMobile && isChatActive && styles.mobileMainChat
+        isMobile && isChatActive && styles.mobileMainChat,
+        !isMobile && styles.desktopMain
       ]}>
         {activeScreen === 'messages' ? (
           <DoctorMessagesScreen onChatModeChange={handleChatModeChange} />
@@ -125,20 +126,17 @@ export default function DoctorWebNavigator() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    flexDirection: 'row',
     backgroundColor: '#f8f9fa',
     position: 'relative',
   },
-  sidebar: {
-    width: 250,
+  topNav: {
     backgroundColor: '#2c3e50',
-    paddingVertical: 20,
-  },
-  sidebarHeader: {
-    paddingHorizontal: 20,
-    paddingBottom: 30,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
     borderBottomWidth: 1,
     borderBottomColor: '#34495e',
+  },
+  topNavHeader: {
     marginBottom: 20,
   },
   appTitle: {
@@ -151,39 +149,43 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#bdc3c7',
   },
-  menu: {
-    paddingHorizontal: 10,
+  topNavMenu: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
   },
-  menuItem: {
+  topNavItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: 8,
-    marginBottom: 4,
     cursor: 'pointer',
   },
-  activeMenuItem: {
+  activeTopNavItem: {
     backgroundColor: '#27ae60',
   },
-  menuIcon: {
-    fontSize: 18,
-    marginRight: 12,
-    width: 20,
+  topNavIcon: {
+    fontSize: 16,
+    marginRight: 8,
+    width: 16,
     textAlign: 'center',
   },
-  menuLabel: {
-    fontSize: 16,
+  topNavLabel: {
+    fontSize: 14,
     color: '#ecf0f1',
     fontWeight: '500',
   },
-  activeMenuLabel: {
+  activeTopNavLabel: {
     color: '#ffffff',
     fontWeight: '600',
   },
   main: {
     flex: 1,
     backgroundColor: '#ffffff',
+  },
+  desktopMain: {
+    paddingTop: 20,
   },
   mobileMain: {
     paddingBottom: 80, // Space for bottom nav

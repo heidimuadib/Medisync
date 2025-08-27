@@ -50,29 +50,13 @@ export default function DoctorScheduleScreen() {
         days.push({
           date: date.toISOString().split('T')[0],
           dayName: i === 0 ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'short' }),
-          appointments: [], // Will be populated with real data
+          appointments: [],
         });
       }
-      
-      // For now, add mock appointments to today
-      if (days[0]) {
-        days[0].appointments = [
-          {
-            id: '1',
-            patientName: 'John Doe',
-            appointmentTime: '09:00 AM',
-            reason: 'Regular checkup',
-            status: 'SCHEDULED',
-          },
-          {
-            id: '2',
-            patientName: 'Jane Smith',
-            appointmentTime: '10:30 AM',
-            reason: 'Follow-up consultation',
-            status: 'SCHEDULED',
-          },
-        ];
-      }
+
+      // Load today's appointments from API
+      const apiAppointments = await fetchDoctorAppointments();
+      if (days[0]) days[0].appointments = Array.isArray(apiAppointments) ? apiAppointments as Appointment[] : [];
       
       setSchedule(days);
     } catch (error) {
