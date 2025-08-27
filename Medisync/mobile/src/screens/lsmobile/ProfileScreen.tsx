@@ -9,7 +9,7 @@ import {
   Switch,
   Image,
 } from 'react-native';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 
 interface ProfileSetting {
   id: string;

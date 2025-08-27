@@ -7,7 +7,7 @@ import DoctorDashboard from '../screens/docmobscreen/DoctorDashboard';
 import DoctorScheduleScreen from '../screens/docmobscreen/DoctorScheduleScreen';
 import DoctorMessagesScreen from '../screens/docmobscreen/DoctorMessagesScreen';
 import PatientListScreen from '../screens/docwebscreen/PatientListScreen';
-import ProfileScreen from '../screens/ProfileScreen';
+import ProfileScreen from '../screens/lsmobile/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
