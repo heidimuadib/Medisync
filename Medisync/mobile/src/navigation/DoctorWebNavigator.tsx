@@ -7,7 +7,7 @@ import DoctorDashboard from '../screens/docmobscreen/DoctorDashboard';
 import DoctorScheduleScreen from '../screens/docmobscreen/DoctorScheduleScreen';
 import DoctorMessagesScreen from '../screens/docwebscreen/messagescreen/DoctorMessagesScreen.web';
 import PatientListScreen from '../screens/docwebscreen/PatientListScreen';
-import ProfileScreen from '../screens/lsmobile/ProfileScreen';
+import ProfileScreen from '../screens/patientwebscreen/profile/ProfileScreen';      
 
 interface MenuItem {
   id: string;
