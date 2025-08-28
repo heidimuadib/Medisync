@@ -206,27 +206,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f8f9fa',
   },
-  header: {
-    backgroundColor: '#3498db',
-    paddingHorizontal: 20,
-    paddingTop: Platform.select({ web: 32, default: 60 }),
-    paddingBottom: Platform.select({ web: 12, default: 20 }),
-  },
-  headerWeb: {
-    position: 'sticky' as any,
-    top: 0,
-    zIndex: 10,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#ffffff',
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#e8f4fd',
-  },
   content: {
     flex: 1,
   },
