@@ -252,6 +252,14 @@ export const updateProfilePicture = async (req: Request, res: Response) => {
 
     console.log('User updated:', updated);
 
+    // Broadcast profile update to all connected clients
+    try {
+      const { socketService } = await import('../../services/socket.service');
+      socketService.broadcastProfileUpdate(userId, publicUrl);
+    } catch (error) {
+      console.warn('Failed to broadcast profile update:', error);
+    }
+
     return res.json({ profile_picture_url: publicUrl, user: updated });
   } catch (error) {
     console.error('Error updating profile picture:', error);

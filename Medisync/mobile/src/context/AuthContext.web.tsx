@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
 import axios from 'axios';
 import { getApiUrl } from '../utils/networkConfig';
+import { useSocket } from './SocketContext.web';
 
 type Role = 'PATIENT' | 'DOCTOR';
 type User = { 
@@ -33,6 +34,30 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
+  const { socket } = useSocket();
+
+  // Listen for real-time profile updates
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleProfileUpdate = (data: { userId: string; profilePictureUrl: string }) => {
+      console.log('AuthContext (web) - Profile update received:', data);
+      
+      // Update user state if it's the current user
+      if (user && user.id === data.userId) {
+        const updatedUser = { ...user, profile_picture_url: data.profilePictureUrl };
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+        setUser(updatedUser);
+        console.log('AuthContext (web) - Updated user profile picture:', data.profilePictureUrl);
+      }
+    };
+
+    socket.on('user:profile_update', handleProfileUpdate);
+
+    return () => {
+      socket.off('user:profile_update', handleProfileUpdate);
+    };
+  }, [socket, user]);
 
   // Initialize user from localStorage on mount
   useEffect(() => {

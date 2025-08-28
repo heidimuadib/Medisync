@@ -4,6 +4,7 @@ import axios from 'axios'; // Import axios
 import { getApiUrl } from '../utils/networkConfig';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { useSocket } from './SocketContext';
 
 type Role = 'PATIENT' | 'DOCTOR';
 type User = { id: string; email: string; role: Role; first_name?: string; last_name?: string; profile_picture_url?: string } | null;
@@ -31,6 +32,28 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
+  const { socket, connectSocket } = useSocket();
+
+  // Listen for real-time profile updates
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleProfileUpdate = (data: { userId: string; profilePictureUrl: string }) => {
+      console.log('AuthContext - Profile update received:', data);
+      
+      // Update user state if it's the current user
+      if (user && user.id === data.userId) {
+        setUser(prevUser => prevUser ? { ...prevUser, profile_picture_url: data.profilePictureUrl } : null);
+        console.log('AuthContext - Updated user profile picture:', data.profilePictureUrl);
+      }
+    };
+
+    socket.on('user:profile_update', handleProfileUpdate);
+
+    return () => {
+      socket.off('user:profile_update', handleProfileUpdate);
+    };
+  }, [socket, user]);
 
   useEffect(() => {
     console.log('AuthProvider initialized, user:', user, 'isAuthenticated:', !!user);
@@ -66,6 +89,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           
           setUser(loggedInUser);
           console.log('User logged in successfully:', loggedInUser);
+
+          // Ensure socket connection after login
+          try {
+            if (!socket || !socket.connected) {
+              await connectSocket();
+            }
+          } catch (e) {
+            console.warn('Failed to connect socket after login:', e);
+          }
         } catch (error: any) {
           console.error('Error during login:', error.response?.data || error.message);
           throw new Error(error.response?.data?.message || 'Login failed. Please check your credentials.');
@@ -165,7 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     
     console.log('AuthContext value updated:', authValue);
     return authValue;
-  }, [user]);
+  }, [user, socket]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

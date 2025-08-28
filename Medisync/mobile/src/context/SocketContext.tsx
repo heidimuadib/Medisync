@@ -113,6 +113,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         setConnectionError('Reconnection failed after all attempts');
       });
 
+      // Listen for profile updates
+      newSocket.on('user:profile_update', (data) => {
+        console.log('SocketContext - Profile update received:', data);
+        // This will be handled by the useProfileUpdate hook
+      });
+
       return newSocket;
     } catch (error) {
       console.error('SocketContext - Failed to create socket connection:', error);

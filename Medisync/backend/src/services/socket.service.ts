@@ -68,6 +68,32 @@ class SocketService {
     }
   }
 
+  // Broadcast profile picture update to all connected clients
+  broadcastProfileUpdate(userId: string, profilePictureUrl: string) {
+    if (!this.io) {
+      console.log('Socket.IO not initialized, cannot broadcast profile update');
+      return;
+    }
+
+    try {
+      const profileUpdate = {
+        userId,
+        profilePictureUrl,
+        timestamp: new Date().toISOString(),
+        ts: Date.now()
+      };
+
+      console.log('🖼️ Broadcasting profile update via Socket.IO:', profileUpdate);
+      
+      // Broadcast to all connected clients
+      this.io.emit('user:profile_update', profileUpdate);
+      
+      console.log('✅ Profile update broadcasted successfully');
+    } catch (error) {
+      console.error('❌ Error broadcasting profile update via Socket.IO:', error);
+    }
+  }
+
   // Get connected clients count
   getConnectedClientsCount(): number {
     if (!this.io) return 0;

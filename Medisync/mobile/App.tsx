@@ -12,11 +12,11 @@ export default function App() {
 
   return (
     <PaperProvider>
-      <AuthProvider>
-        <SocketProvider>
+      <SocketProvider>
+        <AuthProvider>
           <RootNavigator />
-        </SocketProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </SocketProvider>
     </PaperProvider>
   );
 }
