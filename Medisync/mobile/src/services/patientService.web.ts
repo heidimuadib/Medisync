@@ -6,11 +6,27 @@ import { getApiUrl } from '../utils/networkConfig';
 const getAuthHeaders = async () => {
   const token = localStorage.getItem('access_token');
   console.log('Getting auth headers, token:', token ? 'exists' : 'missing');
+  
+  if (!token) {
+    throw new Error('No access token found. Please log in again.');
+  }
+  
   return {
     headers: {
       Authorization: `Bearer ${token}`,
     },
   };
+};
+
+const handleApiError = (error: any) => {
+  if (error.response?.status === 401) {
+    // Clear invalid token and redirect to login
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('user');
+    window.location.href = '/login';
+    throw new Error('Session expired. Please log in again.');
+  }
+  throw error;
 };
 
 export const fetchPatientActivity = async () => {
@@ -22,18 +38,66 @@ export const fetchPatientActivity = async () => {
     return response.data;
   } catch (error) {
     console.error('Error fetching patient activity:', error);
-    throw error;
+    handleApiError(error);
   }
 };
 
 export const fetchPatientHealthTips = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl('/patient/health-tips'), headers);
-  return response.data;
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.get(getApiUrl('/patient/health-tips'), headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching health tips:', error);
+    handleApiError(error);
+  }
 };
 
 export const fetchPatientAppointments = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl('/patient/appointments'), headers);
-  return response.data;
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.get(getApiUrl('/patient/appointments'), headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching appointments:', error);
+    handleApiError(error);
+  }
+};
+
+export const bookAppointment = async (params: {
+  doctorUserId: string;
+  appointmentDate: string; // YYYY-MM-DD
+  appointmentTime: string; // HH:mm
+  reasonForVisit?: string;
+}) => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.post(getApiUrl('/patient/appointments'), params, headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error booking appointment:', error);
+    handleApiError(error);
+  }
+};
+
+export const cancelAppointment = async (appointmentId: string) => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.delete(getApiUrl(`/patient/appointments/${appointmentId}`), headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error canceling appointment:', error);
+    handleApiError(error);
+  }
+};
+
+export const fetchDoctors = async () => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.get(getApiUrl('/users/doctors'), headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching doctors:', error);
+    handleApiError(error);
+  }
 };

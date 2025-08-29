@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dimensions, Platform } from 'react-native';
-import DesktopUI from './DesktopUI';
-import MobileUI from './MobileUI';
-import { useAppointmentLogic } from './shared/useAppointmentLogic';
+import DesktopAppointmentsLayout from '../sharedUI/appointments/desktopUI/DesktopAppointmentsLayout';
+import MobileAppointmentsLayout from '../sharedUI/appointments/mobileUI/MobileAppointmentsLayout';
+import { useAppointmentLogic } from '../sharedlogic/appointments/useAppointmentLogic';
 
 const getInitialIsMobile = () => {
   const { width, height } = Dimensions.get('window');
@@ -13,7 +13,7 @@ const getInitialIsMobile = () => {
   return uaMobile || width < 768 || height < 600;
 };
 
-export default function PatientAppointmentsScreen() {
+export default function AppointmentsScreenWeb() {
   const [isMobile, setIsMobile] = useState<boolean>(getInitialIsMobile());
 
   useEffect(() => {
@@ -32,10 +32,9 @@ export default function PatientAppointmentsScreen() {
   const logic = useAppointmentLogic();
 
   return isMobile ? (
-    <MobileUI {...logic} />
+    <MobileAppointmentsLayout {...logic} />
   ) : (
-    <DesktopUI {...logic} />
+    <DesktopAppointmentsLayout {...logic} />
   );
 }
-
 

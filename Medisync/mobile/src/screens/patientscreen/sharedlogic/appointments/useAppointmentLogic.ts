@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
-import axios from 'axios';
-import { getApiUrl } from '../../../../utils/networkConfig';
-import { fetchPatientAppointments as fetchAppointmentsService } from '../../../../services/patientService';
+import { fetchPatientAppointments as fetchAppointmentsService, fetchDoctors as fetchDoctorsService, bookAppointment as bookAppointmentService, cancelAppointment as cancelAppointmentService } from '../../../../services/patientService';
 
 export type Appointment = {
   id: string;
@@ -51,21 +49,6 @@ export type UseAppointmentLogicReturn = {
   formatAppointmentDate: (appointmentTime: string) => string;
 };
 
-const getWebToken = (): string | null => {
-  try {
-    if (Platform.OS === 'web') {
-      return (
-        (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('access_token')) ||
-        (typeof localStorage !== 'undefined' && localStorage.getItem('access_token')) ||
-        null
-      );
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return null;
-};
-
 export function useAppointmentLogic(): UseAppointmentLogicReturn {
   const [loading, setLoading] = useState<boolean>(true);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -78,21 +61,10 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
   const [reason, setReason] = useState<string>('');
   const [bookingStep, setBookingStep] = useState<BookingStep>('doctor');
 
-  const authHeaders = useMemo(() => {
-    const token = getWebToken();
-    return token
-      ? {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      : undefined;
-  }, []);
-
   const fetchDoctors = useCallback(async (): Promise<Doctor[]> => {
     try {
-      const resp = await axios.get(getApiUrl('/users/doctors'), authHeaders);
-      const list = Array.isArray(resp.data) ? resp.data : [];
+      const resp = await fetchDoctorsService();
+      const list = Array.isArray(resp) ? resp : [];
       return list.map((d: any) => ({
         id: d.id,
         name: d.name || `Dr. ${d.first_name ?? ''} ${d.last_name ?? ''}`.trim(),
@@ -102,7 +74,7 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
       console.error('Failed to fetch doctors:', error);
       return [];
     }
-  }, [authHeaders]);
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -131,16 +103,12 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
         Alert.alert('Missing info', 'Please pick doctor, date and time');
         return;
       }
-      await axios.post(
-        getApiUrl('/patient/appointments'),
-        {
-          doctorUserId: selectedDoctor.id,
-          appointmentDate: date,
-          appointmentTime: time,
-          reasonForVisit: reason || undefined,
-        },
-        authHeaders
-      );
+      await bookAppointmentService({
+        doctorUserId: selectedDoctor.id,
+        appointmentDate: date,
+        appointmentTime: time,
+        reasonForVisit: reason || undefined,
+      });
       Alert.alert('Booked', 'Appointment booked successfully');
       // refresh list
       const apps = await fetchAppointmentsService().catch(() => []);
@@ -154,16 +122,16 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
     } catch (e: any) {
       Alert.alert('Failed', e?.response?.data?.message || e?.message || 'Booking failed');
     }
-  }, [authHeaders, date, reason, selectedDoctor?.id, time]);
+  }, [date, reason, selectedDoctor?.id, time]);
 
   const handleCancel = useCallback(async (id: string) => {
     try {
-      await axios.delete(getApiUrl(`/patient/appointments/${id}`), authHeaders);
+      await cancelAppointmentService(id);
       setAppointments(prev => prev.filter(a => a.id !== id));
     } catch (e: any) {
       Alert.alert('Failed', e?.response?.data?.message || e?.message || 'Cancel failed');
     }
-  }, [authHeaders]);
+  }, []);
 
   const resetBooking = useCallback(() => {
     setShowBookingModal(false);

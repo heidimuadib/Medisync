@@ -1,10 +1,14 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    "moduleResolution": "bundler",
+    "moduleSuffixes": [".native", ".ios", ".android", ".web", ""],
+    "resolveJsonModule": true,
+    "esModuleInterop": true
   },
   "include": [
-    "**/*.ts",
-    "**/*.tsx"
+    "src/**/*.ts",
+    "src/**/*.tsx"
   ]
 }
