@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { useAuth } from '../../../context/AuthContext.web';
-import { usePatientWebNav } from '../../../navigation/PatientWebNavContext';
+import { useAuth } from '../../../../context/AuthContext.web';
+import { usePatientWebNav } from '../../../../navigation/PatientWebNavContext';
 import { io, Socket } from 'socket.io-client';
-import { getApiUrl, getSocketUrl } from '../../../utils/networkConfig';
+import { getApiUrl, getSocketUrl } from '../../../../utils/networkConfig';
 import axios from 'axios';
 
 // Use shared network config

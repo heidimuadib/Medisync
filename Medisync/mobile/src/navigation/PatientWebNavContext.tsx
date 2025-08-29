@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
-import type { Doctor } from '../screens/patientwebscreen/shared/PatientMessagesShared';
+import type { Doctor } from '../screens/patientscreen/sharedlogic/messages/PatientMessagesShared';
 
 type ActiveScreen = 'home' | 'appointments' | 'messages' | 'profile' | 'chat';
 

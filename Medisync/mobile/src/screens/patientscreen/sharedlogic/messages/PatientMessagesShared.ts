@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { getApiUrl } from '../../../utils/networkConfig';
+import { getApiUrl } from '../../../../utils/networkConfig';
 
 export const API_BASE_URL = getApiUrl('');
 

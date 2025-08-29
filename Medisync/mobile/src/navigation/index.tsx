@@ -11,7 +11,7 @@ import ResendVerificationScreen from '../screens/lsmobileandweb/lsmobile/ResendV
 import DoctorBottomTabNavigator from './DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './PatientBottomTabNavigator';
 import DoctorChatScreen from '../screens/docmobscreen/DoctorChatScreen';
-import ChatScreen from '../screens/patientmobscreen/ChatScreen';
+import ChatScreen from '../screens/patientscreen/messagestab/ChatScreen';
 
 const Stack = createNativeStackNavigator();
 
