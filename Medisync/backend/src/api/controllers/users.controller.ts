@@ -1,5 +1,8 @@
 import { Request, Response } from 'express';
+import path from 'path';
+import fs from 'fs';
 import { pool } from '../../config/database';
+import { updateUser } from '../models/user.model';
 
 export const getDoctors = async (req: Request, res: Response) => {
   try {
@@ -214,3 +217,44 @@ function formatTimeAgo(timestamp: string): string {
   
   return messageTime.toLocaleDateString();
 }
+
+export const updateProfilePicture = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const file = (req as any).file as Express.Multer.File | undefined;
+    if (!file) {
+      return res.status(400).json({ message: 'No file uploaded' });
+    }
+
+    console.log('Profile picture upload:', {
+      userId,
+      filename: file.filename,
+      originalName: file.originalname,
+      size: file.size,
+      path: file.path
+    });
+
+    // Build a public URL for the uploaded file
+    const filename = file.filename;
+    const publicUrl = `/uploads/avatars/${filename}`;
+
+    console.log('Public URL:', publicUrl);
+
+    // Update user record
+    const updated = await updateUser(userId, { profile_picture_url: publicUrl });
+    if (!updated) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    console.log('User updated:', updated);
+
+    return res.json({ profile_picture_url: publicUrl, user: updated });
+  } catch (error) {
+    console.error('Error updating profile picture:', error);
+    return res.status(500).json({ message: 'Failed to update profile picture' });
+  }
+};

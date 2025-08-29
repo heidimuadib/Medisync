@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../../../context/AuthContext';
+import { uploadProfilePicture, getProfilePictureUrl } from '../../../services/userService';
 
 export type SettingType = 'navigation' | 'switch' | 'info';
 
@@ -22,6 +24,8 @@ export interface UseProfileLogicResult {
   isDoctor: boolean;
   isPatient: boolean;
   isWeb: boolean;
+  profilePictureUrl?: string;
+  changeProfilePicture: () => Promise<void>;
   // Preferences & toggles
   pushEnabled: boolean;
   setPushEnabled: (value: boolean) => void;
@@ -55,7 +59,7 @@ export interface UseProfileLogicResult {
 }
 
 export default function useProfileLogic(): UseProfileLogicResult {
-  const { user, logout } = useAuth();
+  const { user, logout, setUserState } = useAuth();
 
   // Preferences
   const [pushEnabled, setPushEnabled] = useState(true);
@@ -88,6 +92,8 @@ export default function useProfileLogic(): UseProfileLogicResult {
     return isDoctor ? `Dr. ${base}` : base;
   }, [user?.first_name, user?.last_name, isDoctor]);
 
+  const profilePictureUrl = user?.profile_picture_url;
+
   const handleLogout = async () => {
     if (isWeb) {
       // Simple confirm dialog on web to avoid RN Alert limitations
@@ -116,6 +122,56 @@ export default function useProfileLogic(): UseProfileLogicResult {
       return;
     }
     Alert.alert(feature, `${feature} feature coming soon!`);
+  };
+
+  const requestMediaPermissions = async () => {
+    if (Platform.OS === 'web') return true;
+    const lib = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (lib.status !== 'granted') {
+      Alert.alert('Permission required', 'We need access to your photos to update your profile picture.');
+      return false;
+    }
+    return true;
+  };
+
+  const changeProfilePicture = async () => {
+    try {
+      const allowed = await requestMediaPermissions();
+      if (!allowed) return;
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      // Expo SDK 50+: result.canceled flag
+      // @ts-ignore
+      if ((result as any).canceled) return;
+
+      const asset = (result as any).assets?.[0];
+      const uri: string | undefined = asset?.uri;
+      if (!uri) return;
+
+      const { profile_picture_url, user: updatedUser } = await uploadProfilePicture(uri);
+
+      // Update auth user
+      if (updatedUser) {
+        setUserState({ ...(user as any), ...updatedUser });
+      } else if (user) {
+        setUserState({ ...user, profile_picture_url });
+      }
+
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert('Profile picture updated');
+      } else {
+        Alert.alert('Success', 'Profile picture updated');
+      }
+    } catch (e: any) {
+      console.warn('Failed to change profile picture:', e?.message || e);
+      Alert.alert('Error', e?.response?.data?.message || e?.message || 'Failed to update profile picture');
+    }
   };
 
   // Persistence helpers
@@ -170,6 +226,8 @@ export default function useProfileLogic(): UseProfileLogicResult {
     isDoctor,
     isPatient,
     isWeb,
+    profilePictureUrl,
+    changeProfilePicture,
     pushEnabled,
     setPushEnabled,
     smsEnabled,

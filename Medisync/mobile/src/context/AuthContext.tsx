@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
 type Role = 'PATIENT' | 'DOCTOR';
-type User = { id: string; email: string; role: Role; first_name?: string; last_name?: string } | null;
+type User = { id: string; email: string; role: Role; first_name?: string; last_name?: string; profile_picture_url?: string } | null;
 
 // For debugging - log the API URL being used
 console.log('Platform:', Platform.OS);
@@ -23,6 +23,7 @@ type AuthContextType = {
   requestPasswordReset: (email: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
+  setUserState: (u: NonNullable<User>) => void;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -144,6 +145,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Still clear the user state even if SecureStore fails
           setUser(null);
         }
+      },
+      setUserState: (u: NonNullable<User>) => {
+        setUser(u);
       }
     };
     

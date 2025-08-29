@@ -11,6 +11,7 @@ type User = {
   last_name?: string;
   is_email_verified?: boolean;
   specialization?: string;
+  profile_picture_url?: string;
 } | null;
 
 type AuthContextType = {
@@ -24,6 +25,7 @@ type AuthContextType = {
   completeSignup: (token: string, password: string) => Promise<any>;
   requestPasswordReset: (email: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
+  setUserState: (u: NonNullable<User>) => void;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -79,6 +81,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     resetPassword: async (token: string, newPassword: string) => {
       throw new Error('Password reset not supported in mobile web context');
+    },
+    setUserState: (u: NonNullable<User>) => {
+      localStorage.setItem('user', JSON.stringify(u));
+      setUser(u);
     },
   }), [user]);
 

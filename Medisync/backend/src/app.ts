@@ -3,6 +3,8 @@ import express from 'express';
 import cors, { CorsOptions } from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import path from 'path';
+import fs from 'fs';
 
 const app = express();
 
@@ -60,6 +62,22 @@ app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '1mb' }));
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 200 }));
 
+// Ensure uploads directory exists
+const uploadsDir = path.join(process.cwd(), 'uploads');
+const avatarsDir = path.join(uploadsDir, 'avatars');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+if (!fs.existsSync(avatarsDir)) {
+  fs.mkdirSync(avatarsDir, { recursive: true });
+}
+
+// Serve uploads statically
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+}, express.static(path.join(process.cwd(), 'uploads')));
+
 // Initialize database connection
 import './config/database';
 
@@ -77,6 +95,30 @@ app.get('/test', (req, res) => {
       allowAllOrigins
     }
   });
+});
+
+// Test uploads directory
+app.get('/test-uploads', (req, res) => {
+  try {
+    const uploadsDir = path.join(process.cwd(), 'uploads');
+    const avatarsDir = path.join(uploadsDir, 'avatars');
+    const uploadsExists = fs.existsSync(uploadsDir);
+    const avatarsExists = fs.existsSync(avatarsDir);
+    const uploadsFiles = uploadsExists ? fs.readdirSync(uploadsDir) : [];
+    const avatarsFiles = avatarsExists ? fs.readdirSync(avatarsDir) : [];
+    
+    res.json({
+      uploadsDir,
+      avatarsDir,
+      uploadsExists,
+      avatarsExists,
+      uploadsFiles,
+      avatarsFiles,
+      cwd: process.cwd()
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
 });
 
 // Health endpoint for network testing

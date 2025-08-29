@@ -8,8 +8,10 @@ import {
   Switch,
   useWindowDimensions,
   Platform,
+  Image,
 } from 'react-native';
 import useProfileLogic, { ProfileSetting } from './logic/useProfileLogic';
+import { getProfilePictureUrl } from '../../services/userService';
 import ProfileHeader from './component/sharedcomponents/ProfileHeader';
 import ContactInfo from './component/sharedcomponents/ContactInfo';
 import AccountSecurity from './component/sharedcomponents/AccountSecurity';
@@ -62,6 +64,8 @@ export default function ProfileScreen() {
     isDoctor,
     isPatient,
     isWeb,
+    profilePictureUrl,
+    changeProfilePicture,
     // Prefs
     pushEnabled,
     setPushEnabled,
@@ -113,9 +117,24 @@ export default function ProfileScreen() {
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.contentInner, isWeb ? styles.webCentered : null, wide ? styles.webMax : null]}>
           <View style={[styles.profileSection, compact ? styles.profileSectionWide : null]}>
-            <View style={styles.profileImage}>
-              <Text style={styles.profileImageText}>{initials}</Text>
-            </View>
+            <TouchableOpacity style={styles.profileImageWrap} onPress={changeProfilePicture} activeOpacity={0.7}>
+              {profilePictureUrl ? (
+                <Image 
+                  source={{ 
+                    uri: getProfilePictureUrl(profilePictureUrl) || ''
+                  }} 
+                  style={styles.profileImage}
+                  resizeMode="cover" 
+                />
+              ) : (
+                <View style={[styles.profileImage, styles.profileImagePlaceholder]}>
+                  <Text style={styles.profileImageText}>{initials}</Text>
+                </View>
+              )}
+              <View style={styles.changeBadge}>
+                <Text style={styles.changeBadgeText}>Change</Text>
+              </View>
+            </TouchableOpacity>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{displayName}</Text>
               <Text style={styles.profileEmail}>{user?.email}</Text>
@@ -240,15 +259,36 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
+    marginBottom: 12,
+  },
+  profileImagePlaceholder: {
     backgroundColor: '#3498db',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+  },
+  profileImageWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   profileImageText: {
     fontSize: 32,
     fontWeight: 'bold',
     color: '#ffffff',
+  },
+  changeBadge: {
+    position: 'absolute',
+    bottom: -4,
+    right: -4,
+    backgroundColor: '#2c3e50',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  changeBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '600',
   },
   profileInfo: {
     alignItems: 'center',
