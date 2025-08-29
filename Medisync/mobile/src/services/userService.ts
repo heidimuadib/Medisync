@@ -1,5 +1,6 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import { getApiUrl } from '../utils/networkConfig';
 
 // Helper function to get full URL for profile pictures
@@ -11,22 +12,50 @@ export function getProfilePictureUrl(relativeUrl?: string): string | undefined {
   return fullUrl;
 }
 
+// Helper function to get auth token
+const getAuthToken = async (): Promise<string | null> => {
+  if (Platform.OS === 'web') {
+    return localStorage.getItem('access_token');
+  }
+  try {
+    return await SecureStore.getItemAsync('access_token');
+  } catch (error) {
+    console.warn('Failed to get token from SecureStore:', error);
+    return null;
+  }
+};
+
 export async function uploadProfilePicture(uri: string): Promise<{ profile_picture_url: string; user: any }> {
-  const token = await SecureStore.getItemAsync('access_token');
-  console.log('Uploading profile picture:', { uri, hasToken: !!token });
+  const token = await getAuthToken();
+  console.log('Uploading profile picture:', { uri: uri.substring(0, 50) + '...', hasToken: !!token });
 
-  // Infer filename and mime type
-  const filename = uri.split('/').pop() || `avatar_${Date.now()}.jpg`;
-  const match = /\.([a-zA-Z0-9]+)$/.exec(filename || '');
-  const ext = (match?.[1] || 'jpg').toLowerCase();
-  const mimeType = ext === 'png' ? 'image/png' : ext === 'jpeg' ? 'image/jpeg' : ext === 'jpg' ? 'image/jpeg' : 'application/octet-stream';
+  let formData: FormData;
+  let filename: string;
+  let mimeType: string;
 
-  const formData = new FormData();
-  formData.append('avatar', {
-    uri,
-    name: filename,
-    type: mimeType,
-  } as any);
+  if (uri.startsWith('data:')) {
+    // Handle data URL (web)
+    const response = await fetch(uri);
+    const blob = await response.blob();
+    filename = `avatar_${Date.now()}.${blob.type.split('/')[1] || 'jpg'}`;
+    mimeType = blob.type;
+    
+    formData = new FormData();
+    formData.append('avatar', blob, filename);
+  } else {
+    // Handle file URI (mobile)
+    filename = uri.split('/').pop() || `avatar_${Date.now()}.jpg`;
+    const match = /\.([a-zA-Z0-9]+)$/.exec(filename || '');
+    const ext = (match?.[1] || 'jpg').toLowerCase();
+    mimeType = ext === 'png' ? 'image/png' : ext === 'jpeg' ? 'image/jpeg' : ext === 'jpg' ? 'image/jpeg' : 'application/octet-stream';
+
+    formData = new FormData();
+    formData.append('avatar', {
+      uri,
+      name: filename,
+      type: mimeType,
+    } as any);
+  }
 
   const uploadUrl = getApiUrl('/users/me/profile-picture');
   console.log('Upload URL:', uploadUrl);

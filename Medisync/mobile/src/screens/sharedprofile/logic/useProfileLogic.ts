@@ -134,25 +134,72 @@ export default function useProfileLogic(): UseProfileLogicResult {
     return true;
   };
 
+  const pickImageWeb = (): Promise<string | null> => {
+    return new Promise((resolve) => {
+      if (typeof window === 'undefined') {
+        resolve(null);
+        return;
+      }
+
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.style.display = 'none';
+      
+      input.onchange = (event) => {
+        const file = (event.target as HTMLInputElement).files?.[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const result = e.target?.result as string;
+            resolve(result);
+          };
+          reader.readAsDataURL(file);
+        } else {
+          resolve(null);
+        }
+        document.body.removeChild(input);
+      };
+
+      input.oncancel = () => {
+        resolve(null);
+        document.body.removeChild(input);
+      };
+
+      document.body.appendChild(input);
+      input.click();
+    });
+  };
+
   const changeProfilePicture = async () => {
     try {
-      const allowed = await requestMediaPermissions();
-      if (!allowed) return;
+      let uri: string | undefined;
 
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
+      if (Platform.OS === 'web') {
+        // Use HTML file input for web
+        const webUri = await pickImageWeb();
+        if (!webUri) return;
+        uri = webUri;
+      } else {
+        // Use expo-image-picker for mobile
+        const allowed = await requestMediaPermissions();
+        if (!allowed) return;
 
-      // Expo SDK 50+: result.canceled flag
-      // @ts-ignore
-      if ((result as any).canceled) return;
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.8,
+        });
 
-      const asset = (result as any).assets?.[0];
-      const uri: string | undefined = asset?.uri;
-      if (!uri) return;
+        // Expo SDK 50+: result.canceled flag
+        // @ts-ignore
+        if ((result as any).canceled) return;
+
+        const asset = (result as any).assets?.[0];
+        uri = asset?.uri;
+        if (!uri) return;
+      }
 
       const { profile_picture_url, user: updatedUser } = await uploadProfilePicture(uri);
 
@@ -170,7 +217,11 @@ export default function useProfileLogic(): UseProfileLogicResult {
       }
     } catch (e: any) {
       console.warn('Failed to change profile picture:', e?.message || e);
-      Alert.alert('Error', e?.response?.data?.message || e?.message || 'Failed to update profile picture');
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(`Error: ${e?.response?.data?.message || e?.message || 'Failed to update profile picture'}`);
+      } else {
+        Alert.alert('Error', e?.response?.data?.message || e?.message || 'Failed to update profile picture');
+      }
     }
   };
 
@@ -178,11 +229,23 @@ export default function useProfileLogic(): UseProfileLogicResult {
   const storage = {
     get: async (key: string) => {
       if (isWeb && typeof window !== 'undefined') return localStorage.getItem(key);
-      try { return await SecureStore.getItemAsync(key); } catch { return null; }
+      try { 
+        return await SecureStore.getItemAsync(key); 
+      } catch (error) {
+        console.warn('Failed to get from SecureStore:', error);
+        return null;
+      }
     },
     set: async (key: string, value: string) => {
-      if (isWeb && typeof window !== 'undefined') { localStorage.setItem(key, value); return; }
-      try { await SecureStore.setItemAsync(key, value); } catch {}
+      if (isWeb && typeof window !== 'undefined') { 
+        localStorage.setItem(key, value); 
+        return; 
+      }
+      try { 
+        await SecureStore.setItemAsync(key, value); 
+      } catch (error) {
+        console.warn('Failed to set in SecureStore:', error);
+      }
     }
   };
 
