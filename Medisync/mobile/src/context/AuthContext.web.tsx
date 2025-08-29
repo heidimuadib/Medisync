@@ -90,14 +90,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser: async () => {
       try {
         const response = await axios.get(getApiUrl('/auth/me'));
-        const { user: u } = response.data as { user: NonNullable<User> };
-        localStorage.setItem('user', JSON.stringify(u));
-        setUser(u);
-        console.log('User refreshed successfully (web):', u);
+        const userData = response.data as User; // The endpoint returns user data directly
+        localStorage.setItem('user', JSON.stringify(userData));
+        setUser(userData);
+        console.log('User refreshed successfully (web):', userData);
       } catch (error) {
         console.error('Error refreshing user:', error);
-        localStorage.removeItem('user');
-        setUser(null);
+        // Don't clear user state on error - just log the error
+        // This prevents logout when refresh fails
       }
     },
   }), [user]);

@@ -59,7 +59,7 @@ export interface UseProfileLogicResult {
 }
 
 export default function useProfileLogic(): UseProfileLogicResult {
-  const { user, logout, setUserState, refreshUser } = useAuth();
+  const { user, logout, setUserState } = useAuth();
 
   // Preferences
   const [pushEnabled, setPushEnabled] = useState(true);
@@ -203,18 +203,11 @@ export default function useProfileLogic(): UseProfileLogicResult {
 
       const { profile_picture_url, user: updatedUser } = await uploadProfilePicture(uri);
 
-      // Update auth user
+      // Update auth user directly with the response data
       if (updatedUser) {
         setUserState({ ...(user as any), ...updatedUser });
       } else if (user) {
         setUserState({ ...user, profile_picture_url });
-      }
-
-      // Refresh user data from server to ensure consistency
-      try {
-        await refreshUser();
-      } catch (error) {
-        console.warn('Failed to refresh user data:', error);
       }
 
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
