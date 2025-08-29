@@ -6,6 +6,11 @@ export const findUserByEmail = async (email: string): Promise<User | null> => {
   return rows[0] || null;
 };
 
+export const findUserById = async (id: string): Promise<User | null> => {
+  const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
+  return rows[0] || null;
+};
+
 export const createUser = async (user: Omit<User, 'id' | 'created_at' | 'updated_at'>): Promise<User> => {
   const { 
     email, 

@@ -26,6 +26,7 @@ type AuthContextType = {
   requestPasswordReset: (email: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   setUserState: (u: NonNullable<User>) => void;
+  refreshUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -85,6 +86,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserState: (u: NonNullable<User>) => {
       localStorage.setItem('user', JSON.stringify(u));
       setUser(u);
+    },
+    refreshUser: async () => {
+      try {
+        const response = await axios.get(getApiUrl('/auth/me'));
+        const { user: u } = response.data as { user: NonNullable<User> };
+        localStorage.setItem('user', JSON.stringify(u));
+        setUser(u);
+        console.log('User refreshed successfully (web):', u);
+      } catch (error) {
+        console.error('Error refreshing user:', error);
+        localStorage.removeItem('user');
+        setUser(null);
+      }
     },
   }), [user]);
 

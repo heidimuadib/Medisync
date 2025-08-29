@@ -24,6 +24,7 @@ type AuthContextType = {
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   setUserState: (u: NonNullable<User>) => void;
+  refreshUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -39,7 +40,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: user.email,
         role: user.role,
         first_name: user.first_name,
-        last_name: user.last_name
+        last_name: user.last_name,
+        profile_picture_url: user.profile_picture_url
       });
     }
   }, [user]);
@@ -148,6 +150,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       setUserState: (u: NonNullable<User>) => {
         setUser(u);
+      },
+      refreshUser: async () => {
+        try {
+          const response = await axios.get(getApiUrl('/auth/me'));
+          setUser(response.data as User);
+          console.log('User refreshed successfully:', response.data);
+        } catch (error: any) {
+          console.error('Error refreshing user:', error.response?.data || error.message);
+          throw new Error(error.response?.data?.message || 'Failed to refresh user data.');
+        }
       }
     };
     

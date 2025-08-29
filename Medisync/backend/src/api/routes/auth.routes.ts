@@ -1,31 +1,36 @@
 import { Router } from 'express';
 import { 
-  register, 
-  login, 
-  requestPasswordReset, 
-  resetPassword,
-  verifyEmail,
-  resendVerificationEmail,
-  initiateSignup,
-  completeSignup
+  loginController, 
+  registerController, 
+  requestPasswordResetController, 
+  resetPasswordController,
+  verifyEmailController,
+  resendVerificationEmailController,
+  initiateSignupController,
+  completeSignupController,
+  getCurrentUserController
 } from '../controllers/auth.controller';
+import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
 
 // Authentication routes
-router.post('/register', register);
-router.post('/login', login);
+router.post('/register', registerController);
+router.post('/login', loginController);
 
 // Modern signup flow
-router.post('/initiate-signup', initiateSignup);
-router.post('/complete-signup', completeSignup);
+router.post('/initiate-signup', initiateSignupController);
+router.post('/complete-signup', completeSignupController);
 
 // Email verification routes
-router.post('/verify-email', verifyEmail);
-router.post('/resend-verification', resendVerificationEmail);
+router.post('/verify-email', verifyEmailController);
+router.post('/resend-verification', resendVerificationEmailController);
 
 // Password reset routes
-router.post('/forgot-password', requestPasswordReset);
-router.post('/reset-password', resetPassword);
+router.post('/forgot-password', requestPasswordResetController);
+router.post('/reset-password', resetPasswordController);
+
+// Get current user (protected route)
+router.get('/me', protect, getCurrentUserController);
 
 export default router;

@@ -124,6 +124,7 @@ export const completeSignup = async (token: string, password: string) => {
       email: user.email,
       role: user.role,
       is_email_verified: user.is_email_verified,
+      profile_picture_url: user.profile_picture_url,
     }
   };
 };
@@ -161,6 +162,7 @@ export const register = async (userData: any) => {
       last_name: user.last_name,
       role: user.role,
       is_email_verified: user.is_email_verified,
+      profile_picture_url: user.profile_picture_url,
     },
     message: 'Registration successful. Please check your email for verification code.',
   };
@@ -196,6 +198,7 @@ export const login = async (credentials: any) => {
       last_name: user.last_name,
       role: user.role,
       is_email_verified: user.is_email_verified,
+      profile_picture_url: user.profile_picture_url,
     }, 
     token 
   };
