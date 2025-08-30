@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 
 type Message = { id: string; senderId: string; content: string; timestamp: string };
 
@@ -13,7 +13,7 @@ type Props = {
 
 export default function DesktopMessagesList({ messages, userId, formatDate, formatTime, headerInitials }: Props) {
   return (
-    <View style={styles.wrap}>
+    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
       {messages.map((message, index) => {
         const isOwn = message.senderId === userId;
         const showDate = index === 0 || formatDate(message.timestamp) !== formatDate(messages[index - 1].timestamp);
@@ -34,12 +34,13 @@ export default function DesktopMessagesList({ messages, userId, formatDate, form
           </View>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, padding: 20, paddingBottom: 96, display: 'flex' as any },
+  wrap: { flex: 1 },
+  content: { padding: 20, paddingBottom: 20 },
   dateSeparator: { alignItems: 'center', marginVertical: 16 },
   dateText: { fontSize: 12, color: '#64748b', backgroundColor: '#f1f5f9', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, fontWeight: '500' },
   msgContainer: { flexDirection: 'row', alignItems: 'flex-end' },

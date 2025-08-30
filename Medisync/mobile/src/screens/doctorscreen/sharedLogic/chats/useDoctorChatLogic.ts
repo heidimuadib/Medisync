@@ -53,14 +53,7 @@ export function useDoctorChatLogic() {
     if (user && user.role !== 'DOCTOR') return;
   }, [user]);
 
-  useEffect(() => { if (user?.role === 'DOCTOR') fetchPatients(); }, [user]);
-
-  const scrollToBottom = () => {
-    if (typeof window !== 'undefined') messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
-  };
-  useEffect(() => { scrollToBottom(); }, [messages]);
-
-  const fetchPatients = async () => {
+  const fetchPatients = useCallback(async () => {
     try {
       setPatientsLoading(true);
       const token = await getToken();
@@ -72,9 +65,9 @@ export function useDoctorChatLogic() {
     } catch (e) {
       setPatients([]);
     } finally { setPatientsLoading(false); }
-  };
+  }, []);
 
-  const fetchMessages = async (patientId: string) => {
+  const fetchMessages = useCallback(async (patientId: string) => {
     try {
       setLoading(true);
       const token = await getToken();
@@ -86,7 +79,14 @@ export function useDoctorChatLogic() {
     } catch (e) {
       setMessages([]);
     } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { if (user?.role === 'DOCTOR') fetchPatients(); }, [user, fetchPatients]);
+
+  const scrollToBottom = () => {
+    if (typeof window !== 'undefined') messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   };
+  useEffect(() => { scrollToBottom(); }, [messages]);
 
   useEffect(() => {
     if (!user) return;
@@ -130,7 +130,7 @@ export function useDoctorChatLogic() {
     setTimeout(() => setMessages(prev => prev.map(m => m.id === optimistic.id ? { ...m, status: 'failed' } : m)), 10000);
   }, [newMessage, selectedPatient, socket, user]);
 
-  const handlePatientSelect = (p: Patient | null) => { setSelectedPatient(p); if (p) { setMessages([]); fetchMessages(p.id); } };
+  const handlePatientSelect = useCallback((p: Patient | null) => { setSelectedPatient(p); if (p) { setMessages([]); fetchMessages(p.id); } }, [fetchMessages]);
   const resetToPatientList = () => setSelectedPatient(null);
   const handleTyping = () => {
     if (!socket || !selectedPatient || !user) return;
