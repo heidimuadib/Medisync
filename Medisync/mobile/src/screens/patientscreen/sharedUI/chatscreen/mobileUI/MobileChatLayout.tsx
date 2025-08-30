@@ -28,6 +28,7 @@ export default function MobileChatLayout({ userId, doctor, messages, newMessage,
         isOnline={!!doctor?.isOnline}
         messagesCount={messages.length}
         onBack={onBack}
+        doctor={doctor}
       />
       <MessageList messages={messages} currentUserId={userId} formatTimestamp={formatTimestamp} />
       <MessageInput value={newMessage} onChange={onChangeMessage} onSend={onSend} />

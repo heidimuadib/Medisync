@@ -9,6 +9,7 @@ export interface DoctorSummary {
   unreadCount: number;
   isOnline: boolean;
   lastSeen?: string;
+  profile_picture_url?: string;
 }
 
 export type FormatTimeAgo = (timestamp: string) => string;

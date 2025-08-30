@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import type { DoctorSummary } from './types.ts';
 
 type Props = {
@@ -21,9 +21,13 @@ export default function DoctorCarousel({ doctors, onSelect, onRetry }: Props) {
           renderItem={({ item }) => (
             <TouchableOpacity style={styles.card} onPress={() => onSelect(item)} activeOpacity={0.7}>
               <View style={styles.avatarWrap}>
-                <Text style={styles.avatarText}>
-                  {item.first_name.charAt(0)}{item.last_name.charAt(0)}
-                </Text>
+                {item.profile_picture_url ? (
+                  <Image source={{ uri: item.profile_picture_url }} style={styles.avatarImage} />
+                ) : (
+                  <Text style={styles.avatarText}>
+                    {item.first_name.charAt(0)}{item.last_name.charAt(0)}
+                  </Text>
+                )}
                 {item.unreadCount > 0 && (
                   <View style={styles.unreadBadge}><Text style={styles.unreadCount}>{item.unreadCount}</Text></View>
                 )}
@@ -52,16 +56,17 @@ export default function DoctorCarousel({ doctors, onSelect, onRetry }: Props) {
 }
 
 const styles = StyleSheet.create({
-  section: { backgroundColor: '#ffffff', paddingVertical: 16, marginBottom: 8 },
-  title: { fontSize: 18, fontWeight: '600', color: '#1e293b', marginBottom: 16, paddingHorizontal: 20 },
-  carousel: { paddingHorizontal: 20 },
-  card: { alignItems: 'center', marginRight: 16, width: 80 },
-  avatarWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#3b82f6', justifyContent: 'center', alignItems: 'center', marginBottom: 8, position: 'relative' },
-  avatarText: { color: '#ffffff', fontSize: 18, fontWeight: '700' },
-  unreadBadge: { position: 'absolute', top: -2, right: -2, backgroundColor: '#ef4444', borderRadius: 10, minWidth: 20, height: 20, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#ffffff' },
-  unreadCount: { color: '#ffffff', fontSize: 10, fontWeight: '700' },
-  onlineIndicator: { position: 'absolute', bottom: 2, right: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#10b981', borderWidth: 2, borderColor: '#ffffff' },
-  name: { fontSize: 12, fontWeight: '600', color: '#1e293b', textAlign: 'center', marginBottom: 2 },
+  section: { backgroundColor: '#ffffff', paddingTop: 16 },
+  title: { fontSize: 18, fontWeight: '600', color: '#1e293b', marginBottom: 12, paddingHorizontal: 20 },
+  carousel: { paddingHorizontal: 16, paddingBottom: 12 },
+  card: { width: 120, alignItems: 'center', paddingVertical: 12, marginRight: 12, borderRadius: 12, backgroundColor: '#f8fafc' },
+  avatarWrap: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#e5e7eb', alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative', overflow: 'hidden' },
+  avatarText: { fontSize: 20, fontWeight: '700', color: '#1f2937' },
+  avatarImage: { width: 64, height: 64, borderRadius: 32 },
+  unreadBadge: { position: 'absolute', top: -4, right: -4, backgroundColor: '#ef4444', borderRadius: 12, paddingHorizontal: 6, paddingVertical: 2 },
+  unreadCount: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+  onlineIndicator: { position: 'absolute', bottom: 2, right: 2, width: 10, height: 10, borderRadius: 5, backgroundColor: '#22c55e', borderWidth: 2, borderColor: '#fff' },
+  name: { fontSize: 14, fontWeight: '600', color: '#111827' },
   spec: { fontSize: 10, color: '#64748b', textAlign: 'center' },
   emptyWrap: { paddingHorizontal: 20, alignItems: 'center', marginTop: 20, paddingBottom: 20 },
   emptyIcon: { fontSize: 48, marginBottom: 12 },

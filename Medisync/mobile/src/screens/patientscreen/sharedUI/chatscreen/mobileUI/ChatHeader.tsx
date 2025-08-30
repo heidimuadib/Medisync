@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform, Image } from 'react-native';
+import type { DoctorSummary } from '../../messages/mobileUI/types';
 
 type Props = {
   title: string;
@@ -8,9 +9,12 @@ type Props = {
   messagesCount?: number;
   onBack: () => void;
   onRefresh?: () => void;
+  doctor?: DoctorSummary | null;
 };
 
-export default function ChatHeader({ title, statusText, isOnline, messagesCount, onBack, onRefresh }: Props) {
+export default function ChatHeader({ title, statusText, isOnline, messagesCount, onBack, onRefresh, doctor }: Props) {
+  const initials = doctor ? `${doctor.first_name?.charAt(0) || ''}${doctor.last_name?.charAt(0) || ''}`.toUpperCase() : '';
+
   return (
     <View style={styles.header}>
       <TouchableOpacity 
@@ -26,16 +30,32 @@ export default function ChatHeader({ title, statusText, isOnline, messagesCount,
       </TouchableOpacity>
 
       <View style={styles.headerInfo}>
-        <Text style={styles.title}>{title}</Text>
-        <View style={{ alignItems: 'center' }}>
-          {statusText ? (
-            <Text style={[styles.status, { color: isOnline ? '#27ae60' : '#e74c3c' }]}>
-              {statusText}
-            </Text>
+        <View style={styles.infoRow}>
+          {doctor ? (
+            <View style={styles.avatarWrap}>
+              {doctor.profile_picture_url ? (
+                <Image source={{ uri: doctor.profile_picture_url }} style={styles.avatarImage} />
+              ) : (
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>{initials}</Text>
+                </View>
+              )}
+              {doctor.isOnline ? <View style={styles.onlineDot} /> : null}
+            </View>
           ) : null}
-          {typeof messagesCount === 'number' ? (
-            <Text style={styles.countText}>{messagesCount} messages</Text>
-          ) : null}
+          <View style={styles.titleWrap}>
+            <Text style={styles.title}>{title}</Text>
+            {doctor?.specialization ? (
+              <Text style={styles.subtitle}>{doctor.specialization}</Text>
+            ) : statusText ? (
+              <Text style={[styles.status, { color: isOnline ? '#27ae60' : '#e74c3c' }]}>
+                {statusText}
+              </Text>
+            ) : null}
+            {typeof messagesCount === 'number' ? (
+              <Text style={styles.countText}>{messagesCount} messages</Text>
+            ) : null}
+          </View>
         </View>
       </View>
 
@@ -88,10 +108,50 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
   },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatarWrap: {
+    position: 'relative',
+    marginRight: 12,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#e5e7eb',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarImage: { width: 36, height: 36, borderRadius: 18 },
+  avatarText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1f2937',
+  },
+  onlineDot: {
+    position: 'absolute',
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#27ae60',
+    right: -1,
+    bottom: -1,
+    borderWidth: 2,
+    borderColor: '#ffffff',
+  },
+  titleWrap: {
+    alignItems: 'center',
+  },
   title: {
     fontSize: 18,
     fontWeight: '600',
     color: '#2c3e50',
+  },
+  subtitle: {
+    fontSize: 12,
+    color: '#64748b',
   },
   status: {
     fontSize: 12,

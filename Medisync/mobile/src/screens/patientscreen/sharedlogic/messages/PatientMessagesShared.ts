@@ -40,6 +40,7 @@ export interface Doctor {
 	unreadCount: number;
 	isOnline: boolean;
 	lastSeen?: string;
+	profile_picture_url?: string;
 }
 
 export function usePatientMessagesData() {
@@ -76,6 +77,7 @@ export function usePatientMessagesData() {
 						unreadCount: 0,
 						isOnline: false,
 						lastSeen: 'No recent activity',
+						profile_picture_url: doctor.profile_picture_url || undefined,
 					}));
 				}
 			} catch (error) {
@@ -93,12 +95,13 @@ export function usePatientMessagesData() {
 						const c = (convResponse.data as any[]).find((x: any) => x.id === d.id);
 						return c
 							? {
-									...d,
-									lastMessage: c.lastMessage || 'No messages yet',
-									lastMessageTime: c.lastMessageTime,
-									unreadCount: c.unreadCount || 0,
-									lastSeen: c.lastSeen || 'No recent activity',
-								}
+								...d,
+								lastMessage: c.lastMessage || 'No messages yet',
+								lastMessageTime: c.lastMessageTime,
+								unreadCount: c.unreadCount || 0,
+								lastSeen: c.lastSeen || 'No recent activity',
+								profile_picture_url: d.profile_picture_url,
+							}
 							: d;
 					});
 					
