@@ -60,7 +60,7 @@ export interface Message {
 	is_read: boolean;
 }
 
-export const useChatLogic = (initialDoctor?: Doctor | null) => {
+export const useChatLogic = (initialDoctor?: Doctor | null, navigation?: () => void) => {
 	const { user } = useAuth();
 	
 	const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(initialDoctor || null);
@@ -277,6 +277,9 @@ export const useChatLogic = (initialDoctor?: Doctor | null) => {
 
 	const goBack = () => {
 		setSelectedDoctor(null);
+		if (navigation) {
+			navigation();
+		}
 	};
 
 	const handleDoctorSelect = (doctor: Doctor) => {

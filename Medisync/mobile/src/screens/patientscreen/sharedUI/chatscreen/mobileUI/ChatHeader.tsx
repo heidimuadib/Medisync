@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 
 type Props = {
   title: string;
@@ -13,7 +13,15 @@ type Props = {
 export default function ChatHeader({ title, statusText, isOnline, messagesCount, onBack, onRefresh }: Props) {
   return (
     <View style={styles.header}>
-      <TouchableOpacity style={styles.iconButton} onPress={onBack}>
+      <TouchableOpacity 
+        style={[styles.iconButton, Platform.OS === 'web' && { cursor: 'pointer' } as any]} 
+        onPress={onBack}
+        {...(Platform.OS === 'web' && { 
+          role: 'button',
+          tabIndex: 0,
+          onKeyDown: (e: any) => e.key === 'Enter' && onBack()
+        })}
+      >
         <Text style={styles.backIcon}>←</Text>
       </TouchableOpacity>
 
@@ -32,7 +40,15 @@ export default function ChatHeader({ title, statusText, isOnline, messagesCount,
       </View>
 
       {onRefresh ? (
-        <TouchableOpacity style={styles.iconButton} onPress={onRefresh}>
+        <TouchableOpacity 
+          style={[styles.iconButton, Platform.OS === 'web' && { cursor: 'pointer' } as any]} 
+          onPress={onRefresh}
+          {...(Platform.OS === 'web' && { 
+            role: 'button',
+            tabIndex: 0,
+            onKeyDown: (e: any) => e.key === 'Enter' && onRefresh?.()
+          })}
+        >
           <Text style={styles.refreshIcon}>🔄</Text>
         </TouchableOpacity>
       ) : (

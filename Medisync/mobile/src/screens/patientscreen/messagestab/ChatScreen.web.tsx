@@ -7,7 +7,7 @@ import { usePatientWebNav } from '../../../navigation/PatientWebNavContext';
 
 export default function ChatScreen() {
   const [isMobile, setIsMobile] = useState(false);
-  const { selectedDoctor } = usePatientWebNav();
+  const { selectedDoctor, setActiveScreen } = usePatientWebNav();
   const { height } = useWindowDimensions();
   
   // Detect screen size for responsive behavior
@@ -22,6 +22,10 @@ export default function ChatScreen() {
     return () => window.removeEventListener('resize', checkScreenSize);
   }, []);
 
+  const goBackToMessages = () => {
+    setActiveScreen('messages');
+  };
+
   const {
     user,
     messages,
@@ -35,7 +39,7 @@ export default function ChatScreen() {
     formatTime,
     formatDate,
     getInitials,
-  } = useChatLogic(selectedDoctor);
+  } = useChatLogic(selectedDoctor, goBackToMessages);
 
   // If no doctor is selected, show a message
   if (!selectedDoctor) {
