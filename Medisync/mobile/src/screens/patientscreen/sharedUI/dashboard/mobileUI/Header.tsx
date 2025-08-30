@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', 
     padding: 16, 
     backgroundColor: '#ffffff',
-    marginTop: -15, // Increased top margin to move header higher
+    marginTop: 0, // Increased top margin to move header higher
   },
   brand: { flexDirection: 'row', alignItems: 'center' },
   logo: { width: 32, height: 32, borderRadius: 6, marginRight: 8 },
@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center' },
   iconButton: { padding: 8, marginRight: 8 },
   icon: { fontSize: 18 },
-  avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 50, height: 50, borderRadius: 30, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 16 },
 });
 

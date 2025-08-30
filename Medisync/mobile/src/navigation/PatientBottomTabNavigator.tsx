@@ -16,12 +16,12 @@ const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
   <View style={{ 
     alignItems: 'center', 
     justifyContent: 'center',
-    paddingVertical: 4
+    paddingVertical: 2
   }}>
     <Text style={{ 
-      fontSize: 22, 
+      fontSize: 20, 
       color: focused ? '#3b82f6' : '#64748b',
-      marginBottom: 4,
+      marginBottom: 2,
       opacity: focused ? 1 : 0.7
     }}>
       {name}
@@ -33,9 +33,9 @@ const tabBarStyle = {
   backgroundColor: '#ffffff',
   borderTopWidth: 1,
   borderTopColor: '#e2e8f0',
-  paddingBottom: 12,
-  paddingTop: 8,
-  height: 75,
+  paddingBottom: 16,
+  paddingTop: 12,
+  height: 85,
   shadowColor: '#000',
   shadowOffset: { width: 0, height: -2 },
   shadowOpacity: 0.1,
@@ -52,13 +52,13 @@ export default function PatientBottomTabNavigator() {
         tabBarInactiveTintColor: '#64748b',
         tabBarStyle,
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: '600',
-          marginTop: 2,
+          marginTop: 1,
           letterSpacing: 0.5,
         },
         tabBarIconStyle: {
-          marginTop: 4,
+          marginTop: 2,
         },
       }}
     >
