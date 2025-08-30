@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
@@ -7,13 +7,16 @@ import Greeting from '../sharedUI/dashboard/mobileUI/Greeting';
 import TodayMedications from '../sharedUI/dashboard/mobileUI/TodayMedications';
 import QueueStatus from '../sharedUI/dashboard/mobileUI/QueueStatus';
 import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
+import ProfileScreen from '../../sharedprofile/ProfileScreen';
 
 export default function PatientDashboard() {
   const navigation = useNavigation();
   const { user } = useAuth();
 
+  const [showProfile, setShowProfile] = useState(false);
+
   const handleProfilePress = () => {
-    (navigation as any).navigate('Profile');
+    setShowProfile((prev) => !prev);
   };
 
   const handleNotificationsPress = () => {
@@ -53,28 +56,32 @@ export default function PatientDashboard() {
         onProfilePress={handleProfilePress}
         onNotificationsPress={handleNotificationsPress}
       />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Greeting name={user?.first_name} />
-        <TodayMedications 
-          meds={[
-            { id: '1', name: 'Amoxicillin 500mg', time: '8:00 AM', status: 'taken' },
-            { id: '2', name: 'Vitamin D3 1000IU', time: '12:00 PM', status: 'upcoming' },
-          ]}
-          onLogMedicine={handleLogMedicine}
-        />
-        <QueueStatus 
-          joined={false}
-          onJoin={handleJoinQueue}
-          onView={handleViewQueue}
-        />
-        <NextAppointment 
-          doctor="Dr. Smith" 
-          date="Mon, Sep 30" 
-          time="10:30 AM"
-          onReschedule={handleReschedule}
-          onView={handleViewAppointment}
-        />
-      </ScrollView>
+      {showProfile ? (
+        <ProfileScreen />
+      ) : (
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <Greeting name={user?.first_name} />
+          <TodayMedications 
+            meds={[
+              { id: '1', name: 'Amoxicillin 500mg', time: '8:00 AM', status: 'taken' },
+              { id: '2', name: 'Vitamin D3 1000IU', time: '12:00 PM', status: 'upcoming' },
+            ]}
+            onLogMedicine={handleLogMedicine}
+          />
+          <QueueStatus 
+            joined={false}
+            onJoin={handleJoinQueue}
+            onView={handleViewQueue}
+          />
+          <NextAppointment 
+            doctor="Dr. Smith" 
+            date="Mon, Sep 30" 
+            time="10:30 AM"
+            onReschedule={handleReschedule}
+            onView={handleViewAppointment}
+          />
+        </ScrollView>
+      )}
     </View>
   );
 }

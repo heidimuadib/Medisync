@@ -6,7 +6,6 @@ import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext'
 import PatientDashboard from '../screens/patientscreen/dashboardtab/PatientDashboard';
 import AppointmentsScreen from '../screens/patientscreen/appointmentstab/AppointmentsScreen.web';
 import MessagesScreen from '../screens/patientscreen/messagestab/MessagesScreen.web';
-import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 import PatientChatScreen from '../screens/patientscreen/messagestab/ChatScreen.web';
 
 interface MenuItem {
@@ -16,12 +15,14 @@ interface MenuItem {
   component: React.ComponentType;
 }
 
-const menuItems: MenuItem[] = [
+const allMenuItems: MenuItem[] = [
   { id: 'home', label: 'Home', icon: '🏠', component: PatientDashboard },
   { id: 'appointments', label: 'Appointments', icon: '🗓️', component: AppointmentsScreen },
   { id: 'messages', label: 'Messages', icon: '💬', component: MessagesScreen },
-  { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];
+
+// Bottom nav items (Profile removed; profile is accessed via dashboard avatar inline)
+const bottomNavItems: MenuItem[] = allMenuItems;
 
 function NavigatorInner() {
   const { width } = useWindowDimensions();
@@ -31,7 +32,7 @@ function NavigatorInner() {
   const ActiveComponent =
     activeScreen === 'chat'
       ? PatientChatScreen
-      : (menuItems.find((item) => item.id === activeScreen)?.component || PatientDashboard);
+      : (allMenuItems.find((item) => item.id === activeScreen)?.component || PatientDashboard);
 
   return (
     <div className="navigator-container">
@@ -44,7 +45,7 @@ function NavigatorInner() {
           </div>
           
           <div className="top-nav-menu">
-            {menuItems.map((item) => (
+            {allMenuItems.map((item) => (
               <button
                 key={item.id}
                 className={`top-nav-item ${activeScreen === item.id ? 'active' : ''}`}
@@ -66,7 +67,7 @@ function NavigatorInner() {
       {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
       {isMobile && activeScreen !== 'chat' && (
         <div className="bottom-nav">
-          {menuItems.map((item) => (
+          {bottomNavItems.map((item) => (
             <button
               key={item.id}
               className={`bottom-nav-item ${activeScreen === item.id ? 'active' : ''}`}
