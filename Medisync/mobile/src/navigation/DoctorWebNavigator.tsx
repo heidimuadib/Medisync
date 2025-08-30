@@ -3,11 +3,11 @@ import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-nati
 import { useWindowDimensions } from 'react-native';
 
 // Import screens
-import DoctorDashboard from '../screens/docmobscreen/DoctorDashboard';
-import DoctorScheduleScreen from '../screens/docmobscreen/DoctorScheduleScreen';
-import DoctorMessagesScreen from '../screens/doctorscreen/messagesTab/MessagesScreen.web';
-import PatientListScreen from '../screens/docwebscreen/PatientListScreen';
-import ProfileScreen from '../screens/sharedprofile/ProfileScreen';      
+import DoctorDashboard from '../screens/doctorscreen/dashboardtab/DoctorDashboard';
+import DoctorScheduleScreen from '../screens/doctorscreen/appointmentsTab/AppointmentsScreen';
+import DoctorMessagesScreen from '../screens/doctorscreen/messagesTab/MessagesScreen';
+import PatientListScreen from '../screens/doctorscreen/patientstab/PatientListScreen';
+import DoctorQueueScreen from '../screens/doctorscreen/queuetab/QueueScreen.web';     
 
 interface MenuItem {
   id: string;
@@ -17,11 +17,11 @@ interface MenuItem {
 }
 
 const menuItems: MenuItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '📊', component: DoctorDashboard },
-  { id: 'schedule', label: 'Schedule', icon: '🗓️', component: DoctorScheduleScreen },
+  { id: 'dashboard', label: 'Dashboard', icon: '🏠', component: DoctorDashboard },
+  { id: 'queue', label: 'Queue', icon: '🎫', component: DoctorQueueScreen },
+  { id: 'appointments', label: 'Appointments', icon: '📅', component: DoctorScheduleScreen },
+  { id: 'patients', label: 'Patients', icon: '👨‍⚕️👩‍⚕️', component: PatientListScreen },
   { id: 'messages', label: 'Messages', icon: '💬', component: DoctorMessagesScreen },
-  { id: 'patients', label: 'Patients', icon: '👥', component: PatientListScreen },
-  { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];
 
 export default function DoctorWebNavigator() {

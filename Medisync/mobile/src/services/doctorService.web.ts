@@ -18,8 +18,14 @@ export const fetchDoctorAppointments = async () => {
   return response.data;
 };
 
-export const fetchDoctorQueue = async () => {
+export const fetchDoctorQueue = async (doctorId: string) => {
   const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl('/doctor/queue'), headers);
+  const response = await axios.get(getApiUrl(`/queue/doctor/${doctorId}`), headers);
+  return response.data;
+};
+
+export const advanceDoctorQueue = async (doctorId: string) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.post(getApiUrl(`/queue/doctor/${doctorId}/next`), {}, headers);
   return response.data;
 };

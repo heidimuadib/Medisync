@@ -39,6 +39,7 @@ export default function RootNavigator() {
               <>
                 <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
                 <Stack.Screen name="DoctorChat" component={DoctorChatScreen} />
+                <Stack.Screen name="Profile" component={ProfileScreen} />
               </>
             ) : user?.role === 'PATIENT' ? (
               <>

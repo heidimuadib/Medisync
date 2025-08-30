@@ -3,11 +3,11 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text, View } from 'react-native';
 
 // Import screens
-import DoctorDashboard from '../screens/docmobscreen/DoctorDashboard';
-import DoctorScheduleScreen from '../screens/docmobscreen/DoctorScheduleScreen';
+import DoctorDashboard from '../screens/doctorscreen/dashboardtab/DoctorDashboard';
+import DoctorScheduleScreen from '../screens/doctorscreen/appointmentsTab/AppointmentsScreen';
 import DoctorMessagesScreen from '../screens/doctorscreen/messagesTab/MessagesScreen';
-import PatientListScreen from '../screens/docwebscreen/PatientListScreen';
-import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
+import PatientListScreen from '../screens/doctorscreen/patientstab/PatientListScreen';
+import DoctorQueueScreen from '../screens/doctorscreen/queuetab/QueueScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -52,16 +52,32 @@ export default function DoctorBottomTabNavigator() {
         name="Dashboard" 
         component={DoctorDashboard}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="📊" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon name="🏠" focused={focused} />,
           tabBarLabel: 'Dashboard',
         }}
       />
       <Tab.Screen 
-        name="Schedule" 
+        name="Queue" 
+        component={DoctorQueueScreen}
+        options={{
+          tabBarIcon: ({ focused }) => <TabIcon name="🎫" focused={focused} />,
+          tabBarLabel: 'Queue',
+        }}
+      />
+      <Tab.Screen 
+        name="Appointments" 
         component={DoctorScheduleScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="🗓️" focused={focused} />,
-          tabBarLabel: 'Schedule',
+          tabBarIcon: ({ focused }) => <TabIcon name="📅" focused={focused} />,
+          tabBarLabel: 'Appointments',
+        }}
+      />
+      <Tab.Screen 
+        name="Patients" 
+        component={PatientListScreen}
+        options={{
+          tabBarIcon: ({ focused }) => <TabIcon name="👨‍⚕️👩‍⚕️" focused={focused} />,
+          tabBarLabel: 'Patients',
         }}
       />
       <Tab.Screen 
@@ -70,22 +86,6 @@ export default function DoctorBottomTabNavigator() {
         options={{
           tabBarIcon: ({ focused }) => <TabIcon name="💬" focused={focused} />,
           tabBarLabel: 'Messages',
-        }}
-      />
-      <Tab.Screen 
-        name="Patients" 
-        component={PatientListScreen}
-        options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="👥" focused={focused} />,
-          tabBarLabel: 'Patients',
-        }}
-      />
-      <Tab.Screen 
-        name="Profile" 
-        component={ProfileScreen}
-        options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="👤" focused={focused} />,
-          tabBarLabel: 'Profile',
         }}
       />
     </Tab.Navigator>
