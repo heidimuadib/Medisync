@@ -19,7 +19,7 @@ const fetchDoctorQueue = async (doctorId: string) => {
 };
 
 const DoctorQueuePage = () => {
-  const socket = useSocket();
+  const { socket } = useSocket();
   const { user } = useAuth();
   const doctorId = user?.id || '';
 
@@ -36,7 +36,7 @@ const DoctorQueuePage = () => {
     socket.connect();
 
     // Listen for queue updates
-    socket.on('queue:updated', (updatedQueue) => {
+    socket.on('queue:updated', (updatedQueue: any) => {
       console.log('Queue updated:', updatedQueue);
       refetch(); // Refresh the queue data
     });

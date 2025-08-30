@@ -18,6 +18,7 @@ const Sidebar: React.FC = () => {
     { path: '/doctor', label: 'Dashboard' },
     { path: '/doctor/chat', label: 'Patient Chat' },
     { path: '/doctor/queue', label: 'Patient Queue' },
+    { path: '/doctor/profile', label: 'Profile' },
   ];
 
   const navItems = user?.role === 'DOCTOR' ? doctorNavItems : adminNavItems;

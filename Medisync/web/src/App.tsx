@@ -11,6 +11,7 @@ import DoctorChatPage from './pages/doctor/DoctorChatPage';
 import DoctorQueuePage from './pages/doctor/DoctorQueuePage';
 import PatientAppointmentsPage from './pages/PatientAppointmentsPage';
 import DoctorAppointmentsPage from './pages/doctor/DoctorAppointmentsPage';
+import DoctorProfilePage from './pages/doctor/DoctorProfilePage';
 
 function App() {
   return (
@@ -70,6 +71,16 @@ function App() {
             <ProtectedRoute roles={['DOCTOR']}>
               <Layout>
                 <DoctorAppointmentsPage />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/profile"
+          element={
+            <ProtectedRoute roles={['DOCTOR']}>
+              <Layout>
+                <DoctorProfilePage />
               </Layout>
             </ProtectedRoute>
           }

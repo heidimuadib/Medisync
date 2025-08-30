@@ -8,6 +8,7 @@ import QueueScreen from '../screens/patientscreen/queuetab/QueueScreen';
 import MessagesScreen from '../screens/patientscreen/messagestab/MessagesScreen';
 import AppointmentsScreen from '../screens/patientscreen/appointmentstab/AppointmentsScreen';
 import PaymentsScreen from '../screens/patientscreen/paymentstab/PaymentsScreen';
+import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -86,6 +87,14 @@ export default function PatientBottomTabNavigator() {
         options={{
           tabBarIcon: ({ focused }) => <TabIcon name="💳" focused={focused} />,
           tabBarLabel: 'Payments',
+        }}
+      />
+      <Tab.Screen 
+        name="Profile" 
+        component={ProfileScreen}
+        options={{
+          tabBarIcon: ({ focused }) => <TabIcon name="👤" focused={focused} />,
+          tabBarLabel: 'Profile',
         }}
       />
     </Tab.Navigator>

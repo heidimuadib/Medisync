@@ -69,7 +69,7 @@ const DoctorChatPage = () => {
   const [newMessage, setNewMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [typingTimeout, setTypingTimeout] = useState<NodeJS.Timeout | null>(null);
+  const [typingTimeout, setTypingTimeout] = useState<ReturnType<typeof setTimeout> | null>(null);
 
   // Fetch patients with conversations
   const { data: patients, isLoading: patientsLoading, refetch: refetchPatients } = useQuery<Patient[]>({

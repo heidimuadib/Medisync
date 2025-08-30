@@ -12,7 +12,6 @@ import DoctorBottomTabNavigator from './DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './PatientBottomTabNavigator';
 import DoctorChatScreen from '../screens/doctorscreen/messagesTab/ChatScreen';
 import ChatScreen from '../screens/patientscreen/messagestab/ChatScreen';
-import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -39,13 +38,11 @@ export default function RootNavigator() {
               <>
                 <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
                 <Stack.Screen name="DoctorChat" component={DoctorChatScreen} />
-                <Stack.Screen name="Profile" component={ProfileScreen} />
               </>
             ) : user?.role === 'PATIENT' ? (
               <>
                 <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
                 <Stack.Screen name="Chat" component={ChatScreen} />
-                <Stack.Screen name="Profile" component={ProfileScreen} />
               </>
             ) : (
               // Fallback for any other roles

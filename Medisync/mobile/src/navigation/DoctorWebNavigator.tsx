@@ -1,16 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
 import { useWindowDimensions } from 'react-native';
+import { DoctorWebNavProvider, useDoctorWebNav } from './DoctorWebNavContext';
 
 // Import screens
 import DoctorDashboard from '../screens/doctorscreen/dashboardtab/DoctorDashboard';
 import DoctorScheduleScreen from '../screens/doctorscreen/appointmentsTab/AppointmentsScreen';
 import DoctorMessagesScreen from '../screens/doctorscreen/messagesTab/MessagesScreen';
 import PatientListScreen from '../screens/doctorscreen/patientstab/PatientListScreen';
-import DoctorQueueScreen from '../screens/doctorscreen/queuetab/QueueScreen.web';     
+import DoctorQueueScreen from '../screens/doctorscreen/queuetab/QueueScreen.web';
+import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 
 interface MenuItem {
-  id: string;
+  id: 'dashboard' | 'queue' | 'appointments' | 'patients' | 'messages' | 'profile';
   label: string;
   icon: string;
   component: React.ComponentType;
@@ -22,13 +24,14 @@ const menuItems: MenuItem[] = [
   { id: 'appointments', label: 'Appointments', icon: '📅', component: DoctorScheduleScreen },
   { id: 'patients', label: 'Patients', icon: '👨‍⚕️👩‍⚕️', component: PatientListScreen },
   { id: 'messages', label: 'Messages', icon: '💬', component: DoctorMessagesScreen },
+  { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];
 
-export default function DoctorWebNavigator() {
-  const [activeScreen, setActiveScreen] = useState('dashboard');
+function NavigatorInner() {
   const [isChatActive, setIsChatActive] = useState(false);
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+  const { activeScreen, setActiveScreen } = useDoctorWebNav();
 
   const ActiveComponent = menuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard;
 
@@ -120,6 +123,14 @@ export default function DoctorWebNavigator() {
         </View>
       )}
     </View>
+  );
+}
+
+export default function DoctorWebNavigator() {
+  return (
+    <DoctorWebNavProvider>
+      <NavigatorInner />
+    </DoctorWebNavProvider>
   );
 }
 
