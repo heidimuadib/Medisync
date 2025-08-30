@@ -1,9 +1,33 @@
 import { useState, useEffect, useRef } from 'react';
-import { useAuth } from '../../../../context/AuthContext.web';
-import { usePatientWebNav } from '../../../../navigation/PatientWebNavContext';
+import { useAuth } from '../../../../context/AuthContext';
 import { io, Socket } from 'socket.io-client';
 import { getApiUrl, getSocketUrl } from '../../../../utils/networkConfig';
 import axios from 'axios';
+
+// Platform detection and storage handling
+const getToken = async (): Promise<string | null> => {
+	if (typeof window !== 'undefined' && (window as any).localStorage) {
+		// Web platform
+		try {
+			return localStorage.getItem('access_token');
+		} catch {
+			return null;
+		}
+	}
+
+	// React Native platform - try SecureStore
+	try {
+		const SecureStore: any = await import('expo-secure-store');
+		const getItemAsync = SecureStore?.getItemAsync || SecureStore?.default?.getItemAsync;
+		if (typeof getItemAsync === 'function') {
+			return await getItemAsync('access_token');
+		}
+	} catch (error) {
+		console.error('Error importing SecureStore:', error);
+	}
+
+	return null;
+};
 
 // Use shared network config
 const API_BASE_URL = getApiUrl('');
@@ -30,10 +54,10 @@ export interface Message {
 	is_read: boolean;
 }
 
-export const useChatLogic = () => {
+export const useChatLogic = (initialDoctor?: Doctor | null) => {
 	const { user } = useAuth();
-	const { selectedDoctor, setActiveScreen } = usePatientWebNav();
 	
+	const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(initialDoctor || null);
 	const [doctors, setDoctors] = useState<Doctor[]>([]);
 	const [messages, setMessages] = useState<Message[]>([]);
 	const [newMessage, setNewMessage] = useState('');
@@ -41,11 +65,11 @@ export const useChatLogic = () => {
 	const [socket, setSocket] = useState<Socket | null>(null);
 	const [isTyping, setIsTyping] = useState(false);
 	const [typingTimeout, setTypingTimeout] = useState<NodeJS.Timeout | null>(null);
-	const messagesEndRef = useRef<HTMLDivElement>(null);
+	const messagesEndRef = useRef<any>(null);
 
 	const fetchDoctors = async () => {
 		try {
-			const token = localStorage.getItem('access_token');
+			const token = await getToken();
 			if (!token) return;
 
 			const response = await axios.get(getApiUrl('/users/doctors'), {
@@ -77,7 +101,7 @@ export const useChatLogic = () => {
 		
 		try {
 			setLoading(true);
-			const token = localStorage.getItem('access_token');
+			const token = await getToken();
 			if (!token) return;
 
 			const response = await axios.get(getApiUrl(`/chat/messages/${selectedDoctor.id}`), {
@@ -107,57 +131,73 @@ export const useChatLogic = () => {
 	useEffect(() => {
 		if (!user || !selectedDoctor) return;
 
-		const newSocket = io(getSocketUrl(), {
-			auth: {
-				token: localStorage.getItem('access_token'),
-			},
-		});
+		const initializeSocket = async () => {
+			const token = await getToken();
+			if (!token) return;
 
-		newSocket.on('connect', () => {
-			console.log('Connected to chat server');
-			const sortedIds = [String(user.id), String(selectedDoctor.id)].sort();
-			const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
-			newSocket.emit('chat:join', { roomId });
-		});
+			const newSocket = io(getSocketUrl(), {
+				auth: { token },
+			});
 
-		newSocket.on('chat:message', (received: any) => {
-			const mapped: Message = {
-				id: received.id,
-				sender_id: received.senderId,
-				receiver_id: received.receiverId,
-				content: received.messageText,
-				timestamp: received.sent_at,
-				is_read: false,
-			};
-			setMessages(prev => [...prev, mapped]);
-			if (received.senderId !== user.id) {
+			newSocket.on('connect', () => {
+				console.log('Connected to chat server');
 				const sortedIds = [String(user.id), String(selectedDoctor.id)].sort();
 				const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
-				newSocket.emit('chat:read', { messageId: received.id, roomId });
-			}
-		});
+				newSocket.emit('chat:join', { roomId });
+			});
 
-		newSocket.on('chat:read_receipt', (data: { messageId: string; readBy: string; roomId: string }) => {
-			setMessages(prev => prev.map(m => m.id === data.messageId ? { ...m, is_read: true } : m));
-		});
+			newSocket.on('chat:message', (received: any) => {
+				const mapped: Message = {
+					id: received.id,
+					sender_id: received.senderId,
+					receiver_id: received.receiverId,
+					content: received.messageText,
+					timestamp: received.sent_at,
+					is_read: false,
+				};
+				setMessages(prev => [...prev, mapped]);
+				if (received.senderId !== user.id) {
+					const sortedIds = [String(user.id), String(selectedDoctor.id)].sort();
+					const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+					newSocket.emit('chat:read', { messageId: received.id, roomId });
+				}
+			});
 
-		newSocket.on('chat:typing', (data: { userId: string; isTyping: boolean; roomId: string }) => {
-			const sortedIds = [String(user?.id), String(selectedDoctor?.id)].sort();
-			const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
-			if (data.roomId === roomId && data.userId === selectedDoctor?.id) {
-				setIsTyping(data.isTyping);
-			}
-		});
+			newSocket.on('chat:read_receipt', (data: { messageId: string; readBy: string; roomId: string }) => {
+				setMessages(prev => prev.map(m => m.id === data.messageId ? { ...m, is_read: true } : m));
+			});
 
-		setSocket(newSocket);
+			newSocket.on('chat:typing', (data: { userId: string; isTyping: boolean; roomId: string }) => {
+				const sortedIds = [String(user?.id), String(selectedDoctor?.id)].sort();
+				const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+				if (data.roomId === roomId && data.userId === selectedDoctor?.id) {
+					setIsTyping(data.isTyping);
+				}
+			});
+
+			setSocket(newSocket);
+		};
+
+		initializeSocket();
 
 		return () => {
-			newSocket.close();
+			if (socket) {
+				socket.close();
+			}
 		};
 	}, [user, selectedDoctor]);
 
 	useEffect(() => {
-		messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+		// Platform-agnostic scroll to bottom
+		if (messagesEndRef.current) {
+			if (typeof window !== 'undefined') {
+				// Web platform
+				messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+			} else {
+				// React Native platform - scroll to end
+				messagesEndRef.current.scrollToEnd({ animated: true });
+			}
+		}
 	}, [messages]);
 
 	const sendMessage = () => {
@@ -201,7 +241,11 @@ export const useChatLogic = () => {
 	};
 
 	const goBack = () => {
-		setActiveScreen('messages');
+		setSelectedDoctor(null);
+	};
+
+	const handleDoctorSelect = (doctor: Doctor) => {
+		setSelectedDoctor(doctor);
 	};
 
 	// Helper functions
@@ -245,6 +289,7 @@ export const useChatLogic = () => {
 		sendMessage,
 		handleTyping,
 		goBack,
+		handleDoctorSelect,
 		
 		// Helper functions
 		formatTime,

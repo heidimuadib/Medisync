@@ -2,6 +2,31 @@ import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { getApiUrl } from '../../../../utils/networkConfig';
 
+// Platform detection and storage handling
+const getToken = async (): Promise<string | null> => {
+	if (typeof window !== 'undefined' && (window as any).localStorage) {
+		// Web platform
+		try {
+			return localStorage.getItem('access_token');
+		} catch {
+			return null;
+		}
+	}
+
+	// React Native platform - try SecureStore
+	try {
+		const SecureStore: any = await import('expo-secure-store');
+		const getItemAsync = SecureStore?.getItemAsync || SecureStore?.default?.getItemAsync;
+		if (typeof getItemAsync === 'function') {
+			return await getItemAsync('access_token');
+		}
+	} catch (error) {
+		console.error('Error importing SecureStore:', error);
+	}
+
+	return null;
+};
+
 export const API_BASE_URL = getApiUrl('');
 
 export interface Doctor {
@@ -27,7 +52,7 @@ export function usePatientMessagesData() {
 		try {
 			setLoading(true);
 			
-			const token = localStorage.getItem('access_token');
+			const token = await getToken();
 			if (!token) {
 				setLoading(false);
 				return;
@@ -127,7 +152,6 @@ export function usePatientMessagesData() {
 	}, [searchQuery, conversations]);
 
 	const handleDoctorPress = (doctor: Doctor) => {
-		// For web, we can use window.location or router navigation
 		// This will be implemented by the parent component
 	};
 
