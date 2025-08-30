@@ -11,13 +11,18 @@ import PaymentsScreen from '../screens/patientscreen/paymentstab/PaymentsScreen'
 
 const Tab = createBottomTabNavigator();
 
-// Simple icon component since we're using text icons
+// Enhanced icon component with better styling
 const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
-  <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+  <View style={{ 
+    alignItems: 'center', 
+    justifyContent: 'center',
+    paddingVertical: 4
+  }}>
     <Text style={{ 
-      fontSize: 20, 
-      color: focused ? '#3498db' : '#7f8c8d',
-      marginBottom: 2
+      fontSize: 22, 
+      color: focused ? '#3b82f6' : '#64748b',
+      marginBottom: 4,
+      opacity: focused ? 1 : 0.7
     }}>
       {name}
     </Text>
@@ -27,10 +32,15 @@ const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
 const tabBarStyle = {
   backgroundColor: '#ffffff',
   borderTopWidth: 1,
-  borderTopColor: '#e9ecef',
-  paddingBottom: 8,
+  borderTopColor: '#e2e8f0',
+  paddingBottom: 12,
   paddingTop: 8,
-  height: 70,
+  height: 75,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: -2 },
+  shadowOpacity: 0.1,
+  shadowRadius: 3,
+  elevation: 8,
 };
 
 export default function PatientBottomTabNavigator() {
@@ -38,12 +48,16 @@ export default function PatientBottomTabNavigator() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#3498db',
-        tabBarInactiveTintColor: '#7f8c8d',
+        tabBarActiveTintColor: '#3b82f6',
+        tabBarInactiveTintColor: '#64748b',
         tabBarStyle,
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: '600',
+          marginTop: 2,
+          letterSpacing: 0.5,
+        },
+        tabBarIconStyle: {
           marginTop: 4,
         },
       }}

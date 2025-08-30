@@ -4,8 +4,10 @@ import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext'
 
 // Import screens
 import PatientDashboard from '../screens/patientscreen/dashboardtab/PatientDashboard';
+import QueueScreen from '../screens/patientscreen/queuetab/QueueScreen';
 import AppointmentsScreen from '../screens/patientscreen/appointmentstab/AppointmentsScreen.web';
 import MessagesScreen from '../screens/patientscreen/messagestab/MessagesScreen.web';
+import PaymentsScreen from '../screens/patientscreen/paymentstab/PaymentsScreen';
 import PatientChatScreen from '../screens/patientscreen/messagestab/ChatScreen.web';
 
 interface MenuItem {
@@ -17,8 +19,10 @@ interface MenuItem {
 
 const allMenuItems: MenuItem[] = [
   { id: 'home', label: 'Home', icon: '🏠', component: PatientDashboard },
-  { id: 'appointments', label: 'Appointments', icon: '🗓️', component: AppointmentsScreen },
+  { id: 'queue', label: 'Queue', icon: '🎫', component: QueueScreen },
   { id: 'messages', label: 'Messages', icon: '💬', component: MessagesScreen },
+  { id: 'appointments', label: 'Appointments', icon: '🗓️', component: AppointmentsScreen },
+  { id: 'payments', label: 'Payments', icon: '💳', component: PaymentsScreen },
 ];
 
 // Bottom nav items (Profile removed; profile is accessed via dashboard avatar inline)
