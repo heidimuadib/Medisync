@@ -24,11 +24,10 @@ const allMenuItems: MenuItem[] = [
   { id: 'appointments', label: 'Appointments', icon: '📅', component: DoctorScheduleScreen },
   { id: 'patients', label: 'Patients', icon: '👨‍⚕️👩‍⚕️', component: PatientListScreen },
   { id: 'messages', label: 'Messages', icon: '💬', component: DoctorMessagesScreen },
-  { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];
 
-// Bottom nav items exclude Profile for mobile
-const bottomNavItems: MenuItem[] = allMenuItems.filter(item => item.id !== 'profile');
+// Bottom nav items (Profile is now only accessible via dashboard avatar)
+const bottomNavItems: MenuItem[] = allMenuItems;
 
 function NavigatorInner() {
   const [isChatActive, setIsChatActive] = useState(false);

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, StyleSheet, useWindowDimensions, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext.web';
@@ -17,6 +17,7 @@ import MobileQueueOverviewBlock from '../sharedUI/dashboard/mobileUI/QueueOvervi
 import MobileAppointmentsCalendarBlock from '../sharedUI/dashboard/mobileUI/AppointmentsCalendarBlock';
 import MobilePatientStatsBlock from '../sharedUI/dashboard/mobileUI/PatientStatsBlock';
 import MobileQuickActionsBlock from '../sharedUI/dashboard/mobileUI/QuickActionsBlock';
+import ProfileScreen from '../../sharedprofile/ProfileScreen';
 
 export default function DoctorDashboard() {
   const navigation = useNavigation<any>();
@@ -32,6 +33,9 @@ export default function DoctorDashboard() {
     }
   })();
 
+  // Toggle to show profile inline when avatar is pressed
+  const [showProfile, setShowProfile] = useState(false);
+
   // TODO: Replace with real data
   const totalAppointments = 0;
   const filled = 0;
@@ -45,51 +49,51 @@ export default function DoctorDashboard() {
   if (isMobile) {
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.mobileContent}>
-        <MobileHeaderBlock onPressProfile={() => {
-          if (doctorNav) {
-            doctorNav.setActiveScreen('profile');
-          } else {
-            (navigation as any).navigate('Profile');
-          }
-        }} notificationsCount={0} />
-        <MobileGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
-        <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
-        <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
-        <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
-        <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
-        <MobileQuickActionsBlock
-          onNextPatient={() => navigation.navigate('Queue')}
-          onAddPrescription={() => {}}
-          onViewHistory={() => navigation.navigate('Patients')}
-          onStartConsultation={() => navigation.navigate('Messages')}
-        />
+        <MobileHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
+        {showProfile ? (
+          <ProfileScreen />
+        ) : (
+          <>
+            <MobileGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
+            <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
+            <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
+            <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
+            <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
+            <MobileQuickActionsBlock
+              onNextPatient={() => navigation.navigate('Queue')}
+              onAddPrescription={() => {}}
+              onViewHistory={() => navigation.navigate('Patients')}
+              onStartConsultation={() => navigation.navigate('Messages')}
+            />
+          </>
+        )}
       </ScrollView>
     );
   }
   return (
     <View style={styles.container}>
-      <DesktopHeaderBlock onPressProfile={() => {
-        if (doctorNav) {
-          doctorNav.setActiveScreen('profile');
-        } else {
-          (navigation as any).navigate('Profile');
-        }
-      }} notificationsCount={0} />
-      <DesktopGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
-      <View style={styles.row}>
-        <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
-        <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
-      </View>
-      <View style={styles.row}>
-        <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
-        <DesktopPatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
-      </View>
-      <DesktopQuickActionsBlock
-        onNextPatient={() => navigation.navigate('Queue')}
-        onAddPrescription={() => {}}
-        onViewHistory={() => navigation.navigate('Patients')}
-        onStartConsultation={() => navigation.navigate('Messages')}
-      />
+      <DesktopHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
+      {showProfile ? (
+        <ProfileScreen />
+      ) : (
+        <>
+          <DesktopGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
+          <View style={styles.row}>
+            <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
+            <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
+          </View>
+          <View style={styles.row}>
+            <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
+            <DesktopPatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
+          </View>
+          <DesktopQuickActionsBlock
+            onNextPatient={() => navigation.navigate('Queue')}
+            onAddPrescription={() => {}}
+            onViewHistory={() => navigation.navigate('Patients')}
+            onStartConsultation={() => navigation.navigate('Messages')}
+          />
+        </>
+      )}
     </View>
   );
 }
