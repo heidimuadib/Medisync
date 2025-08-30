@@ -6,11 +6,14 @@ import axios from 'axios';
 
 // Platform detection and storage handling
 const getToken = async (): Promise<string | null> => {
-	if (typeof window !== 'undefined' && (window as any).localStorage) {
+	if (typeof window !== 'undefined' && window.localStorage) {
 		// Web platform
 		try {
-			return localStorage.getItem('access_token');
-		} catch {
+			const token = localStorage.getItem('access_token');
+			console.log('Web token retrieved:', token ? 'exists' : 'null');
+			return token;
+		} catch (error) {
+			console.error('Error accessing localStorage:', error);
 			return null;
 		}
 	}
@@ -20,12 +23,15 @@ const getToken = async (): Promise<string | null> => {
 		const SecureStore: any = await import('expo-secure-store');
 		const getItemAsync = SecureStore?.getItemAsync || SecureStore?.default?.getItemAsync;
 		if (typeof getItemAsync === 'function') {
-			return await getItemAsync('access_token');
+			const token = await getItemAsync('access_token');
+			console.log('Native token retrieved:', token ? 'exists' : 'null');
+			return token;
 		}
 	} catch (error) {
 		console.error('Error importing SecureStore:', error);
 	}
 
+	console.log('No token found');
 	return null;
 };
 
@@ -66,6 +72,7 @@ export const useChatLogic = (initialDoctor?: Doctor | null) => {
 	const [isTyping, setIsTyping] = useState(false);
 	const [typingTimeout, setTypingTimeout] = useState<NodeJS.Timeout | null>(null);
 	const messagesEndRef = useRef<any>(null);
+	const processedMessageIds = useRef<Set<string>>(new Set());
 
 	const fetchDoctors = async () => {
 		try {
@@ -97,24 +104,44 @@ export const useChatLogic = (initialDoctor?: Doctor | null) => {
 	};
 
 	const fetchMessages = async () => {
-		if (!selectedDoctor) return;
+		if (!selectedDoctor) {
+			console.log('No selected doctor, skipping fetchMessages');
+			return;
+		}
 		
 		try {
 			setLoading(true);
+			console.log('Fetching messages for doctor:', selectedDoctor.id);
+			
 			const token = await getToken();
-			if (!token) return;
+			if (!token) {
+				console.log('No token available, cannot fetch messages');
+				setLoading(false);
+				return;
+			}
 
 			const response = await axios.get(getApiUrl(`/chat/messages/${selectedDoctor.id}`), {
 				headers: { Authorization: `Bearer ${token}` },
 			});
 
+			console.log('Messages response:', response.data);
 			if (Array.isArray(response.data)) {
 				setMessages(response.data);
+				// Add existing message IDs to processed set
+				response.data.forEach((msg: Message) => {
+					processedMessageIds.current.add(msg.id);
+				});
+				console.log('Messages set:', response.data.length);
+			} else {
+				console.log('Invalid messages response format');
+				setMessages([]);
 			}
 		} catch (error) {
 			console.error('Error fetching messages:', error);
+			setMessages([]);
 		} finally {
 			setLoading(false);
+			console.log('Fetch messages completed');
 		}
 	};
 
@@ -147,6 +174,17 @@ export const useChatLogic = (initialDoctor?: Doctor | null) => {
 			});
 
 			newSocket.on('chat:message', (received: any) => {
+				console.log('Received message:', received);
+				
+				// Check if we've already processed this message
+				if (processedMessageIds.current.has(received.id)) {
+					console.log('Message already processed, skipping:', received.id);
+					return;
+				}
+				
+				// Mark as processed
+				processedMessageIds.current.add(received.id);
+				
 				const mapped: Message = {
 					id: received.id,
 					sender_id: received.senderId,
@@ -155,7 +193,12 @@ export const useChatLogic = (initialDoctor?: Doctor | null) => {
 					timestamp: received.sent_at,
 					is_read: false,
 				};
-				setMessages(prev => [...prev, mapped]);
+				
+				setMessages(prev => {
+					console.log('Adding new message:', received.id);
+					return [...prev, mapped];
+				});
+				
 				if (received.senderId !== user.id) {
 					const sortedIds = [String(user.id), String(selectedDoctor.id)].sort();
 					const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
@@ -207,18 +250,10 @@ export const useChatLogic = (initialDoctor?: Doctor | null) => {
 		const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
 		const messageText = newMessage.trim();
 
-		const optimistic: Message = {
-			id: `temp_${Date.now()}`,
-			sender_id: user.id,
-			receiver_id: selectedDoctor.id,
-			content: messageText,
-			timestamp: new Date().toISOString(),
-			is_read: false,
-		};
-
-		setMessages(prev => [...prev, optimistic]);
+		// Clear input immediately
 		setNewMessage('');
 
+		// Send message via socket
 		socket.emit('chat:message', { roomId, receiverId: selectedDoctor.id, messageText });
 	};
 
