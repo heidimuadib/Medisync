@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import type { Patient } from '../../../sharedLogic/messages/useDoctorMessagesData';
+import type { Patient } from './DesktopChatLayout';
 
 type Props = {
   patients: Patient[];

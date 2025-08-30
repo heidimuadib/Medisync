@@ -5,7 +5,28 @@ import DesktopChatHeader from '../../chatscreen/desktopUI/DesktopChatHeader';
 import DesktopChatHeaderInfo from '../../chatscreen/desktopUI/DesktopChatHeaderInfo';
 import DesktopMessagesList from '../../chatscreen/desktopUI/DesktopMessagesList';
 import DesktopComposer from '../../chatscreen/desktopUI/DesktopComposer';
-import type { Patient, Message } from '../../sharedLogic/chats/useDoctorChatLogic';
+
+export type Patient = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  lastMessage?: string;
+  lastMessageTime?: string;
+  unreadCount: number;
+  isOnline?: boolean;
+};
+
+export type Message = {
+  id: string;
+  senderId: string;
+  senderName?: string;
+  receiverId: string;
+  content: string;
+  timestamp: string;
+  isRead?: boolean;
+  status?: 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+};
 
 type Props = {
   loading: boolean;

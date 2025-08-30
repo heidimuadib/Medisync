@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import DesktopHeader from './DesktopHeader';
 import DesktopSearchBar from './DesktopSearchBar';
 import DesktopPatientsList from './DesktopPatientsList';
-import type { Patient } from '../../../sharedLogic/messages/useDoctorMessagesData';
+import type { Patient } from './DesktopChatLayout';
 
 type Props = {
   searchQuery: string;

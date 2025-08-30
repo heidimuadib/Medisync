@@ -8,7 +8,6 @@ import DoctorScheduleScreen from '../screens/doctorscreen/appointmentsTab/Appoin
 import DoctorMessagesScreen from '../screens/doctorscreen/messagesTab/MessagesScreen';
 import PatientListScreen from '../screens/doctorscreen/patientstab/PatientListScreen';
 import DoctorQueueScreen from '../screens/doctorscreen/queuetab/QueueScreen';
-import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -87,14 +86,6 @@ export default function DoctorBottomTabNavigator() {
         options={{
           tabBarIcon: ({ focused }) => <TabIcon name="💬" focused={focused} />,
           tabBarLabel: 'Messages',
-        }}
-      />
-      <Tab.Screen 
-        name="Profile" 
-        component={ProfileScreen}
-        options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="👤" focused={focused} />,
-          tabBarLabel: 'Profile',
         }}
       />
     </Tab.Navigator>
