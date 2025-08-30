@@ -3,10 +3,11 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text, View } from 'react-native';
 
 // Import screens
-import PatientDashboard from '../screens/patientmobscreen/PatientDashboard';
-import AppointmentsScreen from '../screens/patientscreen/appointmentstab/AppointmentsScreen';
+import PatientDashboard from '../screens/patientscreen/dashboardtab/PatientDashboard';
+import QueueScreen from '../screens/patientscreen/queuetab/QueueScreen';
 import MessagesScreen from '../screens/patientscreen/messagestab/MessagesScreen';
-import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
+import AppointmentsScreen from '../screens/patientscreen/appointmentstab/AppointmentsScreen';
+import PaymentsScreen from '../screens/patientscreen/paymentstab/PaymentsScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -48,19 +49,19 @@ export default function PatientBottomTabNavigator() {
       }}
     >
       <Tab.Screen 
-        name="Home" 
+        name="Dashboard" 
         component={PatientDashboard}
         options={{
           tabBarIcon: ({ focused }) => <TabIcon name="🏠" focused={focused} />,
-          tabBarLabel: 'Home',
+          tabBarLabel: 'Dashboard',
         }}
       />
       <Tab.Screen 
-        name="Appointments" 
-        component={AppointmentsScreen}
+        name="Queue" 
+        component={QueueScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="🗓️" focused={focused} />,
-          tabBarLabel: 'Appointments',
+          tabBarIcon: ({ focused }) => <TabIcon name="🎫" focused={focused} />,
+          tabBarLabel: 'Queue',
         }}
       />
       <Tab.Screen 
@@ -72,11 +73,19 @@ export default function PatientBottomTabNavigator() {
         }}
       />
       <Tab.Screen 
-        name="Profile" 
-        component={ProfileScreen}
+        name="Appointments" 
+        component={AppointmentsScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="👤" focused={focused} />,
-          tabBarLabel: 'Profile',
+          tabBarIcon: ({ focused }) => <TabIcon name="📅" focused={focused} />,
+          tabBarLabel: 'Appointments',
+        }}
+      />
+      <Tab.Screen 
+        name="Payments" 
+        component={PaymentsScreen}
+        options={{
+          tabBarIcon: ({ focused }) => <TabIcon name="💳" focused={focused} />,
+          tabBarLabel: 'Payments',
         }}
       />
     </Tab.Navigator>

@@ -10,8 +10,9 @@ import EmailVerificationScreen from '../screens/lsmobileandweb/lsmobile/EmailVer
 import ResendVerificationScreen from '../screens/lsmobileandweb/lsmobile/ResendVerificationScreen';
 import DoctorBottomTabNavigator from './DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './PatientBottomTabNavigator';
-import DoctorChatScreen from '../screens/docmobscreen/DoctorChatScreen';
+import DoctorChatScreen from '../screens/doctorscreen/messagesTab/ChatScreen';
 import ChatScreen from '../screens/patientscreen/messagestab/ChatScreen';
+import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -43,6 +44,7 @@ export default function RootNavigator() {
               <>
                 <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
                 <Stack.Screen name="Chat" component={ChatScreen} />
+                <Stack.Screen name="Profile" component={ProfileScreen} />
               </>
             ) : (
               // Fallback for any other roles

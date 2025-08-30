@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 // Import screens
 import DoctorDashboard from '../screens/docmobscreen/DoctorDashboard';
 import DoctorScheduleScreen from '../screens/docmobscreen/DoctorScheduleScreen';
-import DoctorMessagesScreen from '../screens/docmobscreen/DoctorMessagesScreen';
+import DoctorMessagesScreen from '../screens/doctorscreen/messagesTab/MessagesScreen';
 import PatientListScreen from '../screens/docwebscreen/PatientListScreen';
 import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 

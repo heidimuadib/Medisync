@@ -5,7 +5,7 @@ import { useWindowDimensions } from 'react-native';
 // Import screens
 import DoctorDashboard from '../screens/docmobscreen/DoctorDashboard';
 import DoctorScheduleScreen from '../screens/docmobscreen/DoctorScheduleScreen';
-import DoctorMessagesScreen from '../screens/docwebscreen/messagescreen/DoctorMessagesScreen.web';
+import DoctorMessagesScreen from '../screens/doctorscreen/messagesTab/MessagesScreen.web';
 import PatientListScreen from '../screens/docwebscreen/PatientListScreen';
 import ProfileScreen from '../screens/sharedprofile/ProfileScreen';      
 

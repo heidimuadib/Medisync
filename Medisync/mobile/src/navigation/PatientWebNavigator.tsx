@@ -3,7 +3,7 @@ import { useWindowDimensions } from 'react-native';
 import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext';
 
 // Import screens
-import PatientDashboard from '../screens/patientmobscreen/PatientDashboard';
+import PatientDashboard from '../screens/patientscreen/dashboardtab/PatientDashboard';
 import AppointmentsScreen from '../screens/patientscreen/appointmentstab/AppointmentsScreen.web';
 import MessagesScreen from '../screens/patientscreen/messagestab/MessagesScreen.web';
 import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
