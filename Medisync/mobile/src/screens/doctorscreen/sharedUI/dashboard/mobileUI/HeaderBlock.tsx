@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Props = {
   onPressProfile: () => void;
@@ -9,31 +10,45 @@ type Props = {
 
 export default function HeaderBlock({ onPressProfile, onPressNotifications, notificationsCount = 0 }: Props) {
   return (
-    <View style={styles.header}>
-      <Text style={styles.logo}>MediSync</Text>
-      <View style={styles.right}>
-        <TouchableOpacity
-          style={[styles.iconBtn, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
-          onPress={onPressNotifications}
-        >
-          <Text style={styles.icon}>🔔</Text>
-          {notificationsCount > 0 ? (
-            <View style={styles.badge}><Text style={styles.badgeText}>{notificationsCount}</Text></View>
-          ) : null}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.avatar, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
-          onPress={onPressProfile}
-        >
-          <Text style={styles.avatarText}>DR</Text>
-        </TouchableOpacity>
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.header}>
+        <Text style={styles.logo}>MediSync</Text>
+        <View style={styles.right}>
+          <TouchableOpacity
+            style={[styles.iconBtn, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
+            onPress={onPressNotifications}
+          >
+            <Text style={styles.icon}>🔔</Text>
+            {notificationsCount > 0 ? (
+              <View style={styles.badge}><Text style={styles.badgeText}>{notificationsCount}</Text></View>
+            ) : null}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.avatar, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
+            onPress={onPressProfile}
+          >
+            <Text style={styles.avatarText}>DR</Text>
+          </TouchableOpacity>
+        </View>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+  safeArea: {
+    backgroundColor: '#ffffff',
+  },
+  header: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between', 
+    padding: 12, 
+    backgroundColor: '#ffffff', 
+    borderBottomWidth: 1, 
+    borderBottomColor: '#e2e8f0',
+    marginTop: 4, // Further reduced top margin for optimal positioning
+  },
   logo: { fontSize: 18, fontWeight: '800', color: '#0f172a' },
   right: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: { position: 'relative', marginRight: 8 },
