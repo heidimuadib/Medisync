@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import DesktopChatLayout from '../sharedUI/chatscreen/desktopUI/DesktopChatLayout';
 import MobileChatLayout from '../sharedUI/chatscreen/mobileUI/MobileChatLayout';
 import { useChatLogic } from '../sharedlogic/chats/useChatLogic';
+import { usePatientWebNav } from '../../../navigation/PatientWebNavContext';
 
 export default function ChatScreen() {
   const [isMobile, setIsMobile] = useState(false);
+  const { selectedDoctor } = usePatientWebNav();
   
   // Detect screen size for responsive behavior
   useEffect(() => {
@@ -20,7 +22,6 @@ export default function ChatScreen() {
 
   const {
     user,
-    selectedDoctor,
     messages,
     newMessage,
     loading,
@@ -32,7 +33,20 @@ export default function ChatScreen() {
     formatTime,
     formatDate,
     getInitials,
-  } = useChatLogic();
+  } = useChatLogic(selectedDoctor);
+
+  // If no doctor is selected, show a message
+  if (!selectedDoctor) {
+    return (
+      <div className="desktop-chat-container">
+        <div className="desktop-chat-loading">
+          <div className="desktop-chat-loading-text">
+            No doctor selected. Please go back and select a doctor to chat with.
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -52,7 +66,14 @@ export default function ChatScreen() {
       <MobileChatLayout
         userId={user?.id}
         doctor={selectedDoctor as any}
-        messages={messages.map(m => ({ id: m.id, text: m.content, senderId: m.sender_id, senderName: '', timestamp: new Date(m.timestamp), isRead: m.is_read })) as any}
+        messages={messages.map(m => ({ 
+          id: m.id, 
+          text: m.content, 
+          senderId: m.sender_id, 
+          senderName: '', 
+          timestamp: new Date(m.timestamp), 
+          isRead: m.is_read 
+        })) as any}
         newMessage={newMessage}
         isTyping={isTyping}
         onBack={goBack}
