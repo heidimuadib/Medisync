@@ -2,11 +2,11 @@ import React from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
-import Header from '../sharedUI/dashboard/Header';
-import Greeting from '../sharedUI/dashboard/Greeting';
-import TodayMedications from '../sharedUI/dashboard/TodayMedications';
-import QueueStatus from '../sharedUI/dashboard/QueueStatus';
-import NextAppointment from '../sharedUI/dashboard/NextAppointment';
+import Header from '../sharedUI/dashboard/mobileUI/Header';
+import Greeting from '../sharedUI/dashboard/mobileUI/Greeting';
+import TodayMedications from '../sharedUI/dashboard/mobileUI/TodayMedications';
+import QueueStatus from '../sharedUI/dashboard/mobileUI/QueueStatus';
+import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
 
 export default function PatientDashboard() {
   const navigation = useNavigation();

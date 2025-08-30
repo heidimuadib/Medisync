@@ -18,7 +18,7 @@ interface MenuItem {
   component: React.ComponentType;
 }
 
-const menuItems: MenuItem[] = [
+const allMenuItems: MenuItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '🏠', component: DoctorDashboard },
   { id: 'queue', label: 'Queue', icon: '🎫', component: DoctorQueueScreen },
   { id: 'appointments', label: 'Appointments', icon: '📅', component: DoctorScheduleScreen },
@@ -27,13 +27,16 @@ const menuItems: MenuItem[] = [
   { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];
 
+// Bottom nav items exclude Profile for mobile
+const bottomNavItems: MenuItem[] = allMenuItems.filter(item => item.id !== 'profile');
+
 function NavigatorInner() {
   const [isChatActive, setIsChatActive] = useState(false);
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const { activeScreen, setActiveScreen } = useDoctorWebNav();
 
-  const ActiveComponent = menuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard;
+  const ActiveComponent = allMenuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard;
 
   // Handle chat mode changes
   const handleChatModeChange = (chatActive: boolean) => {
@@ -58,7 +61,7 @@ function NavigatorInner() {
           </View>
           
           <View style={styles.topNavMenu}>
-            {menuItems.map((item) => (
+            {allMenuItems.map((item) => (
               <TouchableOpacity
                 key={item.id}
                 style={[
@@ -97,7 +100,7 @@ function NavigatorInner() {
       {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
       {isMobile && !isChatActive && (
         <View style={styles.bottomNav}>
-          {menuItems.map((item) => (
+          {bottomNavItems.map((item) => (
             <TouchableOpacity
               key={item.id}
               style={[
