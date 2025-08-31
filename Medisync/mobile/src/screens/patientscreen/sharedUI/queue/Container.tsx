@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
-import { getPatientQueueStatus, patientJoinWalkInQueue, patientLeaveQueue, fetchDoctors } from '../../../../../services/patientService';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
+import { getPatientQueueStatus, patientJoinWalkInQueue, patientLeaveQueue, fetchDoctors } from '../../../../services/patientService';
 import YourQueueCard from './YourQueueCard';
 import NowServingCard from './NowServingCard';
 import LastCalledList from './LastCalledList';
@@ -95,13 +95,19 @@ export default function Container() {
     setShowJoinModal(true);
   }, []);
 
+  // Platform-specific styles
+  const containerStyle = Platform.OS === 'web' ? styles.containerWeb : styles.container;
+  const scrollContentStyle = Platform.OS === 'web' ? styles.scrollContentWeb : styles.scrollContent;
+
   return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+    <View style={containerStyle}>
+      <ScrollView contentContainerStyle={scrollContentStyle}>
         <Text style={styles.title}>Queue</Text>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {loading ? (
-          <View style={styles.loadingWrap}><ActivityIndicator /></View>
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size={Platform.OS === 'web' ? 'large' : 'small'} />
+          </View>
         ) : (
           <>
             <YourQueueCard
@@ -119,10 +125,19 @@ export default function Container() {
       </ScrollView>
 
       {!status.joined && (
-        <FloatingActionButton label={joining ? 'Joining…' : 'Join Queue'} onPress={handleJoinPress} disabled={joining} />
+        <FloatingActionButton 
+          label={joining ? 'Joining…' : 'Join Queue'} 
+          onPress={handleJoinPress} 
+          disabled={joining} 
+        />
       )}
       {status.joined && (
-        <FloatingActionButton label={leaving ? 'Leaving…' : 'Leave Queue'} onPress={onLeave} disabled={leaving} variant="secondary" />
+        <FloatingActionButton 
+          label={leaving ? 'Leaving…' : 'Leave Queue'} 
+          onPress={onLeave} 
+          disabled={leaving} 
+          variant="secondary" 
+        />
       )}
 
       <JoinQueueModal
@@ -136,11 +151,44 @@ export default function Container() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  scrollContent: { paddingBottom: 120 },
-  title: { fontSize: 22, fontWeight: '800', color: '#0f172a', marginTop: 12, marginHorizontal: 16 },
-  loadingWrap: { marginTop: 40, alignItems: 'center' },
-  error: { color: '#ef4444', marginHorizontal: 16, marginTop: 8 },
+  // Mobile styles
+  container: { 
+    flex: 1, 
+    backgroundColor: '#f8fafc' 
+  },
+  scrollContent: { 
+    paddingBottom: 120 
+  },
+  
+  // Web styles
+  containerWeb: { 
+    flex: 1, 
+    backgroundColor: '#f8fafc',
+    maxWidth: 1200,
+    marginHorizontal: 'auto',
+    paddingHorizontal: 20
+  },
+  scrollContentWeb: { 
+    paddingBottom: 120
+  },
+  
+  // Shared styles
+  title: { 
+    fontSize: 22, 
+    fontWeight: '800', 
+    color: '#0f172a', 
+    marginTop: 12, 
+    marginHorizontal: 16 
+  },
+  loadingWrap: { 
+    marginTop: 40, 
+    alignItems: 'center' 
+  },
+  error: { 
+    color: '#ef4444', 
+    marginHorizontal: 16, 
+    marginTop: 8 
+  },
 });
 
 

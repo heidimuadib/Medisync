@@ -1,11 +1,28 @@
 import { Router } from 'express';
-import { getDoctorQueue, advanceQueue } from '../controllers/queue.controller';
+import { 
+  getDoctorQueue, 
+  advanceQueue, 
+  getWalkInQueue, 
+  getScheduledQueue,
+  addPatientToWalkInQueue,
+  removePatientFromQueue,
+  getPatientQueueStatus,
+  getQueueStats
+} from '../controllers/queue.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
 
-// These should be protected routes
+// Doctor queue management routes
 router.get('/doctor/:doctorId', protect, getDoctorQueue);
+router.get('/doctor/:doctorId/walk-in', protect, getWalkInQueue);
+router.get('/doctor/:doctorId/scheduled', protect, getScheduledQueue);
 router.post('/doctor/:doctorId/next', protect, advanceQueue);
+router.get('/doctor/:doctorId/stats', protect, getQueueStats);
+
+// Patient queue operations
+router.post('/patient/walk-in', protect, addPatientToWalkInQueue);
+router.post('/patient/leave', protect, removePatientFromQueue);
+router.get('/patient/status', protect, getPatientQueueStatus);
 
 export default router;

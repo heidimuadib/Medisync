@@ -160,6 +160,153 @@ CREATE TABLE queue (
 -- Index for fetching the queue for a specific doctor on a specific day
 CREATE INDEX idx_queue_doctor_date ON queue(doctor_id, queue_date);
 
+-- Table: walk_in_queue
+-- Manages walk-in patients who join queues without pre-scheduled appointments.
+CREATE TABLE walk_in_queue (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    queue_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    queue_number INT NOT NULL,
+    status queue_status DEFAULT 'WAITING',
+    reason_for_visit TEXT,
+    check_in_time TIMESTAMPTZ DEFAULT NOW(),
+    consultation_start_time TIMESTAMPTZ,
+    consultation_end_time TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT unique_walkin_doctor_date_number UNIQUE (doctor_id, queue_date, queue_number)
+);
+-- Indexes for performance
+CREATE INDEX idx_walkin_queue_doctor_date ON walk_in_queue(doctor_id, queue_date);
+CREATE INDEX idx_walkin_queue_patient_id ON walk_in_queue(patient_id);
+CREATE INDEX idx_walkin_queue_status ON walk_in_queue(status);
+
+-- Function to generate next queue number for a doctor on a specific date
+-- This function considers both scheduled appointments and walk-in patients
+CREATE OR REPLACE FUNCTION get_next_queue_number(doctor_uuid UUID, queue_date_param DATE)
+RETURNS INT AS $$
+DECLARE
+    next_number INT;
+BEGIN
+    -- Get max queue number from both regular and walk-in queues
+    SELECT COALESCE(MAX(queue_number), 0) + 1
+    INTO next_number
+    FROM (
+        SELECT queue_number FROM queue WHERE doctor_id = doctor_uuid AND queue_date = queue_date_param
+        UNION ALL
+        SELECT queue_number FROM walk_in_queue WHERE doctor_id = doctor_uuid AND queue_date = queue_date_param
+    ) combined_queues;
+    
+    RETURN next_number;
+END;
+$$ LANGUAGE plpgsql;
+
+-- View to show combined queue status (both scheduled and walk-in)
+-- This provides a unified view for queue management
+CREATE VIEW combined_queue_status AS
+SELECT 
+    'scheduled' as queue_type,
+    q.id,
+    q.doctor_id,
+    q.queue_date,
+    q.queue_number,
+    q.status,
+    p.user_id as patient_user_id,
+    u.first_name,
+    u.last_name,
+    q.check_in_time,
+    q.consultation_start_time,
+    q.consultation_end_time,
+    NULL as reason_for_visit
+FROM queue q
+JOIN appointments a ON q.appointment_id = a.id
+JOIN patients p ON a.patient_id = p.id
+JOIN users u ON p.user_id = u.id
+
+UNION ALL
+
+SELECT 
+    'walk_in' as queue_type,
+    wq.id,
+    wq.doctor_id,
+    wq.queue_date,
+    wq.queue_number,
+    wq.status,
+    p.user_id as patient_user_id,
+    u.first_name,
+    u.last_name,
+    wq.check_in_time,
+    wq.consultation_start_time,
+    wq.consultation_end_time,
+    wq.reason_for_visit
+FROM walk_in_queue wq
+JOIN patients p ON wq.patient_id = p.id
+JOIN users u ON p.user_id = u.id;
+
+-- Helper view for current day queue status
+CREATE VIEW current_day_queue AS
+SELECT * FROM combined_queue_status 
+WHERE queue_date = CURRENT_DATE
+ORDER BY doctor_id, queue_number;
+
+-- Helper view for doctor's current queue
+CREATE VIEW doctor_current_queue AS
+SELECT 
+    d.id as doctor_id,
+    u.first_name || ' ' || u.last_name as doctor_name,
+    s.name as specialization,
+    COUNT(CASE WHEN cqs.status = 'WAITING' THEN 1 END) as patients_waiting,
+    COUNT(CASE WHEN cqs.status = 'IN_CONSULTATION' THEN 1 END) as patients_in_consultation,
+    COUNT(CASE WHEN cqs.status = 'FINISHED' THEN 1 END) as patients_finished,
+    MAX(cqs.queue_number) as last_queue_number
+FROM doctors d
+JOIN users u ON d.user_id = u.id
+JOIN specializations s ON d.specialization_id = s.id
+LEFT JOIN combined_queue_status cqs ON d.id = cqs.doctor_id AND cqs.queue_date = CURRENT_DATE
+GROUP BY d.id, u.first_name, u.last_name, s.name;
+
+-- Function to get patient's current queue status (both scheduled and walk-in)
+CREATE OR REPLACE FUNCTION get_patient_queue_status(patient_uuid UUID)
+RETURNS TABLE(
+    queue_type TEXT,
+    doctor_name TEXT,
+    specialization TEXT,
+    queue_number INT,
+    status queue_status,
+    people_ahead INT,
+    estimated_wait_minutes INT
+) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        cqs.queue_type,
+        cqs.first_name || ' ' || cqs.last_name as doctor_name,
+        s.name as specialization,
+        cqs.queue_number,
+        cqs.status,
+        (SELECT COUNT(*) FROM combined_queue_status 
+         WHERE doctor_id = cqs.doctor_id 
+         AND queue_date = cqs.queue_date 
+         AND status = 'WAITING' 
+         AND queue_number < cqs.queue_number) as people_ahead,
+        CASE 
+            WHEN cqs.status = 'WAITING' THEN 
+                (SELECT COUNT(*) FROM combined_queue_status 
+                 WHERE doctor_id = cqs.doctor_id 
+                 AND queue_date = cqs.queue_date 
+                 AND status = 'WAITING' 
+                 AND queue_number < cqs.queue_number) * 15 -- Estimate 15 minutes per patient
+            ELSE 0
+        END as estimated_wait_minutes
+    FROM combined_queue_status cqs
+    JOIN doctors d ON cqs.doctor_id = d.id
+    JOIN specializations s ON d.specialization_id = s.id
+    WHERE cqs.patient_user_id = patient_uuid
+    AND cqs.queue_date = CURRENT_DATE
+    AND cqs.status IN ('WAITING', 'IN_CONSULTATION');
+END;
+$$ LANGUAGE plpgsql;
+
 
 -- Table: medical_records
 -- Stores patient medical history and documents.
@@ -376,6 +523,56 @@ INSERT INTO queue (appointment_id, doctor_id, queue_date, queue_number, status) 
 ((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')) AND appointment_date = '2025-08-28' LIMIT 1), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-28', 1, 'WAITING'),
 ((SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')) AND appointment_date = '2025-08-29' LIMIT 1), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-29', 1, 'WAITING');
 
+-- Insert sample walk-in queue entries
+INSERT INTO walk_in_queue (patient_id, doctor_id, queue_date, queue_number, status, reason_for_visit) VALUES
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', 4, 'WAITING', 'Walk-in consultation for chest pain'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-27', 2, 'WAITING', 'Walk-in consultation for fever'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-27', 2, 'WAITING', 'Walk-in consultation for back pain');
 
 
 -- Sample chat messages removed - chat will start empty for real conversations
+
+-- ==========================================
+-- WALK-IN QUEUE SYSTEM DOCUMENTATION
+-- ==========================================
+-- 
+-- This schema now supports both scheduled appointments and walk-in patients
+-- through a unified queue management system.
+--
+-- KEY FEATURES:
+-- 1. walk_in_queue table - Stores walk-in patients without appointments
+-- 2. get_next_queue_number() function - Generates sequential queue numbers
+-- 3. combined_queue_status view - Unified view of all queue types
+-- 4. Helper views for common queue operations
+-- 5. get_patient_queue_status() function - Patient queue status with ETA
+--
+-- USAGE EXAMPLES:
+--
+-- 1. Join walk-in queue:
+-- INSERT INTO walk_in_queue (patient_id, doctor_id, queue_date, queue_number, reason_for_visit)
+-- VALUES (patient_uuid, doctor_uuid, CURRENT_DATE, 
+--         get_next_queue_number(doctor_uuid, CURRENT_DATE), 'Reason for visit');
+--
+-- 2. Get current queue status:
+-- SELECT * FROM current_day_queue WHERE doctor_id = 'doctor_uuid';
+--
+-- 3. Get patient's queue status:
+-- SELECT * FROM get_patient_queue_status('patient_uuid');
+--
+-- 4. Get doctor's queue summary:
+-- SELECT * FROM doctor_current_queue WHERE doctor_id = 'doctor_uuid';
+--
+-- 5. Update queue status:
+-- UPDATE walk_in_queue SET status = 'IN_CONSULTATION' WHERE id = 'queue_uuid';
+--
+-- QUEUE FLOW:
+-- 1. Patient joins walk-in queue (status: WAITING)
+-- 2. Doctor calls patient (status: IN_CONSULTATION)
+-- 3. Consultation ends (status: FINISHED)
+--
+-- INTEGRATION NOTES:
+-- - Queue numbers are sequential per doctor per day
+-- - Both scheduled and walk-in patients share the same queue sequence
+-- - The system automatically handles queue number generation
+-- - All queue operations maintain referential integrity
+-- - Performance optimized with proper indexing

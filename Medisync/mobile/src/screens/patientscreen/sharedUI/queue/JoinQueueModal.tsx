@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, ScrollView, ActivityIndicator } from 'react-native';
-import { fetchDoctors } from '../../../../../services/patientService';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, ScrollView, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
+import { fetchDoctors } from '../../../../services/patientService';
 
 type Doctor = {
   id: string;
   first_name: string;
   last_name: string;
-  department?: string;
   specialization?: string;
 };
 
@@ -18,6 +17,7 @@ type Props = {
 };
 
 export default function JoinQueueModal({ visible, onClose, onJoin, loading }: Props) {
+  const { height: screenHeight } = useWindowDimensions(); // Get screen height for consistent sizing
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [selectedDoctor, setSelectedDoctor] = useState<string>('');
   const [reasonForVisit, setReasonForVisit] = useState('');
@@ -60,6 +60,16 @@ export default function JoinQueueModal({ visible, onClose, onJoin, loading }: Pr
     onClose();
   };
 
+  // Use unified styles for both mobile and web with dynamic height calculation
+  const overlayStyle = styles.overlay;
+  const modalStyle = [
+    styles.modal,
+    { 
+      minHeight: Platform.OS === 'web' ? screenHeight * 0.4 : screenHeight * 0.6, // Web: 40%, Native: 60%
+      maxHeight: Platform.OS === 'web' ? screenHeight * 0.7 : screenHeight * 0.9, // Web: 70%, Native: 90%
+    }
+  ];
+
   return (
     <Modal
       visible={visible}
@@ -67,26 +77,30 @@ export default function JoinQueueModal({ visible, onClose, onJoin, loading }: Pr
       transparent={true}
       onRequestClose={handleClose}
     >
-      <View style={styles.overlay}>
-        <View style={styles.modal}>
+      <View style={overlayStyle}>
+        <View style={modalStyle}>
           <View style={styles.header}>
             <Text style={styles.title}>Join Queue</Text>
             <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-              <Text style={styles.closeButtonText}>×</Text>
+              <Text style={styles.closeButtonText}>✕</Text>
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.content}>
+          <ScrollView 
+            style={styles.content} 
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+          >
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Select Doctor</Text>
               {loadingDoctors ? (
                 <View style={styles.loadingWrap}>
-                  <ActivityIndicator />
+                  <ActivityIndicator size={Platform.OS === 'web' ? 'large' : 'small'} />
                   <Text style={styles.loadingText}>Loading doctors...</Text>
                 </View>
-              ) : (
+              ) : doctors.length > 0 ? (
                 <View style={styles.doctorList}>
-                  {doctors.map(doctor => (
+                  {doctors.map((doctor) => (
                     <TouchableOpacity
                       key={doctor.id}
                       style={[
@@ -99,11 +113,9 @@ export default function JoinQueueModal({ visible, onClose, onJoin, loading }: Pr
                         <Text style={styles.doctorName}>
                           Dr. {doctor.first_name} {doctor.last_name}
                         </Text>
-                        {(doctor.department || doctor.specialization) && (
-                          <Text style={styles.doctorDetails}>
-                            {doctor.department || doctor.specialization}
-                          </Text>
-                        )}
+                        <Text style={styles.doctorSpecialization}>
+                          {doctor.specialization || 'General Medicine'}
+                        </Text>
                       </View>
                       {selectedDoctor === doctor.id && (
                         <View style={styles.selectedIndicator}>
@@ -113,6 +125,8 @@ export default function JoinQueueModal({ visible, onClose, onJoin, loading }: Pr
                     </TouchableOpacity>
                   ))}
                 </View>
+              ) : (
+                <Text style={styles.noDoctorsText}>No doctors available</Text>
               )}
             </View>
 
@@ -120,7 +134,7 @@ export default function JoinQueueModal({ visible, onClose, onJoin, loading }: Pr
               <Text style={styles.sectionTitle}>Reason for Visit (Optional)</Text>
               <TextInput
                 style={styles.reasonInput}
-                placeholder="Brief description of your visit..."
+                placeholder="Describe your symptoms or reason for visit..."
                 value={reasonForVisit}
                 onChangeText={setReasonForVisit}
                 multiline
@@ -151,98 +165,106 @@ export default function JoinQueueModal({ visible, onClose, onJoin, loading }: Pr
 }
 
 const styles = StyleSheet.create({
+  // Unified styles for both mobile and web
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24
+    padding: 20,
   },
   modal: {
     backgroundColor: '#ffffff',
     borderRadius: 20,
     width: '100%',
-    maxWidth: 500,
-    maxHeight: '80%',
+    maxWidth: 400,
     shadowColor: '#000',
     shadowOpacity: 0.25,
     shadowRadius: 20,
-    elevation: 8
+    elevation: 5,
   },
+  
+  // Shared styles
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 24,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e5e7eb'
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e7eb',
   },
   title: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#0f172a'
+    color: '#1f2937',
   },
   closeButton: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#f3f4f6',
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   closeButtonText: {
-    fontSize: 20,
+    fontSize: 16,
+    color: '#6b7280',
     fontWeight: '600',
-    color: '#64748b'
   },
   content: {
-    padding: 24
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 20,
   },
   section: {
-    marginBottom: 24
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f3f4f6',
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
-    color: '#0f172a',
-    marginBottom: 16
+    color: '#374151',
+    marginBottom: 12,
   },
   loadingWrap: {
     alignItems: 'center',
-    paddingVertical: 20
+    paddingVertical: 20,
   },
   loadingText: {
     marginTop: 8,
-    color: '#64748b'
+    color: '#6b7280',
   },
   doctorList: {
-    gap: 12
+    gap: 8,
   },
   doctorOption: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
     padding: 16,
+    backgroundColor: '#f9fafb',
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#e5e7eb',
-    backgroundColor: '#fafafa'
+    borderColor: 'transparent',
   },
   doctorOptionSelected: {
     borderColor: '#3b82f6',
-    backgroundColor: '#eff6ff'
+    backgroundColor: '#eff6ff',
   },
   doctorInfo: {
-    flex: 1
+    flex: 1,
   },
   doctorName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#0f172a',
-    marginBottom: 4
+    color: '#1f2937',
+    marginBottom: 4,
   },
-  doctorDetails: {
+  doctorSpecialization: {
     fontSize: 14,
-    color: '#64748b'
+    color: '#6b7280',
   },
   selectedIndicator: {
     width: 24,
@@ -250,12 +272,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#3b82f6',
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   selectedIndicatorText: {
     color: '#ffffff',
+    fontSize: 14,
     fontWeight: '600',
-    fontSize: 14
+  },
+  noDoctorsText: {
+    textAlign: 'center',
+    color: '#6b7280',
+    fontStyle: 'italic',
+    paddingVertical: 20,
   },
   reasonInput: {
     borderWidth: 1,
@@ -263,41 +291,44 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
+    color: '#1f2937',
     backgroundColor: '#ffffff',
-    minHeight: 80
+    minHeight: 80,
   },
   footer: {
     flexDirection: 'row',
+    padding: 20,
     gap: 12,
-    padding: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#e5e7eb'
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
   },
   cancelButton: {
     flex: 1,
-    paddingVertical: 16,
-    borderRadius: 12,
-    backgroundColor: '#f1f5f9',
-    alignItems: 'center'
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: '#f3f4f6',
+    alignItems: 'center',
   },
   cancelButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#475569'
+    color: '#374151',
   },
   joinButton: {
     flex: 1,
-    paddingVertical: 16,
-    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
     backgroundColor: '#3b82f6',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   joinButtonDisabled: {
-    backgroundColor: '#94a3b8'
+    backgroundColor: '#9ca3af',
   },
   joinButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#ffffff'
-  }
+    color: '#ffffff',
+  },
 });
