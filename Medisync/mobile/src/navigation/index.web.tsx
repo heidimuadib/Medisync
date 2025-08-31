@@ -1,43 +1,63 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.web';
-import LoginScreen from '../screens/lsmobileandweb/lsweb/LoginScreen.web';
-import RegisterScreen from '../screens/lsmobileandweb/lsweb/RegisterScreen.web';
-import ForgotPasswordScreen from '../screens/lsmobileandweb/lsweb/ForgotPasswordScreen.web';
-import ResetPasswordScreen from '../screens/lsmobileandweb/lsweb/ResetPasswordScreen.web';
-import EmailVerificationScreen from '../screens/lsmobileandweb/lsweb/EmailVerificationScreen.web';
-import ResendVerificationScreen from '../screens/lsmobileandweb/lsweb/ResendVerificationScreen.web';
+import LoginScreen from '../screens/lsmobileandweb/mobandweb/LoginScreen';
+import RegisterScreen from '../screens/lsmobileandweb/mobandweb/RegisterScreen';
+import ForgotPasswordScreen from '../screens/lsmobileandweb/mobandweb/ForgotPasswordScreen';
+import ResendPasswordScreen from '../screens/lsmobileandweb/mobandweb/ResendPasswordScreen';
+import EmailVerificationScreen from '../screens/lsmobileandweb/mobandweb/EmailVerificationScreen';
+import ResendVerificationScreen from '../screens/lsmobileandweb/mobandweb/ResendVerificationScreen';
 import DoctorWebNavigator from './DoctorWebNavigator';
 import PatientWebNavigator from './PatientWebNavigator';
 
-
-const Stack = createNativeStackNavigator();
+function ProtectedRoute({ children, requiredRole }: { children: React.ReactNode; requiredRole?: string }) {
+  const { isAuthenticated, user } = useAuth();
+  
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  
+  if (requiredRole && user?.role !== requiredRole) {
+    return <Navigate to="/" replace />;
+  }
+  
+  return <>{children}</>;
+}
 
 export default function RootNavigator() {
   const { isAuthenticated, user } = useAuth();
   
   return (
-    <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {!isAuthenticated && (
-          <>
-            <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="Register" component={RegisterScreen} />
-            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-            <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
-            <Stack.Screen name="EmailVerification" component={EmailVerificationScreen} />
-            <Stack.Screen name="ResendVerification" component={ResendVerificationScreen} />
-          </>
-        )}
-        {isAuthenticated && user?.role === 'DOCTOR' && (
-          <Stack.Screen name="DoctorApp" component={DoctorWebNavigator} />
-        )}
-        {isAuthenticated && user?.role === 'PATIENT' && (
-          <Stack.Screen name="PatientApp" component={PatientWebNavigator} />
-        )}
-
-      </Stack.Navigator>
-    </NavigationContainer>
+    <Routes>
+      {/* Public routes */}
+      <Route path="/login" element={
+        !isAuthenticated ? <LoginScreen /> : <Navigate to="/" replace />
+      } />
+      <Route path="/register" element={
+        !isAuthenticated ? <RegisterScreen /> : <Navigate to="/" replace />
+      } />
+      <Route path="/forgot-password" element={
+        !isAuthenticated ? <ForgotPasswordScreen /> : <Navigate to="/" replace />
+      } />
+      <Route path="/email-verification" element={
+        !isAuthenticated ? <EmailVerificationScreen /> : <Navigate to="/" replace />
+      } />
+      <Route path="/resend-verification" element={
+        !isAuthenticated ? <ResendVerificationScreen /> : <Navigate to="/" replace />
+      } />
+      <Route path="/reset-password" element={
+        !isAuthenticated ? <ResendPasswordScreen /> : <Navigate to="/" replace />
+      } />
+      
+      {/* Protected routes */}
+      <Route path="/" element={
+        <ProtectedRoute>
+          {user?.role === 'DOCTOR' ? <DoctorWebNavigator /> : <PatientWebNavigator />}
+        </ProtectedRoute>
+      } />
+      
+      {/* Catch all */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

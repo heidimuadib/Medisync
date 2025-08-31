@@ -101,3 +101,48 @@ export const fetchDoctors = async () => {
     handleApiError(error);
   }
 };
+
+// --- Queue (Patient) ---
+export const patientCheckInToAppointment = async (appointmentId: string) => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.post(getApiUrl(`/queue/patient/check-in`), { appointmentId }, headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error patient check-in:', error);
+    handleApiError(error);
+  }
+};
+
+export const patientJoinWalkInQueue = async (doctorUserId: string, reasonForVisit?: string) => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.post(getApiUrl(`/queue/patient/walk-in`), { doctorUserId, reasonForVisit }, headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error patient walk-in:', error);
+    handleApiError(error);
+  }
+};
+
+export const getPatientQueueStatus = async () => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.get(getApiUrl(`/queue/patient/status`), headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error getting queue status:', error);
+    handleApiError(error);
+  }
+};
+
+export const patientLeaveQueue = async () => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.post(getApiUrl(`/queue/patient/leave`), {}, headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error leaving queue:', error);
+    handleApiError(error);
+  }
+};

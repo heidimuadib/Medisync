@@ -90,23 +90,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
     },
     register: async (userData: any) => {
-      // Web registration would typically go through the web interface
-      throw new Error('Registration not supported in mobile web context');
+      const response = await axios.post(getApiUrl('/auth/register'), userData);
+      return response.data;
     },
     initiateSignup: async (email: string) => {
-      throw new Error('Signup not supported in mobile web context');
+      const response = await axios.post(getApiUrl('/auth/initiate-signup'), { email });
+      return response.data;
     },
     verifyEmail: async (token: string) => {
-      throw new Error('Email verification not supported in mobile web context');
+      const response = await axios.post(getApiUrl('/auth/verify-email'), { token });
+      return response.data;
     },
     completeSignup: async (token: string, password: string) => {
-      throw new Error('Signup completion not supported in mobile web context');
+      const response = await axios.post(getApiUrl('/auth/complete-signup'), { token, password });
+      return response.data;
     },
     requestPasswordReset: async (email: string) => {
-      throw new Error('Password reset not supported in mobile web context');
+      const response = await axios.post(getApiUrl('/auth/request-password-reset'), { email });
+      return response.data;
     },
     resetPassword: async (token: string, newPassword: string) => {
-      throw new Error('Password reset not supported in mobile web context');
+      const response = await axios.post(getApiUrl('/auth/reset-password'), { token, newPassword });
+      return response.data;
     },
     setUserState: (u: NonNullable<User>) => {
       localStorage.setItem('user', JSON.stringify(u));
