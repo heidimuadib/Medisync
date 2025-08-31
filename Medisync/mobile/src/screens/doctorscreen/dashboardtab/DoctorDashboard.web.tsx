@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, StyleSheet, useWindowDimensions, ScrollView } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext.web';
 import DesktopHeaderBlock from '../sharedUI/dashboard/desktopUI/DesktopHeaderBlock';
 import DesktopGreetingBlock from '../sharedUI/dashboard/desktopUI/DesktopGreetingBlock';
@@ -20,7 +20,7 @@ import MobileQuickActionsBlock from '../sharedUI/dashboard/mobileUI/QuickActions
 import ProfileScreen from '../../sharedprofile/ProfileScreen';
 
 export default function DoctorDashboard() {
-  const navigation = useNavigation<any>();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const name = useMemo(() => `Dr. ${user?.first_name || ''} ${user?.last_name || ''}`.trim(), [user]);
   const { width } = useWindowDimensions();
@@ -57,13 +57,13 @@ export default function DoctorDashboard() {
             <MobileGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
             <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
             <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
-            <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
+            <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
             <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
             <MobileQuickActionsBlock
-              onNextPatient={() => navigation.navigate('Queue')}
+              onNextPatient={() => navigate('/queue')}
               onAddPrescription={() => {}}
-              onViewHistory={() => navigation.navigate('Patients')}
-              onStartConsultation={() => navigation.navigate('Messages')}
+              onViewHistory={() => navigate('/patients')}
+              onStartConsultation={() => navigate('/messages')}
             />
           </>
         )}
@@ -83,14 +83,14 @@ export default function DoctorDashboard() {
             <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
           </View>
           <View style={styles.row}>
-            <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
+            <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
             <DesktopPatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
           </View>
           <DesktopQuickActionsBlock
-            onNextPatient={() => navigation.navigate('Queue')}
+            onNextPatient={() => navigate('/queue')}
             onAddPrescription={() => {}}
-            onViewHistory={() => navigation.navigate('Patients')}
-            onStartConsultation={() => navigation.navigate('Messages')}
+            onViewHistory={() => navigate('/patients')}
+            onStartConsultation={() => navigate('/messages')}
           />
         </>
       )}

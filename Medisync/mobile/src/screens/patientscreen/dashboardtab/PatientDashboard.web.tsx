@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { useAuth } from '../../../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../context/AuthContext.web';
 import Header from '../sharedUI/dashboard/mobileUI/Header';
 import Greeting from '../sharedUI/dashboard/mobileUI/Greeting';
 import TodayMedications from '../sharedUI/dashboard/mobileUI/TodayMedications';
@@ -10,7 +10,7 @@ import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
 import ProfileScreen from '../../sharedprofile/ProfileScreen';
 
 export default function PatientDashboard() {
-  const navigation = useNavigation();
+  const navigate = useNavigate();
   const { user } = useAuth();
 
   const [showProfile, setShowProfile] = useState(false);
