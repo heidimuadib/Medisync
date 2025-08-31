@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { DoctorWebNavProvider, useDoctorWebNav } from './DoctorWebNavContext';
+import { useAuth } from '../context/AuthContext';
 
 // Import screens
 import DoctorDashboard from '../screens/doctorscreen/dashboardtab/DoctorDashboard';
@@ -34,6 +35,7 @@ function NavigatorInner() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const { activeScreen, setActiveScreen } = useDoctorWebNav();
+  const { user, logout } = useAuth();
 
   const ActiveComponent = allMenuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard;
 
@@ -48,6 +50,17 @@ function NavigatorInner() {
       setIsChatActive(false);
     }
   }, [activeScreen]);
+
+  const handleLogout = async () => {
+    Alert.alert(
+      'Logout',
+      'Are you sure you want to logout?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Logout', style: 'destructive', onPress: logout }
+      ]
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -78,6 +91,17 @@ function NavigatorInner() {
                 </Text>
               </TouchableOpacity>
             ))}
+          </View>
+
+          {/* Logout button on top nav for desktop */}
+          <View style={styles.topNavActions}>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
+            >
+              <Text style={styles.logoutIcon}>🚪</Text>
+              <Text style={styles.logoutText}>Logout</Text>
+            </TouchableOpacity>
           </View>
         </View>
       )}
@@ -144,48 +168,53 @@ const styles = StyleSheet.create({
   },
   topNav: {
     backgroundColor: '#2c3e50',
-    paddingVertical: 16,
+    paddingVertical: 12,
     paddingHorizontal: 24,
     borderBottomWidth: 1,
     borderBottomColor: '#34495e',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   topNavHeader: {
-    marginBottom: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   appTitle: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: 'bold',
     color: '#ffffff',
-    marginBottom: 4,
   },
   appSubtitle: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#bdc3c7',
   },
   topNavMenu: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 8,
+    flex: 1,
   },
   topNavItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
     cursor: 'pointer',
   },
   activeTopNavItem: {
     backgroundColor: '#27ae60',
   },
   topNavIcon: {
-    fontSize: 16,
-    marginRight: 8,
-    width: 16,
+    fontSize: 14,
+    marginRight: 6,
+    width: 14,
     textAlign: 'center',
   },
   topNavLabel: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#ecf0f1',
     fontWeight: '500',
   },
@@ -193,12 +222,35 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontWeight: '600',
   },
+  topNavActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(231, 76, 60, 0.3)',
+  },
+  logoutIcon: {
+    fontSize: 14,
+    marginRight: 6,
+  },
+  logoutText: {
+    fontSize: 13,
+    color: '#e74c3c',
+    fontWeight: '500',
+  },
   main: {
     flex: 1,
     backgroundColor: '#ffffff',
   },
   desktopMain: {
-    paddingTop: 20,
+    paddingTop: 16,
   },
   mobileMain: {
     paddingBottom: 80, // Space for bottom nav

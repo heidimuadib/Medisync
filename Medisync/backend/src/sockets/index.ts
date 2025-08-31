@@ -62,6 +62,16 @@ export default function registerSocketHandlers(io: Server) {
       socket.leave(`queue:doctor:${doctorId}`);
     });
 
+    socket.on('queue:patient:join', ({ patientUserId }) => {
+      console.log('📋 Patient joining personal queue room:', patientUserId);
+      socket.join(`queue:patient:${patientUserId}`);
+    });
+
+    socket.on('queue:patient:leave', ({ patientUserId }) => {
+      console.log('📋 Patient leaving personal queue room:', patientUserId);
+      socket.leave(`queue:patient:${patientUserId}`);
+    });
+
     socket.on('chat:join', ({ roomId }) => {
       console.log('💬 User joining chat room:', roomId);
       

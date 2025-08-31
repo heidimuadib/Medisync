@@ -95,44 +95,129 @@ export const addPatientToWalkInQueue = async (
   doctorId: string, 
   reasonForVisit?: string
 ): Promise<QueueEntry> => {
-  // Get next queue number using the database function
-  const queueNumberResult = await pool.query(
-    'SELECT get_next_queue_number($1, CURRENT_DATE) as next_number',
-    [doctorId]
-  );
-  const nextQueueNumber = queueNumberResult.rows[0].next_number;
-
-  // Insert into walk-in queue
-  const { rows } = await pool.query(
-    `INSERT INTO walk_in_queue (patient_id, doctor_id, queue_date, queue_number, reason_for_visit)
-     VALUES ($1, $2, CURRENT_DATE, $3, $4)
-     RETURNING *`,
-    [patientId, doctorId, nextQueueNumber, reasonForVisit]
-  );
-
-  // Return the created queue entry with patient details
-  const queueEntry = rows[0];
-  const patientResult = await pool.query(
-    `SELECT u.first_name, u.last_name 
-     FROM patients p 
-     JOIN users u ON p.user_id = u.id 
-     WHERE p.id = $1`,
-    [patientId]
-  );
+  let retryCount = 0;
+  const maxRetries = 3;
   
-  return {
-    id: queueEntry.id,
-    queue_type: 'walk_in',
-    patient_id: queueEntry.patient_id,
-    patient_name: `${patientResult.rows[0].first_name} ${patientResult.rows[0].last_name}`,
-    doctor_id: queueEntry.doctor_id,
-    queue_number: queueEntry.queue_number,
-    status: queueEntry.status,
-    reason_for_visit: queueEntry.reason_for_visit,
-    check_in_time: queueEntry.check_in_time,
-    consultation_start_time: queueEntry.consultation_start_time,
-    consultation_end_time: queueEntry.consultation_end_time
-  };
+  while (retryCount < maxRetries) {
+    try {
+      console.log(`=== QUEUE MODEL DEBUG (Attempt ${retryCount + 1}) ===`);
+      console.log('Input parameters:', { patientId, doctorId, reasonForVisit });
+      
+      // Get next queue number using the database function
+      console.log('Getting next queue number...');
+      const queueNumberResult = await pool.query(
+        'SELECT get_next_queue_number($1, CURRENT_DATE) as next_number',
+        [doctorId]
+      );
+      const nextQueueNumber = queueNumberResult.rows[0].next_number;
+      console.log('Next queue number:', nextQueueNumber);
+
+      // Check if this queue number already exists
+      console.log('Checking for existing queue number...');
+      const existingCheck = await pool.query(
+        `SELECT COUNT(*) as count FROM (
+          SELECT queue_number FROM queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE
+          UNION ALL
+          SELECT queue_number FROM walk_in_queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE
+        ) combined WHERE queue_number = $2`,
+        [doctorId, nextQueueNumber]
+      );
+      console.log('Existing queue numbers with this number:', existingCheck.rows[0].count);
+
+      // Insert into walk-in queue with status
+      console.log('Inserting into walk_in_queue...');
+      const insertQuery = `
+        INSERT INTO walk_in_queue (patient_id, doctor_id, queue_date, queue_number, status, reason_for_visit)
+        VALUES ($1, $2, CURRENT_DATE, $3, 'WAITING', $4)
+        RETURNING *
+      `;
+      console.log('Insert query:', insertQuery);
+      console.log('Insert parameters:', [patientId, doctorId, nextQueueNumber, reasonForVisit]);
+      
+      const { rows } = await pool.query(insertQuery, [patientId, doctorId, nextQueueNumber, reasonForVisit]);
+      console.log('Insert result:', rows);
+
+      // Return the created queue entry with patient details
+      const queueEntry = rows[0];
+      console.log('Queue entry created:', queueEntry);
+      
+      console.log('Getting patient details...');
+      const patientResult = await pool.query(
+        `SELECT u.first_name, u.last_name 
+         FROM patients p 
+         JOIN users u ON p.user_id = u.id 
+         WHERE p.id = $1`,
+        [patientId]
+      );
+      console.log('Patient details result:', patientResult.rows);
+      
+      const result = {
+        id: queueEntry.id,
+        queue_type: 'walk_in' as const,
+        patient_id: queueEntry.patient_id,
+        patient_name: `${patientResult.rows[0].first_name} ${patientResult.rows[0].last_name}`,
+        doctor_id: queueEntry.doctor_id,
+        queue_number: queueEntry.queue_number,
+        status: queueEntry.status,
+        reason_for_visit: queueEntry.reason_for_visit,
+        check_in_time: queueEntry.check_in_time,
+        consultation_start_time: queueEntry.consultation_start_time,
+        consultation_end_time: queueEntry.consultation_end_time
+      };
+      
+      console.log('Final result:', result);
+      console.log('=== QUEUE MODEL SUCCESS ===');
+      
+      return result;
+    } catch (error: any) {
+      console.error(`=== QUEUE MODEL ERROR (Attempt ${retryCount + 1}) ===`);
+      console.error('Error in addPatientToWalkInQueue:', error);
+      
+      // Check for specific constraint violations
+      if (error.code === '23505') { // Unique constraint violation
+        console.error('UNIQUE CONSTRAINT VIOLATION detected');
+        console.error('Constraint name:', error.constraint);
+        console.error('Table:', error.table);
+        console.error('Detail:', error.detail);
+        
+        // Get current queue state for debugging
+        try {
+          const currentQueue = await pool.query(
+            `SELECT queue_number FROM walk_in_queue 
+             WHERE doctor_id = $1 AND queue_date = CURRENT_DATE 
+             ORDER BY queue_number`,
+            [doctorId]
+          );
+          console.error('Current walk-in queue numbers:', currentQueue.rows.map(r => r.queue_number));
+          
+          const currentScheduledQueue = await pool.query(
+            `SELECT queue_number FROM queue 
+             WHERE doctor_id = $1 AND queue_date = CURRENT_DATE 
+             ORDER BY queue_number`,
+            [doctorId]
+          );
+          console.error('Current scheduled queue numbers:', currentScheduledQueue.rows.map(r => r.queue_number));
+        } catch (debugError) {
+          console.error('Error getting debug info:', debugError);
+        }
+        
+        // If this is not the last retry, try again
+        if (retryCount < maxRetries - 1) {
+          retryCount++;
+          console.log(`Retrying... (${retryCount}/${maxRetries})`);
+          
+          // Wait a bit before retrying to avoid race conditions
+          await new Promise(resolve => setTimeout(resolve, 100));
+          continue;
+        }
+      }
+      
+      // If we get here, either it's not a constraint violation or we've exhausted retries
+      throw error;
+    }
+  }
+  
+  throw new Error('Failed to add patient to queue after maximum retries');
 };
 
 // Remove patient from walk-in queue

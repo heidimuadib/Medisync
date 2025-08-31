@@ -99,6 +99,7 @@ export default function ProfileScreen() {
   } = useProfileLogic();
 
   const { width } = useWindowDimensions();
+  const isMobile = width < 768;
   const wide = isWeb && width >= 900;
   const compact = isWeb && width >= 700;
 
@@ -204,11 +205,14 @@ export default function ProfileScreen() {
             </>
           ) : null}
 
-          <View style={styles.section}>
-            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-              <Text style={styles.logoutButtonText}>Logout</Text>
-            </TouchableOpacity>
-          </View>
+          {/* Only show logout button on mobile screens */}
+          {isMobile && (
+            <View style={styles.section}>
+              <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+                <Text style={styles.logoutButtonText}>Logout</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           <View style={styles.appInfo}>
             <Text style={styles.appInfoText}>Medisync Mobile v1.0.0</Text>

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Alert } from 'react-native';
 import { getPatientQueueStatus, patientJoinWalkInQueue, patientLeaveQueue, fetchDoctors } from '../../../../services/patientService';
+import { useAuth } from '../../../../context/AuthContext';
+import { useSocket } from '../../../../context/SocketContext';
 import YourQueueCard from './YourQueueCard';
 import NowServingCard from './NowServingCard';
 import LastCalledList from './LastCalledList';
@@ -16,6 +18,8 @@ type QueueStatus = {
   peopleAhead?: number;
   etaMinutes?: number;
   lastCalled?: Array<{ id: string; code: string; calledAt: string }>;
+  queueType?: 'scheduled' | 'walk_in';
+  reasonForVisit?: string;
 };
 
 type Doctor = {
@@ -26,6 +30,8 @@ type Doctor = {
 };
 
 export default function Container() {
+  const { user } = useAuth();
+  const { socket } = useSocket();
   const [status, setStatus] = useState<QueueStatus>({ joined: false });
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
@@ -46,6 +52,8 @@ export default function Container() {
         peopleAhead: data?.peopleAhead,
         etaMinutes: data?.etaMinutes,
         lastCalled: data?.lastCalled || [],
+        queueType: data?.queueType,
+        reasonForVisit: data?.reasonForVisit,
       });
     } catch (e: any) {
       setError(e?.message || 'Failed to load queue status');
@@ -59,6 +67,28 @@ export default function Container() {
     const id = setInterval(load, 10000);
     return () => clearInterval(id);
   }, [load]);
+
+  // Socket updates for real-time queue status changes
+  useEffect(() => {
+    if (!socket || !user?.id) return;
+    
+    console.log('🔌 Patient joining personal queue room:', `queue:patient:${user.id}`);
+    socket.emit('queue:patient:join', { patientUserId: user.id });
+    
+    const handleQueueUpdate = (data: any) => {
+      console.log('📋 Patient queue update received:', data);
+      // Reload queue status when we receive an update
+      load();
+    };
+    
+    socket.on('queue:patient_updated', handleQueueUpdate);
+    
+    return () => {
+      console.log('🔌 Patient leaving personal queue room:', `queue:patient:${user.id}`);
+      socket.emit('queue:patient:leave', { patientUserId: user.id });
+      socket.off('queue:patient_updated', handleQueueUpdate);
+    };
+  }, [socket, user?.id, load]);
 
   const onJoin = useCallback(async (doctorUserId: string, reasonForVisit?: string) => {
     setJoining(true);
@@ -79,16 +109,29 @@ export default function Container() {
   }, [load]);
 
   const onLeave = useCallback(async () => {
-    setLeaving(true);
-    try {
-      setError(null);
-      await patientLeaveQueue();
-      await load();
-    } catch (e: any) {
-      setError(e?.message || 'Failed to leave queue');
-    } finally {
-      setLeaving(false);
-    }
+    Alert.alert(
+      'Leave Queue',
+      'Are you sure you want to leave the queue? You will lose your position.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Leave Queue',
+          style: 'destructive',
+          onPress: async () => {
+            setLeaving(true);
+            try {
+              setError(null);
+              await patientLeaveQueue();
+              await load();
+            } catch (e: any) {
+              setError(e?.message || 'Failed to leave queue');
+            } finally {
+              setLeaving(false);
+            }
+          },
+        },
+      ]
+    );
   }, [load]);
 
   const handleJoinPress = useCallback(() => {
@@ -99,10 +142,22 @@ export default function Container() {
   const containerStyle = Platform.OS === 'web' ? styles.containerWeb : styles.container;
   const scrollContentStyle = Platform.OS === 'web' ? styles.scrollContentWeb : styles.scrollContent;
 
+  // Check if patient is next in line
+  const isNext = status.peopleAhead === 0 && status.joined;
+
   return (
     <View style={containerStyle}>
       <ScrollView contentContainerStyle={scrollContentStyle}>
         <Text style={styles.title}>Queue</Text>
+        
+        {/* Next in Line Notification */}
+        {isNext && (
+          <View style={styles.nextNotification}>
+            <Text style={styles.nextNotificationText}>🎉 You're Next!</Text>
+            <Text style={styles.nextNotificationSubtext}>Please be ready for your consultation</Text>
+          </View>
+        )}
+
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {loading ? (
           <View style={styles.loadingWrap}>
@@ -116,6 +171,9 @@ export default function Container() {
               department={status.department}
               queueNumber={status.queueNumber}
               etaMinutes={status.etaMinutes}
+              peopleAhead={status.peopleAhead}
+              queueType={status.queueType}
+              reasonForVisit={status.reasonForVisit}
               onLeave={onLeave}
             />
             <NowServingCard nowServing={status.nowServing} ahead={status.peopleAhead} />
@@ -179,6 +237,27 @@ const styles = StyleSheet.create({
     color: '#0f172a', 
     marginTop: 12, 
     marginHorizontal: 16 
+  },
+  nextNotification: {
+    backgroundColor: '#dcfce7',
+    borderColor: '#22c55e',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 16,
+    marginHorizontal: 16,
+    marginTop: 12,
+    alignItems: 'center',
+  },
+  nextNotificationText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#166534',
+    marginBottom: 4,
+  },
+  nextNotificationSubtext: {
+    fontSize: 14,
+    color: '#15803d',
+    textAlign: 'center',
   },
   loadingWrap: { 
     marginTop: 40, 

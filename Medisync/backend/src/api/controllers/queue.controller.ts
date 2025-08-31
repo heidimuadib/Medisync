@@ -1,12 +1,14 @@
 import { Request, Response } from 'express';
 import * as queueService from '../services/queue.service';
+import * as doctorService from '../services/doctor.service';
 import { io } from '../../server';
 import { pool } from '../../config/database';
 
 export const getDoctorQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
-    const queue = await queueService.getDoctorQueue(doctorId);
+    // Use doctor service which properly handles user ID to doctor ID mapping
+    const queue = await doctorService.getDoctorQueue(doctorId);
     res.status(200).json(queue);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch queue', error: error.message });
@@ -16,7 +18,18 @@ export const getDoctorQueue = async (req: Request, res: Response) => {
 export const getWalkInQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
-    const queue = await queueService.getWalkInQueue(doctorId);
+    // Get the doctor's actual ID from the user ID
+    const doctorResult = await pool.query(
+      'SELECT id FROM doctors WHERE user_id = $1',
+      [doctorId]
+    );
+    
+    if (doctorResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+    
+    const actualDoctorId = doctorResult.rows[0].id;
+    const queue = await queueService.getWalkInQueue(actualDoctorId);
     res.status(200).json(queue);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch walk-in queue', error: error.message });
@@ -26,7 +39,18 @@ export const getWalkInQueue = async (req: Request, res: Response) => {
 export const getScheduledQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
-    const queue = await queueService.getScheduledQueue(doctorId);
+    // Get the doctor's actual ID from the user ID
+    const doctorResult = await pool.query(
+      'SELECT id FROM doctors WHERE user_id = $1',
+      [doctorId]
+    );
+    
+    if (doctorResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+    
+    const actualDoctorId = doctorResult.rows[0].id;
+    const queue = await queueService.getScheduledQueue(actualDoctorId);
     res.status(200).json(queue);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch scheduled queue', error: error.message });
@@ -40,6 +64,25 @@ export const advanceQueue = async (req: Request, res: Response) => {
 
     // Emit the event to all clients in the doctor's room
     io.to(`queue:doctor:${doctorId}`).emit('queue:updated', updatedQueue);
+    
+    // Notify all patients in the queue about the advancement
+    for (const patient of updatedQueue) {
+      if (patient.patient_id) {
+        // Get the user ID for this patient
+        const patientResult = await pool.query(
+          'SELECT user_id FROM patients WHERE id = $1',
+          [patient.patient_id]
+        );
+        
+        if (patientResult.rows.length > 0) {
+          const patientUserId = patientResult.rows[0].user_id;
+          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+            message: 'Queue has advanced',
+            queueStatus: patient
+          });
+        }
+      }
+    }
 
     res.status(200).json(updatedQueue);
   } catch (error: any) {
@@ -142,9 +185,15 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
 
     console.log('Step 5: Emitting WebSocket update...');
     
-    // Emit queue update to doctor's room
-    io.to(`queue:doctor:${doctorId}`).emit('queue:updated', {
-      type: 'patient_joined',
+    // Get the updated queue for the doctor using doctor service
+    const updatedQueue = await doctorService.getDoctorQueue(doctorUserId);
+    
+    // Emit queue update to doctor's room with full queue data
+    io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
+    
+    // Emit update to the patient
+    io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+      message: 'Successfully joined queue',
       queueEntry
     });
 
@@ -201,10 +250,25 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
       console.log('Scheduled appointment finished:', queueStatus.id);
     }
 
-    // Emit queue update
-    io.to(`queue:doctor:${queueStatus.doctor_id}`).emit('queue:updated', {
-      type: 'patient_left',
-      patientId: patientUserId
+    // Get the doctor's user ID for socket room
+    const doctorResult = await pool.query(
+      'SELECT user_id FROM doctors WHERE id = $1',
+      [queueStatus.doctor_id]
+    );
+    
+    if (doctorResult.rowCount && doctorResult.rowCount > 0) {
+      const doctorUserId = doctorResult.rows[0].user_id;
+      
+      // Get the updated queue for the doctor using doctor service
+      const updatedQueue = await doctorService.getDoctorQueue(doctorUserId);
+      
+      // Emit queue update with full queue data
+      io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
+    }
+    
+    // Emit update to the patient
+    io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+      message: 'Successfully left queue'
     });
 
     res.status(200).json({ message: 'Successfully left queue' });
@@ -254,9 +318,93 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
 export const getQueueStats = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
-    const stats = await queueService.getQueueStats(doctorId);
+    // Get the doctor's actual ID from the user ID
+    const doctorResult = await pool.query(
+      'SELECT id FROM doctors WHERE user_id = $1',
+      [doctorId]
+    );
+    
+    if (doctorResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+    
+    const actualDoctorId = doctorResult.rows[0].id;
+    const stats = await queueService.getQueueStats(actualDoctorId);
     res.status(200).json(stats);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch queue stats', error: error.message });
+  }
+};
+
+// Test endpoint to verify database connection and queue functionality
+export const testQueueSystem = async (req: Request, res: Response) => {
+  try {
+    console.log('=== TESTING QUEUE SYSTEM ===');
+    
+    // Test 1: Check if we can connect to the database
+    const connectionTest = await pool.query('SELECT NOW() as current_time');
+    console.log('Database connection test:', connectionTest.rows[0]);
+    
+    // Test 2: Check if walk_in_queue table exists
+    const tableTest = await pool.query(`
+      SELECT table_name 
+      FROM information_schema.tables 
+      WHERE table_name = 'walk_in_queue'
+    `);
+    console.log('Table existence test:', tableTest.rows);
+    
+    // Test 3: Check table structure
+    const structureTest = await pool.query(`
+      SELECT column_name, data_type, is_nullable
+      FROM information_schema.columns 
+      WHERE table_name = 'walk_in_queue'
+      ORDER BY ordinal_position
+    `);
+    console.log('Table structure:', structureTest.rows);
+    
+    // Test 4: Check if function exists
+    const functionTest = await pool.query(`
+      SELECT routine_name 
+      FROM information_schema.routines 
+      WHERE routine_name = 'get_next_queue_number'
+    `);
+    console.log('Function existence test:', functionTest.rows);
+    
+    // Test 5: Check if we have doctors and patients
+    const doctorsTest = await pool.query('SELECT COUNT(*) as doctor_count FROM doctors');
+    const patientsTest = await pool.query('SELECT COUNT(*) as patient_count FROM patients');
+    console.log('Data counts:', {
+      doctors: doctorsTest.rows[0].doctor_count,
+      patients: patientsTest.rows[0].patient_count
+    });
+    
+    // Test 6: Check current queue state
+    const currentQueueTest = await pool.query(`
+      SELECT * FROM combined_queue_status 
+      WHERE queue_date = CURRENT_DATE 
+      ORDER BY doctor_id, queue_number
+    `);
+    console.log('Current queue state:', currentQueueTest.rows);
+    
+    res.status(200).json({
+      message: 'Queue system test completed',
+      results: {
+        connection: connectionTest.rows[0],
+        tableExists: tableTest.rows.length > 0,
+        tableStructure: structureTest.rows,
+        functionExists: functionTest.rows.length > 0,
+        dataCounts: {
+          doctors: doctorsTest.rows[0].doctor_count,
+          patients: patientsTest.rows[0].patient_count
+        },
+        currentQueue: currentQueueTest.rows
+      }
+    });
+  } catch (error: any) {
+    console.error('Queue system test failed:', error);
+    res.status(500).json({ 
+      message: 'Queue system test failed', 
+      error: error.message 
+    });
   }
 };

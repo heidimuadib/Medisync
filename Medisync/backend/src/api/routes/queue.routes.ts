@@ -7,11 +7,15 @@ import {
   addPatientToWalkInQueue,
   removePatientFromQueue,
   getPatientQueueStatus,
-  getQueueStats
+  getQueueStats,
+  testQueueSystem
 } from '../controllers/queue.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
+
+// Test endpoint (no authentication required for debugging)
+router.get('/test', testQueueSystem);
 
 // Doctor queue management routes
 router.get('/doctor/:doctorId', protect, getDoctorQueue);

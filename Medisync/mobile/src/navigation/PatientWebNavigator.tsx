@@ -1,6 +1,7 @@
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
 import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext';
+import { useAuth } from '../context/AuthContext';
 
 // Import screens
 import PatientDashboard from '../screens/patientscreen/dashboardtab/PatientDashboard';
@@ -32,11 +33,21 @@ function NavigatorInner() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const { activeScreen, setActiveScreen } = usePatientWebNav();
+  const { logout } = useAuth();
 
   const ActiveComponent =
     activeScreen === 'chat'
       ? PatientChatScreen
       : (allMenuItems.find((item) => item.id === activeScreen)?.component || PatientDashboard);
+
+  const handleLogout = () => {
+    if (typeof window !== 'undefined') {
+      const confirmed = window.confirm('Are you sure you want to logout?');
+      if (confirmed) {
+        logout();
+      }
+    }
+  };
 
   return (
     <div className="navigator-container">
@@ -59,6 +70,14 @@ function NavigatorInner() {
                 <span className="top-nav-label">{item.label}</span>
               </button>
             ))}
+          </div>
+
+          {/* Logout button on top nav for desktop */}
+          <div className="top-nav-actions">
+            <button className="logout-button" onClick={handleLogout}>
+              <span className="logout-icon">🚪</span>
+              <span className="logout-text">Logout</span>
+            </button>
           </div>
         </div>
       )}
@@ -96,25 +115,29 @@ function NavigatorInner() {
           .top-nav {
             background: white;
             border-bottom: 1px solid #e2e8f0;
-            padding: 16px 24px;
+            padding: 12px 24px;
             display: flex;
-            flex-direction: column;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
             gap: 16px;
           }
           
           .top-nav-header {
-            text-align: center;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 12px;
           }
           
           .app-title {
-            font-size: 24px;
+            font-size: 20px;
             font-weight: 700;
             color: #1e293b;
-            margin-bottom: 4px;
           }
           
           .app-subtitle {
-            font-size: 14px;
+            font-size: 12px;
             color: #64748b;
           }
           
@@ -122,16 +145,17 @@ function NavigatorInner() {
             display: flex;
             justify-content: center;
             gap: 8px;
+            flex: 1;
           }
           
           .top-nav-item {
             display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 10px 16px;
+            gap: 6px;
+            padding: 8px 12px;
             border: none;
             background: none;
-            border-radius: 8px;
+            border-radius: 6px;
             cursor: pointer;
             transition: all 0.2s;
           }
@@ -146,11 +170,42 @@ function NavigatorInner() {
           }
           
           .top-nav-icon {
-            font-size: 16px;
+            font-size: 14px;
           }
           
           .top-nav-label {
+            font-size: 13px;
+            font-weight: 500;
+          }
+          
+          .top-nav-actions {
+            display: flex;
+            align-items: center;
+          }
+          
+          .logout-button {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            background-color: rgba(239, 68, 68, 0.1);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+          }
+          
+          .logout-button:hover {
+            background-color: rgba(239, 68, 68, 0.2);
+          }
+          
+          .logout-icon {
             font-size: 14px;
+          }
+          
+          .logout-text {
+            font-size: 13px;
+            color: #ef4444;
             font-weight: 500;
           }
           
@@ -160,7 +215,7 @@ function NavigatorInner() {
           }
           
           .desktop-main {
-            padding: 20px;
+            padding: 16px;
           }
           
           .mobile-main {

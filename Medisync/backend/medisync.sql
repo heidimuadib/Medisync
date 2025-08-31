@@ -183,19 +183,35 @@ CREATE INDEX idx_walkin_queue_status ON walk_in_queue(status);
 
 -- Function to generate next queue number for a doctor on a specific date
 -- This function considers both scheduled appointments and walk-in patients
+-- and handles gaps in the sequence
 CREATE OR REPLACE FUNCTION get_next_queue_number(doctor_uuid UUID, queue_date_param DATE)
 RETURNS INT AS $$
 DECLARE
     next_number INT;
+    max_number INT;
 BEGIN
-    -- Get max queue number from both regular and walk-in queues
-    SELECT COALESCE(MAX(queue_number), 0) + 1
-    INTO next_number
+    -- Get the maximum queue number from both regular and walk-in queues
+    SELECT COALESCE(MAX(queue_number), 0)
+    INTO max_number
     FROM (
         SELECT queue_number FROM queue WHERE doctor_id = doctor_uuid AND queue_date = queue_date_param
         UNION ALL
         SELECT queue_number FROM walk_in_queue WHERE doctor_id = doctor_uuid AND queue_date = queue_date_param
     ) combined_queues;
+    
+    -- Find the first available number starting from 1
+    next_number := 1;
+    
+    -- Check if number 1 is available
+    WHILE EXISTS (
+        SELECT 1 FROM (
+            SELECT queue_number FROM queue WHERE doctor_id = doctor_uuid AND queue_date = queue_date_param
+            UNION ALL
+            SELECT queue_number FROM walk_in_queue WHERE doctor_id = doctor_uuid AND queue_date = queue_date_param
+        ) combined WHERE queue_number = next_number
+    ) LOOP
+        next_number := next_number + 1;
+    END LOOP;
     
     RETURN next_number;
 END;
