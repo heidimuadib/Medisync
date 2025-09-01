@@ -53,9 +53,9 @@ export default function ActionBar({
       maxWidth: isExtraSmall ? undefined : isSmall ? 300 : isMedium ? 350 : isLarge ? 400 : isExtraLarge ? 450 : is2XL ? 500 : 550,
     },
     buttonGroup: {
-      flexDirection: (isExtraSmall ? 'column' : 'row') as 'column' | 'row',
+      flexDirection: 'row' as const,
       gap: isExtraSmall ? 8 : isSmall ? 12 : isMedium ? 16 : isLarge ? 20 : isExtraLarge ? 24 : is2XL ? 28 : 32,
-      width: isExtraSmall ? undefined : undefined,
+      width: undefined,
     },
     actionButton: {
       paddingHorizontal: isExtraSmall ? 12 : isSmall ? 16 : isMedium ? 18 : isLarge ? 20 : isExtraLarge ? 22 : is2XL ? 24 : 26,
