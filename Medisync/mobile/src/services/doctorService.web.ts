@@ -29,3 +29,9 @@ export const advanceDoctorQueue = async (doctorId: string) => {
   const response = await axios.post(getApiUrl(`/queue/doctor/${doctorId}/next`), {}, headers);
   return response.data;
 };
+
+export const markCurrentPatientAsFinished = async (doctorId: string) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.post(getApiUrl(`/queue/doctor/${doctorId}/finish`), {}, headers);
+  return response.data;
+};

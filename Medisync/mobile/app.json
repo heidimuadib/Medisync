@@ -1,5 +1,20 @@
 {
   "plugins": [
     "expo-secure-store"
-  ]
+  ],
+  "extra": {
+    "eas": {
+      "projectId": "cf0df5bc-ab33-41a0-970f-1a42583efecc"
+    }
+  },
+  "expo": {
+    "android": {
+      "package": "com.zilchh.medisyncmobile"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "cf0df5bc-ab33-41a0-970f-1a42583efecc"
+      }
+    }
+  }
 }

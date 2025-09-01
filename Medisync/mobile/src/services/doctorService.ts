@@ -33,6 +33,12 @@ export const advanceDoctorQueue = async (doctorId: string) => {
   return response.data;
 };
 
+export const markCurrentPatientAsFinished = async (doctorId: string) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.post(getApiUrl(`/queue/doctor/${doctorId}/finish`), {}, headers);
+  return response.data;
+};
+
 export const updateAppointmentStatus = async (appointmentId: string, status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'IN_PROGRESS') => {
   const headers = await getAuthHeaders();
   const response = await axios.patch(getApiUrl(`/doctor/appointments/${appointmentId}/status`), { status }, headers);

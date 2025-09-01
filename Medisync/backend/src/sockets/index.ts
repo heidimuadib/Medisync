@@ -72,6 +72,17 @@ export default function registerSocketHandlers(io: Server) {
       socket.leave(`queue:patient:${patientUserId}`);
     });
 
+    // Notification handlers
+    socket.on('notifications:join', ({ userId }) => {
+      console.log('🔔 User joining notifications room:', userId);
+      socket.join(`notifications:${userId}`);
+    });
+
+    socket.on('notifications:leave', ({ userId }) => {
+      console.log('🔔 User leaving notifications room:', userId);
+      socket.leave(`notifications:${userId}`);
+    });
+
     socket.on('chat:join', ({ roomId }) => {
       console.log('💬 User joining chat room:', roomId);
       

@@ -1,49 +1,173 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Modal } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Modal, Alert } from 'react-native';
+import { useAuth } from '../../../../context/AuthContext';
+import { useSocket } from '../../../../context/SocketContext';
+import * as SecureStore from 'expo-secure-store';
+import axios from 'axios';
+import { getApiUrl } from '../../../../utils/networkConfig';
+import notificationService from '../../../../services/notificationService';
 
-// Mock notification data
-const mockNotifications = [
-  {
-    id: '1',
-    userAvatarUrl: 'https://randomuser.me/api/portraits/men/32.jpg',
-    userName: 'Juan Dela Cruz',
-    actionText: 'commented on your post',
-    timestamp: '2 hours ago',
-  },
-  {
-    id: '2',
-    userAvatarUrl: 'https://randomuser.me/api/portraits/women/44.jpg',
-    userName: 'Maria Santos',
-    actionText: 'liked your photo',
-    timestamp: '1 hour ago',
-  },
-  {
-    id: '3',
-    userAvatarUrl: 'https://randomuser.me/api/portraits/men/65.jpg',
-    userName: 'Pedro Reyes',
-    actionText: 'sent you a message',
-    timestamp: 'just now',
-  },
-];
+interface Notification {
+  id: string;
+  user_id: string;
+  notification_type: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  related_entity_id?: string;
+  created_at: string;
+}
 
 export function NotificationPopover() {
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState(mockNotifications);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState(false);
+  const { user } = useAuth();
+  const { socket } = useSocket();
 
-  // Unread count (all for demo)
-  const unreadCount = notifications.length;
+  // Initialize notification service
+  useEffect(() => {
+    notificationService.initialize();
+  }, []);
 
-  const handlePress = () => {
-    console.log('NotificationPopover pressed, current state:', isOpen);
-    setIsOpen(true);
-    console.log('Modal should now be open');
+  // Fetch notifications from backend
+  const fetchNotifications = async () => {
+    if (!user?.id) return;
+    
+    try {
+      setLoading(true);
+      const token = await SecureStore.getItemAsync('access_token');
+      const response = await axios.get(getApiUrl('/notifications'), {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      setNotifications(response.data as Notification[]);
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Mark notification as read
+  const markAsRead = async (notificationId: string) => {
+    try {
+      const token = await SecureStore.getItemAsync('access_token');
+      await axios.post(getApiUrl('/notifications/mark-read'), 
+        { notification_id: notificationId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      
+      // Update local state
+      setNotifications(prev => 
+        prev.map(n => 
+          n.id === notificationId ? { ...n, is_read: true } : n
+        )
+      );
+    } catch (error) {
+      console.error('Error marking notification as read:', error);
+    }
+  };
+
+  // Handle notification click
+  const handleNotificationPress = (notification: Notification) => {
+    if (!notification.is_read) {
+      markAsRead(notification.id);
+    }
+    
+    // Handle different notification types
+    switch (notification.notification_type) {
+      case 'QUEUE_UPDATE':
+        Alert.alert(notification.title, notification.message);
+        break;
+      case 'APPOINTMENT_REMINDER':
+        Alert.alert(notification.title, notification.message);
+        break;
+      default:
+        Alert.alert(notification.title, notification.message);
+    }
+  };
+
+  // Socket listeners for real-time notifications
+  useEffect(() => {
+    if (!socket || !user?.id) return;
+
+    // Join patient's notification room
+    socket.emit('notifications:join', { userId: user.id });
+
+    // Listen for new notifications
+    const handleNewNotification = (notification: Notification) => {
+      setNotifications(prev => [notification, ...prev]);
+      
+      // Show push notification
+      notificationService.scheduleLocalNotification(
+        notification.title,
+        notification.message,
+        { notificationId: notification.id, type: notification.notification_type }
+      );
+    };
+
+    // Listen for queue call notifications
+    const handleQueueCalled = (data: any) => {
+      const notification: Notification = {
+        id: `queue-${Date.now()}`,
+        user_id: user.id,
+        notification_type: 'QUEUE_UPDATE',
+        title: 'You are being called!',
+        message: data.message || 'Dr. is ready to see you. Please proceed to the consultation room.',
+        is_read: false,
+        created_at: new Date().toISOString()
+      };
+      
+      setNotifications(prev => [notification, ...prev]);
+      
+      // Show push notification
+      notificationService.scheduleLocalNotification(
+        'You are being called!',
+        'Dr. is ready to see you. Please proceed to the consultation room.',
+        { notificationId: notification.id, type: 'QUEUE_UPDATE' }
+      );
+    };
+
+    socket.on('notification:new', handleNewNotification);
+    socket.on('queue:patient_called', handleQueueCalled);
+
+    return () => {
+      socket.emit('notifications:leave', { userId: user.id });
+      socket.off('notification:new', handleNewNotification);
+      socket.off('queue:patient_called', handleQueueCalled);
+    };
+  }, [socket, user?.id]);
+
+  // Fetch notifications on mount and when modal opens
+  useEffect(() => {
+    fetchNotifications();
+  }, [user?.id]);
+
+  // Unread count
+  const unreadCount = notifications.filter(n => !n.is_read).length;
+
+  const formatTimestamp = (timestamp: string) => {
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60));
+    
+    if (diffInMinutes < 1) return 'just now';
+    if (diffInMinutes < 60) return `${diffInMinutes} minutes ago`;
+    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)} hours ago`;
+    return `${Math.floor(diffInMinutes / 1440)} days ago`;
   };
 
   return (
     <View style={styles.container}>
       <TouchableOpacity
         style={styles.bellButton}
-        onPress={handlePress}
+        onPress={() => setIsOpen(true)}
         activeOpacity={0.7}
       >
         <Text style={styles.bellIcon}>🔔</Text>
@@ -77,25 +201,40 @@ export function NotificationPopover() {
             </View>
             
             <ScrollView style={styles.notificationsList}>
-              {notifications.length === 0 ? (
+              {loading ? (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyText}>Loading notifications...</Text>
+                </View>
+              ) : notifications.length === 0 ? (
                 <View style={styles.emptyState}>
                   <Text style={styles.emptyText}>No notifications</Text>
                 </View>
               ) : (
-                notifications.map((n) => (
-                  <View key={n.id} style={styles.notificationItem}>
+                notifications.map((notification) => (
+                  <TouchableOpacity
+                    key={notification.id}
+                    style={[
+                      styles.notificationItem,
+                      !notification.is_read && styles.unreadNotification
+                    ]}
+                    onPress={() => handleNotificationPress(notification)}
+                  >
                     <View style={styles.avatarPlaceholder}>
                       <Text style={styles.avatarText}>
-                        {n.userName.charAt(0)}
+                        {notification.notification_type === 'QUEUE_UPDATE' ? '🏥' : '📋'}
                       </Text>
                     </View>
                     <View style={styles.notificationContent}>
                       <Text style={styles.notificationText}>
-                        <Text style={styles.userName}>{n.userName}</Text> {n.actionText}
+                        <Text style={styles.userName}>{notification.title}</Text>
                       </Text>
-                      <Text style={styles.timestamp}>{n.timestamp}</Text>
+                      <Text style={styles.notificationMessage}>{notification.message}</Text>
+                      <Text style={styles.timestamp}>{formatTimestamp(notification.created_at)}</Text>
                     </View>
-                  </View>
+                    {!notification.is_read && (
+                      <View style={styles.unreadDot} />
+                    )}
+                  </TouchableOpacity>
                 ))
               )}
             </ScrollView>
@@ -197,6 +336,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#f3f4f6',
     alignItems: 'flex-start',
+    backgroundColor: 'white',
+  },
+  unreadNotification: {
+    backgroundColor: '#fef3c7',
   },
   avatarPlaceholder: {
     width: 40,
@@ -208,9 +351,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   avatarText: {
-    color: 'white',
     fontSize: 16,
-    fontWeight: 'bold',
   },
   notificationContent: {
     flex: 1,
@@ -220,13 +361,27 @@ const styles = StyleSheet.create({
     color: '#111827',
     lineHeight: 20,
   },
+  notificationMessage: {
+    fontSize: 13,
+    color: '#6b7280',
+    marginTop: 2,
+    lineHeight: 18,
+  },
   userName: {
     fontWeight: '500',
   },
   timestamp: {
     fontSize: 12,
-    color: '#6b7280',
-    marginTop: 2,
+    color: '#9ca3af',
+    marginTop: 4,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#ef4444',
+    marginLeft: 8,
+    marginTop: 4,
   },
 });
 

@@ -76,6 +76,10 @@ export default function Container() {
     console.log('🔌 Patient joining personal queue room:', `queue:patient:${user.id}`);
     socket.emit('queue:patient:join', { patientUserId: user.id });
     
+    // Join notification room for real-time notifications
+    console.log('🔔 Patient joining notifications room:', `notifications:${user.id}`);
+    socket.emit('notifications:join', { userId: user.id });
+    
     const handleQueueUpdate = (data: any) => {
       console.log('📋 Patient queue update received:', data);
       
@@ -98,35 +102,27 @@ export default function Container() {
       
       // Show alert for being called
       Alert.alert(
-        data.notification?.title || 'You are being called!',
-        data.notification?.body || 'Please proceed to the consultation room.',
+        'You are being called!',
+        'Dr. is ready to see you. Please proceed to the consultation room.',
         [
-          {
-            text: 'OK',
-            onPress: () => {
-              // Reload queue status to update the UI
-              load();
-            }
-          }
+          { text: 'OK', onPress: () => load() }
         ]
       );
       
-      // Update status immediately
-      if (data.queueStatus) {
-        setStatus(prevStatus => ({
-          ...prevStatus,
-          status: data.queueStatus.status,
-          nowServing: `MS-${data.queueStatus.queue_number}`
-        }));
-      }
+      // Update status to reflect being called
+      setStatus(prevStatus => ({
+        ...prevStatus,
+        nowServing: `MS-${prevStatus.queueNumber}`,
+        peopleAhead: 0
+      }));
     };
-    
+
     socket.on('queue:patient_updated', handleQueueUpdate);
     socket.on('queue:patient_called', handlePatientCalled);
-    
+
     return () => {
-      console.log('🔌 Patient leaving personal queue room:', `queue:patient:${user.id}`);
       socket.emit('queue:patient:leave', { patientUserId: user.id });
+      socket.emit('notifications:leave', { userId: user.id });
       socket.off('queue:patient_updated', handleQueueUpdate);
       socket.off('queue:patient_called', handlePatientCalled);
     };

@@ -13,6 +13,35 @@ export const getScheduledQueue = async (doctorId: string) => {
   return await queueModel.getScheduledQueueByDoctorId(doctorId);
 };
 
+// Mark current patient as finished (without calling next patient)
+export const markCurrentPatientAsFinished = async (doctorId: string) => {
+  // 1. Get the current queue using the same query as getDoctorQueue
+  const queue = await getDoctorQueueDirect(doctorId);
+  console.log('[markCurrentPatientAsFinished] Current queue:', queue.map(q => ({id: q.id, status: q.status, patient: q.patient_name, queue_number: q.queue_number})));
+
+  // 2. Find the current patient in consultation
+  const currentPatientIndex = queue.findIndex(p => p.status === 'IN_CONSULTATION');
+
+  if (currentPatientIndex === -1) {
+    console.log('[markCurrentPatientAsFinished] No patient currently in consultation');
+    return queue; // Return current queue unchanged
+  }
+
+  // 3. Mark current patient as finished
+  const currentPatient = queue[currentPatientIndex];
+  console.log('[markCurrentPatientAsFinished] Marking patient as finished:', currentPatient.patient_name, currentPatient.queue_number);
+  await queueModel.updateQueueStatus(
+    currentPatient.id,
+    'FINISHED',
+    currentPatient.queue_type
+  );
+
+  // 4. Return the updated queue
+  const updatedQueue = await getDoctorQueueDirect(doctorId);
+  console.log('[markCurrentPatientAsFinished] Updated queue:', updatedQueue.map(q => ({id: q.id, status: q.status, patient: q.patient_name, queue_number: q.queue_number})));
+  return updatedQueue;
+};
+
 export const advanceQueue = async (doctorId: string) => {
   // 1. Get the current queue using the same query as getDoctorQueue
   const queue = await getDoctorQueueDirect(doctorId);

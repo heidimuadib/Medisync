@@ -1,10 +1,19 @@
 import { Router } from 'express';
-import { getNotifications, markNotificationRead } from '../controllers/notifications.controller';
+import { getNotifications, markNotificationAsRead, registerPushToken } from '../controllers/notifications.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
 
-router.get('/', protect, getNotifications);
-router.post('/mark-read', protect, markNotificationRead);
+// All routes require authentication
+router.use(protect);
+
+// Get user's notifications
+router.get('/', getNotifications);
+
+// Mark notification as read
+router.post('/mark-read', markNotificationAsRead);
+
+// Register push token for push notifications
+router.post('/register-token', registerPushToken);
 
 export default router;

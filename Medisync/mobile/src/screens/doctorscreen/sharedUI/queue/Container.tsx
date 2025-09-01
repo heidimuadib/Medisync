@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Alert, useWindowDimensions } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
-import { advanceDoctorQueue, fetchDoctorQueue } from '../../../../services/doctorService';
+import { advanceDoctorQueue, fetchDoctorQueue, markCurrentPatientAsFinished } from '../../../../services/doctorService';
 import NowServingCard from './NowServingCard';
 import UpcomingList from './UpcomingList';
 import QueueStats from './QueueStats';
@@ -223,7 +223,7 @@ export default function Container() {
             setAdvancing(true);
             try {
               console.log('Marking patient as finished:', nowServing);
-              await advanceDoctorQueue(doctorId);
+              await markCurrentPatientAsFinished(doctorId);
               // Don't reload immediately - let socket update handle it
             } catch (e) {
               console.error('Error marking patient as finished:', e);

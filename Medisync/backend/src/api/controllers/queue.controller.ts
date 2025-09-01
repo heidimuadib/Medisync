@@ -3,6 +3,7 @@ import * as queueService from '../services/queue.service';
 import * as doctorService from '../services/doctor.service';
 import { io } from '../../server';
 import { pool } from '../../config/database';
+import { getUserPushToken } from './notifications.controller';
 
 export const getDoctorQueue = async (req: Request, res: Response) => {
   try {
@@ -57,6 +58,32 @@ export const getScheduledQueue = async (req: Request, res: Response) => {
   }
 };
 
+export const markCurrentPatientAsFinished = async (req: Request, res: Response) => {
+  try {
+    const { doctorId } = req.params;
+    const updatedQueue = await queueService.markCurrentPatientAsFinished(doctorId);
+
+    console.log('=== MARK AS FINISHED DEBUG ===');
+    console.log('Updated queue:', updatedQueue);
+
+    // Emit the event to all clients in the doctor's room
+    io.to(`queue:doctor:${doctorId}`).emit('queue:updated', updatedQueue);
+    
+    // Emit queue stats update
+    const stats = await queueService.getQueueStats(doctorId);
+    io.to(`queue:doctor:${doctorId}`).emit('queue:stats_updated', stats);
+
+    res.status(200).json({ 
+      message: 'Patient marked as finished successfully',
+      queue: updatedQueue,
+      stats: stats
+    });
+  } catch (error: any) {
+    console.error('Error marking patient as finished:', error);
+    res.status(500).json({ message: 'Failed to mark patient as finished', error: error.message });
+  }
+};
+
 export const advanceQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
@@ -87,12 +114,28 @@ export const advanceQueue = async (req: Request, res: Response) => {
           // Special notification for the patient who was just called
           if (calledPatient && calledPatient.patient_id === patient.patient_id) {
             console.log(`Sending call notification to patient ${patientUserId}`);
-            // Insert notification into DB
+            
+            // Get user's push token
+            const pushToken = await getUserPushToken(patientUserId);
+            
+            // Insert notification into DB with push token
             await pool.query(
-              `INSERT INTO notifications (user_id, notification_type, title, message, is_read, related_entity_id)
-               VALUES ($1, 'QUEUE_UPDATE', $2, $3, false, NULL)`,
-              [patientUserId, 'You are being called!', 'Dr. is ready to see you. Please proceed to the consultation room.']
+              `INSERT INTO notifications (user_id, notification_type, title, message, is_read, related_entity_id, push_token)
+               VALUES ($1, 'QUEUE_UPDATE', $2, $3, false, NULL, $4)`,
+              [patientUserId, 'You are being called!', 'Dr. is ready to see you. Please proceed to the consultation room.', pushToken]
             );
+            
+            // Emit to patient's notification room
+            io.to(`notifications:${patientUserId}`).emit('notification:new', {
+              id: `queue-${Date.now()}`,
+              user_id: patientUserId,
+              notification_type: 'QUEUE_UPDATE',
+              title: 'You are being called!',
+              message: 'Dr. is ready to see you. Please proceed to the consultation room.',
+              is_read: false,
+              created_at: new Date().toISOString()
+            });
+            
             io.to(`queue:patient:${patientUserId}`).emit('queue:patient_called', {
               message: 'You are being called! Please proceed to the consultation room.',
               queueStatus: patient,
@@ -106,10 +149,10 @@ export const advanceQueue = async (req: Request, res: Response) => {
             });
           } else {
             // Regular queue update for other patients
-            io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
-              message: 'Queue has advanced',
-              queueStatus: patient
-            });
+          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+            message: 'Queue has advanced',
+            queueStatus: patient
+          });
           }
         }
       }

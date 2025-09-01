@@ -9,7 +9,8 @@ import {
   getPatientQueueStatus,
   getQueueStats,
   testQueueSystem,
-  testDoctorInfo
+  testDoctorInfo,
+  markCurrentPatientAsFinished
 } from '../controllers/queue.controller';
 import { protect } from '../middleware/auth.middleware';
 
@@ -24,6 +25,7 @@ router.get('/doctor/:doctorId', protect, getDoctorQueue);
 router.get('/doctor/:doctorId/walk-in', protect, getWalkInQueue);
 router.get('/doctor/:doctorId/scheduled', protect, getScheduledQueue);
 router.post('/doctor/:doctorId/next', protect, advanceQueue);
+router.post('/doctor/:doctorId/finish', protect, markCurrentPatientAsFinished);
 router.get('/doctor/:doctorId/stats', protect, getQueueStats);
 
 // Patient queue operations
