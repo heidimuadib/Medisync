@@ -80,12 +80,17 @@ export default function UpcomingList({ items, allQueueData, isMobile, isTablet, 
   };
 
   const handleSeeAll = () => {
+    console.log('See All clicked, allQueueData:', allQueueData);
     setModalVisible(true);
   };
 
   const handleCloseModal = () => {
     setModalVisible(false);
   };
+
+  // Debug logging
+  console.log('UpcomingList render - allQueueData:', allQueueData);
+  console.log('UpcomingList render - modalVisible:', modalVisible);
 
   return (
     <>

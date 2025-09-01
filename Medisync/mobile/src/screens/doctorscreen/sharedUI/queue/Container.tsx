@@ -150,6 +150,14 @@ export default function Container() {
   const waiting = useMemo(() => queue.filter(q => q.status === 'WAITING'), [queue]);
   const finished = useMemo(() => queue.filter(q => q.status === 'FINISHED'), [queue]);
 
+  // Debug logging
+  console.log('Container - Queue data:', { 
+    total: queue.length, 
+    waiting: waiting.length, 
+    nowServing: nowServing?.patient_name, 
+    finished: finished.length 
+  });
+
   const queueStats = useMemo(() => ({
     total: queue.length,
     waiting: waiting.length,

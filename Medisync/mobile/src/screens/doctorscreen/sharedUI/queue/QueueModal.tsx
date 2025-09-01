@@ -46,7 +46,7 @@ export default function QueueModal({
   isTablet, 
   isDesktop 
 }: Props) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   
   // Enhanced responsive breakpoints
   const isExtraSmall = width < 480;
@@ -180,16 +180,16 @@ export default function QueueModal({
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={styles.overlay}>
           <TouchableWithoutFeedback onPress={() => {}}>
-            <View style={[styles.modal, modalConfig.modal]}>
-                             <View style={styles.modalHeader}>
-                 <Text style={[styles.modalTitle, modalConfig.title]}>All Queue Patients</Text>
-                 <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <View style={[styles.modal, modalConfig.modal, { maxHeight: height * 0.8, width: Math.min(800, width * 0.9) }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, modalConfig.title]}>All Queue Patients</Text>
+                <TouchableOpacity onPress={onClose} style={styles.closeButton}>
                   <Text style={styles.closeButtonText}>✕</Text>
                 </TouchableOpacity>
               </View>
               
               <ScrollView 
-                style={styles.scrollContent}
+                contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
                 showsHorizontalScrollIndicator={false}
               >
@@ -216,8 +216,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 16,
     maxWidth: 800,
-    maxHeight: '80%',
-    width: '90%',
+    // maxHeight is provided dynamically
+    // width is provided dynamically
     shadowColor: '#000',
     shadowOpacity: 0.25,
     shadowRadius: 20,
@@ -250,7 +250,8 @@ const styles = StyleSheet.create({
     color: '#6b7280',
   },
   scrollContent: {
-    flex: 1,
+    paddingTop: 16,
+    paddingBottom: 24,
   },
   section: {
     marginBottom: 24,
