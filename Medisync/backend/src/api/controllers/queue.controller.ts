@@ -62,8 +62,15 @@ export const advanceQueue = async (req: Request, res: Response) => {
     const { doctorId } = req.params;
     const updatedQueue = await queueService.advanceQueue(doctorId);
 
+    console.log('=== QUEUE ADVANCEMENT DEBUG ===');
+    console.log('Updated queue:', updatedQueue);
+
     // Emit the event to all clients in the doctor's room
     io.to(`queue:doctor:${doctorId}`).emit('queue:updated', updatedQueue);
+    
+    // Find the patient who was just called (status changed to IN_CONSULTATION)
+    const calledPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
+    console.log('Called patient:', calledPatient);
     
     // Notify all patients in the queue about the advancement
     for (const patient of updatedQueue) {
@@ -76,16 +83,41 @@ export const advanceQueue = async (req: Request, res: Response) => {
         
         if (patientResult.rows.length > 0) {
           const patientUserId = patientResult.rows[0].user_id;
-          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
-            message: 'Queue has advanced',
-            queueStatus: patient
-          });
+          
+          // Special notification for the patient who was just called
+          if (calledPatient && calledPatient.patient_id === patient.patient_id) {
+            console.log(`Sending call notification to patient ${patientUserId}`);
+            // Insert notification into DB
+            await pool.query(
+              `INSERT INTO notifications (user_id, notification_type, title, message, is_read, related_entity_id)
+               VALUES ($1, 'QUEUE_UPDATE', $2, $3, false, NULL)`,
+              [patientUserId, 'You are being called!', 'Dr. is ready to see you. Please proceed to the consultation room.']
+            );
+            io.to(`queue:patient:${patientUserId}`).emit('queue:patient_called', {
+              message: 'You are being called! Please proceed to the consultation room.',
+              queueStatus: patient,
+              notification: {
+                type: 'CALLED',
+                title: 'You are being called!',
+                body: `Dr. is ready to see you. Please proceed to the consultation room.`,
+                queueNumber: `MS-${patient.queue_number}`,
+                timestamp: new Date().toISOString()
+              }
+            });
+          } else {
+            // Regular queue update for other patients
+            io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+              message: 'Queue has advanced',
+              queueStatus: patient
+            });
+          }
         }
       }
     }
 
     res.status(200).json(updatedQueue);
   } catch (error: any) {
+    console.error('Error advancing queue:', error);
     res.status(500).json({ message: 'Failed to advance queue', error: error.message });
   }
 };

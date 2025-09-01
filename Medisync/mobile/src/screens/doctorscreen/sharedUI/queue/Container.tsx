@@ -173,35 +173,48 @@ export default function Container() {
       Alert.alert('No Patients Waiting', 'There are no patients waiting in the queue.');
       return;
     }
+    
+    const nextPatient = waiting[0];
+    const queueTypeText = nextPatient.queue_type === 'walk_in' ? 'Walk-in Patient' : 'Scheduled Patient';
+    const reasonText = nextPatient.reason_for_visit ? `\nReason: ${nextPatient.reason_for_visit}` : '';
+    
     Alert.alert(
       'Call Next Patient',
-      `Call patient #${waiting[0].queue_number} - ${waiting[0].patient_name}?`,
+      `Call ${queueTypeText} #MS-${nextPatient.queue_number} - ${nextPatient.patient_name}?${reasonText}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Call Next',
+          text: 'Call Patient',
           onPress: async () => {
             setAdvancing(true);
             try {
+              console.log('Calling patient:', nextPatient);
               await advanceDoctorQueue(doctorId);
-              await load();
-            } catch (e) {} finally {
+              // Don't reload immediately - let socket update handle it
+            } catch (e) {
+              console.error('Error calling patient:', e);
+              Alert.alert('Error', 'Failed to call patient. Please try again.');
+            } finally {
               setAdvancing(false);
             }
           },
         },
       ]
     );
-  }, [doctorId, load, waiting]);
+  }, [doctorId, waiting]);
 
   const handleMarkAsFinished = useCallback(async () => {
     if (!nowServing) {
       Alert.alert('No Patient in Consultation', 'There is no patient currently in consultation.');
       return;
     }
+    
+    const queueTypeText = nowServing.queue_type === 'walk_in' ? 'Walk-in Patient' : 'Scheduled Patient';
+    const reasonText = nowServing.reason_for_visit ? `\nReason: ${nowServing.reason_for_visit}` : '';
+    
     Alert.alert(
       'Mark as Finished',
-      `Mark consultation with ${nowServing.patient_name} as finished?`,
+      `Mark consultation with ${queueTypeText} #MS-${nowServing.queue_number} - ${nowServing.patient_name} as finished?${reasonText}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -209,16 +222,20 @@ export default function Container() {
           onPress: async () => {
             setAdvancing(true);
             try {
+              console.log('Marking patient as finished:', nowServing);
               await advanceDoctorQueue(doctorId);
-              await load();
-            } catch (e) {} finally {
+              // Don't reload immediately - let socket update handle it
+            } catch (e) {
+              console.error('Error marking patient as finished:', e);
+              Alert.alert('Error', 'Failed to mark patient as finished. Please try again.');
+            } finally {
               setAdvancing(false);
             }
           },
         },
       ]
     );
-  }, [nowServing, doctorId, load]);
+  }, [nowServing, doctorId]);
 
   // Dynamic styles based on layout configuration
   const dynamicStyles = useMemo(() => ({

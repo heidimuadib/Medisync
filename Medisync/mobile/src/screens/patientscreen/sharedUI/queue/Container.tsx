@@ -92,13 +92,43 @@ export default function Container() {
       // Reload queue status when we receive an update
       load();
     };
+
+    const handlePatientCalled = (data: any) => {
+      console.log('🔔 Patient called notification received:', data);
+      
+      // Show alert for being called
+      Alert.alert(
+        data.notification?.title || 'You are being called!',
+        data.notification?.body || 'Please proceed to the consultation room.',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              // Reload queue status to update the UI
+              load();
+            }
+          }
+        ]
+      );
+      
+      // Update status immediately
+      if (data.queueStatus) {
+        setStatus(prevStatus => ({
+          ...prevStatus,
+          status: data.queueStatus.status,
+          nowServing: `MS-${data.queueStatus.queue_number}`
+        }));
+      }
+    };
     
     socket.on('queue:patient_updated', handleQueueUpdate);
+    socket.on('queue:patient_called', handlePatientCalled);
     
     return () => {
       console.log('🔌 Patient leaving personal queue room:', `queue:patient:${user.id}`);
       socket.emit('queue:patient:leave', { patientUserId: user.id });
       socket.off('queue:patient_updated', handleQueueUpdate);
+      socket.off('queue:patient_called', handlePatientCalled);
     };
   }, [socket, user?.id, load]);
 

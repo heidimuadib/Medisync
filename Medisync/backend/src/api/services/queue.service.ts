@@ -15,32 +15,49 @@ export const getScheduledQueue = async (doctorId: string) => {
 export const advanceQueue = async (doctorId: string) => {
   // 1. Get the current combined queue
   const queue = await queueModel.getQueueByDoctorId(doctorId);
+  console.log('[advanceQueue] Current queue:', queue.map(q => ({id: q.id, status: q.status, patient: q.patient_name, queue_number: q.queue_number})));
 
   // 2. Find the current and next patients
   const currentPatientIndex = queue.findIndex(p => p.status === 'IN_CONSULTATION');
   const nextPatientIndex = queue.findIndex(p => p.status === 'WAITING');
 
   // 3. Update their statuses in the database
-  if (currentPatientIndex !== -1) {
-    const currentPatient = queue[currentPatientIndex];
-    await queueModel.updateQueueStatus(
-      currentPatient.id, 
-      'FINISHED', 
-      currentPatient.queue_type
-    );
-  }
-  
-  if (nextPatientIndex !== -1) {
+  if (currentPatientIndex === -1 && nextPatientIndex !== -1) {
+    // No one in consultation yet, call the first waiting patient
     const nextPatient = queue[nextPatientIndex];
+    console.log('[advanceQueue] No one in consultation. Calling first patient:', nextPatient.patient_name, nextPatient.queue_number);
     await queueModel.updateQueueStatus(
-      nextPatient.id, 
-      'IN_CONSULTATION', 
+      nextPatient.id,
+      'IN_CONSULTATION',
       nextPatient.queue_type
     );
+  } else if (currentPatientIndex !== -1) {
+    // Someone is in consultation, finish them
+    const currentPatient = queue[currentPatientIndex];
+    console.log('[advanceQueue] Finishing current patient:', currentPatient.patient_name, currentPatient.queue_number);
+    await queueModel.updateQueueStatus(
+      currentPatient.id,
+      'FINISHED',
+      currentPatient.queue_type
+    );
+    if (nextPatientIndex !== -1) {
+      // Call the next waiting patient
+      const nextPatient = queue[nextPatientIndex];
+      console.log('[advanceQueue] Calling next patient:', nextPatient.patient_name, nextPatient.queue_number);
+      await queueModel.updateQueueStatus(
+        nextPatient.id,
+        'IN_CONSULTATION',
+        nextPatient.queue_type
+      );
+    }
+  } else {
+    console.log('[advanceQueue] No patients to advance.');
   }
 
   // 4. Return the updated queue
-  return await queueModel.getQueueByDoctorId(doctorId);
+  const updatedQueue = await queueModel.getQueueByDoctorId(doctorId);
+  console.log('[advanceQueue] Updated queue:', updatedQueue.map(q => ({id: q.id, status: q.status, patient: q.patient_name, queue_number: q.queue_number})));
+  return updatedQueue;
 };
 
 // Add patient to walk-in queue

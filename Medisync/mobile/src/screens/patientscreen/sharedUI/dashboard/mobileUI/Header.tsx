@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { NotificationPopover } from '../NotificationPopover';
 
 type Props = {
   userName?: string;
@@ -17,9 +18,7 @@ export default function Header({ userName = 'Maria', onProfilePress, onNotificat
           <Text style={styles.brandText}>Medisync</Text>
         </View>
         <View style={styles.actions}>
-          <TouchableOpacity style={styles.iconButton} onPress={onNotificationsPress}>
-            <Text style={styles.icon}>🔔</Text>
-          </TouchableOpacity>
+          <NotificationPopover />
           <TouchableOpacity style={styles.avatar} onPress={onProfilePress}>
             <Text style={styles.avatarText}>👤</Text>
           </TouchableOpacity>

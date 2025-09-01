@@ -116,7 +116,7 @@ export default function UpcomingList({ items, allQueueData, isMobile, isTablet, 
             <View key={item.id} style={[getRowStyle(), index === items.length - 1 && styles.lastRow]}>
               <View style={styles.rowLeft}>
                 <View style={styles.queueNumberContainer}>
-                  <Text style={styles.queueNumber}>#{item.queue_number}</Text>
+                  <Text style={styles.queueNumber}>MS-{item.queue_number}</Text>
                 </View>
                 <View style={[styles.queueTypeBadge, item.queue_type === 'walk_in' ? styles.walkInBadge : styles.scheduledBadge]}>
                   <Text style={styles.queueTypeText}>
