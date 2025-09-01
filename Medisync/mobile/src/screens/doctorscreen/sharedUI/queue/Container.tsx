@@ -313,6 +313,7 @@ export default function Container() {
           loading={advancing} 
           hasWaitingPatients={waiting.length > 0}
           hasPatientInConsultation={!!nowServing}
+          hasFinishedPatients={finished.length > 0}
           isMobile={isMobile}
           isTablet={isTablet}
           isDesktop={isDesktop}

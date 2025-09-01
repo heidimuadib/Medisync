@@ -7,6 +7,7 @@ type Props = {
   loading: boolean;
   hasWaitingPatients: boolean;
   hasPatientInConsultation: boolean;
+  hasFinishedPatients: boolean;
   isMobile?: boolean;
   isTablet?: boolean;
   isDesktop?: boolean;
@@ -18,6 +19,7 @@ export default function ActionBar({
   loading,
   hasWaitingPatients,
   hasPatientInConsultation,
+  hasFinishedPatients,
   isMobile,
   isTablet,
   isDesktop
@@ -76,6 +78,27 @@ export default function ActionBar({
     },
   };
 
+  // Smart button text logic
+  const getCallButtonText = () => {
+    if (loading) return 'Processing...';
+    
+    // If no one has been served yet (no finished patients and no one in consultation)
+    if (!hasFinishedPatients && !hasPatientInConsultation) {
+      return 'Call First Patient';
+    }
+    
+    // Otherwise, it's "Call Next Patient"
+    return 'Call Next Patient';
+  };
+
+  // Smart hint text logic
+  const getHintText = () => {
+    if (!hasFinishedPatients && !hasPatientInConsultation) {
+      return 'Start your queue by calling the first patient, then manage consultations';
+    }
+    return 'Manage your patient queue - call next patient or mark current consultation as finished';
+  };
+
   return (
     <View style={[styles.actionBar, responsiveConfig.actionBar]}>
       <View style={[styles.actionContent, responsiveConfig.actionContent]}>
@@ -84,7 +107,7 @@ export default function ActionBar({
             Queue Control
           </Text>
           <Text style={[styles.actionHint, responsiveConfig.actionHint]} numberOfLines={2}>
-            Manage your patient queue - call next patient or mark current consultation as finished
+            {getHintText()}
           </Text>
         </View>
         <View style={[styles.buttonGroup, responsiveConfig.buttonGroup]}>
@@ -100,7 +123,7 @@ export default function ActionBar({
             accessibilityRole="button"
           >
             <Text style={[styles.actionButtonText, responsiveConfig.actionButtonText]}>
-              {loading ? 'Processing...' : 'Call Next Patient'}
+              {getCallButtonText()}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
