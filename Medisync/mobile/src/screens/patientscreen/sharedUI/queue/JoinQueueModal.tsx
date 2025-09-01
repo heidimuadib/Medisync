@@ -12,7 +12,7 @@ type Doctor = {
 type Props = {
   visible: boolean;
   onClose: () => void;
-  onJoin: (doctorUserId: string, reasonForVisit?: string) => void;
+  onJoin: (doctorUserId: string, reasonForVisit?: string, doctorInfo?: {name: string, department: string}) => void;
   loading: boolean;
 };
 
@@ -46,7 +46,13 @@ export default function JoinQueueModal({ visible, onClose, onJoin, loading }: Pr
 
   const handleJoin = () => {
     if (selectedDoctor) {
-      onJoin(selectedDoctor, reasonForVisit.trim() || undefined);
+      const selectedDoctorData = doctors.find(d => d.id === selectedDoctor);
+      const doctorInfo = selectedDoctorData ? {
+        name: `Dr. ${selectedDoctorData.first_name} ${selectedDoctorData.last_name}`,
+        department: selectedDoctorData.specialization || 'General Medicine'
+      } : undefined;
+      
+      onJoin(selectedDoctor, reasonForVisit.trim() || undefined, doctorInfo);
     }
   };
 

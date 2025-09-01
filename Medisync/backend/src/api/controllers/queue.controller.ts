@@ -191,10 +191,37 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     // Emit queue update to doctor's room with full queue data
     io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
     
-    // Emit update to the patient
+    // Get doctor information for the patient response
+    let doctorInfo = { name: 'Unknown', department: 'General Medicine' };
+    try {
+      const doctorResult = await pool.query(
+        `SELECT 
+          u.first_name, 
+          u.last_name, 
+          s.name as specialization
+         FROM doctors d
+         JOIN users u ON d.user_id = u.id
+         JOIN specializations s ON d.specialization_id = s.id
+         WHERE d.id = $1`,
+        [doctorId]
+      );
+      
+      if (doctorResult.rows.length > 0) {
+        const doctor = doctorResult.rows[0];
+        const firstName = doctor.first_name || '';
+        const lastName = doctor.last_name || '';
+        doctorInfo.name = `${firstName} ${lastName}`.trim() || 'Unknown Doctor';
+        doctorInfo.department = doctor.specialization || 'General Medicine';
+      }
+    } catch (doctorError: any) {
+      console.error('Error fetching doctor info for socket response:', doctorError);
+    }
+
+    // Emit update to the patient with doctor information
     io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
       message: 'Successfully joined queue',
-      queueEntry
+      queueEntry,
+      doctorInfo
     });
 
     console.log('=== SUCCESS: Patient added to walk-in queue ===');
@@ -286,31 +313,164 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
     const patientUserId = (req as any).user?.id;
 
     if (!patientUserId) {
-      return res.status(500).json({ message: 'User not authenticated' });
+      return res.status(401).json({ message: 'User not authenticated' });
     }
 
+    console.log('Getting queue status for patient user ID:', patientUserId);
+
     const queueStatus = await queueService.getPatientQueueStatus(patientUserId);
+    console.log('Queue status result:', queueStatus);
+    console.log('Queue status type:', typeof queueStatus);
+    console.log('Queue status keys:', queueStatus ? Object.keys(queueStatus) : 'null');
+    
+    if (queueStatus) {
+      console.log('Queue status details:', {
+        id: queueStatus.id,
+        doctor_id: queueStatus.doctor_id,
+        queue_type: queueStatus.queue_type,
+        queue_number: queueStatus.queue_number,
+        status: queueStatus.status
+      });
+    }
     
     if (!queueStatus) {
+      console.log('No queue status found for patient');
       return res.status(200).json({ 
         joined: false,
         message: 'Patient not in any queue'
       });
     }
 
-    res.status(200).json({
+    console.log('Processing queue status for doctor ID:', queueStatus.doctor_id);
+
+    // Get doctor information with enhanced error handling
+    let doctorName = 'Unknown';
+    let department = 'General Medicine';
+    
+    try {
+      console.log('Fetching doctor info for doctor_id:', queueStatus.doctor_id);
+      
+      const doctorResult = await pool.query(
+        `SELECT 
+          u.first_name, 
+          u.last_name, 
+          s.name as specialization
+         FROM doctors d
+         JOIN users u ON d.user_id = u.id
+         JOIN specializations s ON d.specialization_id = s.id
+         WHERE d.id = $1`,
+        [queueStatus.doctor_id]
+      );
+
+      console.log('Doctor query result:', doctorResult.rows);
+      console.log('Doctor query row count:', doctorResult.rowCount);
+      
+      if (doctorResult.rows.length > 0) {
+        const doctor = doctorResult.rows[0];
+        console.log('Doctor data:', doctor);
+        
+        const firstName = doctor.first_name || '';
+        const lastName = doctor.last_name || '';
+        doctorName = `${firstName} ${lastName}`.trim();
+        
+        if (!doctorName) {
+          doctorName = 'Unknown Doctor';
+        }
+        
+        department = doctor.specialization || 'General Medicine';
+        
+        console.log('Processed doctor info:', { doctorName, department });
+      } else {
+        console.log('No doctor found with ID:', queueStatus.doctor_id);
+        
+        // Try alternative query to see if doctor exists at all
+        const doctorExistsResult = await pool.query(
+          'SELECT id FROM doctors WHERE id = $1',
+          [queueStatus.doctor_id]
+        );
+        console.log('Doctor exists check:', doctorExistsResult.rows);
+        
+        // Try to get any doctor info as fallback
+        const anyDoctorResult = await pool.query(
+          `SELECT 
+            u.first_name, 
+            u.last_name, 
+            s.name as specialization
+           FROM doctors d
+           JOIN users u ON d.user_id = u.id
+           JOIN specializations s ON d.specialization_id = s.id
+           LIMIT 1`
+        );
+        console.log('Any doctor fallback:', anyDoctorResult.rows);
+      }
+    } catch (doctorError: any) {
+      console.error('Error fetching doctor info:', doctorError);
+      console.error('Doctor error stack:', doctorError.stack);
+      // Continue with default values
+    }
+
+    // Format queue position as MS-1
+    const queuePosition = `MS-${queueStatus.queue_number || 1}`;
+
+    // Calculate people ahead with error handling
+    let peopleAhead = 0;
+    try {
+      const peopleAheadResult = await pool.query(
+        `SELECT COUNT(*) as count FROM (
+          SELECT queue_number FROM queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'WAITING' AND queue_number < $2
+          UNION ALL
+          SELECT queue_number FROM walk_in_queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'WAITING' AND queue_number < $2
+        ) combined`,
+        [queueStatus.doctor_id, queueStatus.queue_number]
+      );
+      
+      peopleAhead = parseInt(peopleAheadResult.rows[0]?.count || '0');
+    } catch (peopleAheadError) {
+      console.error('Error calculating people ahead:', peopleAheadError);
+      peopleAhead = 0;
+    }
+
+    // Get current patient being served with error handling
+    let nowServing = null;
+    try {
+      const nowServingResult = await pool.query(
+        `SELECT queue_number FROM (
+          SELECT queue_number FROM queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'IN_CONSULTATION'
+          UNION ALL
+          SELECT queue_number FROM walk_in_queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'IN_CONSULTATION'
+        ) combined LIMIT 1`,
+        [queueStatus.doctor_id]
+      );
+      
+      nowServing = nowServingResult.rows.length > 0 ? `MS-${nowServingResult.rows[0].queue_number}` : null;
+    } catch (nowServingError) {
+      console.error('Error getting current patient:', nowServingError);
+      nowServing = null;
+    }
+
+    const response = {
       joined: true,
-      queueType: queueStatus.queue_type,
-      queueNumber: queueStatus.queue_number,
-      status: queueStatus.status,
-      reasonForVisit: queueStatus.reason_for_visit,
-      checkInTime: queueStatus.check_in_time
-    });
+      queueType: queueStatus.queue_type || 'walk_in',
+      queueNumber: queuePosition,
+      status: queueStatus.status || 'WAITING',
+      reasonForVisit: queueStatus.reason_for_visit || null,
+      checkInTime: queueStatus.check_in_time || new Date().toISOString(),
+      doctorName: doctorName,
+      department: department,
+      peopleAhead: peopleAhead,
+      nowServing: nowServing,
+      etaMinutes: peopleAhead * 15 // Estimate 15 minutes per patient
+    };
+
+    console.log('Final response:', response);
+    res.status(200).json(response);
   } catch (error: any) {
     console.error('Error getting patient queue status:', error);
+    console.error('Error stack:', error.stack);
     res.status(500).json({ 
       message: 'Failed to get queue status', 
-      error: error.message 
+      error: error.message,
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
   }
 };
@@ -404,6 +564,78 @@ export const testQueueSystem = async (req: Request, res: Response) => {
     console.error('Queue system test failed:', error);
     res.status(500).json({ 
       message: 'Queue system test failed', 
+      error: error.message 
+    });
+  }
+};
+
+// Test endpoint to verify doctor information
+export const testDoctorInfo = async (req: Request, res: Response) => {
+  try {
+    console.log('=== TESTING DOCTOR INFO ===');
+    
+    // Test 1: Get all doctors with their specializations
+    const allDoctorsResult = await pool.query(
+      `SELECT 
+        d.id as doctor_id,
+        u.first_name, 
+        u.last_name, 
+        s.name as specialization
+       FROM doctors d
+       JOIN users u ON d.user_id = u.id
+               JOIN specializations s ON d.specialization_id = s.id
+       ORDER BY u.first_name`
+    );
+    console.log('All doctors with specializations:', allDoctorsResult.rows);
+    
+    // Test 2: Get a specific doctor (first one)
+    if (allDoctorsResult.rows.length > 0) {
+      const firstDoctor = allDoctorsResult.rows[0];
+      console.log('Testing with first doctor:', firstDoctor);
+      
+      const specificDoctorResult = await pool.query(
+        `SELECT 
+          u.first_name, 
+          u.last_name, 
+          s.name as specialization
+         FROM doctors d
+         JOIN users u ON d.user_id = u.id
+         JOIN specializations s ON d.specialization_id = s.id
+         WHERE d.id = $1`,
+        [firstDoctor.doctor_id]
+      );
+      console.log('Specific doctor query result:', specificDoctorResult.rows);
+    }
+    
+    // Test 3: Check if there are any patients in queue
+    const queueCheckResult = await pool.query(
+      `SELECT 
+        wq.id,
+        wq.doctor_id,
+        wq.patient_id,
+        wq.queue_number,
+        wq.status,
+        u.first_name as patient_first_name,
+        u.last_name as patient_last_name
+       FROM walk_in_queue wq
+       JOIN patients p ON wq.patient_id = p.id
+       JOIN users u ON p.user_id = u.id
+       WHERE wq.queue_date = CURRENT_DATE
+       LIMIT 5`
+    );
+    console.log('Current queue entries:', queueCheckResult.rows);
+    
+    res.status(200).json({
+      message: 'Doctor info test completed',
+      results: {
+        allDoctors: allDoctorsResult.rows,
+        currentQueue: queueCheckResult.rows
+      }
+    });
+  } catch (error: any) {
+    console.error('Doctor info test failed:', error);
+    res.status(500).json({ 
+      message: 'Doctor info test failed', 
       error: error.message 
     });
   }

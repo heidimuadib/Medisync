@@ -38,6 +38,7 @@ export default function Container() {
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showJoinModal, setShowJoinModal] = useState(false);
+  const [selectedDoctorInfo, setSelectedDoctorInfo] = useState<{name: string, department: string} | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -46,8 +47,8 @@ export default function Container() {
       setStatus({
         joined: !!data?.joined,
         queueNumber: data?.queueNumber,
-        doctorName: data?.doctorName,
-        department: data?.department,
+        doctorName: data?.doctorName || selectedDoctorInfo?.name || 'Unknown',
+        department: data?.department || selectedDoctorInfo?.department || 'General Medicine',
         nowServing: data?.nowServing,
         peopleAhead: data?.peopleAhead,
         etaMinutes: data?.etaMinutes,
@@ -77,6 +78,17 @@ export default function Container() {
     
     const handleQueueUpdate = (data: any) => {
       console.log('📋 Patient queue update received:', data);
+      
+      // If we have doctor info in the socket response, update it immediately
+      if (data.doctorInfo) {
+        console.log('📋 Updating doctor info from socket:', data.doctorInfo);
+        setStatus(prevStatus => ({
+          ...prevStatus,
+          doctorName: data.doctorInfo.name || prevStatus.doctorName,
+          department: data.doctorInfo.department || prevStatus.department
+        }));
+      }
+      
       // Reload queue status when we receive an update
       load();
     };
@@ -90,11 +102,17 @@ export default function Container() {
     };
   }, [socket, user?.id, load]);
 
-  const onJoin = useCallback(async (doctorUserId: string, reasonForVisit?: string) => {
+  const onJoin = useCallback(async (doctorUserId: string, reasonForVisit?: string, doctorInfo?: {name: string, department: string}) => {
     setJoining(true);
     try {
       setError(null);
-      console.log('Joining queue with doctor:', doctorUserId, 'reason:', reasonForVisit);
+      console.log('Joining queue with doctor:', doctorUserId, 'reason:', reasonForVisit, 'doctorInfo:', doctorInfo);
+      
+      // Store selected doctor info as fallback
+      if (doctorInfo) {
+        setSelectedDoctorInfo(doctorInfo);
+      }
+      
       await patientJoinWalkInQueue(doctorUserId, reasonForVisit);
       console.log('Successfully joined queue');
       await load();

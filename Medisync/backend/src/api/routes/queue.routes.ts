@@ -8,14 +8,16 @@ import {
   removePatientFromQueue,
   getPatientQueueStatus,
   getQueueStats,
-  testQueueSystem
+  testQueueSystem,
+  testDoctorInfo
 } from '../controllers/queue.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
 
-// Test endpoint (no authentication required for debugging)
+// Test endpoints (no authentication required for debugging)
 router.get('/test', testQueueSystem);
+router.get('/test-doctor-info', testDoctorInfo);
 
 // Doctor queue management routes
 router.get('/doctor/:doctorId', protect, getDoctorQueue);

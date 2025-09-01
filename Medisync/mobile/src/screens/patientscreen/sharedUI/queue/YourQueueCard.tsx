@@ -52,7 +52,7 @@ export default function YourQueueCard({
           <View style={styles.infoSection}>
             <Text style={styles.sectionTitle}>Your Position</Text>
             <View style={styles.positionRow}>
-              <Text style={styles.queueNumber}>#{queueNumber}</Text>
+              <Text style={styles.queueNumber}>{queueNumber}</Text>
               {peopleAhead !== undefined && (
                 <Text style={styles.peopleAhead}>
                   {peopleAhead === 0 ? 'You are next!' : `${peopleAhead} ${peopleAhead === 1 ? 'person' : 'people'} ahead`}
