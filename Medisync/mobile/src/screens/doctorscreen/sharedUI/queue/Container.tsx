@@ -223,7 +223,7 @@ export default function Container() {
       paddingHorizontal: layoutConfig.paddingHorizontal,
     },
     scrollContent: {
-      paddingBottom: layoutConfig.actionBarHeight + 20,
+      paddingBottom: 20,
       paddingHorizontal: 0,
     },
     title: {
@@ -287,6 +287,11 @@ export default function Container() {
             <View style={dynamicStyles.rightColumn}>
               <UpcomingList 
                 items={waiting} 
+                allQueueData={{
+                  waiting,
+                  inConsultation: nowServing ? [nowServing] : [],
+                  finished
+                }}
                 isMobile={isMobile} 
                 isTablet={isTablet} 
                 isDesktop={isDesktop} 
@@ -294,17 +299,17 @@ export default function Container() {
             </View>
           </View>
         )}
+        <ActionBar 
+          onNext={handleNext} 
+          onMarkFinished={handleMarkAsFinished}
+          loading={advancing} 
+          hasWaitingPatients={waiting.length > 0}
+          hasPatientInConsultation={!!nowServing}
+          isMobile={isMobile}
+          isTablet={isTablet}
+          isDesktop={isDesktop}
+        />
       </ScrollView>
-      <ActionBar 
-        onNext={handleNext} 
-        onMarkFinished={handleMarkAsFinished}
-        loading={advancing} 
-        hasWaitingPatients={waiting.length > 0}
-        hasPatientInConsultation={!!nowServing}
-        isMobile={isMobile}
-        isTablet={isTablet}
-        isDesktop={isDesktop}
-      />
     </View>
   );
 }

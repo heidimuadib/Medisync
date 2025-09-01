@@ -1,5 +1,6 @@
-import React from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions, TouchableOpacity } from 'react-native';
+import QueueModal from './QueueModal';
 
 type QueueEntry = {
   id: string;
@@ -18,13 +19,29 @@ type QueueEntry = {
 
 type Props = {
   items: QueueEntry[];
+  allQueueData?: {
+    waiting: QueueEntry[];
+    inConsultation: QueueEntry[];
+    finished: QueueEntry[];
+  };
   isMobile?: boolean;
   isTablet?: boolean;
   isDesktop?: boolean;
 };
 
-export default function UpcomingList({ items, isMobile, isTablet, isDesktop }: Props) {
+export default function UpcomingList({ items, allQueueData, isMobile, isTablet, isDesktop }: Props) {
+  const [modalVisible, setModalVisible] = useState(false);
   const { width } = useWindowDimensions();
+  
+  // Enhanced responsive breakpoints
+  const isExtraSmall = width < 480;
+  const isSmall = width >= 480 && width < 640;
+  const isMedium = width >= 640 && width < 768;
+  const isLarge = width >= 768 && width < 1024;
+  const isExtraLarge = width >= 1024 && width < 1280;
+  const is2XL = width >= 1280 && width < 1536;
+  const is3XL = width >= 1536;
+
   // Compute breakpoints if not provided
   const _isMobile = isMobile ?? width < 768;
   const _isTablet = isTablet ?? (width >= 768 && width < 1024);
@@ -55,44 +72,85 @@ export default function UpcomingList({ items, isMobile, isTablet, isDesktop }: P
     return styles.patientName;
   };
 
+  // Responsive configuration for See All button
+  const seeAllButtonConfig = {
+    fontSize: isExtraSmall ? 12 : isSmall ? 13 : isMedium ? 14 : isLarge ? 15 : isExtraLarge ? 16 : is2XL ? 17 : 18,
+    paddingHorizontal: isExtraSmall ? 8 : isSmall ? 10 : isMedium ? 12 : isLarge ? 14 : isExtraLarge ? 16 : is2XL ? 18 : 20,
+    paddingVertical: isExtraSmall ? 4 : isSmall ? 5 : isMedium ? 6 : isLarge ? 7 : isExtraLarge ? 8 : is2XL ? 9 : 10,
+  };
+
+  const handleSeeAll = () => {
+    setModalVisible(true);
+  };
+
+  const handleCloseModal = () => {
+    setModalVisible(false);
+  };
+
   return (
-    <View style={getCardStyle()}>
-      <Text style={getTitleStyle()}>Up Next ({items.length})</Text>
-      {items.length === 0 ? (
-        <Text style={styles.muted}>No patients waiting</Text>
-      ) : (
-        items.map((item: QueueEntry, index: number) => (
-          <View key={item.id} style={[getRowStyle(), index === items.length - 1 && styles.lastRow]}>
-            <View style={styles.rowLeft}>
-              <View style={styles.queueNumberContainer}>
-                <Text style={styles.queueNumber}>#{item.queue_number}</Text>
-              </View>
-              <View style={[styles.queueTypeBadge, item.queue_type === 'walk_in' ? styles.walkInBadge : styles.scheduledBadge]}>
-                <Text style={styles.queueTypeText}>
-                  {item.queue_type === 'walk_in' ? 'Walk-in' : 'Scheduled'}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.patientInfo}>
-              <Text style={getPatientNameStyle()}>{item.patient_name}</Text>
-              {item.reason_for_visit && (
-                <Text style={styles.reasonText} numberOfLines={2}>
-                  {item.reason_for_visit}
-                </Text>
-              )}
-            </View>
-            <View style={styles.rowRight}>
-              <Text style={styles.checkInTime}>
-                {new Date(item.check_in_time).toLocaleTimeString([], { 
-                  hour: '2-digit', 
-                  minute: '2-digit' 
-                })}
+    <>
+      <View style={getCardStyle()}>
+        <View style={styles.headerRow}>
+          <Text style={getTitleStyle()}>Up Next ({items.length})</Text>
+          {allQueueData && (
+            <TouchableOpacity 
+              style={[styles.seeAllButton, seeAllButtonConfig]} 
+              onPress={handleSeeAll}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.seeAllButtonText, { fontSize: seeAllButtonConfig.fontSize }]}>
+                See All
               </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        {items.length === 0 ? (
+          <Text style={styles.muted}>No patients waiting</Text>
+        ) : (
+          items.map((item: QueueEntry, index: number) => (
+            <View key={item.id} style={[getRowStyle(), index === items.length - 1 && styles.lastRow]}>
+              <View style={styles.rowLeft}>
+                <View style={styles.queueNumberContainer}>
+                  <Text style={styles.queueNumber}>#{item.queue_number}</Text>
+                </View>
+                <View style={[styles.queueTypeBadge, item.queue_type === 'walk_in' ? styles.walkInBadge : styles.scheduledBadge]}>
+                  <Text style={styles.queueTypeText}>
+                    {item.queue_type === 'walk_in' ? 'Walk-in' : 'Scheduled'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.patientInfo}>
+                <Text style={getPatientNameStyle()}>{item.patient_name}</Text>
+                {item.reason_for_visit && (
+                  <Text style={styles.reasonText} numberOfLines={2}>
+                    {item.reason_for_visit}
+                  </Text>
+                )}
+              </View>
+              <View style={styles.rowRight}>
+                <Text style={styles.checkInTime}>
+                  {new Date(item.check_in_time).toLocaleTimeString([], { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                  })}
+                </Text>
+              </View>
             </View>
-          </View>
-        ))
+          ))
+        )}
+      </View>
+      
+      {allQueueData && (
+        <QueueModal
+          visible={modalVisible}
+          onClose={handleCloseModal}
+          queueData={allQueueData}
+          isMobile={isMobile}
+          isTablet={isTablet}
+          isDesktop={isDesktop}
+        />
       )}
-    </View>
+    </>
   );
 }
 
@@ -280,5 +338,21 @@ const styles = StyleSheet.create({
     color: '#9ca3af',
     fontWeight: '500',
     textAlign: 'left',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  seeAllButton: {
+    backgroundColor: '#3b82f6',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  seeAllButtonText: {
+    color: '#ffffff',
+    fontWeight: '600',
   },
 });

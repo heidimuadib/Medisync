@@ -126,14 +126,17 @@ export default function ActionBar({
 
 const styles = StyleSheet.create({
   actionBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     backgroundColor: '#ffffff',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#e5e7eb',
-    zIndex: 100,
+    marginTop: 12,
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+    alignSelf: 'stretch',
+    minWidth: 200,
+    width: '100%',
   },
   actionContent: {
     justifyContent: 'space-between',
