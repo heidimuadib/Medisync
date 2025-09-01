@@ -72,7 +72,7 @@ export const getScheduledQueueByDoctorId = async (doctorId: string): Promise<Que
      FROM queue q
      JOIN appointments a ON q.appointment_id = a.id
      JOIN patients p ON a.patient_id = p.id
-     JOIN users u ON p.user_id = p.id
+     JOIN users u ON p.user_id = u.id
      WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE
      ORDER BY q.queue_number ASC`,
     [doctorId]
