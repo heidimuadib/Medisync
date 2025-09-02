@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity } from 'react-native';
 import { usePatientQueue } from '../../sharedlogic/queue/usePatientQueue';
+import { useToast } from '../../sharedlogic/queue/useToast';
 import YourQueueCard from './YourQueueCard';
 import NowServingCard from './NowServingCard';
 import LastCalledList from './LastCalledList';
 import FloatingActionButton from './FloatingActionButton';
 import JoinQueueModal from './JoinQueueModal';
+import Toast from './Toast';
 
 export default function Container() {
   const {
@@ -23,6 +25,8 @@ export default function Container() {
     onLeave,
     isNext,
   } = usePatientQueue();
+
+  const { toast, hideToast } = useToast(status);
 
   const [showJoinModal, setShowJoinModal] = useState(false);
 
@@ -48,13 +52,6 @@ export default function Container() {
         </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={scrollContentStyle}>
-        {isNext && (
-          <View style={styles.nextNotification}>
-            <Text style={styles.nextNotificationText}>🎉 You're Next!</Text>
-            <Text style={styles.nextNotificationSubtext}>Please be ready for your consultation</Text>
-          </View>
-        )}
-
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {loading ? (
           <View style={styles.loadingWrap}>
@@ -155,6 +152,7 @@ export default function Container() {
           </View>
         </View>
       </Modal>
+      <Toast toast={toast} hideToast={hideToast} />
     </View>
   );
 }
@@ -188,27 +186,6 @@ const styles = StyleSheet.create({
     color: '#0f172a', 
     marginTop: 12, 
     marginHorizontal: 16 
-  },
-  nextNotification: {
-    backgroundColor: '#dcfce7',
-    borderColor: '#22c55e',
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 16,
-    marginHorizontal: 16,
-    marginTop: 12,
-    alignItems: 'center',
-  },
-  nextNotificationText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#166534',
-    marginBottom: 4,
-  },
-  nextNotificationSubtext: {
-    fontSize: 14,
-    color: '#15803d',
-    textAlign: 'center',
   },
   loadingWrap: { 
     marginTop: 40, 
