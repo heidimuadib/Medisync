@@ -77,11 +77,12 @@ export const getPatientWalkInHistory = async (req: Request, res: Response) => {
         wq.consultation_start_time,
         wq.consultation_end_time,
         wq.queue_date,
-        d.first_name as doctor_first_name,
-        d.last_name as doctor_last_name,
+        u.first_name as doctor_first_name,
+        u.last_name as doctor_last_name,
         s.name as specialization
        FROM walk_in_queue wq
        JOIN doctors d ON wq.doctor_id = d.id
+       JOIN users u ON d.user_id = u.id
        JOIN specializations s ON d.specialization_id = s.id
        JOIN patients p ON wq.patient_id = p.id
        WHERE p.user_id = $1
