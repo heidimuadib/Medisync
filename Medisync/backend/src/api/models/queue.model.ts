@@ -246,7 +246,7 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
         wq.consultation_end_time
        FROM walk_in_queue wq
        JOIN patients p ON wq.patient_id = p.id
-       WHERE p.user_id = $1 AND wq.queue_date = CURRENT_DATE
+       WHERE p.user_id = $1 AND wq.queue_date = CURRENT_DATE AND wq.status <> 'FINISHED'
        LIMIT 1`,
       [patientUserId]
     );
@@ -283,7 +283,7 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
        FROM queue q
        JOIN appointments a ON q.appointment_id = a.id
        JOIN patients p ON a.patient_id = p.id
-       WHERE p.user_id = $1 AND q.queue_date = CURRENT_DATE
+       WHERE p.user_id = $1 AND q.queue_date = CURRENT_DATE AND q.status <> 'FINISHED'
        LIMIT 1`,
       [patientUserId]
     );

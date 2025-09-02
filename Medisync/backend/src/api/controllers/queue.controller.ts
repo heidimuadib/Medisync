@@ -58,6 +58,45 @@ export const getScheduledQueue = async (req: Request, res: Response) => {
   }
 };
 
+export const getPatientWalkInHistory = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user?.id;
+    
+    if (!userId) {
+      return res.status(401).json({ message: 'User not authenticated' });
+    }
+
+    // Get patient's walk-in history
+    const result = await pool.query(
+      `SELECT 
+        wq.id,
+        wq.queue_number,
+        wq.reason_for_visit,
+        wq.status,
+        wq.check_in_time,
+        wq.consultation_start_time,
+        wq.consultation_end_time,
+        wq.queue_date,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        s.name as specialization
+       FROM walk_in_queue wq
+       JOIN doctors d ON wq.doctor_id = d.id
+       JOIN specializations s ON d.specialization_id = s.id
+       JOIN patients p ON wq.patient_id = p.id
+       WHERE p.user_id = $1
+       ORDER BY wq.queue_date DESC, wq.check_in_time DESC
+       LIMIT 50`,
+      [userId]
+    );
+
+    res.status(200).json(result.rows);
+  } catch (error: any) {
+    console.error('Error fetching walk-in history:', error);
+    res.status(500).json({ message: 'Failed to fetch walk-in history', error: error.message });
+  }
+};
+
 export const markCurrentPatientAsFinished = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
@@ -65,6 +104,54 @@ export const markCurrentPatientAsFinished = async (req: Request, res: Response) 
 
     console.log('=== MARK AS FINISHED DEBUG ===');
     console.log('Updated queue:', updatedQueue);
+
+    // Find the patient who was just marked as finished
+    const finishedPatient = updatedQueue.find(p => p.status === 'FINISHED' && p.queue_type === 'walk_in');
+    
+    if (finishedPatient && finishedPatient.patient_id) {
+      // Get the user ID for this patient
+      const patientResult = await pool.query(
+        'SELECT user_id FROM patients WHERE id = $1',
+        [finishedPatient.patient_id]
+      );
+      
+      if (patientResult.rows.length > 0) {
+        const patientUserId = patientResult.rows[0].user_id;
+        
+        // Get user's push token
+        const pushToken = await getUserPushToken(patientUserId);
+        
+        // Insert notification into DB with push token
+        await pool.query(
+          `INSERT INTO notifications (user_id, notification_type, title, message, is_read, related_entity_id, push_token)
+           VALUES ($1, 'QUEUE_UPDATE', $2, $3, false, NULL, $4)`,
+          [patientUserId, 'Consultation Completed!', 'Your consultation has been completed. Thank you for visiting!', pushToken]
+        );
+        
+        // Emit to patient's notification room
+        io.to(`notifications:${patientUserId}`).emit('notification:new', {
+          id: `finished-${Date.now()}`,
+          user_id: patientUserId,
+          notification_type: 'QUEUE_UPDATE',
+          title: 'Consultation Completed!',
+          message: 'Your consultation has been completed. Thank you for visiting!',
+          is_read: false,
+          created_at: new Date().toISOString()
+        });
+        
+        // Emit queue update to patient
+        io.to(`queue:patient:${patientUserId}`).emit('queue:patient_finished', {
+          message: 'Your consultation has been completed!',
+          queueStatus: null, // Patient is no longer in queue
+          notification: {
+            type: 'FINISHED',
+            title: 'Consultation Completed!',
+            body: 'Your consultation has been completed. Thank you for visiting!',
+            timestamp: new Date().toISOString()
+          }
+        });
+      }
+    }
 
     // Emit the event to all clients in the doctor's room
     io.to(`queue:doctor:${doctorId}`).emit('queue:updated', updatedQueue);

@@ -10,7 +10,8 @@ import {
   getQueueStats,
   testQueueSystem,
   testDoctorInfo,
-  markCurrentPatientAsFinished
+  markCurrentPatientAsFinished,
+  getPatientWalkInHistory
 } from '../controllers/queue.controller';
 import { protect } from '../middleware/auth.middleware';
 
@@ -32,5 +33,6 @@ router.get('/doctor/:doctorId/stats', protect, getQueueStats);
 router.post('/patient/walk-in', protect, addPatientToWalkInQueue);
 router.post('/patient/leave', protect, removePatientFromQueue);
 router.get('/patient/status', protect, getPatientQueueStatus);
+router.get('/patient/walk-in-history', protect, getPatientWalkInHistory);
 
 export default router;

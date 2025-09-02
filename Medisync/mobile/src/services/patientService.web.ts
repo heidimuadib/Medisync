@@ -102,6 +102,17 @@ export const fetchDoctors = async () => {
   }
 };
 
+export const fetchPatientWalkInHistory = async () => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.get(getApiUrl('/queue/patient/walk-in-history'), headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching walk-in history:', error);
+    handleApiError(error);
+  }
+};
+
 // --- Queue (Patient) ---
 export const patientCheckInToAppointment = async (appointmentId: string) => {
   try {

@@ -56,6 +56,12 @@ export const fetchDoctors = async () => {
   return response.data;
 };
 
+export const fetchPatientWalkInHistory = async () => {
+  const headers = await getAuthHeaders();
+  const response = await axios.get(getApiUrl('/queue/patient/walk-in-history'), headers);
+  return response.data;
+};
+
 // --- Queue (Patient) ---
 export const patientCheckInToAppointment = async (appointmentId: string) => {
   const headers = await getAuthHeaders();
