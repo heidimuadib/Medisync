@@ -37,21 +37,15 @@ export default function Container() {
     <View style={containerStyle}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 16, marginTop: 12 }}>
         <Text style={styles.title}>Queue</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={styles.realTimeIndicator}>
-            <View style={styles.realTimeDot} />
-            <Text style={styles.realTimeText}>Live Updates</Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => {
-              setShowHistory(true);
-              loadHistory();
-            }}
-            style={{ padding: 8, marginLeft: 16 }}
-          >
-            <Text style={{ color: '#2563eb', fontWeight: 'bold', fontSize: 16 }}>See History</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          onPress={() => {
+            setShowHistory(true);
+            loadHistory();
+          }}
+          style={{ padding: 8 }}
+        >
+          <Text style={{ color: '#2563eb', fontWeight: 'bold', fontSize: 16 }}>See History</Text>
+        </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={scrollContentStyle}>
         {isNext && (
@@ -309,28 +303,6 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     color: '#666',
-  },
-  realTimeIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#e0f2fe',
-    borderRadius: 15,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: '#a0c4fe',
-  },
-  realTimeDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#3b82f6',
-    marginRight: 5,
-  },
-  realTimeText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#3b82f6',
   },
 });
 
