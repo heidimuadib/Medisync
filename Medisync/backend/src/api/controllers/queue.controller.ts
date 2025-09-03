@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as queueService from '../services/queue.service';
 import * as doctorService from '../services/doctor.service';
+import * as queueModel from '../models/queue.model';
 import { io } from '../../server';
 import { pool } from '../../config/database';
 import { getUserPushToken } from './notifications.controller';
@@ -160,6 +161,47 @@ export const markCurrentPatientAsFinished = async (req: Request, res: Response) 
     // Emit queue stats update
     const stats = await queueService.getQueueStats(doctorId);
     io.to(`queue:doctor:${doctorId}`).emit('queue:stats_updated', stats);
+    
+    // BROADCAST TO ALL CONNECTED CLIENTS (this ensures all patients see the updates)
+    const nowServingPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
+    const nowServing = nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null;
+    
+    io.emit('queue:global_update', {
+      doctorId: doctorId,
+      message: 'Queue status updated',
+      nowServing: nowServing,
+      queueLength: updatedQueue.filter(p => p.status === 'WAITING').length,
+      timestamp: new Date().toISOString()
+    });
+    
+    // Notify all patients in the queue about the status change
+    for (const patient of updatedQueue) {
+      if (patient.patient_id) {
+        // Get the user ID for this patient
+        const patientResult = await pool.query(
+          'SELECT user_id FROM patients WHERE id = $1',
+          [patient.patient_id]
+        );
+        
+        if (patientResult.rows.length > 0) {
+          const patientUserId = patientResult.rows[0].user_id;
+          
+          // Find the current patient being served
+          const nowServingPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
+          const nowServing = nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null;
+          const peopleAhead = updatedQueue.filter(p => p.status === 'WAITING' && p.queue_number < patient.queue_number).length;
+          
+          console.log(`Updating patient ${patientUserId} after patient finished - nowServing: ${nowServing}, peopleAhead: ${peopleAhead}`);
+          
+          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+            message: 'Queue status updated',
+            queueStatus: patient,
+            nowServing: nowServing,
+            peopleAhead: peopleAhead
+          });
+        }
+      }
+    }
 
     res.status(200).json({ 
       message: 'Patient marked as finished successfully',
@@ -175,6 +217,9 @@ export const markCurrentPatientAsFinished = async (req: Request, res: Response) 
 export const advanceQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
+    console.log('=== QUEUE ADVANCEMENT DEBUG ===');
+    console.log('Advancing queue for doctor ID:', doctorId);
+    
     const updatedQueue = await queueService.advanceQueue(doctorId);
 
     console.log('=== QUEUE ADVANCEMENT DEBUG ===');
@@ -186,6 +231,21 @@ export const advanceQueue = async (req: Request, res: Response) => {
     // Find the patient who was just called (status changed to IN_CONSULTATION)
     const calledPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
     console.log('Called patient:', calledPatient);
+    
+    // Calculate the current nowServing information
+    const nowServingPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
+    const nowServing = nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null;
+    console.log('Current nowServing:', nowServing);
+    
+    // BROADCAST TO ALL CONNECTED CLIENTS (this ensures all patients see the updates)
+    // This is a more direct approach that doesn't require complex room management
+    io.emit('queue:global_update', {
+      doctorId: doctorId,
+      message: 'Queue has advanced',
+      nowServing: nowServing,
+      queueLength: updatedQueue.filter(p => p.status === 'WAITING').length,
+      timestamp: new Date().toISOString()
+    });
     
     // Notify all patients in the queue about the advancement
     for (const patient of updatedQueue) {
@@ -237,10 +297,15 @@ export const advanceQueue = async (req: Request, res: Response) => {
             });
           } else {
             // Regular queue update for other patients
-          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
-            message: 'Queue has advanced',
-            queueStatus: patient
-          });
+            const peopleAhead = updatedQueue.filter(p => p.status === 'WAITING' && p.queue_number < patient.queue_number).length;
+            console.log(`Updating patient ${patientUserId} - nowServing: ${nowServing}, peopleAhead: ${peopleAhead}`);
+            
+            io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+              message: 'Queue has advanced',
+              queueStatus: patient,
+              nowServing: nowServing,
+              peopleAhead: peopleAhead
+            });
           }
         }
       }
@@ -380,11 +445,16 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
       console.error('Error fetching doctor info for socket response:', doctorError);
     }
 
-    // Emit update to the patient with doctor information
+    // Find the current patient being served
+    const nowServingPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
+    
+    // Emit update to the patient with enhanced information
     io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
       message: 'Successfully joined queue',
       queueEntry,
-      doctorInfo
+      doctorInfo,
+      nowServing: nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null,
+      peopleAhead: updatedQueue.filter(p => p.status === 'WAITING' && p.queue_number < queueEntry.queue_number).length
     });
 
     console.log('=== SUCCESS: Patient added to walk-in queue ===');
@@ -454,12 +524,37 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
       
       // Emit queue update with full queue data
       io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
+      
+      // Find the current patient being served after this patient left
+      const nowServingPatient = updatedQueue.find((p: any) => p.status === 'IN_CONSULTATION');
+      
+      // Emit update to the patient
+      io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+        message: 'Successfully left queue',
+        nowServing: nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null,
+        peopleAhead: 0 // Patient is no longer in queue
+      });
+      
+      // Also notify other patients in the queue about the patient leaving
+      for (const patient of updatedQueue) {
+        if (patient.patient_id) {
+          const otherPatientResult = await pool.query(
+            'SELECT user_id FROM patients WHERE id = $1',
+            [patient.patient_id]
+          );
+          
+          if (otherPatientResult.rows.length > 0) {
+            const otherPatientUserId = otherPatientResult.rows[0].user_id;
+            io.to(`queue:patient:${otherPatientUserId}`).emit('queue:patient_updated', {
+              message: 'Queue updated - patient left',
+              queueStatus: patient,
+              nowServing: nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null,
+              peopleAhead: updatedQueue.filter((p: any) => p.status === 'WAITING' && p.queue_number < patient.queue_number).length
+            });
+          }
+        }
+      }
     }
-    
-    // Emit update to the patient
-    io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
-      message: 'Successfully left queue'
-    });
 
     res.status(200).json({ message: 'Successfully left queue' });
   } catch (error: any) {
@@ -596,16 +691,26 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
     // Get current patient being served with error handling
     let nowServing = null;
     try {
+      console.log('Fetching current patient being served for doctor_id:', queueStatus.doctor_id);
+      
+      // Use the same approach as the queue service to get the current patient
       const nowServingResult = await pool.query(
         `SELECT queue_number FROM (
           SELECT queue_number FROM queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'IN_CONSULTATION'
           UNION ALL
           SELECT queue_number FROM walk_in_queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'IN_CONSULTATION'
-        ) combined LIMIT 1`,
+        ) combined ORDER BY queue_number ASC LIMIT 1`,
         [queueStatus.doctor_id]
       );
       
-      nowServing = nowServingResult.rows.length > 0 ? `MS-${nowServingResult.rows[0].queue_number}` : null;
+      console.log('Now serving query result:', nowServingResult.rows);
+      
+      if (nowServingResult.rows.length > 0) {
+        nowServing = `MS-${nowServingResult.rows[0].queue_number}`;
+        console.log('Found patient being served:', nowServing);
+      } else {
+        console.log('No patient currently being served');
+      }
     } catch (nowServingError) {
       console.error('Error getting current patient:', nowServingError);
       nowServing = null;
@@ -641,21 +746,75 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
 export const getQueueStats = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
+    const stats = await queueService.getQueueStats(doctorId);
+    res.status(200).json(stats);
+  } catch (error: any) {
+    console.error('Error getting queue stats:', error);
+    res.status(500).json({ message: 'Failed to get queue stats', error: error.message });
+  }
+};
+
+// Debug endpoint to check queue status
+export const debugQueueStatus = async (req: Request, res: Response) => {
+  try {
+    const { doctorId } = req.params;
+    console.log('=== DEBUG QUEUE STATUS ===');
+    console.log('Checking queue status for doctor ID:', doctorId);
+    
     // Get the doctor's actual ID from the user ID
     const doctorResult = await pool.query(
       'SELECT id FROM doctors WHERE user_id = $1',
       [doctorId]
     );
     
-    if (doctorResult.rowCount === 0) {
+    if (doctorResult.rows.length === 0) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
     
     const actualDoctorId = doctorResult.rows[0].id;
-    const stats = await queueService.getQueueStats(actualDoctorId);
-    res.status(200).json(stats);
+    console.log('Actual doctor ID:', actualDoctorId);
+    
+    // Check walk-in queue
+    const walkInQueue = await pool.query(
+      `SELECT id, queue_number, status, patient_id, reason_for_visit 
+       FROM walk_in_queue 
+       WHERE doctor_id = $1 AND queue_date = CURRENT_DATE 
+       ORDER BY queue_number ASC`,
+      [actualDoctorId]
+    );
+    
+    // Check scheduled queue
+    const scheduledQueue = await pool.query(
+      `SELECT id, queue_number, status, appointment_id 
+       FROM queue 
+       WHERE doctor_id = $1 AND queue_date = CURRENT_DATE 
+       ORDER BY queue_number ASC`,
+      [actualDoctorId]
+    );
+    
+    // Get current patient being served
+    const nowServing = await pool.query(
+      `SELECT queue_number FROM (
+        SELECT queue_number FROM queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'IN_CONSULTATION'
+        UNION ALL
+        SELECT queue_number FROM walk_in_queue WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'IN_CONSULTATION'
+      ) combined ORDER BY queue_number ASC LIMIT 1`,
+      [actualDoctorId]
+    );
+    
+    const debugInfo = {
+      doctorId: actualDoctorId,
+      walkInQueue: walkInQueue.rows,
+      scheduledQueue: scheduledQueue.rows,
+      nowServing: nowServing.rows.length > 0 ? `MS-${nowServing.rows[0].queue_number}` : null,
+      timestamp: new Date().toISOString()
+    };
+    
+    console.log('Debug info:', debugInfo);
+    res.status(200).json(debugInfo);
   } catch (error: any) {
-    res.status(500).json({ message: 'Failed to fetch queue stats', error: error.message });
+    console.error('Error in debug queue status:', error);
+    res.status(500).json({ message: 'Failed to get debug info', error: error.message });
   }
 };
 
@@ -915,9 +1074,9 @@ export const testDoctorInfo = async (req: Request, res: Response) => {
        JOIN patients p ON wq.patient_id = p.id
        JOIN users u ON p.user_id = u.id
        WHERE wq.queue_date = CURRENT_DATE
-       LIMIT 5`
+       ORDER BY wq.doctor_id, wq.queue_number`
     );
-    console.log('Current queue entries:', queueCheckResult.rows);
+    console.log('Current walk-in queue:', queueCheckResult.rows);
     
     res.status(200).json({
       message: 'Doctor info test completed',
@@ -930,6 +1089,116 @@ export const testDoctorInfo = async (req: Request, res: Response) => {
     console.error('Doctor info test failed:', error);
     res.status(500).json({ 
       message: 'Doctor info test failed', 
+      error: error.message 
+    });
+  }
+};
+
+// Test endpoint to manually test queue status updates
+export const testQueueStatusUpdate = async (req: Request, res: Response) => {
+  try {
+    const { doctorId, queueId, newStatus, queueType } = req.body;
+    console.log('=== TESTING QUEUE STATUS UPDATE ===');
+    console.log('Request:', { doctorId, queueId, newStatus, queueType });
+    
+    if (!doctorId || !queueId || !newStatus || !queueType) {
+      return res.status(400).json({ 
+        message: 'Missing required parameters: doctorId, queueId, newStatus, queueType' 
+      });
+    }
+    
+    // Update the queue status
+    await queueModel.updateQueueStatus(queueId, newStatus, queueType);
+    console.log('Queue status updated successfully');
+    
+    // Get the updated queue
+    const updatedQueue = await queueService.getDoctorQueue(doctorId);
+    console.log('Updated queue:', updatedQueue);
+    
+    // Find the current patient being served
+    const nowServingPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
+    const nowServing = nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null;
+    console.log('Current nowServing:', nowServing);
+    
+    // Emit global update to all connected clients
+    io.emit('queue:global_update', {
+      doctorId: doctorId,
+      message: 'Queue status updated (test)',
+      nowServing: nowServing,
+      queueLength: updatedQueue.filter(p => p.status === 'WAITING').length,
+      timestamp: new Date().toISOString()
+    });
+    
+    // Emit update to all patients in the queue
+    for (const patient of updatedQueue) {
+      if (patient.patient_id) {
+        const patientResult = await pool.query(
+          'SELECT user_id FROM patients WHERE id = $1',
+          [patient.patient_id]
+        );
+        
+        if (patientResult.rows.length > 0) {
+          const patientUserId = patientResult.rows[0].user_id;
+          const peopleAhead = updatedQueue.filter(p => p.status === 'WAITING' && p.queue_number < patient.queue_number).length;
+          
+          console.log(`Emitting update to patient ${patientUserId} - nowServing: ${nowServing}, peopleAhead: ${peopleAhead}`);
+          
+          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+            message: 'Queue status updated (test)',
+            queueStatus: patient,
+            nowServing: nowServing,
+            peopleAhead: peopleAhead
+          });
+        }
+      }
+    }
+    
+    res.status(200).json({
+      message: 'Queue status update test completed',
+      updatedQueue,
+      nowServing
+    });
+  } catch (error: any) {
+    console.error('Queue status update test failed:', error);
+    res.status(500).json({ 
+      message: 'Queue status update test failed', 
+      error: error.message 
+    });
+  }
+};
+
+// Simple test endpoint to trigger global queue update
+export const testGlobalQueueUpdate = async (req: Request, res: Response) => {
+  try {
+    const { doctorId, nowServing } = req.body;
+    console.log('=== TESTING GLOBAL QUEUE UPDATE ===');
+    console.log('Request:', { doctorId, nowServing });
+    
+    if (!doctorId) {
+      return res.status(400).json({ 
+        message: 'Missing required parameter: doctorId' 
+      });
+    }
+    
+    // Emit global update to all connected clients
+    io.emit('queue:global_update', {
+      doctorId: doctorId,
+      message: 'Global queue update test',
+      nowServing: nowServing || null,
+      queueLength: 0,
+      timestamp: new Date().toISOString()
+    });
+    
+    console.log('Global queue update emitted successfully');
+    
+    res.status(200).json({
+      message: 'Global queue update test completed',
+      nowServing: nowServing || null
+    });
+  } catch (error: any) {
+    console.error('Global queue update test failed:', error);
+    res.status(500).json({ 
+      message: 'Global queue update test failed', 
       error: error.message 
     });
   }

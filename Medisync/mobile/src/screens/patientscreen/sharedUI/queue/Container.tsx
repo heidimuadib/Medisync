@@ -1,263 +1,59 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Alert, Modal, TouchableOpacity } from 'react-native';
-import { getPatientQueueStatus, patientJoinWalkInQueue, patientLeaveQueue, fetchDoctors, fetchPatientWalkInHistory } from '../../../../services/patientService';
-import { useAuth } from '../../../../context/AuthContext';
-import { useSocket } from '../../../../context/SocketContext';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity } from 'react-native';
+import { usePatientQueue } from '../../sharedlogic/queue/usePatientQueue';
 import YourQueueCard from './YourQueueCard';
 import NowServingCard from './NowServingCard';
 import LastCalledList from './LastCalledList';
 import FloatingActionButton from './FloatingActionButton';
 import JoinQueueModal from './JoinQueueModal';
 
-type QueueStatus = {
-  joined: boolean;
-  queueNumber?: string;
-  doctorName?: string;
-  department?: string;
-  nowServing?: string;
-  peopleAhead?: number;
-  etaMinutes?: number;
-  lastCalled?: Array<{ id: string; code: string; calledAt: string }>;
-  queueType?: 'scheduled' | 'walk_in';
-  reasonForVisit?: string;
-};
-
-type Doctor = {
-  id: string;
-  first_name: string;
-  last_name: string;
-  specialization?: string;
-};
-
 export default function Container() {
-  const [status, setStatus] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [joining, setJoining] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [doctors, setDoctors] = useState<any[]>([]);
-  const [selectedDoctor, setSelectedDoctor] = useState<string>('');
+  const {
+    status,
+    loading,
+    joining,
+    leaving,
+    error,
+    showHistory,
+    setShowHistory,
+    history,
+    historyLoading,
+    loadHistory,
+    onJoin,
+    onLeave,
+    isNext,
+  } = usePatientQueue();
+
   const [showJoinModal, setShowJoinModal] = useState(false);
-  const [selectedDoctorInfo, setSelectedDoctorInfo] = useState<{name: string, department: string} | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
-  const [history, setHistory] = useState<any[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const { user } = useAuth();
-  const { socket } = useSocket();
 
-  const loadHistory = useCallback(async () => {
-    try {
-      setHistoryLoading(true);
-      const historyData = await fetchPatientWalkInHistory();
-      setHistory(historyData as any[]);
-    } catch (error) {
-      console.error('Error loading history:', error);
-      setError('Failed to load history');
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, []);
-
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      const data = await getPatientQueueStatus() as QueueStatus;
-      setStatus({
-        joined: !!data?.joined,
-        queueNumber: data?.queueNumber,
-        doctorName: data?.doctorName || 'Unknown',
-        department: data?.department || 'General Medicine',
-        nowServing: data?.nowServing,
-        peopleAhead: data?.peopleAhead,
-        etaMinutes: data?.etaMinutes,
-        lastCalled: data?.lastCalled || [],
-        queueType: data?.queueType,
-        reasonForVisit: data?.reasonForVisit,
-      });
-    } catch (e: any) {
-      setError(e?.message || 'Failed to load queue status');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-    const id = setInterval(load, 10000);
-    return () => clearInterval(id);
-  }, [load]);
-
-  // Socket updates for real-time queue status changes
-  useEffect(() => {
-    if (!socket || !user?.id) return;
-    
-    console.log('🔌 Patient joining personal queue room:', `queue:patient:${user.id}`);
-    socket.emit('queue:patient:join', { patientUserId: user.id });
-    
-    // Join notification room for real-time notifications
-    console.log('🔔 Patient joining notifications room:', `notifications:${user.id}`);
-    socket.emit('notifications:join', { userId: user.id });
-    
-    const handleQueueUpdate = (data: any) => {
-      console.log('📋 Patient queue update received:', data);
-      
-      // If we have doctor info in the socket response, update it immediately
-      if (data.doctorInfo) {
-        console.log('📋 Updating doctor info from socket:', data.doctorInfo);
-        setStatus((prevStatus: any) => ({
-          ...prevStatus,
-          doctorName: data?.doctorName || selectedDoctorInfo?.name || 'Unknown',
-          department: data?.department || selectedDoctorInfo?.department || 'General Medicine',
-        }));
-      }
-      
-      // Reload queue status when we receive an update
-      load();
-    };
-
-    // Listen for queue call notifications
-    const handlePatientCalled = (data: any) => {
-      console.log('Patient called:', data);
-      const message = data.message || 'Dr. is ready to see you. Please proceed to the consultation room.';
-      
-      if (Platform.OS === 'web') {
-        alert(`You are being called!\n\n${message}`);
-        load();
-      } else {
-        Alert.alert(
-          'You are being called!',
-          message,
-          [{ text: 'OK', onPress: () => load() }]
-        );
-      }
-    };
-
-    // Listen for patient finished notifications
-    const handlePatientFinished = (data: any) => {
-      console.log('Patient finished:', data);
-      const message = data.message || 'Your consultation has been completed. Thank you for visiting!';
-      
-      if (Platform.OS === 'web') {
-        alert(`Consultation Completed!\n\n${message}`);
-        load();
-      } else {
-        Alert.alert(
-          'Consultation Completed!',
-          message,
-          [{ text: 'OK', onPress: () => load() }]
-        );
-      }
-    };
-
-    socket.on('queue:patient_updated', handleQueueUpdate);
-    socket.on('queue:patient_called', handlePatientCalled);
-    socket.on('queue:patient_finished', handlePatientFinished);
-
-    return () => {
-      socket.emit('queue:patient:leave', { patientUserId: user.id });
-      socket.emit('notifications:leave', { userId: user.id });
-      socket.off('queue:patient_updated', handleQueueUpdate);
-      socket.off('queue:patient_called', handlePatientCalled);
-      socket.off('queue:patient_finished', handlePatientFinished);
-    };
-  }, [socket, user?.id, load]);
-
-  const onJoin = useCallback(async (doctorUserId: string, reasonForVisit?: string, doctorInfo?: {name: string, department: string}) => {
-    setJoining(true);
-    try {
-      setError(null);
-      console.log('Joining queue with doctor:', doctorUserId, 'reason:', reasonForVisit, 'doctorInfo:', doctorInfo);
-      
-      // Store selected doctor info as fallback
-      if (doctorInfo) {
-        setSelectedDoctorInfo(doctorInfo);
-      }
-      
-      await patientJoinWalkInQueue(doctorUserId, reasonForVisit);
-      console.log('Successfully joined queue');
-      await load();
-      setShowJoinModal(false);
-    } catch (e: any) {
-      console.error('Failed to join queue:', e);
-      const errorMessage = e?.response?.data?.message || e?.message || 'Failed to join queue';
-      setError(errorMessage);
-    } finally {
-      setJoining(false);
-    }
-  }, [load]);
-
-  const onLeave = useCallback(async () => {
-    const message = 'Are you sure you want to leave the queue? You will lose your position.';
-    
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm(message);
-      if (confirmed) {
-        setLeaving(true);
-        try {
-          setError(null);
-          await patientLeaveQueue();
-          await load();
-        } catch (e: any) {
-          setError(e?.message || 'Failed to leave queue');
-        } finally {
-          setLeaving(false);
-        }
-      }
-    } else {
-      Alert.alert(
-        'Leave Queue',
-        message,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Leave Queue',
-            style: 'destructive',
-            onPress: async () => {
-              setLeaving(true);
-              try {
-                setError(null);
-                await patientLeaveQueue();
-                await load();
-              } catch (e: any) {
-                setError(e?.message || 'Failed to leave queue');
-              } finally {
-                setLeaving(false);
-              }
-            },
-          },
-        ]
-      );
-    }
-  }, [load]);
-
-  const handleJoinPress = useCallback(() => {
+  const handleJoinPress = () => {
     setShowJoinModal(true);
-  }, []);
+  };
 
-  // Platform-specific styles
   const containerStyle = Platform.OS === 'web' ? styles.containerWeb : styles.container;
   const scrollContentStyle = Platform.OS === 'web' ? styles.scrollContentWeb : styles.scrollContent;
 
-  // Check if patient is next in line
-  const isNext = status && status.peopleAhead === 0 && status.joined;
-
   return (
     <View style={containerStyle}>
-      {/* Header with See History button */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 16, marginTop: 12 }}>
         <Text style={styles.title}>Queue</Text>
-        <TouchableOpacity
-          onPress={() => {
-            setShowHistory(true);
-            loadHistory();
-          }}
-          style={{ padding: 8 }}
-        >
-          <Text style={{ color: '#2563eb', fontWeight: 'bold', fontSize: 16 }}>See History</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={styles.realTimeIndicator}>
+            <View style={styles.realTimeDot} />
+            <Text style={styles.realTimeText}>Live Updates</Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              setShowHistory(true);
+              loadHistory();
+            }}
+            style={{ padding: 8, marginLeft: 16 }}
+          >
+            <Text style={{ color: '#2563eb', fontWeight: 'bold', fontSize: 16 }}>See History</Text>
+          </TouchableOpacity>
+        </View>
       </View>
       <ScrollView contentContainerStyle={scrollContentStyle}>
-        {/* Next in Line Notification */}
         {isNext && (
           <View style={styles.nextNotification}>
             <Text style={styles.nextNotificationText}>🎉 You're Next!</Text>
@@ -284,7 +80,11 @@ export default function Container() {
                 reasonForVisit={status.reasonForVisit}
                 onLeave={onLeave}
               />
-              <NowServingCard nowServing={status.nowServing} ahead={status.peopleAhead} />
+              <NowServingCard 
+                nowServing={status.nowServing} 
+                ahead={status.peopleAhead} 
+                isUpdating={true}
+              />
               <LastCalledList items={status.lastCalled || []} />
             </>
           ) : (
@@ -293,7 +93,6 @@ export default function Container() {
         )}
       </ScrollView>
 
-      {/* Join Queue button at the bottom if not joined */}
       {!status?.joined && (
         <FloatingActionButton 
           label={joining ? 'Joining…' : 'Join Queue'} 
@@ -317,7 +116,6 @@ export default function Container() {
         loading={joining}
       />
 
-      {/* History Modal */}
       <Modal
         visible={showHistory}
         transparent={true}
@@ -511,6 +309,28 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     color: '#666',
+  },
+  realTimeIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#e0f2fe',
+    borderRadius: 15,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: '#a0c4fe',
+  },
+  realTimeDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#3b82f6',
+    marginRight: 5,
+  },
+  realTimeText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#3b82f6',
   },
 });
 

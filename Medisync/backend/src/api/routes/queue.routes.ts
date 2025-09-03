@@ -8,8 +8,11 @@ import {
   removePatientFromQueue,
   getPatientQueueStatus,
   getQueueStats,
+  debugQueueStatus,
   testQueueSystem,
   testDoctorInfo,
+  testQueueStatusUpdate,
+  testGlobalQueueUpdate,
   markCurrentPatientAsFinished,
   getPatientWalkInHistory,
   callNextPatientWithConfirm,
@@ -22,6 +25,8 @@ const router = Router();
 // Test endpoints (no authentication required for debugging)
 router.get('/test', testQueueSystem);
 router.get('/test-doctor-info', testDoctorInfo);
+router.post('/test-queue-status-update', testQueueStatusUpdate);
+router.post('/test-global-update', testGlobalQueueUpdate);
 
 // Doctor queue management routes
 router.get('/doctor/:doctorId', protect, getDoctorQueue);
@@ -31,6 +36,7 @@ router.post('/doctor/:doctorId/next', protect, advanceQueue);
 router.post('/doctor/:doctorId/call-with-confirm', protect, callNextPatientWithConfirm);
 router.post('/doctor/:doctorId/finish', protect, markCurrentPatientAsFinished);
 router.get('/doctor/:doctorId/stats', protect, getQueueStats);
+router.get('/doctor/:doctorId/debug', protect, debugQueueStatus);
 
 // Patient queue operations
 router.post('/patient/walk-in', protect, addPatientToWalkInQueue);
