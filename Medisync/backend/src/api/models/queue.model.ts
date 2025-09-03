@@ -314,3 +314,13 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
     return null;
   }
 };
+
+export const moveWalkInToEnd = async (queueId: string): Promise<void> => {
+  // Move a walk-in queue entry to the end by assigning the next available queue number
+  await pool.query(
+    `UPDATE walk_in_queue AS wq
+     SET queue_number = get_next_queue_number(wq.doctor_id, CURRENT_DATE)
+     WHERE wq.id = $1`,
+    [queueId]
+  );
+};

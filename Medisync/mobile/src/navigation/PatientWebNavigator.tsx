@@ -40,11 +40,17 @@ function NavigatorInner() {
       ? PatientChatScreen
       : (allMenuItems.find((item) => item.id === activeScreen)?.component || PatientDashboard);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (typeof window !== 'undefined') {
       const confirmed = window.confirm('Are you sure you want to logout?');
       if (confirmed) {
-        logout();
+        try {
+          await logout();
+        } catch (error) {
+          console.error('Logout error:', error);
+          // Still show a message to user even if logout fails
+          alert('Logout failed. Please try again.');
+        }
       }
     }
   };
@@ -100,6 +106,15 @@ function NavigatorInner() {
               <span className="bottom-nav-label">{item.label}</span>
             </button>
           ))}
+          
+          {/* Logout button for mobile */}
+          <button
+            className="bottom-nav-item logout-item"
+            onClick={handleLogout}
+          >
+            <span className="bottom-nav-icon">🚪</span>
+            <span className="bottom-nav-label">Logout</span>
+          </button>
         </div>
       )}
 
@@ -266,6 +281,14 @@ function NavigatorInner() {
           .bottom-nav-label {
             font-size: 12px;
             font-weight: 500;
+          }
+          
+          .logout-item {
+            color: #ef4444;
+          }
+          
+          .logout-item:hover {
+            background-color: rgba(239, 68, 68, 0.1);
           }
         `
       }} />

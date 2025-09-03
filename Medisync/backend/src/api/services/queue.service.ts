@@ -201,3 +201,16 @@ export const getQueueStats = async (doctorId: string) => {
   
   return stats;
 };
+
+export const requestPatientConfirmation = async (queueId: string, queueType: 'scheduled' | 'walk_in') => {
+  await queueModel.updateQueueStatus(queueId, 'WAITING', queueType);
+};
+
+export const confirmPatientAttendance = async (queueId: string, queueType: 'scheduled' | 'walk_in') => {
+  await queueModel.updateQueueStatus(queueId, 'IN_CONSULTATION', queueType);
+};
+
+export const moveUnconfirmedWalkInToEnd = async (queueId: string) => {
+  await queueModel.moveWalkInToEnd(queueId);
+  await queueModel.updateQueueStatus(queueId, 'WAITING', 'walk_in');
+};

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert, Platform } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { DoctorWebNavProvider, useDoctorWebNav } from './DoctorWebNavContext';
 import { useAuth } from '../context/AuthContext';
@@ -52,14 +52,28 @@ function NavigatorInner() {
   }, [activeScreen]);
 
   const handleLogout = async () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Logout', style: 'destructive', onPress: logout }
-      ]
-    );
+    // Use web-compatible confirmation dialog
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm('Are you sure you want to logout?');
+      if (confirmed) {
+        try {
+          await logout();
+        } catch (error) {
+          console.error('Logout error:', error);
+          // Still show a message to user even if logout fails
+          alert('Logout failed. Please try again.');
+        }
+      }
+    } else {
+      Alert.alert(
+        'Logout',
+        'Are you sure you want to logout?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Logout', style: 'destructive', onPress: logout }
+        ]
+      );
+    }
   };
 
   return (
@@ -146,6 +160,15 @@ function NavigatorInner() {
               </Text>
             </TouchableOpacity>
           ))}
+          
+          {/* Logout button for mobile */}
+          <TouchableOpacity
+            style={[styles.bottomNavItem, styles.logoutBottomNavItem]}
+            onPress={handleLogout}
+          >
+            <Text style={styles.logoutBottomNavIcon}>🚪</Text>
+            <Text style={styles.logoutBottomNavLabel}>Logout</Text>
+          </TouchableOpacity>
         </View>
       )}
     </View>
@@ -303,5 +326,20 @@ const styles = StyleSheet.create({
   },
   activeBottomNavLabel: {
     color: '#27ae60',
+  },
+  logoutBottomNavItem: {
+    // Same as regular bottom nav item but with logout styling
+  },
+  logoutBottomNavIcon: {
+    fontSize: 20,
+    color: '#e74c3c',
+    marginBottom: 2,
+  },
+  logoutBottomNavLabel: {
+    fontSize: 12,
+    color: '#e74c3c',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 4,
   },
 });

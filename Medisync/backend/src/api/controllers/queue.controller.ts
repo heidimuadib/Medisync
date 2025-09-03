@@ -659,6 +659,137 @@ export const getQueueStats = async (req: Request, res: Response) => {
   }
 };
 
+export const callNextPatientWithConfirm = async (req: Request, res: Response) => {
+  try {
+    const { doctorId } = req.params; // doctor user id
+
+    // Load current queue using service helper
+    const queue = await (queueService as any)["getDoctorQueue"].call(queueService, doctorId);
+
+    // Identify the next patient to call (first WAITING)
+    const nextPatient = queue.find((p: any) => p.status === 'WAITING');
+
+    if (!nextPatient) {
+      return res.status(200).json({ message: 'No waiting patients' });
+    }
+
+    // Ensure status remains WAITING until confirm
+    await queueService.requestPatientConfirmation(nextPatient.id, nextPatient.queue_type);
+
+    // Get patient user id
+    let patientUserId: string | null = null;
+    if (nextPatient.patient_id) {
+      const pr = await pool.query('SELECT user_id FROM patients WHERE id = $1', [nextPatient.patient_id]);
+      if (pr.rows.length > 0) patientUserId = pr.rows[0].user_id;
+    }
+
+    // Emit confirmation prompt to patient
+    if (patientUserId) {
+      io.to(`queue:patient:${patientUserId}`).emit('queue:patient_call_confirm', {
+        message: 'Your turn is next. Please confirm you are ready.',
+        queueId: nextPatient.id,
+        queueType: nextPatient.queue_type,
+        timeoutSeconds: 120,
+        queueNumber: `MS-${nextPatient.queue_number}`
+      });
+    }
+
+    // Notify doctor room that a confirmation is pending
+    io.to(`queue:doctor:${doctorId}`).emit('queue:confirmation_pending', {
+      queueId: nextPatient.id,
+      patientName: nextPatient.patient_name,
+      queueNumber: `MS-${nextPatient.queue_number}`
+    });
+
+    // Broadcast generic update to all patients of this doctor to refresh "Now Serving"/"Next" sections
+    for (const patient of queue) {
+      if (patient.patient_id) {
+        const pr = await pool.query('SELECT user_id FROM patients WHERE id = $1', [patient.patient_id]);
+        if (pr.rows.length > 0) {
+          const uid = pr.rows[0].user_id;
+          io.to(`queue:patient:${uid}`).emit('queue:patient_updated', { message: 'Queue updated' });
+        }
+      }
+    }
+
+    // Start a timeout to handle no confirmation (walk-in only)
+    if (nextPatient.queue_type === 'walk_in') {
+      setTimeout(async () => {
+        try {
+          // Re-read entry to see if already confirmed
+          const refreshed = await (queueService as any)["getDoctorQueue"].call(queueService, doctorId);
+          const stillWaiting = refreshed.find((p: any) => p.id === nextPatient.id && p.status === 'WAITING');
+          if (!stillWaiting) return; // already confirmed or moved
+
+          // Move to end and keep WAITING
+          await queueService.moveUnconfirmedWalkInToEnd(nextPatient.id);
+
+          // Notify doctor and patients
+          const updated = await (queueService as any)["getDoctorQueue"].call(queueService, doctorId);
+          io.to(`queue:doctor:${doctorId}`).emit('queue:updated', updated);
+          for (const patient of updated) {
+            if (patient.patient_id) {
+              const pr = await pool.query('SELECT user_id FROM patients WHERE id = $1', [patient.patient_id]);
+              if (pr.rows.length > 0) {
+                const uid = pr.rows[0].user_id;
+                io.to(`queue:patient:${uid}`).emit('queue:patient_updated', { message: 'Queue updated' });
+              }
+            }
+          }
+        } catch (e) {
+          console.error('Error handling no-confirm timeout:', e);
+        }
+      }, 120000); // 2 minutes
+    }
+
+    return res.status(200).json({ message: 'Confirmation requested' });
+  } catch (error: any) {
+    console.error('Error calling next patient with confirm:', error);
+    return res.status(500).json({ message: 'Failed to call next patient with confirm', error: error.message });
+  }
+};
+
+export const patientConfirmAttendance = async (req: Request, res: Response) => {
+  try {
+    const { queueId } = req.body;
+    const { queueType } = req.body as { queueType: 'scheduled' | 'walk_in' };
+    const userId = (req as any).user?.id;
+
+    if (!queueId || !queueType) {
+      return res.status(400).json({ message: 'queueId and queueType are required' });
+    }
+
+    // Switch to IN_CONSULTATION upon confirm
+    await queueService.confirmPatientAttendance(queueId, queueType);
+
+    // Find doctor user id owning this queue entry
+    let doctorUserId: string | null = null;
+    if (queueType === 'walk_in') {
+      const r = await pool.query('SELECT d.user_id FROM walk_in_queue w JOIN doctors d ON w.doctor_id = d.id WHERE w.id = $1', [queueId]);
+      if (r.rows.length > 0) doctorUserId = r.rows[0].user_id;
+    } else {
+      const r = await pool.query('SELECT d.user_id FROM queue q JOIN doctors d ON q.doctor_id = d.id WHERE q.id = $1', [queueId]);
+      if (r.rows.length > 0) doctorUserId = r.rows[0].user_id;
+    }
+
+    if (doctorUserId) {
+      // Update doctor queue and notify
+      const updatedQueue = await (queueService as any)["getDoctorQueue"].call(queueService, doctorUserId);
+      io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
+    }
+
+    // Also notify this patient and others to refresh
+    if (userId) {
+      io.to(`queue:patient:${userId}`).emit('queue:patient_updated', { message: 'Confirmed attendance' });
+    }
+
+    return res.status(200).json({ message: 'Attendance confirmed' });
+  } catch (error: any) {
+    console.error('Error confirming attendance:', error);
+    return res.status(500).json({ message: 'Failed to confirm attendance', error: error.message });
+  }
+};
+
 // Test endpoint to verify database connection and queue functionality
 export const testQueueSystem = async (req: Request, res: Response) => {
   try {
