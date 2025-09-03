@@ -120,9 +120,12 @@ export default function Container() {
     if (!doctorId) return;
     try {
       setError(null);
+      console.log('Loading doctor queue for doctorId:', doctorId);
       const data = await fetchDoctorQueue(doctorId);
+      console.log('Queue data received:', data);
       setQueue(Array.isArray(data) ? data : []);
     } catch (e: any) {
+      console.error('Error loading queue:', e);
       setError(e?.message || 'Failed to load queue');
     } finally {
       setLoading(false);
@@ -134,13 +137,19 @@ export default function Container() {
   }, [load]);
 
   useEffect(() => {
-    if (!socket || !doctorId) return;
+    if (!socket || !doctorId) {
+      console.log('Socket or doctorId not available - socket:', !!socket, 'doctorId:', doctorId);
+      return;
+    }
+    console.log('Joining queue room for doctorId:', doctorId);
     socket.emit('queue:join', { doctorId });
     const handleUpdated = (updatedQueue: QueueEntry[]) => {
+      console.log('Queue updated via socket:', updatedQueue);
       setQueue(Array.isArray(updatedQueue) ? updatedQueue : []);
     };
     socket.on('queue:updated', handleUpdated);
     return () => {
+      console.log('Leaving queue room for doctorId:', doctorId);
       socket.emit('queue:leave', { doctorId });
       socket.off('queue:updated', handleUpdated);
     };
@@ -168,73 +177,126 @@ export default function Container() {
   }), [queue, waiting, nowServing, finished]);
 
   const handleNext = useCallback(async () => {
-    if (!doctorId) return;
+    console.log('handleNext called - doctorId:', doctorId, 'waiting.length:', waiting.length);
+    if (!doctorId) {
+      console.log('No doctorId available');
+      return;
+    }
     if (!waiting.length) {
-      Alert.alert('No Patients Waiting', 'There are no patients waiting in the queue.');
+      console.log('No patients waiting in queue');
+      if (Platform.OS === 'web') {
+        alert('No Patients Waiting: There are no patients waiting in the queue.');
+      } else {
+        Alert.alert('No Patients Waiting', 'There are no patients waiting in the queue.');
+      }
       return;
     }
     
     const nextPatient = waiting[0];
     const queueTypeText = nextPatient.queue_type === 'walk_in' ? 'Walk-in Patient' : 'Scheduled Patient';
     const reasonText = nextPatient.reason_for_visit ? `\nReason: ${nextPatient.reason_for_visit}` : '';
+    const message = `Call ${queueTypeText} #MS-${nextPatient.queue_number} - ${nextPatient.patient_name}?${reasonText}`;
     
-    Alert.alert(
-      'Call Next Patient',
-      `Call ${queueTypeText} #MS-${nextPatient.queue_number} - ${nextPatient.patient_name}?${reasonText}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Call Patient',
-          onPress: async () => {
-            setAdvancing(true);
-            try {
-              console.log('Calling patient:', nextPatient);
-              await advanceDoctorQueue(doctorId);
-              // Don't reload immediately - let socket update handle it
-            } catch (e) {
-              console.error('Error calling patient:', e);
-              Alert.alert('Error', 'Failed to call patient. Please try again.');
-            } finally {
-              setAdvancing(false);
-            }
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(message);
+      if (confirmed) {
+        setAdvancing(true);
+        try {
+          console.log('Calling patient:', nextPatient);
+          console.log('Making API call to advanceDoctorQueue with doctorId:', doctorId);
+          const result = await advanceDoctorQueue(doctorId);
+          console.log('advanceDoctorQueue result:', result);
+          // Don't reload immediately - let socket update handle it
+        } catch (e) {
+          console.error('Error calling patient:', e);
+          alert('Error: Failed to call patient. Please try again.');
+        } finally {
+          setAdvancing(false);
+        }
+      }
+    } else {
+      Alert.alert(
+        'Call Next Patient',
+        message,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Call Patient',
+            onPress: async () => {
+              setAdvancing(true);
+              try {
+                console.log('Calling patient:', nextPatient);
+                console.log('Making API call to advanceDoctorQueue with doctorId:', doctorId);
+                const result = await advanceDoctorQueue(doctorId);
+                console.log('advanceDoctorQueue result:', result);
+                // Don't reload immediately - let socket update handle it
+              } catch (e) {
+                console.error('Error calling patient:', e);
+                Alert.alert('Error', 'Failed to call patient. Please try again.');
+              } finally {
+                setAdvancing(false);
+              }
+            },
           },
-        },
-      ]
-    );
+        ]
+      );
+    }
   }, [doctorId, waiting]);
 
   const handleMarkAsFinished = useCallback(async () => {
     if (!nowServing) {
-      Alert.alert('No Patient in Consultation', 'There is no patient currently in consultation.');
+      if (Platform.OS === 'web') {
+        alert('No Patient in Consultation: There is no patient currently in consultation.');
+      } else {
+        Alert.alert('No Patient in Consultation', 'There is no patient currently in consultation.');
+      }
       return;
     }
     
     const queueTypeText = nowServing.queue_type === 'walk_in' ? 'Walk-in Patient' : 'Scheduled Patient';
     const reasonText = nowServing.reason_for_visit ? `\nReason: ${nowServing.reason_for_visit}` : '';
+    const message = `Mark consultation with ${queueTypeText} #MS-${nowServing.queue_number} - ${nowServing.patient_name} as finished?${reasonText}`;
     
-    Alert.alert(
-      'Mark as Finished',
-      `Mark consultation with ${queueTypeText} #MS-${nowServing.queue_number} - ${nowServing.patient_name} as finished?${reasonText}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Mark Finished',
-          onPress: async () => {
-            setAdvancing(true);
-            try {
-              console.log('Marking patient as finished:', nowServing);
-              await markCurrentPatientAsFinished(doctorId);
-              // Don't reload immediately - let socket update handle it
-            } catch (e) {
-              console.error('Error marking patient as finished:', e);
-              Alert.alert('Error', 'Failed to mark patient as finished. Please try again.');
-            } finally {
-              setAdvancing(false);
-            }
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(message);
+      if (confirmed) {
+        setAdvancing(true);
+        try {
+          console.log('Marking patient as finished:', nowServing);
+          await markCurrentPatientAsFinished(doctorId);
+          // Don't reload immediately - let socket update handle it
+        } catch (e) {
+          console.error('Error marking patient as finished:', e);
+          alert('Error: Failed to mark patient as finished. Please try again.');
+        } finally {
+          setAdvancing(false);
+        }
+      }
+    } else {
+      Alert.alert(
+        'Mark as Finished',
+        message,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Mark Finished',
+            onPress: async () => {
+              setAdvancing(true);
+              try {
+                console.log('Marking patient as finished:', nowServing);
+                await markCurrentPatientAsFinished(doctorId);
+                // Don't reload immediately - let socket update handle it
+              } catch (e) {
+                console.error('Error marking patient as finished:', e);
+                Alert.alert('Error', 'Failed to mark patient as finished. Please try again.');
+              } finally {
+                setAdvancing(false);
+              }
+            },
           },
-        },
-      ]
-    );
+        ]
+      );
+    }
   }, [nowServing, doctorId]);
 
   // Dynamic styles based on layout configuration

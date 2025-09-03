@@ -118,21 +118,35 @@ export default function Container() {
     // Listen for queue call notifications
     const handlePatientCalled = (data: any) => {
       console.log('Patient called:', data);
-      Alert.alert(
-        'You are being called!',
-        data.message || 'Dr. is ready to see you. Please proceed to the consultation room.',
-        [{ text: 'OK', onPress: () => load() }]
-      );
+      const message = data.message || 'Dr. is ready to see you. Please proceed to the consultation room.';
+      
+      if (Platform.OS === 'web') {
+        alert(`You are being called!\n\n${message}`);
+        load();
+      } else {
+        Alert.alert(
+          'You are being called!',
+          message,
+          [{ text: 'OK', onPress: () => load() }]
+        );
+      }
     };
 
     // Listen for patient finished notifications
     const handlePatientFinished = (data: any) => {
       console.log('Patient finished:', data);
-      Alert.alert(
-        'Consultation Completed!',
-        data.message || 'Your consultation has been completed. Thank you for visiting!',
-        [{ text: 'OK', onPress: () => load() }]
-      );
+      const message = data.message || 'Your consultation has been completed. Thank you for visiting!';
+      
+      if (Platform.OS === 'web') {
+        alert(`Consultation Completed!\n\n${message}`);
+        load();
+      } else {
+        Alert.alert(
+          'Consultation Completed!',
+          message,
+          [{ text: 'OK', onPress: () => load() }]
+        );
+      }
     };
 
     socket.on('queue:patient_updated', handleQueueUpdate);
@@ -173,29 +187,47 @@ export default function Container() {
   }, [load]);
 
   const onLeave = useCallback(async () => {
-    Alert.alert(
-      'Leave Queue',
-      'Are you sure you want to leave the queue? You will lose your position.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Leave Queue',
-          style: 'destructive',
-          onPress: async () => {
-            setLeaving(true);
-            try {
-              setError(null);
-              await patientLeaveQueue();
-              await load();
-            } catch (e: any) {
-              setError(e?.message || 'Failed to leave queue');
-            } finally {
-              setLeaving(false);
-            }
+    const message = 'Are you sure you want to leave the queue? You will lose your position.';
+    
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(message);
+      if (confirmed) {
+        setLeaving(true);
+        try {
+          setError(null);
+          await patientLeaveQueue();
+          await load();
+        } catch (e: any) {
+          setError(e?.message || 'Failed to leave queue');
+        } finally {
+          setLeaving(false);
+        }
+      }
+    } else {
+      Alert.alert(
+        'Leave Queue',
+        message,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Leave Queue',
+            style: 'destructive',
+            onPress: async () => {
+              setLeaving(true);
+              try {
+                setError(null);
+                await patientLeaveQueue();
+                await load();
+              } catch (e: any) {
+                setError(e?.message || 'Failed to leave queue');
+              } finally {
+                setLeaving(false);
+              }
+            },
           },
-        },
-      ]
-    );
+        ]
+      );
+    }
   }, [load]);
 
   const handleJoinPress = useCallback(() => {
