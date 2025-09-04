@@ -1,6 +1,6 @@
 import { Typography, Container, Box, TextField, Button } from '@mui/material';
-import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
+import { useAuth } from '../../context/AuthContext';
+import api from '../../services/api';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 

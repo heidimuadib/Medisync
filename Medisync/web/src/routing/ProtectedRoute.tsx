@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
+import React from 'react';
 
 interface ProtectedRouteProps { 
   roles?: string[]; 
@@ -10,17 +11,14 @@ interface ProtectedRouteProps {
 const ProtectedRoute = ({ roles = [], requireAuth = true, children }: ProtectedRouteProps) => {
   const { isAuthenticated, user } = useAuth();
   
-  // Must be authenticated if required
   if (requireAuth && !isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
   
-  // If no specific roles required, just check authentication
   if (roles.length === 0) {
     return <>{children}</>;
   }
   
-  // Must have one of the required roles
   if (user && !roles.includes(user.role)) {
     return <Navigate to="/login" replace />;
   }
@@ -29,4 +27,5 @@ const ProtectedRoute = ({ roles = [], requireAuth = true, children }: ProtectedR
 }
 
 export default ProtectedRoute;
+
 
