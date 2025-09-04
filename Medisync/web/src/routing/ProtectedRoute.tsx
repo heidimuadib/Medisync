@@ -9,8 +9,13 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ roles = [], requireAuth = true, children }: ProtectedRouteProps) => {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, isInitializing } = useAuth();
   
+  // Wait for auth hydration on hard refresh to avoid redirecting prematurely
+  if (requireAuth && isInitializing) {
+    return null;
+  }
+
   if (requireAuth && !isAuthenticated) {
     return <Navigate to="/login" replace />;
   }

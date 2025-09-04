@@ -10,7 +10,6 @@ const Sidebar: React.FC = () => {
 
   const adminNavItems = [
     { path: '/admin/dashboard', label: 'Dashboard' },
-    { path: '/admin/users', label: 'Users' },
     { path: '/admin/appointments', label: 'Appointments' },
   ];
 
