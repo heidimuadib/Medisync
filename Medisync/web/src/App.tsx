@@ -4,6 +4,7 @@ import LoginPage from './pages/adminlogin/LoginPage';
 import AdminDashboard from './pages/admindashboard/dashboard/AdminDashboard';
 import AdminUserPage from './pages/adminuser/user/AdminUser';
 import ProtectedRoute from './routing/ProtectedRoute';
+import AdminMedicalRecords from './pages/adminmedicalrecords/medicalrecords/AdminMedicalRecords';
 import Sidebar from './sidebar/Sidebar';
 import { useAuth } from './context/AuthContext';
 import { Box } from '@mui/material';
@@ -33,6 +34,11 @@ function App() {
             <Route path="/admin/users" element={
               <ProtectedRoute roles={['ADMIN']}>
                 <AdminUserPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/medical-records" element={
+              <ProtectedRoute roles={['ADMIN']}>
+                <AdminMedicalRecords />
               </ProtectedRoute>
             } />
           </Routes>

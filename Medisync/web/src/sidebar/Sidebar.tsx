@@ -5,6 +5,7 @@ import { Box, Typography, List, ListItem, ListItemButton, ListItemText, Divider 
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import PeopleIcon from '@mui/icons-material/People';
 import EventIcon from '@mui/icons-material/Event';
+import AssignmentIcon from '@mui/icons-material/Assignment';
 import ChatIcon from '@mui/icons-material/Chat';
 import QueueIcon from '@mui/icons-material/Queue';
 import PersonIcon from '@mui/icons-material/Person';
@@ -19,6 +20,7 @@ const Sidebar: React.FC = () => {
     { path: '/admin/dashboard', label: 'Dashboard', icon: <DashboardIcon /> },
     { path: '/admin/users', label: 'Users', icon: <PeopleIcon /> },
     { path: '/admin/appointments', label: 'Appointments', icon: <EventIcon /> },
+    { path: '/admin/medical-records', label: 'Medical Records', icon: <AssignmentIcon /> },
   ];
 
   const doctorNavItems = [

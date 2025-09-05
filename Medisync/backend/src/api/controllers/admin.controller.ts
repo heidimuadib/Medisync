@@ -36,7 +36,8 @@ export const getRecentUsers = async (req: Request, res: Response) => {
 
 export const getAllUsers = async (req: Request, res: Response) => {
   try {
-    const query = `
+    const { role } = req.query as { role?: string };
+    let query = `
       SELECT 
         u.id, 
         u.email, 
@@ -46,9 +47,18 @@ export const getAllUsers = async (req: Request, res: Response) => {
         u.created_at,
         u.updated_at
       FROM users u
-      ORDER BY u.created_at DESC
     `;
-    const result = await pool.query(query);
+
+    const values: any[] = [];
+
+    if (role && typeof role === 'string') {
+      query += ` WHERE u.role = $1`;
+      values.push(role.toUpperCase());
+    }
+
+    query += ` ORDER BY u.created_at DESC`;
+
+    const result = await pool.query(query, values);
     res.json(result.rows);
   } catch (error) {
     console.error('Error fetching all users:', error);
