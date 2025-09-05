@@ -6,6 +6,7 @@ import AdminUserPage from './pages/adminuser/user/AdminUser';
 import ProtectedRoute from './routing/ProtectedRoute';
 import AdminMedicalRecords from './pages/adminmedicalrecords/medicalrecords/AdminMedicalRecords';
 import AdminAppointments from './pages/adminappointments/appointments/AdminAppointments';
+import AdminPayment from './pages/adminpayment/payment/AdminPayment';
 import Sidebar from './sidebar/Sidebar';
 import { useAuth } from './context/AuthContext';
 import { Box } from '@mui/material';
@@ -45,6 +46,11 @@ function App() {
             <Route path="/admin/medical-records" element={
               <ProtectedRoute roles={['ADMIN']}>
                 <AdminMedicalRecords />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/payments" element={
+              <ProtectedRoute roles={['ADMIN']}>
+                <AdminPayment />
               </ProtectedRoute>
             } />
           </Routes>
