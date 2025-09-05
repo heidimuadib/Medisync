@@ -2,27 +2,42 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import HomePage from './pages/adminlogin/HomePage';
 import LoginPage from './pages/adminlogin/LoginPage';
 import AdminDashboard from './pages/admindashboard/dashboard/AdminDashboard';
+import AdminUserPage from './pages/adminuser/user/AdminUser';
 import ProtectedRoute from './routing/ProtectedRoute';
-
-
+import Sidebar from './sidebar/Sidebar';
+import { useAuth } from './context/AuthContext';
+import { Box } from '@mui/material';
 
 function App() {
+  const { user } = useAuth();
+
   return (
     <Router>
-      <Routes>
-        {/* Public Routes */}
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        {/* No register route on web */}
-        {/* Admin-Only Routes */}
-        <Route path="/admin/dashboard" element={
-          <ProtectedRoute roles={['ADMIN']}>
-            <AdminDashboard />
-          </ProtectedRoute>
-        } />
-
-      
-      </Routes>
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        {/* Sidebar - only show for authenticated users */}
+        {user && <Sidebar />}
+        
+        {/* Main content area */}
+        <Box sx={{ flex: 1, ml: user ? '280px' : 0, transition: 'margin-left 0.3s ease' }}>
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            
+            {/* Admin-Only Routes */}
+            <Route path="/admin/dashboard" element={
+              <ProtectedRoute roles={['ADMIN']}>
+                <AdminDashboard />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/users" element={
+              <ProtectedRoute roles={['ADMIN']}>
+                <AdminUserPage />
+              </ProtectedRoute>
+            } />
+          </Routes>
+        </Box>
+      </Box>
     </Router>
   );
 }

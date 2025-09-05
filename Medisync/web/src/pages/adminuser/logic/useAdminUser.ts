@@ -1,0 +1,194 @@
+import { useState, useCallback } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import api from '../../../services/api';
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: 'ADMIN' | 'DOCTOR' | 'PATIENT';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateUserData {
+  email: string;
+  password: string;
+  first_name: string;
+  last_name: string;
+  role: 'ADMIN' | 'DOCTOR' | 'PATIENT';
+}
+
+export interface UpdateUserData {
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  role?: 'ADMIN' | 'DOCTOR' | 'PATIENT';
+}
+
+export function useAdminUser() {
+  const queryClient = useQueryClient();
+  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [roleFilter, setRoleFilter] = useState<string>('all');
+
+  // Fetch users query
+  const { data: allUsers = [], isLoading: loading, error } = useQuery({
+    queryKey: ['admin-users'],
+    queryFn: async () => {
+      const { data } = await api.get('/admin/users');
+      return data || [];
+    },
+  });
+
+  // Filter users based on search term and role filter
+  const users = allUsers.filter((user: AdminUser) => {
+    const matchesSearch = searchTerm === '' || 
+      user.first_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.last_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      user.email.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesRole = roleFilter === 'all' || user.role === roleFilter;
+    
+    return matchesSearch && matchesRole;
+  });
+
+  // Create user mutation
+  const createUserMutation = useMutation({
+    mutationFn: async (userData: CreateUserData) => {
+      const { data } = await api.post('/admin/users', userData);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      setIsFormOpen(false);
+      setSelectedUser(null);
+    },
+  });
+
+  // Update user mutation
+  const updateUserMutation = useMutation({
+    mutationFn: async ({ userId, userData }: { userId: string; userData: UpdateUserData }) => {
+      const { data } = await api.put(`/admin/users/${userId}`, userData);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      setIsFormOpen(false);
+      setSelectedUser(null);
+    },
+  });
+
+  // Delete user mutation
+  const deleteUserMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      await api.delete(`/admin/users/${userId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      setIsDeleteDialogOpen(false);
+      setSelectedUser(null);
+    },
+  });
+
+  // Handlers
+  const handleCreateUser = useCallback(() => {
+    setSelectedUser(null);
+    setIsFormOpen(true);
+  }, []);
+
+  const handleEditUser = useCallback(async (user: AdminUser) => {
+    try {
+      // Fetch fresh user data from the database
+      const { data } = await api.get(`/admin/users/${user.id}`);
+      setSelectedUser(data);
+      setIsFormOpen(true);
+    } catch (error) {
+      console.error('Error fetching user data:', error);
+      // Fallback to the user data we already have
+      setSelectedUser(user);
+      setIsFormOpen(true);
+    }
+  }, []);
+
+  const handleDeleteUser = useCallback((user: AdminUser) => {
+    setSelectedUser(user);
+    setIsDeleteDialogOpen(true);
+  }, []);
+
+  const handleCloseForm = useCallback(() => {
+    setIsFormOpen(false);
+    setSelectedUser(null);
+  }, []);
+
+  const handleCloseDeleteDialog = useCallback(() => {
+    setIsDeleteDialogOpen(false);
+    setSelectedUser(null);
+  }, []);
+
+  const handleConfirmDelete = useCallback(() => {
+    if (selectedUser) {
+      deleteUserMutation.mutate(selectedUser.id);
+    }
+  }, [selectedUser, deleteUserMutation]);
+
+  const handleSearch = useCallback((term: string) => {
+    setSearchTerm(term);
+  }, []);
+
+  const handleRoleFilter = useCallback((role: string) => {
+    setRoleFilter(role);
+  }, []);
+
+
+  const handleViewModeChange = useCallback((mode: 'table' | 'grid') => {
+    setViewMode(mode);
+  }, []);
+
+  return {
+    users,
+    allUsers,
+    loading,
+    error,
+    selectedUser,
+    isFormOpen,
+    isDeleteDialogOpen,
+    viewMode,
+    searchTerm,
+    roleFilter,
+    createUserMutation,
+    updateUserMutation,
+    deleteUserMutation,
+    handleCreateUser,
+    handleEditUser,
+    handleDeleteUser,
+    handleCloseForm,
+    handleCloseDeleteDialog,
+    handleConfirmDelete,
+    handleSearch,
+    handleRoleFilter,
+    handleViewModeChange,
+  };
+}
+
+export function getRoleColor(role: string): string {
+  switch (role) {
+    case 'ADMIN': return '#ef4444';
+    case 'DOCTOR': return '#10b981';
+    case 'PATIENT': return '#3b82f6';
+    default: return '#64748b';
+  }
+}
+
+export function getRoleChipColor(role: string): string {
+  switch (role) {
+    case 'ADMIN': return '#ef4444';
+    case 'DOCTOR': return '#10b981';
+    case 'PATIENT': return '#3b82f6';
+    default: return '#64748b';
+  }
+}

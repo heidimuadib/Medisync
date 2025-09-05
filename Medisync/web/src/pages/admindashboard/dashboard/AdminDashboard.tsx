@@ -1,17 +1,13 @@
-import React, { useState } from 'react';
-import { Box, Typography, IconButton, Divider, Tooltip, Badge, Avatar, Button, LinearProgress, Grid, Paper } from '@mui/material';
-import DashboardIcon from '@mui/icons-material/Dashboard';
+import React from 'react';
+import { Box, Typography, Tooltip, Badge, Avatar, Button, LinearProgress, Grid, Paper, IconButton } from '@mui/material';
 import PeopleIcon from '@mui/icons-material/People';
 import EventIcon from '@mui/icons-material/Event';
-import SettingsIcon from '@mui/icons-material/Settings';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import AddIcon from '@mui/icons-material/Add';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import NotificationsIcon from '@mui/icons-material/Notifications';
+import DashboardIcon from '@mui/icons-material/Dashboard';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminDashboard } from '../logic/useAdminDashboard';
-import SidebarItem from '../UI/SidebarItem';
 import MetricCard from '../UI/MetricCard';
 import ActionAlert from '../UI/ActionAlert';
 import RecentUsersTable from '../UI/RecentUsersTable';
@@ -19,10 +15,7 @@ import SystemHealthFooter from '../UI/SystemHealthFooter';
 
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { stats, recentUsers, loading } = useAdminDashboard();
-
-  const toggleSidebar = () => setSidebarCollapsed(!sidebarCollapsed);
 
   if (loading) {
     return (
@@ -34,46 +27,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: '#f8fafc' }}>
-      {/* Sidebar */}
-      <Box
-        sx={{
-          width: sidebarCollapsed ? 70 : 280,
-          bgcolor: '#1e293b',
-          transition: 'width 0.3s ease',
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          height: '100vh',
-          zIndex: 1200,
-          boxShadow: 2,
-        }}
-      >
-        <Box sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          {!sidebarCollapsed && (
-            <Typography variant="h6" sx={{ color: 'white', fontWeight: 600 }}>
-              MediSync
-            </Typography>
-          )}
-          <IconButton onClick={toggleSidebar} sx={{ color: 'white', ml: 'auto' }} size="small">
-            {sidebarCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
-          </IconButton>
-        </Box>
-
-        <Divider sx={{ bgcolor: '#334155' }} />
-
-        <Box sx={{ p: 2, mt: 2, height: 'calc(100vh - 80px)', overflowY: 'auto' }}>
-          <SidebarItem icon={<DashboardIcon />} label="Dashboard" active={true} collapsed={sidebarCollapsed} onClick={() => {}} />
-          <SidebarItem icon={<PeopleIcon />} label="Users" active={false} collapsed={sidebarCollapsed} onClick={() => {}} />
-          <SidebarItem icon={<EventIcon />} label="Appointments" active={false} collapsed={sidebarCollapsed} onClick={() => {}} />
-          <SidebarItem icon={<ScheduleIcon />} label="Schedules" active={false} collapsed={sidebarCollapsed} onClick={() => {}} />
-          <Divider sx={{ bgcolor: '#334155', my: 2 }} />
-          <SidebarItem icon={<SettingsIcon />} label="Settings" active={false} collapsed={sidebarCollapsed} onClick={() => {}} />
-        </Box>
-      </Box>
-
-      {/* Main */}
-      <Box sx={{ flex: 1, p: 3, ml: sidebarCollapsed ? '70px' : '280px', transition: 'margin-left 0.3s ease' }}>
+    <Box sx={{ p: 3, bgcolor: '#f8fafc', minHeight: '100vh' }}>
         {/* Header */}
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
           <Box>
@@ -137,7 +91,6 @@ export default function AdminDashboard() {
 
         {/* Footer */}
         <SystemHealthFooter />
-      </Box>
     </Box>
   );
 }
