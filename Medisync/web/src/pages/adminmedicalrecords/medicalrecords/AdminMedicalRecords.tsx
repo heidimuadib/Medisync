@@ -1,6 +1,6 @@
 import React from 'react';
 import { Grid, Container, Paper } from '@mui/material';
-import { useAdminMedicalRecords } from '../logic/useAdminMedicalRecords';
+import { useAdminMedicalRecords, CreateRecordData } from '../logic/useAdminMedicalRecords';
 import PatientsList from '../UI/PatientsList';
 import RecordsList from '../UI/RecordsList';
 import RecordForm from '../UI/RecordForm';
@@ -56,7 +56,9 @@ export default function AdminMedicalRecords() {
           if (editingRecord) {
             updateRecordMutation.mutate({ patientId: selectedPatientId, recordId: editingRecord.id, data });
           } else {
-            createRecordMutation.mutate({ patientId: selectedPatientId, data });
+            if (data.title) {
+              createRecordMutation.mutate({ patientId: selectedPatientId, data: data as CreateRecordData });
+            }
           }
         }}
       />
