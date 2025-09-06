@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, Dimensions } from 'react-native';
-import BookingModal from './BookingModal';
+import BookingScreen from './BookingScreen';
+import AppointmentHistoryScreen from './AppointmentHistoryScreen';
 
 type Doctor = { id: string; name: string; specialization: string };
 type Appointment = { 
@@ -12,41 +13,44 @@ type Appointment = {
 
 type Props = {
   appointments: Appointment[];
+  pastAppointments: Appointment[];
   doctorList: Doctor[];
   loading: boolean;
+  showHistory: boolean;
   onCreateAppointment: () => void;
   onEditAppointment: (appointment: Appointment) => void;
   onCancelAppointment: (appointment: Appointment) => void;
+  onShowHistory: () => void;
+  onHideHistory: () => void;
+  formatAppointmentTime: (time: string) => string;
+  formatAppointmentDate: (time: string) => string;
 };
 
 export default function AppointmentsLayout({
-  appointments, doctorList, loading, onCreateAppointment, onEditAppointment, onCancelAppointment
+  appointments, pastAppointments, doctorList, loading, showHistory, 
+  onCreateAppointment, onEditAppointment, onCancelAppointment, 
+  onShowHistory, onHideHistory, formatAppointmentTime, formatAppointmentDate
 }: Props) {
   const { width } = Dimensions.get('window');
   const isDesktop = Platform.OS === 'web' && width > 600;
   const isMobile = Platform.OS !== 'web' || width <= 600;
+  const isSmallScreen = width <= 480; // Very small screens (phones)
 
-  // Modal state
-  const [modalVisible, setModalVisible] = useState(false);
-  const [step, setStep] = useState<'doctor' | 'datetime' | 'confirm'>('doctor');
-  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
-  const [date, setDate] = useState<Date>(new Date());
-  const [time, setTime] = useState<Date>(new Date());
-  const [reason, setReason] = useState('');
+  // Screen state
+  const [showBookingScreen, setShowBookingScreen] = useState(false);
 
   const handleCreateAppointment = () => {
-    setModalVisible(true);
-    setStep('doctor');
-    setSelectedDoctor(null);
-    setDate(new Date());
-    setTime(new Date());
-    setReason('');
+    setShowBookingScreen(true);
   };
 
-  const handleConfirmBooking = () => {
+  const handleBackFromBooking = () => {
+    setShowBookingScreen(false);
+  };
+
+  const handleConfirmBooking = (data: { selectedDoctor: Doctor; date: Date; time: Date; reason: string }) => {
     // Here you would typically call an API to create the appointment
-    console.log('Creating appointment:', { selectedDoctor, date, time, reason });
-    setModalVisible(false);
+    console.log('Creating appointment:', data);
+    setShowBookingScreen(false);
     onCreateAppointment();
   };
 
@@ -137,24 +141,59 @@ export default function AppointmentsLayout({
     );
   }
 
+  // Show history screen if active
+  if (showHistory) {
+    return (
+      <AppointmentHistoryScreen
+        appointments={pastAppointments}
+        onBack={onHideHistory}
+        formatAppointmentTime={formatAppointmentTime}
+        formatAppointmentDate={formatAppointmentDate}
+      />
+    );
+  }
+
+  // Show booking screen if active
+  if (showBookingScreen) {
+    return (
+      <BookingScreen
+        doctors={doctorList}
+        onBack={handleBackFromBooking}
+        onConfirm={handleConfirmBooking}
+      />
+    );
+  }
+
   return (
     <View style={[styles.container, isDesktop && styles.desktopContainer]}>
       <View style={[styles.header, isDesktop && styles.desktopHeader]}>
         <Text style={[styles.title, isDesktop && styles.desktopTitle]}>
           My Appointments
         </Text>
-        {isDesktop && (
+        <View style={[styles.headerButtons, isDesktop && styles.desktopHeaderButtons]}>
           <TouchableOpacity 
-            style={[styles.createButton, styles.desktopCreateButton]}
-            onPress={handleCreateAppointment}
-            accessibilityLabel="Book New Appointment"
-            accessibilityHint="Tap to create a new appointment"
+            style={[styles.historyButton, isDesktop && styles.desktopHistoryButton]}
+            onPress={onShowHistory}
+            accessibilityLabel="View Appointment History"
+            accessibilityHint="Tap to view your past appointments"
           >
-            <Text style={[styles.createButtonText, styles.desktopCreateButtonText]}>
-              + Book New Appointment
+            <Text style={[styles.historyButtonText, isDesktop && styles.desktopHistoryButtonText]}>
+              📅 History
             </Text>
           </TouchableOpacity>
-        )}
+          {!isSmallScreen && (
+            <TouchableOpacity 
+              style={[styles.createButton, isDesktop && styles.desktopCreateButton]}
+              onPress={handleCreateAppointment}
+              accessibilityLabel="Book New Appointment"
+              accessibilityHint="Tap to create a new appointment"
+            >
+              <Text style={[styles.createButtonText, isDesktop && styles.desktopCreateButtonText]}>
+                {isDesktop ? '+ Book New Appointment' : '+ Book'}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       <ScrollView 
@@ -175,8 +214,8 @@ export default function AppointmentsLayout({
         )}
       </ScrollView>
 
-      {/* Floating Action Button for Mobile */}
-      {!isDesktop && (
+      {/* Floating Action Button for Small Screens Only */}
+      {isSmallScreen && (
         <TouchableOpacity 
           style={styles.fab}
           onPress={handleCreateAppointment}
@@ -186,23 +225,6 @@ export default function AppointmentsLayout({
           <Text style={styles.fabText}>+</Text>
         </TouchableOpacity>
       )}
-
-      <BookingModal
-        visible={modalVisible}
-        doctors={doctorList}
-        step={step}
-        selectedDoctor={selectedDoctor}
-        date={date}
-        time={time}
-        reason={reason}
-        onClose={() => setModalVisible(false)}
-        setStep={setStep}
-        setSelectedDoctor={setSelectedDoctor}
-        setDate={setDate}
-        setTime={setTime}
-        setReason={setReason}
-        onConfirm={handleConfirmBooking}
-      />
     </View>
   );
 }
@@ -222,6 +244,28 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#e1e8ed',
   },
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  historyButton: {
+    backgroundColor: '#f8f9fa',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 20,
+    minWidth: 80,
+    minHeight: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e1e8ed',
+  },
+  historyButtonText: {
+    color: '#2c3e50',
+    fontSize: 12,
+    fontWeight: '600',
+  },
   title: {
     fontSize: 24,
     fontWeight: '700',
@@ -229,17 +273,22 @@ const styles = StyleSheet.create({
   },
   createButton: {
     backgroundColor: '#3498db',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 8,
-    minWidth: 44,
-    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 20,
+    minWidth: 80,
+    minHeight: 40,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
   },
   createButtonText: {
     color: '#fff',
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '600',
   },
   // Floating Action Button styles
@@ -398,6 +447,19 @@ const styles = StyleSheet.create({
   desktopHeader: {
     padding: 24,
     marginBottom: 24,
+  },
+  desktopHeaderButtons: {
+    gap: 16,
+  },
+  desktopHistoryButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 24,
+    minWidth: 100,
+    minHeight: 44,
+  },
+  desktopHistoryButtonText: {
+    fontSize: 14,
   },
   desktopTitle: {
     fontSize: 28,

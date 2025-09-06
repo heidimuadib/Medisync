@@ -21,8 +21,10 @@ export type UseAppointmentLogicReturn = {
   // state
   loading: boolean;
   appointments: Appointment[];
+  pastAppointments: Appointment[];
   activeTab: 'upcoming' | 'past';
   showBookingModal: boolean;
+  showHistory: boolean;
   doctorList: Doctor[];
   selectedDoctor: Doctor | null;
   date: string; // YYYY-MM-DD
@@ -33,6 +35,7 @@ export type UseAppointmentLogicReturn = {
   // setters
   setActiveTab: (tab: 'upcoming' | 'past') => void;
   setShowBookingModal: (value: boolean) => void;
+  setShowHistory: (value: boolean) => void;
   setSelectedDoctor: (doctor: Doctor | null) => void;
   setDate: (value: string) => void;
   setTime: (value: string) => void;
@@ -43,6 +46,7 @@ export type UseAppointmentLogicReturn = {
   handleBook: () => Promise<void>;
   handleCancel: (id: string) => Promise<void>;
   resetBooking: () => void;
+  refreshAppointments: () => Promise<void>;
 
   // formatters
   formatAppointmentTime: (appointmentTime: string) => string;
@@ -52,8 +56,10 @@ export type UseAppointmentLogicReturn = {
 export function useAppointmentLogic(): UseAppointmentLogicReturn {
   const [loading, setLoading] = useState<boolean>(true);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [pastAppointments, setPastAppointments] = useState<Appointment[]>([]);
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
   const [showBookingModal, setShowBookingModal] = useState<boolean>(false);
+  const [showHistory, setShowHistory] = useState<boolean>(false);
   const [doctorList, setDoctorList] = useState<Doctor[]>([]);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [date, setDate] = useState<string>('');
@@ -76,6 +82,42 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
     }
   }, []);
 
+  const separateAppointments = useCallback((allAppointments: Appointment[]) => {
+    const now = new Date();
+    const upcoming: Appointment[] = [];
+    const past: Appointment[] = [];
+
+    allAppointments.forEach(appointment => {
+      const appointmentDate = new Date(appointment.appointmentTime);
+      if (appointmentDate >= now) {
+        upcoming.push(appointment);
+      } else {
+        past.push(appointment);
+      }
+    });
+
+    // Sort upcoming by date (earliest first)
+    upcoming.sort((a, b) => new Date(a.appointmentTime).getTime() - new Date(b.appointmentTime).getTime());
+    
+    // Sort past by date (most recent first)
+    past.sort((a, b) => new Date(b.appointmentTime).getTime() - new Date(a.appointmentTime).getTime());
+
+    return { upcoming, past };
+  }, []);
+
+  const refreshAppointments = useCallback(async () => {
+    try {
+      const apps = await fetchAppointmentsService().catch(() => []);
+      const allAppointments = Array.isArray(apps) ? (apps as Appointment[]) : [];
+      const { upcoming, past } = separateAppointments(allAppointments);
+      setAppointments(upcoming);
+      setPastAppointments(past);
+    } catch (e) {
+      console.error('Error refreshing appointments:', e);
+      Alert.alert('Error', 'Failed to refresh appointments');
+    }
+  }, [separateAppointments]);
+
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -84,7 +126,10 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
           fetchAppointmentsService().catch(() => []),
           fetchDoctors(),
         ]);
-        setAppointments(Array.isArray(apps) ? (apps as Appointment[]) : []);
+        const allAppointments = Array.isArray(apps) ? (apps as Appointment[]) : [];
+        const { upcoming, past } = separateAppointments(allAppointments);
+        setAppointments(upcoming);
+        setPastAppointments(past);
         setDoctorList(doctors);
       } catch (e) {
         console.error('Error loading appointments/doctors:', e);
@@ -111,8 +156,7 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
       });
       Alert.alert('Booked', 'Appointment booked successfully');
       // refresh list
-      const apps = await fetchAppointmentsService().catch(() => []);
-      setAppointments(Array.isArray(apps) ? (apps as Appointment[]) : []);
+      await refreshAppointments();
       setSelectedDoctor(null);
       setDate('');
       setTime('');
@@ -127,11 +171,11 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
   const handleCancel = useCallback(async (id: string) => {
     try {
       await cancelAppointmentService(id);
-      setAppointments(prev => prev.filter(a => a.id !== id));
+      await refreshAppointments();
     } catch (e: any) {
       Alert.alert('Failed', e?.response?.data?.message || e?.message || 'Cancel failed');
     }
-  }, []);
+  }, [refreshAppointments]);
 
   const resetBooking = useCallback(() => {
     setShowBookingModal(false);
@@ -172,8 +216,10 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
   return {
     loading,
     appointments,
+    pastAppointments,
     activeTab,
     showBookingModal,
+    showHistory,
     doctorList,
     selectedDoctor,
     date,
@@ -182,6 +228,7 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
     bookingStep,
     setActiveTab,
     setShowBookingModal,
+    setShowHistory,
     setSelectedDoctor,
     setDate,
     setTime,
@@ -190,6 +237,7 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
     handleBook,
     handleCancel,
     resetBooking,
+    refreshAppointments,
     formatAppointmentTime,
     formatAppointmentDate,
   };
