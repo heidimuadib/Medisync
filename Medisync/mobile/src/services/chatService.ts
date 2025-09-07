@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import * as SecureStore from 'expo-secure-store';
+import { secureStorage } from '../utils/secureStorage';
 import { getSocketUrl } from '../utils/networkConfig';
 
 export interface ChatMessage {
@@ -39,7 +39,7 @@ class ChatService {
 
   async initialize(): Promise<void> {
     try {
-      const token = await SecureStore.getItemAsync('access_token');
+      const token = await secureStorage.getItem('access_token');
       if (!token) {
         console.log('ChatService: No access token found');
         return;

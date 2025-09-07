@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import { secureStorage } from '../utils/secureStorage';
 import axios from 'axios'; // Import axios
 import { getApiUrl } from '../utils/networkConfig';
 import { Platform } from 'react-native';
@@ -79,7 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const { user: loggedInUser, token } = response.data as { user: any; token: string };
           
           // Store token in both SecureStore (mobile) and web storage (web)
-          await SecureStore.setItemAsync('access_token', token);
+          await secureStorage.setItem('access_token', token);
           
           // Also store in web storage for web compatibility
           if (Platform.OS === 'web') {
@@ -164,7 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout: async () => {
         try {
           console.log('Logging out user');
-          await SecureStore.deleteItemAsync('access_token');
+          await secureStorage.removeItem('access_token');
           
           // Also clear web storage
           if (Platform.OS === 'web') {

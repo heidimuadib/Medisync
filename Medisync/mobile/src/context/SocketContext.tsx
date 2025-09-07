@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, ReactNode, useState } from 'react';
 import io, { Socket } from 'socket.io-client';
-import * as SecureStore from 'expo-secure-store';
+import { secureStorage } from '../utils/secureStorage';
 import { getSocketUrl, getDebugInfo } from '../utils/networkConfig';
 import { Platform } from 'react-native';
 
@@ -29,7 +29,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
   const createSocketConnection = async (): Promise<Socket | null> => {
     try {
-      const token = await SecureStore.getItemAsync('access_token');
+      const token = await secureStorage.getItem('access_token');
       if (!token) {
         console.log('SocketContext - No token available, skipping socket initialization');
         return null;
@@ -156,7 +156,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
   const connectSocket = async () => {
     try {
-      const token = await SecureStore.getItemAsync('access_token');
+      const token = await secureStorage.getItem('access_token');
       if (!token) {
         console.log('SocketContext - No token available for manual connection');
         return;

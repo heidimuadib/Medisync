@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { fetchPatientAppointments as fetchAppointmentsService, fetchDoctors as fetchDoctorsService, bookAppointment as bookAppointmentService, cancelAppointment as cancelAppointmentService } from '../../../../services/patientService';
+import { useAppointmentFormatting } from './useAppointmentFormatting';
 
 export type Appointment = {
   id: string;
@@ -67,6 +68,9 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
   const [reason, setReason] = useState<string>('');
   const [bookingStep, setBookingStep] = useState<BookingStep>('doctor');
 
+  // Use the formatting hook
+  const { formatAppointmentTime, formatAppointmentDate, separateAppointments } = useAppointmentFormatting();
+
   const fetchDoctors = useCallback(async (): Promise<Doctor[]> => {
     try {
       const resp = await fetchDoctorsService();
@@ -82,39 +86,36 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
     }
   }, []);
 
-  const separateAppointments = useCallback((allAppointments: Appointment[]) => {
-    const now = new Date();
-    const upcoming: Appointment[] = [];
-    const past: Appointment[] = [];
-
-    allAppointments.forEach(appointment => {
-      const appointmentDate = new Date(appointment.appointmentTime);
-      if (appointmentDate >= now) {
-        upcoming.push(appointment);
-      } else {
-        past.push(appointment);
-      }
-    });
-
-    // Sort upcoming by date (earliest first)
-    upcoming.sort((a, b) => new Date(a.appointmentTime).getTime() - new Date(b.appointmentTime).getTime());
-    
-    // Sort past by date (most recent first)
-    past.sort((a, b) => new Date(b.appointmentTime).getTime() - new Date(a.appointmentTime).getTime());
-
-    return { upcoming, past };
-  }, []);
-
   const refreshAppointments = useCallback(async () => {
     try {
-      const apps = await fetchAppointmentsService().catch(() => []);
-      const allAppointments = Array.isArray(apps) ? (apps as Appointment[]) : [];
+      console.log('Refreshing appointments...');
+      const apps = await fetchAppointmentsService().catch((error) => {
+        console.error('Failed to fetch appointments:', error);
+        return [];
+      });
+      
+      // Validate that we got an array
+      if (!Array.isArray(apps)) {
+        console.warn('Appointments data is not an array:', apps);
+        setAppointments([]);
+        setPastAppointments([]);
+        return;
+      }
+      
+      const allAppointments = apps as Appointment[];
+      console.log('Fetched appointments:', allAppointments);
+      
       const { upcoming, past } = separateAppointments(allAppointments);
+      console.log('Separated appointments - upcoming:', upcoming.length, 'past:', past.length);
+      
       setAppointments(upcoming);
       setPastAppointments(past);
     } catch (e) {
       console.error('Error refreshing appointments:', e);
       Alert.alert('Error', 'Failed to refresh appointments');
+      // Set empty arrays to prevent UI issues
+      setAppointments([]);
+      setPastAppointments([]);
     }
   }, [separateAppointments]);
 
@@ -123,10 +124,17 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
       setLoading(true);
       try {
         const [apps, doctors] = await Promise.all([
-          fetchAppointmentsService().catch(() => []),
+          fetchAppointmentsService().catch((error) => {
+            console.error('Failed to fetch appointments:', error);
+            return [];
+          }),
           fetchDoctors(),
         ]);
+        
+        // Validate appointments data
         const allAppointments = Array.isArray(apps) ? (apps as Appointment[]) : [];
+        console.log('Initial load - appointments:', allAppointments);
+        
         const { upcoming, past } = separateAppointments(allAppointments);
         setAppointments(upcoming);
         setPastAppointments(past);
@@ -134,6 +142,10 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
       } catch (e) {
         console.error('Error loading appointments/doctors:', e);
         Alert.alert('Error', 'Failed to load appointments');
+        // Set empty arrays to prevent UI issues
+        setAppointments([]);
+        setPastAppointments([]);
+        setDoctorList([]);
       } finally {
         setLoading(false);
       }
@@ -148,25 +160,38 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
         Alert.alert('Missing info', 'Please pick doctor, date and time');
         return;
       }
+      
+      console.log('Booking appointment with:', {
+        doctorUserId: selectedDoctor.id,
+        appointmentDate: date,
+        appointmentTime: time,
+        reasonForVisit: reason || undefined,
+      });
+      
       await bookAppointmentService({
         doctorUserId: selectedDoctor.id,
         appointmentDate: date,
         appointmentTime: time,
         reasonForVisit: reason || undefined,
       });
+      
       Alert.alert('Booked', 'Appointment booked successfully');
-      // refresh list
-      await refreshAppointments();
+      
+      // Reset form
       setSelectedDoctor(null);
       setDate('');
       setTime('');
       setReason('');
       setShowBookingModal(false);
       setBookingStep('doctor');
+      
+      // Refresh appointments list
+      await refreshAppointments();
     } catch (e: any) {
+      console.error('Booking error:', e);
       Alert.alert('Failed', e?.response?.data?.message || e?.message || 'Booking failed');
     }
-  }, [date, reason, selectedDoctor?.id, time]);
+  }, [date, reason, selectedDoctor?.id, time, refreshAppointments]);
 
   const handleCancel = useCallback(async (id: string) => {
     try {
@@ -184,33 +209,6 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
     setTime('');
     setReason('');
     setBookingStep('doctor');
-  }, []);
-
-  const formatAppointmentTime = useCallback((appointmentTime: string) => {
-    try {
-      const d = new Date(appointmentTime);
-      return d.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      });
-    } catch {
-      return appointmentTime;
-    }
-  }, []);
-
-  const formatAppointmentDate = useCallback((appointmentTime: string) => {
-    try {
-      const d = new Date(appointmentTime);
-      return d.toLocaleDateString('en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      });
-    } catch {
-      return appointmentTime;
-    }
   }, []);
 
   return {

@@ -26,48 +26,60 @@ export default function AppointmentHistoryScreen({
   const isDesktop = Platform.OS === 'web' && width > 600;
 
   const renderAppointmentCard = (appointment: Appointment) => {
-    const appointmentDate = new Date(appointment.appointmentTime);
-    const doctorName = appointment.doctorName || 'Unknown Doctor';
-    const doctorInitials = doctorName.split(' ').map(n => n[0]).join('').toUpperCase();
+    try {
+      const appointmentDate = new Date(appointment.appointmentTime);
+      
+      // Validate the date
+      if (isNaN(appointmentDate.getTime())) {
+        console.warn('Invalid appointment date:', appointment.appointmentTime);
+        return null;
+      }
+      
+      const doctorName = appointment.doctorName || 'Unknown Doctor';
+      const doctorInitials = doctorName.split(' ').map(n => n[0]).join('').toUpperCase();
 
-    return (
-      <View key={appointment.id} style={[styles.appointmentCard, isDesktop && styles.desktopAppointmentCard]}>
-        <View style={[styles.appointmentHeader, isDesktop && styles.desktopAppointmentHeader]}>
-          <View style={[styles.doctorAvatar, isDesktop && styles.desktopDoctorAvatar]}>
-            <Text style={[styles.doctorInitials, isDesktop && styles.desktopDoctorInitials]}>
-              {doctorInitials}
-            </Text>
+      return (
+        <View key={appointment.id} style={[styles.appointmentCard, isDesktop && styles.desktopAppointmentCard]}>
+          <View style={[styles.appointmentHeader, isDesktop && styles.desktopAppointmentHeader]}>
+            <View style={[styles.doctorAvatar, isDesktop && styles.desktopDoctorAvatar]}>
+              <Text style={[styles.doctorInitials, isDesktop && styles.desktopDoctorInitials]}>
+                {doctorInitials}
+              </Text>
+            </View>
+            <View style={styles.appointmentInfo}>
+              <Text style={[styles.doctorName, isDesktop && styles.desktopDoctorName]}>
+                {doctorName}
+              </Text>
+              <Text style={[styles.appointmentDate, isDesktop && styles.desktopAppointmentDate]}>
+                {formatAppointmentDate(appointment.appointmentTime)}
+              </Text>
+              <Text style={[styles.appointmentTime, isDesktop && styles.desktopAppointmentTime]}>
+                {formatAppointmentTime(appointment.appointmentTime)}
+              </Text>
+            </View>
+            <View style={[styles.statusBadge, isDesktop && styles.desktopStatusBadge]}>
+              <Text style={[styles.statusText, isDesktop && styles.desktopStatusText]}>
+                Completed
+              </Text>
+            </View>
           </View>
-          <View style={styles.appointmentInfo}>
-            <Text style={[styles.doctorName, isDesktop && styles.desktopDoctorName]}>
-              {doctorName}
-            </Text>
-            <Text style={[styles.appointmentDate, isDesktop && styles.desktopAppointmentDate]}>
-              {formatAppointmentDate(appointment.appointmentTime)}
-            </Text>
-            <Text style={[styles.appointmentTime, isDesktop && styles.desktopAppointmentTime]}>
-              {formatAppointmentTime(appointment.appointmentTime)}
-            </Text>
-          </View>
-          <View style={[styles.statusBadge, isDesktop && styles.desktopStatusBadge]}>
-            <Text style={[styles.statusText, isDesktop && styles.desktopStatusText]}>
-              Completed
-            </Text>
-          </View>
+          
+          {appointment.appointmentReason && (
+            <View style={[styles.reasonContainer, isDesktop && styles.desktopReasonContainer]}>
+              <Text style={[styles.reasonLabel, isDesktop && styles.desktopReasonLabel]}>
+                Reason:
+              </Text>
+              <Text style={[styles.reasonText, isDesktop && styles.desktopReasonText]}>
+                {appointment.appointmentReason}
+              </Text>
+            </View>
+          )}
         </View>
-        
-        {appointment.appointmentReason && (
-          <View style={[styles.reasonContainer, isDesktop && styles.desktopReasonContainer]}>
-            <Text style={[styles.reasonLabel, isDesktop && styles.desktopReasonLabel]}>
-              Reason:
-            </Text>
-            <Text style={[styles.reasonText, isDesktop && styles.desktopReasonText]}>
-              {appointment.appointmentReason}
-            </Text>
-          </View>
-        )}
-      </View>
-    );
+      );
+    } catch (error) {
+      console.error('Error rendering appointment card:', error);
+      return null;
+    }
   };
 
   return (
@@ -105,7 +117,7 @@ export default function AppointmentHistoryScreen({
           </View>
         ) : (
           <View style={[styles.appointmentsList, isDesktop && styles.desktopAppointmentsList]}>
-            {appointments.map(renderAppointmentCard)}
+            {appointments.map(renderAppointmentCard).filter(Boolean)}
           </View>
         )}
       </ScrollView>

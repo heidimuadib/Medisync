@@ -1,40 +1,48 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, Dimensions, KeyboardAvoidingView } from 'react-native';
 import DoctorSelectionStep from './steps/DoctorSelectionStep';
-import CalendarStep from './steps/CalendarStep';
-import TimeSelectionStep from './steps/TimeSelectionStep';
+import DateTimeStep from './steps/DateTimeStep';
 import ConfirmationStep from './steps/ConfirmationStep';
+import MultiStepStepper from './MultiStepStepper';
+import { useBookingLogic } from '../../../sharedlogic/appointments/useBookingLogic';
 
 type Doctor = { id: string; name: string; specialization: string };
 
 type Props = {
   doctors: Doctor[];
   onBack: () => void;
-  onConfirm: (data: { selectedDoctor: Doctor; date: Date; time: Date; reason: string }) => void;
+  onConfirm: () => void;
 };
 
-export default function BookingScreen({ doctors, onBack, onConfirm }: Props) {
+export default function BookingScreen({
+  doctors,
+  onBack,
+  onConfirm
+}: Props) {
   const { width } = Dimensions.get('window');
   const isDesktop = Platform.OS === 'web' && width > 600;
-  const isMobile = Platform.OS !== 'web' || width <= 600;  
 
-  const [step, setStep] = useState<'doctor' | 'calendar' | 'time' | 'confirm'>('doctor');
-  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
-  const [date, setDate] = useState<Date>(new Date());
-  const [time, setTime] = useState<Date>(new Date());
-  const [reason, setReason] = useState('');
-
-  const handleConfirmBooking = () => {
-    if (selectedDoctor) {
-      onConfirm({ selectedDoctor, date, time, reason });
-    }
-  };
-
-  const handleDoctorSelect = (doctor: Doctor) => {
-    setSelectedDoctor(doctor);
-    setStep('calendar');
-  };
-
+  const {
+    bookingStep,
+    selectedDoctor,
+    selectedDate,
+    selectedTime,
+    reason,
+    isLoading,
+    handleDoctorSelect,
+    handleDateSelect,
+    handleTimeSelect,
+    handleNext,
+    handleBack,
+    handleConfirmBooking,
+    resetBooking,
+    canProceedToNext,
+    getCompletedSteps,
+    setReason
+  } = useBookingLogic({
+    onBookingComplete: onConfirm,
+    onBookingError: (error: string) => console.error('Booking error:', error)
+  });
 
   return (
     <KeyboardAvoidingView
@@ -45,7 +53,10 @@ export default function BookingScreen({ doctors, onBack, onConfirm }: Props) {
       <View style={[styles.header, isDesktop && styles.desktopHeader]}>
         <TouchableOpacity 
           style={[styles.backButton, isDesktop && styles.desktopBackButton]}
-          onPress={onBack}
+          onPress={() => {
+            if (bookingStep === 'doctor') onBack();
+            else handleBack();
+          }}
         >
           <Text style={[styles.backButtonText, isDesktop && styles.desktopBackButtonText]}>←</Text>
         </TouchableOpacity>
@@ -55,79 +66,84 @@ export default function BookingScreen({ doctors, onBack, onConfirm }: Props) {
         <View style={styles.placeholder} />
       </View>
 
+      {/* Multi-Step Stepper */}
+      <MultiStepStepper
+        currentStep={bookingStep}
+        onStepPress={(step: 'doctor' | 'datetime' | 'confirm') => {
+          const stepOrder: Record<'doctor' | 'datetime' | 'confirm', number> = { doctor: 1, datetime: 2, confirm: 3 };
+          const currentStepOrder = stepOrder[bookingStep];
+          const targetStepOrder = stepOrder[step];
+          
+          if (targetStepOrder <= currentStepOrder) {
+            if (step === 'doctor') handleBack();
+            else if (step === 'datetime' && selectedDoctor) handleNext();
+            else if (step === 'confirm' && canProceedToNext()) handleNext();
+          }
+        }}
+        completedSteps={getCompletedSteps()}
+        selectedDoctor={selectedDoctor}
+        selectedDate={selectedDate ? selectedDate.toISOString().split('T')[0] : ''}
+        selectedTime={selectedTime || ''}
+      />
+
       {/* Content */}
       <ScrollView 
         style={[styles.content, isDesktop && styles.desktopContent]}
         showsVerticalScrollIndicator={false}
       >
-        {step === 'doctor' && (
+        {bookingStep === 'doctor' && (
           <DoctorSelectionStep
             doctors={doctors}
             onSelectDoctor={handleDoctorSelect}
           />
         )}
-        {step === 'calendar' && (
-          <CalendarStep
-            selectedDate={date}
-            onDateSelect={setDate}
+        {bookingStep === 'datetime' && (
+          <DateTimeStep
+            selectedDate={selectedDate}
+            selectedTime={selectedTime}
+            onDateSelect={handleDateSelect}
+            onTimeSelect={handleTimeSelect}
+            onNext={handleNext}
+            availableTimes={(dateObj) => {
+              // TODO: Replace with real logic or API call
+              // Example: 9:00-12:00, 13:00-17:00 every 30 min
+              const slots = [];
+              for (let h = 9; h < 12; h++) slots.push(`${h.toString().padStart(2, '0')}:00`, `${h.toString().padStart(2, '0')}:30`);
+              for (let h = 13; h < 17; h++) slots.push(`${h.toString().padStart(2, '0')}:00`, `${h.toString().padStart(2, '0')}:30`);
+              return slots;
+            }}
           />
         )}
-        {step === 'time' && (
-          <TimeSelectionStep
-            selectedTime={time}
-            onTimeSelect={setTime}
-          />
-        )}
-        {step === 'confirm' && selectedDoctor && (
+        {bookingStep === 'confirm' && selectedDoctor && selectedDate && selectedTime && (
           <ConfirmationStep
             selectedDoctor={selectedDoctor}
-            selectedDate={date}
-            selectedTime={time}
+            selectedDate={selectedDate}
+            selectedTime={new Date(`${selectedDate.toISOString().split('T')[0]}T${selectedTime}:00`)}
             reason={reason}
             onReasonChange={setReason}
           />
         )}
       </ScrollView>
 
+
       {/* Bottom Actions */}
       <View style={[styles.actions, isDesktop && styles.desktopActions]}>
-        {step !== 'doctor' && (
+        {/* Only show confirm button on confirm step */}
+        {bookingStep === 'confirm' && (
           <TouchableOpacity 
-            style={[styles.actionButton, styles.secondaryButton, isDesktop && styles.desktopActionButton]} 
-            onPress={() => {
-              if (step === 'calendar') setStep('doctor');
-              else if (step === 'time') setStep('calendar');
-              else if (step === 'confirm') setStep('time');
-            }}
-          >
-            <Text style={[styles.secondaryButtonText, isDesktop && styles.desktopButtonText]}>← Back</Text>
-          </TouchableOpacity>
-        )}
-        
-        {step === 'calendar' && (
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.primaryButton, styles.fullWidthButton, isDesktop && styles.desktopActionButton]} 
-            onPress={() => setStep('time')}
-          >
-            <Text style={[styles.primaryButtonText, isDesktop && styles.desktopButtonText]}>Continue →</Text>
-          </TouchableOpacity>
-        )}
-        
-        {step === 'time' && (
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.primaryButton, styles.fullWidthButton, isDesktop && styles.desktopActionButton]} 
-            onPress={() => setStep('confirm')}
-          >
-            <Text style={[styles.primaryButtonText, isDesktop && styles.desktopButtonText]}>Continue →</Text>
-          </TouchableOpacity>
-        )}
-        
-        {step === 'confirm' && (
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.primaryButton, styles.fullWidthButton, isDesktop && styles.desktopActionButton]} 
+            style={[
+              styles.actionButton, 
+              styles.primaryButton, 
+              styles.fullWidthButton, 
+              isDesktop && styles.desktopActionButton,
+              isLoading && styles.loadingButton
+            ]} 
             onPress={handleConfirmBooking}
+            disabled={isLoading}
           >
-            <Text style={[styles.primaryButtonText, isDesktop && styles.desktopButtonText]}>✅ Confirm Booking</Text>
+            <Text style={[styles.primaryButtonText, isDesktop && styles.desktopButtonText]}>
+              {isLoading ? '⏳ Booking...' : '✅ Confirm Booking'}
+            </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -211,6 +227,9 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  loadingButton: {
+    opacity: 0.7,
   },
 
   // Desktop styles

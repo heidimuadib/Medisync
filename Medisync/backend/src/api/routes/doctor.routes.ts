@@ -1,11 +1,40 @@
 import { Router } from 'express';
-import { getDoctorAppointments, getDoctorQueue, updateAppointmentStatus } from '../controllers/doctor.controller';
+import { 
+  getDoctorAppointments, 
+  getDoctorQueue, 
+  updateAppointmentStatus,
+  getAppointmentsWithFilters,
+  getAppointmentStats,
+  getTodaysAppointments,
+  getUpcomingAppointments,
+  addAppointmentNotes,
+  startConsultation,
+  endConsultation,
+  markNoShow,
+  cancelAppointment,
+  searchAppointments
+} from '../controllers/doctor.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
 
-router.get('/appointments', protect, getDoctorAppointments);
-router.get('/queue', protect, getDoctorQueue);
+// Appointment routes
+router.get('/appointments', protect, getAppointmentsWithFilters);
+router.get('/appointments/stats', protect, getAppointmentStats);
+router.get('/appointments/today', protect, getTodaysAppointments);
+router.get('/appointments/upcoming', protect, getUpcomingAppointments);
+router.get('/appointments/search', protect, searchAppointments);
 router.patch('/appointments/:id/status', protect, updateAppointmentStatus);
+router.patch('/appointments/:id/notes', protect, addAppointmentNotes);
+router.post('/appointments/:id/start-consultation', protect, startConsultation);
+router.post('/appointments/:id/end-consultation', protect, endConsultation);
+router.post('/appointments/:id/no-show', protect, markNoShow);
+router.post('/appointments/:id/cancel', protect, cancelAppointment);
+
+// Queue routes
+router.get('/queue', protect, getDoctorQueue);
+
+// Legacy route for backward compatibility
+router.get('/appointments/legacy', protect, getDoctorAppointments);
 
 export default router;

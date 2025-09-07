@@ -12,6 +12,18 @@ export default function AppointmentsScreen() {
       doctorList={logic.doctorList}
       loading={logic.loading}
       showHistory={logic.showHistory}
+      showBookingModal={logic.showBookingModal}
+      bookingStep={logic.bookingStep}
+      selectedDoctor={logic.selectedDoctor}
+      date={logic.date}
+      time={logic.time}
+      reason={logic.reason}
+      setShowBookingModal={logic.setShowBookingModal}
+      setBookingStep={logic.setBookingStep}
+      setSelectedDoctor={logic.setSelectedDoctor}
+      setDate={logic.setDate}
+      setTime={logic.setTime}
+      setReason={logic.setReason}
       onCreateAppointment={() => logic.setShowBookingModal(true)}
       onEditAppointment={(appointment) => {
         // TODO: Implement edit functionality
@@ -20,6 +32,8 @@ export default function AppointmentsScreen() {
       onCancelAppointment={(appointment) => logic.handleCancel(appointment.id)}
       onShowHistory={() => logic.setShowHistory(true)}
       onHideHistory={() => logic.setShowHistory(false)}
+      onConfirmBooking={logic.handleBook}
+      resetBooking={logic.resetBooking}
       formatAppointmentTime={logic.formatAppointmentTime}
       formatAppointmentDate={logic.formatAppointmentDate}
     />

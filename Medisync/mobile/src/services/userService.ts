@@ -1,5 +1,5 @@
 import axios from 'axios';
-import * as SecureStore from 'expo-secure-store';
+import { secureStorage } from '../utils/secureStorage';
 import { Platform } from 'react-native';
 import { getApiUrl } from '../utils/networkConfig';
 
@@ -18,7 +18,7 @@ const getAuthToken = async (): Promise<string | null> => {
     return localStorage.getItem('access_token');
   }
   try {
-    return await SecureStore.getItemAsync('access_token');
+    return await secureStorage.getItem('access_token');
   } catch (error) {
     console.warn('Failed to get token from SecureStore:', error);
     return null;

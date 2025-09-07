@@ -17,120 +17,139 @@ type Props = {
   doctorList: Doctor[];
   loading: boolean;
   showHistory: boolean;
+  showBookingModal: boolean;
+  bookingStep: 'doctor' | 'datetime' | 'confirm';
+  selectedDoctor: Doctor | null;
+  date: string;
+  time: string;
+  reason: string;
+  setShowBookingModal: (value: boolean) => void;
+  setBookingStep: (step: 'doctor' | 'datetime' | 'confirm') => void;
+  setSelectedDoctor: (doctor: Doctor | null) => void;
+  setDate: (value: string) => void;
+  setTime: (value: string) => void;
+  setReason: (value: string) => void;
   onCreateAppointment: () => void;
   onEditAppointment: (appointment: Appointment) => void;
   onCancelAppointment: (appointment: Appointment) => void;
   onShowHistory: () => void;
   onHideHistory: () => void;
+  onConfirmBooking: () => void;
+  resetBooking: () => void;
   formatAppointmentTime: (time: string) => string;
   formatAppointmentDate: (time: string) => string;
 };
 
 export default function AppointmentsLayout({
-  appointments, pastAppointments, doctorList, loading, showHistory, 
-  onCreateAppointment, onEditAppointment, onCancelAppointment, 
-  onShowHistory, onHideHistory, formatAppointmentTime, formatAppointmentDate
+  appointments, pastAppointments, doctorList, loading, showHistory,
+  showBookingModal, bookingStep, selectedDoctor, date, time, reason,
+  setShowBookingModal, setBookingStep, setSelectedDoctor, setDate, setTime, setReason,
+  onCreateAppointment, onEditAppointment, onCancelAppointment,
+  onShowHistory, onHideHistory, onConfirmBooking, resetBooking,
+  formatAppointmentTime, formatAppointmentDate
 }: Props) {
   const { width } = Dimensions.get('window');
   const isDesktop = Platform.OS === 'web' && width > 600;
   const isMobile = Platform.OS !== 'web' || width <= 600;
   const isSmallScreen = width <= 480; // Very small screens (phones)
 
-  // Screen state
-  const [showBookingScreen, setShowBookingScreen] = useState(false);
-
-  const handleCreateAppointment = () => {
-    setShowBookingScreen(true);
-  };
+  // Remove local showBookingScreen state
 
   const handleBackFromBooking = () => {
-    setShowBookingScreen(false);
-  };
-
-  const handleConfirmBooking = (data: { selectedDoctor: Doctor; date: Date; time: Date; reason: string }) => {
-    // Here you would typically call an API to create the appointment
-    console.log('Creating appointment:', data);
-    setShowBookingScreen(false);
-    onCreateAppointment();
+    setShowBookingModal(false);
+    resetBooking();
   };
 
   const renderAppointmentCard = (appointment: Appointment) => {
-    const appointmentDate = new Date(appointment.appointmentTime);
-    const doctorName = appointment.doctorName || 'Unknown Doctor';
-    const doctorInitials = doctorName.split(' ').map(n => n[0]).join('').toUpperCase();
-    
-    return (
-      <View key={appointment.id} style={[styles.appointmentCard, isDesktop && styles.desktopAppointmentCard]}>
-        <View style={[styles.appointmentHeader, isDesktop && styles.desktopAppointmentHeader]}>
-          <View style={[styles.doctorAvatar, isDesktop && styles.desktopDoctorAvatar]}>
-            <Text style={[styles.doctorInitials, isDesktop && styles.desktopDoctorInitials]}>
-              {doctorInitials}
-            </Text>
-          </View>
-          <View style={styles.appointmentInfo}>
-            <Text style={[styles.doctorName, isDesktop && styles.desktopDoctorName]}>
-              {doctorName}
-            </Text>
-            <Text style={[styles.doctorSpecialty, isDesktop && styles.desktopDoctorSpecialty]}>
-              General Medicine
-            </Text>
-          </View>
-          <View style={[styles.statusBadge, isDesktop && styles.desktopStatusBadge]}>
-            <Text style={[styles.statusText, isDesktop && styles.desktopStatusText]}>
-              Scheduled
-            </Text>
-          </View>
-        </View>
-        
-        <View style={[styles.appointmentDetails, isDesktop && styles.desktopAppointmentDetails]}>
-          <View style={[styles.detailRow, isDesktop && styles.desktopDetailRow]}>
-            <Text style={[styles.detailLabel, isDesktop && styles.desktopDetailLabel]}>📅 Date:</Text>
-            <Text style={[styles.detailValue, isDesktop && styles.desktopDetailValue]}>
-              {appointmentDate.toDateString()}
-            </Text>
-          </View>
-          <View style={[styles.detailRow, isDesktop && styles.desktopDetailRow]}>
-            <Text style={[styles.detailLabel, isDesktop && styles.desktopDetailLabel]}>🕐 Time:</Text>
-            <Text style={[styles.detailValue, isDesktop && styles.desktopDetailValue]}>
-              {appointmentDate.toLocaleTimeString('en-US', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true,
-              })}
-            </Text>
-          </View>
-          {appointment.appointmentReason && (
-            <View style={[styles.detailRow, isDesktop && styles.desktopDetailRow]}>
-              <Text style={[styles.detailLabel, isDesktop && styles.desktopDetailLabel]}>📝 Reason:</Text>
-              <Text style={[styles.detailValue, isDesktop && styles.desktopDetailValue]}>
-                {appointment.appointmentReason}
+    try {
+      const appointmentDate = new Date(appointment.appointmentTime);
+      
+      // Validate the date
+      if (isNaN(appointmentDate.getTime())) {
+        console.warn('Invalid appointment date:', appointment.appointmentTime);
+        return null;
+      }
+      
+      const doctorName = appointment.doctorName || 'Unknown Doctor';
+      const doctorInitials = doctorName.split(' ').map(n => n[0]).join('').toUpperCase();
+      
+      return (
+        <View key={appointment.id} style={[styles.appointmentCard, isDesktop && styles.desktopAppointmentCard]}>
+          <View style={[styles.appointmentHeader, isDesktop && styles.desktopAppointmentHeader]}>
+            <View style={[styles.doctorAvatar, isDesktop && styles.desktopDoctorAvatar]}>
+              <Text style={[styles.doctorInitials, isDesktop && styles.desktopDoctorInitials]}>
+                {doctorInitials}
               </Text>
             </View>
-          )}
+            <View style={styles.appointmentInfo}>
+              <Text style={[styles.doctorName, isDesktop && styles.desktopDoctorName]}>
+                {doctorName}
+              </Text>
+              <Text style={[styles.doctorSpecialty, isDesktop && styles.desktopDoctorSpecialty]}>
+                General Medicine
+              </Text>
+            </View>
+            <View style={[styles.statusBadge, isDesktop && styles.desktopStatusBadge]}>
+              <Text style={[styles.statusText, isDesktop && styles.desktopStatusText]}>
+                Scheduled
+              </Text>
+            </View>
+          </View>
+          
+          <View style={[styles.appointmentDetails, isDesktop && styles.desktopAppointmentDetails]}>
+            <View style={[styles.detailRow, isDesktop && styles.desktopDetailRow]}>
+              <Text style={[styles.detailLabel, isDesktop && styles.desktopDetailLabel]}>📅 Date:</Text>
+              <Text style={[styles.detailValue, isDesktop && styles.desktopDetailValue]}>
+                {appointmentDate.toDateString()}
+              </Text>
+            </View>
+            <View style={[styles.detailRow, isDesktop && styles.desktopDetailRow]}>
+              <Text style={[styles.detailLabel, isDesktop && styles.desktopDetailLabel]}>🕐 Time:</Text>
+              <Text style={[styles.detailValue, isDesktop && styles.desktopDetailValue]}>
+                {appointmentDate.toLocaleTimeString('en-US', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hour12: true,
+                })}
+              </Text>
+            </View>
+            {appointment.appointmentReason && (
+              <View style={[styles.detailRow, isDesktop && styles.desktopDetailRow]}>
+                <Text style={[styles.detailLabel, isDesktop && styles.desktopDetailLabel]}>📝 Reason:</Text>
+                <Text style={[styles.detailValue, isDesktop && styles.desktopDetailValue]}>
+                  {appointment.appointmentReason}
+                </Text>
+              </View>
+            )}
+          </View>
+          
+          <View style={[styles.appointmentActions, isDesktop && styles.desktopAppointmentActions]}>
+            <TouchableOpacity 
+              style={[styles.actionButton, styles.editButton, isDesktop && styles.desktopActionButton]}
+              onPress={() => onEditAppointment(appointment)}
+            >
+              <Text style={[styles.actionButtonText, isDesktop && styles.desktopActionButtonText]}>
+                Edit
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.actionButton, styles.cancelButton, isDesktop && styles.desktopActionButton]}
+              onPress={() => onCancelAppointment(appointment)}
+            >
+              <Text style={[styles.actionButtonText, isDesktop && styles.desktopActionButtonText]}>
+                Cancel
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
-        
-        <View style={[styles.appointmentActions, isDesktop && styles.desktopAppointmentActions]}>
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.editButton, isDesktop && styles.desktopActionButton]}
-            onPress={() => onEditAppointment(appointment)}
-          >
-            <Text style={[styles.actionButtonText, isDesktop && styles.desktopActionButtonText]}>
-              Edit
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.cancelButton, isDesktop && styles.desktopActionButton]}
-            onPress={() => onCancelAppointment(appointment)}
-          >
-            <Text style={[styles.actionButtonText, isDesktop && styles.desktopActionButtonText]}>
-              Cancel
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
+      );
+    } catch (error) {
+      console.error('Error rendering appointment card:', error);
+      return null;
+    }
   };
 
+  // Show history screen if active
   if (loading) {
     return (
       <View style={[styles.container, isDesktop && styles.desktopContainer]}>
@@ -141,7 +160,6 @@ export default function AppointmentsLayout({
     );
   }
 
-  // Show history screen if active
   if (showHistory) {
     return (
       <AppointmentHistoryScreen
@@ -154,12 +172,17 @@ export default function AppointmentsLayout({
   }
 
   // Show booking screen if active
-  if (showBookingScreen) {
+  if (showBookingModal) {
     return (
       <BookingScreen
         doctors={doctorList}
-        onBack={handleBackFromBooking}
-        onConfirm={handleConfirmBooking}
+        onBack={() => {
+          setShowBookingModal(false);
+          resetBooking();
+        }}
+        onConfirm={() => {
+          onConfirmBooking();
+        }}
       />
     );
   }
@@ -184,7 +207,7 @@ export default function AppointmentsLayout({
           {!isSmallScreen && (
             <TouchableOpacity 
               style={[styles.createButton, isDesktop && styles.desktopCreateButton]}
-              onPress={handleCreateAppointment}
+              onPress={() => setShowBookingModal(true)}
               accessibilityLabel="Book New Appointment"
               accessibilityHint="Tap to create a new appointment"
             >
@@ -210,7 +233,7 @@ export default function AppointmentsLayout({
             </Text>
           </View>
         ) : (
-          appointments.map(renderAppointmentCard)
+          appointments.map(renderAppointmentCard).filter(Boolean)
         )}
       </ScrollView>
 
@@ -218,7 +241,7 @@ export default function AppointmentsLayout({
       {isSmallScreen && (
         <TouchableOpacity 
           style={styles.fab}
-          onPress={handleCreateAppointment}
+          onPress={() => setShowBookingModal(true)}
           accessibilityLabel="Book New Appointment"
           accessibilityHint="Tap to create a new appointment"
         >

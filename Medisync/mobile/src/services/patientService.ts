@@ -1,5 +1,5 @@
 import axios from 'axios';
-import * as SecureStore from 'expo-secure-store';
+import { secureStorage } from '../utils/secureStorage';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { getApiUrl } from '../utils/networkConfig';
@@ -7,7 +7,7 @@ import { getApiUrl } from '../utils/networkConfig';
 const expoHost = Constants?.expoConfig?.hostUri?.split(':')[0];
 
 const getAuthHeaders = async () => {
-  const token = await SecureStore.getItemAsync('access_token');
+  const token = await secureStorage.getItem('access_token');
   return {
     headers: {
       Authorization: `Bearer ${token}`,

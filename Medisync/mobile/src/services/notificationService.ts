@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+import { secureStorage } from '../utils/secureStorage';
 import axios from 'axios';
 import { getApiUrl } from '../utils/networkConfig';
 
@@ -56,7 +56,7 @@ export class NotificationService {
           console.log('Expo push token:', this.expoPushToken);
           
           // Store token in secure storage
-          await SecureStore.setItemAsync('expo_push_token', this.expoPushToken);
+          await secureStorage.setItem('expo_push_token', this.expoPushToken);
           
           // Send token to backend
           await this.sendTokenToBackend();
@@ -89,7 +89,7 @@ export class NotificationService {
   // Send push token to backend
   private async sendTokenToBackend(): Promise<void> {
     try {
-      const token = await SecureStore.getItemAsync('access_token');
+      const token = await secureStorage.getItem('access_token');
       if (!token || !this.expoPushToken) return;
 
       await axios.post(

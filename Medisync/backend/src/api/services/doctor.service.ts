@@ -101,3 +101,114 @@ export const getDoctorQueue = async (doctorUserId: string) => {
     appointment_id: row.appointment_id || null
   }));
 };
+
+// Get today's appointments
+export const getTodaysAppointments = async (doctorUserId: string) => {
+  const result = await pool.query(
+    `SELECT 
+      a.id,
+      a.appointment_date,
+      a.appointment_time,
+      a.status,
+      a.reason_for_visit,
+      a.notes,
+      a.created_at,
+      a.updated_at,
+      p.id as patient_id,
+      u.first_name as patient_first_name,
+      u.last_name as patient_last_name,
+      u.email as patient_email,
+      u.phone_number as patient_phone,
+      p.date_of_birth,
+      p.gender,
+      p.address,
+      u.profile_picture_url as patient_profile_picture
+    FROM appointments a
+    JOIN patients p ON a.patient_id = p.id
+    JOIN users u ON p.user_id = u.id
+    JOIN doctors d ON a.doctor_id = d.id
+    WHERE d.user_id = $1 AND a.appointment_date = CURRENT_DATE
+    ORDER BY a.appointment_time ASC`,
+    [doctorUserId]
+  );
+
+  return result.rows.map((row: any) => ({
+    id: row.id,
+    patient: {
+      id: row.patient_id,
+      userId: row.patient_id,
+      firstName: row.patient_first_name,
+      lastName: row.patient_last_name,
+      email: row.patient_email,
+      phoneNumber: row.patient_phone,
+      dateOfBirth: row.date_of_birth,
+      gender: row.gender,
+      address: row.address,
+      profilePictureUrl: row.patient_profile_picture,
+    },
+    appointmentDate: row.appointment_date,
+    appointmentTime: row.appointment_time,
+    status: row.status,
+    reasonForVisit: row.reason_for_visit,
+    notes: row.notes,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+};
+
+// Get upcoming appointments (next 7 days)
+export const getUpcomingAppointments = async (doctorUserId: string) => {
+  const result = await pool.query(
+    `SELECT 
+      a.id,
+      a.appointment_date,
+      a.appointment_time,
+      a.status,
+      a.reason_for_visit,
+      a.notes,
+      a.created_at,
+      a.updated_at,
+      p.id as patient_id,
+      u.first_name as patient_first_name,
+      u.last_name as patient_last_name,
+      u.email as patient_email,
+      u.phone_number as patient_phone,
+      p.date_of_birth,
+      p.gender,
+      p.address,
+      u.profile_picture_url as patient_profile_picture
+    FROM appointments a
+    JOIN patients p ON a.patient_id = p.id
+    JOIN users u ON p.user_id = u.id
+    JOIN doctors d ON a.doctor_id = d.id
+    WHERE d.user_id = $1 
+      AND a.appointment_date >= CURRENT_DATE 
+      AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days'
+      AND a.status IN ('SCHEDULED', 'IN_PROGRESS')
+    ORDER BY a.appointment_date ASC, a.appointment_time ASC`,
+    [doctorUserId]
+  );
+
+  return result.rows.map((row: any) => ({
+    id: row.id,
+    patient: {
+      id: row.patient_id,
+      userId: row.patient_id,
+      firstName: row.patient_first_name,
+      lastName: row.patient_last_name,
+      email: row.patient_email,
+      phoneNumber: row.patient_phone,
+      dateOfBirth: row.date_of_birth,
+      gender: row.gender,
+      address: row.address,
+      profilePictureUrl: row.patient_profile_picture,
+    },
+    appointmentDate: row.appointment_date,
+    appointmentTime: row.appointment_time,
+    status: row.status,
+    reasonForVisit: row.reason_for_visit,
+    notes: row.notes,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+};
