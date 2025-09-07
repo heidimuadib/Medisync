@@ -90,15 +90,18 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
     const baseStyles = {
       container: {
         backgroundColor: '#FFFFFF',
-        paddingHorizontal: isWeb ? 24 : 16,
+        paddingHorizontal: isWeb ? 20 : 16,
         paddingVertical: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#E5E7EB',
+        marginHorizontal: isWeb ? 0 : 16,
+        marginVertical: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
+        shadowOpacity: 0.1,
         shadowRadius: 4,
-        elevation: 2,
+        elevation: 3,
       },
       headerRow: {
         flexDirection: 'row' as const,
