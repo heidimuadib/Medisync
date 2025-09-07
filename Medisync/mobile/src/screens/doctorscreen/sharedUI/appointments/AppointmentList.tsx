@@ -78,7 +78,6 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
   // Render date group
   const renderDateGroup = ({ item }: { item: { date: string; appointments: DoctorAppointment[]; displayDate: string } }) => (
     <View style={styles.dateGroup}>
-      <Text style={styles.dateHeader}>{item.displayDate}</Text>
       {item.appointments.map((appointment, index) => (
         <AppointmentCard
           key={appointment.id}
