@@ -159,8 +159,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         { 
           flexDirection: 'row' as const,
           flexWrap: 'wrap' as const,
-          justifyContent: 'space-between' as const,
-          gap: variant === 'compact' ? 6 : 8
+          justifyContent: 'flex-start' as const,
+          alignContent: 'flex-start' as const
         }
       ]}>
         {statItems.map((item, index) => (
@@ -169,32 +169,35 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             style={[
               styles.statItem,
               { 
-                backgroundColor: item.bgColor,
-                width: variant === 'compact' ? '31%' : '32%',
-                padding: variant === 'compact' ? 8 : 12,
-                marginBottom: variant === 'compact' ? 6 : 8
+                width: '33.3333%',
+                marginBottom: 8
               }
             ]}
           >
-            <Text style={[
-              styles.statValue,
-              { 
-                color: item.color,
-                fontSize: variant === 'compact' ? 16 : variant === 'detailed' ? 20 : 18
-              }
+            <View style={[
+              styles.statCard,
+              { backgroundColor: item.bgColor }
             ]}>
-              {item.value}
-            </Text>
-            <Text style={[
-              styles.statLabel,
-              { 
-                color: item.color,
-                fontSize: variant === 'compact' ? 10 : 12,
-                textAlign: 'center' as const
-              }
-            ]}>
-              {item.label}
-            </Text>
+              <Text style={[
+                styles.statValue,
+                { 
+                  color: item.color,
+                  fontSize: variant === 'compact' ? 16 : variant === 'detailed' ? 20 : 18
+                }
+              ]}>
+                {item.value}
+              </Text>
+              <Text style={[
+                styles.statLabel,
+                { 
+                  color: item.color,
+                  fontSize: variant === 'compact' ? 10 : 12,
+                  textAlign: 'center' as const
+                }
+              ]}>
+                {item.label}
+              </Text>
+            </View>
           </View>
         ))}
       </View>
@@ -267,13 +270,16 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   statsGrid: {
-    gap: 8,
+    paddingHorizontal: 8
   },
   statItem: {
+    paddingHorizontal: 4
+  },
+  statCard: {
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
-    minHeight: 60,
+    minHeight: 60
   },
   statValue: {
     fontSize: 20,
