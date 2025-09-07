@@ -202,23 +202,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         ))}
       </View>
 
-      {/* Summary */}
-      {variant === 'detailed' && (
-        <View style={styles.summarySection}>
-          <Text style={styles.summaryTitle}>Summary</Text>
-          <View style={styles.summaryContent}>
-            <Text style={styles.summaryText}>
-              You have {stats.scheduled} scheduled appointments, {stats.inProgress} currently in progress, 
-              and {stats.completed} completed this period.
-            </Text>
-            {stats.todayCount > 0 && (
-              <Text style={styles.summaryHighlight}>
-                {stats.todayCount} appointment{stats.todayCount !== 1 ? 's' : ''} scheduled for today.
-              </Text>
-            )}
-          </View>
-        </View>
-      )}
+      {/* Summary removed as requested */}
     </View>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, TextInput, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, TextInput, Platform } from 'react-native';
 import { AppointmentFiltersProps, AppointmentStatus, AppointmentStatus as Status, isWeb, isMobile } from '../../sharedLogic/appointments';
 
 const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
@@ -83,8 +83,7 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
     });
   };
 
-  const { width: windowWidth } = useWindowDimensions();
-  const isSmallScreen = isWeb && windowWidth < 600;
+  
 
   // Platform-specific styles
   const getPlatformStyles = () => {
@@ -151,10 +150,10 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
 
   return (
     <View style={[styles.container, platformStyles.container]}>
-      {/* Responsive Filter Row */}
-      <View style={[styles.filterRow, isSmallScreen && styles.filterRowStacked]}> 
-        <Text style={[styles.selectDateLabel, isSmallScreen && { marginBottom: 8 }]}>Select Date</Text>
-        <View style={[{ flexDirection: isSmallScreen ? 'column' : 'row', gap: 8, alignItems: isSmallScreen ? 'flex-start' : 'center' }]}> 
+      {/* Filter Row - horizontal layout */}
+      <View style={styles.filterRow}> 
+        <Text style={styles.selectDateLabel}>Select Date</Text>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}> 
           {/* Month Dropdown */}
           <View style={styles.filterDropdown}>
             <TouchableOpacity
@@ -217,13 +216,11 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
           </View>
         </View>
       </View>
-      {/* Responsive Tab Row */}
+      {/* Tab Row - always show all three */}
       <View
         style={[
           styles.tabContainer,
-          platformStyles.tabContainer,
-          isSmallScreen && styles.tabContainerScrollable,
-          isWeb && isSmallScreen ? { overflow: 'scroll' } : null
+          platformStyles.tabContainer
         ]}
       >
         {tabOptions.map((tab) => (
@@ -234,9 +231,6 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
               {
                 backgroundColor: filters.status === tab.value ? tab.bgColor : '#F9FAFB',
                 borderColor: filters.status === tab.value ? tab.color : '#E5E7EB',
-                minWidth: isSmallScreen ? 120 : 100,
-                maxWidth: 200,
-                marginRight: isSmallScreen ? 8 : 0,
               }
             ]}
             onPress={() => handleTabSelect(tab.value)}
@@ -280,7 +274,8 @@ const styles = StyleSheet.create({
   tabContainer: {
     flexDirection: 'row',
     gap: 8,
-    flex: 1,
+    flex: 0,
+    justifyContent: 'space-between',
   },
   tabButton: {
     flex: 1,

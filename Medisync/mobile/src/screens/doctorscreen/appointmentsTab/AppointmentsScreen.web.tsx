@@ -1,21 +1,20 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, RefreshControl, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Alert } from 'react-native';
 import { 
   useDoctorAppointments, 
   useAppointmentManagement,
   DoctorAppointment,
-  AppointmentFilters,
-  isWeb
+  AppointmentFilters
 } from '../sharedLogic/appointments';
 import { 
-  AppointmentList, 
   AppointmentStats 
 } from '../sharedUI/appointments';
+import AppointmentFiltersUI from '../sharedUI/appointments/AppointmentFilters';
+import AppointmentList from '../sharedUI/appointments/AppointmentList';
 
 export default function AppointmentsScreen() {
   const [filters, setFilters] = useState<AppointmentFilters>({});
   const [refreshing, setRefreshing] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
 
   const {
     appointments,
@@ -34,8 +33,7 @@ export default function AppointmentsScreen() {
   const {
     updateStatusWithConfirmation,
     addNotesWithInput,
-    cancelWithReason,
-    getAvailableActions
+    cancelWithReason
   } = useAppointmentManagement();
 
   const handleRefresh = useCallback(async () => {
@@ -48,7 +46,6 @@ export default function AppointmentsScreen() {
   }, [refreshAppointments]);
 
   const handleAppointmentPress = useCallback((appointment: DoctorAppointment) => {
-    // For web, we could open a modal or navigate to a detailed view
     Alert.alert(
       'Appointment Details',
       `Patient: ${appointment.patient.firstName} ${appointment.patient.lastName}\n` +
@@ -78,7 +75,7 @@ export default function AppointmentsScreen() {
         addNotesWithInput(appointment);
         break;
       default:
-        console.log('Unknown action:', action);
+        break;
     }
   }, [updateStatusWithConfirmation, cancelWithReason, addNotesWithInput]);
 
@@ -86,11 +83,17 @@ export default function AppointmentsScreen() {
     setFilters(newFilters);
   }, []);
 
+  const handleResetFilters = useCallback(() => {
+    setFilters({});
+  }, []);
+
   const handleLoadMore = useCallback(() => {
     if (hasMore && !loading) {
       loadMoreAppointments();
     }
   }, [hasMore, loading, loadMoreAppointments]);
+
+  
 
   if (error) {
     return (
@@ -102,36 +105,6 @@ export default function AppointmentsScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Web-specific header with view controls */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.headerTitle}>Appointments</Text>
-          <Text style={styles.headerSubtitle}>
-            {appointments.length} appointment{appointments.length !== 1 ? 's' : ''} found
-          </Text>
-        </View>
-        <View style={styles.headerRight}>
-          <View style={styles.viewModeButtons}>
-            <TouchableOpacity
-              style={[styles.viewModeButton, viewMode === 'list' && styles.viewModeButtonActive]}
-              onPress={() => setViewMode('list')}
-            >
-              <Text style={[styles.viewModeButtonText, viewMode === 'list' && styles.viewModeButtonTextActive]}>
-                List
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.viewModeButton, viewMode === 'grid' && styles.viewModeButtonActive]}
-              onPress={() => setViewMode('grid')}
-            >
-              <Text style={[styles.viewModeButtonText, viewMode === 'grid' && styles.viewModeButtonTextActive]}>
-                Grid
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-
       <ScrollView
         style={styles.scrollView}
         refreshControl={
@@ -151,23 +124,28 @@ export default function AppointmentsScreen() {
         }}
         scrollEventThrottle={400}
       >
-        {/* Statistics - More detailed for web */}
         <AppointmentStats 
           stats={stats} 
           loading={loading}
           variant="detailed"
         />
 
-        {/* Appointments List/Grid */}
+        <AppointmentFiltersUI
+          filters={filters}
+          onFiltersChange={handleFiltersChange}
+          onReset={handleResetFilters}
+          loading={loading}
+        />
+
         <AppointmentList
           appointments={appointments}
           loading={loading}
           onAppointmentPress={handleAppointmentPress}
           onAppointmentAction={handleAppointmentAction}
-          showFilters={true}
+          showFilters={false}
           filters={filters}
           onFiltersChange={handleFiltersChange}
-          variant={viewMode}
+          variant="list"
         />
       </ScrollView>
     </View>
@@ -178,61 +156,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#1F2937',
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  viewModeButtons: {
-    flexDirection: 'row',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 8,
-    padding: 4,
-  },
-  viewModeButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 6,
-  },
-  viewModeButtonActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  viewModeButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#6B7280',
-  },
-  viewModeButtonTextActive: {
-    color: '#1F2937',
   },
   scrollView: {
     flex: 1,
