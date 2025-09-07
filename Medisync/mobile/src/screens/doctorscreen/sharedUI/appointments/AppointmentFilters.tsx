@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, TextInput, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, TextInput, Platform, useWindowDimensions } from 'react-native';
 import { AppointmentFiltersProps, AppointmentStatus, AppointmentStatus as Status, isWeb, isMobile } from '../../sharedLogic/appointments';
 
 const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
@@ -8,6 +8,8 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
   onReset,
   loading = false
 }) => {
+  const { width: screenWidth } = useWindowDimensions();
+  const isLargeScreen = screenWidth >= 1024;
   const [showDateDropdown, setShowDateDropdown] = useState<"" | "month" | "year">("");
   const [selectedMonth, setSelectedMonth] = useState<string>(
     filters.dateFrom ? filters.dateFrom.split('-')[1] : (new Date().getMonth() + 1).toString().padStart(2, '0')
@@ -92,7 +94,8 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
         backgroundColor: '#FFFFFF',
         paddingHorizontal: isWeb ? 20 : 16,
         paddingVertical: 16,
-        marginHorizontal: isWeb ? 0 : 16,
+        // Match stats: reduce margins on small screens, none on large
+        marginHorizontal: isLargeScreen ? 0 : 8,
         marginVertical: 8,
         borderRadius: 12,
         borderWidth: 1,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { AppointmentStats as Stats, isWeb, isMobile } from '../../sharedLogic/appointments';
 
 interface AppointmentStatsProps {
@@ -13,7 +13,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   loading = false,
   variant = 'default'
 }) => {
-  // 3x3 grid layout with 9 stat items
+  const { width: screenWidth } = useWindowDimensions();
+  const isLargeScreen = screenWidth >= 1024;
+  // 6 key stat items
   const statItems = [
     {
       label: 'Total',
@@ -26,12 +28,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       value: stats.scheduled,
       color: '#3B82F6',
       bgColor: '#EFF6FF',
-    },
-    {
-      label: 'Walk In',
-      value: stats.total - stats.scheduled, // Assuming walk-ins are total minus scheduled
-      color: '#8B5CF6',
-      bgColor: '#F3E8FF',
     },
     {
       label: 'In Progress',
@@ -52,22 +48,10 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       bgColor: '#FEF2F2',
     },
     {
-      label: 'No Show',
-      value: stats.noShow,
-      color: '#6B7280',
-      bgColor: '#F9FAFB',
-    },
-    {
       label: 'Today',
       value: stats.todayCount,
       color: '#1D4ED8',
       bgColor: '#DBEAFE',
-    },
-    {
-      label: 'This Week',
-      value: stats.thisWeekCount,
-      color: '#059669',
-      bgColor: '#D1FAE5',
     },
   ];
 
@@ -88,7 +72,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         backgroundColor: '#FFFFFF',
         borderRadius: 12,
         padding: isWeb ? 20 : 16,
-        marginHorizontal: isWeb ? 0 : 16,
+        // Slightly reduce margins on small screens to widen container
+        marginHorizontal: isLargeScreen ? 0 : 8,
         marginVertical: 8,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
@@ -97,12 +82,13 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         elevation: 3,
         borderWidth: 1,
         borderColor: '#E5E7EB',
+        width: '100%'
       },
       compactContainer: {
         backgroundColor: '#FFFFFF',
         borderRadius: 8,
         padding: isWeb ? 16 : 12,
-        marginHorizontal: isWeb ? 0 : 8,
+        marginHorizontal: isLargeScreen ? 0 : 8,
         marginVertical: 4,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
@@ -116,7 +102,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         padding: isWeb ? 24 : 20,
-        marginHorizontal: isWeb ? 0 : 20,
+        marginHorizontal: isLargeScreen ? 0 : 8,
         marginVertical: 12,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
@@ -153,7 +139,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         )}
       </View>
 
-      {/* 3x3 Stats Grid */}
+      {/* Responsive Stats Grid (6 items) */}
       <View style={[
         styles.statsGrid,
         { 
@@ -169,8 +155,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             style={[
               styles.statItem,
               { 
-                width: '33.3333%',
-                marginBottom: 8
+                // 6 columns on large screens, 3 columns otherwise
+                width: isLargeScreen ? '16.6667%' : '33.3333%',
+                marginBottom: 6
               }
             ]}
           >
@@ -182,7 +169,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 styles.statValue,
                 { 
                   color: item.color,
-                  fontSize: variant === 'compact' ? 16 : variant === 'detailed' ? 20 : 18
+                  fontSize: variant === 'compact' ? 14 : variant === 'detailed' ? 18 : 16
                 }
               ]}>
                 {item.value}
@@ -191,7 +178,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 styles.statLabel,
                 { 
                   color: item.color,
-                  fontSize: variant === 'compact' ? 10 : 12,
+                  fontSize: variant === 'compact' ? 9 : 10,
                   textAlign: 'center' as const
                 }
               ]}>
@@ -254,24 +241,24 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   statsGrid: {
-    paddingHorizontal: 8
-  },
-  statItem: {
     paddingHorizontal: 4
   },
+  statItem: {
+    paddingHorizontal: 3
+  },
   statCard: {
-    padding: 12,
+    padding: 8,
     borderRadius: 8,
     alignItems: 'center',
-    minHeight: 60
+    minHeight: 50
   },
   statValue: {
-    fontSize: 20,
+    fontSize: 16,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   statLabel: {
-    fontSize: 14,
+    fontSize: 11,
     fontWeight: '500',
   },
   summarySection: {
