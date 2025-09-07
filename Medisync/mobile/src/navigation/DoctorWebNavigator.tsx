@@ -161,14 +161,6 @@ function NavigatorInner() {
             </TouchableOpacity>
           ))}
           
-          {/* Logout button for mobile */}
-          <TouchableOpacity
-            style={[styles.bottomNavItem, styles.logoutBottomNavItem]}
-            onPress={handleLogout}
-          >
-            <Text style={styles.logoutBottomNavIcon}>🚪</Text>
-            <Text style={styles.logoutBottomNavLabel}>Logout</Text>
-          </TouchableOpacity>
         </View>
       )}
     </View>
@@ -326,20 +318,5 @@ const styles = StyleSheet.create({
   },
   activeBottomNavLabel: {
     color: '#27ae60',
-  },
-  logoutBottomNavItem: {
-    // Same as regular bottom nav item but with logout styling
-  },
-  logoutBottomNavIcon: {
-    fontSize: 20,
-    color: '#e74c3c',
-    marginBottom: 2,
-  },
-  logoutBottomNavLabel: {
-    fontSize: 12,
-    color: '#e74c3c',
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 4,
   },
 });

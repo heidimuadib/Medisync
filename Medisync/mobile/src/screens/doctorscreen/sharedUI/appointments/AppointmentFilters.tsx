@@ -8,7 +8,7 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
   onReset,
   loading = false
 }) => {
-  const [showDateDropdown, setShowDateDropdown] = useState(false);
+  const [showDateDropdown, setShowDateDropdown] = useState<"" | "month" | "year">("");
   const [selectedMonth, setSelectedMonth] = useState<string>(
     filters.dateFrom ? filters.dateFrom.split('-')[1] : (new Date().getMonth() + 1).toString().padStart(2, '0')
   );
@@ -152,14 +152,14 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
   return (
     <View style={[styles.container, platformStyles.container]}>
       {/* Responsive Filter Row */}
-      <View style={[styles.filterRow, isSmallScreen ? styles.filterRowStacked : platformStyles.filterRow]}> 
+      <View style={[styles.filterRow, isSmallScreen && styles.filterRowStacked]}> 
         <Text style={[styles.selectDateLabel, isSmallScreen && { marginBottom: 8 }]}>Select Date</Text>
         <View style={[{ flexDirection: isSmallScreen ? 'column' : 'row', gap: 8, alignItems: isSmallScreen ? 'flex-start' : 'center' }]}> 
           {/* Month Dropdown */}
           <View style={styles.filterDropdown}>
             <TouchableOpacity
               style={styles.dropdownButton}
-              onPress={() => setShowDateDropdown(show => show === 'month' ? '' : 'month')}
+              onPress={() => setShowDateDropdown(showDateDropdown === 'month' ? '' : 'month')}
               disabled={loading}
               accessibilityRole="button"
               accessible={true}
@@ -189,7 +189,7 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
           <View style={styles.filterDropdown}>
             <TouchableOpacity
               style={styles.dropdownButton}
-              onPress={() => setShowDateDropdown(show => show === 'year' ? '' : 'year')}
+              onPress={() => setShowDateDropdown(showDateDropdown === 'year' ? '' : 'year')}
               disabled={loading}
               accessibilityRole="button"
               accessible={true}
@@ -222,12 +222,9 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
         style={[
           styles.tabContainer,
           platformStyles.tabContainer,
-          isSmallScreen && styles.tabContainerScrollable
+          isSmallScreen && styles.tabContainerScrollable,
+          isWeb && isSmallScreen ? { overflow: 'scroll' } : null
         ]}
-        {...(isWeb && isSmallScreen ? {
-          // @ts-ignore
-          style: { ...styles.tabContainer, ...platformStyles.tabContainer, ...styles.tabContainerScrollable, overflow: 'auto', whiteSpace: 'nowrap' }
-        } : {})}
       >
         {tabOptions.map((tab) => (
           <TouchableOpacity
@@ -399,8 +396,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   tabContainerScrollable: {
-    overflow: 'auto',
-    whiteSpace: 'nowrap',
+    overflow: 'scroll',
     flexWrap: 'nowrap',
   },
 });
