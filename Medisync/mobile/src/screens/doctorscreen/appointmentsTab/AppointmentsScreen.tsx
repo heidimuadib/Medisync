@@ -1,19 +1,20 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert } from 'react-native';
 import { 
   useDoctorAppointments, 
   useAppointmentManagement,
   DoctorAppointment,
-  AppointmentFilters,
   isMobile
 } from '../sharedLogic/appointments';
+import type { AppointmentFilters as AppointmentFiltersType } from '../sharedLogic/appointments';
 import { 
   AppointmentList, 
-  AppointmentStats 
+  AppointmentStats,
+  AppointmentFilters
 } from '../sharedUI/appointments';
 
 export default function AppointmentsScreen() {
-  const [filters, setFilters] = useState<AppointmentFilters>({});
+  const [filters, setFilters] = useState<AppointmentFiltersType>({});
   const [refreshing, setRefreshing] = useState(false);
 
   const {
@@ -81,7 +82,7 @@ export default function AppointmentsScreen() {
     }
   }, [updateStatusWithConfirmation, cancelWithReason, addNotesWithInput]);
 
-  const handleFiltersChange = useCallback((newFilters: AppointmentFilters) => {
+  const handleFiltersChange = useCallback((newFilters: AppointmentFiltersType) => {
     setFilters(newFilters);
   }, []);
 
@@ -101,44 +102,34 @@ export default function AppointmentsScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            colors={['#3B82F6']}
-            tintColor="#3B82F6"
-          />
+      <AppointmentList
+        appointments={appointments}
+        loading={loading}
+        onAppointmentPress={handleAppointmentPress}
+        onAppointmentAction={handleAppointmentAction}
+        showFilters={false}
+        filters={filters}
+        onFiltersChange={handleFiltersChange}
+        variant="list"
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
+        onEndReached={handleLoadMore}
+        headerComponent={
+          <View>
+            <AppointmentStats 
+              stats={stats} 
+              loading={loading}
+              variant="compact"
+            />
+            <AppointmentFilters
+              filters={filters}
+              onFiltersChange={handleFiltersChange}
+              onReset={() => handleFiltersChange({})}
+              loading={loading}
+            />
+          </View>
         }
-        onScroll={({ nativeEvent }) => {
-          const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
-          const paddingToBottom = 20;
-          if (layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom) {
-            handleLoadMore();
-          }
-        }}
-        scrollEventThrottle={400}
-      >
-        {/* Statistics */}
-        <AppointmentStats 
-          stats={stats} 
-          loading={loading}
-          variant="compact"
-        />
-
-        {/* Appointments List */}
-        <AppointmentList
-          appointments={appointments}
-          loading={loading}
-          onAppointmentPress={handleAppointmentPress}
-          onAppointmentAction={handleAppointmentAction}
-          showFilters={true}
-          filters={filters}
-          onFiltersChange={handleFiltersChange}
-          variant="list"
-        />
-      </ScrollView>
+      />
     </View>
   );
 }
@@ -147,9 +138,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
-  },
-  scrollView: {
-    flex: 1,
   },
   errorContainer: {
     flex: 1,

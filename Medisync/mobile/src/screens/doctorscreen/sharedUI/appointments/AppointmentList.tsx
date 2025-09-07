@@ -1,10 +1,15 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Platform } from 'react-native';
-import { AppointmentListProps, DoctorAppointment, AppointmentStatus, isWeb, isMobile } from '../../sharedLogic/appointments';
+import { View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator } from 'react-native';
+import { AppointmentListProps, DoctorAppointment, AppointmentStatus, isWeb } from '../../sharedLogic/appointments';
 import AppointmentCard from './AppointmentCard';
 import AppointmentFilters from '../../sharedUI/appointments/AppointmentFilters';
 
-const AppointmentList: React.FC<AppointmentListProps> = ({
+const AppointmentList: React.FC<AppointmentListProps & {
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  onEndReached?: () => void;
+  headerComponent?: React.ReactElement | null;
+}> = ({
   appointments,
   loading = false,
   onAppointmentPress,
@@ -12,7 +17,11 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
   showFilters = true,
   filters,
   onFiltersChange,
-  variant = 'list'
+  variant = 'list',
+  refreshing = false,
+  onRefresh,
+  onEndReached,
+  headerComponent
 }) => {
   // Sort appointments by priority and time
   const sortedAppointments = useMemo(() => {
@@ -171,17 +180,11 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
           renderItem={renderDateGroup}
           contentContainerStyle={[styles.listContainer, platformStyles.listContainer]}
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={loading}
-              onRefresh={() => {
-                // This would be handled by the parent component
-                console.log('Refresh triggered');
-              }}
-              colors={['#3B82F6']}
-              tintColor="#3B82F6"
-            />
-          }
+          ListHeaderComponent={headerComponent || null}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          onEndReached={onEndReached}
+          onEndReachedThreshold={0.2}
           ListEmptyComponent={renderEmptyState}
           ListFooterComponent={
             loading && appointments.length > 0 ? (
