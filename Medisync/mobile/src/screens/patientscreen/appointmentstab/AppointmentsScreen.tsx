@@ -32,7 +32,11 @@ export default function AppointmentsScreen() {
       onCancelAppointment={(appointment) => logic.handleCancel(appointment.id)}
       onShowHistory={() => logic.setShowHistory(true)}
       onHideHistory={() => logic.setShowHistory(false)}
-      onConfirmBooking={logic.handleBook}
+      onConfirmBooking={async () => {
+        await logic.refreshAppointments();
+        logic.setShowBookingModal(false);
+        logic.resetBooking();
+      }}
       resetBooking={logic.resetBooking}
       formatAppointmentTime={logic.formatAppointmentTime}
       formatAppointmentDate={logic.formatAppointmentDate}

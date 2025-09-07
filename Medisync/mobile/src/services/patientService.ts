@@ -56,6 +56,18 @@ export const fetchDoctors = async () => {
   return response.data;
 };
 
+// Fetch a doctor's appointments for a specific date (YYYY-MM-DD)
+// Used to derive availability/time slots client-side when a dedicated availability API is not present
+export const fetchDoctorAppointmentsForDate = async (
+  doctorUserId: string,
+  date: string
+) => {
+  const headers = await getAuthHeaders();
+  const params = { doctorUserId, date } as any;
+  const response = await axios.get(getApiUrl('/doctor/appointments'), { ...headers, params });
+  return response.data;
+};
+
 export const fetchPatientWalkInHistory = async () => {
   const headers = await getAuthHeaders();
   const response = await axios.get(getApiUrl('/queue/patient/walk-in-history'), headers);

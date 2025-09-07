@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform, Dimensions, KeyboardAvoidingView } from 'react-native';
 import DoctorSelectionStep from './steps/DoctorSelectionStep';
 import DateTimeStep from './steps/DateTimeStep';
 import ConfirmationStep from './steps/ConfirmationStep';
 import MultiStepStepper from './MultiStepStepper';
 import { useBookingLogic } from '../../../sharedlogic/appointments/useBookingLogic';
+// Backend availability endpoint for patients is not available yet.
+// We'll use local slot generation until the API is provided.
 
 type Doctor = { id: string; name: string; specialization: string };
 
@@ -43,6 +45,24 @@ export default function BookingScreen({
     onBookingComplete: onConfirm,
     onBookingError: (error: string) => console.error('Booking error:', error)
   });
+
+  // Dynamic availability for selected doctor/date
+  const [availableTimes, setAvailableTimes] = useState<string[]>([]);
+  const generateDefaultSlots = useMemo(() => {
+    const slots: string[] = [];
+    for (let h = 9; h < 12; h++) slots.push(`${h.toString().padStart(2, '0')}:00`, `${h.toString().padStart(2, '0')}:30`);
+    for (let h = 13; h < 17; h++) slots.push(`${h.toString().padStart(2, '0')}:00`, `${h.toString().padStart(2, '0')}:30`);
+    return slots;
+  }, []);
+
+  useEffect(() => {
+    if (!selectedDoctor?.id || !selectedDate) {
+      setAvailableTimes([]);
+      return;
+    }
+    // Until server availability is implemented, rely on locally generated slots
+    setAvailableTimes(generateDefaultSlots);
+  }, [selectedDoctor?.id, selectedDate, generateDefaultSlots]);
 
   return (
     <KeyboardAvoidingView
@@ -104,14 +124,7 @@ export default function BookingScreen({
             onDateSelect={handleDateSelect}
             onTimeSelect={handleTimeSelect}
             onNext={handleNext}
-            availableTimes={(dateObj) => {
-              // TODO: Replace with real logic or API call
-              // Example: 9:00-12:00, 13:00-17:00 every 30 min
-              const slots = [];
-              for (let h = 9; h < 12; h++) slots.push(`${h.toString().padStart(2, '0')}:00`, `${h.toString().padStart(2, '0')}:30`);
-              for (let h = 13; h < 17; h++) slots.push(`${h.toString().padStart(2, '0')}:00`, `${h.toString().padStart(2, '0')}:30`);
-              return slots;
-            }}
+            availableTimes={() => availableTimes}
           />
         )}
         {bookingStep === 'confirm' && selectedDoctor && selectedDate && selectedTime && (

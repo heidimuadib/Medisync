@@ -102,6 +102,22 @@ export const fetchDoctors = async () => {
   }
 };
 
+// Fetch a doctor's appointments for a specific date (YYYY-MM-DD)
+export const fetchDoctorAppointmentsForDate = async (
+  doctorUserId: string,
+  date: string
+) => {
+  try {
+    const headers = await getAuthHeaders();
+    const params = { doctorUserId, date } as any;
+    const response = await axios.get(getApiUrl('/doctor/appointments'), { ...headers, params });
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching doctor appointments for date:', error);
+    handleApiError(error);
+  }
+};
+
 export const fetchPatientWalkInHistory = async () => {
   try {
     const headers = await getAuthHeaders();

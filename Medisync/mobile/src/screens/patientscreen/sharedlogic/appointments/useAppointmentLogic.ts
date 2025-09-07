@@ -157,6 +157,10 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
   const handleBook = useCallback(async () => {
     try {
       if (!selectedDoctor?.id || !date || !time) {
+        // If the modal-driven booking flow is active, avoid double-alerting.
+        if (showBookingModal) {
+          return;
+        }
         Alert.alert('Missing info', 'Please pick doctor, date and time');
         return;
       }
@@ -191,7 +195,7 @@ export function useAppointmentLogic(): UseAppointmentLogicReturn {
       console.error('Booking error:', e);
       Alert.alert('Failed', e?.response?.data?.message || e?.message || 'Booking failed');
     }
-  }, [date, reason, selectedDoctor?.id, time, refreshAppointments]);
+  }, [date, reason, selectedDoctor?.id, time, refreshAppointments, showBookingModal]);
 
   const handleCancel = useCallback(async (id: string) => {
     try {

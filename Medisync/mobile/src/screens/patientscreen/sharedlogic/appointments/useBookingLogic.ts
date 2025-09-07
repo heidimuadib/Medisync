@@ -97,8 +97,7 @@ export function useBookingLogic({
       selectedDate instanceof Date &&
       !isNaN(selectedDate.getTime()) &&
       typeof selectedTime === 'string' &&
-      selectedTime.length === 5 &&
-      isFutureDateTime(selectedDate, selectedTime)
+      selectedTime.length === 5
     );
   }, [selectedDoctor, selectedDate, selectedTime]);
 
