@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Modal, Alert } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
-import * as SecureStore from 'expo-secure-store';
+import { secureStorage } from '../../../../utils/secureStorage';
 import axios from 'axios';
 import { getApiUrl } from '../../../../utils/networkConfig';
 import notificationService from '../../../../services/notificationService';
@@ -36,7 +36,7 @@ export function NotificationPopover() {
     
     try {
       setLoading(true);
-      const token = await SecureStore.getItemAsync('access_token');
+      const token = await secureStorage.getItem('access_token');
       const response = await axios.get(getApiUrl('/notifications'), {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -53,7 +53,7 @@ export function NotificationPopover() {
   // Mark notification as read
   const markAsRead = async (notificationId: string) => {
     try {
-      const token = await SecureStore.getItemAsync('access_token');
+      const token = await secureStorage.getItem('access_token');
       await axios.post(getApiUrl('/notifications/mark-read'), 
         { notification_id: notificationId },
         {

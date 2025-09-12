@@ -42,9 +42,11 @@ const AppointmentList: React.FC<AppointmentListProps & {
         return aPriority - bPriority;
       }
 
-      // Then by date and time
-      const aDateTime = new Date(`${a.appointmentDate}T${a.appointmentTime}`);
-      const bDateTime = new Date(`${b.appointmentDate}T${b.appointmentTime}`);
+      // Then by date and time (normalize HH:mm to HH:mm:ss)
+      const aTime = /\d{2}:\d{2}:\d{2}/.test(a.appointmentTime) ? a.appointmentTime : `${a.appointmentTime}:00`;
+      const bTime = /\d{2}:\d{2}:\d{2}/.test(b.appointmentTime) ? b.appointmentTime : `${b.appointmentTime}:00`;
+      const aDateTime = new Date(`${a.appointmentDate}T${aTime}`);
+      const bDateTime = new Date(`${b.appointmentDate}T${bTime}`);
 
       return aDateTime.getTime() - bDateTime.getTime();
     });

@@ -13,7 +13,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
 
   // Format date and time
   const formatDateTime = (date: string, time: string) => {
-    const appointmentDate = new Date(`${date}T${time}`);
+    const normalizedTime = /\d{2}:\d{2}:\d{2}/.test(time) ? time : `${time}:00`;
+    const appointmentDate = new Date(`${date}T${normalizedTime}`);
     const dateStr = appointmentDate.toLocaleDateString('en-US', {
       weekday: 'short',
       month: 'short',

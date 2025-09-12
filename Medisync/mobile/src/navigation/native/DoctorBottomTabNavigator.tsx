@@ -1,19 +1,23 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text, View } from 'react-native';
 
 // Import screens
-import DoctorDashboard from '../screens/doctorscreen/dashboardtab/DoctorDashboard';
-import DoctorScheduleScreen from '../screens/doctorscreen/appointmentsTab/AppointmentsScreen';
-import DoctorMessagesScreen from '../screens/doctorscreen/messagesTab/MessagesScreen';
-import PatientListScreen from '../screens/doctorscreen/patientstab/PatientListScreen';
-import DoctorQueueScreen from '../screens/doctorscreen/queuetab/QueueScreen';
+import DoctorDashboard from '../../screens/doctorscreen/dashboardtab/DoctorDashboard';
+import DoctorQueueScreen from '../../screens/doctorscreen/queuetab/QueueScreen';
+import DoctorScheduleScreen from '../../screens/doctorscreen/appointmentsTab/AppointmentsScreen';
+import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
+import DoctorMessagesScreen from '../../screens/doctorscreen/messagesTab/MessagesScreen';
 
 const Tab = createBottomTabNavigator();
 
-// Simple icon component since we're using text icons
-const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
-  <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+// Enhanced icon component with better styling
+const TabIcon = memo(({ name, focused }: { name: string; focused: boolean }) => (
+  <View style={{ 
+    alignItems: 'center', 
+    justifyContent: 'center',
+    paddingVertical: 2
+  }}>
     <Text style={{ 
       fontSize: 20, 
       color: focused ? '#27ae60' : '#7f8c8d',
@@ -22,7 +26,7 @@ const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
       {name}
     </Text>
   </View>
-);
+));
 
 const tabBarStyle = {
   backgroundColor: '#ffffff',
@@ -46,6 +50,8 @@ export default function DoctorBottomTabNavigator() {
           fontWeight: '600',
           marginTop: 4,
         },
+        tabBarHideOnKeyboard: false,
+        lazy: true,
       }}
     >
       <Tab.Screen 
@@ -91,3 +97,5 @@ export default function DoctorBottomTabNavigator() {
     </Tab.Navigator>
   );
 }
+
+

@@ -3,7 +3,7 @@ import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import DesktopChatLayout from '../sharedUI/chatscreen/desktopUI/DesktopChatLayout';
 import MobileChatLayout from '../sharedUI/chatscreen/mobileUI/MobileChatLayout';
 import { useChatLogic } from '../sharedlogic/chats/useChatLogic';
-import { usePatientWebNav } from '../../../navigation/PatientWebNavContext';
+import { usePatientWebNav } from '../../../navigation/web/PatientWebNavContext';
 
 export default function ChatScreen() {
   const [isMobile, setIsMobile] = useState(false);

@@ -10,7 +10,7 @@ import DesktopAppointmentsCalendarBlock from '../sharedUI/dashboard/desktopUI/De
 import DesktopPatientStatsBlock from '../sharedUI/dashboard/desktopUI/DesktopPatientStatsBlock';
 import DesktopQuickActionsBlock from '../sharedUI/dashboard/desktopUI/DesktopQuickActionsBlock';
 import MobileHeaderBlock from '../sharedUI/dashboard/mobileUI/HeaderBlock';
-import { useDoctorWebNav } from '../../../navigation/DoctorWebNavContext';
+import { useDoctorWebNav } from '../../../navigation/web/DoctorWebNavContext';
 import MobileGreetingBlock from '../sharedUI/dashboard/mobileUI/GreetingBlock';
 import MobileTodayScheduleBlock from '../sharedUI/dashboard/mobileUI/TodayScheduleBlock';
 import MobileQueueOverviewBlock from '../sharedUI/dashboard/mobileUI/QueueOverviewBlock';

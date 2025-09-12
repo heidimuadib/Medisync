@@ -2,15 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert, Platform } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { DoctorWebNavProvider, useDoctorWebNav } from './DoctorWebNavContext';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 
 // Import screens
-import DoctorDashboard from '../screens/doctorscreen/dashboardtab/DoctorDashboard';
-import DoctorScheduleScreen from '../screens/doctorscreen/appointmentsTab/AppointmentsScreen';
-import DoctorMessagesScreen from '../screens/doctorscreen/messagesTab/MessagesScreen';
-import PatientListScreen from '../screens/doctorscreen/patientstab/PatientListScreen';
-import DoctorQueueScreen from '../screens/doctorscreen/queuetab/QueueScreen.web';
-import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
+import DoctorDashboard from '../../screens/doctorscreen/dashboardtab/DoctorDashboard';
+import DoctorScheduleScreen from '../../screens/doctorscreen/appointmentsTab/AppointmentsScreen';
+import DoctorMessagesScreen from '../../screens/doctorscreen/messagesTab/MessagesScreen';
+import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
+import DoctorQueueScreen from '../../screens/doctorscreen/queuetab/QueueScreen.web';
+import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
 
 interface MenuItem {
   id: 'dashboard' | 'queue' | 'appointments' | 'patients' | 'messages' | 'profile';
@@ -320,3 +320,6 @@ const styles = StyleSheet.create({
     color: '#27ae60',
   },
 });
+
+
+

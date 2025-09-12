@@ -30,7 +30,7 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
     const { id } = req.params;
     const { status } = req.body || {};
     if (!id || !status) return res.status(400).json({ message: 'id and status are required' });
-    const allowed = ['SCHEDULED','COMPLETED','CANCELLED','NO_SHOW','IN_PROGRESS'];
+    const allowed = ['PENDING','APPROVED','REJECTED','CANCELLED','RESCHEDULED','NO_SHOW','COMPLETED'];
     if (!allowed.includes(status)) return res.status(400).json({ message: 'Invalid status' });
 
     // Verify appointment belongs to this doctor
@@ -208,8 +208,8 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     const statsQuery = `
       SELECT 
         COUNT(*) as total,
-        COUNT(CASE WHEN status = 'SCHEDULED' THEN 1 END) as scheduled,
-        COUNT(CASE WHEN status = 'IN_PROGRESS' THEN 1 END) as in_progress,
+        COUNT(CASE WHEN status = 'PENDING' THEN 1 END) as pending,
+        COUNT(CASE WHEN status = 'APPROVED' THEN 1 END) as approved,
         COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) as completed,
         COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled,
         COUNT(CASE WHEN status = 'NO_SHOW' THEN 1 END) as no_show,
@@ -226,8 +226,8 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       appointments,
       stats: {
         total: parseInt(stats.total),
-        scheduled: parseInt(stats.scheduled),
-        inProgress: parseInt(stats.in_progress),
+        pending: parseInt(stats.pending),
+        approved: parseInt(stats.approved),
         completed: parseInt(stats.completed),
         cancelled: parseInt(stats.cancelled),
         noShow: parseInt(stats.no_show),
@@ -261,8 +261,8 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
     const statsQuery = `
       SELECT 
         COUNT(*) as total,
-        COUNT(CASE WHEN status = 'SCHEDULED' THEN 1 END) as scheduled,
-        COUNT(CASE WHEN status = 'IN_PROGRESS' THEN 1 END) as in_progress,
+        COUNT(CASE WHEN status = 'PENDING' THEN 1 END) as pending,
+        COUNT(CASE WHEN status = 'APPROVED' THEN 1 END) as approved,
         COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) as completed,
         COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled,
         COUNT(CASE WHEN status = 'NO_SHOW' THEN 1 END) as no_show,
@@ -277,8 +277,8 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
 
     res.status(200).json({
       total: parseInt(stats.total),
-      scheduled: parseInt(stats.scheduled),
-      inProgress: parseInt(stats.in_progress),
+      pending: parseInt(stats.pending),
+      approved: parseInt(stats.approved),
       completed: parseInt(stats.completed),
       cancelled: parseInt(stats.cancelled),
       noShow: parseInt(stats.no_show),
@@ -363,7 +363,7 @@ export const startConsultation = async (req: Request, res: Response) => {
     }
 
     await pool.query(
-      `UPDATE appointments SET status = 'IN_PROGRESS', updated_at = NOW() WHERE id = $1`,
+      `UPDATE appointments SET status = 'APPROVED', updated_at = NOW() WHERE id = $1`,
       [id]
     );
 

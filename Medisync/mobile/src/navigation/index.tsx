@@ -8,8 +8,8 @@ import ForgotPasswordScreen from '../screens/lsmobileandweb/mobandweb/ForgotPass
 import ResendPasswordScreen from '../screens/lsmobileandweb/mobandweb/ResendPasswordScreen';
 import EmailVerificationScreen from '../screens/lsmobileandweb/mobandweb/EmailVerificationScreen';
 import ResendVerificationScreen from '../screens/lsmobileandweb/mobandweb/ResendVerificationScreen';
-import DoctorBottomTabNavigator from './DoctorBottomTabNavigator';
-import PatientBottomTabNavigator from './PatientBottomTabNavigator';
+import DoctorBottomTabNavigator from './native/DoctorBottomTabNavigator';
+import PatientBottomTabNavigator from './native/PatientBottomTabNavigator';
 import DoctorChatScreen from '../screens/doctorscreen/messagesTab/ChatScreen';
 import ChatScreen from '../screens/patientscreen/messagestab/ChatScreen';
 

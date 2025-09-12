@@ -1,3 +1,106 @@
+-- =============================
+-- Migration: Update appointment_status enum and default
+-- Changes:
+-- - New statuses: PENDING, APPROVED, REJECTED, CANCELLED, RESCHEDULED, NO_SHOW, COMPLETED
+-- - Map old values: SCHEDULED -> PENDING, IN_PROGRESS -> APPROVED
+-- - Set default to PENDING on appointments.status
+-- - Preserve existing data via USING mapping
+-- =============================
+DO $$
+BEGIN
+  -- If appointment_status already contains the desired labels, just ensure default and exit
+  IF EXISTS (
+    SELECT 1
+    FROM pg_type t
+    JOIN pg_enum e ON e.enumtypid = t.oid
+    WHERE t.typname = 'appointment_status'
+    GROUP BY t.oid
+    HAVING array_agg(e.enumlabel::text ORDER BY e.enumsortorder) = ARRAY[
+      'PENDING','APPROVED','REJECTED','CANCELLED','RESCHEDULED','NO_SHOW','COMPLETED'
+    ]::text[]
+  ) THEN
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_name = 'appointments' AND column_name = 'status'
+    ) THEN
+      ALTER TABLE appointments ALTER COLUMN status SET DEFAULT 'PENDING';
+    END IF;
+    RETURN;
+  END IF;
+
+  -- Clean any leftover temp type to avoid name collision
+  IF EXISTS (
+    SELECT 1 FROM pg_type t WHERE t.typname = 'appointment_status_new'
+  ) THEN
+    DROP TYPE appointment_status_new;
+  END IF;
+
+  -- Create the new enum with desired values
+  CREATE TYPE appointment_status_new AS ENUM (
+    'PENDING',
+    'APPROVED',
+    'REJECTED',
+    'CANCELLED',
+    'RESCHEDULED',
+    'NO_SHOW',
+    'COMPLETED'
+  );
+
+  -- Ensure the target column exists before attempting to alter
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'appointments' AND column_name = 'status'
+  ) THEN
+    -- Drop default, change type using mapped values
+    ALTER TABLE appointments
+      ALTER COLUMN status DROP DEFAULT,
+      ALTER COLUMN status TYPE appointment_status_new
+      USING (
+        CASE status::text
+          WHEN 'SCHEDULED'   THEN 'PENDING'
+          WHEN 'IN_PROGRESS' THEN 'APPROVED'
+          WHEN 'COMPLETED'   THEN 'COMPLETED'
+          WHEN 'CANCELLED'   THEN 'CANCELLED'
+          WHEN 'NO_SHOW'     THEN 'NO_SHOW'
+          ELSE 'PENDING'
+        END
+      )::appointment_status_new;
+  END IF;
+
+  -- If target name already exists, skip rename and align the column back to it; otherwise rename
+  IF EXISTS (
+    SELECT 1 FROM pg_type t WHERE t.typname = 'appointment_status'
+  ) THEN
+    -- If appointments.status currently uses the temporary type, cast it back to appointment_status
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_name = 'appointments' AND column_name = 'status' AND udt_name = 'appointment_status_new'
+    ) THEN
+      ALTER TABLE appointments
+        ALTER COLUMN status TYPE appointment_status
+        USING (status::text::appointment_status);
+    END IF;
+
+    -- Try to drop the temporary type if it's no longer in use
+    BEGIN
+      DROP TYPE appointment_status_new;
+    EXCEPTION WHEN others THEN
+      -- ignore if still referenced elsewhere
+      NULL;
+    END;
+  ELSE
+    ALTER TYPE appointment_status_new RENAME TO appointment_status;
+  END IF;
+
+  -- Set the default to PENDING
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'appointments' AND column_name = 'status'
+  ) THEN
+    ALTER TABLE appointments ALTER COLUMN status SET DEFAULT 'PENDING';
+  END IF;
+END $$;
+
 -- MEDISYNC: PostgreSQL Database Schema
 -- This schema supports a web and mobile platform for integrated healthcare
 -- appointments, queue management, and a management information system.
@@ -15,7 +118,17 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TYPE user_role AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN');
 CREATE TYPE gender_type AS ENUM ('MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY');
-CREATE TYPE appointment_status AS ENUM ('SCHEDULED', 'COMPLETED', 'CANCELLED', 'NO_SHOW', 'IN_PROGRESS');
+-- Use IF NOT EXISTS to avoid conflicts and prefer final canonical values
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_type t WHERE t.typname = 'appointment_status'
+  ) THEN
+    CREATE TYPE appointment_status AS ENUM (
+      'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW', 'COMPLETED'
+    );
+  END IF;
+END $$;
 CREATE TYPE queue_status AS ENUM ('WAITING', 'IN_CONSULTATION', 'FINISHED');
 CREATE TYPE notification_type AS ENUM ('APPOINTMENT_REMINDER', 'QUEUE_UPDATE', 'CHAT_MESSAGE', 'ANNOUNCEMENT');
 CREATE TYPE invoice_status AS ENUM ('UNPAID', 'PAID', 'PARTIALLY_PAID', 'OVERDUE', 'CANCELLED');
@@ -131,7 +244,7 @@ CREATE TABLE appointments (
     schedule_id UUID REFERENCES schedules(id) ON DELETE SET NULL, -- Can be null if it's a special appointment
     appointment_date DATE NOT NULL,
     appointment_time TIME NOT NULL,
-    status appointment_status DEFAULT 'SCHEDULED',
+    status appointment_status DEFAULT 'PENDING',
     reason_for_visit TEXT,
     notes TEXT, -- Doctor's notes after consultation
     created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -518,24 +631,24 @@ INSERT INTO schedules (doctor_id, day_of_week, start_time, end_time) VALUES
 -- Insert sample appointments
 INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit) VALUES
 -- Today's appointments for Dr. Smith
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '09:00:00', 'SCHEDULED', 'Heart checkup - Today'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '14:00:00', 'SCHEDULED', 'Blood pressure check - Today'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '16:00:00', 'IN_PROGRESS', 'ECG Test - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '09:00:00', 'PENDING', 'Heart checkup - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '14:00:00', 'PENDING', 'Blood pressure check - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '16:00:00', 'APPROVED', 'ECG Test - Today'),
 
 -- Tomorrow's appointments for Dr. Smith
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-28', '10:00:00', 'SCHEDULED', 'Follow-up consultation'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-28', '15:00:00', 'SCHEDULED', 'Cardiac stress test'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-28', '10:00:00', 'PENDING', 'Follow-up consultation'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-28', '15:00:00', 'PENDING', 'Cardiac stress test'),
 
 -- Day after tomorrow for Dr. Smith
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-29', '11:00:00', 'SCHEDULED', 'Echocardiogram'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-29', '11:00:00', 'PENDING', 'Echocardiogram'),
 
 -- This week appointments for Dr. Johnson
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-28', '14:00:00', 'SCHEDULED', 'Child wellness check'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-30', '09:00:00', 'SCHEDULED', 'Vaccination appointment'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-28', '14:00:00', 'PENDING', 'Child wellness check'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-30', '09:00:00', 'PENDING', 'Vaccination appointment'),
 
 -- This week appointments for Dr. Wilson
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-29', '11:00:00', 'SCHEDULED', 'General consultation'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-31', '13:00:00', 'SCHEDULED', 'Annual physical exam');
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-29', '11:00:00', 'PENDING', 'General consultation'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-31', '13:00:00', 'PENDING', 'Annual physical exam');
 
 -- Insert sample queue entries
 INSERT INTO queue (appointment_id, doctor_id, queue_date, queue_number, status) VALUES

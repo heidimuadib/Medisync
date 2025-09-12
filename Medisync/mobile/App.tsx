@@ -18,7 +18,7 @@ export default function App() {
       <SocketProvider>
         <AuthProvider>
           {Constants.appOwnership === 'expo' ? (
-            <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
+            <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
               <RootNavigator />
             </SafeAreaView>
           ) : (

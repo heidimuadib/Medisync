@@ -9,7 +9,8 @@
   },
   "expo": {
     "android": {
-      "package": "com.zilchh.medisyncmobile"
+      "package": "com.zilchh.medisyncmobile",
+      "softwareKeyboardLayoutMode": "pan"
     },
     "extra": {
       "eas": {
@@ -18,6 +19,9 @@
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "ios": {
+      "bundleIdentifier": "com.zilchh.medisyncmobile"
+    }
   }
 }

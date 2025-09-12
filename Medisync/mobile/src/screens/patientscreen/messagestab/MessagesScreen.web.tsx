@@ -3,7 +3,7 @@ import DesktopMessagesLayout from '../sharedUI/messages/desktopUI/DesktopMessage
 import MobileMessagesLayout from '../sharedUI/messages/mobileUI/MobileMessagesLayout';
 import { usePatientMessagesData, getInitials, formatLastMessageTime } from '../sharedlogic/messages/PatientMessagesShared';
 import type { DesktopDoctor } from '../sharedUI/messages/desktopUI/types';
-import { usePatientWebNav } from '../../../navigation/PatientWebNavContext';
+import { usePatientWebNav } from '../../../navigation/web/PatientWebNavContext';
 
 export default function MessagesScreen() {
   const [isMobile, setIsMobile] = useState(false);

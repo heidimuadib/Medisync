@@ -54,6 +54,84 @@ const handleApiError = (error: any): AppointmentError => {
   }
 };
 
+// Normalize incoming appointment payloads to match DoctorAppointment shape
+const normalizeTimeToHms = (t?: string): string => {
+  if (!t) return '';
+  // Extract time portion if a datetime was provided
+  const timePart = t.includes('T') ? t.split('T')[1] : t;
+  const onlyTime = timePart.replace(/Z$/, '').trim();
+  if (/^\d{2}:\d{2}:\d{2}$/.test(onlyTime)) return onlyTime;
+  if (/^\d{2}:\d{2}$/.test(onlyTime)) return `${onlyTime}:00`;
+  // Try to parse as date and reformat
+  const d = new Date(t);
+  if (!isNaN(d.getTime())) {
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  }
+  return onlyTime;
+};
+
+const normalizeDateToYmd = (d?: string): string => {
+  if (!d) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  // If a datetime was provided, take the date part
+  if (d.includes('T')) return d.split('T')[0];
+  const nd = new Date(d);
+  if (!isNaN(nd.getTime())) {
+    const yyyy = nd.getFullYear();
+    const mm = String(nd.getMonth() + 1).padStart(2, '0');
+    const dd = String(nd.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  return d;
+};
+
+const normalizeAppointment = (raw: any): DoctorAppointment => {
+  const appointmentDate = normalizeDateToYmd(
+    raw.appointmentDate || raw.appointment_date || raw.date || raw.appointment_day
+  );
+  const appointmentTime = normalizeTimeToHms(
+    raw.appointmentTime || raw.appointment_time || raw.time || raw.appointment_at
+  );
+
+  // Patient info mapping
+  const patientRaw = raw.patient || {
+    id: raw.patientId || raw.patient_id || raw.userId || raw.user_id,
+    first_name: raw.patient_first_name || raw.first_name,
+    last_name: raw.patient_last_name || raw.last_name,
+    email: raw.patient_email || raw.email,
+    phone_number: raw.patient_phone || raw.phone_number || raw.phone,
+    profilePictureUrl: raw.patient_picture || raw.profile_picture_url,
+  };
+
+  const patient = {
+    id: patientRaw.id,
+    first_name: patientRaw.first_name,
+    last_name: patientRaw.last_name,
+    email: patientRaw.email,
+    phone_number: patientRaw.phone_number,
+    profilePictureUrl: patientRaw.profilePictureUrl,
+  } as any;
+
+  return {
+    id: raw.id,
+    patient,
+    appointmentDate,
+    appointmentTime,
+    status: raw.status,
+    reasonForVisit: raw.reasonForVisit || raw.reason_for_visit || raw.reason,
+    notes: raw.notes,
+    createdAt: raw.createdAt || raw.created_at,
+    updatedAt: raw.updatedAt || raw.updated_at,
+    queueNumber: raw.queueNumber ?? raw.queue_number,
+    checkInTime: raw.checkInTime || raw.check_in_time,
+    consultationStartTime: raw.consultationStartTime || raw.consultation_start_time,
+    consultationEndTime: raw.consultationEndTime || raw.consultation_end_time,
+  } as DoctorAppointment;
+};
+
 // Base API class for appointment operations
 class AppointmentService {
   private baseUrl: string;
@@ -83,7 +161,13 @@ class AppointmentService {
         headers
       );
 
-      return response.data;
+      // Normalize all appointments in response so UI is consistent with patient side
+      const normalized = {
+        ...response.data,
+        appointments: (response.data.appointments || []).map(normalizeAppointment),
+      } as AppointmentListResponse;
+
+      return normalized;
     } catch (error) {
       throw handleApiError(error);
     }
@@ -115,7 +199,7 @@ class AppointmentService {
         headers
       );
 
-      return response.data.appointments;
+      return (response.data.appointments || []).map(normalizeAppointment);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -130,7 +214,7 @@ class AppointmentService {
         headers
       );
 
-      return response.data.appointments;
+      return (response.data.appointments || []).map(normalizeAppointment);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -312,7 +396,7 @@ class AppointmentService {
         headers
       );
 
-      return response.data.appointment;
+      return normalizeAppointment(response.data.appointment);
     } catch (error) {
       throw handleApiError(error);
     }
@@ -327,7 +411,7 @@ class AppointmentService {
         headers
       );
 
-      return response.data.appointments;
+      return (response.data.appointments || []).map(normalizeAppointment);
     } catch (error) {
       throw handleApiError(error);
     }

@@ -7,8 +7,8 @@ import ForgotPasswordScreen from '../screens/lsmobileandweb/mobandweb/ForgotPass
 import ResendPasswordScreen from '../screens/lsmobileandweb/mobandweb/ResendPasswordScreen';
 import EmailVerificationScreen from '../screens/lsmobileandweb/mobandweb/EmailVerificationScreen';
 import ResendVerificationScreen from '../screens/lsmobileandweb/mobandweb/ResendVerificationScreen';
-import DoctorWebNavigator from './DoctorWebNavigator';
-import PatientWebNavigator from './PatientWebNavigator';
+import DoctorWebNavigator from './web/DoctorWebNavigator';
+import PatientWebNavigator from './web/PatientWebNavigator';
 
 function ProtectedRoute({ children, requiredRole }: { children: React.ReactNode; requiredRole?: string }) {
   const { isAuthenticated, user } = useAuth();

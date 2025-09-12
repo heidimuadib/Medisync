@@ -1,18 +1,22 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text, View } from 'react-native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 // Import screens
-import PatientDashboard from '../screens/patientscreen/dashboardtab/PatientDashboard';
-import QueueScreen from '../screens/patientscreen/queuetab/QueueScreen';
-import MessagesScreen from '../screens/patientscreen/messagestab/MessagesScreen';
-import AppointmentsScreen from '../screens/patientscreen/appointmentstab/AppointmentsScreen';
-import PaymentsScreen from '../screens/patientscreen/paymentstab/PaymentsScreen';
+import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDashboard';
+import QueueScreen from '../../screens/patientscreen/queuetab/QueueScreen';
+import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScreen';
+import AppointmentsScreen from '../../screens/patientscreen/appointmentstab/AppointmentsScreen';
+import BookingScreen from '../../screens/patientscreen/appointmentstab/BookingScreen';
+import { DoctorDetails } from '../../screens/patientscreen/sharedUI/appointments/steps';
+import PaymentsScreen from '../../screens/patientscreen/paymentstab/PaymentsScreen';
 
 const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
 
 // Enhanced icon component with better styling
-const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
+const TabIcon = React.memo(({ name, focused }: { name: string; focused: boolean }) => (
   <View style={{ 
     alignItems: 'center', 
     justifyContent: 'center',
@@ -27,7 +31,7 @@ const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
       {name}
     </Text>
   </View>
-);
+));
 
 const tabBarStyle = {
   backgroundColor: '#ffffff',
@@ -44,6 +48,25 @@ const tabBarStyle = {
 };
 
 export default function PatientBottomTabNavigator() {
+  const AppointmentsStack = useMemo(() => () => (
+    <Stack.Navigator>
+      <Stack.Screen
+        name="AppointmentsHome"
+        component={AppointmentsScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="PatientBooking"
+        component={BookingScreen}
+        options={{ title: 'Book Appointment' }}
+      />
+      <Stack.Screen
+        name="DoctorDetails"
+        component={DoctorDetails}
+      />
+    </Stack.Navigator>
+  ), []);
+
   return (
     <Tab.Navigator
       screenOptions={{
@@ -60,6 +83,8 @@ export default function PatientBottomTabNavigator() {
         tabBarIconStyle: {
           marginTop: 2,
         },
+        tabBarHideOnKeyboard: false,
+        lazy: true,
       }}
     >
       <Tab.Screen 
@@ -88,7 +113,7 @@ export default function PatientBottomTabNavigator() {
       />
       <Tab.Screen 
         name="Appointments" 
-        component={AppointmentsScreen}
+        component={AppointmentsStack}
         options={{
           tabBarIcon: ({ focused }) => <TabIcon name="📅" focused={focused} />,
           tabBarLabel: 'Appointments',
@@ -105,3 +130,5 @@ export default function PatientBottomTabNavigator() {
     </Tab.Navigator>
   );
 }
+
+

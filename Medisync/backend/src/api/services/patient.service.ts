@@ -34,6 +34,7 @@ export const getPatientAppointments = async (patientId: string) => {
       a.id,
       a.appointment_date,
       a.appointment_time,
+      a.status,
       du.first_name as doctor_first_name,
       du.last_name as doctor_last_name,
       a.reason_for_visit
@@ -45,30 +46,36 @@ export const getPatientAppointments = async (patientId: string) => {
     ORDER BY a.appointment_date ASC, a.appointment_time ASC`,
     [patientId]
   );
-  return result.rows.map((row: any) => {
-    const dateStr = row.appointment_date; // e.g., '2025-01-01'
-    const timeStr = row.appointment_time; // e.g., '10:00:00'
-    const dateTime = new Date(`${dateStr}T${timeStr}`);
-    return {
-      id: row.id,
-      appointmentTime: isNaN(dateTime.getTime())
-        ? `${dateStr} ${timeStr}`
-        : dateTime.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
-      doctorName: `Dr. ${row.doctor_first_name} ${row.doctor_last_name}`,
-      appointmentReason: row.reason_for_visit,
-      appointmentLocation: 'Clinic',
-    };
-  });
+  return result.rows.map((row: any) => ({
+    id: row.id,
+    // Raw DB fields (verbatim)
+    appointment_date: row.appointment_date,         // 'YYYY-MM-DD'
+    appointment_time: row.appointment_time,         // 'HH:MM:SS'
+    reason_for_visit: row.reason_for_visit,
+    doctor_first_name: row.doctor_first_name,
+    doctor_last_name: row.doctor_last_name,
+
+    // Normalized fields expected by clients
+    appointmentDate: row.appointment_date,
+    appointmentTime: row.appointment_time,
+    status: row.status,
+    reasonForVisit: row.reason_for_visit,
+    doctor: {
+      first_name: row.doctor_first_name,
+      last_name: row.doctor_last_name,
+    },
+  }));
 };
 
 export const bookPatientAppointment = async (
   patientUserId: string,
-  doctorUserId: string,
+  doctorUserId: string | undefined,
   appointmentDate: string,
   appointmentTime: string,
-  reasonForVisit?: string
+  reasonForVisit?: string,
+  doctorIdDirect?: string
 ) => {
-  // Resolve patient_id and doctor_id from user IDs
+  // Resolve patient_id and doctor_id from provided identifiers
   const patientRes = await pool.query(
     `SELECT id FROM patients WHERE user_id = $1`,
     [patientUserId]
@@ -78,20 +85,27 @@ export const bookPatientAppointment = async (
   }
   const patientIdDb = patientRes.rows[0].id as string;
 
-  const doctorRes = await pool.query(
-    `SELECT id FROM doctors WHERE user_id = $1`,
-    [doctorUserId]
-  );
-  if (doctorRes.rowCount === 0) {
-    throw new Error('Doctor not found');
+  let doctorIdDb: string | undefined = undefined;
+  if (doctorIdDirect) {
+    doctorIdDb = doctorIdDirect;
+  } else if (doctorUserId) {
+    const doctorRes = await pool.query(
+      `SELECT id FROM doctors WHERE user_id = $1`,
+      [doctorUserId]
+    );
+    if (doctorRes.rowCount === 0) {
+      throw new Error('Doctor not found');
+    }
+    doctorIdDb = doctorRes.rows[0].id as string;
+  } else {
+    throw new Error('Doctor identifier is required');
   }
-  const doctorIdDb = doctorRes.rows[0].id as string;
 
   // Check for conflicts (doctor)
   const conflictDoctor = await pool.query(
     `SELECT 1 FROM appointments 
      WHERE doctor_id = $1 AND appointment_date = $2 AND appointment_time = $3
-       AND status IN ('SCHEDULED','IN_PROGRESS')
+       AND status NOT IN ('CANCELLED','REJECTED')
      LIMIT 1`,
     [doctorIdDb, appointmentDate, appointmentTime]
   );
@@ -104,7 +118,7 @@ export const bookPatientAppointment = async (
   const conflictPatient = await pool.query(
     `SELECT 1 FROM appointments 
      WHERE patient_id = $1 AND appointment_date = $2 AND appointment_time = $3
-       AND status IN ('SCHEDULED','IN_PROGRESS')
+       AND status NOT IN ('CANCELLED','REJECTED')
      LIMIT 1`,
     [patientIdDb, appointmentDate, appointmentTime]
   );
@@ -113,10 +127,10 @@ export const bookPatientAppointment = async (
     throw new Error('You already have an appointment at this time');
   }
 
-  // Create appointment
+  // Create appointment with default PENDING
   const insertRes = await pool.query(
     `INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit)
-     VALUES ($1, $2, $3, $4, 'SCHEDULED', $5)
+     VALUES ($1, $2, $3, $4, 'PENDING', $5)
      RETURNING id, appointment_date, appointment_time` ,
     [patientIdDb, doctorIdDb, appointmentDate, appointmentTime, reasonForVisit || null]
   );
@@ -133,7 +147,7 @@ export const cancelPatientAppointment = async (
     `SELECT a.id
      FROM appointments a
      JOIN patients p ON a.patient_id = p.id
-     WHERE a.id = $1 AND p.user_id = $2 AND a.status = 'SCHEDULED'`,
+     WHERE a.id = $1 AND p.user_id = $2 AND a.status = 'PENDING'`,
     [appointmentId, patientUserId]
   );
   if (verify.rowCount === 0) {
