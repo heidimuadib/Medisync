@@ -1,23 +1,29 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { View, StyleSheet, Alert, Text, TouchableOpacity } from 'react-native';
 import {
   usePatientAppointments,
   usePatientAppointmentActions,
-  PatientAppointment
+  PatientAppointment,
+  AppointmentStatus
 } from '../sharedlogic/appointments';
 import type { PatientAppointmentFilters as PatientAppointmentFiltersType } from '../sharedlogic/appointments';
 import {
   PatientAppointmentList,
   PatientAppointmentStats,
+  AppointmentTabs
 } from '../sharedUI/appointments';
 import FloatingAppointmentAction from '../sharedUI/appointments/FloatingAppointmentAction';
 import { BookingFlow, DoctorDetails } from '../sharedUI/appointments/steps';
+import type { AppointmentTab } from '../sharedUI/appointments/AppointmentTabs';
 
 export default function AppointmentsScreenBaseWeb() {
   const [filters, setFilters] = useState<PatientAppointmentFiltersType>({});
   const [refreshing, setRefreshing] = useState(false);
   const [showBooking, setShowBooking] = useState(false);
   const [viewDoctor, setViewDoctor] = useState<any | null>(null);
+  const [activeTab, setActiveTab] = useState<AppointmentTab>('pending');
+  const [showTodayOnly, setShowTodayOnly] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   const {
     appointments,
@@ -90,6 +96,65 @@ export default function AppointmentsScreenBaseWeb() {
     setShowBooking(true);
   }, []);
 
+  // Filter appointments based on active tab and today filter
+  const filteredAppointments = useMemo(() => {
+    let filtered = appointments || [];
+
+    // Filter by status based on active tab
+    if (activeTab === 'pending') {
+      filtered = filtered.filter(appointment => 
+        appointment.status === AppointmentStatus.SCHEDULED || 
+        appointment.status === 'PENDING' as any
+      );
+    } else if (activeTab === 'approved') {
+      filtered = filtered.filter(appointment => 
+        appointment.status === AppointmentStatus.COMPLETED || 
+        appointment.status === 'APPROVED' as any ||
+        appointment.status === AppointmentStatus.IN_PROGRESS
+      );
+    } else if (activeTab === 'today') {
+      // For today tab, show all appointments for today regardless of status
+      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+      filtered = filtered.filter(appointment => 
+        appointment.appointmentDate === today
+      );
+    }
+
+    return filtered;
+  }, [appointments, activeTab]);
+
+  // Handle tab change
+  const handleTabChange = useCallback((tab: AppointmentTab) => {
+    setActiveTab(tab);
+  }, []);
+
+  // Handle today switch toggle
+  const handleTodaySwitch = useCallback((showToday: boolean) => {
+    setShowTodayOnly(showToday);
+  }, []);
+
+  // Check if there are appointments today and set default tab
+  React.useEffect(() => {
+    if (appointments && appointments.length > 0 && !isInitialized && !loading) {
+      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+      const todayAppointments = appointments.filter(appointment => 
+        appointment.appointmentDate === today
+      );
+      
+      if (todayAppointments.length > 0) {
+        // If there are appointments today, default to today view
+        setActiveTab('today');
+        setShowTodayOnly(true);
+      } else {
+        // If no appointments today, default to pending view
+        setActiveTab('pending');
+        setShowTodayOnly(false);
+      }
+      
+      setIsInitialized(true);
+    }
+  }, [appointments, loading, isInitialized]);
+
   if (error) {
     return (
       <View style={styles.errorContainer}>
@@ -112,8 +177,17 @@ export default function AppointmentsScreenBaseWeb() {
               variant="compact"
             />
           </View>
+          
+          <AppointmentTabs
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            showTodaySwitch={true}
+            showTodayOnly={showTodayOnly}
+            onTodaySwitch={handleTodaySwitch}
+          />
+          
           <PatientAppointmentList
-            appointments={appointments}
+            appointments={filteredAppointments}
             loading={loading}
             onAppointmentPress={handleAppointmentPress}
             onAppointmentAction={handleAppointmentAction}

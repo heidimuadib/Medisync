@@ -25,6 +25,18 @@ const PatientAppointmentList: React.FC<PatientAppointmentListProps> = ({
   onEndReached,
   headerComponent
 }) => {
+  // Deduplicate appointments to prevent duplicate keys
+  const uniqueAppointments = React.useMemo(() => {
+    const seen = new Set();
+    return appointments.filter(appointment => {
+      const key = appointment.id || `${appointment.appointmentDate}-${appointment.appointmentTime}-${appointment.doctor?.id}`;
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+  }, [appointments]);
   // Platform-specific styles
   const getPlatformStyles = () => {
     const baseStyles = {
@@ -106,7 +118,7 @@ const PatientAppointmentList: React.FC<PatientAppointmentListProps> = ({
 
   // Render footer with load more indicator
   const renderFooter = () => {
-    if (loading && appointments && appointments.length > 0) {
+    if (loading && uniqueAppointments && uniqueAppointments.length > 0) {
       return (
         <View style={platformStyles.footerContainer}>
           <ActivityIndicator size="small" color="#3B82F6" />
@@ -174,13 +186,23 @@ const PatientAppointmentList: React.FC<PatientAppointmentListProps> = ({
     };
   };
 
-  // Key extractor
-  const keyExtractor = (item: PatientAppointment) => item.id;
+  // Key extractor with fallback for unique keys
+  const keyExtractor = (item: PatientAppointment, index: number) => {
+    // Use appointment ID if available and not empty
+    if (item.id && item.id.trim() !== '') {
+      return `appointment-${item.id}`;
+    }
+    // Create a unique key using appointment data and index
+    const dateTime = `${item.appointmentDate || 'no-date'}-${item.appointmentTime || 'no-time'}`;
+    const doctorId = item.doctor?.id || item.doctor?.userId || 'no-doctor';
+    const status = item.status || 'no-status';
+    return `appointment-${index}-${dateTime}-${doctorId}-${status}`;
+  };
 
   // Separator component
   const ItemSeparator = () => <View style={styles.separator} />;
 
-  if (loading && (!appointments || appointments.length === 0)) {
+  if (loading && (!uniqueAppointments || uniqueAppointments.length === 0)) {
     return (
       <View style={platformStyles.container}>
         {renderHeader()}
@@ -192,7 +214,7 @@ const PatientAppointmentList: React.FC<PatientAppointmentListProps> = ({
   return (
     <View style={platformStyles.container}>
       <FlatList
-        data={appointments}
+        data={uniqueAppointments}
         renderItem={renderAppointmentItem}
         keyExtractor={keyExtractor}
         numColumns={getNumColumns()}
