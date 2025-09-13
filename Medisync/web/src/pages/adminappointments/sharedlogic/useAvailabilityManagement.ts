@@ -101,18 +101,47 @@ export function useAvailabilityManagement({ doctorId, isOpen }: UseAvailabilityM
 
   // Compare original and staged to find changes
   const getChanges = useCallback(() => {
-    const origMap = new Map(availability.map(a => [typeof a.date === 'string' ? a.date.slice(0, 10) : '', a.isAvailable]));
-    const stagedMap = new Map(stagedAvailability.map(a => [typeof a.date === 'string' ? a.date.slice(0, 10) : '', a.isAvailable]));
+    const origMap = new Map(availability.map(a => [typeof a.date === 'string' ? a.date.slice(0, 10) : '', a]));
+    const stagedMap = new Map(stagedAvailability.map(a => [typeof a.date === 'string' ? a.date.slice(0, 10) : '', a]));
     const allDates = new Set([...origMap.keys(), ...stagedMap.keys()]);
-    const changes: { date: string, isAvailable: boolean | null }[] = [];
+    const changes: { date: string, isAvailable: boolean | null, startTime?: string, endTime?: string, reason?: string }[] = [];
+    
     allDates.forEach(date => {
       const orig = origMap.get(date);
       const staged = stagedMap.get(date);
-      if (orig !== staged) {
-        // If staged is undefined, it means it was removed (should reset to default/available)
-        changes.push({ date, isAvailable: staged === undefined ? null : staged });
+      
+      if (!orig && staged) {
+        // New exception added
+        changes.push({ 
+          date, 
+          isAvailable: staged.isAvailable, 
+          startTime: staged.startTime,
+          endTime: staged.endTime,
+          reason: staged.reason
+        });
+      } else if (orig && !staged) {
+        // Exception removed (reset to default)
+        changes.push({ date, isAvailable: null });
+      } else if (orig && staged) {
+        // Check if anything changed
+        const hasChanged = 
+          orig.isAvailable !== staged.isAvailable ||
+          orig.startTime !== staged.startTime ||
+          orig.endTime !== staged.endTime ||
+          orig.reason !== staged.reason;
+        
+        if (hasChanged) {
+          changes.push({ 
+            date, 
+            isAvailable: staged.isAvailable, 
+            startTime: staged.startTime,
+            endTime: staged.endTime,
+            reason: staged.reason
+          });
+        }
       }
     });
+    
     return changes;
   }, [availability, stagedAvailability]);
 
@@ -141,6 +170,45 @@ export function useAvailabilityManagement({ doctorId, isOpen }: UseAvailabilityM
     if (!exception) return 'default'; // Available by default
     return exception.isAvailable === false ? 'unavailable' : 'default';
   }, [stagedAvailability]);
+
+  // Check if a date has time override
+  const hasTimeOverride = useCallback((dateString: string) => {
+    const exception = stagedAvailability.find(item => {
+      const excDate = typeof item.date === 'string' ? item.date.slice(0, 10) : '';
+      return excDate === dateString;
+    });
+    return exception && exception.startTime && exception.endTime;
+  }, [stagedAvailability]);
+
+  // Add time-based availability exception
+  const addTimeOverride = useCallback((dateString: string, startTime: string, endTime: string, reason?: string) => {
+    setStagedAvailability(prev => {
+      // Remove existing exception for this date if any
+      const filtered = prev.filter(item => {
+        const excDate = typeof item.date === 'string' ? item.date.slice(0, 10) : '';
+        return excDate !== dateString;
+      });
+      
+      // Add new time override exception
+      return [...filtered, { 
+        date: dateString, 
+        isAvailable: true, 
+        startTime, 
+        endTime, 
+        reason: reason || 'Custom time range set by admin' 
+      }];
+    });
+  }, []);
+
+  // Remove time override (reset to default)
+  const removeTimeOverride = useCallback((dateString: string) => {
+    setStagedAvailability(prev => {
+      return prev.filter(item => {
+        const excDate = typeof item.date === 'string' ? item.date.slice(0, 10) : '';
+        return excDate !== dateString;
+      });
+    });
+  }, []);
 
   // Handle month navigation
   const handlePrevMonth = useCallback(() => {
@@ -176,6 +244,9 @@ export function useAvailabilityManagement({ doctorId, isOpen }: UseAvailabilityM
     // Functions
     toggleDay,
     getAvailabilityStatus,
+    hasTimeOverride,
+    addTimeOverride,
+    removeTimeOverride,
     getChanges,
     handleSave,
     handlePrevMonth,

@@ -201,7 +201,7 @@ export const toggleDoctorAvailability = async (req: Request, res: Response) => {
 export const batchUpdateDoctorAvailability = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
-    const { changes } = req.body as { changes: { date: string, isAvailable: boolean | null }[] };
+    const { changes } = req.body as { changes: { date: string, isAvailable: boolean | null, startTime?: string, endTime?: string, reason?: string }[] };
     console.log('[BATCH] doctorId:', doctorId, 'changes:', changes);
     if (!Array.isArray(changes)) {
       return res.status(400).json({ message: 'Changes array is required' });

@@ -127,7 +127,7 @@ export const toggleDoctorAvailability = async (doctorId: string, date: string) =
 };
 
 // Batch update doctor availability (admin version)
-export const batchUpdateDoctorAvailability = async (doctorId: string, changes: { date: string, isAvailable: boolean | null }[]) => {
+export const batchUpdateDoctorAvailability = async (doctorId: string, changes: { date: string, isAvailable: boolean | null, startTime?: string, endTime?: string, reason?: string }[]) => {
   let actualDoctorId: string;
   // First, try to find if it's a doctor ID directly
   const doctorRes = await pool.query('SELECT id FROM doctors WHERE id = $1', [doctorId]);
@@ -154,13 +154,14 @@ export const batchUpdateDoctorAvailability = async (doctorId: string, changes: {
 
   const results = [];
   for (const change of changes) {
-    const { date, isAvailable } = change;
-    console.log('[BATCH] processing:', { date, isAvailable });
-    // Only support unavailable (false) or reset (null)
+    const { date, isAvailable, startTime, endTime, reason } = change;
+    console.log('[BATCH] processing:', { date, isAvailable, startTime, endTime, reason });
+    
     const existingRes = await pool.query(
-      'SELECT id, is_available FROM doctor_exceptions WHERE doctor_id = $1 AND exception_date = $2',
+      'SELECT id, is_available, start_time, end_time FROM doctor_exceptions WHERE doctor_id = $1 AND exception_date = $2',
       [actualDoctorId, date]
     );
+    
     if (isAvailable === false) {
       if (existingRes.rowCount > 0) {
         const existing = existingRes.rows[0];
@@ -170,8 +171,8 @@ export const batchUpdateDoctorAvailability = async (doctorId: string, changes: {
         } else {
           // Update to unavailable
           await pool.query(
-            'UPDATE doctor_exceptions SET is_available = false, updated_at = NOW(), reason = $2 WHERE id = $1',
-            [existing.id, 'Marked unavailable by admin']
+            'UPDATE doctor_exceptions SET is_available = false, start_time = NULL, end_time = NULL, updated_at = NOW(), reason = $2 WHERE id = $1',
+            [existing.id, reason || 'Marked unavailable by admin']
           );
           results.push({ date, isAvailable: false, action: 'updated' });
         }
@@ -179,9 +180,27 @@ export const batchUpdateDoctorAvailability = async (doctorId: string, changes: {
         // Insert new unavailable exception
         await pool.query(
           'INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, reason) VALUES ($1, $2, false, $3)',
-          [actualDoctorId, date, 'Marked unavailable by admin']
+          [actualDoctorId, date, reason || 'Marked unavailable by admin']
         );
         results.push({ date, isAvailable: false, action: 'created' });
+      }
+    } else if (isAvailable === true) {
+      // Handle time override (available with custom times)
+      if (existingRes.rowCount > 0) {
+        const existing = existingRes.rows[0];
+        // Update existing exception with time override
+        await pool.query(
+          'UPDATE doctor_exceptions SET is_available = true, start_time = $2, end_time = $3, updated_at = NOW(), reason = $4 WHERE id = $1',
+          [existing.id, startTime, endTime, reason || 'Custom time range set by admin']
+        );
+        results.push({ date, isAvailable: true, startTime, endTime, action: 'updated' });
+      } else {
+        // Insert new time override exception
+        await pool.query(
+          'INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, start_time, end_time, reason) VALUES ($1, $2, true, $3, $4, $5)',
+          [actualDoctorId, date, startTime, endTime, reason || 'Custom time range set by admin']
+        );
+        results.push({ date, isAvailable: true, startTime, endTime, action: 'created' });
       }
     } else if (isAvailable === null) {
       if (existingRes.rowCount > 0) {
