@@ -35,6 +35,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
   try {
     const patientUserId = (req as any).user.id;
     const { doctorUserId, doctorId, appointmentDate, appointmentTime, reasonForVisit } = req.body || {};
+    
     if ((!doctorUserId && !doctorId) || !appointmentDate || !appointmentTime) {
       return res.status(400).json({ message: 'doctorUserId or doctorId, appointmentDate, and appointmentTime are required' });
     }
@@ -70,18 +71,29 @@ export const getDoctorTimeSlotsForDate = async (req: Request, res: Response) => 
     const { date } = req.query as { date?: string };
     if (!doctorId || !date) return res.status(400).json({ message: 'doctorId and date are required' });
 
-    // Determine weekday from date (0=Sunday ... 6=Saturday)
-    const dayOfWeek = new Date(date).getDay();
-
-    // Fetch schedule window for that weekday
-    const schedRes = await pool.query(
-      `SELECT start_time, end_time FROM schedules WHERE doctor_id = $1 AND day_of_week = $2 AND is_active = true`,
-      [doctorId, dayOfWeek]
+    // Check if doctor is available on this date using the database function
+    const availabilityRes = await pool.query(
+      `SELECT is_doctor_available($1, $2::date) as is_available`,
+      [doctorId, date]
     );
-    if (schedRes.rowCount === 0) return res.status(200).json({ slots: [] });
 
-    const startTime: string = schedRes.rows[0].start_time;
-    const endTime: string = schedRes.rows[0].end_time;
+    if (availabilityRes.rowCount === 0 || !availabilityRes.rows[0].is_available) {
+      return res.status(200).json({ slots: [] });
+    }
+
+    // Get available time slots using the database function
+    const slotsRes = await pool.query(
+      `SELECT * FROM get_doctor_available_slots($1, $2::date)`,
+      [doctorId, date]
+    );
+
+    if (slotsRes.rowCount === 0) {
+      return res.status(200).json({ slots: [] });
+    }
+
+    const availableSlot = slotsRes.rows[0];
+    const startTime: string = availableSlot.start_time;
+    const endTime: string = availableSlot.end_time;
 
     // Get booked appointments for that date (exclude cancelled)
     const apptRes = await pool.query(
@@ -109,6 +121,50 @@ export const getDoctorTimeSlotsForDate = async (req: Request, res: Response) => 
 
     return res.status(200).json({ slots });
   } catch (error: any) {
+    console.error(error);
     return res.status(500).json({ message: 'Failed to get time slots', error: error.message });
+  }
+};
+
+export const getDoctorAvailability = async (req: Request, res: Response) => {
+  try {
+    const { doctorId } = req.params as { doctorId: string };
+    const { startDate, endDate } = req.query as { startDate?: string; endDate?: string };
+    
+    if (!doctorId || !startDate || !endDate) {
+      return res.status(400).json({ message: 'doctorId, startDate, and endDate are required' });
+    }
+
+    const availability = await patientService.getDoctorAvailabilityForDateRange(
+      doctorId,
+      startDate,
+      endDate
+    );
+
+    res.status(200).json(availability);
+  } catch (error: any) {
+    console.error(error);
+    res.status(500).json({ message: 'Failed to get doctor availability', error: error.message });
+  }
+};
+
+export const getDoctorExceptionDates = async (req: Request, res: Response) => {
+  try {
+    const { doctorId } = req.params as { doctorId: string };
+    const { year, month } = req.query as { year?: string; month?: string };
+    
+    if (!doctorId || !year || !month) {
+      return res.status(400).json({ message: 'doctorId, year, and month are required' });
+    }
+
+    const exceptionDates = await patientService.getDoctorExceptionDatesForMonth(
+      doctorId,
+      `${year}-${month.padStart(2, '0')}`
+    );
+
+    res.status(200).json(exceptionDates);
+  } catch (error: any) {
+    console.error(error);
+    res.status(500).json({ message: 'Failed to get doctor exception dates', error: error.message });
   }
 };

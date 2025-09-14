@@ -443,7 +443,7 @@ class PatientAppointmentService {
   }
 
   // Get doctor availability for a specific date
-  async getDoctorAvailability(doctorId: string, date: string): Promise<DoctorAvailability> {
+  async getDoctorAvailabilityForDate(doctorId: string, date: string): Promise<DoctorAvailability> {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.get<DoctorAvailability>(
@@ -461,12 +461,31 @@ class PatientAppointmentService {
   async getAvailableTimeSlots(doctorId: string, date: string): Promise<TimeSlot[]> {
     try {
       const headers = await getAuthHeaders();
-      const response = await axios.get<{ timeSlots: TimeSlot[] }>(
+      const response = await axios.get<{ slots: string[] }>(
         `${this.baseUrl}/doctors/${doctorId}/time-slots?date=${date}`,
         headers
       );
 
-      return response.data.timeSlots;
+      // Convert string array to TimeSlot array
+      return response.data.slots.map(time => ({
+        time,
+        available: true
+      }));
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
+  // Get doctor availability for a date range
+  async getDoctorAvailability(doctorId: string, startDate: string, endDate: string): Promise<{ date: string; isAvailable: boolean }[]> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.get<{ date: string; isAvailable: boolean }[]>(
+        `${this.baseUrl}/doctors/${doctorId}/availability?startDate=${startDate}&endDate=${endDate}`,
+        headers
+      );
+
+      return response.data;
     } catch (error) {
       throw handleApiError(error);
     }
@@ -516,6 +535,22 @@ class PatientAppointmentService {
       throw handleApiError(error);
     }
   }
+
+  // Get doctor exception dates for a given month
+  async getDoctorExceptionDates(doctorId: string, month: string): Promise<string[]> {
+    try {
+      const headers = await getAuthHeaders();
+      // Parse the month string (format: "YYYY-MM") to get year and month
+      const [year, monthNum] = month.split('-');
+      const response = await axios.get<string[]>(
+        `${this.baseUrl}/doctors/${doctorId}/exceptions?year=${year}&month=${monthNum}`,
+        headers
+      );
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
 }
 
 // Export singleton instance
@@ -535,10 +570,11 @@ export const {
   addAppointmentNotes,
   getAppointmentDetails,
   getAvailableDoctors,
-  getDoctorAvailability,
+  getDoctorAvailabilityForDate,
   getAvailableTimeSlots,
   searchAppointments,
   getAppointmentHistory,
   getAppointmentsByStatus,
+  getDoctorExceptionDates,
 } = patientAppointmentService;
 

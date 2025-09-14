@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getPatientActivity, getPatientHealthTips, getPatientAppointments, bookAppointment, cancelAppointment, getDoctorTimeSlotsForDate } from '../controllers/patient.controller';
+import { getPatientActivity, getPatientHealthTips, getPatientAppointments, bookAppointment, cancelAppointment, getDoctorTimeSlotsForDate, getDoctorAvailability, getDoctorExceptionDates } from '../controllers/patient.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -12,5 +12,7 @@ router.delete('/appointments/:id', protect, cancelAppointment);
 
 // Patient-facing alias for doctor time slots
 router.get('/doctors/:doctorId/time-slots', protect, getDoctorTimeSlotsForDate);
+router.get('/doctors/:doctorId/availability', protect, getDoctorAvailability);
+router.get('/doctors/:doctorId/exceptions', protect, getDoctorExceptionDates);
 
 export default router;

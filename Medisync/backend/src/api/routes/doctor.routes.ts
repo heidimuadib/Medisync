@@ -12,7 +12,9 @@ import {
   endConsultation,
   markNoShow,
   cancelAppointment,
-  searchAppointments
+  searchAppointments,
+  getDoctorAvailability,
+  toggleDoctorAvailability
 } from '../controllers/doctor.controller';
 import { protect } from '../middleware/auth.middleware';
 
@@ -33,6 +35,10 @@ router.post('/appointments/:id/cancel', protect, cancelAppointment);
 
 // Queue routes
 router.get('/queue', protect, getDoctorQueue);
+
+// Availability routes
+router.get('/availability', protect, getDoctorAvailability);
+router.post('/availability/toggle', protect, toggleDoctorAvailability);
 
 // Legacy route for backward compatibility
 router.get('/appointments/legacy', protect, getDoctorAppointments);

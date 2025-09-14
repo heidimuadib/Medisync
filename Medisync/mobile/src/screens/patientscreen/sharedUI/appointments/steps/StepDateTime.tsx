@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
 import { useSelectDateTime, useCalendarPicker, MONTH_LABELS } from '../../../sharedlogic/appointments/steps';
+import { useDoctorAvailability } from '../../../sharedlogic/appointments/steps/useDoctorAvailability';
 import { Doctor } from '../../../sharedlogic/appointments/types';
 
 interface StepDateTimeProps {
@@ -16,6 +17,12 @@ interface StepDateTimeProps {
 
 export const StepDateTime: React.FC<StepDateTimeProps> = ({ doctor, date, onSelectDate, onSelectTime, onContinue, canContinue }) => {
   const { date: hookDate, setDate, slots, loading, error, fetchSlots } = useSelectDateTime();
+  const { availability, loading: availabilityLoading, fetchAvailability, isDateAvailable, exceptionDates, fetchExceptionDates } = useDoctorAvailability();
+  
+  // Helper function to check if a date is an exception date
+  const isExceptionDate = (date: string) => {
+    return Array.isArray(exceptionDates) && exceptionDates.includes(date);
+  };
   const {
     currentMonth,
     monthLabel,
@@ -45,9 +52,34 @@ export const StepDateTime: React.FC<StepDateTimeProps> = ({ doctor, date, onSele
     }
   }, [date, hookDate, setDate, onSelectDate]);
 
+  // Fetch doctor availability for the current month
+  useEffect(() => {
+    if (doctor) {
+      const docId = doctor.id; // Use the doctor ID from the doctors table
+      if (docId) {
+        const startDate = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+        const endDate = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
+        const startDateStr = startDate.toISOString().split('T')[0];
+        const endDateStr = endDate.toISOString().split('T')[0];
+        fetchAvailability(docId, startDateStr, endDateStr);
+      }
+    }
+  }, [doctor, currentMonth, fetchAvailability]);
+
+  // Fetch doctor exception dates for the current month
+  useEffect(() => {
+    if (doctor) {
+      const docId = doctor.id; // Use the doctor ID from the doctors table
+      if (docId) {
+        const monthStr = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}`;
+        fetchExceptionDates(docId, monthStr);
+      }
+    }
+  }, [doctor, currentMonth, fetchExceptionDates]);
+
   useEffect(() => {
     if (doctor && hookDate) {
-      const docId = (doctor as any)?.id || (doctor as any)?.userId || (doctor as any)?._id;
+      const docId = doctor.id; // Use the doctor ID from the doctors table
       if (docId) {
         fetchSlots(docId, hookDate);
       }
@@ -101,8 +133,40 @@ export const StepDateTime: React.FC<StepDateTimeProps> = ({ doctor, date, onSele
             const mm = String(d.getMonth() + 1).padStart(2, '0');
             const dd = String(d.getDate()).padStart(2, '0');
             const iso = `${yyyy}-${mm}-${dd}`;
-            const disabled = isPast(d);
+            const isPastDate = isPast(d);
+            const isException = isExceptionDate(iso);
+            const isUnavailable = !isDateAvailable(iso) && !isPastDate;
             const active = (hookDate || '') === iso;
+            const disabled = isPastDate || isUnavailable || isException;
+            
+            
+            // For exception dates, render as non-clickable View instead of TouchableOpacity
+            if (isException) {
+              return (
+                <View
+                  key={iso}
+                  style={{ width: `${100/7}%`, height: 44, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <View style={{ 
+                    width: 36, 
+                    height: 36, 
+                    borderRadius: 18, 
+                    backgroundColor: '#fee2e2', // Light red background
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    borderWidth: 1,
+                    borderColor: '#fca5a5' // Red border
+                  }}>
+                    <Text style={{ 
+                      color: '#dc2626', // Dark red text
+                      fontWeight: '600',
+                      textDecorationLine: 'line-through'
+                    }}>{d.getDate()}</Text>
+                  </View>
+                </View>
+              );
+            }
+            
             return (
               <TouchableOpacity
                 key={iso}
@@ -110,8 +174,21 @@ export const StepDateTime: React.FC<StepDateTimeProps> = ({ doctor, date, onSele
                 onPress={() => { setDate(iso); onSelectDate(iso); }}
                 style={{ width: `${100/7}%`, height: 44, alignItems: 'center', justifyContent: 'center' }}
               >
-                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: active ? '#3b82f6' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: disabled ? '#cbd5e1' : (active ? 'white' : '#111827'), fontWeight: '600' }}>{d.getDate()}</Text>
+                <View style={{ 
+                  width: 36, 
+                  height: 36, 
+                  borderRadius: 18, 
+                  backgroundColor: active ? '#3b82f6' : (isUnavailable ? '#f3f4f6' : 'transparent'), 
+                  alignItems: 'center', 
+                  justifyContent: 'center',
+                  borderWidth: isUnavailable ? 1 : 0,
+                  borderColor: isUnavailable ? '#d1d5db' : 'transparent'
+                }}>
+                  <Text style={{ 
+                    color: disabled ? '#cbd5e1' : (active ? 'white' : (isUnavailable ? '#9ca3af' : '#111827')), 
+                    fontWeight: '600',
+                    textDecorationLine: isUnavailable ? 'line-through' : 'none'
+                  }}>{d.getDate()}</Text>
                 </View>
               </TouchableOpacity>
             );
@@ -125,7 +202,7 @@ export const StepDateTime: React.FC<StepDateTimeProps> = ({ doctor, date, onSele
     <View style={{ padding: 16 }}>
       {renderDateSelectors()}
 
-      {loading && (
+      {(loading || availabilityLoading) && (
         <View style={{ paddingVertical: 16 }}>
           <ActivityIndicator />
         </View>
@@ -134,7 +211,7 @@ export const StepDateTime: React.FC<StepDateTimeProps> = ({ doctor, date, onSele
       {/* Visible time selection card */}
       <View style={{ backgroundColor: 'white', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb', padding: 12 }}>
         <Text style={{ fontWeight: '700', color: '#111827', marginBottom: 8 }}>Available Times</Text>
-        {!loading && (
+        {!loading && !availabilityLoading && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={{ flexDirection: 'column' }}>
               <View style={{ flexDirection: 'row' }}>

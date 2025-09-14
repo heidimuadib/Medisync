@@ -202,9 +202,10 @@ CREATE TABLE patients (
 );
 
 
--- Table: schedules
--- Defines the availability of doctors on specific days.
-CREATE TABLE schedules (
+-- Table: doctor_schedules
+-- Defines the default weekly availability of doctors (e.g., Mon-Fri 9-5).
+-- This replaces the old schedules table with a more flexible approach.
+CREATE TABLE doctor_schedules (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
     day_of_week INT NOT NULL, -- 0=Sunday, 1=Monday, ..., 6=Saturday
@@ -212,8 +213,136 @@ CREATE TABLE schedules (
     end_time TIME NOT NULL,
     is_active BOOLEAN DEFAULT true,
     created_at TIMESTAMPTZ DEFAULT NOW(),
-    CONSTRAINT unique_doctor_day UNIQUE (doctor_id, day_of_week)
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT unique_doctor_day_schedule UNIQUE (doctor_id, day_of_week)
 );
+
+-- Table: doctor_exceptions
+-- Stores specific days when doctors are unavailable (or available overrides).
+-- Only stores exceptions - by default, all days are available based on doctor_schedules.
+CREATE TABLE doctor_exceptions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    exception_date DATE NOT NULL,
+    is_available BOOLEAN NOT NULL, -- false = unavailable, true = available override
+    start_time TIME, -- Optional: specific time range for the exception
+    end_time TIME,   -- Optional: specific time range for the exception
+    reason TEXT,     -- Optional: reason for the exception
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT unique_doctor_date_exception UNIQUE (doctor_id, exception_date)
+);
+
+-- Indexes for performance
+CREATE INDEX idx_doctor_schedules_doctor_id ON doctor_schedules(doctor_id);
+CREATE INDEX idx_doctor_exceptions_doctor_id ON doctor_exceptions(doctor_id);
+CREATE INDEX idx_doctor_exceptions_date ON doctor_exceptions(exception_date);
+CREATE INDEX idx_doctor_exceptions_available ON doctor_exceptions(is_available);
+
+-- Function to check if a doctor is available on a specific date
+-- Returns true if available, false if unavailable
+CREATE OR REPLACE FUNCTION is_doctor_available(doctor_uuid UUID, check_date DATE)
+RETURNS BOOLEAN AS $$
+DECLARE
+    dow_var INT;
+    has_schedule BOOLEAN;
+    has_exception BOOLEAN;
+    exception_available BOOLEAN;
+BEGIN
+    -- Get day of week (0=Sunday, 1=Monday, ..., 6=Saturday)
+    dow_var := EXTRACT(DOW FROM check_date);
+    
+    -- Check if doctor has a default schedule for this day of week
+    SELECT EXISTS(
+        SELECT 1 FROM doctor_schedules 
+        WHERE doctor_id = doctor_uuid 
+        AND doctor_schedules.day_of_week = dow_var
+        AND is_active = true
+    ) INTO has_schedule;
+    
+    -- Check if there's an exception for this specific date
+    SELECT EXISTS(
+        SELECT 1 FROM doctor_exceptions 
+        WHERE doctor_id = doctor_uuid 
+        AND exception_date = check_date
+    ) INTO has_exception;
+    
+    -- If there's an exception, use the exception value
+    IF has_exception THEN
+        SELECT is_available FROM doctor_exceptions 
+        WHERE doctor_id = doctor_uuid 
+        AND exception_date = check_date
+        INTO exception_available;
+        RETURN exception_available;
+    END IF;
+    
+    -- If no exception, use the default schedule
+    -- If no schedule exists for this day, return false
+    RETURN COALESCE(has_schedule, false);
+END;
+$$ LANGUAGE plpgsql;
+
+-- Function to get doctor's available time slots for a specific date
+-- Returns available time slots based on schedule and exceptions
+CREATE OR REPLACE FUNCTION get_doctor_available_slots(doctor_uuid UUID, check_date DATE)
+RETURNS TABLE(
+    start_time TIME,
+    end_time TIME,
+    is_available BOOLEAN
+) AS $$
+DECLARE
+    dow_var INT;
+    schedule_start TIME;
+    schedule_end TIME;
+    exception_start TIME;
+    exception_end TIME;
+    exception_available BOOLEAN;
+    has_exception BOOLEAN;
+BEGIN
+    -- Get day of week
+    dow_var := EXTRACT(DOW FROM check_date);
+    
+    -- Check if doctor has a default schedule for this day
+    SELECT ds.start_time, ds.end_time
+    FROM doctor_schedules ds
+    WHERE ds.doctor_id = doctor_uuid 
+    AND ds.day_of_week = dow_var 
+    AND ds.is_active = true
+    INTO schedule_start, schedule_end;
+    
+    -- If no default schedule, return empty
+    IF schedule_start IS NULL THEN
+        RETURN;
+    END IF;
+    
+    -- Check for exceptions
+    SELECT de.start_time, de.end_time, de.is_available
+    FROM doctor_exceptions de
+    WHERE de.doctor_id = doctor_uuid 
+    AND de.exception_date = check_date
+    INTO exception_start, exception_end, exception_available;
+    
+    has_exception := (exception_start IS NOT NULL);
+    
+    -- If there's an exception
+    IF has_exception THEN
+        -- If exception makes doctor unavailable, return empty
+        IF NOT exception_available THEN
+            RETURN;
+        END IF;
+        
+        -- If exception has specific times, use those; otherwise use schedule times
+        IF exception_start IS NOT NULL AND exception_end IS NOT NULL THEN
+            RETURN QUERY SELECT exception_start, exception_end, true;
+        ELSE
+            RETURN QUERY SELECT schedule_start, schedule_end, true;
+        END IF;
+    ELSE
+        -- No exception, use default schedule
+        RETURN QUERY SELECT schedule_start, schedule_end, true;
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
 
 -- Table: messages
 -- Stores chat messages between users
@@ -241,7 +370,7 @@ CREATE TABLE appointments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
-    schedule_id UUID REFERENCES schedules(id) ON DELETE SET NULL, -- Can be null if it's a special appointment
+    schedule_id UUID REFERENCES doctor_schedules(id) ON DELETE SET NULL, -- Can be null if it's a special appointment
     appointment_date DATE NOT NULL,
     appointment_time TIME NOT NULL,
     status appointment_status DEFAULT 'PENDING',
@@ -618,15 +747,41 @@ INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES
 ((SELECT id FROM users WHERE email = 'patient2@medisync.com'), '1985-08-22', 'MALE', '456 Oak Ave, City, State 12345'),
 ((SELECT id FROM users WHERE email = 'patient3@medisync.com'), '1992-12-10', 'FEMALE', '789 Pine Rd, City, State 12345');
 
--- Insert sample schedules for doctors
-INSERT INTO schedules (doctor_id, day_of_week, start_time, end_time) VALUES
+-- Insert sample doctor schedules (default weekly availability)
+INSERT INTO doctor_schedules (doctor_id, day_of_week, start_time, end_time) VALUES
+-- Dr. Smith: Monday to Friday, 9 AM to 5 PM
 ((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 1, '09:00:00', '17:00:00'),
 ((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 2, '09:00:00', '17:00:00'),
 ((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 3, '09:00:00', '17:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 4, '09:00:00', '17:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 5, '09:00:00', '17:00:00'),
+
+-- Dr. Johnson: Monday to Friday, 8 AM to 4 PM
 ((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 1, '08:00:00', '16:00:00'),
 ((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 2, '08:00:00', '16:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 3, '08:00:00', '16:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 4, '08:00:00', '16:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 5, '08:00:00', '16:00:00'),
+
+-- Dr. Wilson: Monday, Wednesday, Friday, 10 AM to 6 PM
 ((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 1, '10:00:00', '18:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 4, '10:00:00', '18:00:00');
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 3, '10:00:00', '18:00:00'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 5, '10:00:00', '18:00:00');
+
+-- Insert sample doctor exceptions (unavailable days)
+INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, reason) VALUES
+-- Dr. Smith unavailable on specific dates
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-12-25', false, 'Christmas Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-12-26', false, 'Boxing Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2026-01-01', false, 'New Year Day'),
+
+-- Dr. Johnson unavailable on specific dates
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-12-25', false, 'Christmas Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2026-01-01', false, 'New Year Day'),
+
+-- Dr. Wilson unavailable on specific dates
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-12-25', false, 'Christmas Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2026-01-01', false, 'New Year Day');
 
 -- Insert sample appointments
 INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit) VALUES

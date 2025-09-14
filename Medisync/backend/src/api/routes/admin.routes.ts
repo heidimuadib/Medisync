@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById } from '../controllers/admin.controller';
+import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability } from '../controllers/admin.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -13,5 +13,10 @@ router.get('/users/:id', protect, getUserById);
 router.post('/users', protect, createUser);
 router.put('/users/:id', protect, updateUser);
 router.delete('/users/:id', protect, deleteUser);
+
+// Doctor availability management routes
+router.get('/doctor-availability/:doctorId', protect, getDoctorAvailability);
+router.post('/doctor-availability/:doctorId/toggle', protect, toggleDoctorAvailability);
+router.post('/doctor-availability/:doctorId/batch', protect, batchUpdateDoctorAvailability);
 
 export default router;

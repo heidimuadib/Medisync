@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { pool } from '../../config/database';
+import * as adminService from '../services/admin.service';
 
 export const getDashboardStats = async (req: Request, res: Response) => {
   try {
@@ -159,5 +160,57 @@ export const deleteUser = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error deleting user:', error);
     res.status(500).json({ message: 'Failed to delete user' });
+  }
+};
+
+// Get doctor availability for a given month (admin version)
+export const getDoctorAvailability = async (req: Request, res: Response) => {
+  try {
+    const { doctorId } = req.params;
+    const { month } = req.query as { month?: string };
+    
+    if (!month) {
+      return res.status(400).json({ message: 'Month parameter is required (YYYY-MM format)' });
+    }
+
+    const availability = await adminService.getDoctorAvailability(doctorId, month);
+    res.status(200).json({ availability });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to fetch doctor availability', error: error.message });
+  }
+};
+
+// Toggle doctor availability for a specific date (admin version)
+export const toggleDoctorAvailability = async (req: Request, res: Response) => {
+  try {
+    const { doctorId } = req.params;
+    const { date } = req.body as { date?: string };
+    
+    if (!date) {
+      return res.status(400).json({ message: 'Date is required (YYYY-MM-DD format)' });
+    }
+
+    const result = await adminService.toggleDoctorAvailability(doctorId, date);
+    res.status(200).json(result);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to toggle doctor availability', error: error.message });
+  }
+};
+
+// Batch update doctor availability (admin version)
+export const batchUpdateDoctorAvailability = async (req: Request, res: Response) => {
+  try {
+    const { doctorId } = req.params;
+    const { changes } = req.body as { changes: { date: string, isAvailable: boolean | null }[] };
+    console.log('[BATCH] doctorId:', doctorId, 'changes:', changes);
+    if (!Array.isArray(changes)) {
+      return res.status(400).json({ message: 'Changes array is required' });
+    }
+    const results = await adminService.batchUpdateDoctorAvailability(doctorId, changes);
+    console.log('[BATCH] results:', results);
+    res.status(200).json({ results });
+  } catch (error: any) {
+    console.error('[BATCH] error:', error);
+    res.status(500).json({ message: 'Failed to batch update doctor availability', error: error.message });
   }
 };

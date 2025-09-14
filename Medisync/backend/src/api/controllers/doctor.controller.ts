@@ -538,3 +538,37 @@ export const searchAppointments = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Failed to search appointments', error: error.message });
   }
 };
+
+// Get doctor availability for a given month
+export const getDoctorAvailability = async (req: Request, res: Response) => {
+  try {
+    const doctorUserId = (req as any).user.id;
+    const { month } = req.query as { month?: string };
+    
+    if (!month) {
+      return res.status(400).json({ message: 'Month parameter is required (YYYY-MM format)' });
+    }
+
+    const availability = await doctorService.getDoctorAvailability(doctorUserId, month);
+    res.status(200).json({ availability });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to fetch doctor availability', error: error.message });
+  }
+};
+
+// Toggle doctor availability for a specific date
+export const toggleDoctorAvailability = async (req: Request, res: Response) => {
+  try {
+    const doctorUserId = (req as any).user.id;
+    const { date } = req.body as { date?: string };
+    
+    if (!date) {
+      return res.status(400).json({ message: 'Date is required (YYYY-MM-DD format)' });
+    }
+
+    const result = await doctorService.toggleDoctorAvailability(doctorUserId, date);
+    res.status(200).json(result);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to toggle doctor availability', error: error.message });
+  }
+};

@@ -1,11 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Container, Grid, Button, Box } from '@mui/material';
 import { useAdminAppointments } from '../logic/useAdminAppointments';
 import FiltersBar from '../UI/FiltersBar';
-import MasterCalendar from '../UI/MasterCalendar';
-import AppointmentList from '../UI/AppointmentList';
-import ReassignDialog from '../UI/ReassignDialog';
 import ManualBookingDrawer from '../UI/ManualBookingDrawer';
+import AvailabilityModal from '../UI/AvailabilityModal';
 
 export default function AdminAppointments() {
   const {
@@ -17,15 +15,27 @@ export default function AdminAppointments() {
     selectedDate,
     view,
     searchTerm,
-    isReassignOpen,
     isBookingOpen,
     setSearchTerm,
-    setIsReassignOpen,
     setIsBookingOpen,
     handleChangeView,
     handleChangeDate,
     handleChangeDoctor
   } = useAdminAppointments();
+
+  const [isAvailabilityOpen, setIsAvailabilityOpen] = useState(false);
+
+  const handleManageAvailability = () => {
+    if (selectedDoctorId !== 'ALL') {
+      setIsAvailabilityOpen(true);
+    }
+  };
+
+  const getSelectedDoctorName = () => {
+    if (selectedDoctorId === 'ALL') return '';
+    const doctor = doctors.find(d => d.id === selectedDoctorId);
+    return doctor ? `${doctor.first_name} ${doctor.last_name}` : '';
+  };
 
   return (
     <Container maxWidth="xl" sx={{ py: 3, display: 'grid', gap: 2 }}>
@@ -37,40 +47,33 @@ export default function AdminAppointments() {
         onChangeDoctor={handleChangeDoctor}
         onChangeView={handleChangeView}
         onSearch={setSearchTerm}
+        onAddBooking={() => setIsBookingOpen(true)}
+        onManageAvailability={handleManageAvailability}
       />
 
       <Grid container spacing={2}>
         <Grid item xs={12} md={8}>
-          <MasterCalendar
-            view={view}
-            date={selectedDate}
-            onChangeView={handleChangeView}
-            onPrev={() => handleChangeDate(new Date(selectedDate.getTime() - 24*60*60*1000))}
-            onNext={() => handleChangeDate(new Date(selectedDate.getTime() + 24*60*60*1000))}
-            appointments={appointments}
-          />
+          {/* Calendar view coming soon */}
+          <Box sx={{ p: 4, textAlign: 'center', color: 'gray' }}>Calendar view coming soon</Box>
         </Grid>
         <Grid item xs={12} md={4}>
-          <AppointmentList appointments={appointments} />
-          <Box sx={{ display: 'flex', gap: 1, mt: 2 }}>
-            <Button variant="outlined" onClick={() => setIsReassignOpen(true)}>Reassign</Button>
-            <Button variant="contained" onClick={() => setIsBookingOpen(true)}>Manual Booking</Button>
-          </Box>
+          {/* Appointment list coming soon */}
+          <Box sx={{ p: 4, textAlign: 'center', color: 'gray' }}>Appointment list coming soon</Box>
         </Grid>
       </Grid>
-
-      <ReassignDialog
-        open={isReassignOpen}
-        onClose={() => setIsReassignOpen(false)}
-        doctors={doctors}
-        onConfirm={() => setIsReassignOpen(false)}
-      />
 
       <ManualBookingDrawer
         open={isBookingOpen}
         onClose={() => setIsBookingOpen(false)}
         doctors={doctors}
         onSubmit={() => setIsBookingOpen(false)}
+      />
+
+      <AvailabilityModal
+        open={isAvailabilityOpen}
+        onClose={() => setIsAvailabilityOpen(false)}
+        doctorId={selectedDoctorId as string}
+        doctorName={getSelectedDoctorName()}
       />
     </Container>
   );
