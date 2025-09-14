@@ -266,12 +266,12 @@ export const getDoctorExceptionDatesForMonth = async (
   }
   
   const result = await pool.query(
-    `SELECT to_char(exception_date, 'YYYY-MM-DD') as date
+    `SELECT to_char(exception_date, 'YYYY-MM-DD') as date, is_available, start_time, end_time, reason
      FROM doctor_exceptions
      WHERE doctor_id = $1
        AND to_char(exception_date, 'YYYY-MM') = $2
      ORDER BY exception_date`,
     [actualDoctorId, month]
   );
-  return result.rows.map((row: any) => row.date);
+  return result.rows;
 };

@@ -151,15 +151,21 @@ export const getDoctorAvailability = async (req: Request, res: Response) => {
 export const getDoctorExceptionDates = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params as { doctorId: string };
-    const { year, month } = req.query as { year?: string; month?: string };
+    const { month } = req.query as { month?: string }; // Expect a single 'month' parameter like 'YYYY-MM'
     
-    if (!doctorId || !year || !month) {
-      return res.status(400).json({ message: 'doctorId, year, and month are required' });
+    if (!doctorId || !month) {
+      return res.status(400).json({ message: 'doctorId and month (YYYY-MM) are required' });
+    }
+
+    // Validate month format with regex
+    const monthRegex = /^\d{4}-\d{2}$/;
+    if (!monthRegex.test(month)) {
+      return res.status(400).json({ message: 'month must be in YYYY-MM format' });
     }
 
     const exceptionDates = await patientService.getDoctorExceptionDatesForMonth(
       doctorId,
-      `${year}-${month.padStart(2, '0')}`
+      month
     );
 
     res.status(200).json(exceptionDates);

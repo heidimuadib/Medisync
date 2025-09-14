@@ -13,6 +13,6 @@ router.delete('/appointments/:id', protect, cancelAppointment);
 // Patient-facing alias for doctor time slots
 router.get('/doctors/:doctorId/time-slots', protect, getDoctorTimeSlotsForDate);
 router.get('/doctors/:doctorId/availability', protect, getDoctorAvailability);
-router.get('/doctors/:doctorId/exceptions', protect, getDoctorExceptionDates);
+router.get('/doctors/:doctorId/exceptions', getDoctorExceptionDates);
 
 export default router;

@@ -6,7 +6,7 @@ export const getDoctorAvailability = async (doctorId: string, month: string) => 
   
   // First, try to find if it's a doctor ID directly
   const doctorRes = await pool.query('SELECT id FROM doctors WHERE id = $1', [doctorId]);
-  if (doctorRes.rowCount > 0) {
+  if (doctorRes.rowCount && doctorRes.rowCount > 0) {
     // It's a doctor ID
     actualDoctorId = doctorId;
   } else {
@@ -70,7 +70,7 @@ export const toggleDoctorAvailability = async (doctorId: string, date: string) =
   
   // First, try to find if it's a doctor ID directly
   const doctorRes = await pool.query('SELECT id FROM doctors WHERE id = $1', [doctorId]);
-  if (doctorRes.rowCount > 0) {
+  if (doctorRes.rowCount && doctorRes.rowCount > 0) {
     // It's a doctor ID
     actualDoctorId = doctorId;
   } else {
@@ -102,7 +102,7 @@ export const toggleDoctorAvailability = async (doctorId: string, date: string) =
     [actualDoctorId, date]
   );
 
-  if (existingRes.rowCount > 0) {
+  if (existingRes.rowCount && existingRes.rowCount > 0) {
     const existing = existingRes.rows[0];
     if (existing.is_available) {
       // If currently available override, delete the exception (return to default)
@@ -131,7 +131,7 @@ export const batchUpdateDoctorAvailability = async (doctorId: string, changes: {
   let actualDoctorId: string;
   // First, try to find if it's a doctor ID directly
   const doctorRes = await pool.query('SELECT id FROM doctors WHERE id = $1', [doctorId]);
-  if (doctorRes.rowCount > 0) {
+  if (doctorRes.rowCount && doctorRes.rowCount > 0) {
     actualDoctorId = doctorId;
   } else {
     // Not a doctor ID, check if it's an email or user ID
@@ -163,7 +163,7 @@ export const batchUpdateDoctorAvailability = async (doctorId: string, changes: {
     );
     
     if (isAvailable === false) {
-      if (existingRes.rowCount > 0) {
+      if (existingRes.rowCount && existingRes.rowCount > 0) {
         const existing = existingRes.rows[0];
         if (existing.is_available === false) {
           // Already unavailable, skip
@@ -186,7 +186,7 @@ export const batchUpdateDoctorAvailability = async (doctorId: string, changes: {
       }
     } else if (isAvailable === true) {
       // Handle time override (available with custom times)
-      if (existingRes.rowCount > 0) {
+      if (existingRes.rowCount && existingRes.rowCount > 0) {
         const existing = existingRes.rows[0];
         // Update existing exception with time override
         await pool.query(
@@ -203,7 +203,7 @@ export const batchUpdateDoctorAvailability = async (doctorId: string, changes: {
         results.push({ date, isAvailable: true, startTime, endTime, action: 'created' });
       }
     } else if (isAvailable === null) {
-      if (existingRes.rowCount > 0) {
+      if (existingRes.rowCount && existingRes.rowCount > 0) {
         // Remove exception (reset to default)
         await pool.query('DELETE FROM doctor_exceptions WHERE id = $1', [existingRes.rows[0].id]);
         results.push({ date, isAvailable: null, action: 'deleted' });

@@ -537,13 +537,11 @@ class PatientAppointmentService {
   }
 
   // Get doctor exception dates for a given month
-  async getDoctorExceptionDates(doctorId: string, month: string): Promise<string[]> {
+  async getDoctorExceptionDates(doctorId: string, month: string): Promise<any[]> {
     try {
       const headers = await getAuthHeaders();
-      // Parse the month string (format: "YYYY-MM") to get year and month
-      const [year, monthNum] = month.split('-');
-      const response = await axios.get<string[]>(
-        `${this.baseUrl}/doctors/${doctorId}/exceptions?year=${year}&month=${monthNum}`,
+      const response = await axios.get<any[]>(
+        `${this.baseUrl}/doctors/${doctorId}/exceptions?month=${month}`,
         headers
       );
       return response.data;

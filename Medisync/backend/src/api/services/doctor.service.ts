@@ -262,7 +262,7 @@ export const toggleDoctorAvailability = async (doctorUserId: string, date: strin
     [doctorId, date]
   );
 
-  if (existingRes.rowCount > 0) {
+  if (existingRes.rowCount && existingRes.rowCount > 0) {
     const existing = existingRes.rows[0];
     if (existing.is_available) {
       // If currently available override, delete the exception (return to default)
