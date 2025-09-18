@@ -707,6 +707,134 @@ CREATE TABLE refresh_tokens (
 CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens(user_id);
 
 -- -------------------------------------------
+-- PHARMACY INVENTORY MODULE
+-- -------------------------------------------
+
+-- Table: inventory_categories
+CREATE TABLE inventory_categories (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(100) UNIQUE NOT NULL,
+    description TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Table: inventory_suppliers
+CREATE TABLE inventory_suppliers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(255) NOT NULL,
+    contact_person VARCHAR(100),
+    phone_number VARCHAR(30),
+    email VARCHAR(255),
+    address TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Table: inventory_products
+CREATE TABLE inventory_products (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    product_name VARCHAR(255) NOT NULL,
+    generic_name VARCHAR(255),
+    description TEXT,
+    category_id UUID REFERENCES inventory_categories(id) ON DELETE SET NULL,
+    supplier_id UUID REFERENCES inventory_suppliers(id) ON DELETE SET NULL,
+    cost_price NUMERIC(12,2) NOT NULL,
+    selling_price NUMERIC(12,2) NOT NULL,
+    reorder_point INT DEFAULT 0,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_inventory_products_category_id ON inventory_products(category_id);
+CREATE INDEX idx_inventory_products_supplier_id ON inventory_products(supplier_id);
+
+-- Table: inventory_product_batches
+CREATE TABLE inventory_product_batches (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE CASCADE,
+    batch_number VARCHAR(100) NOT NULL,
+    expiry_date DATE NOT NULL,
+    quantity INT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT unique_product_batch UNIQUE (product_id, batch_number)
+);
+CREATE INDEX idx_inventory_batches_expiry ON inventory_product_batches(expiry_date);
+
+-- Table: inventory_stock_movements
+CREATE TYPE stock_movement_type AS ENUM ('RECEIVE', 'ADJUST', 'DISPOSE', 'SALE', 'RETURN');
+
+CREATE TABLE inventory_stock_movements (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE CASCADE,
+    batch_id UUID REFERENCES inventory_product_batches(id) ON DELETE SET NULL,
+    movement_type stock_movement_type NOT NULL,
+    quantity INT NOT NULL,
+    reason TEXT,
+    reference TEXT, -- e.g., invoice number, adjustment note
+    performed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_inventory_stock_movements_product_id ON inventory_stock_movements(product_id);
+CREATE INDEX idx_inventory_stock_movements_batch_id ON inventory_stock_movements(batch_id);
+CREATE INDEX idx_inventory_stock_movements_type ON inventory_stock_movements(movement_type);
+
+-- View: inventory_low_stock
+CREATE OR REPLACE VIEW inventory_low_stock AS
+SELECT p.id AS product_id, p.product_name, p.reorder_point,
+       COALESCE(SUM(b.quantity), 0) AS quantity_on_hand
+FROM inventory_products p
+LEFT JOIN inventory_product_batches b ON p.id = b.product_id
+WHERE p.is_active = true
+GROUP BY p.id, p.product_name, p.reorder_point
+HAVING COALESCE(SUM(b.quantity), 0) <= p.reorder_point;
+
+-- View: inventory_expiring_soon
+CREATE OR REPLACE VIEW inventory_expiring_soon AS
+SELECT p.id AS product_id, p.product_name, b.batch_number, b.expiry_date, b.quantity
+FROM inventory_product_batches b
+JOIN inventory_products p ON b.product_id = p.id
+WHERE b.expiry_date BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '60 days')
+ORDER BY b.expiry_date ASC;
+
+-- View: inventory_total_value
+CREATE OR REPLACE VIEW inventory_total_value AS
+SELECT COALESCE(SUM(p.cost_price * COALESCE(q.quantity_on_hand, 0)), 0) AS total_value
+FROM inventory_products p
+LEFT JOIN (
+  SELECT product_id, SUM(quantity) AS quantity_on_hand
+  FROM inventory_product_batches
+  GROUP BY product_id
+) q ON p.id = q.product_id
+WHERE p.is_active = true;
+
+-- View: inventory_category_list
+CREATE OR REPLACE VIEW inventory_category_list AS
+SELECT id, name, description FROM inventory_categories;
+
+-- View: inventory_supplier_list
+CREATE OR REPLACE VIEW inventory_supplier_list AS
+SELECT id, name, contact_person, phone_number, email, address FROM inventory_suppliers;
+
+-- View: inventory_product_list
+CREATE OR REPLACE VIEW inventory_product_list AS
+SELECT p.id, p.product_name, p.generic_name, p.description, c.name AS category, s.name AS supplier,
+       COALESCE(SUM(b.quantity), 0) AS quantity_on_hand, p.selling_price, p.cost_price, p.reorder_point
+FROM inventory_products p
+LEFT JOIN inventory_categories c ON p.category_id = c.id
+LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
+LEFT JOIN inventory_product_batches b ON p.id = b.product_id
+GROUP BY p.id, p.product_name, p.generic_name, p.description, c.name, s.name, p.selling_price, p.cost_price, p.reorder_point;
+
+-- View: inventory_expiry_tracking
+CREATE OR REPLACE VIEW inventory_expiry_tracking AS
+SELECT p.product_name, b.batch_number, b.expiry_date, b.quantity
+FROM inventory_product_batches b
+JOIN inventory_products p ON b.product_id = p.id
+ORDER BY b.expiry_date ASC;
+
+-- -------------------------------------------
 -- SAMPLE DATA FOR TESTING
 -- -------------------------------------------
 
@@ -734,6 +862,18 @@ INSERT INTO users (email, password_hash, first_name, last_name, phone_number, ro
 ('patient1@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Alice', 'Brown', '+1234567894', 'PATIENT', true),
 ('patient2@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Bob', 'Davis', '+1234567895', 'PATIENT', true),
 ('patient3@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Carol', 'Miller', '+1234567896', 'PATIENT', true);
+
+-- Add INVENTORY_ADMIN role to user_role enum
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid WHERE t.typname = 'user_role' AND e.enumlabel = 'INVENTORY_ADMIN') THEN
+    ALTER TYPE user_role ADD VALUE 'INVENTORY_ADMIN';
+  END IF;
+END $$;
+
+-- Insert inventory admin user (password: 'password123')
+INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
+VALUES ('inventory@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Inventory', 'Admin', '+639999999999', 'INVENTORY_ADMIN', true);
 
 -- Insert doctor profiles
 INSERT INTO doctors (user_id, specialization_id, license_number, bio, consultation_fee) VALUES

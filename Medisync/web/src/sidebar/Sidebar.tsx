@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Box, Typography, List, ListItem, ListItemButton, ListItemText, Divider } from '@mui/material';
+import { Box, Typography, List, ListItem, ListItemButton, ListItemText, Divider, Button } from '@mui/material';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import PeopleIcon from '@mui/icons-material/People';
 import EventIcon from '@mui/icons-material/Event';
@@ -25,6 +25,14 @@ const Sidebar: React.FC = () => {
     { path: '/admin/payments', label: 'Payments', icon: <PaymentIcon /> },
   ];
 
+  const inventoryNavItems = [
+    { path: '/inventory/dashboard', label: 'Inventory Dashboard', icon: <DashboardIcon /> },
+    { path: '/inventory/products', label: 'Products', icon: <AssignmentIcon /> },
+    { path: '/inventory/receive', label: 'Receive Stock', icon: <QueueIcon /> },
+    { path: '/inventory/suppliers', label: 'Suppliers', icon: <PeopleIcon /> },
+    { path: '/inventory/reports', label: 'Reports', icon: <AssignmentIcon /> },
+  ];
+
   const doctorNavItems = [
     { path: '/doctor', label: 'Dashboard', icon: <DashboardIcon /> },
     { path: '/doctor/chat', label: 'Patient Chat', icon: <ChatIcon /> },
@@ -32,7 +40,9 @@ const Sidebar: React.FC = () => {
     { path: '/doctor/profile', label: 'Profile', icon: <PersonIcon /> },
   ];
 
-  const navItems = user?.role === 'DOCTOR' ? doctorNavItems : adminNavItems;
+  let navItems = adminNavItems;
+  if (user?.role === 'DOCTOR') navItems = doctorNavItems;
+  if (user?.role === 'INVENTORY_ADMIN') navItems = inventoryNavItems;
 
   return (
     <Box
@@ -56,7 +66,7 @@ const Sidebar: React.FC = () => {
           MediSync
         </Typography>
         <Typography variant="body2" sx={{ color: '#94a3b8', mt: 0.5 }}>
-          {user?.role === 'DOCTOR' ? 'Doctor Panel' : 'Admin Panel'}
+          {user?.role === 'DOCTOR' ? 'Doctor Panel' : user?.role === 'INVENTORY_ADMIN' ? 'Inventory Panel' : 'Admin Panel'}
         </Typography>
       </Box>
 
@@ -98,7 +108,10 @@ const Sidebar: React.FC = () => {
       </Box>
 
       {/* Footer */}
-      <Box sx={{ p: 3, borderTop: '1px solid #334155' }}>
+      <Box sx={{ p: 3, borderTop: '1px solid #334155', display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <Button variant="outlined" color="inherit" size="small" onClick={() => { localStorage.clear(); window.location.assign('/login'); }}>
+          Logout
+        </Button>
         <Typography variant="body2" sx={{ color: '#94a3b8', textAlign: 'center' }}>
           © 2024 MediSync
         </Typography>

@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState, ReactNode, useEffect } from 'react';
 
-type Role = 'ADMIN' | 'DOCTOR' | 'PATIENT';
+type Role = 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'INVENTORY_ADMIN';
 type User = { 
   id: string; 
   email: string; 

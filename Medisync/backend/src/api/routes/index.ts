@@ -8,6 +8,7 @@ import patientRoutes from './patient.routes';
 import usersRoutes from './users.routes';
 import chatRoutes from './chat.routes';
 import notificationsRoutes from './notifications.routes';
+import inventoryRoutes from './inventory.routes';
 
 const router = Router();
 
@@ -115,6 +116,7 @@ router.use('/admin', adminRoutes);
 router.use('/users', usersRoutes);
 router.use('/chat', chatRoutes);
 router.use('/notifications', notificationsRoutes);
+router.use('/inventory', inventoryRoutes);
 // Other routes will be added here
 
 export default router;

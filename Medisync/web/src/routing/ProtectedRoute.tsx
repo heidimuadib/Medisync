@@ -24,7 +24,7 @@ const ProtectedRoute = ({ roles = [], requireAuth = true, children }: ProtectedR
     return <>{children}</>;
   }
   
-  if (user && !roles.includes(user.role)) {
+  if (user && roles.length > 0 && !roles.includes(user.role)) {
     return <Navigate to="/login" replace />;
   }
   

@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import HomePage from './pages/adminlogin/HomePage';
 import LoginPage from './pages/adminlogin/LoginPage';
 import AdminDashboard from './pages/admindashboard/dashboard/AdminDashboard';
@@ -10,6 +10,12 @@ import AdminPayment from './pages/adminpayment/payment/AdminPayment';
 import Sidebar from './sidebar/Sidebar';
 import { useAuth } from './context/AuthContext';
 import { Box } from '@mui/material';
+// Inventory screens
+import InventoryDashboard from '../INVENTORY/Dashboard/director/InventoryDashboard';
+import ProductList from '../INVENTORY/Products/director/ProductList';
+import ReceiveStock from '../INVENTORY/StockManagement/director/ReceiveStock';
+import SupplierList from '../INVENTORY/Suppliers/director/SupplierList';
+import Reports from '../INVENTORY/Reports/director/Reports';
 
 function App() {
   const { user } = useAuth();
@@ -23,34 +29,61 @@ function App() {
         {/* Main content area */}
         <Box sx={{ flex: 1, ml: user ? '280px' : 0, transition: 'margin-left 0.3s ease' }}>
           <Routes>
-            {/* Public Routes */}
-            <Route path="/" element={<HomePage />} />
+            {/* Landing route: always send to login to avoid auto-jumping to any panel */}
+            <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<LoginPage />} />
             
             {/* Admin-Only Routes */}
             <Route path="/admin/dashboard" element={
-              <ProtectedRoute roles={['ADMIN']}>
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
                 <AdminDashboard />
               </ProtectedRoute>
             } />
             <Route path="/admin/users" element={
-              <ProtectedRoute roles={['ADMIN']}>
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
                 <AdminUserPage />
               </ProtectedRoute>
             } />
             <Route path="/admin/appointments" element={
-              <ProtectedRoute roles={['ADMIN']}>
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
                 <AdminAppointments />
               </ProtectedRoute>
             } />
             <Route path="/admin/medical-records" element={
-              <ProtectedRoute roles={['ADMIN']}>
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
                 <AdminMedicalRecords />
               </ProtectedRoute>
             } />
             <Route path="/admin/payments" element={
-              <ProtectedRoute roles={['ADMIN']}>
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
                 <AdminPayment />
+              </ProtectedRoute>
+            } />
+
+            {/* Inventory Routes */}
+            <Route path="/inventory/dashboard" element={
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
+                <InventoryDashboard />
+              </ProtectedRoute>
+            } />
+            <Route path="/inventory/products" element={
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
+                <ProductList />
+              </ProtectedRoute>
+            } />
+            <Route path="/inventory/receive" element={
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
+                <ReceiveStock />
+              </ProtectedRoute>
+            } />
+            <Route path="/inventory/suppliers" element={
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
+                <SupplierList />
+              </ProtectedRoute>
+            } />
+            <Route path="/inventory/reports" element={
+              <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
+                <Reports />
               </ProtectedRoute>
             } />
           </Routes>
