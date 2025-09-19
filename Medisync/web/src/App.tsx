@@ -16,6 +16,8 @@ import ProductList from '../INVENTORY/Products/director/ProductList';
 import ReceiveStock from '../INVENTORY/StockManagement/director/ReceiveStock';
 import SupplierList from '../INVENTORY/Suppliers/director/SupplierList';
 import Reports from '../INVENTORY/Reports/director/Reports';
+// POS screens
+import POS from '../POS/UI/POS';
 
 function App() {
   const { user } = useAuth();
@@ -84,6 +86,13 @@ function App() {
             <Route path="/inventory/reports" element={
               <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
                 <Reports />
+              </ProtectedRoute>
+            } />
+
+            {/* POS Routes */}
+            <Route path="/pos" element={
+              <ProtectedRoute roles={['ADMIN','POS_ADMIN']}>
+                <POS />
               </ProtectedRoute>
             } />
           </Routes>

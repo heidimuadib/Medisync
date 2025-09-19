@@ -132,7 +132,9 @@ END $$;
 CREATE TYPE queue_status AS ENUM ('WAITING', 'IN_CONSULTATION', 'FINISHED');
 CREATE TYPE notification_type AS ENUM ('APPOINTMENT_REMINDER', 'QUEUE_UPDATE', 'CHAT_MESSAGE', 'ANNOUNCEMENT');
 CREATE TYPE invoice_status AS ENUM ('UNPAID', 'PAID', 'PARTIALLY_PAID', 'OVERDUE', 'CANCELLED');
-CREATE TYPE payment_method AS ENUM ('CASH', 'G-CASH', 'MAYA');
+CREATE TYPE payment_method AS ENUM ('CASH', 'G-CASH', 'MAYA', 'CARD', 'HMO_INSURANCE');
+CREATE TYPE transaction_status AS ENUM ('PENDING', 'COMPLETED', 'CANCELLED', 'REFUNDED');
+CREATE TYPE discount_type AS ENUM ('PERCENTAGE', 'FIXED_AMOUNT', 'SC_PWD', 'SENIOR_CITIZEN');
 
 
 -- -------------------------------------------
@@ -1052,8 +1054,153 @@ SELECT COALESCE(SUM(quantity), 0) AS total_units
 FROM inventory_product_batches;
 
 -- -------------------------------------------
--- SAMPLE DATA FOR TESTING
+-- POS TABLES
 -- -------------------------------------------
+
+-- Table: pos_transactions
+-- Stores POS transaction headers
+CREATE TABLE pos_transactions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    transaction_number VARCHAR(50) UNIQUE NOT NULL,
+    patient_id UUID REFERENCES patients(id) ON DELETE SET NULL,
+    cashier_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    subtotal NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    discount_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    discount_type discount_type,
+    vat_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    total_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    payment_method payment_method NOT NULL,
+    payment_reference VARCHAR(100), -- For card/GCash/HMO reference numbers
+    cash_received NUMERIC(10, 2), -- For cash payments
+    change_given NUMERIC(10, 2), -- For cash payments
+    status transaction_status NOT NULL DEFAULT 'PENDING',
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Index for faster lookups
+CREATE INDEX idx_pos_transactions_number ON pos_transactions(transaction_number);
+CREATE INDEX idx_pos_transactions_patient ON pos_transactions(patient_id);
+CREATE INDEX idx_pos_transactions_cashier ON pos_transactions(cashier_id);
+CREATE INDEX idx_pos_transactions_date ON pos_transactions(created_at);
+
+-- Table: pos_transaction_items
+-- Stores individual items in each transaction
+CREATE TABLE pos_transaction_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    transaction_id UUID NOT NULL REFERENCES pos_transactions(id) ON DELETE CASCADE,
+    product_id UUID REFERENCES inventory_products(id) ON DELETE SET NULL,
+    service_name VARCHAR(200), -- For services like consultations, lab tests
+    product_name VARCHAR(200) NOT NULL, -- Store name for historical records
+    quantity INTEGER NOT NULL DEFAULT 1,
+    unit_price NUMERIC(10, 2) NOT NULL,
+    line_total NUMERIC(10, 2) NOT NULL,
+    batch_id UUID REFERENCES inventory_product_batches(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Index for faster lookups
+CREATE INDEX idx_pos_items_transaction ON pos_transaction_items(transaction_id);
+CREATE INDEX idx_pos_items_product ON pos_transaction_items(product_id);
+
+-- Table: pos_hold_transactions
+-- Stores temporarily held transactions
+CREATE TABLE pos_hold_transactions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    hold_reference VARCHAR(50) UNIQUE NOT NULL,
+    cashier_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    patient_id UUID REFERENCES patients(id) ON DELETE SET NULL,
+    transaction_data JSONB NOT NULL, -- Store the entire transaction as JSON
+    notes TEXT,
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '24 hours'),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Index for cleanup of expired holds
+CREATE INDEX idx_pos_hold_expires ON pos_hold_transactions(expires_at);
+
+-- Table: pos_discounts
+-- Stores discount configurations
+CREATE TABLE pos_discounts (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(100) NOT NULL,
+    type discount_type NOT NULL,
+    value NUMERIC(10, 2) NOT NULL, -- Percentage or fixed amount
+    is_active BOOLEAN DEFAULT true,
+    min_amount NUMERIC(10, 2), -- Minimum transaction amount
+    max_amount NUMERIC(10, 2), -- Maximum discount amount
+    valid_from TIMESTAMPTZ DEFAULT NOW(),
+    valid_until TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Table: pos_services
+-- Stores non-inventory services (consultations, lab tests, etc.)
+CREATE TABLE pos_services (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    service_name VARCHAR(200) NOT NULL,
+    service_code VARCHAR(50) UNIQUE NOT NULL,
+    description TEXT,
+    price NUMERIC(10, 2) NOT NULL,
+    category VARCHAR(100), -- 'CONSULTATION', 'LAB_TEST', 'PROCEDURE', etc.
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Index for service lookups
+CREATE INDEX idx_pos_services_code ON pos_services(service_code);
+CREATE INDEX idx_pos_services_category ON pos_services(category);
+
+-- -------------------------------------------
+-- POS VIEWS
+-- -------------------------------------------
+
+-- View: pos_daily_sales_summary
+CREATE OR REPLACE VIEW pos_daily_sales_summary AS
+SELECT 
+    DATE(created_at) as sale_date,
+    COUNT(*) as total_transactions,
+    SUM(total_amount) as total_sales,
+    SUM(CASE WHEN payment_method = 'CASH' THEN total_amount ELSE 0 END) as cash_sales,
+    SUM(CASE WHEN payment_method = 'CARD' THEN total_amount ELSE 0 END) as card_sales,
+    SUM(CASE WHEN payment_method = 'G-CASH' THEN total_amount ELSE 0 END) as gcash_sales,
+    SUM(CASE WHEN payment_method = 'HMO_INSURANCE' THEN total_amount ELSE 0 END) as hmo_sales,
+    AVG(total_amount) as average_transaction_value
+FROM pos_transactions 
+WHERE status = 'COMPLETED'
+GROUP BY DATE(created_at)
+ORDER BY sale_date DESC;
+
+-- View: pos_top_selling_items
+CREATE OR REPLACE VIEW pos_top_selling_items AS
+SELECT 
+    COALESCE(p.product_name, t.service_name) as item_name,
+    SUM(t.quantity) as total_quantity_sold,
+    SUM(t.line_total) as total_revenue,
+    COUNT(DISTINCT t.transaction_id) as transaction_count
+FROM pos_transaction_items t
+LEFT JOIN inventory_products p ON t.product_id = p.id
+JOIN pos_transactions tr ON t.transaction_id = tr.id
+WHERE tr.status = 'COMPLETED'
+GROUP BY COALESCE(p.product_name, t.service_name)
+ORDER BY total_quantity_sold DESC;
+
+-- View: pos_cashier_performance
+CREATE OR REPLACE VIEW pos_cashier_performance AS
+SELECT 
+    u.first_name || ' ' || u.last_name as cashier_name,
+    COUNT(*) as total_transactions,
+    SUM(total_amount) as total_sales,
+    AVG(total_amount) as average_transaction_value,
+    COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) as completed_transactions,
+    COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled_transactions
+FROM pos_transactions t
+JOIN users u ON t.cashier_id = u.id
+GROUP BY u.id, u.first_name, u.last_name
+ORDER BY total_sales DESC;
 
 -- Insert sample specializations
 INSERT INTO specializations (name, description) VALUES
@@ -1091,6 +1238,35 @@ END $$;
 -- Insert inventory admin user (password: 'password123')
 INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
 VALUES ('inventory@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Inventory', 'Admin', '+639999999999', 'INVENTORY_ADMIN', true);
+
+-- Add POS_ADMIN role to user_role enum
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid WHERE t.typname = 'user_role' AND e.enumlabel = 'POS_ADMIN') THEN
+    ALTER TYPE user_role ADD VALUE 'POS_ADMIN';
+  END IF;
+END $$;
+
+-- Insert POS admin user (password: 'password123')
+INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
+VALUES ('pos@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'POS', 'Admin', '+639999999998', 'POS_ADMIN', true);
+
+-- Insert sample POS services
+INSERT INTO pos_services (service_name, service_code, description, price, category) VALUES
+('General Consultation', 'CONS001', 'Standard doctor consultation', 500.00, 'CONSULTATION'),
+('Cardiology Consultation', 'CONS002', 'Specialist cardiology consultation', 800.00, 'CONSULTATION'),
+('Pediatric Consultation', 'CONS003', 'Children specialist consultation', 600.00, 'CONSULTATION'),
+('CBC Blood Test', 'LAB001', 'Complete Blood Count', 300.00, 'LAB_TEST'),
+('Urinalysis', 'LAB002', 'Urine analysis', 150.00, 'LAB_TEST'),
+('X-Ray Chest', 'PROC001', 'Chest X-Ray examination', 400.00, 'PROCEDURE'),
+('ECG', 'PROC002', 'Electrocardiogram', 250.00, 'PROCEDURE');
+
+-- Insert sample POS discounts
+INSERT INTO pos_discounts (name, type, value, min_amount, max_amount) VALUES
+('Senior Citizen Discount', 'PERCENTAGE', 20.00, 0.00, 1000.00),
+('PWD Discount', 'PERCENTAGE', 20.00, 0.00, 1000.00),
+('SC/PWD Fixed Discount', 'SC_PWD', 0.00, 0.00, 200.00),
+('Bulk Purchase Discount', 'PERCENTAGE', 10.00, 1000.00, 5000.00);
 
 -- Insert doctor profiles
 INSERT INTO doctors (user_id, specialization_id, license_number, bio, consultation_fee) VALUES

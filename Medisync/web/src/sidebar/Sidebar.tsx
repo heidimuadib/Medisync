@@ -10,6 +10,7 @@ import PaymentIcon from '@mui/icons-material/Payment';
 import ChatIcon from '@mui/icons-material/Chat';
 import QueueIcon from '@mui/icons-material/Queue';
 import PersonIcon from '@mui/icons-material/Person';
+import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
 
 const Sidebar: React.FC = () => {
   const { user } = useAuth();
@@ -33,6 +34,10 @@ const Sidebar: React.FC = () => {
     { path: '/inventory/reports', label: 'Reports', icon: <AssignmentIcon /> },
   ];
 
+  const posNavItems = [
+    { path: '/pos', label: 'Point of Sale', icon: <PointOfSaleIcon /> },
+  ];
+
   const doctorNavItems = [
     { path: '/doctor', label: 'Dashboard', icon: <DashboardIcon /> },
     { path: '/doctor/chat', label: 'Patient Chat', icon: <ChatIcon /> },
@@ -43,6 +48,7 @@ const Sidebar: React.FC = () => {
   let navItems = adminNavItems;
   if (user?.role === 'DOCTOR') navItems = doctorNavItems;
   if (user?.role === 'INVENTORY_ADMIN') navItems = inventoryNavItems;
+  if (user?.role === 'POS_ADMIN') navItems = posNavItems;
 
   return (
     <Box
@@ -66,7 +72,7 @@ const Sidebar: React.FC = () => {
           MediSync
         </Typography>
         <Typography variant="body2" sx={{ color: '#94a3b8', mt: 0.5 }}>
-          {user?.role === 'DOCTOR' ? 'Doctor Panel' : user?.role === 'INVENTORY_ADMIN' ? 'Inventory Panel' : 'Admin Panel'}
+          {user?.role === 'DOCTOR' ? 'Doctor Panel' : user?.role === 'INVENTORY_ADMIN' ? 'Inventory Panel' : user?.role === 'POS_ADMIN' ? 'POS Panel' : 'Admin Panel'}
         </Typography>
       </Box>
 

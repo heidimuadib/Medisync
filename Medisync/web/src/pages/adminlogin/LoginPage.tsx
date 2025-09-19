@@ -17,8 +17,8 @@ const LoginPage = () => {
       const response = await api.post('/auth/login', { email, password });
       const { token, user } = response.data;
       
-      // SECURITY: Allow ADMIN and INVENTORY_ADMIN to access web interface
-      if (user.role !== 'ADMIN' && user.role !== 'INVENTORY_ADMIN') {
+      // SECURITY: Allow ADMIN, INVENTORY_ADMIN, and POS_ADMIN to access web interface
+      if (user.role !== 'ADMIN' && user.role !== 'INVENTORY_ADMIN' && user.role !== 'POS_ADMIN') {
         setError('Access denied. This interface is for administrators only. Patients and doctors should use the mobile app.');
         return;
       }
@@ -29,6 +29,8 @@ const LoginPage = () => {
       // Route by role
       if (user.role === 'INVENTORY_ADMIN') {
         navigate('/inventory/dashboard');
+      } else if (user.role === 'POS_ADMIN') {
+        navigate('/pos');
       } else {
         navigate('/admin/dashboard');
       }
