@@ -21,25 +21,36 @@ export function useInventoryDashboard() {
   const [lowStock, setLowStock] = useState<LowStockItem[]>([]);
   const [expiringSoon, setExpiringSoon] = useState<ExpiringBatch[]>([]);
   const [totalValue, setTotalValue] = useState<number>(0);
+  const [stockoutCount, setStockoutCount] = useState<number>(0);
+  const [totalUnits, setTotalUnits] = useState<number>(0);
+  const [categoryBreakdown, setCategoryBreakdown] = useState<{ category: string; value: number }[]>([]);
 
-  useEffect(() => {
+  const fetchAll = async () => {
     setLoading(true);
-    Promise.all([
-      api.get('/inventory/low-stock'),
-      api.get('/inventory/expiring-soon'),
-      api.get('/inventory/total-value'),
-    ])
-      .then(([lowStockRes, expiringRes, valueRes]) => {
-        setLowStock(lowStockRes.data);
-        setExpiringSoon(expiringRes.data);
-        setTotalValue(valueRes.data.total_value || 0);
-        setError(null);
-      })
-      .catch((err) => {
-        setError(err.message || 'Failed to load inventory dashboard');
-      })
-      .finally(() => setLoading(false));
-  }, []);
+    try {
+      const [lowStockRes, expiringRes, valueRes, stockoutRes, breakdownRes, unitsRes] = await Promise.all([
+        api.get('/inventory/low-stock'),
+        api.get('/inventory/expiring-soon'),
+        api.get('/inventory/total-value'),
+        api.get('/inventory/stockout'),
+        api.get('/inventory/category-breakdown'),
+        api.get('/inventory/total-units'),
+      ]);
+      setLowStock(lowStockRes.data || []);
+      setExpiringSoon(expiringRes.data || []);
+      setTotalValue(valueRes.data?.total_value || 0);
+      setStockoutCount((stockoutRes.data || []).length);
+      setCategoryBreakdown(breakdownRes.data || []);
+      setTotalUnits(unitsRes.data?.total_units || 0);
+      setError(null);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || err?.message || 'Failed to load inventory dashboard');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  return { loading, error, lowStock, expiringSoon, totalValue };
+  useEffect(() => { fetchAll(); }, []);
+
+  return { loading, error, lowStock, expiringSoon, totalValue, stockoutCount, totalUnits, categoryBreakdown, refetch: fetchAll };
 }
