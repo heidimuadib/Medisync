@@ -21,7 +21,7 @@ export default function CheckoutSummary({ onConfirmSale, onCancel, cart, product
     })
     .filter(Boolean);
 
-  const subtotal = cartItems.reduce((sum, item) => sum + (item!.qty * item!.selling_price), 0);
+  const subtotal = cartItems.reduce((sum, item) => sum + (item!.qty * item!.sell_price), 0);
   const tax = subtotal * 0.12; // 12% VAT
   const total = subtotal + tax;
 
@@ -42,12 +42,12 @@ export default function CheckoutSummary({ onConfirmSale, onCancel, cart, product
           <ListItem key={item!.id} disableGutters sx={{ py: 0.5 }}>
             <ListItemText
               primary={<>
-                <Typography component="span" sx={{ fontWeight: 500 }}>{item!.qty}x {item!.product_name}</Typography>
+                <Typography component="span" sx={{ fontWeight: 500 }}>{item!.qty}x {item!.brand_name}</Typography>
               </>}
               secondary={null}
             />
             <Typography sx={{ fontWeight: 500 }}>
-              ₱{(item!.qty * item!.selling_price).toFixed(2)}
+              ₱{(item!.qty * item!.sell_price).toFixed(2)}
             </Typography>
           </ListItem>
         ))}
