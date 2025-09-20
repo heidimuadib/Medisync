@@ -6,7 +6,7 @@ const router = Router();
 
 router.get('/low-stock', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM inventory_low_stock ORDER BY quantity_on_hand ASC');
+    const { rows } = await pool.query('SELECT * FROM low_stock ORDER BY qty_on_hand ASC');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch low stock items', error: error.message });
@@ -15,7 +15,7 @@ router.get('/low-stock', protect, async (_req, res) => {
 
 router.get('/expiring-soon', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM inventory_expiring_soon');
+    const { rows } = await pool.query('SELECT * FROM expiring_soon');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch expiring items', error: error.message });
@@ -24,7 +24,7 @@ router.get('/expiring-soon', protect, async (_req, res) => {
 
 router.get('/total-value', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM inventory_total_value');
+    const { rows } = await pool.query('SELECT * FROM total_inventory_value');
     const total = rows[0]?.total_value ?? 0;
     res.json({ total_value: Number(total) });
   } catch (error: any) {
@@ -34,7 +34,7 @@ router.get('/total-value', protect, async (_req, res) => {
 
 router.get('/stockout', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM inventory_stockout_items');
+    const { rows } = await pool.query('SELECT * FROM stockout_items');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch stockout items', error: error.message });
@@ -43,7 +43,7 @@ router.get('/stockout', protect, async (_req, res) => {
 
 router.get('/category-breakdown', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM inventory_category_value_breakdown');
+    const { rows } = await pool.query('SELECT * FROM category_value_breakdown');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch category breakdown', error: error.message });
@@ -52,7 +52,7 @@ router.get('/category-breakdown', protect, async (_req, res) => {
 
 router.get('/total-units', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM inventory_total_units_on_hand');
+    const { rows } = await pool.query('SELECT * FROM total_units_on_hand');
     res.json(rows[0] || { total_units: 0 });
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch total units', error: error.message });
@@ -61,51 +61,86 @@ router.get('/total-units', protect, async (_req, res) => {
 
 router.get('/products', protect, async (req, res) => {
   try {
-    const { category_id, subcategory_id } = req.query as { category_id?: string; subcategory_id?: string };
-    if (category_id || subcategory_id) {
-      const { rows } = await pool.query(
-        `SELECT p.id, p.product_name, p.generic_name, p.description, c.id as category_id, c.name AS category, s.name AS supplier,
-                sc.id as subcategory_id, sc.name AS subcategory,
-                COALESCE(SUM(b.quantity), 0) AS quantity_on_hand, p.selling_price, p.cost_price, p.reorder_point,
-                MIN(CASE WHEN b.quantity > 0 THEN b.expiry_date END) AS next_expiry
-         FROM inventory_products p
-         LEFT JOIN inventory_categories c ON p.category_id = c.id
-         LEFT JOIN inventory_subcategories sc ON p.subcategory_id = sc.id
-         LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
-         LEFT JOIN inventory_product_batches b ON p.id = b.product_id
-         WHERE p.is_active = true
-         AND ($1::uuid IS NULL OR c.id = $1)
-         AND ($2::uuid IS NULL OR sc.id = $2)
-         GROUP BY p.id, p.product_name, p.generic_name, p.description, c.id, c.name, sc.id, sc.name, s.name, p.selling_price, p.cost_price, p.reorder_point
-         ORDER BY p.product_name ASC`,
-        [category_id || null, subcategory_id || null]
-      );
-      return res.json(rows);
+    const { category, subcategory, search } = req.query as { 
+      category?: string; 
+      subcategory?: string; 
+      search?: string; 
+    };
+    
+    let query = `
+      SELECT 
+        p.id, 
+        p.brand_name, 
+        p.generic_name, 
+        p.category, 
+        p.subcategory, 
+        s.name AS supplier,
+        p.qty_on_hand, 
+        p.sell_price, 
+        p.cost_price, 
+        p.reorder_point, 
+        p.next_expiry,
+        p.is_active
+      FROM products p
+      LEFT JOIN suppliers s ON p.supplier_id = s.id
+      WHERE p.is_active = true
+    `;
+    
+    const params: any[] = [];
+    let paramCount = 1;
+    
+    // Add category filter
+    if (category) {
+      query += ` AND p.category = $${paramCount}`;
+      params.push(category);
+      paramCount++;
     }
-    const { rows } = await pool.query('SELECT * FROM inventory_product_list ORDER BY product_name ASC');
+    
+    // Add subcategory filter
+    if (subcategory) {
+      query += ` AND p.subcategory = $${paramCount}`;
+      params.push(subcategory);
+      paramCount++;
+    }
+    
+    // Add search filter
+    if (search) {
+      query += ` AND (
+        p.brand_name ILIKE $${paramCount} OR 
+        p.generic_name ILIKE $${paramCount} OR 
+        p.category ILIKE $${paramCount} OR 
+        p.subcategory ILIKE $${paramCount}
+      )`;
+      params.push(`%${search}%`);
+      paramCount++;
+    }
+    
+    query += ` ORDER BY p.brand_name ASC`;
+    
+    const { rows } = await pool.query(query, params);
     res.json(rows);
   } catch (error: any) {
-    res.status(500).json({ message: 'Failed to fetch inventory products', error: error.message });
+    res.status(500).json({ message: 'Failed to fetch products', error: error.message });
   }
 });
 
 // GET /api/inventory/categories
 router.get('/categories', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT id, name FROM inventory_categories ORDER BY name ASC');
+    const { rows } = await pool.query('SELECT DISTINCT category as name FROM products WHERE is_active = true ORDER BY category ASC');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch categories', error: error.message });
   }
 });
 
-// GET /api/inventory/subcategories?category_id=...
+// GET /api/inventory/subcategories?category=...
 router.get('/subcategories', protect, async (req, res) => {
   try {
-    const { category_id } = req.query as { category_id?: string };
+    const { category } = req.query as { category?: string };
     const { rows } = await pool.query(
-      'SELECT id, name FROM inventory_subcategories WHERE ($1::uuid IS NULL OR category_id = $1) ORDER BY name ASC',
-      [category_id || null]
+      'SELECT DISTINCT subcategory as name FROM products WHERE is_active = true AND ($1::text IS NULL OR category = $1) ORDER BY subcategory ASC',
+      [category || null]
     );
     res.json(rows);
   } catch (error: any) {
@@ -113,28 +148,59 @@ router.get('/subcategories', protect, async (req, res) => {
   }
 });
 
+// GET /api/inventory/suppliers
+router.get('/suppliers', protect, async (_req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM supplier_list ORDER BY name ASC');
+    res.json(rows);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to fetch suppliers', error: error.message });
+  }
+});
+
+// GET /api/inventory/products/stats
+router.get('/products/stats', protect, async (_req, res) => {
+  try {
+    const stats = await Promise.all([
+      pool.query('SELECT COUNT(*) as total_products FROM products WHERE is_active = true'),
+      pool.query('SELECT COUNT(*) as low_stock_count FROM low_stock'),
+      pool.query('SELECT COUNT(*) as stockout_count FROM stockout_items'),
+      pool.query('SELECT COUNT(*) as expiring_count FROM expiring_soon')
+    ]);
+    
+    res.json({
+      total_products: parseInt(stats[0].rows[0].total_products),
+      low_stock_count: parseInt(stats[1].rows[0].low_stock_count),
+      stockout_count: parseInt(stats[2].rows[0].stockout_count),
+      expiring_count: parseInt(stats[3].rows[0].expiring_count)
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to fetch product stats', error: error.message });
+  }
+});
+
 router.post('/products', protect, async (req, res) => {
   const client = await pool.connect();
   try {
     const {
-      product_name, generic_name, description, category_id, subcategory_id, supplier_id, cost_price, selling_price, reorder_point, quantity_on_hand
+      brand_name, generic_name, category, subcategory, supplier_id, cost_price, sell_price, reorder_point, qty_on_hand
     } = req.body || {};
     await client.query('BEGIN');
     const created = await client.query(
-      `INSERT INTO inventory_products (
-        product_name, generic_name, description, category_id, subcategory_id, supplier_id, cost_price, selling_price, reorder_point
+      `INSERT INTO products (
+        brand_name, generic_name, category, subcategory, supplier_id, cost_price, sell_price, reorder_point, qty_on_hand
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [product_name, generic_name, description, category_id || null, subcategory_id || null, supplier_id || null, cost_price, selling_price, reorder_point]
+      [brand_name, generic_name, category, subcategory, supplier_id || null, cost_price, sell_price, reorder_point, qty_on_hand || 0]
     );
     const product = created.rows[0];
-    if (quantity_on_hand && Number(quantity_on_hand) > 0) {
+    if (qty_on_hand && Number(qty_on_hand) > 0) {
       const batch = await client.query(
-        'INSERT INTO inventory_product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1,$2,$3,$4) RETURNING id',
-        [product.id, `INIT-${Date.now()}`, '2099-12-31', Number(quantity_on_hand)]
+        'INSERT INTO product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1,$2,$3,$4) RETURNING id',
+        [product.id, `INIT-${Date.now()}`, '2099-12-31', Number(qty_on_hand)]
       );
       await client.query(
-        'INSERT INTO inventory_stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
-        [product.id, batch.rows[0].id, 'RECEIVE', Number(quantity_on_hand), 'Initial stock on create', (req as Request & any).user?.id || null]
+        'INSERT INTO stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
+        [product.id, batch.rows[0].id, 'RECEIVE', Number(qty_on_hand), 'Initial stock on create', (req as Request & any).user?.id || null]
       );
     }
     await client.query('COMMIT');
@@ -151,9 +217,9 @@ router.put('/products/:id', protect, async (req, res) => {
   const client = await pool.connect();
   try {
     const id = req.params.id;
-    const { quantity_on_hand } = req.body || {};
+    const { qty_on_hand } = req.body || {};
     const updatable = [
-      'product_name','generic_name','description','category_id','subcategory_id','supplier_id','cost_price','selling_price','reorder_point','is_active'
+      'brand_name','generic_name','category','subcategory','supplier_id','cost_price','sell_price','reorder_point','is_active'
     ];
     const set: string[] = [];
     const values: any[] = [];
@@ -170,51 +236,31 @@ router.put('/products/:id', protect, async (req, res) => {
     if (set.length > 0) {
       values.push(id);
       const updated = await client.query(
-        `UPDATE inventory_products SET ${set.join(', ')}, updated_at = NOW() WHERE id = $${idx} RETURNING *`,
+        `UPDATE products SET ${set.join(', ')}, updated_at = NOW() WHERE id = $${idx} RETURNING *`,
         values
       );
       updatedRow = updated.rows[0];
     } else {
-      const existing = await client.query('SELECT * FROM inventory_products WHERE id = $1', [id]);
+      const existing = await client.query('SELECT * FROM products WHERE id = $1', [id]);
       updatedRow = existing.rows[0];
       if (!updatedRow) return res.status(404).json({ message: 'Product not found' });
     }
 
-    if (quantity_on_hand !== undefined) {
-      // adjust absolute quantity to requested value
-      const currentRes = await client.query(
-        'SELECT COALESCE(SUM(quantity),0) AS qoh FROM inventory_product_batches WHERE product_id = $1',
-        [id]
+    if (qty_on_hand !== undefined) {
+      // Update the qty_on_hand directly in the products table
+      await client.query(
+        'UPDATE products SET qty_on_hand = $1, updated_at = NOW() WHERE id = $2',
+        [Number(qty_on_hand), id]
       );
-      const qoh = Number(currentRes.rows[0]?.qoh || 0);
-      const target = Number(quantity_on_hand);
-      const delta = target - qoh;
-      if (delta > 0) {
-        const batch = await client.query(
-          'INSERT INTO inventory_product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1,$2,$3,$4) RETURNING id',
-          [id, `ADJ-${Date.now()}`, '2099-12-31', delta]
-        );
+      
+      // Record the stock movement
+      const currentQty = updatedRow?.qty_on_hand || 0;
+      const delta = Number(qty_on_hand) - currentQty;
+      if (delta !== 0) {
         await client.query(
-          'INSERT INTO inventory_stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
-          [id, batch.rows[0].id, 'ADJUST', delta, 'Edit quantity increase', (req as Request & any).user?.id || null]
+          'INSERT INTO stock_movements (product_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5)',
+          [id, delta > 0 ? 'ADJUST' : 'ADJUST', delta, 'Quantity adjustment', (req as Request & any).user?.id || null]
         );
-      } else if (delta < 0) {
-        let toReduce = Math.abs(delta);
-        const batches = await client.query(
-          'SELECT id, quantity FROM inventory_product_batches WHERE product_id = $1 AND quantity > 0 ORDER BY expiry_date ASC',
-          [id]
-        );
-        for (const b of batches.rows) {
-          if (toReduce <= 0) break;
-          const take = Math.min(b.quantity, toReduce);
-          await client.query('UPDATE inventory_product_batches SET quantity = quantity - $1 WHERE id = $2', [take, b.id]);
-          await client.query(
-            'INSERT INTO inventory_stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
-            [id, b.id, 'ADJUST', -take, 'Edit quantity decrease', (req as Request & any).user?.id || null]
-          );
-          toReduce -= take;
-        }
-        if (toReduce > 0) throw new Error('Insufficient stock to reduce to requested quantity');
       }
     }
     await client.query('COMMIT');
@@ -234,12 +280,18 @@ router.post('/products/:id/receive', protect, async (req, res) => {
     const { quantity, batch_number, expiry_date } = req.body || {};
     await client.query('BEGIN');
     const batch = await client.query(
-      'INSERT INTO inventory_product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1,$2,$3,$4) RETURNING *',
+      'INSERT INTO product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1,$2,$3,$4) RETURNING *',
       [id, batch_number, expiry_date, quantity]
     );
     await client.query(
-      'INSERT INTO inventory_stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
+      'INSERT INTO stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
       [id, batch.rows[0].id, 'RECEIVE', quantity, 'Manual receive', (req as Request & any).user?.id || null]
+    );
+    
+    // Update the product's qty_on_hand
+    await client.query(
+      'UPDATE products SET qty_on_hand = qty_on_hand + $1, updated_at = NOW() WHERE id = $2',
+      [quantity, id]
     );
     await client.query('COMMIT');
     res.status(201).json(batch.rows[0]);
@@ -257,45 +309,28 @@ router.post('/products/:id/adjust', protect, async (req, res) => {
     const id = req.params.id;
     const { new_quantity, reason } = req.body || {};
     await client.query('BEGIN');
-    const currentRes = await client.query(
-      'SELECT COALESCE(SUM(quantity),0) AS qoh FROM inventory_product_batches WHERE product_id = $1',
-      [id]
-    );
-    let qoh = Number(currentRes.rows[0]?.qoh || 0);
-    const delta = Number(new_quantity) - qoh;
+    
+    // Get current quantity
+    const currentRes = await client.query('SELECT qty_on_hand FROM products WHERE id = $1', [id]);
+    const currentQty = Number(currentRes.rows[0]?.qty_on_hand || 0);
+    const delta = Number(new_quantity) - currentQty;
+    
     if (delta === 0) {
       await client.query('COMMIT');
       return res.json({ ok: true, message: 'No change' });
     }
-    if (delta > 0) {
-      const batch = await client.query(
-        'INSERT INTO inventory_product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1,$2,$3,$4) RETURNING id',
-        [id, `ADJ-${Date.now()}`, '2099-12-31', delta]
-      );
-      await client.query(
-        'INSERT INTO inventory_stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
-        [id, batch.rows[0].id, 'ADJUST', delta, reason || 'Adjustment increase', (req as Request & any).user?.id || null]
-      );
-    } else {
-      let toReduce = Math.abs(delta);
-      const batches = await client.query(
-        'SELECT id, quantity FROM inventory_product_batches WHERE product_id = $1 AND quantity > 0 ORDER BY expiry_date ASC',
-        [id]
-      );
-      for (const b of batches.rows) {
-        if (toReduce <= 0) break;
-        const take = Math.min(b.quantity, toReduce);
-        await client.query('UPDATE inventory_product_batches SET quantity = quantity - $1 WHERE id = $2', [take, b.id]);
-        await client.query(
-          'INSERT INTO inventory_stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
-          [id, b.id, 'ADJUST', -take, reason || 'Adjustment decrease', (req as Request & any).user?.id || null]
-        );
-        toReduce -= take;
-      }
-      if (toReduce > 0) {
-        throw new Error('Insufficient stock to reduce to requested quantity');
-      }
-    }
+    
+    // Update the product quantity
+    await client.query(
+      'UPDATE products SET qty_on_hand = $1, updated_at = NOW() WHERE id = $2',
+      [Number(new_quantity), id]
+    );
+    
+    // Record the stock movement
+    await client.query(
+      'INSERT INTO stock_movements (product_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5)',
+      [id, 'ADJUST', delta, reason || 'Stock adjustment', (req as Request & any).user?.id || null]
+    );
     await client.query('COMMIT');
     res.json({ ok: true });
   } catch (error: any) {
@@ -303,6 +338,71 @@ router.post('/products/:id/adjust', protect, async (req, res) => {
     res.status(400).json({ message: 'Failed to adjust stock', error: error.message });
   } finally {
     client.release();
+  }
+});
+
+// DELETE /api/inventory/products/:id
+router.delete('/products/:id', protect, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const id = req.params.id;
+    await client.query('BEGIN');
+    
+    // Soft delete by setting is_active to false
+    const result = await client.query(
+      'UPDATE products SET is_active = false, updated_at = NOW() WHERE id = $1 RETURNING *',
+      [id]
+    );
+    
+    if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Product not found' });
+    }
+    
+    await client.query('COMMIT');
+    res.json({ message: 'Product deleted successfully', product: result.rows[0] });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ message: 'Failed to delete product', error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+// GET /api/inventory/products/:id
+router.get('/products/:id', protect, async (req, res) => {
+  try {
+    const id = req.params.id;
+    const { rows } = await pool.query(
+      `SELECT 
+        p.id, 
+        p.brand_name, 
+        p.generic_name, 
+        p.category, 
+        p.subcategory, 
+        s.name AS supplier,
+        p.qty_on_hand, 
+        p.sell_price, 
+        p.cost_price, 
+        p.reorder_point, 
+        p.next_expiry,
+        p.image_url,
+        p.is_active,
+        p.created_at,
+        p.updated_at
+      FROM products p
+      LEFT JOIN suppliers s ON p.supplier_id = s.id
+      WHERE p.id = $1`,
+      [id]
+    );
+    
+    if (rows.length === 0) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+    
+    res.json(rows[0]);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to fetch product', error: error.message });
   }
 });
 

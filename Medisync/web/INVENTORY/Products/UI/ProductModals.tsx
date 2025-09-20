@@ -1,48 +1,136 @@
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Grid, TextField, MenuItem } from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Grid, TextField, MenuItem, Box, Typography, IconButton } from '@mui/material';
 import { Product } from '../brain/useProductList';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import DeleteIcon from '@mui/icons-material/Delete';
 
 export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; }) => {
-  const [form, setForm] = useState<any>({ product_name: '', generic_name: '', description: '', category_id: '', supplier_id: '', cost_price: '', selling_price: '', reorder_point: '', quantity_on_hand: '' });
+  const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', cost_price: '', sell_price: '', reorder_point: '', qty_on_hand: '', image_url: '' });
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>('');
+  
   useEffect(() => {
     if (product) {
       setForm({
-        product_name: product.product_name || '',
+        brand_name: product.brand_name || '',
         generic_name: product.generic_name || '',
-        description: product.description || '',
-        category_id: '',
+        category: product.category || '',
+        subcategory: product.subcategory || '',
         supplier_id: '',
         cost_price: product.cost_price ?? '',
-        selling_price: product.selling_price ?? '',
+        sell_price: product.sell_price ?? '',
         reorder_point: product.reorder_point ?? '',
-        quantity_on_hand: product.quantity_on_hand ?? ''
+        qty_on_hand: product.qty_on_hand ?? '',
+        image_url: product.image_url || ''
       });
+      setImagePreview(product.image_url || '');
     } else {
-      setForm({ product_name: '', generic_name: '', description: '', category_id: '', supplier_id: '', cost_price: '', selling_price: '', reorder_point: '', quantity_on_hand: '' });
+      setForm({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', cost_price: '', sell_price: '', reorder_point: '', qty_on_hand: '', image_url: '' });
+      setImagePreview('');
     }
+    setImageFile(null);
   }, [product, open]);
   const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
-  const handleSubmit = () => onSubmit({ ...form, cost_price: Number(form.cost_price), selling_price: Number(form.selling_price), reorder_point: Number(form.reorder_point), quantity_on_hand: form.quantity_on_hand === '' ? undefined : Number(form.quantity_on_hand) });
+  
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setImagePreview(e.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    setImagePreview('');
+    set('image_url', '');
+  };
+
+  const handleSubmit = () => {
+    const payload = { 
+      ...form, 
+      cost_price: Number(form.cost_price), 
+      sell_price: Number(form.sell_price), 
+      reorder_point: Number(form.reorder_point), 
+      qty_on_hand: form.qty_on_hand === '' ? undefined : Number(form.qty_on_hand),
+      imageFile: imageFile
+    };
+    onSubmit(payload);
+  };
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{product ? 'Edit Product' : 'Add New Product'}</DialogTitle>
       <DialogContent>
         <Grid container spacing={2} sx={{ mt: 0 }}>
-          <Grid item xs={12}><TextField fullWidth label="Product Name" value={form.product_name} onChange={e => set('product_name', e.target.value)} required /></Grid>
-          <Grid item xs={12}><TextField fullWidth label="Generic Name" value={form.generic_name} onChange={e => set('generic_name', e.target.value)} /></Grid>
-          <Grid item xs={12}><TextField fullWidth label="Description" value={form.description} onChange={e => set('description', e.target.value)} multiline rows={3} /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Cost Price" type="number" value={form.cost_price} onChange={e => set('cost_price', e.target.value)} required /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Selling Price" type="number" value={form.selling_price} onChange={e => set('selling_price', e.target.value)} required /></Grid>
+          <Grid item xs={12}><TextField fullWidth label="Brand Name" value={form.brand_name} onChange={e => set('brand_name', e.target.value)} required /></Grid>
+          <Grid item xs={12}><TextField fullWidth label="Generic Name" value={form.generic_name} onChange={e => set('generic_name', e.target.value)} required /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Category" value={form.category} onChange={e => set('category', e.target.value)} required /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Subcategory" value={form.subcategory} onChange={e => set('subcategory', e.target.value)} required /></Grid>
+          
+          {/* Image Upload Section */}
           <Grid item xs={12}>
-            <TextField select fullWidth label="Category" value={form.category_id} onChange={e => set('category_id', e.target.value)}>
-              <MenuItem value="">None</MenuItem>
-              {(categories || []).map(c => (
-                <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>
-              ))}
-            </TextField>
+            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Product Image</Typography>
+            <Box sx={{ border: '2px dashed #e0e0e0', borderRadius: 2, p: 2, textAlign: 'center', bgcolor: '#fafafa' }}>
+              {imagePreview ? (
+                <Box sx={{ position: 'relative', display: 'inline-block' }}>
+                  <img 
+                    src={imagePreview} 
+                    alt="Product preview" 
+                    style={{ 
+                      maxWidth: '200px', 
+                      maxHeight: '200px', 
+                      objectFit: 'contain',
+                      borderRadius: '8px'
+                    }} 
+                  />
+                  <IconButton
+                    onClick={handleRemoveImage}
+                    sx={{ 
+                      position: 'absolute', 
+                      top: -10, 
+                      right: -10, 
+                      bgcolor: 'error.main', 
+                      color: 'white',
+                      '&:hover': { bgcolor: 'error.dark' }
+                    }}
+                    size="small"
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Box>
+              ) : (
+                <Box>
+                  <CloudUploadIcon sx={{ fontSize: 48, color: '#9e9e9e', mb: 1 }} />
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    Click to upload product image
+                  </Typography>
+                  <Button
+                    variant="outlined"
+                    component="label"
+                    startIcon={<CloudUploadIcon />}
+                    sx={{ textTransform: 'none' }}
+                  >
+                    Choose Image
+                    <input
+                      type="file"
+                      hidden
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                    />
+                  </Button>
+                </Box>
+              )}
+            </Box>
           </Grid>
+          
+          <Grid item xs={6}><TextField fullWidth label="Cost Price" type="number" value={form.cost_price} onChange={e => set('cost_price', e.target.value)} required /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Sell Price" type="number" value={form.sell_price} onChange={e => set('sell_price', e.target.value)} required /></Grid>
           <Grid item xs={6}><TextField fullWidth label="Reorder Point" type="number" value={form.reorder_point} onChange={e => set('reorder_point', e.target.value)} /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Qty On Hand" type="number" value={form.quantity_on_hand} onChange={e => set('quantity_on_hand', e.target.value)} /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Qty On Hand" type="number" value={form.qty_on_hand} onChange={e => set('qty_on_hand', e.target.value)} /></Grid>
         </Grid>
       </DialogContent>
       <DialogActions>

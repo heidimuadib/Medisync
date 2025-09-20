@@ -11,34 +11,100 @@ interface ProductCardProps {
   onRemove: () => void;
 }
 
-const placeholderImg = 'https://via.placeholder.com/100x100?text=No+Image';
+const placeholderImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2Y4ZjlmYSIvPjx0ZXh0IHg9IjUwIiB5PSI1NSIgZm9udC1mYW1pbHk9IkFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmaWxsPSIjNjY2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5ObyBJbWFnZTwvdGV4dD48L3N2Zz4=';
+
+// Function to get product image
+const getProductImage = (product: Product): string => {
+  // First try to use the image_url from database
+  if (product.image_url) {
+    // If it's already a full URL, use it as is
+    if (product.image_url.startsWith('http')) {
+      return product.image_url;
+    }
+    // If it's a relative path, prepend the backend URL
+    return `http://localhost:3001${product.image_url}`;
+  }
+  
+  // Fallback to placeholder
+  return placeholderImg;
+};
 
 const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, onAdd, onRemove }) => {
+  const isOutOfStock = product.qty_on_hand <= 0;
+  const isLowStock = product.qty_on_hand <= product.reorder_point && product.qty_on_hand > 0;
+  const canAddMore = product.qty_on_hand > 0 && quantity < product.qty_on_hand;
+
   return (
-    <Card sx={{ width: 230, minHeight: 220, maxHeight: 240, borderRadius: 3, boxShadow: 2, m: 1, p: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', bgcolor: '#fafdff' }}>
+    <Card sx={{ 
+      width: 230, 
+      minHeight: 220, 
+      maxHeight: 240, 
+      borderRadius: 3, 
+      boxShadow: 2, 
+      m: 1, 
+      p: 1, 
+      display: 'flex', 
+      flexDirection: 'column', 
+      alignItems: 'center', 
+      bgcolor: isOutOfStock ? '#f8f9fa' : '#fafdff',
+      opacity: isOutOfStock ? 0.6 : 1,
+      border: isLowStock ? '2px solid #f59e0b' : 'none'
+    }}>
       <CardMedia
         component="img"
         height="100"
-        image={placeholderImg}
-        alt={product.product_name}
+        image={getProductImage(product)}
+        alt={product.brand_name}
         sx={{ objectFit: 'contain', borderRadius: 2, mb: 1, width: 100, bgcolor: '#eaf6fa' }}
+        onError={(e) => {
+          // If the image fails to load, fallback to placeholder
+          const target = e.target as HTMLImageElement;
+          target.src = placeholderImg;
+        }}
       />
       <CardContent sx={{ p: 0.5, width: '100%', textAlign: 'center', flex: 1 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, fontSize: 15, mb: 0.2, color: '#1e293b' }} noWrap>
-          {product.product_name}
+          {product.brand_name}
         </Typography>
         <Typography variant="body2" sx={{ color: '#7bb1d1', mb: 0.5, fontSize: 12 }} noWrap>
           {product.generic_name || ''}
         </Typography>
         <Typography variant="h6" sx={{ fontWeight: 700, color: '#0a3d62', mb: 0.5, fontSize: 17 }}>
-          ₱{Number(product.selling_price).toFixed(2)}
+          ₱{Number(product.sell_price).toFixed(2)}
         </Typography>
+        
+        {/* Stock Status */}
+        <Typography variant="caption" sx={{ 
+          color: isOutOfStock ? '#ef4444' : isLowStock ? '#f59e0b' : '#10b981',
+          fontWeight: 600,
+          fontSize: 11,
+          mb: 0.5,
+          display: 'block'
+        }}>
+          {isOutOfStock ? 'Out of Stock' : isLowStock ? `Low Stock (${product.qty_on_hand})` : `Stock: ${product.qty_on_hand}`}
+        </Typography>
+
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-          <IconButton size="small" onClick={onRemove} disabled={quantity <= 0} sx={{ bgcolor: '#eaf6fa', width: 28, height: 28 }}>
+          <IconButton 
+            size="small" 
+            onClick={onRemove} 
+            disabled={quantity <= 0} 
+            sx={{ bgcolor: '#eaf6fa', width: 28, height: 28 }}
+          >
             <RemoveIcon fontSize="small" />
           </IconButton>
           <Typography sx={{ fontWeight: 600, fontSize: 16, mx: 1 }}>{quantity}</Typography>
-          <IconButton size="small" onClick={onAdd} sx={{ bgcolor: '#eaf6fa', width: 28, height: 28 }}>
+          <IconButton 
+            size="small" 
+            onClick={onAdd} 
+            disabled={!canAddMore}
+            sx={{ 
+              bgcolor: canAddMore ? '#eaf6fa' : '#f3f4f6', 
+              width: 28, 
+              height: 28,
+              color: canAddMore ? 'inherit' : '#9ca3af'
+            }}
+          >
             <AddIcon fontSize="small" />
           </IconButton>
         </Box>

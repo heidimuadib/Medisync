@@ -3,32 +3,35 @@ import api from '../../../src/services/api';
 
 export interface Product {
   id: string;
-  product_name: string;
-  generic_name?: string;
-  description?: string;
-  category?: string; // from view
-  supplier?: string; // from view
-  quantity_on_hand: number;
-  selling_price: number;
+  brand_name: string;
+  generic_name: string;
+  category: string;
+  subcategory: string;
+  supplier?: string; // from join
+  qty_on_hand: number;
+  sell_price: number;
   cost_price: number;
   reorder_point: number;
+  next_expiry?: string;
+  image_url?: string;
+  is_active: boolean;
 }
 
 export function useProductList() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
-  const [subcategories, setSubcategories] = useState<{ id: string; name: string }[]>([]);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
-  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string>('');
+  const [categories, setCategories] = useState<string[]>([]);
+  const [subcategories, setSubcategories] = useState<string[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>('');
 
   const fetchProducts = async () => {
     setLoading(true);
     try {
       const params: any = {};
-      if (selectedCategoryId) params.category_id = selectedCategoryId;
-      if (selectedSubcategoryId) params.subcategory_id = selectedSubcategoryId;
+      if (selectedCategory) params.category = selectedCategory;
+      if (selectedSubcategory) params.subcategory = selectedSubcategory;
       const { data } = await api.get('/inventory/products', { params });
       setProducts(data || []);
       setError(null);
@@ -40,13 +43,43 @@ export function useProductList() {
   };
 
   const addProduct = async (payload: any) => {
-    const { data } = await api.post('/inventory/products', payload);
+    const formData = new FormData();
+    
+    // Add all form fields to FormData
+    Object.keys(payload).forEach(key => {
+      if (key === 'imageFile' && payload[key]) {
+        formData.append('image', payload[key]);
+      } else if (key !== 'imageFile') {
+        formData.append(key, payload[key]);
+      }
+    });
+
+    const { data } = await api.post('/inventory/products', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
     await fetchProducts();
     return data;
   };
 
   const updateProduct = async (id: string, payload: any) => {
-    await api.put(`/inventory/products/${id}`, payload);
+    const formData = new FormData();
+    
+    // Add all form fields to FormData
+    Object.keys(payload).forEach(key => {
+      if (key === 'imageFile' && payload[key]) {
+        formData.append('image', payload[key]);
+      } else if (key !== 'imageFile') {
+        formData.append(key, payload[key]);
+      }
+    });
+
+    await api.put(`/inventory/products/${id}`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
     await fetchProducts();
   };
 
@@ -63,19 +96,19 @@ export function useProductList() {
   const fetchCategories = async () => {
     try {
       const { data } = await api.get('/inventory/categories');
-      setCategories(data || []);
+      setCategories(data?.map((c: any) => c.name) || []);
     } catch {}
   };
-  const fetchSubcategories = async (categoryId?: string) => {
+  const fetchSubcategories = async (category?: string) => {
     try {
-      const { data } = await api.get('/inventory/subcategories', { params: categoryId ? { category_id: categoryId } : undefined });
-      setSubcategories(data || []);
+      const { data } = await api.get('/inventory/subcategories', { params: category ? { category } : undefined });
+      setSubcategories(data?.map((s: any) => s.name) || []);
     } catch {}
   };
 
   useEffect(() => { fetchCategories(); }, []);
-  useEffect(() => { fetchSubcategories(selectedCategoryId); setSelectedSubcategoryId(''); }, [selectedCategoryId]);
-  useEffect(() => { fetchProducts(); }, [selectedCategoryId, selectedSubcategoryId]);
+  useEffect(() => { fetchSubcategories(selectedCategory); setSelectedSubcategory(''); }, [selectedCategory]);
+  useEffect(() => { fetchProducts(); }, [selectedCategory, selectedSubcategory]);
 
-  return { products, loading, error, categories, subcategories, selectedCategoryId, setSelectedCategoryId, selectedSubcategoryId, setSelectedSubcategoryId, refetch: fetchProducts, addProduct, updateProduct, receiveStock, adjustStock };
+  return { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, refetch: fetchProducts, addProduct, updateProduct, receiveStock, adjustStock };
 }

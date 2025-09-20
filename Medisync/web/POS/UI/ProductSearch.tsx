@@ -1,21 +1,24 @@
 import React from 'react';
-import { Box, TextField, Button } from '@mui/material';
+import { Box, TextField } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
-import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 
-export default function ProductSearch() {
+interface ProductSearchProps {
+  searchTerm: string;
+  onSearchChange: (term: string) => void;
+}
+
+export default function ProductSearch({ searchTerm, onSearchChange }: ProductSearchProps) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
       <TextField
         fullWidth
         variant="outlined"
-        placeholder="Search by brand, generic, SKU, or scan..."
+        placeholder="Search by brand, generic, SKU..."
+        value={searchTerm}
+        onChange={(e) => onSearchChange(e.target.value)}
         InputProps={{ startAdornment: <SearchIcon sx={{ color: '#7bb1d1', mr: 1 }} /> }}
         sx={{ bgcolor: '#fff', borderRadius: 2, fontSize: 18, height: 56, boxShadow: 1 }}
       />
-      <Button variant="outlined" startIcon={<QrCodeScannerIcon />} sx={{ ml: 2, height: 56, borderRadius: 2 }}>
-        Scan Barcode
-      </Button>
     </Box>
   );
 }

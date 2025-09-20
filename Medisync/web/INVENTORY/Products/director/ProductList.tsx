@@ -6,7 +6,7 @@ import { useProductList, Product } from '../brain/useProductList';
 import { AddEditProductModal, ReceiveStockModal, AdjustStockModal } from '../UI/ProductModals';
 
 export default function ProductList() {
-  const { products, loading, error, categories, subcategories, selectedCategoryId, setSelectedCategoryId, selectedSubcategoryId, setSelectedSubcategoryId, addProduct, updateProduct, receiveStock, adjustStock } = useProductList();
+  const { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, addProduct, updateProduct, receiveStock, adjustStock } = useProductList();
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -24,7 +24,7 @@ export default function ProductList() {
   };
 
   const sanitize = (payload: any) => {
-    const numeric = ['cost_price','selling_price','reorder_point','quantity_on_hand'];
+    const numeric = ['cost_price','sell_price','reorder_point','qty_on_hand'];
     const out: any = {};
     for (const [k, v] of Object.entries(payload)) {
       if (v === '' || v === null || v === undefined) continue;
@@ -33,7 +33,7 @@ export default function ProductList() {
         if (!Number.isNaN(n)) out[k] = n;
         continue;
       }
-      if (['category_id','subcategory_id','supplier_id'].includes(k)) {
+      if (['supplier_id'].includes(k)) {
         if (typeof v === 'string' && v.trim().length === 0) continue;
       }
       out[k] = v;
@@ -75,12 +75,12 @@ export default function ProductList() {
         setSearch={setSearch}
         onAdd={handleAdd}
         onSearch={handleSearch}
-        categories={categories}
-        selectedCategoryId={selectedCategoryId}
-        setSelectedCategoryId={setSelectedCategoryId}
-        subcategories={subcategories}
-        selectedSubcategoryId={selectedSubcategoryId}
-        setSelectedSubcategoryId={setSelectedSubcategoryId}
+        categories={categories.map(c => ({ id: c, name: c }))}
+        selectedCategoryId={selectedCategory}
+        setSelectedCategoryId={setSelectedCategory}
+        subcategories={subcategories.map(s => ({ id: s, name: s }))}
+        selectedSubcategoryId={selectedSubcategory}
+        setSelectedSubcategoryId={setSelectedSubcategory}
       />
       <ProductTable
         products={products}
@@ -91,10 +91,10 @@ export default function ProductList() {
       {loading && <Typography variant="body2">Loading...</Typography>}
       {error && <Typography color="error" variant="body2">{error}</Typography>}
 
-      <AddEditProductModal open={showAdd} onClose={() => setShowAdd(false)} onSubmit={onSubmitAdd} categories={categories} />
-      <AddEditProductModal open={!!editing} onClose={() => setEditing(null)} onSubmit={onSubmitEdit} product={editing || undefined} categories={categories} />
+      <AddEditProductModal open={showAdd} onClose={() => setShowAdd(false)} onSubmit={onSubmitAdd} categories={categories.map(c => ({ id: c, name: c }))} />
+      <AddEditProductModal open={!!editing} onClose={() => setEditing(null)} onSubmit={onSubmitEdit} product={editing || undefined} categories={categories.map(c => ({ id: c, name: c }))} />
       <ReceiveStockModal open={!!receiveFor} onClose={() => setReceiveFor(null)} onSubmit={onSubmitReceive} />
-      <AdjustStockModal open={!!adjustFor} onClose={() => setAdjustFor(null)} onSubmit={onSubmitAdjust} current={adjustFor?.quantity_on_hand ?? 0} />
+      <AdjustStockModal open={!!adjustFor} onClose={() => setAdjustFor(null)} onSubmit={onSubmitAdjust} current={adjustFor?.qty_on_hand ?? 0} />
 
       <Snackbar open={!!toast} autoHideDuration={2500} onClose={() => setToast(null)}>
         <Alert onClose={() => setToast(null)} severity="success" variant="filled">{toast}</Alert>

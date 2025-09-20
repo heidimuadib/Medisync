@@ -65,11 +65,15 @@ app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 200 }));
 // Ensure uploads directory exists
 const uploadsDir = path.join(process.cwd(), 'uploads');
 const avatarsDir = path.join(uploadsDir, 'avatars');
+const productsDir = path.join(uploadsDir, 'products');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 if (!fs.existsSync(avatarsDir)) {
   fs.mkdirSync(avatarsDir, { recursive: true });
+}
+if (!fs.existsSync(productsDir)) {
+  fs.mkdirSync(productsDir, { recursive: true });
 }
 
 // Serve uploads statically

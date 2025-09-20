@@ -29,13 +29,13 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive
       <TableBody>
         {products.map((product) => (
           <TableRow key={product.id}>
-            <TableCell>{product.product_name}</TableCell>
-            <TableCell>{product.generic_name || '-'}</TableCell>
-            <TableCell>{product.category || '-'}</TableCell>
-            <TableCell>{product.subcategory || '-'}</TableCell>
+            <TableCell>{product.brand_name}</TableCell>
+            <TableCell>{product.generic_name}</TableCell>
+            <TableCell>{product.category}</TableCell>
+            <TableCell>{product.subcategory}</TableCell>
             <TableCell>{product.supplier || '-'}</TableCell>
-            <TableCell align="right">{product.quantity_on_hand ?? 0}</TableCell>
-            <TableCell align="right">₱{Number(product.selling_price ?? 0).toFixed(2)}</TableCell>
+            <TableCell align="right">{product.qty_on_hand}</TableCell>
+            <TableCell align="right">₱{Number(product.sell_price).toFixed(2)}</TableCell>
             <TableCell align="center">
               <IconButton color="primary" onClick={() => onEdit(product)} size="small" title="Edit">
                 <EditIcon />
