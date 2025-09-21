@@ -67,9 +67,7 @@ export default function CheckoutSummary({ onConfirmSale, onCancel, cart, product
         <Typography sx={{ fontWeight: 700, fontSize: 18 }}>₱{total.toFixed(2)}</Typography>
       </Box>
       <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
-        <Button variant={payment === 'cash' ? 'contained' : 'outlined'} onClick={() => setPayment('cash')} sx={{ flex: 1, borderRadius: 2 }}>Cash</Button>
-        <Button variant={payment === 'card' ? 'contained' : 'outlined'} onClick={() => setPayment('card')} sx={{ flex: 1, borderRadius: 2 }}>Card</Button>
-        <Button variant={payment === 'scan' ? 'contained' : 'outlined'} onClick={() => setPayment('scan')} sx={{ flex: 1, borderRadius: 2 }}>Scan</Button>
+        <Button variant="contained" sx={{ flex: 1, borderRadius: 2, bgcolor: '#10b981', '&:hover': { bgcolor: '#059669' } }}>Cash Only</Button>
       </Box>
       <Box sx={{ display: 'flex', gap: 2 }}>
         <Button variant="outlined" color="error" size="large" sx={{ flex: 1, fontWeight: 700, fontSize: 16, borderRadius: 2, py: 1.5 }} onClick={onCancel}>
