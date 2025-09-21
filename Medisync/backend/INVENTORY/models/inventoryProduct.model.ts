@@ -23,7 +23,7 @@ export const createProduct = async (product: Omit<Product, 'id' | 'created_at' |
     brand_name, generic_name, category, subcategory, supplier_id, qty_on_hand, reorder_point, cost_price, sell_price, next_expiry, image_url, is_active
   } = product;
   const { rows } = await pool.query(
-    `INSERT INTO products (
+    `INSERT INTO inventory_products (
       brand_name, generic_name, category, subcategory, supplier_id, qty_on_hand, reorder_point, cost_price, sell_price, next_expiry, image_url, is_active
     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,true)) RETURNING *`,
     [brand_name, generic_name, category, subcategory, supplier_id, qty_on_hand, reorder_point, cost_price, sell_price, next_expiry, image_url, is_active]
@@ -32,12 +32,12 @@ export const createProduct = async (product: Omit<Product, 'id' | 'created_at' |
 };
 
 export const getProductById = async (id: string): Promise<Product | null> => {
-  const { rows } = await pool.query('SELECT * FROM products WHERE id = $1', [id]);
+  const { rows } = await pool.query('SELECT * FROM inventory_products WHERE id = $1', [id]);
   return rows[0] || null;
 };
 
 export const listProducts = async (): Promise<Product[]> => {
-  const { rows } = await pool.query('SELECT * FROM products WHERE is_active = true ORDER BY brand_name ASC');
+  const { rows } = await pool.query('SELECT * FROM inventory_products WHERE is_active = true ORDER BY brand_name ASC');
   return rows;
 };
 
@@ -54,11 +54,11 @@ export const updateProduct = async (id: string, updates: Partial<Product>): Prom
   }
   if (setClauses.length === 0) return null;
   values.push(id);
-  const query = `UPDATE products SET ${setClauses.join(', ')}, updated_at = NOW() WHERE id = $${paramIndex} RETURNING *`;
+  const query = `UPDATE inventory_products SET ${setClauses.join(', ')}, updated_at = NOW() WHERE id = $${paramIndex} RETURNING *`;
   const { rows } = await pool.query(query, values);
   return rows[0] || null;
 };
 
 export const deleteProduct = async (id: string): Promise<void> => {
-  await pool.query('UPDATE products SET is_active = false, updated_at = NOW() WHERE id = $1', [id]);
+  await pool.query('UPDATE inventory_products SET is_active = false, updated_at = NOW() WHERE id = $1', [id]);
 };

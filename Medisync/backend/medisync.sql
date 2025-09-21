@@ -712,8 +712,8 @@ CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens(user_id);
 -- PHARMACY INVENTORY MODULE - SIMPLIFIED
 -- -------------------------------------------
 
--- Table: suppliers
-CREATE TABLE suppliers (
+-- Table: inventory_suppliers
+CREATE TABLE inventory_suppliers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(255) NOT NULL,
     contact_person VARCHAR(100),
@@ -724,14 +724,14 @@ CREATE TABLE suppliers (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Table: products (simplified structure)
-CREATE TABLE products (
+-- Table: inventory_products (simplified structure)
+CREATE TABLE inventory_products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     brand_name VARCHAR(150) NOT NULL,          -- e.g., "Biogesic 500mg"
     generic_name VARCHAR(150) NOT NULL,        -- e.g., "Paracetamol"
     category VARCHAR(100) NOT NULL,            -- e.g., "Over-the-Counter (OTC) Medicines"
     subcategory VARCHAR(100) NOT NULL,         -- e.g., "Analgesics & Antipyretics"
-    supplier_id UUID REFERENCES suppliers(id) ON DELETE SET NULL,
+    supplier_id UUID REFERENCES inventory_suppliers(id) ON DELETE SET NULL,
     qty_on_hand INT DEFAULT 0,                 -- current stock
     reorder_point INT DEFAULT 0,               -- minimum stock threshold
     cost_price DECIMAL(10,2) NOT NULL,         -- purchase cost per unit
@@ -744,46 +744,46 @@ CREATE TABLE products (
 );
 
 -- Indexes for performance
-CREATE INDEX idx_products_supplier_id ON products(supplier_id);
-CREATE INDEX idx_products_category ON products(category);
-CREATE INDEX idx_products_subcategory ON products(subcategory);
-CREATE INDEX idx_products_brand_name ON products(brand_name);
-CREATE INDEX idx_products_generic_name ON products(generic_name);
+CREATE INDEX idx_inventory_products_supplier_id ON inventory_products(supplier_id);
+CREATE INDEX idx_inventory_products_category ON inventory_products(category);
+CREATE INDEX idx_inventory_products_subcategory ON inventory_products(subcategory);
+CREATE INDEX idx_inventory_products_brand_name ON inventory_products(brand_name);
+CREATE INDEX idx_inventory_products_generic_name ON inventory_products(generic_name);
 
--- Table: product_batches (for tracking individual batches)
-CREATE TABLE product_batches (
+-- Table: inventory_product_batches (for tracking individual batches)
+CREATE TABLE inventory_product_batches (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE CASCADE,
     batch_number VARCHAR(100) NOT NULL,
     expiry_date DATE NOT NULL,
     quantity INT NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    CONSTRAINT unique_product_batch UNIQUE (product_id, batch_number)
+    CONSTRAINT unique_inventory_product_batch UNIQUE (product_id, batch_number)
 );
-CREATE INDEX idx_product_batches_expiry ON product_batches(expiry_date);
-CREATE INDEX idx_product_batches_product_id ON product_batches(product_id);
+CREATE INDEX idx_inventory_product_batches_expiry ON inventory_product_batches(expiry_date);
+CREATE INDEX idx_inventory_product_batches_product_id ON inventory_product_batches(product_id);
 
--- Table: stock_movements (for tracking inventory changes)
-CREATE TYPE stock_movement_type AS ENUM ('RECEIVE', 'ADJUST', 'DISPOSE', 'SALE', 'RETURN');
+-- Table: inventory_stock_movements (for tracking inventory changes)
+CREATE TYPE inventory_stock_movement_type AS ENUM ('RECEIVE', 'ADJUST', 'DISPOSE', 'SALE', 'RETURN');
 
-CREATE TABLE stock_movements (
+CREATE TABLE inventory_stock_movements (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-    batch_id UUID REFERENCES product_batches(id) ON DELETE SET NULL,
-    movement_type stock_movement_type NOT NULL,
+    product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE CASCADE,
+    batch_id UUID REFERENCES inventory_product_batches(id) ON DELETE SET NULL,
+    movement_type inventory_stock_movement_type NOT NULL,
     quantity INT NOT NULL,
     reason TEXT,
     reference TEXT, -- e.g., invoice number, adjustment note
     performed_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
-CREATE INDEX idx_stock_movements_product_id ON stock_movements(product_id);
-CREATE INDEX idx_stock_movements_batch_id ON stock_movements(batch_id);
-CREATE INDEX idx_stock_movements_type ON stock_movements(movement_type);
+CREATE INDEX idx_inventory_stock_movements_product_id ON inventory_stock_movements(product_id);
+CREATE INDEX idx_inventory_stock_movements_batch_id ON inventory_stock_movements(batch_id);
+CREATE INDEX idx_inventory_stock_movements_type ON inventory_stock_movements(movement_type);
 
--- View: low_stock (products below reorder point)
-CREATE OR REPLACE VIEW low_stock AS
+-- View: inventory_low_stock (products below reorder point)
+CREATE OR REPLACE VIEW inventory_low_stock AS
 SELECT 
     id AS product_id, 
     brand_name, 
@@ -792,12 +792,12 @@ SELECT
     subcategory,
     qty_on_hand,
     reorder_point
-FROM products
+FROM inventory_products
 WHERE is_active = true AND qty_on_hand <= reorder_point
 ORDER BY qty_on_hand ASC;
 
--- View: expiring_soon (products expiring within 60 days)
-CREATE OR REPLACE VIEW expiring_soon AS
+-- View: inventory_expiring_soon (products expiring within 60 days)
+CREATE OR REPLACE VIEW inventory_expiring_soon AS
 SELECT 
     p.id AS product_id, 
     p.brand_name, 
@@ -807,24 +807,24 @@ SELECT
     b.batch_number, 
     b.expiry_date, 
     b.quantity
-FROM product_batches b
-JOIN products p ON b.product_id = p.id
+FROM inventory_product_batches b
+JOIN inventory_products p ON b.product_id = p.id
 WHERE b.expiry_date BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '60 days')
 AND p.is_active = true
 ORDER BY b.expiry_date ASC;
 
--- View: total_inventory_value
-CREATE OR REPLACE VIEW total_inventory_value AS
+-- View: inventory_total_inventory_value
+CREATE OR REPLACE VIEW inventory_total_inventory_value AS
 SELECT COALESCE(SUM(cost_price * qty_on_hand), 0) AS total_value
-FROM products
+FROM inventory_products
 WHERE is_active = true;
 
--- View: supplier_list
-CREATE OR REPLACE VIEW supplier_list AS
-SELECT id, name, contact_person, phone_number, email, address FROM suppliers;
+-- View: inventory_supplier_list
+CREATE OR REPLACE VIEW inventory_supplier_list AS
+SELECT id, name, contact_person, phone_number, email, address FROM inventory_suppliers;
 
--- View: product_list (simplified)
-CREATE OR REPLACE VIEW product_list AS
+-- View: inventory_product_list (simplified)
+CREATE OR REPLACE VIEW inventory_product_list AS
 SELECT 
   p.id,
     p.brand_name,
@@ -838,58 +838,58 @@ SELECT
   p.reorder_point,
     p.next_expiry,
     p.is_active
-FROM products p
-LEFT JOIN suppliers s ON p.supplier_id = s.id
+FROM inventory_products p
+LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
 WHERE p.is_active = true
 ORDER BY p.brand_name ASC;
 
 -- Seed sample suppliers
-INSERT INTO suppliers(name, contact_person, phone_number, email, address) VALUES
+INSERT INTO inventory_suppliers(name, contact_person, phone_number, email, address) VALUES
 ('United Pharma', 'Sales Team', '+63 917 000 1111', 'sales@unitedpharma.ph', 'Taguig, Metro Manila'),
 ('MedExpress Distributors', 'Accounts', '+63 917 000 2222', 'orders@medexpress.ph', 'Makati, Metro Manila'),
 ('RX Wholesale', 'Support', '+63 917 000 3333', 'support@rxwholesale.ph', 'Quezon City, Metro Manila')
 ON CONFLICT DO NOTHING;
 
 -- Seed sample products (simplified structure)
-INSERT INTO products (brand_name, generic_name, category, subcategory, supplier_id, qty_on_hand, reorder_point, cost_price, sell_price, next_expiry) VALUES
+INSERT INTO inventory_products (brand_name, generic_name, category, subcategory, supplier_id, qty_on_hand, reorder_point, cost_price, sell_price, next_expiry) VALUES
 ('Biogesic 500mg', 'Paracetamol', 'Over-the-Counter (OTC) Medicines', 'Analgesics & Antipyretics', 
- (SELECT id FROM suppliers WHERE name='United Pharma'), 150, 100, 1.50, 3.00, '2025-12-31'),
+ (SELECT id FROM inventory_suppliers WHERE name='United Pharma'), 150, 100, 1.50, 3.00, '2025-12-31'),
 
 ('Amoxicillin 500mg', 'Amoxicillin', 'Prescription Medicines (Rx)', 'Antibiotics', 
- (SELECT id FROM suppliers WHERE name='MedExpress Distributors'), 75, 50, 6.00, 10.00, '2025-11-30'),
+ (SELECT id FROM inventory_suppliers WHERE name='MedExpress Distributors'), 75, 50, 6.00, 10.00, '2025-11-30'),
 
 ('Ventolin Inhaler', 'Salbutamol', 'Prescription Medicines (Rx)', 'Respiratory', 
- (SELECT id FROM suppliers WHERE name='RX Wholesale'), 25, 10, 180.00, 240.00, '2026-01-15'),
+ (SELECT id FROM inventory_suppliers WHERE name='RX Wholesale'), 25, 10, 180.00, 240.00, '2026-01-15'),
 
 ('Omeprazole 20mg', 'Omeprazole', 'Prescription Medicines (Rx)', 'Gastrointestinal', 
- (SELECT id FROM suppliers WHERE name='United Pharma'), 60, 40, 6.00, 12.00, '2025-10-20'),
+ (SELECT id FROM inventory_suppliers WHERE name='United Pharma'), 60, 40, 6.00, 12.00, '2025-10-20'),
 
 ('Cetirizine 10mg', 'Cetirizine', 'Over-the-Counter (OTC) Medicines', 'Allergy & Antihistamines', 
- (SELECT id FROM suppliers WHERE name='MedExpress Distributors'), 90, 60, 3.00, 6.00, '2025-09-30'),
+ (SELECT id FROM inventory_suppliers WHERE name='MedExpress Distributors'), 90, 60, 3.00, 6.00, '2025-09-30'),
 
 ('Ascorbic Acid 500mg', 'Vitamin C (Ascorbic Acid)', 'Vitamins & Supplements', 'Single Vitamins', 
- (SELECT id FROM suppliers WHERE name='RX Wholesale'), 120, 80, 2.00, 5.00, '2026-02-28')
+ (SELECT id FROM inventory_suppliers WHERE name='RX Wholesale'), 120, 80, 2.00, 5.00, '2026-02-28')
 ON CONFLICT DO NOTHING;
--- View: stockout_items (products with zero quantity)
-CREATE OR REPLACE VIEW stockout_items AS
+-- View: inventory_stockout_items (products with zero quantity)
+CREATE OR REPLACE VIEW inventory_stockout_items AS
 SELECT id AS product_id, brand_name, generic_name, category, subcategory
-FROM products
+FROM inventory_products
 WHERE is_active = true AND qty_on_hand = 0;
 
--- View: category_value_breakdown
-CREATE OR REPLACE VIEW category_value_breakdown AS
+-- View: inventory_category_value_breakdown
+CREATE OR REPLACE VIEW inventory_category_value_breakdown AS
 SELECT 
     category, 
     COALESCE(SUM(cost_price * qty_on_hand), 0) AS value
-FROM products
+FROM inventory_products
 WHERE is_active = true
 GROUP BY category
 ORDER BY value DESC;
 
--- View: total_units_on_hand
-CREATE OR REPLACE VIEW total_units_on_hand AS
+-- View: inventory_total_units_on_hand
+CREATE OR REPLACE VIEW inventory_total_units_on_hand AS
 SELECT COALESCE(SUM(qty_on_hand), 0) AS total_units
-FROM products
+FROM inventory_products
 WHERE is_active = true;
 
 -- -------------------------------------------
@@ -929,13 +929,13 @@ CREATE INDEX idx_pos_transactions_date ON pos_transactions(created_at);
 CREATE TABLE pos_transaction_items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     transaction_id UUID NOT NULL REFERENCES pos_transactions(id) ON DELETE CASCADE,
-    product_id UUID REFERENCES products(id) ON DELETE SET NULL,
+    product_id UUID REFERENCES inventory_products(id) ON DELETE SET NULL,
     service_name VARCHAR(200), -- For services like consultations, lab tests
     product_name VARCHAR(200) NOT NULL, -- Store name for historical records
     quantity INTEGER NOT NULL DEFAULT 1,
     unit_price NUMERIC(10, 2) NOT NULL,
     line_total NUMERIC(10, 2) NOT NULL,
-    batch_id UUID REFERENCES product_batches(id) ON DELETE SET NULL,
+    batch_id UUID REFERENCES inventory_product_batches(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -1021,7 +1021,7 @@ SELECT
     SUM(t.line_total) as total_revenue,
     COUNT(DISTINCT t.transaction_id) as transaction_count
 FROM pos_transaction_items t
-LEFT JOIN products p ON t.product_id = p.id
+LEFT JOIN inventory_products p ON t.product_id = p.id
 JOIN pos_transactions tr ON t.transaction_id = tr.id
 WHERE tr.status = 'COMPLETED'
 GROUP BY COALESCE(p.brand_name, t.service_name)

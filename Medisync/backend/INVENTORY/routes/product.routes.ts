@@ -24,17 +24,17 @@ router.post('/:id/receive', protect, async (req, res) => {
     const { quantity, batch_number, expiry_date } = req.body || {};
     await client.query('BEGIN');
     const batch = await client.query(
-      'INSERT INTO product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1,$2,$3,$4) RETURNING *',
+      'INSERT INTO inventory_product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1,$2,$3,$4) RETURNING *',
       [id, batch_number, expiry_date, quantity]
     );
     await client.query(
-      'INSERT INTO stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
+      'INSERT INTO inventory_stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
       [id, batch.rows[0].id, 'RECEIVE', quantity, 'Manual receive', (req as any).user?.id || null]
     );
     
     // Update the product's qty_on_hand
     await client.query(
-      'UPDATE products SET qty_on_hand = qty_on_hand + $1, updated_at = NOW() WHERE id = $2',
+      'UPDATE inventory_products SET qty_on_hand = qty_on_hand + $1, updated_at = NOW() WHERE id = $2',
       [quantity, id]
     );
     await client.query('COMMIT');
@@ -55,7 +55,7 @@ router.post('/:id/adjust', protect, async (req, res) => {
     await client.query('BEGIN');
     
     // Get current quantity
-    const currentRes = await client.query('SELECT qty_on_hand FROM products WHERE id = $1', [id]);
+    const currentRes = await client.query('SELECT qty_on_hand FROM inventory_products WHERE id = $1', [id]);
     const currentQty = Number(currentRes.rows[0]?.qty_on_hand || 0);
     const delta = Number(new_quantity) - currentQty;
     
@@ -66,13 +66,13 @@ router.post('/:id/adjust', protect, async (req, res) => {
     
     // Update the product quantity
     await client.query(
-      'UPDATE products SET qty_on_hand = $1, updated_at = NOW() WHERE id = $2',
+      'UPDATE inventory_products SET qty_on_hand = $1, updated_at = NOW() WHERE id = $2',
       [Number(new_quantity), id]
     );
     
     // Record the stock movement
     await client.query(
-      'INSERT INTO stock_movements (product_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5)',
+      'INSERT INTO inventory_stock_movements (product_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5)',
       [id, 'ADJUST', delta, reason || 'Stock adjustment', (req as any).user?.id || null]
     );
     await client.query('COMMIT');

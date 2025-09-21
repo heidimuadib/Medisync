@@ -6,7 +6,7 @@ const router = Router();
 
 router.get('/low-stock', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM low_stock ORDER BY qty_on_hand ASC');
+    const { rows } = await pool.query('SELECT * FROM inventory_low_stock ORDER BY qty_on_hand ASC');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch low stock items', error: error.message });
@@ -15,7 +15,7 @@ router.get('/low-stock', protect, async (_req, res) => {
 
 router.get('/expiring-soon', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM expiring_soon');
+    const { rows } = await pool.query('SELECT * FROM inventory_expiring_soon');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch expiring items', error: error.message });
@@ -24,7 +24,7 @@ router.get('/expiring-soon', protect, async (_req, res) => {
 
 router.get('/total-value', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM total_inventory_value');
+    const { rows } = await pool.query('SELECT * FROM inventory_total_inventory_value');
     const total = rows[0]?.total_value ?? 0;
     res.json({ total_value: Number(total) });
   } catch (error: any) {
@@ -34,7 +34,7 @@ router.get('/total-value', protect, async (_req, res) => {
 
 router.get('/stockout', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM stockout_items');
+    const { rows } = await pool.query('SELECT * FROM inventory_stockout_items');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch stockout items', error: error.message });
@@ -43,7 +43,7 @@ router.get('/stockout', protect, async (_req, res) => {
 
 router.get('/category-breakdown', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM category_value_breakdown');
+    const { rows } = await pool.query('SELECT * FROM inventory_category_value_breakdown');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch category breakdown', error: error.message });
@@ -52,7 +52,7 @@ router.get('/category-breakdown', protect, async (_req, res) => {
 
 router.get('/total-units', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM total_units_on_hand');
+    const { rows } = await pool.query('SELECT * FROM inventory_total_units_on_hand');
     res.json(rows[0] || { total_units: 0 });
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch total units', error: error.message });
@@ -82,8 +82,8 @@ router.get('/products', protect, async (req, res) => {
         p.next_expiry,
         p.image_url,
         p.is_active
-      FROM products p
-      LEFT JOIN suppliers s ON p.supplier_id = s.id
+      FROM inventory_products p
+      LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
       WHERE p.is_active = true
     `;
     
@@ -128,7 +128,7 @@ router.get('/products', protect, async (req, res) => {
 // GET /api/inventory/categories
 router.get('/categories', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT DISTINCT category as name FROM products WHERE is_active = true ORDER BY category ASC');
+    const { rows } = await pool.query('SELECT DISTINCT category as name FROM inventory_products WHERE is_active = true ORDER BY category ASC');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch categories', error: error.message });
@@ -140,7 +140,7 @@ router.get('/subcategories', protect, async (req, res) => {
   try {
     const { category } = req.query as { category?: string };
     const { rows } = await pool.query(
-      'SELECT DISTINCT subcategory as name FROM products WHERE is_active = true AND ($1::text IS NULL OR category = $1) ORDER BY subcategory ASC',
+      'SELECT DISTINCT subcategory as name FROM inventory_products WHERE is_active = true AND ($1::text IS NULL OR category = $1) ORDER BY subcategory ASC',
       [category || null]
     );
     res.json(rows);
@@ -152,7 +152,7 @@ router.get('/subcategories', protect, async (req, res) => {
 // GET /api/inventory/suppliers
 router.get('/suppliers', protect, async (_req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM supplier_list ORDER BY name ASC');
+    const { rows } = await pool.query('SELECT * FROM inventory_supplier_list ORDER BY name ASC');
     res.json(rows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch suppliers', error: error.message });
@@ -163,10 +163,10 @@ router.get('/suppliers', protect, async (_req, res) => {
 router.get('/products/stats', protect, async (_req, res) => {
   try {
     const stats = await Promise.all([
-      pool.query('SELECT COUNT(*) as total_products FROM products WHERE is_active = true'),
-      pool.query('SELECT COUNT(*) as low_stock_count FROM low_stock'),
-      pool.query('SELECT COUNT(*) as stockout_count FROM stockout_items'),
-      pool.query('SELECT COUNT(*) as expiring_count FROM expiring_soon')
+      pool.query('SELECT COUNT(*) as total_products FROM inventory_products WHERE is_active = true'),
+      pool.query('SELECT COUNT(*) as low_stock_count FROM inventory_low_stock'),
+      pool.query('SELECT COUNT(*) as stockout_count FROM inventory_stockout_items'),
+      pool.query('SELECT COUNT(*) as expiring_count FROM inventory_expiring_soon')
     ]);
     
     res.json({
