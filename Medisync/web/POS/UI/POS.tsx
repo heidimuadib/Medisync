@@ -5,7 +5,6 @@ import CheckoutSummary from './CheckoutSummary';
 import PaymentModal from './PaymentModal';
 import ProductCard from './ProductCard';
 import CategoryBar from './CategoryBar';
-import BestSellingProducts from './BestSellingProducts';
 import { useProductList, Product } from '../../INVENTORY/Products/brain/useProductList';
 import { useAuth } from '../../src/context/AuthContext';
 import { useSocket } from '../../src/context/SocketContext';
@@ -17,12 +16,17 @@ export default function POS() {
   const [cart, setCart] = useState<{ [productId: string]: number }>({});
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [stockFilter, setStockFilter] = useState('all');
+  const [supplierFilter, setSupplierFilter] = useState('all');
   const { user, logout } = useAuth();
   const { socket } = useSocket();
 
   // Dynamically generate categories from products table
   const dynamicCategories = uniq(products.map((p) => p.category).filter(Boolean)).map((cat: string) => ({ id: cat, name: cat }));
   const allCategories = [{ id: 'all', name: 'All Products' }, ...dynamicCategories];
+
+  // Dynamically generate suppliers from products table
+  const dynamicSuppliers = uniq(products.map((p) => p.supplier).filter(Boolean)).map((supplier: string) => ({ id: supplier, name: supplier }));
 
 
   // Listen for real-time product updates via Socket.IO
@@ -71,15 +75,30 @@ export default function POS() {
     setCart({});
   };
 
-  // Filter products based on selected category and search term
+  const handleClearFilters = () => {
+    setStockFilter('all');
+    setSupplierFilter('all');
+  };
+
+  // Filter products based on selected category, search term, and filters
   const filteredProducts = products.filter(product => {
     // Category filter
     const categoryMatch = selectedCategory === 'all' || product.category === selectedCategory;
+    
     // Search filter
     const searchMatch = !searchTerm || 
       product.brand_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (product.generic_name && product.generic_name.toLowerCase().includes(searchTerm.toLowerCase()));
-    return categoryMatch && searchMatch;
+    
+    // Stock filter
+    const stockMatch = stockFilter === 'all' || 
+      (stockFilter === 'in-stock' && product.qty_on_hand > product.reorder_point) ||
+      (stockFilter === 'out-of-stock' && product.qty_on_hand <= 0);
+    
+    // Supplier filter
+    const supplierMatch = supplierFilter === 'all' || product.supplier === supplierFilter;
+    
+    return categoryMatch && searchMatch && stockMatch && supplierMatch;
   });
 
   // Sort products by stock status and name for better UX
@@ -96,10 +115,6 @@ export default function POS() {
     return (a.brand_name || '').localeCompare(b.brand_name || '');
   });
 
-  // Get best selling products (top 4 products with highest qty_on_hand, even if out of stock)
-  const bestSellingProducts = [...products]
-    .sort((a, b) => b.qty_on_hand - a.qty_on_hand)
-    .slice(0, 4);
 
   // Check if there are items in cart
   const hasItemsInCart = Object.values(cart).some(qty => qty > 0);
@@ -181,26 +196,34 @@ export default function POS() {
       {/* Main POS Layout */}
       <Box sx={{ display: 'flex', flex: 1, mt: '64px', bgcolor: '#f6fbfd' }}>
         {/* Left: Product Search + Product Grid */}
-        <Box sx={{ flex: 1, bgcolor: '#eaf6fa', borderRight: hasItemsInCart ? '1px solid #d0e3ef' : 'none', display: 'flex', flexDirection: 'column', mr: hasItemsInCart ? '480px' : 0, transition: 'margin-right 0.3s ease' }}>
+        <Box sx={{ flex: 1, bgcolor: '#eaf6fa', borderRight: hasItemsInCart ? '1px solid #d0e3ef' : 'none', display: 'flex', flexDirection: 'column', mr: hasItemsInCart ? '380px' : 0, transition: 'margin-right 0.3s ease' }}>
           {/* Fixed Search and Category Section */}
-          <Box sx={{ p: 3, bgcolor: '#eaf6fa', position: 'fixed', top: 64, left: 0, right: hasItemsInCart ? '480px' : 0, zIndex: 100, borderBottom: '1px solid #d0e3ef' }}>
-            <ProductSearch searchTerm={searchTerm} onSearchChange={setSearchTerm} />
+          <Box sx={{ 
+            p: 3, 
+            bgcolor: '#eaf6fa', 
+            position: 'fixed', 
+            top: 64, 
+            left: 0, 
+            right: hasItemsInCart ? '380px' : 0, 
+            zIndex: 100, 
+            borderBottom: '1px solid #d0e3ef',
+            minHeight: '340px'
+          }}>
+            <ProductSearch 
+              searchTerm={searchTerm} 
+              onSearchChange={setSearchTerm}
+              stockFilter={stockFilter}
+              onStockFilterChange={setStockFilter}
+              supplierFilter={supplierFilter}
+              onSupplierFilterChange={setSupplierFilter}
+              suppliers={dynamicSuppliers}
+              onClearFilters={handleClearFilters}
+            />
             <CategoryBar selectedCategory={selectedCategory} onCategoryChange={setSelectedCategory} categories={allCategories} />
           </Box>
           
           {/* Scrollable Content */}
-          <Box sx={{ flex: 1, p: 3, pt: '200px', overflow: 'auto' }}>
-            {/* Best Selling Products Section */}
-            {!loading && bestSellingProducts.length > 0 && (
-              <Box sx={{ mb: 3 }}>
-                <BestSellingProducts 
-                  products={bestSellingProducts} 
-                  cart={cart} 
-                  onAdd={handleAdd} 
-                  onRemove={handleRemove} 
-                />
-              </Box>
-            )}
+          <Box sx={{ flex: 1, p: 3, pt: '360px', overflow: 'auto' }}>
             
             <Box>
               <Typography variant="h6" sx={{ fontWeight: 600, color: '#1e293b', mb: 2 }}>
@@ -256,17 +279,17 @@ export default function POS() {
         {hasItemsInCart && (
           <Box 
             sx={{ 
-              width: 480, 
+              width: 380, 
               p: 3, 
-              bgcolor: '#f4f8f6', 
-              borderLeft: '1px solid #d0e3ef', 
+              bgcolor: '#f8fafc', 
+              borderLeft: '1px solid #e0e7ef', 
               display: 'flex', 
               flexDirection: 'column', 
               justifyContent: 'space-between', 
               position: 'fixed', 
               right: 0, 
-              top: 64, 
-              height: 'calc(100vh - 64px)', 
+              top: 0, 
+              height: '100vh', 
               zIndex: 10, 
               boxShadow: '-4px 0 16px 0 #e0e7ef',
               animation: 'slideInFromRight 0.3s ease-out',
@@ -282,13 +305,15 @@ export default function POS() {
               },
             }}
           >
-            <CheckoutSummary 
-              onConfirmSale={() => setShowPayment(true)} 
-              onCancel={handleCancelOrder} 
-              cart={cart}
-              products={products}
-            />
-      </Box>
+            <Box sx={{ mt: 8 }}>
+              <CheckoutSummary 
+                onConfirmSale={() => setShowPayment(true)} 
+                onCancel={handleCancelOrder} 
+                cart={cart}
+                products={products}
+              />
+            </Box>
+          </Box>
         )}
         <PaymentModal open={showPayment} onClose={() => setShowPayment(false)} />
       </Box>
