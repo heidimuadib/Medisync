@@ -4,7 +4,7 @@ import { Product } from '../brain/useProductList';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
 
-export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; }) => {
+export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories, onDeleteImage }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; onDeleteImage?: (id: string) => void; }) => {
   const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', cost_price: '', sell_price: '', reorder_point: '', qty_on_hand: '', image_url: '' });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
@@ -44,21 +44,35 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
     }
   };
 
-  const handleRemoveImage = () => {
+  const handleRemoveImage = async () => {
     setImageFile(null);
     setImagePreview('');
     set('image_url', '');
+    
+    // If editing an existing product with an image, delete it from server
+    if (product?.id && product?.image_url && onDeleteImage) {
+      try {
+        await onDeleteImage(product.id);
+      } catch (error) {
+        console.error('Error deleting image:', error);
+        // Still clear the UI even if server deletion fails
+      }
+    }
   };
 
   const handleSubmit = () => {
-    const payload = { 
+    const payload: any = { 
       ...form, 
       cost_price: Number(form.cost_price), 
       sell_price: Number(form.sell_price), 
       reorder_point: Number(form.reorder_point), 
-      qty_on_hand: form.qty_on_hand === '' ? undefined : Number(form.qty_on_hand),
-      imageFile: imageFile
+      qty_on_hand: form.qty_on_hand === '' ? undefined : Number(form.qty_on_hand)
     };
+    if (imageFile) payload.image = imageFile;
+    // If image was deleted and no new image is uploaded, remove image_url from payload
+    if (!imageFile && !form.image_url) {
+      delete payload.image_url;
+    }
     onSubmit(payload);
   };
   return (

@@ -6,7 +6,7 @@ import { useProductList, Product } from '../brain/useProductList';
 import { AddEditProductModal, ReceiveStockModal, AdjustStockModal } from '../UI/ProductModals';
 
 export default function ProductList() {
-  const { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, addProduct, updateProduct, receiveStock, adjustStock } = useProductList();
+  const { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, addProduct, updateProduct, receiveStock, adjustStock, deleteProductImage } = useProductList();
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -92,7 +92,7 @@ export default function ProductList() {
       {error && <Typography color="error" variant="body2">{error}</Typography>}
 
       <AddEditProductModal open={showAdd} onClose={() => setShowAdd(false)} onSubmit={onSubmitAdd} categories={categories.map(c => ({ id: c, name: c }))} />
-      <AddEditProductModal open={!!editing} onClose={() => setEditing(null)} onSubmit={onSubmitEdit} product={editing || undefined} categories={categories.map(c => ({ id: c, name: c }))} />
+      <AddEditProductModal open={!!editing} onClose={() => setEditing(null)} onSubmit={onSubmitEdit} product={editing || undefined} categories={categories.map(c => ({ id: c, name: c }))} onDeleteImage={deleteProductImage} />
       <ReceiveStockModal open={!!receiveFor} onClose={() => setReceiveFor(null)} onSubmit={onSubmitReceive} />
       <AdjustStockModal open={!!adjustFor} onClose={() => setAdjustFor(null)} onSubmit={onSubmitAdjust} current={adjustFor?.qty_on_hand ?? 0} />
 

@@ -1,4 +1,4 @@
-import { pool } from '../../config/database';
+import { pool } from '../../src/config/database';
 
 export interface Product {
   id: string;
@@ -42,11 +42,11 @@ export const listProducts = async (): Promise<Product[]> => {
 };
 
 export const updateProduct = async (id: string, updates: Partial<Product>): Promise<Product | null> => {
-  const setClauses: string[] = [];
-  const values: any[] = [];
+  const setClauses = [];
+  const values = [];
   let paramIndex = 1;
   for (const [key, value] of Object.entries(updates)) {
-    if (value !== undefined && value !== null) {
+    if (value !== undefined) {
       setClauses.push(`${key} = $${paramIndex}`);
       values.push(value);
       paramIndex++;

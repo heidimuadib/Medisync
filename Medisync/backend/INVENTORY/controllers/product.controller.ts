@@ -1,7 +1,10 @@
 import { Request, Response } from 'express';
 import * as ProductModel from '../models/inventoryProduct.model';
-import { uploadSingleImage } from '../../src/middleware/upload.middleware';
+import { uploadSingleImage } from '../middleware/upload.middleware';
 import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import { io } from '../../src/server';
 
 export const createProduct = async (req: Request, res: Response) => {
   try {
@@ -16,10 +19,16 @@ export const createProduct = async (req: Request, res: Response) => {
         
         // If image was uploaded, add the image URL
         if (req.file) {
-          productData.image_url = `/uploads/products/${req.file.filename}`;
+          productData.image_url = `/images/${req.file.filename}`;
         }
 
         const product = await ProductModel.createProduct(productData);
+        
+        // Emit socket event for real-time product updates
+        if (io) {
+          io.emit('product:created', product);
+        }
+        
         res.status(201).json(product);
       } catch (error: any) {
         res.status(400).json({ message: 'Failed to create product', error: error.message });
@@ -60,13 +69,30 @@ export const updateProduct = async (req: Request, res: Response) => {
       try {
         const productData = { ...req.body };
         
+        
         // If image was uploaded, add the image URL
         if (req.file) {
-          productData.image_url = `/uploads/products/${req.file.filename}`;
+          productData.image_url = `/images/${req.file.filename}`;
+        } else {
+          // Preserve old image if not uploading a new one, but only if image_url is not present in the payload
+          const existing = await ProductModel.getProductById(req.params.id);
+          if (!('image_url' in productData) && existing && existing.image_url) {
+            productData.image_url = existing.image_url;
+          }
+        }
+        // Prevent overwriting with empty string
+        if ('image_url' in productData && !productData.image_url) {
+          delete productData.image_url;
         }
 
         const updated = await ProductModel.updateProduct(req.params.id, productData);
         if (!updated) return res.status(404).json({ message: 'Product not found or no changes' });
+        
+        // Emit socket event for real-time product updates
+        if (io) {
+          io.emit('product:updated', updated);
+        }
+        
         res.json(updated);
       } catch (error: any) {
         res.status(400).json({ message: 'Failed to update product', error: error.message });
@@ -85,3 +111,53 @@ export const deleteProduct = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Failed to delete product', error: error.message });
   }
 };
+
+export const deleteProductImage = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    
+    // Get the current product to find the image file
+    const product = await ProductModel.getProductById(id);
+    if (!product) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+    
+    // Delete the physical file if it exists
+    if (product.image_url) {
+      const __filename = fileURLToPath(import.meta.url);
+      const __dirname = path.dirname(__filename);
+      const imagePath = path.join(__dirname, '../../../web/public', product.image_url);
+      
+      try {
+        if (fs.existsSync(imagePath)) {
+          fs.unlinkSync(imagePath);
+        }
+      } catch (fileError) {
+        console.error('Error deleting image file:', fileError);
+        // Continue with database update even if file deletion fails
+      }
+    }
+    
+    // Update the product to remove the image_url
+    const updated = await ProductModel.updateProduct(id, { image_url: null as any });
+    if (!updated) {
+      return res.status(500).json({ message: 'Failed to update product' });
+    }
+    
+    // Emit socket event for real-time update
+    if (io) {
+      io.emit('product:updated', updated);
+    }
+    
+    res.json({ 
+      message: 'Product image deleted successfully', 
+      product: updated 
+    });
+  } catch (error: any) {
+    console.error('Error deleting product image:', error);
+    res.status(500).json({ message: 'Failed to delete product image', error: error.message });
+  }
+};
+
+
+

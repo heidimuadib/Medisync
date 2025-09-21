@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Box, Grid, AppBar, Toolbar, Typography, Avatar, Button } from '@mui/material';
 import ProductSearch from './ProductSearch';
 import CheckoutSummary from './CheckoutSummary';
@@ -8,19 +8,45 @@ import CategoryBar from './CategoryBar';
 import BestSellingProducts from './BestSellingProducts';
 import { useProductList, Product } from '../../INVENTORY/Products/brain/useProductList';
 import { useAuth } from '../../src/context/AuthContext';
+import { useSocket } from '../../src/context/SocketContext';
 import { uniq } from 'lodash';
 
 export default function POS() {
   const [showPayment, setShowPayment] = useState(false);
-  const { products, loading, categories, error } = useProductList();
+  const { products, loading, categories, error, refetch } = useProductList();
   const [cart, setCart] = useState<{ [productId: string]: number }>({});
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const { user, logout } = useAuth();
+  const { socket } = useSocket();
 
   // Dynamically generate categories from products table
   const dynamicCategories = uniq(products.map((p) => p.category).filter(Boolean)).map((cat: string) => ({ id: cat, name: cat }));
   const allCategories = [{ id: 'all', name: 'All Products' }, ...dynamicCategories];
+
+
+  // Listen for real-time product updates via Socket.IO
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleProductCreated = (product: Product) => {
+      refetch(); // Refresh the product list
+    };
+
+    const handleProductUpdated = (product: Product) => {
+      refetch(); // Refresh the product list
+    };
+
+    // Listen for product events
+    socket.on('product:created', handleProductCreated);
+    socket.on('product:updated', handleProductUpdated);
+
+    // Cleanup listeners on unmount
+    return () => {
+      socket.off('product:created', handleProductCreated);
+      socket.off('product:updated', handleProductUpdated);
+    };
+  }, [socket, refetch]);
 
   const handleAdd = (product: Product) => {
     const currentQty = cart[product.id] || 0;

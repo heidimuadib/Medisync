@@ -8,9 +8,11 @@ interface CategoryBarProps {
 }
 
 const CategoryBar: React.FC<CategoryBarProps> = ({ selectedCategory, onCategoryChange, categories }) => {
+  // Filter out any existing 'all' category to avoid duplicates
+  const filteredCategories = categories.filter(cat => cat.id !== 'all');
   const allCategories = [
     { id: 'all', name: 'All Products' },
-    ...categories
+    ...filteredCategories
   ];
 
   return (
