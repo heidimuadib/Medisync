@@ -30,10 +30,7 @@ export default function CheckoutPanel({ headerHeight, cart, products, total, onC
       boxShadow: '-4px 0 16px rgba(0, 0, 0, 0.1)',
       overflow: 'hidden',
       overscrollBehavior: 'contain'
-    }}
-    onWheel={(e) => { e.preventDefault(); }}
-    onTouchMove={(e) => { e.preventDefault(); }}
-    >
+    }}>
       {/* Header */}
       <Box sx={{ 
         p: 3,
@@ -56,8 +53,8 @@ export default function CheckoutPanel({ headerHeight, cart, products, total, onC
         </Typography>
       </Box>
 
-      {/* Items list (non-scrollable) */}
-      <Box sx={{ p: 2, pb: 3 }}>
+      {/* Items list (scrollable) */}
+      <Box sx={{ p: 2, pb: 3, flex: 1, minHeight: 0, overflow: 'auto' }}>
         <List disablePadding>
           {Object.entries(cart)
             .filter(([_, qty]) => qty > 0)
