@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardMedia, Typography, Box, IconButton } from '@mui/material';
+import { Card, CardContent, CardMedia, Typography, Box, IconButton, Chip, Button } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { Product } from '../../INVENTORY/Products/brain/useProductList';
@@ -73,78 +73,164 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, onAdd, onR
 
   return (
     <Card sx={{ 
-      width: 230, 
-      minHeight: 220, 
-      maxHeight: 240, 
-      borderRadius: 3, 
-      boxShadow: 2, 
-      m: 1, 
-      p: 1, 
-      display: 'flex', 
-      flexDirection: 'column', 
-      alignItems: 'center', 
-      bgcolor: isOutOfStock ? '#f8f9fa' : '#fafdff',
+      width: '100%',
+      minHeight: 320,
+      borderRadius: 4,
+      bgcolor: 'rgba(255, 255, 255, 0.9)',
+      backdropFilter: 'blur(20px)',
+      border: '1px solid rgba(0, 0, 0, 0.1)',
+      boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)',
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden',
+      transition: 'all 0.3s ease',
       opacity: isOutOfStock ? 0.6 : 1,
-      border: isLowStock ? '2px solid #f59e0b' : 'none'
+      '&:hover': {
+        transform: 'translateY(-4px)',
+        boxShadow: '0 8px 32px rgba(59, 130, 246, 0.2)',
+        border: '1px solid rgba(59, 130, 246, 0.3)',
+      }
     }}>
-      <CardMedia
-        component="img"
-        height="100"
-        image={getProductImage(product, imageKey)} // Pass imageKey for cache-busting
-        alt={product.brand_name}
-        sx={{ objectFit: 'contain', borderRadius: 2, mb: 1, width: 100, bgcolor: '#eaf6fa' }}
-        onError={(e) => {
-          // If the image fails to load, fallback to placeholder
-          const target = e.target as HTMLImageElement;
-          target.src = placeholderImg;
-        }}
-      />
-      <CardContent sx={{ p: 0.5, width: '100%', textAlign: 'center', flex: 1 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700, fontSize: 15, mb: 0.2, color: '#1e293b' }} noWrap>
-          {product.brand_name}
-        </Typography>
-        <Typography variant="body2" sx={{ color: '#7bb1d1', mb: 0.5, fontSize: 12 }} noWrap>
-          {product.generic_name || ''}
-        </Typography>
-        <Typography variant="h6" sx={{ fontWeight: 700, color: '#0a3d62', mb: 0.5, fontSize: 17 }}>
-          ₱{Number(product.sell_price).toFixed(2)}
-        </Typography>
+      {/* Product Image */}
+      <Box sx={{ 
+        height: 140, 
+        position: 'relative',
+        overflow: 'hidden',
+        bgcolor: '#f8fafc',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center'
+      }}>
+        <CardMedia
+          component="img"
+          height="100%"
+          image={getProductImage(product, imageKey)}
+          alt={product.brand_name}
+          sx={{ 
+            objectFit: 'contain',
+            width: '100%',
+            height: '100%',
+            p: 2
+          }}
+          onError={(e) => {
+            const target = e.target as HTMLImageElement;
+            target.src = placeholderImg;
+          }}
+        />
         
-        {/* Stock Status */}
-        <Typography variant="caption" sx={{ 
-          color: isOutOfStock ? '#ef4444' : isLowStock ? '#f59e0b' : '#10b981',
-          fontWeight: 600,
-          fontSize: 11,
-          mb: 0.5,
-          display: 'block'
-        }}>
-          {isOutOfStock ? 'Out of Stock' : isLowStock ? `Low Stock (${product.qty_on_hand})` : `Stock: ${product.qty_on_hand}`}
-        </Typography>
+        {/* Stock Status Badge */}
+        <Chip
+          label={isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}
+          size="small"
+          sx={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            bgcolor: isOutOfStock 
+              ? '#ef4444' 
+              : isLowStock 
+                ? '#f59e0b' 
+                : '#10b981',
+            color: '#ffffff',
+            fontWeight: 600,
+            fontSize: '0.7rem',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)'
+          }}
+        />
+      </Box>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-          <IconButton 
-            size="small" 
-            onClick={onRemove} 
-            disabled={quantity <= 0} 
-            sx={{ bgcolor: '#eaf6fa', width: 28, height: 28 }}
-          >
-            <RemoveIcon fontSize="small" />
-          </IconButton>
-          <Typography sx={{ fontWeight: 600, fontSize: 16, mx: 1 }}>{quantity}</Typography>
-          <IconButton 
-            size="small" 
-            onClick={onAdd} 
-            disabled={!canAddMore}
+      <CardContent sx={{ 
+        p: 2, 
+        flex: 1, 
+        display: 'flex', 
+        flexDirection: 'column',
+        justifyContent: 'space-between'
+      }}>
+        {/* Product Info */}
+        <Box>
+          <Typography 
+            variant="h6" 
             sx={{ 
-              bgcolor: canAddMore ? '#eaf6fa' : '#f3f4f6', 
-              width: 28, 
-              height: 28,
-              color: canAddMore ? 'inherit' : '#9ca3af'
+              fontWeight: 700, 
+              fontSize: '1.1rem',
+              color: '#1e293b',
+              mb: 0.5,
+              lineHeight: 1.2,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden'
             }}
           >
-            <AddIcon fontSize="small" />
-          </IconButton>
+            {product.brand_name}
+          </Typography>
+          
+          <Typography 
+            variant="body2" 
+            sx={{ 
+              color: '#64748b',
+              fontSize: '0.9rem',
+              mb: 1,
+              display: '-webkit-box',
+              WebkitLineClamp: 1,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden'
+            }}
+          >
+            {product.generic_name || ''}
+          </Typography>
+
+          <Typography 
+            variant="h5" 
+            sx={{ 
+              fontWeight: 800,
+              color: '#3b82f6',
+              fontSize: '1.3rem',
+              mb: 1
+            }}
+          >
+            ₱{Number(product.sell_price).toFixed(2)}
+          </Typography>
+          
+          <Typography 
+            variant="body2" 
+            sx={{ 
+              color: '#64748b',
+              fontSize: '0.8rem',
+              mb: 2
+            }}
+          >
+            Stock: {product.qty_on_hand}
+          </Typography>
         </Box>
+
+        {/* Add to Cart Button */}
+        <Button
+          variant="contained"
+          onClick={onAdd}
+          disabled={!canAddMore}
+          sx={{
+            width: '100%',
+            py: 1.5,
+            borderRadius: 3,
+            bgcolor: canAddMore ? '#3b82f6' : '#e2e8f0',
+            color: canAddMore ? '#ffffff' : '#9ca3af',
+            fontWeight: 600,
+            fontSize: '0.9rem',
+            textTransform: 'none',
+            boxShadow: canAddMore ? '0 4px 12px rgba(59, 130, 246, 0.3)' : 'none',
+            '&:hover': canAddMore ? {
+              bgcolor: '#2563eb',
+              boxShadow: '0 6px 16px rgba(59, 130, 246, 0.4)',
+            } : {},
+            '&:disabled': {
+              bgcolor: '#e2e8f0',
+              color: '#9ca3af',
+            }
+          }}
+        >
+          {quantity > 0 ? `${quantity} in Cart` : 'Add to Cart'}
+        </Button>
       </CardContent>
     </Card>
   );

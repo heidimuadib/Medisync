@@ -82,9 +82,9 @@ router.get('/products', protect, async (req, res) => {
         p.next_expiry,
         p.image_url,
         p.is_active
-      FROM inventory_products p
-      LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
-      WHERE p.is_active = true
+         FROM inventory_products p
+         LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
+         WHERE p.is_active = true
     `;
     
     const params: any[] = [];

@@ -1,5 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Grid, AppBar, Toolbar, Typography, Avatar, Button } from '@mui/material';
+import { 
+  Box, 
+  Grid, 
+  Typography, 
+  Avatar, 
+  Button, 
+  TextField,
+  InputAdornment,
+  Select,
+  MenuItem,
+  FormControl,
+  Paper,
+  Tabs,
+  Tab
+} from '@mui/material';
+import {
+  PointOfSale as POSIcon,
+  Search as SearchIcon,
+  Logout as LogoutIcon,
+  History as HistoryIcon,
+  Assessment as ReportsIcon,
+  Settings as SettingsIcon
+} from '@mui/icons-material';
 import ProductSearch from './ProductSearch';
 import CheckoutSummary from './CheckoutSummary';
 import PaymentModal from './PaymentModal';
@@ -12,6 +34,7 @@ import { uniq } from 'lodash';
 
 export default function POS() {
   const [showPayment, setShowPayment] = useState(false);
+  const [currentTab, setCurrentTab] = useState(0);
   const { products, loading, categories, error, refetch } = useProductList();
   const [cart, setCart] = useState<{ [productId: string]: number }>({});
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -21,12 +44,20 @@ export default function POS() {
   const { user, logout } = useAuth();
   const { socket } = useSocket();
 
+  // Navigation tabs
+  const navigationTabs = [
+    { id: 'pos', label: 'POS', icon: <POSIcon /> },
+    { id: 'sales-history', label: 'Sales History', icon: <HistoryIcon /> },
+    { id: 'reports', label: 'Reports', icon: <ReportsIcon /> },
+    { id: 'settings', label: 'Settings', icon: <SettingsIcon /> },
+  ];
+
   // Dynamically generate categories from products table
   const dynamicCategories = uniq(products.map((p) => p.category).filter(Boolean)).map((cat: string) => ({ id: cat, name: cat }));
   const allCategories = [{ id: 'all', name: 'All Products' }, ...dynamicCategories];
 
   // Dynamically generate suppliers from products table
-  const dynamicSuppliers = uniq(products.map((p) => p.supplier).filter(Boolean)).map((supplier: string) => ({ id: supplier, name: supplier }));
+  const dynamicSuppliers = uniq(products.map((p) => p.supplier).filter(Boolean)).filter((supplier): supplier is string => Boolean(supplier)).map((supplier) => ({ id: supplier, name: supplier }));
 
 
   // Listen for real-time product updates via Socket.IO
@@ -120,133 +151,326 @@ export default function POS() {
   const hasItemsInCart = Object.values(cart).some(qty => qty > 0);
 
   return (
-    <Box sx={{ height: '100vh', bgcolor: '#f6fbfd', display: 'flex', flexDirection: 'column' }}>
-      {/* Top Bar - Fixed at top */}
-      <AppBar position="fixed" color="default" elevation={0} sx={{ bgcolor: '#fafdff', borderBottom: '1px solid #e0e7ef', zIndex: 1201 }}>
-        <Toolbar sx={{ minHeight: 64, px: 4 }}>
-          <Typography variant="h6" sx={{ fontWeight: 700, color: '#0a3d62', flexGrow: 1 }}>
-            MediSync POS
-          </Typography>
-          
-          {/* POS Navigation Menu */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mr: 3 }}>
-            <Button 
-              variant="contained" 
-              size="small" 
-              sx={{ 
-                bgcolor: '#3b82f6', 
-                color: 'white', 
-                fontWeight: 600,
-                '&:hover': { bgcolor: '#2563eb' }
+    <Box sx={{ 
+      height: '100vh', 
+      bgcolor: '#f8fafc', 
+      display: 'flex',
+      flexDirection: 'column',
+      fontFamily: '"Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif'
+    }}>
+      {/* Main Content Area */}
+      <Box sx={{ 
+        flexGrow: 1, 
+        display: 'flex', 
+        flexDirection: 'column'
+      }}>
+        {/* Top Bar */}
+        <Paper elevation={0} sx={{ 
+          bgcolor: 'rgba(255, 255, 255, 0.8)',
+          backdropFilter: 'blur(20px)',
+          borderBottom: '1px solid rgba(0, 0, 0, 0.1)',
+          borderRadius: 0,
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)'
+        }}>
+          {/* Logo and Navigation */}
+          <Box sx={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'space-between',
+            p: 3,
+            borderBottom: '1px solid rgba(0, 0, 0, 0.05)'
+          }}>
+            {/* Logo */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Box sx={{
+                width: 40,
+                height: 40,
+                borderRadius: '12px',
+                bgcolor: '#3b82f6',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)'
+              }}>
+                <POSIcon sx={{ color: '#ffffff', fontSize: 20 }} />
+              </Box>
+              <Typography variant="h5" sx={{ 
+                fontWeight: 800, 
+                color: '#1e293b',
+                letterSpacing: '-0.02em'
+              }}>
+                MediSync POS
+              </Typography>
+            </Box>
+
+            {/* Navigation Tabs */}
+            <Tabs
+              value={currentTab}
+              onChange={(_, newValue) => setCurrentTab(newValue)}
+              sx={{
+                '& .MuiTab-root': {
+                  minHeight: 48,
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  color: '#64748b',
+                  '&.Mui-selected': {
+                    color: '#3b82f6',
+                  },
+                },
+                '& .MuiTabs-indicator': {
+                  bgcolor: '#3b82f6',
+                  height: 3,
+                  borderRadius: '2px 2px 0 0',
+                },
               }}
             >
-              POS
-            </Button>
-            <Button 
-              variant="outlined" 
-              size="small" 
-              sx={{ 
-                borderColor: '#e2e8f0', 
-                color: '#64748b',
-                fontWeight: 500,
-                '&:hover': { 
-                  borderColor: '#3b82f6', 
-                  color: '#3b82f6',
-                  bgcolor: '#f8fafc'
-                }
-              }}
-            >
-              Sales History
-            </Button>
-            <Button 
-              variant="outlined" 
-              size="small" 
-              sx={{ 
-                borderColor: '#e2e8f0', 
-                color: '#64748b',
-                fontWeight: 500,
-                '&:hover': { 
-                  borderColor: '#3b82f6', 
-                  color: '#3b82f6',
-                  bgcolor: '#f8fafc'
-                }
-              }}
-            >
-              Returns/Refunds
-            </Button>
+              {navigationTabs.map((tab, index) => (
+                <Tab
+                  key={tab.id}
+                  label={tab.label}
+                  icon={tab.icon}
+                  iconPosition="start"
+                  sx={{ minWidth: 120 }}
+                />
+              ))}
+            </Tabs>
+
+            {/* User Profile */}
+            {user && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Avatar sx={{ 
+                  bgcolor: 'rgba(59, 130, 246, 0.1)',
+                  border: '1px solid rgba(59, 130, 246, 0.2)',
+                  color: '#3b82f6'
+                }}>
+                  {user.first_name || user.last_name
+                    ? `${(user.first_name?.[0] || '') + (user.last_name?.[0] || '')}`.toUpperCase()
+                    : (user.email?.[0] || 'U').toUpperCase()}
+                </Avatar>
+                <Button 
+                  onClick={logout}
+                  variant="outlined"
+                  size="small"
+                  startIcon={<LogoutIcon />}
+                  sx={{ 
+                    color: '#64748b',
+                    borderColor: '#e2e8f0',
+                    '&:hover': { 
+                      color: '#ef4444',
+                      borderColor: '#ef4444'
+                    }
+                  }}
+                >
+                  Logout
+                </Button>
+              </Box>
+            )}
           </Box>
 
-          {user && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Typography sx={{ color: '#1e293b', fontWeight: 500 }}>
-                {user.first_name || user.last_name ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : user.email}
-              </Typography>
-              <Avatar sx={{ bgcolor: '#3b82f6' }}>
-                {user.first_name || user.last_name
-                  ? `${(user.first_name?.[0] || '') + (user.last_name?.[0] || '')}`.toUpperCase()
-                  : (user.email?.[0] || 'U').toUpperCase()}
-              </Avatar>
-              <Button variant="outlined" color="error" size="small" onClick={logout} sx={{ ml: 2 }}>
-                Logout
-              </Button>
-            </Box>
-          )}
-        </Toolbar>
-      </AppBar>
-      {/* Main POS Layout */}
-      <Box sx={{ display: 'flex', flex: 1, mt: '64px', bgcolor: '#f6fbfd' }}>
-        {/* Left: Product Search + Product Grid */}
-        <Box sx={{ flex: 1, bgcolor: '#eaf6fa', borderRight: hasItemsInCart ? '1px solid #d0e3ef' : 'none', display: 'flex', flexDirection: 'column', mr: hasItemsInCart ? '380px' : 0, transition: 'margin-right 0.3s ease' }}>
-          {/* Fixed Search and Category Section */}
+          {/* Search and Filters Container */}
           <Box sx={{ 
             p: 3, 
-            bgcolor: '#eaf6fa', 
-            position: 'fixed', 
-            top: 64, 
-            left: 0, 
-            right: hasItemsInCart ? '380px' : 0, 
-            zIndex: 100, 
-            borderBottom: '1px solid #d0e3ef',
-            minHeight: '340px'
+            pt: 2,
+            bgcolor: 'rgba(248, 250, 252, 0.8)',
+            borderTop: '1px solid rgba(0, 0, 0, 0.05)'
           }}>
-            <ProductSearch 
-              searchTerm={searchTerm} 
-              onSearchChange={setSearchTerm}
-              stockFilter={stockFilter}
-              onStockFilterChange={setStockFilter}
-              supplierFilter={supplierFilter}
-              onSupplierFilterChange={setSupplierFilter}
-              suppliers={dynamicSuppliers}
-              onClearFilters={handleClearFilters}
-            />
-            <CategoryBar selectedCategory={selectedCategory} onCategoryChange={setSelectedCategory} categories={allCategories} />
+            <Box sx={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: 3,
+              flexWrap: 'wrap'
+            }}>
+              {/* Search Bar */}
+              <TextField
+                placeholder="Search products by name, generic, or SKU..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                sx={{
+                  width: 550,
+                  '& .MuiOutlinedInput-root': {
+                    bgcolor: 'rgba(255, 255, 255, 0.9)',
+                    borderRadius: 4,
+                    border: '1px solid rgba(0, 0, 0, 0.1)',
+                    color: '#1e293b',
+                    fontSize: '1rem',
+                    '&:hover': {
+                      border: '1px solid rgba(59, 130, 246, 0.3)',
+                    },
+                    '&.Mui-focused': {
+                      border: '1px solid #3b82f6',
+                      boxShadow: '0 0 0 3px rgba(59, 130, 246, 0.1)',
+                    },
+                    '& input': {
+                      color: '#1e293b',
+                      '&::placeholder': {
+                        color: '#64748b',
+                      },
+                    },
+                  },
+                }}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon sx={{ color: '#64748b' }} />
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <Button
+                        variant="contained"
+                        size="small"
+                        sx={{
+                          bgcolor: '#3b82f6',
+                          borderRadius: 3,
+                          px: 2,
+                          py: 0.5,
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          '&:hover': { bgcolor: '#2563eb' }
+                        }}
+                      >
+                        Smart Search
+                      </Button>
+                    </InputAdornment>
+                  ),
+                }}
+              />
+
+              {/* Filters */}
+              <FormControl size="small" sx={{ minWidth: 160 }}>
+                <Select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  displayEmpty
+                  sx={{
+                    bgcolor: 'rgba(255, 255, 255, 0.9)',
+                    color: '#1e293b',
+                    borderRadius: 3,
+                    border: '1px solid rgba(0, 0, 0, 0.1)',
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      border: 'none',
+                    },
+                    '& .MuiSvgIcon-root': {
+                      color: '#64748b',
+                    },
+                  }}
+                >
+                  <MenuItem value="all" sx={{ color: '#1e293b' }}>All Categories</MenuItem>
+                  {allCategories.slice(1).map((category) => (
+                    <MenuItem key={category.id} value={category.id} sx={{ color: '#1e293b' }}>
+                      {category.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              <FormControl size="small" sx={{ minWidth: 160 }}>
+                <Select
+                  value={supplierFilter}
+                  onChange={(e) => setSupplierFilter(e.target.value)}
+                  displayEmpty
+                  sx={{
+                    bgcolor: 'rgba(255, 255, 255, 0.9)',
+                    color: '#1e293b',
+                    borderRadius: 3,
+                    border: '1px solid rgba(0, 0, 0, 0.1)',
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      border: 'none',
+                    },
+                    '& .MuiSvgIcon-root': {
+                      color: '#64748b',
+                    },
+                  }}
+                >
+                  <MenuItem value="all" sx={{ color: '#1e293b' }}>All Suppliers</MenuItem>
+                  {dynamicSuppliers.map((supplier) => (
+                    <MenuItem key={supplier.id} value={supplier.id} sx={{ color: '#1e293b' }}>
+                      {supplier.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              <FormControl size="small" sx={{ minWidth: 160 }}>
+                <Select
+                  value={stockFilter}
+                  onChange={(e) => setStockFilter(e.target.value)}
+                  displayEmpty
+                  sx={{
+                    bgcolor: 'rgba(255, 255, 255, 0.9)',
+                    color: '#1e293b',
+                    borderRadius: 3,
+                    border: '1px solid rgba(0, 0, 0, 0.1)',
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      border: 'none',
+                    },
+                    '& .MuiSvgIcon-root': {
+                      color: '#64748b',
+                    },
+                  }}
+                >
+                  <MenuItem value="all" sx={{ color: '#1e293b' }}>All Stock</MenuItem>
+                  <MenuItem value="in-stock" sx={{ color: '#1e293b' }}>In Stock</MenuItem>
+                  <MenuItem value="out-of-stock" sx={{ color: '#1e293b' }}>Out of Stock</MenuItem>
+                </Select>
+              </FormControl>
+            </Box>
           </Box>
-          
-          {/* Scrollable Content */}
-          <Box sx={{ flex: 1, p: 3, pt: '360px', overflow: 'auto' }}>
-            
-            <Box>
-              <Typography variant="h6" sx={{ fontWeight: 600, color: '#1e293b', mb: 2 }}>
-                All Products
+        </Paper>
+
+        {/* Main Content */}
+        <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden', bgcolor: '#f8fafc' }}>
+          {/* Product Grid */}
+          <Box sx={{ 
+            flex: 1, 
+            p: 4, 
+            overflow: 'auto'
+          }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography variant="h4" sx={{ 
+                fontWeight: 800, 
+                color: '#1e293b',
+                mb: 1,
+                fontSize: '2rem'
+              }}>
+                Available Products
               </Typography>
-              <Grid container spacing={1.5}>
+              <Typography sx={{ 
+                color: '#64748b',
+                fontSize: '1rem',
+                fontWeight: 500
+              }}>
+                {sortedProducts.length} products found
+              </Typography>
+            </Box>
+            
+            <Grid container spacing={3}>
                 {loading ? (
                   <Grid item xs={12}>
-                    <Box sx={{ textAlign: 'center', py: 4 }}>
-                      <Typography variant="h6" sx={{ color: '#64748b' }}>Loading products...</Typography>
+                  <Box sx={{ textAlign: 'center', py: 8 }}>
+                    <Typography variant="h6" sx={{ color: '#64748b' }}>
+                      Loading products...
+                    </Typography>
                     </Box>
                   </Grid>
                 ) : error ? (
                   <Grid item xs={12}>
-                    <Box sx={{ textAlign: 'center', py: 4 }}>
-                      <Typography variant="h6" sx={{ color: '#ef4444', mb: 1 }}>Error loading products</Typography>
-                      <Typography variant="body2" sx={{ color: '#64748b' }}>{error}</Typography>
+                  <Box sx={{ textAlign: 'center', py: 8 }}>
+                    <Typography variant="h6" sx={{ color: '#ef4444', mb: 1 }}>
+                      Error loading products
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: '#64748b' }}>
+                      {error}
+                    </Typography>
                     </Box>
                   </Grid>
                 ) : sortedProducts.length === 0 ? (
                   <Grid item xs={12}>
-                    <Box sx={{ textAlign: 'center', py: 4 }}>
-                      <Typography variant="h6" sx={{ color: '#64748b', mb: 1 }}>No products found</Typography>
+                  <Box sx={{ textAlign: 'center', py: 8 }}>
+                    <Typography variant="h6" sx={{ color: '#64748b', mb: 1 }}>
+                      No products found
+                    </Typography>
                       <Typography variant="body2" sx={{ color: '#9ca3af' }}>
                         {searchTerm ? 'Try adjusting your search terms' : 'No products available in this category'}
                       </Typography>
@@ -259,7 +483,7 @@ export default function POS() {
                       key={product.id} 
                       xs={12} 
                       sm={hasItemsInCart ? 6 : 4} 
-                      md={hasItemsInCart ? 6 : 4} 
+                    md={hasItemsInCart ? 4 : 3} 
                       lg={hasItemsInCart ? 3 : 2}
                     >
                       <ProductCard
@@ -273,50 +497,31 @@ export default function POS() {
                 )}
               </Grid>
             </Box>
-          </Box>
-        </Box>
-        {/* Right: Checkout Summary - Only show when there are items in cart */}
+
+          {/* Checkout Cart */}
         {hasItemsInCart && (
-          <Box 
-            sx={{ 
-              width: 380, 
-              p: 3, 
-              bgcolor: '#f8fafc', 
-              borderLeft: '1px solid #e0e7ef', 
+            <Box sx={{ 
+              width: 400,
+              bgcolor: 'rgba(255, 255, 255, 0.8)',
+              backdropFilter: 'blur(20px)',
+              borderLeft: '1px solid rgba(0, 0, 0, 0.1)',
               display: 'flex', 
               flexDirection: 'column', 
-              justifyContent: 'space-between', 
-              position: 'fixed', 
-              right: 0, 
-              top: 0, 
-              height: '100vh', 
-              zIndex: 10, 
-              boxShadow: '-4px 0 16px 0 #e0e7ef',
-              animation: 'slideInFromRight 0.3s ease-out',
-              '@keyframes slideInFromRight': {
-                '0%': {
-                  transform: 'translateX(100%)',
-                  opacity: 0,
-                },
-                '100%': {
-                  transform: 'translateX(0)',
-                  opacity: 1,
-                },
-              },
-            }}
-          >
-            <Box sx={{ mt: 8 }}>
-              <CheckoutSummary 
-                onConfirmSale={() => setShowPayment(true)} 
-                onCancel={handleCancelOrder} 
-                cart={cart}
-                products={products}
-              />
-            </Box>
-          </Box>
-        )}
-        <PaymentModal open={showPayment} onClose={() => setShowPayment(false)} />
+              boxShadow: '-4px 0 16px rgba(0, 0, 0, 0.1)'
+            }}>
+            <CheckoutSummary 
+              onConfirmSale={() => setShowPayment(true)} 
+              onCancel={handleCancelOrder} 
+              cart={cart}
+              products={products}
+            />
       </Box>
+        )}
+        </Box>
+      </Box>
+
+      <PaymentModal open={showPayment} onClose={() => setShowPayment(false)} />
     </Box>
   );
 }
+
