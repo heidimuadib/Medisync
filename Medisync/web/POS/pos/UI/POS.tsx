@@ -12,7 +12,8 @@ import {
   FormControl,
   Paper,
   Tabs,
-  Tab
+  Tab,
+  GlobalStyles
 } from '@mui/material';
 import {
   PointOfSale as POSIcon,
@@ -234,13 +235,22 @@ export default function POS() {
   };
 
   return (
-    <Box sx={{ 
-      height: '100vh', 
-      bgcolor: '#f8fafc', 
-      display: 'flex',
-      flexDirection: 'column',
-      fontFamily: '"Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif'
-    }}>
+    <>
+      <GlobalStyles styles={{ 
+        html: { scrollbarWidth: 'none', msOverflowStyle: 'none' },
+        body: { scrollbarWidth: 'none', msOverflowStyle: 'none' }, 
+        'html::-webkit-scrollbar': { display: 'none' },
+        'body::-webkit-scrollbar': { display: 'none' },
+        '#root': { scrollbarWidth: 'none', msOverflowStyle: 'none' },
+        '#root::-webkit-scrollbar': { display: 'none' }
+      }} />
+      <Box sx={{ 
+        height: '100vh', 
+        bgcolor: '#f8fafc', 
+        display: 'flex',
+        flexDirection: 'column',
+        fontFamily: '"Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif'
+      }}>
       {/* Main Content Area */}
       <Box sx={{ 
         flexGrow: 1, 
@@ -515,7 +525,11 @@ export default function POS() {
             pr: hasItemsInCart ? '420px' : 4,
             // Ensure grid scroll area accounts for fixed header height
             pt: `${headerHeight}px`,
-            mt: `-${headerHeight}px`
+            mt: `-${headerHeight}px`,
+            // Hide scrollbar but keep scrolling
+            scrollbarWidth: 'none',
+            msOverflowStyle: 'none',
+            '&::-webkit-scrollbar': { display: 'none' }
           }}>
             <Box sx={{ mb: 3 }}>
               <Typography variant="h4" sx={{ 
@@ -613,6 +627,7 @@ export default function POS() {
         isSubmitting={isSubmitting}
       />
     </Box>
+    </>
   );
 }
 
