@@ -204,33 +204,69 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, onAdd, onR
           </Typography>
         </Box>
 
-        {/* Add to Cart Button */}
-        <Button
-          variant="contained"
-          onClick={onAdd}
-          disabled={!canAddMore}
-          sx={{
-            width: '100%',
-            py: 1.5,
-            borderRadius: 3,
-            bgcolor: canAddMore ? '#3b82f6' : '#e2e8f0',
-            color: canAddMore ? '#ffffff' : '#9ca3af',
-            fontWeight: 600,
-            fontSize: '0.9rem',
-            textTransform: 'none',
-            boxShadow: canAddMore ? '0 4px 12px rgba(59, 130, 246, 0.3)' : 'none',
-            '&:hover': canAddMore ? {
-              bgcolor: '#2563eb',
-              boxShadow: '0 6px 16px rgba(59, 130, 246, 0.4)',
-            } : {},
-            '&:disabled': {
-              bgcolor: '#e2e8f0',
-              color: '#9ca3af',
-            }
-          }}
-        >
-          {quantity > 0 ? `${quantity} in Cart` : 'Add to Cart'}
-        </Button>
+        {/* Quantity Controls */}
+        <Box sx={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: 'space-between',
+          mt: 'auto'
+        }}>
+          <IconButton 
+            onClick={onRemove} 
+            disabled={quantity <= 0}
+            sx={{ 
+              bgcolor: 'rgba(239, 68, 68, 0.1)',
+              border: '1px solid rgba(239, 68, 68, 0.3)',
+              color: '#ef4444',
+              width: 40,
+              height: 40,
+              '&:hover': {
+                bgcolor: 'rgba(239, 68, 68, 0.2)',
+                border: '1px solid rgba(239, 68, 68, 0.5)',
+              },
+              '&:disabled': {
+                opacity: 0.3,
+                bgcolor: 'rgba(156, 163, 175, 0.1)',
+                border: '1px solid rgba(156, 163, 175, 0.3)',
+                color: '#9ca3af',
+              }
+            }}
+          >
+            <RemoveIcon fontSize="small" />
+          </IconButton>
+          
+          <Typography sx={{ 
+            fontWeight: 700, 
+            fontSize: '1.2rem',
+            color: '#1e293b',
+            minWidth: 32,
+            textAlign: 'center'
+          }}>
+            {quantity}
+          </Typography>
+          
+          <IconButton 
+            onClick={onAdd} 
+            disabled={!canAddMore}
+            sx={{ 
+              bgcolor: canAddMore ? 'rgba(59, 130, 246, 0.1)' : 'rgba(156, 163, 175, 0.1)',
+              border: canAddMore ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid rgba(156, 163, 175, 0.3)',
+              color: canAddMore ? '#3b82f6' : '#9ca3af',
+              width: 40,
+              height: 40,
+              '&:hover': canAddMore ? {
+                bgcolor: 'rgba(59, 130, 246, 0.2)',
+                border: '1px solid rgba(59, 130, 246, 0.5)',
+                boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
+              } : {},
+              '&:disabled': {
+                opacity: 0.3,
+              }
+            }}
+          >
+            <AddIcon fontSize="small" />
+          </IconButton>
+        </Box>
       </CardContent>
     </Card>
   );
