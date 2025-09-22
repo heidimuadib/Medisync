@@ -186,19 +186,18 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
               variant="body2" 
               sx={{ 
                 color: '#64748b',
-                fontSize: '0.8rem',
-                // mb: 2, // removed margin bottom here
+                fontSize: '1rem',
               }}
             >
-              Stock: {realTimeStock}
+              <Box component="span" sx={{ color: '#64748b', fontWeight: 600 }}>Stock:</Box>{' '}
+              <Box component="span" sx={{ color: '#1e293b', fontWeight: 800 }}>{realTimeStock}</Box>
             </Typography>
             <Typography 
               variant="h5" 
               sx={{ 
-                fontWeight: 800,
+                fontWeight: 900,
                 color: '#3b82f6',
-                fontSize: '1.3rem',
-                // mb: 1 // removed margin bottom here
+                fontSize: '1.5rem',
               }}
             >
               ₱{Number(product.sell_price).toFixed(2)}
