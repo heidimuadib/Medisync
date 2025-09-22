@@ -54,7 +54,17 @@ export default function CheckoutPanel({ headerHeight, cart, products, total, onC
       </Box>
 
       {/* Items list (scrollable) */}
-      <Box sx={{ p: 2, pb: 3, flex: 1, minHeight: 0, overflow: 'auto' }}>
+      <Box sx={{ 
+        p: 2, 
+        pb: 3, 
+        flex: 1, 
+        minHeight: 0, 
+        overflow: 'auto',
+        // hide scrollbar but keep scrolling
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none',
+        '&::-webkit-scrollbar': { display: 'none' }
+      }}>
         <List disablePadding>
           {Object.entries(cart)
             .filter(([_, qty]) => qty > 0)
