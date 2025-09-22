@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { 
   Box, 
   Grid, 
@@ -23,7 +23,7 @@ import {
   Settings as SettingsIcon
 } from '@mui/icons-material';
 import ProductSearch from './ProductSearch';
-import CheckoutSummary from './CheckoutSummary';
+import CheckoutPanel from './CheckoutPanel';
 import PaymentModal from './PaymentModal';
 import ProductCard from './ProductCard';
 import CategoryBar from './CategoryBar';
@@ -37,6 +37,8 @@ export default function POS() {
   const [showPayment, setShowPayment] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentTab, setCurrentTab] = useState(0);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const { products, loading, categories, error, refetch } = useProductList();
   const [cart, setCart] = useState<{ [productId: string]: number }>({});
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -84,6 +86,18 @@ export default function POS() {
       socket.off('product:updated', handleProductUpdated);
     };
   }, [socket, refetch]);
+
+  // Measure sticky header height for fixed checkout panel offset
+  useLayoutEffect(() => {
+    const compute = () => {
+      if (headerRef.current) {
+        setHeaderHeight(headerRef.current.offsetHeight || 0);
+      }
+    };
+    compute();
+    window.addEventListener('resize', compute);
+    return () => window.removeEventListener('resize', compute);
+  }, []);
 
   const handleAdd = (product: Product) => {
     const currentQty = cart[product.id] || 0;
@@ -234,12 +248,15 @@ export default function POS() {
         flexDirection: 'column'
       }}>
         {/* Top Bar */}
-        <Paper elevation={0} sx={{ 
+        <Paper ref={headerRef} elevation={0} sx={{ 
           bgcolor: 'rgba(255, 255, 255, 0.8)',
           backdropFilter: 'blur(20px)',
           borderBottom: '1px solid rgba(0, 0, 0, 0.1)',
           borderRadius: 0,
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)'
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 10
         }}>
           {/* Logo and Navigation */}
           <Box sx={{ 
@@ -489,12 +506,16 @@ export default function POS() {
         </Paper>
 
         {/* Main Content */}
-        <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden', bgcolor: '#f8fafc' }}>
+        <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden', bgcolor: '#f8fafc', position: 'relative' }}>
           {/* Product Grid */}
           <Box sx={{ 
             flex: 1, 
             p: 4, 
-            overflow: 'auto'
+            overflow: 'auto',
+            pr: hasItemsInCart ? '420px' : 4,
+            // Ensure grid scroll area accounts for fixed header height
+            pt: `${headerHeight}px`,
+            mt: `-${headerHeight}px`
           }}>
             <Box sx={{ mb: 3 }}>
               <Typography variant="h4" sx={{ 
@@ -568,29 +589,17 @@ export default function POS() {
               </Grid>
             </Box>
 
-          {/* Checkout Cart */}
-        {hasItemsInCart && (
-            <Box sx={{ 
-              width: 400,
-              bgcolor: 'rgba(255, 255, 255, 0.8)',
-              backdropFilter: 'blur(20px)',
-              borderLeft: '1px solid rgba(0, 0, 0, 0.1)',
-              display: 'flex', 
-              flexDirection: 'column', 
-              boxShadow: '-4px 0 16px rgba(0, 0, 0, 0.1)',
-              position: 'sticky',
-              top: 0,
-              height: '100%',
-              minHeight: 0
-            }}>
-            <CheckoutSummary 
-              onConfirmSale={() => setShowPayment(true)} 
-              onCancel={handleCancelOrder} 
+          {/* Checkout Cart - detached from main scroll */}
+          {hasItemsInCart && (
+            <CheckoutPanel 
+              headerHeight={headerHeight}
               cart={cart}
               products={products}
+              total={total}
+              onCancel={handleCancelOrder}
+              onConfirm={() => setShowPayment(true)}
             />
-      </Box>
-        )}
+          )}
         </Box>
       </Box>
 
