@@ -68,20 +68,24 @@ export default function CheckoutSummary({ onConfirmSale, onCancel, cart, product
 
   return (
     <Box sx={{ 
-      height: '100%',
       display: 'flex',
       flexDirection: 'column',
+      flex: 1,
+      minHeight: 0,
       bgcolor: 'rgba(255, 255, 255, 0.9)',
       backdropFilter: 'blur(20px)',
       border: '1px solid rgba(0, 0, 0, 0.1)',
-      borderRadius: 4,
+      borderRadius: 0,
       overflow: 'hidden'
     }}>
       {/* Header */}
       <Box sx={{ 
         p: 3, 
         borderBottom: '1px solid rgba(0, 0, 0, 0.1)',
-        bgcolor: 'rgba(59, 130, 246, 0.05)'
+        bgcolor: 'rgba(59, 130, 246, 0.05)',
+        position: 'sticky',
+        top: 0,
+        zIndex: 1
       }}>
         <Typography sx={{ 
           fontWeight: 800, 
@@ -104,7 +108,7 @@ export default function CheckoutSummary({ onConfirmSale, onCancel, cart, product
       </Box>
 
       {/* Cart Items */}
-      <Box sx={{ flex: 1, overflow: 'auto', p: 2 }}>
+      <Box sx={{ flex: 1, overflow: 'auto', p: 2, pb: 10 }}>
         <List disablePadding>
           {cartItems.map((item) => (
             <ListItem 
@@ -152,7 +156,10 @@ export default function CheckoutSummary({ onConfirmSale, onCancel, cart, product
       <Box sx={{ 
         p: 3,
         borderTop: '1px solid rgba(0, 0, 0, 0.1)',
-        bgcolor: 'rgba(248, 250, 252, 0.8)'
+        bgcolor: 'rgba(248, 250, 252, 0.95)',
+        position: 'sticky',
+        bottom: 0,
+        zIndex: 1
       }}>
         {/* Total */}
         <Box sx={{ 

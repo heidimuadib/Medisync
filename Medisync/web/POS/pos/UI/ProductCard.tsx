@@ -94,7 +94,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
     }}>
       {/* Product Image */}
       <Box sx={{ 
-        height: 140, 
+        height: 260, // was 200
         position: 'relative',
         overflow: 'hidden',
         bgcolor: '#f8fafc',
@@ -104,14 +104,14 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
       }}>
         <CardMedia
           component="img"
-          height="100%"
           image={getProductImage(product, imageKey)}
           alt={product.brand_name}
           sx={{ 
             objectFit: 'contain',
             width: '100%',
-            height: '100%',
-            p: 2
+            height: 260, // was 200
+            maxHeight: 280, // allow even more height
+            p: 0.5 // less padding for even bigger image
           }}
           onError={(e) => {
             const target = e.target as HTMLImageElement;
@@ -181,28 +181,29 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
             {product.generic_name || ''}
           </Typography>
 
-          <Typography 
-            variant="h5" 
-            sx={{ 
-              fontWeight: 800,
-              color: '#3b82f6',
-              fontSize: '1.3rem',
-              mb: 1
-            }}
-          >
-            ₱{Number(product.sell_price).toFixed(2)}
-          </Typography>
-          
-          <Typography 
-            variant="body2" 
-            sx={{ 
-              color: '#64748b',
-              fontSize: '0.8rem',
-              mb: 2
-            }}
-          >
-            Stock: {realTimeStock}
-          </Typography>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+            <Typography 
+              variant="body2" 
+              sx={{ 
+                color: '#64748b',
+                fontSize: '0.8rem',
+                // mb: 2, // removed margin bottom here
+              }}
+            >
+              Stock: {realTimeStock}
+            </Typography>
+            <Typography 
+              variant="h5" 
+              sx={{ 
+                fontWeight: 800,
+                color: '#3b82f6',
+                fontSize: '1.3rem',
+                // mb: 1 // removed margin bottom here
+              }}
+            >
+              ₱{Number(product.sell_price).toFixed(2)}
+            </Typography>
+          </Box>
         </Box>
 
         {/* Quantity Controls */}

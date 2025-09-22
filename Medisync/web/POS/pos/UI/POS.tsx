@@ -577,7 +577,11 @@ export default function POS() {
               borderLeft: '1px solid rgba(0, 0, 0, 0.1)',
               display: 'flex', 
               flexDirection: 'column', 
-              boxShadow: '-4px 0 16px rgba(0, 0, 0, 0.1)'
+              boxShadow: '-4px 0 16px rgba(0, 0, 0, 0.1)',
+              position: 'sticky',
+              top: 0,
+              height: '100%',
+              minHeight: 0
             }}>
             <CheckoutSummary 
               onConfirmSale={() => setShowPayment(true)} 
