@@ -27,9 +27,9 @@ import CheckoutSummary from './CheckoutSummary';
 import PaymentModal from './PaymentModal';
 import ProductCard from './ProductCard';
 import CategoryBar from './CategoryBar';
-import { useProductList, Product } from '../../INVENTORY/Products/brain/useProductList';
-import { useAuth } from '../../src/context/AuthContext';
-import { useSocket } from '../../src/context/SocketContext';
+import { useProductList, Product } from '../../../INVENTORY/Products/brain/useProductList';
+import { useAuth } from '../../../src/context/AuthContext';
+import { useSocket } from '../../../src/context/SocketContext';
 import { uniq } from 'lodash';
 import axios from 'axios';
 

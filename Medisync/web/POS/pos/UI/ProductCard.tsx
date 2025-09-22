@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardMedia, Typography, Box, IconButton, Chip, Button } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
-import { Product } from '../../INVENTORY/Products/brain/useProductList';
-import { useSocket } from '../../src/context/SocketContext';
+import { Product } from '../../../INVENTORY/Products/brain/useProductList';
+import { useSocket } from '../../../src/context/SocketContext';
 
 interface ProductCardProps {
   product: Product;

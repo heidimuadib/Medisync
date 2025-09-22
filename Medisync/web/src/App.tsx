@@ -17,7 +17,7 @@ import ReceiveStock from '../INVENTORY/StockManagement/director/ReceiveStock';
 import SupplierList from '../INVENTORY/Suppliers/director/SupplierList';
 import Reports from '../INVENTORY/Reports/director/Reports';
 // POS screens
-import POS from '../POS/UI/POS';
+import POS from '../POS/pos/UI/POS';
 
 function AppRoutes() {
   const { user } = useAuth();

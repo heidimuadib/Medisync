@@ -1,7 +1,7 @@
 import React from 'react';
 import { Paper, Typography, Box, Button, Divider, List, ListItem, ListItemText, IconButton } from '@mui/material';
 import { ShoppingCart, Delete, CreditCard, AttachMoney } from '@mui/icons-material';
-import { Product } from '../../INVENTORY/Products/brain/useProductList';
+import { Product } from '../../../INVENTORY/Products/brain/useProductList';
 
 interface CheckoutSummaryProps {
   onConfirmSale: () => void;
