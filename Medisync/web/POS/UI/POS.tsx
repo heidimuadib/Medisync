@@ -106,6 +106,12 @@ export default function POS() {
     setCart({});
   };
 
+  // Calculate real-time stock for each product
+  const getRealTimeStock = (product: Product) => {
+    const cartQuantity = cart[product.id] || 0;
+    return product.qty_on_hand - cartQuantity;
+  };
+
   const handleClearFilters = () => {
     setStockFilter('all');
     setSupplierFilter('all');
@@ -121,10 +127,11 @@ export default function POS() {
       product.brand_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (product.generic_name && product.generic_name.toLowerCase().includes(searchTerm.toLowerCase()));
     
-    // Stock filter
+    // Stock filter - use real-time stock
+    const realTimeStock = getRealTimeStock(product);
     const stockMatch = stockFilter === 'all' || 
-      (stockFilter === 'in-stock' && product.qty_on_hand > product.reorder_point) ||
-      (stockFilter === 'out-of-stock' && product.qty_on_hand <= 0);
+      (stockFilter === 'in-stock' && realTimeStock > product.reorder_point) ||
+      (stockFilter === 'out-of-stock' && realTimeStock <= 0);
     
     // Supplier filter
     const supplierMatch = supplierFilter === 'all' || product.supplier === supplierFilter;
@@ -134,14 +141,17 @@ export default function POS() {
 
   // Sort products by stock status and name for better UX
   const sortedProducts = [...filteredProducts].sort((a, b) => {
+    const aRealTimeStock = getRealTimeStock(a);
+    const bRealTimeStock = getRealTimeStock(b);
+    
     // Out of stock products go to bottom
-    if (a.qty_on_hand <= 0 && b.qty_on_hand > 0) return 1;
-    if (b.qty_on_hand <= 0 && a.qty_on_hand > 0) return -1;
+    if (aRealTimeStock <= 0 && bRealTimeStock > 0) return 1;
+    if (bRealTimeStock <= 0 && aRealTimeStock > 0) return -1;
     // Low stock products go after in-stock products
-    const aLowStock = a.qty_on_hand <= a.reorder_point && a.qty_on_hand > 0;
-    const bLowStock = b.qty_on_hand <= b.reorder_point && b.qty_on_hand > 0;
-    if (aLowStock && !bLowStock && b.qty_on_hand > 0) return 1;
-    if (bLowStock && !aLowStock && a.qty_on_hand > 0) return -1;
+    const aLowStock = aRealTimeStock <= a.reorder_point && aRealTimeStock > 0;
+    const bLowStock = bRealTimeStock <= b.reorder_point && bRealTimeStock > 0;
+    if (aLowStock && !bLowStock && bRealTimeStock > 0) return 1;
+    if (bLowStock && !aLowStock && aRealTimeStock > 0) return -1;
     // Then sort alphabetically by brand name
     return (a.brand_name || '').localeCompare(b.brand_name || '');
   });
@@ -486,12 +496,13 @@ export default function POS() {
                     md={hasItemsInCart ? 4 : 3} 
                       lg={hasItemsInCart ? 3 : 2}
                     >
-                      <ProductCard
-                        product={product}
-                        quantity={cart[product.id] || 0}
-                        onAdd={() => handleAdd(product)}
-                        onRemove={() => handleRemove(product)}
-                      />
+                    <ProductCard
+                      product={product}
+                      quantity={cart[product.id] || 0}
+                      realTimeStock={getRealTimeStock(product)}
+                      onAdd={() => handleAdd(product)}
+                      onRemove={() => handleRemove(product)}
+                    />
                     </Grid>
                   ))
                 )}

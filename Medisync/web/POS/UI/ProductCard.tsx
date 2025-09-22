@@ -8,6 +8,7 @@ import { useSocket } from '../../src/context/SocketContext';
 interface ProductCardProps {
   product: Product;
   quantity: number;
+  realTimeStock: number;
   onAdd: () => void;
   onRemove: () => void;
 }
@@ -47,12 +48,12 @@ const getProductImage = (product: Product, imageKey: number = 0): string => {
   return placeholderImg;
 };
 
-const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, onAdd, onRemove }) => {
+const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeStock, onAdd, onRemove }) => {
   const { socket } = useSocket();
   const [imageKey, setImageKey] = useState(0); // Force image refresh
-  const isOutOfStock = product.qty_on_hand <= 0;
-  const isLowStock = product.qty_on_hand <= product.reorder_point && product.qty_on_hand > 0;
-  const canAddMore = product.qty_on_hand > 0 && quantity < product.qty_on_hand;
+  const isOutOfStock = realTimeStock <= 0;
+  const isLowStock = realTimeStock <= product.reorder_point && realTimeStock > 0;
+  const canAddMore = realTimeStock > 0 && quantity < realTimeStock;
 
   // Listen for product updates to refresh image
   useEffect(() => {
@@ -200,7 +201,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, onAdd, onR
               mb: 2
             }}
           >
-            Stock: {product.qty_on_hand}
+            Stock: {realTimeStock}
           </Typography>
         </Box>
 
