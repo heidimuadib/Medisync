@@ -40,6 +40,8 @@ export default function POS() {
   const [currentTab, setCurrentTab] = useState(0);
   const headerRef = useRef<HTMLDivElement | null>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
+  const productsScrollRef = useRef<HTMLDivElement | null>(null);
+  const productNodeRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const { products, loading, categories, error, refetch } = useProductList();
   const [cart, setCart] = useState<{ [productId: string]: number }>({});
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -105,6 +107,13 @@ export default function POS() {
     // Check if adding one more would exceed available stock
     if (currentQty < product.qty_on_hand) {
       setCart((prev) => ({ ...prev, [product.id]: currentQty + 1 }));
+      // Smoothly bring the added product into view within the grid
+      requestAnimationFrame(() => {
+        const node = productNodeRefs.current[product.id];
+        if (node) {
+          node.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        }
+      });
     }
   };
   
@@ -518,7 +527,7 @@ export default function POS() {
         {/* Main Content */}
         <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden', bgcolor: '#f8fafc', position: 'relative' }}>
           {/* Product Grid */}
-          <Box sx={{ 
+          <Box ref={productsScrollRef} sx={{ 
             flex: 1, 
             p: 4, 
             overflow: 'auto',
@@ -590,13 +599,15 @@ export default function POS() {
                     md={hasItemsInCart ? 4 : 3} 
                       lg={hasItemsInCart ? 3 : 2}
                     >
-                    <ProductCard
+                    <Box ref={(el: HTMLDivElement | null) => { productNodeRefs.current[product.id] = el; }}>
+                      <ProductCard
                       product={product}
                       quantity={cart[product.id] || 0}
                       realTimeStock={getRealTimeStock(product)}
                       onAdd={() => handleAdd(product)}
                       onRemove={() => handleRemove(product)}
-                    />
+                      />
+                    </Box>
                     </Grid>
                   ))
                 )}
