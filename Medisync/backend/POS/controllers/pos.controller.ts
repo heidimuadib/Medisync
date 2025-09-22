@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { processPaymentService } from '../services/pos.service';
 
 export const searchProducts = (req: Request, res: Response) => {
   // TODO: Implement product/service search
@@ -15,7 +16,12 @@ export const getPatient = (req: Request, res: Response) => {
   res.json({});
 };
 
-export const processPayment = (req: Request, res: Response) => {
-  // TODO: Implement payment processing
-  res.json({ success: true });
+export const processPayment = async (req: Request, res: Response) => {
+  try {
+    const result = await processPaymentService(req.body);
+    res.json(result);
+  } catch (err) {
+    console.error('Error processing payment:', err);
+    res.status(500).json({ success: false, error: 'Failed to process payment' });
+  }
 };

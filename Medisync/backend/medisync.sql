@@ -896,13 +896,15 @@ WHERE is_active = true;
 -- POS TABLES
 -- -------------------------------------------
 
--- Table: pos_transactions
--- Stores POS transaction headers
-CREATE TABLE pos_transactions (
+-- Table: pos_sales
+-- Combined table for POS sales transactions and items
+CREATE TABLE pos_sales (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    transaction_number VARCHAR(50) UNIQUE NOT NULL,
+    transaction_number VARCHAR(50) NOT NULL,
     patient_id UUID REFERENCES patients(id) ON DELETE SET NULL,
     cashier_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    
+    -- Transaction-level fields
     subtotal NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
     discount_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
     discount_type discount_type,
@@ -914,21 +916,8 @@ CREATE TABLE pos_transactions (
     change_given NUMERIC(10, 2), -- For cash payments
     status transaction_status NOT NULL DEFAULT 'PENDING',
     notes TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Index for faster lookups
-CREATE INDEX idx_pos_transactions_number ON pos_transactions(transaction_number);
-CREATE INDEX idx_pos_transactions_patient ON pos_transactions(patient_id);
-CREATE INDEX idx_pos_transactions_cashier ON pos_transactions(cashier_id);
-CREATE INDEX idx_pos_transactions_date ON pos_transactions(created_at);
-
--- Table: pos_transaction_items
--- Stores individual items in each transaction
-CREATE TABLE pos_transaction_items (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    transaction_id UUID NOT NULL REFERENCES pos_transactions(id) ON DELETE CASCADE,
+    
+    -- Item-level fields (one row per item in the transaction)
     product_id UUID REFERENCES inventory_products(id) ON DELETE SET NULL,
     service_name VARCHAR(200), -- For services like consultations, lab tests
     product_name VARCHAR(200) NOT NULL, -- Store name for historical records
@@ -936,12 +925,18 @@ CREATE TABLE pos_transaction_items (
     unit_price NUMERIC(10, 2) NOT NULL,
     line_total NUMERIC(10, 2) NOT NULL,
     batch_id UUID REFERENCES inventory_product_batches(id) ON DELETE SET NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW()
+    
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Index for faster lookups
-CREATE INDEX idx_pos_items_transaction ON pos_transaction_items(transaction_id);
-CREATE INDEX idx_pos_items_product ON pos_transaction_items(product_id);
+-- Indexes for faster lookups
+CREATE INDEX idx_pos_sales_number ON pos_sales(transaction_number);
+CREATE INDEX idx_pos_sales_patient ON pos_sales(patient_id);
+CREATE INDEX idx_pos_sales_cashier ON pos_sales(cashier_id);
+CREATE INDEX idx_pos_sales_date ON pos_sales(created_at);
+CREATE INDEX idx_pos_sales_product ON pos_sales(product_id);
+CREATE INDEX idx_pos_sales_status ON pos_sales(status);
 
 -- Table: pos_hold_transactions
 -- Stores temporarily held transactions
@@ -950,7 +945,7 @@ CREATE TABLE pos_hold_transactions (
     hold_reference VARCHAR(50) UNIQUE NOT NULL,
     cashier_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     patient_id UUID REFERENCES patients(id) ON DELETE SET NULL,
-    transaction_data JSONB NOT NULL, -- Store the entire transaction as JSON
+    transaction_data JSONB NOT NULL, -- Store the entire transaction as JSON (now contains pos_sales structure)
     notes TEXT,
     expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '24 hours'),
     created_at TIMESTAMPTZ DEFAULT NOW()
@@ -1001,14 +996,14 @@ CREATE INDEX idx_pos_services_category ON pos_services(category);
 CREATE OR REPLACE VIEW pos_daily_sales_summary AS
 SELECT 
     DATE(created_at) as sale_date,
-    COUNT(*) as total_transactions,
+    COUNT(DISTINCT transaction_number) as total_transactions,
     SUM(total_amount) as total_sales,
     SUM(CASE WHEN payment_method = 'CASH' THEN total_amount ELSE 0 END) as cash_sales,
     SUM(CASE WHEN payment_method = 'CARD' THEN total_amount ELSE 0 END) as card_sales,
     SUM(CASE WHEN payment_method = 'G-CASH' THEN total_amount ELSE 0 END) as gcash_sales,
     SUM(CASE WHEN payment_method = 'HMO_INSURANCE' THEN total_amount ELSE 0 END) as hmo_sales,
     AVG(total_amount) as average_transaction_value
-FROM pos_transactions 
+FROM pos_sales 
 WHERE status = 'COMPLETED'
 GROUP BY DATE(created_at)
 ORDER BY sale_date DESC;
@@ -1016,28 +1011,27 @@ ORDER BY sale_date DESC;
 -- View: pos_top_selling_items
 CREATE OR REPLACE VIEW pos_top_selling_items AS
 SELECT 
-    COALESCE(p.brand_name, t.service_name) as item_name,
-    SUM(t.quantity) as total_quantity_sold,
-    SUM(t.line_total) as total_revenue,
-    COUNT(DISTINCT t.transaction_id) as transaction_count
-FROM pos_transaction_items t
-LEFT JOIN inventory_products p ON t.product_id = p.id
-JOIN pos_transactions tr ON t.transaction_id = tr.id
-WHERE tr.status = 'COMPLETED'
-GROUP BY COALESCE(p.brand_name, t.service_name)
+    COALESCE(p.brand_name, s.service_name) as item_name,
+    SUM(s.quantity) as total_quantity_sold,
+    SUM(s.line_total) as total_revenue,
+    COUNT(DISTINCT s.transaction_number) as transaction_count
+FROM pos_sales s
+LEFT JOIN inventory_products p ON s.product_id = p.id
+WHERE s.status = 'COMPLETED'
+GROUP BY COALESCE(p.brand_name, s.service_name)
 ORDER BY total_quantity_sold DESC;
 
 -- View: pos_cashier_performance
 CREATE OR REPLACE VIEW pos_cashier_performance AS
 SELECT 
     u.first_name || ' ' || u.last_name as cashier_name,
-    COUNT(*) as total_transactions,
-    SUM(total_amount) as total_sales,
-    AVG(total_amount) as average_transaction_value,
-    COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) as completed_transactions,
-    COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled_transactions
-FROM pos_transactions t
-JOIN users u ON t.cashier_id = u.id
+    COUNT(DISTINCT s.transaction_number) as total_transactions,
+    SUM(s.total_amount) as total_sales,
+    AVG(s.total_amount) as average_transaction_value,
+    COUNT(CASE WHEN s.status = 'COMPLETED' THEN 1 END) as completed_transactions,
+    COUNT(CASE WHEN s.status = 'CANCELLED' THEN 1 END) as cancelled_transactions
+FROM pos_sales s
+JOIN users u ON s.cashier_id = u.id
 GROUP BY u.id, u.first_name, u.last_name
 ORDER BY total_sales DESC;
 
@@ -1090,6 +1084,20 @@ END $$;
 INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
 VALUES ('pos@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'POS', 'Admin', '+639999999998', 'POS_ADMIN', true);
 
+-- Ensure POS cashier user exists for POS transactions
+INSERT INTO users (id, email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
+VALUES (
+  'c9ce7ae0-9874-4150-9d6e-5e58c13559fd',
+  'cashier@example.com',
+  '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', -- password: password123
+  'POS',
+  'Cashier',
+  '+639999999997',
+  'POS_ADMIN',
+  true
+)
+ON CONFLICT (id) DO NOTHING;
+
 -- Insert sample POS services
 INSERT INTO pos_services (service_name, service_code, description, price, category) VALUES
 ('General Consultation', 'CONS001', 'Standard doctor consultation', 500.00, 'CONSULTATION'),
@@ -1099,6 +1107,52 @@ INSERT INTO pos_services (service_name, service_code, description, price, catego
 ('Urinalysis', 'LAB002', 'Urine analysis', 150.00, 'LAB_TEST'),
 ('X-Ray Chest', 'PROC001', 'Chest X-Ray examination', 400.00, 'PROCEDURE'),
 ('ECG', 'PROC002', 'Electrocardiogram', 250.00, 'PROCEDURE');
+
+-- Insert sample POS sales (combined transactions and items)
+INSERT INTO pos_sales (
+    transaction_number, patient_id, cashier_id, subtotal, discount_amount, discount_type, 
+    vat_amount, total_amount, payment_method, cash_received, change_given, status, 
+    product_id, product_name, quantity, unit_price, line_total, batch_id
+) VALUES
+-- Transaction 1: Patient 1, Cashier POS Admin, Biogesic purchase
+('TXN-001', 
+ (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')),
+ (SELECT id FROM users WHERE email = 'pos@medisync.com'),
+ 3.00, 0.00, NULL, 0.00, 3.00, 'CASH', 5.00, 2.00, 'COMPLETED',
+ (SELECT id FROM inventory_products WHERE brand_name = 'Biogesic 500mg'),
+ 'Biogesic 500mg', 1, 3.00, 3.00, NULL),
+
+-- Transaction 2: Patient 2, Cashier POS Admin, Amoxicillin purchase
+('TXN-002',
+ (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')),
+ (SELECT id FROM users WHERE email = 'pos@medisync.com'),
+ 10.00, 0.00, NULL, 0.00, 10.00, 'CASH', 10.00, 0.00, 'COMPLETED',
+ (SELECT id FROM inventory_products WHERE brand_name = 'Amoxicillin 500mg'),
+ 'Amoxicillin 500mg', 1, 10.00, 10.00, NULL),
+
+-- Transaction 3: Patient 3, Cashier POS Admin, Ventolin purchase
+('TXN-003',
+ (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')),
+ (SELECT id FROM users WHERE email = 'pos@medisync.com'),
+ 240.00, 0.00, NULL, 0.00, 240.00, 'CASH', 250.00, 10.00, 'COMPLETED',
+ (SELECT id FROM inventory_products WHERE brand_name = 'Ventolin Inhaler'),
+ 'Ventolin Inhaler', 1, 240.00, 240.00, NULL),
+
+-- Transaction 4: No patient, Cashier POS Admin, Multiple items with discount
+('TXN-004',
+ NULL,
+ (SELECT id FROM users WHERE email = 'pos@medisync.com'),
+ 18.00, 2.00, 'FIXED_AMOUNT', 0.00, 16.00, 'CASH', 20.00, 4.00, 'COMPLETED',
+ (SELECT id FROM inventory_products WHERE brand_name = 'Omeprazole 20mg'),
+ 'Omeprazole 20mg', 1, 12.00, 12.00, NULL),
+
+-- Transaction 4 continued: Second item in same transaction
+('TXN-004',
+ NULL,
+ (SELECT id FROM users WHERE email = 'pos@medisync.com'),
+ 18.00, 2.00, 'FIXED_AMOUNT', 0.00, 16.00, 'CASH', 20.00, 4.00, 'COMPLETED',
+ (SELECT id FROM inventory_products WHERE brand_name = 'Cetirizine 10mg'),
+ 'Cetirizine 10mg', 1, 6.00, 6.00, NULL);
 
 -- Insert sample POS discounts
 INSERT INTO pos_discounts (name, type, value, min_amount, max_amount) VALUES

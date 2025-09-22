@@ -31,9 +31,11 @@ import { useProductList, Product } from '../../INVENTORY/Products/brain/useProdu
 import { useAuth } from '../../src/context/AuthContext';
 import { useSocket } from '../../src/context/SocketContext';
 import { uniq } from 'lodash';
+import axios from 'axios';
 
 export default function POS() {
   const [showPayment, setShowPayment] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentTab, setCurrentTab] = useState(0);
   const { products, loading, categories, error, refetch } = useProductList();
   const [cart, setCart] = useState<{ [productId: string]: number }>({});
@@ -159,6 +161,63 @@ export default function POS() {
 
   // Check if there are items in cart
   const hasItemsInCart = Object.values(cart).some(qty => qty > 0);
+
+  // Helper to build cart items for backend
+  const getCartItems = () => {
+    return Object.entries(cart)
+      .filter(([_, qty]) => qty > 0)
+      .map(([productId, qty]) => {
+        const product = products.find(p => p.id === productId);
+        if (!product) return null;
+        return {
+          productId: product.id,
+          productName: product.brand_name,
+          quantity: qty,
+          unitPrice: product.sell_price,
+          lineTotal: qty * product.sell_price,
+          batchId: null // Add batch if needed
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  };
+
+  // Calculate totals
+  const subtotal = getCartItems().reduce((sum, item) => sum + item.lineTotal, 0);
+  const total = subtotal; // Add discount/vat logic if needed
+
+  // Handle payment submission
+  const handleSubmitPayment = async (paymentInfo: { cashReceived: number; changeGiven: number; paymentMethod: string; paymentReference?: string; }) => {
+    setIsSubmitting(true);
+    try {
+      const transactionNumber = 'TXN-' + Date.now();
+      const payload = {
+        transactionNumber,
+        patientId: null, // Add patient if needed
+        cashierId: user?.id,
+        subtotal,
+        discountAmount: 0,
+        discountType: null,
+        vatAmount: 0,
+        totalAmount: total,
+        paymentMethod: paymentInfo.paymentMethod,
+        paymentReference: paymentInfo.paymentReference || null,
+        cashReceived: paymentInfo.cashReceived,
+        changeGiven: paymentInfo.changeGiven,
+        status: 'COMPLETED',
+        notes: null,
+        items: getCartItems()
+      };
+      await axios.post('/api/pos/transactions/pay', payload);
+      await refetch(); // Ensure product list is refreshed with new stock
+      setCart({});
+      setShowPayment(false);
+      // Optionally show a receipt/confirmation here
+    } catch (err) {
+      alert('Failed to process payment');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <Box sx={{ 
@@ -531,7 +590,15 @@ export default function POS() {
         </Box>
       </Box>
 
-      <PaymentModal open={showPayment} onClose={() => setShowPayment(false)} />
+      <PaymentModal 
+        open={showPayment} 
+        onClose={() => setShowPayment(false)} 
+        onSubmit={handleSubmitPayment}
+        cart={cart}
+        products={products}
+        user={user}
+        isSubmitting={isSubmitting}
+      />
     </Box>
   );
 }

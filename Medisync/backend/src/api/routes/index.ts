@@ -10,6 +10,7 @@ import chatRoutes from './chat.routes';
 import notificationsRoutes from './notifications.routes';
 import inventoryApiRoutes from '../../../INVENTORY/routes/inventory.api.routes';
 import productRoutes from '../../../INVENTORY/routes/product.routes';
+import posRoutes from '../../../POS/routes/pos.routes';
 
 const router = Router();
 
@@ -119,6 +120,7 @@ router.use('/chat', chatRoutes);
 router.use('/notifications', notificationsRoutes);
 router.use('/inventory', inventoryApiRoutes);
 router.use('/inventory/product', productRoutes);
+router.use('/pos', posRoutes);
 // Other routes will be added here
 
 export default router;
