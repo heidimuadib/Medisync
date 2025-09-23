@@ -3,7 +3,6 @@ import { Box, Typography, Grid, IconButton, Tooltip, Divider, Fab } from '@mui/m
 import RefreshIcon from '@mui/icons-material/Refresh';
 import AddIcon from '@mui/icons-material/Add';
 import BoltIcon from '@mui/icons-material/Bolt';
-import ExpiringSoonCard from '../UI/ExpiringSoonCard';
 import QuickActions from '../UI/QuickActions';
 import { useInventoryDashboard } from '../brain/useInventoryDashboard';
 import GlassyKPI from '../UI/GlassyKPI';
@@ -76,9 +75,6 @@ export default function InventoryDashboard() {
         gap: 3,
         mb: 4
       }}>
-        <Box sx={{ height: '100%' }}>
-          <ExpiringSoonCard items={expiringSoon} />
-        </Box>
         <Box sx={{ height: '100%' }}>
           <TopFastMoving items={[]} title="Top 5 Fast-Moving (30d)" />
         </Box>
