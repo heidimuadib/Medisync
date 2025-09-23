@@ -28,9 +28,11 @@ export default function InventoryDashboard() {
   };
 
   return (
-    <Box sx={{ p: 3, bgcolor: 'linear-gradient(180deg, #eff6ff, #ffffff)', minHeight: '100vh' }}>
-      <TopBar darkMode={darkMode} onToggleDarkMode={() => setDarkMode(v => !v)} onSearch={setSearch} notifications={3} />
-      <Box sx={{ mt: 2 }}>
+    <Box sx={{ bgcolor: 'linear-gradient(180deg, #eff6ff, #ffffff)', minHeight: '100vh' }}>
+      <Box sx={{ position: 'sticky', top: 0, zIndex: 1000, bgcolor: 'linear-gradient(180deg, #eff6ff, #ffffff)', p: 3, pb: 0 }}>
+        <TopBar darkMode={darkMode} onToggleDarkMode={() => setDarkMode(v => !v)} onSearch={setSearch} notifications={3} />
+      </Box>
+      <Box sx={{ p: 3, pt: 2 }}>
         <Box>
 
       {error && (
