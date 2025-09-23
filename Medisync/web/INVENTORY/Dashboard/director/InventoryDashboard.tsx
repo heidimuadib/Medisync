@@ -103,9 +103,6 @@ export default function InventoryDashboard() {
         <Box sx={{ height: '100%' }}>
           <AIInsights suggestions={[{ text: 'Reorder Paracetamol 500mg: 120 units (7-day forecast)' }, { text: 'Increase safety stock for Amoxicillin 500mg by 20%' }]} />
         </Box>
-        <Box sx={{ height: '100%' }}>
-          <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} onGenerateReport={() => alert('Downloading report...')} />
-        </Box>
       </Box>
 
       {/* Floating quick actions */}
