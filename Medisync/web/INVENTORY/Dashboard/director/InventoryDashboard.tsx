@@ -42,35 +42,30 @@ export default function InventoryDashboard() {
         </Box>
       )}
 
-      <Box sx={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-        gap: 3,
-        mb: 3
-      }}>
-        <Box sx={{ height: '100%' }}>
-          <GlassyKPI title="Low Stock" value={lowStock.length} color="#ef4444" loading={loading} />
+      {/* KPI + Graph Row */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { md: '1.5fr 2fr', xs: '1fr' }, gap: 3, mb: 3 }}>
+        {/* Left: KPIs in 2x2 grid inside a parent container, then graph below */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {/* Parent container for KPIs */}
+          <Box sx={{ p: 2, borderRadius: 4, border: '1px solid #e0e7ef', bgcolor: 'rgba(255,255,255,0.7)', boxShadow: '0 4px 24px rgba(59,130,246,0.06)', mb: 2 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+              <GlassyKPI title="Low Stock" value={lowStock.length} color="#ef4444" loading={loading} />
+              <GlassyKPI title="Units on Hand" value={totalUnits} color="#3b82f6" loading={loading} />
+              <GlassyKPI title="Stockouts" value={stockoutCount} color="#ef4444" loading={loading} />
+              <GlassyKPI title="Expiring Soon" value={expiringSoon.length} color="#f59e0b" loading={loading} />
+            </Box>
+          </Box>
+          {/* Simple Stock Trend Bar Graph */}
+          <Box sx={{ p: 2, bgcolor: 'rgba(59,130,246,0.06)', borderRadius: 3, minHeight: 120 }}>
+            <Typography variant="overline" sx={{ color: '#0f172a', fontWeight: 700 }}>Stock Trend (Sample)</Typography>
+            <Box sx={{ width: '100%', height: 80, display: 'flex', alignItems: 'flex-end', gap: 1, mt: 1 }}>
+              {[30, 50, 40, 60, 35, 70, 55].map((v, i) => (
+                <Box key={i} sx={{ width: 16, height: v, bgcolor: '#3b82f6', borderRadius: 1 }} />
+              ))}
+            </Box>
+          </Box>
         </Box>
-        <Box sx={{ height: '100%' }}>
-          <GlassyKPI title="Expiring Soon" value={expiringSoon.length} color="#f59e0b" loading={loading} />
-        </Box>
-        <Box sx={{ height: '100%' }}>
-          <GlassyKPI title="Inventory Value" value={`₱${(totalValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`} color="#10b981" loading={loading} />
-        </Box>
-        <Box sx={{ height: '100%' }}>
-          <GlassyKPI title="Units on Hand" value={totalUnits} color="#3b82f6" loading={loading} />
-        </Box>
-      </Box>
-
-      <Box sx={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-        gap: 3,
-        mb: 3
-      }}>
-        <Box sx={{ height: '100%' }}>
-          <GlassyKPI title="Stockouts" value={stockoutCount} color="#ef4444" loading={loading} />
-        </Box>
+        {/* Right: Donut Chart */}
         <Box sx={{ height: '100%' }} onClick={() => setCategoryFilter(null)}>
           <DonutChart data={categoryBreakdown.map(c => ({ label: c.category, value: c.value }))} />
         </Box>
