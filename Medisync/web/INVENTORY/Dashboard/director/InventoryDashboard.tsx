@@ -8,7 +8,6 @@ import ExpiringSoonCard from '../UI/ExpiringSoonCard';
 import QuickActions from '../UI/QuickActions';
 import { useInventoryDashboard } from '../brain/useInventoryDashboard';
 import GlassyKPI from '../UI/GlassyKPI';
-import DonutChart from '../UI/DonutChart';
 import TopFastMoving from '../UI/TopFastMoving';
 import SlowMoving from '../UI/SlowMoving';
 import TopBar from '../UI/TopBar';
@@ -64,10 +63,6 @@ export default function InventoryDashboard() {
               ))}
             </Box>
           </Box>
-        </Box>
-        {/* Right: Donut Chart */}
-        <Box sx={{ height: '100%' }} onClick={() => setCategoryFilter(null)}>
-          <DonutChart data={categoryBreakdown.map(c => ({ label: c.category, value: c.value }))} />
         </Box>
       </Box>
 
