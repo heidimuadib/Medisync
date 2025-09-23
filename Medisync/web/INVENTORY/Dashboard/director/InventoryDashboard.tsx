@@ -3,7 +3,6 @@ import { Box, Typography, Grid, IconButton, Tooltip, Divider, Fab } from '@mui/m
 import RefreshIcon from '@mui/icons-material/Refresh';
 import AddIcon from '@mui/icons-material/Add';
 import BoltIcon from '@mui/icons-material/Bolt';
-import LowStockCard from '../UI/LowStockCard';
 import ExpiringSoonCard from '../UI/ExpiringSoonCard';
 import QuickActions from '../UI/QuickActions';
 import { useInventoryDashboard } from '../brain/useInventoryDashboard';
@@ -54,14 +53,17 @@ export default function InventoryDashboard() {
               <GlassyKPI title="Expiring Soon" value={expiringSoon.length} color="#f59e0b" loading={loading} graphData={[5, 8, 6, 7, 9, 6, 8]} />
             </Box>
           </Box>
-          {/* Simple Stock Trend Bar Graph */}
-          <Box sx={{ p: 2, bgcolor: 'rgba(59,130,246,0.06)', borderRadius: 3, minHeight: 120 }}>
-            <Typography variant="overline" sx={{ color: '#0f172a', fontWeight: 700 }}>Stock Trend (Sample)</Typography>
-            <Box sx={{ width: '100%', height: 80, display: 'flex', alignItems: 'flex-end', gap: 1, mt: 1 }}>
-              {[30, 50, 40, 60, 35, 70, 55].map((v, i) => (
-                <Box key={i} sx={{ width: 16, height: v, bgcolor: '#3b82f6', borderRadius: 1 }} />
-              ))}
-            </Box>
+        </Box>
+        {/* Right: Total Inventory Value and Quick Actions side by side */}
+        <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 3, width: '100%' }}>
+          <Box sx={{ p: 4, borderRadius: 4, border: '1px solid #10b98133', bgcolor: 'rgba(16,185,129,0.08)', boxShadow: '0 4px 24px rgba(16,185,129,0.10)', minWidth: 220, textAlign: 'center' }}>
+            <Typography variant="overline" sx={{ color: '#10b981', fontWeight: 900, fontSize: 18, letterSpacing: 2 }}>Total Inventory Value</Typography>
+            <Typography variant="h3" sx={{ color: '#0f172a', fontWeight: 900, mt: 2 }}>
+              ₱{(totalValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </Typography>
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 220 }}>
+            <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} onGenerateReport={() => alert('Downloading report...')} />
           </Box>
         </Box>
       </Box>
@@ -74,9 +76,6 @@ export default function InventoryDashboard() {
         gap: 3,
         mb: 4
       }}>
-        <Box sx={{ height: '100%' }}>
-          <LowStockCard items={lowStock} />
-        </Box>
         <Box sx={{ height: '100%' }}>
           <ExpiringSoonCard items={expiringSoon} />
         </Box>
