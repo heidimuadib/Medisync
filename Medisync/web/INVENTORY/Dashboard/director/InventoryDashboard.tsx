@@ -1,17 +1,25 @@
 import React from 'react';
-import { Box, Typography, Grid, IconButton, Tooltip, Divider } from '@mui/material';
+import { Box, Typography, Grid, IconButton, Tooltip, Divider, Fab } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import AddIcon from '@mui/icons-material/Add';
+import BoltIcon from '@mui/icons-material/Bolt';
 import LowStockCard from '../UI/LowStockCard';
 import ExpiringSoonCard from '../UI/ExpiringSoonCard';
-import InventoryValueCard from '../UI/InventoryValueCard';
 import QuickActions from '../UI/QuickActions';
 import { useInventoryDashboard } from '../brain/useInventoryDashboard';
-import MetricStatCard from '../UI/MetricStatCard';
-import CategoryPie from '../UI/CategoryPie';
+import GlassyKPI from '../UI/GlassyKPI';
+import DonutChart from '../UI/DonutChart';
 import TopFastMoving from '../UI/TopFastMoving';
+import SlowMoving from '../UI/SlowMoving';
+import TopBar from '../UI/TopBar';
+import AIInsights from '../UI/AIInsights';
+import HealthScore from '../UI/HealthScore';
 
 export default function InventoryDashboard() {
   const { lowStock, expiringSoon, totalValue, stockoutCount, totalUnits, categoryBreakdown, loading, error, refetch } = useInventoryDashboard();
+  const [darkMode, setDarkMode] = React.useState(false);
+  const [search, setSearch] = React.useState('');
+  const [categoryFilter, setCategoryFilter] = React.useState<string | null>(null);
 
   // Placeholder navigation handlers
   const handleReceiveStock = () => {
@@ -24,20 +32,10 @@ export default function InventoryDashboard() {
   };
 
   return (
-    <Box sx={{ p: 3, bgcolor: '#f8fafc', minHeight: '100vh' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, color: '#0f172a' }}>
-          Inventory Dashboard
-        </Typography>
-        <Tooltip title="Refresh">
-          <IconButton onClick={refetch}>
-            <RefreshIcon />
-          </IconButton>
-        </Tooltip>
-      </Box>
-      <Typography variant="body1" sx={{ color: '#64748b', mb: 3 }}>
-        Overview of your pharmacy inventory
-      </Typography>
+    <Box sx={{ p: 3, bgcolor: 'linear-gradient(180deg, #eff6ff, #ffffff)', minHeight: '100vh' }}>
+      <TopBar darkMode={darkMode} onToggleDarkMode={() => setDarkMode(v => !v)} onSearch={setSearch} notifications={3} />
+      <Box sx={{ mt: 2 }}>
+        <Box>
 
       {error && (
         <Box sx={{ mb: 2, color: '#b91c1c', bgcolor: '#fee2e2', border: '1px solid #fecaca', p: 2, borderRadius: 2 }}>
@@ -45,45 +43,101 @@ export default function InventoryDashboard() {
         </Box>
       )}
 
-      <Grid container spacing={3} sx={{ mb: 3 }}>
-        <Grid item xs={12} md={4}>
-          <MetricStatCard title="Low Stock Items" value={lowStock.length} color="#ef4444" loading={loading} />
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <MetricStatCard title="Expiring Batches" value={expiringSoon.length} color="#f59e0b" loading={loading} />
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <MetricStatCard title="Total Inventory Value" value={`₱${(totalValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`} color="#10b981" loading={loading} />
-        </Grid>
-      </Grid>
+      <Box sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+        gap: 3,
+        mb: 3
+      }}>
+        <Box sx={{ height: '100%' }}>
+          <GlassyKPI title="Low Stock" value={lowStock.length} color="#ef4444" loading={loading} />
+        </Box>
+        <Box sx={{ height: '100%' }}>
+          <GlassyKPI title="Expiring Soon" value={expiringSoon.length} color="#f59e0b" loading={loading} />
+        </Box>
+        <Box sx={{ height: '100%' }}>
+          <GlassyKPI title="Inventory Value" value={`₱${(totalValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`} color="#10b981" loading={loading} />
+        </Box>
+        <Box sx={{ height: '100%' }}>
+          <GlassyKPI title="Units on Hand" value={totalUnits} color="#3b82f6" loading={loading} />
+        </Box>
+      </Box>
 
-      <Grid container spacing={3} sx={{ mb: 3 }}>
-        <Grid item xs={12} md={4}>
-          <MetricStatCard title="Stockout Items" value={stockoutCount} color="#ef4444" loading={loading} />
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <MetricStatCard title="Total Units on Hand" value={totalUnits} color="#3b82f6" loading={loading} />
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <CategoryPie data={categoryBreakdown} />
-        </Grid>
-      </Grid>
+      <Box sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+        gap: 3,
+        mb: 3
+      }}>
+        <Box sx={{ height: '100%' }}>
+          <GlassyKPI title="Stockouts" value={stockoutCount} color="#ef4444" loading={loading} />
+        </Box>
+        <Box sx={{ height: '100%' }}>
+          <HealthScore score={Math.max(0, Math.min(100, 100 - (stockoutCount || 0) * 2))} />
+        </Box>
+        <Box sx={{ height: '100%' }} onClick={() => setCategoryFilter(null)}>
+          <DonutChart data={categoryBreakdown.map(c => ({ label: c.category, value: c.value }))} />
+        </Box>
+      </Box>
 
-      <Divider sx={{ my: 2 }} />
+      <Divider sx={{ my: 2, borderColor: 'rgba(59,130,246,0.2)' }} />
 
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} md={4}>
+      <Box sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+        gap: 3,
+        mb: 4
+      }}>
+        <Box sx={{ height: '100%' }}>
           <LowStockCard items={lowStock} />
-        </Grid>
-        <Grid item xs={12} md={4}>
+        </Box>
+        <Box sx={{ height: '100%' }}>
           <ExpiringSoonCard items={expiringSoon} />
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <TopFastMoving items={[]} />
-        </Grid>
-      </Grid>
+        </Box>
+        <Box sx={{ height: '100%' }}>
+          <TopFastMoving items={[]} title="Top 5 Fast-Moving (30d)" />
+        </Box>
+      </Box>
 
-      <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} />
+      <Box sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+        gap: 3,
+        mb: 4
+      }}>
+        <Box sx={{ height: '100%' }}>
+          <SlowMoving items={[]} />
+        </Box>
+        <Box sx={{ height: '100%' }}>
+          <TopFastMoving items={[]} title="Top 5 Fast-Moving (7d)" />
+        </Box>
+      </Box>
+
+      <Box sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+        gap: 3,
+        mb: 3
+      }}>
+        <Box sx={{ height: '100%' }}>
+          <AIInsights suggestions={[{ text: 'Reorder Paracetamol 500mg: 120 units (7-day forecast)' }, { text: 'Increase safety stock for Amoxicillin 500mg by 20%' }]} />
+        </Box>
+        <Box sx={{ height: '100%' }}>
+          <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} onGenerateReport={() => alert('Downloading report...')} />
+        </Box>
+      </Box>
+
+      {/* Floating quick actions */}
+      <Box sx={{ position: 'fixed', right: 24, bottom: 24, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Fab color="primary" sx={{ boxShadow: '0 10px 24px rgba(59,130,246,0.4)' }} onClick={handleAddProduct}>
+          <AddIcon />
+        </Fab>
+        <Fab color="secondary" sx={{ bgcolor: '#0ea5e9', '&:hover': { bgcolor: '#0284c7' }, boxShadow: '0 10px 24px rgba(14,165,233,0.4)' }} onClick={handleReceiveStock}>
+          <BoltIcon />
+        </Fab>
+      </Box>
+        </Box>
+      </Box>
     </Box>
   );
 }

@@ -1,0 +1,35 @@
+import React from 'react';
+import { Card, CardContent, Typography, Box } from '@mui/material';
+
+interface Item { name: string; qty: number }
+interface SlowMovingProps { items: Item[]; }
+
+export default function SlowMoving({ items }: SlowMovingProps) {
+  const min = Math.max(1, Math.min(...items.map(i => i.qty)) || 1);
+  return (
+    <Card sx={{ borderRadius: 4, border: '1px solid rgba(255,255,255,0.25)', bgcolor: 'rgba(255,255,255,0.25)', backdropFilter: 'blur(18px)', boxShadow: '0 12px 40px rgba(59,130,246,0.2)' }}>
+      <CardContent>
+        <Typography variant="overline" sx={{ fontWeight: 800, mb: 1, letterSpacing: 1, color: '#0f172a' }}>Top 5 Slow-Moving</Typography>
+        {items.length === 0 ? (
+          <Typography variant="body2" sx={{ color: '#64748b' }}>No data</Typography>
+        ) : (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            {items.slice(0,5).map((i, idx) => (
+              <Box key={idx}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>{i.name}</Typography>
+                  <Typography variant="body2" sx={{ color: '#64748b' }}>{i.qty}</Typography>
+                </Box>
+                <Box sx={{ height: 8, bgcolor: 'rgba(2,6,23,0.06)', borderRadius: 9999 }}>
+                  <Box sx={{ width: `${(i.qty / Math.max(min, 1)) * 20}%`, height: '100%', bgcolor: '#64748b', borderRadius: 9999, boxShadow: '0 0 8px rgba(100,116,139,0.4)' }} />
+                </Box>
+              </Box>
+            ))}
+          </Box>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+

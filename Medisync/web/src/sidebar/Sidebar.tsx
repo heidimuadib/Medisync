@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Box, Typography, List, ListItem, ListItemButton, ListItemText, Divider, Button } from '@mui/material';
+import { Box, Typography, List, ListItem, ListItemButton, ListItemText, Button, IconButton, Tooltip } from '@mui/material';
+import MenuIcon from '@mui/icons-material/Menu';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import PeopleIcon from '@mui/icons-material/People';
 import EventIcon from '@mui/icons-material/Event';
@@ -50,35 +51,58 @@ const Sidebar: React.FC = () => {
   if (user?.role === 'INVENTORY_ADMIN') navItems = inventoryNavItems;
   if (user?.role === 'POS_ADMIN') navItems = posNavItems;
 
+  const [collapsed, setCollapsed] = React.useState(false);
+  React.useEffect(() => {
+    const width = collapsed ? '80px' : '280px';
+    document.documentElement.style.setProperty('--sidebar-width', width);
+    return () => {
+      // optional cleanup does not reset to allow persistence across routes
+    };
+  }, [collapsed]);
+
   return (
     <Box
       sx={{
-        width: 280,
-        bgcolor: '#1e293b',
-        color: 'white',
+        width: collapsed ? 80 : 280,
+        transition: 'width 200ms ease',
+        color: '#0f172a',
         height: '100vh',
         position: 'fixed',
         left: 0,
         top: 0,
         zIndex: 1200,
-        boxShadow: 2,
         display: 'flex',
         flexDirection: 'column',
+        p: 1.5,
+        borderRadius: 0,
+        borderRight: '1px solid rgba(255,255,255,0.25)',
+        bgcolor: 'rgba(255,255,255,0.35)',
+        backdropFilter: 'blur(18px)',
+        boxShadow: '0 12px 40px rgba(59,130,246,0.25)'
       }}
     >
       {/* Header */}
-      <Box sx={{ p: 3, borderBottom: '1px solid #334155' }}>
-        <Typography variant="h6" sx={{ fontWeight: 700, color: 'white' }}>
-          MediSync
-        </Typography>
-        <Typography variant="body2" sx={{ color: '#94a3b8', mt: 0.5 }}>
-          {user?.role === 'DOCTOR' ? 'Doctor Panel' : user?.role === 'INVENTORY_ADMIN' ? 'Inventory Panel' : user?.role === 'POS_ADMIN' ? 'POS Panel' : 'Admin Panel'}
-        </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', px: 1, py: 1 }}>
+        {!collapsed && (
+          <Box>
+            <Typography variant="h6" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
+              MediSync
+            </Typography>
+            <Typography variant="body2" sx={{ color: '#64748b', mt: 0.25 }}>
+              {user?.role === 'DOCTOR' ? 'Doctor Panel' : user?.role === 'INVENTORY_ADMIN' ? 'Inventory Panel' : user?.role === 'POS_ADMIN' ? 'POS Panel' : 'Admin Panel'}
+            </Typography>
+          </Box>
+        )}
+        <Tooltip title={collapsed ? 'Expand' : 'Collapse'}>
+          <IconButton onClick={() => setCollapsed(v => !v)} size="small" sx={{ color: '#0f172a' }}>
+            <MenuIcon />
+          </IconButton>
+        </Tooltip>
       </Box>
 
       {/* Navigation */}
-      <Box sx={{ flex: 1, overflow: 'auto', py: 2 }}>
-        <List sx={{ px: 2 }}>
+      <Box sx={{ flex: 1, overflow: 'auto', py: 1 }}>
+        <List sx={{ px: 0.5 }}>
           {navItems.map((item) => (
             <ListItem key={item.path} disablePadding sx={{ mb: 1 }}>
               <ListItemButton
@@ -86,27 +110,29 @@ const Sidebar: React.FC = () => {
                 to={item.path}
                 sx={{
                   borderRadius: 2,
-                  py: 1.5,
-                  px: 2,
-                  bgcolor: isActive(item.path) ? '#3b82f6' : 'transparent',
-                  color: isActive(item.path) ? 'white' : '#94a3b8',
+                  py: 1.25,
+                  px: 1.25,
+                  bgcolor: isActive(item.path) ? 'rgba(59,130,246,0.15)' : 'transparent',
+                  color: isActive(item.path) ? '#0f172a' : '#475569',
                   '&:hover': {
-                    bgcolor: isActive(item.path) ? '#2563eb' : '#334155',
-                    color: 'white',
+                    bgcolor: 'rgba(59,130,246,0.1)',
+                    boxShadow: '0 0 12px rgba(59,130,246,0.35)'
                   },
                   transition: 'all 0.2s ease',
                 }}
               >
-                <Box sx={{ mr: 2, display: 'flex', alignItems: 'center' }}>
+                <Box sx={{ mr: collapsed ? 0 : 2, display: 'flex', alignItems: 'center', color: '#3b82f6' }}>
                   {item.icon}
                 </Box>
-                <ListItemText 
-                  primary={item.label}
-                  primaryTypographyProps={{
-                    fontWeight: isActive(item.path) ? 600 : 500,
-                    fontSize: '0.95rem',
-                  }}
-                />
+                {!collapsed && (
+                  <ListItemText 
+                    primary={item.label}
+                    primaryTypographyProps={{
+                      fontWeight: isActive(item.path) ? 700 : 600,
+                      fontSize: '0.95rem',
+                    }}
+                  />
+                )}
               </ListItemButton>
             </ListItem>
           ))}
@@ -114,13 +140,15 @@ const Sidebar: React.FC = () => {
       </Box>
 
       {/* Footer */}
-      <Box sx={{ p: 3, borderTop: '1px solid #334155', display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <Button variant="outlined" color="inherit" size="small" onClick={() => { localStorage.clear(); window.location.assign('/login'); }}>
+      <Box sx={{ px: 1, pb: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <Button variant="outlined" color="primary" size="small" sx={{ borderRadius: 2 }} onClick={() => { localStorage.clear(); window.location.assign('/login'); }}>
           Logout
         </Button>
-        <Typography variant="body2" sx={{ color: '#94a3b8', textAlign: 'center' }}>
-          © 2024 MediSync
-        </Typography>
+        {!collapsed && (
+          <Typography variant="body2" sx={{ color: '#64748b', textAlign: 'center' }}>
+            © 2024 MediSync
+          </Typography>
+        )}
       </Box>
     </Box>
   );

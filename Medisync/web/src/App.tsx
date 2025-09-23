@@ -29,7 +29,7 @@ function AppRoutes() {
       {/* Sidebar - only show for authenticated users and not POS */}
       {user && !isPOS && <Sidebar />}
       {/* Main content area */}
-      <Box sx={{ flex: 1, ml: user && !isPOS ? '280px' : 0, transition: 'margin-left 0.3s ease' }}>
+      <Box sx={{ flex: 1, ml: user && !isPOS ? 'var(--sidebar-width, 280px)' : 0, transition: 'margin-left 0.2s ease' }}>
         <Routes>
           {/* Landing route: always send to login to avoid auto-jumping to any panel */}
           <Route path="/" element={<Navigate to="/login" replace />} />
