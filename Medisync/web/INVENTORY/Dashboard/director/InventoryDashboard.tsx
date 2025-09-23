@@ -13,7 +13,6 @@ import TopFastMoving from '../UI/TopFastMoving';
 import SlowMoving from '../UI/SlowMoving';
 import TopBar from '../UI/TopBar';
 import AIInsights from '../UI/AIInsights';
-import HealthScore from '../UI/HealthScore';
 
 export default function InventoryDashboard() {
   const { lowStock, expiringSoon, totalValue, stockoutCount, totalUnits, categoryBreakdown, loading, error, refetch } = useInventoryDashboard();
@@ -71,9 +70,6 @@ export default function InventoryDashboard() {
       }}>
         <Box sx={{ height: '100%' }}>
           <GlassyKPI title="Stockouts" value={stockoutCount} color="#ef4444" loading={loading} />
-        </Box>
-        <Box sx={{ height: '100%' }}>
-          <HealthScore score={Math.max(0, Math.min(100, 100 - (stockoutCount || 0) * 2))} />
         </Box>
         <Box sx={{ height: '100%' }} onClick={() => setCategoryFilter(null)}>
           <DonutChart data={categoryBreakdown.map(c => ({ label: c.category, value: c.value }))} />
