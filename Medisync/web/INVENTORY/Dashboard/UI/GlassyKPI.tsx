@@ -9,9 +9,12 @@ interface GlassyKPIProps {
   color?: string;
   loading?: boolean;
   icon?: React.ReactNode;
+  graphData?: number[]; // New prop for sparkline/bar data
 }
 
-export default function GlassyKPI({ title, value, subtitle, color = '#3b82f6', loading, icon }: GlassyKPIProps) {
+export default function GlassyKPI({ title, value, subtitle, color = '#3b82f6', loading, icon, graphData }: GlassyKPIProps) {
+  // Use default data if none provided
+  const data = graphData || [10, 30, 20, 40, 25, 35, 50];
   return (
     <Card sx={{
       borderRadius: 4,
@@ -30,8 +33,20 @@ export default function GlassyKPI({ title, value, subtitle, color = '#3b82f6', l
               {title}
             </Typography>
           </Box>
-          {/* microchart placeholder */}
-          <Box sx={{ width: 80, height: 24, borderRadius: 2, background: `linear-gradient(90deg, ${color}33, transparent)` }} />
+          {/* Futuristic microchart: animated sparkline/bar */}
+          <Box sx={{ width: 80, height: 24, display: 'flex', alignItems: 'flex-end', gap: 0.5 }}>
+            {data.map((v, i) => (
+              <Box key={i} sx={{
+                width: 8,
+                height: `${v * 0.4}px`,
+                bgcolor: color,
+                borderRadius: 2,
+                boxShadow: `0 0 8px ${color}99`,
+                transition: 'height 0.4s cubic-bezier(.4,2,.6,1)',
+                animation: `kpiBarAnim 1.2s ${0.1 * i}s both`
+              }} />
+            ))}
+          </Box>
         </Box>
         <Box sx={{ mt: 1.5, display: 'flex', alignItems: 'baseline', gap: 1 }}>
           <Typography variant="h4" sx={{ fontWeight: 900, color }}>
@@ -49,6 +64,13 @@ export default function GlassyKPI({ title, value, subtitle, color = '#3b82f6', l
           </Box>
         )}
       </CardContent>
+      <style>{`
+        @keyframes kpiBarAnim {
+          0% { height: 0; opacity: 0.5; }
+          80% { opacity: 1; }
+          100% { opacity: 1; }
+        }
+      `}</style>
     </Card>
   );
 }
