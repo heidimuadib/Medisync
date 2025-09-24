@@ -1,8 +1,6 @@
 import React from 'react';
-import { Box, Typography, Grid, IconButton, Tooltip, Divider, Fab } from '@mui/material';
+import { Box, Typography, Grid, IconButton, Tooltip, Divider } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import AddIcon from '@mui/icons-material/Add';
-import BoltIcon from '@mui/icons-material/Bolt';
 import QuickActions from '../UI/QuickActions';
 import { useInventoryDashboard } from '../brain/useInventoryDashboard';
 import StockStats from '../UI/StockStats';
@@ -90,15 +88,7 @@ export default function InventoryDashboard() {
         </Box>
       </Box>
 
-      {/* Floating quick actions */}
-      <Box sx={{ position: 'fixed', right: 24, bottom: 24, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        <Fab color="primary" sx={{ boxShadow: '0 10px 24px rgba(59,130,246,0.4)' }} onClick={handleAddProduct}>
-          <AddIcon />
-        </Fab>
-        <Fab color="secondary" sx={{ bgcolor: '#0ea5e9', '&:hover': { bgcolor: '#0284c7' }, boxShadow: '0 10px 24px rgba(14,165,233,0.4)' }} onClick={handleReceiveStock}>
-          <BoltIcon />
-        </Fab>
-      </Box>
+      
         </Box>
       </Box>
     </Box>
