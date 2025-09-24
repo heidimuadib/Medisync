@@ -6,8 +6,8 @@ import BoltIcon from '@mui/icons-material/Bolt';
 import QuickActions from '../UI/QuickActions';
 import { useInventoryDashboard } from '../brain/useInventoryDashboard';
 import StockStats from '../UI/StockStats';
-import TopFastMoving from '../UI/TopFastMoving';
-import SlowMoving from '../UI/SlowMoving';
+import FastMovingPanel from '../UI/FastMovingPanel';
+import SlowMovingPanel from '../UI/SlowMovingPanel';
 import TopBar from '../UI/TopBar';
 import AIInsights from '../UI/AIInsights';
 
@@ -53,46 +53,31 @@ export default function InventoryDashboard() {
             loading={loading}
           />
         </Box>
-        {/* Right: Total Inventory Value and Quick Actions side by side (narrow) */}
-        <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'stretch', justifyContent: 'center', gap: 2, width: '100%' }}>
-          <Box sx={{ p: 4, borderRadius: 4, border: '1px solid #10b98133', bgcolor: 'rgba(16,185,129,0.08)', boxShadow: '0 4px 24px rgba(16,185,129,0.10)', minWidth: 220, textAlign: 'center', height: 300, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-            <Typography variant="overline" sx={{ color: '#10b981', fontWeight: 900, fontSize: 18, letterSpacing: 2 }}>Total Inventory Value</Typography>
-            <Typography variant="h3" sx={{ color: '#0f172a', fontWeight: 900, mt: 2 }}>
-              ₱{(totalValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </Typography>
+        {/* Right: Column with (Top row) Total Inventory Value + Quick Actions, (Below) Fast/Slow panels */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%' }}>
+          <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'stretch', justifyContent: 'center', gap: 2, width: '100%' }}>
+            <Box sx={{ p: 4, borderRadius: 4, border: '1px solid #10b98133', bgcolor: 'rgba(16,185,129,0.08)', boxShadow: '0 4px 24px rgba(16,185,129,0.10)', minWidth: 220, textAlign: 'center', height: 300, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+              <Typography variant="overline" sx={{ color: '#10b981', fontWeight: 900, fontSize: 18, letterSpacing: 2 }}>Total Inventory Value</Typography>
+              <Typography variant="h3" sx={{ color: '#0f172a', fontWeight: 900, mt: 2 }}>
+                ₱{(totalValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </Typography>
+            </Box>
+            <Box sx={{ flex: 0, width: 280, maxWidth: 300, height: 300 }}>
+              <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} onGenerateReport={() => alert('Downloading report...')} />
+            </Box>
           </Box>
-          <Box sx={{ flex: 0, width: 280, maxWidth: 300, height: 300 }}>
-            <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} onGenerateReport={() => alert('Downloading report...')} />
+          <Box sx={{ borderRadius: 4, border: '1px solid rgba(59,130,246,0.2)', bgcolor: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(10px)', boxShadow: '0 8px 24px rgba(59,130,246,0.08)', p: 2 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { md: '1fr 1fr', xs: '1fr' }, gap: 2 }}>
+              <FastMovingPanel items={[]} defaultRange="30d" embedded />
+              <SlowMovingPanel items={[]} defaultRange="30d" embedded />
+            </Box>
           </Box>
         </Box>
       </Box>
 
       <Divider sx={{ my: 2, borderColor: 'rgba(59,130,246,0.2)' }} />
 
-      <Box sx={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-        gap: 3,
-        mb: 4
-      }}>
-        <Box sx={{ height: '100%' }}>
-          <TopFastMoving items={[]} title="Top 5 Fast-Moving (30d)" />
-        </Box>
-      </Box>
-
-      <Box sx={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-        gap: 3,
-        mb: 4
-      }}>
-        <Box sx={{ height: '100%' }}>
-          <SlowMoving items={[]} />
-        </Box>
-        <Box sx={{ height: '100%' }}>
-          <TopFastMoving items={[]} title="Top 5 Fast-Moving (7d)" />
-        </Box>
-      </Box>
+      {/* Additional analytics rows can go below if needed */}
 
       <Box sx={{
         display: 'grid',

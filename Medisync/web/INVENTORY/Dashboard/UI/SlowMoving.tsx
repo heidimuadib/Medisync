@@ -2,14 +2,23 @@ import React from 'react';
 import { Card, CardContent, Typography, Box } from '@mui/material';
 
 interface Item { name: string; qty: number }
-interface SlowMovingProps { items: Item[]; }
+interface SlowMovingProps { 
+  items: Item[]; 
+  showTitle?: boolean;
+  headerRight?: React.ReactNode;
+}
 
-export default function SlowMoving({ items }: SlowMovingProps) {
+export default function SlowMoving({ items, showTitle = true, headerRight }: SlowMovingProps) {
   const min = Math.max(1, Math.min(...items.map(i => i.qty)) || 1);
   return (
     <Card sx={{ borderRadius: 4, border: '1px solid rgba(255,255,255,0.25)', bgcolor: 'rgba(255,255,255,0.25)', backdropFilter: 'blur(18px)', boxShadow: '0 12px 40px rgba(59,130,246,0.2)' }}>
       <CardContent>
-        <Typography variant="overline" sx={{ fontWeight: 800, mb: 1, letterSpacing: 1, color: '#0f172a' }}>Top 5 Slow-Moving</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+          {showTitle && (
+            <Typography variant="overline" sx={{ fontWeight: 800, letterSpacing: 1, color: '#0f172a' }}>Top 5 Slow-Moving</Typography>
+          )}
+          {headerRight}
+        </Box>
         {items.length === 0 ? (
           <Typography variant="body2" sx={{ color: '#64748b' }}>No data</Typography>
         ) : (
