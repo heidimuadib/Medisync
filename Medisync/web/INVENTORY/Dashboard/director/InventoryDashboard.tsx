@@ -54,14 +54,14 @@ export default function InventoryDashboard() {
           />
         </Box>
         {/* Right: Total Inventory Value and Quick Actions side by side (narrow) */}
-        <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 2, width: '100%' }}>
-          <Box sx={{ p: 4, borderRadius: 4, border: '1px solid #10b98133', bgcolor: 'rgba(16,185,129,0.08)', boxShadow: '0 4px 24px rgba(16,185,129,0.10)', minWidth: 220, textAlign: 'center' }}>
+        <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'stretch', justifyContent: 'center', gap: 2, width: '100%' }}>
+          <Box sx={{ p: 4, borderRadius: 4, border: '1px solid #10b98133', bgcolor: 'rgba(16,185,129,0.08)', boxShadow: '0 4px 24px rgba(16,185,129,0.10)', minWidth: 220, textAlign: 'center', height: 300, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
             <Typography variant="overline" sx={{ color: '#10b981', fontWeight: 900, fontSize: 18, letterSpacing: 2 }}>Total Inventory Value</Typography>
             <Typography variant="h3" sx={{ color: '#0f172a', fontWeight: 900, mt: 2 }}>
               ₱{(totalValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </Typography>
           </Box>
-          <Box sx={{ flex: 0, width: 280, maxWidth: 300 }}>
+          <Box sx={{ flex: 0, width: 280, maxWidth: 300, height: 300 }}>
             <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} onGenerateReport={() => alert('Downloading report...')} />
           </Box>
         </Box>

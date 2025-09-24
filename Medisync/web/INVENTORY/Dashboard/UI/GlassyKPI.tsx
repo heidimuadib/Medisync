@@ -10,9 +10,10 @@ interface GlassyKPIProps {
   loading?: boolean;
   icon?: React.ReactNode;
   graphData?: number[]; // New prop for sparkline/bar data
+  cardHeight?: number; // Optional fixed card height
 }
 
-export default function GlassyKPI({ title, value, subtitle, color = '#3b82f6', loading, icon, graphData }: GlassyKPIProps) {
+export default function GlassyKPI({ title, value, subtitle, color = '#3b82f6', loading, icon, graphData, cardHeight = 140 }: GlassyKPIProps) {
   // Use default data if none provided
   const data = graphData || [10, 30, 20, 40, 25, 35, 50];
   return (
@@ -21,9 +22,10 @@ export default function GlassyKPI({ title, value, subtitle, color = '#3b82f6', l
       border: '1px solid rgba(255,255,255,0.25)',
       bgcolor: 'rgba(255,255,255,0.25)',
       backdropFilter: 'blur(18px)',
-      boxShadow: '0 12px 40px rgba(59,130,246,0.25)'
+      boxShadow: '0 12px 40px rgba(59,130,246,0.25)',
+      height: cardHeight
     }}>
-      <CardContent>
+      <CardContent sx={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
             <Box sx={{ color }}>

@@ -1,6 +1,9 @@
 import React from 'react';
 import { Box } from '@mui/material';
-import GlassyKPI from './GlassyKPI';
+import LowStockKPI from './LowStockKPI';
+import UnitsOnHandKPI from './UnitsOnHandKPI';
+import StockoutsKPI from './StockoutsKPI';
+import ExpiringSoonKPI from './ExpiringSoonKPI';
 
 interface StockStatsProps {
   lowStock: any[];
@@ -25,47 +28,14 @@ export default function StockStats({
       bgcolor: 'rgba(255,255,255,0.7)', 
       boxShadow: '0 4px 24px rgba(59,130,246,0.06)', 
       mb: 2, 
-      height: 280, 
       width: '100%', 
-      maxWidth: '100%' 
+      maxWidth: '100%'
     }}>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-        <Box sx={{ height: 120 }}>
-          <GlassyKPI 
-            title="Low Stock" 
-            value={lowStock.length} 
-            color="#ef4444" 
-            loading={loading} 
-            graphData={[10, 20, 15, 30, 25, 18, 22]} 
-          />
-        </Box>
-        <Box sx={{ height: 120 }}>
-          <GlassyKPI 
-            title="Units on Hand" 
-            value={totalUnits} 
-            color="#3b82f6" 
-            loading={loading} 
-            graphData={[40, 38, 42, 45, 43, 41, 44]} 
-          />
-        </Box>
-        <Box sx={{ height: 120 }}>
-          <GlassyKPI 
-            title="Stockouts" 
-            value={stockoutCount} 
-            color="#ef4444" 
-            loading={loading} 
-            graphData={[2, 3, 1, 4, 2, 3, 2]} 
-          />
-        </Box>
-        <Box sx={{ height: 120 }}>
-          <GlassyKPI 
-            title="Expiring Soon" 
-            value={expiringSoon.length} 
-            color="#f59e0b" 
-            loading={loading} 
-            graphData={[5, 8, 6, 7, 9, 6, 8]} 
-          />
-        </Box>
+        <LowStockKPI count={lowStock.length} loading={loading} />
+        <UnitsOnHandKPI totalUnits={totalUnits} loading={loading} />
+        <StockoutsKPI count={stockoutCount} loading={loading} />
+        <ExpiringSoonKPI count={expiringSoon.length} loading={loading} />
       </Box>
     </Box>
   );
