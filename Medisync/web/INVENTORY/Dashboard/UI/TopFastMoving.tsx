@@ -14,7 +14,7 @@ const TopFastMoving: React.FC<TopFastMovingProps> = ({ items, title = 'Top 3 Fas
   const max = Math.max(1, ...items.map(i => i.qty));
   return (
     <Card sx={{ borderRadius: 4, border: '1px solid rgba(255,255,255,0.25)', bgcolor: 'rgba(255,255,255,0.25)', backdropFilter: 'blur(18px)', boxShadow: '0 12px 40px rgba(59,130,246,0.2)' }}>
-      <CardContent>
+      <CardContent sx={{ minHeight: 285, display: 'flex', flexDirection: 'column', justifyContent: items.length === 0 ? 'flex-end' : 'flex-start', height: '100%' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
           {showTitle && (
             <Typography variant="overline" sx={{ fontWeight: 800, letterSpacing: 1, color: '#0f172a' }}>{title}</Typography>
@@ -22,7 +22,9 @@ const TopFastMoving: React.FC<TopFastMovingProps> = ({ items, title = 'Top 3 Fas
           {headerRight}
         </Box>
         {items.length === 0 ? (
-          <Typography variant="body2" sx={{ color: '#64748b' }}>No sales data</Typography>
+          <Box sx={{ flex: 1, display: 'flex', alignItems: 'flex-end' }}>
+            <Typography variant="body2" sx={{ color: '#64748b' }}>No sales data</Typography>
+          </Box>
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             {items.map((i, idx) => (

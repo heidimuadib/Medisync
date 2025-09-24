@@ -64,8 +64,8 @@ export default function InventoryDashboard() {
               <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} onGenerateReport={() => alert('Downloading report...')} />
             </Box>
           </Box>
-          <Box sx={{ borderRadius: 4, border: '1px solid rgba(59,130,246,0.2)', bgcolor: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(10px)', boxShadow: '0 8px 24px rgba(59,130,246,0.08)', p: 2, mt: 2, position: 'relative' }}>
-            <Box sx={{ display: 'grid', gridTemplateColumns: { md: '1fr 1fr', xs: '1fr' }, gap: 2 }}>
+          <Box sx={{ borderRadius: 4, border: '1px solid rgba(59,130,246,0.2)', bgcolor: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(10px)', boxShadow: '0 8px 24px rgba(59,130,246,0.08)', p: 2, mt: 2, position: 'relative', height: 318 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { md: '1fr 1fr', xs: '1fr' }, gap: 2, height: '100%' }}>
               <FastMovingPanel items={[]} defaultRange="30d" embedded />
               <SlowMovingPanel items={[]} defaultRange="30d" embedded />
             </Box>
