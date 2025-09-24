@@ -68,7 +68,7 @@ export default function ProductList() {
   return (
     <Box sx={{ p: 3, bgcolor: '#f8fafc', minHeight: '100vh' }}>
       <Typography variant="h4" sx={{ fontWeight: 700, color: '#1e293b', mb: 3 }}>
-        Product List
+        Inventory List
       </Typography>
       <ProductListToolbar
         search={search}
