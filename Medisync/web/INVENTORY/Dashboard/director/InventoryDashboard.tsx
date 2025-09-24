@@ -53,7 +53,7 @@ export default function InventoryDashboard() {
         </Box>
         {/* Right: Column with (Top row) Total Inventory Value + Quick Actions, (Below) Fast/Slow panels */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%' }}>
-          <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'stretch', justifyContent: 'center', gap: 2, width: '100%' }}>
+          <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'stretch', justifyContent: 'flex-start', gap: 2, width: '100%' }}>
             <Box sx={{ p: 4, borderRadius: 4, border: '1px solid #10b98133', bgcolor: 'rgba(16,185,129,0.08)', boxShadow: '0 4px 24px rgba(16,185,129,0.10)', minWidth: 220, textAlign: 'center', height: 300, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <Typography variant="overline" sx={{ color: '#10b981', fontWeight: 900, fontSize: 18, letterSpacing: 2 }}>Total Inventory Value</Typography>
               <Typography variant="h3" sx={{ color: '#0f172a', fontWeight: 900, mt: 2 }}>
@@ -64,7 +64,7 @@ export default function InventoryDashboard() {
               <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} onGenerateReport={() => alert('Downloading report...')} />
             </Box>
           </Box>
-          <Box sx={{ borderRadius: 4, border: '1px solid rgba(59,130,246,0.2)', bgcolor: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(10px)', boxShadow: '0 8px 24px rgba(59,130,246,0.08)', p: 2 }}>
+          <Box sx={{ borderRadius: 4, border: '1px solid rgba(59,130,246,0.2)', bgcolor: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(10px)', boxShadow: '0 8px 24px rgba(59,130,246,0.08)', p: 2, mt: 2, position: 'relative' }}>
             <Box sx={{ display: 'grid', gridTemplateColumns: { md: '1fr 1fr', xs: '1fr' }, gap: 2 }}>
               <FastMovingPanel items={[]} defaultRange="30d" embedded />
               <SlowMovingPanel items={[]} defaultRange="30d" embedded />
