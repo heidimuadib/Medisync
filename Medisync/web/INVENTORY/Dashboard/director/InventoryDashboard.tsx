@@ -41,8 +41,8 @@ export default function InventoryDashboard() {
         </Box>
       )}
 
-      {/* KPI + Graph Row */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { md: '1.5fr 2fr', xs: '1fr' }, gap: 3, mb: 3 }}>
+      {/* KPI + Actions Row */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { md: '2.5fr 1fr', xs: '1fr' }, gap: 3, mb: 3 }}>
         {/* Left: Stock Statistics */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <StockStats 
@@ -53,15 +53,15 @@ export default function InventoryDashboard() {
             loading={loading}
           />
         </Box>
-        {/* Right: Total Inventory Value and Quick Actions side by side */}
-        <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 3, width: '100%' }}>
+        {/* Right: Total Inventory Value and Quick Actions side by side (narrow) */}
+        <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 2, width: '100%' }}>
           <Box sx={{ p: 4, borderRadius: 4, border: '1px solid #10b98133', bgcolor: 'rgba(16,185,129,0.08)', boxShadow: '0 4px 24px rgba(16,185,129,0.10)', minWidth: 220, textAlign: 'center' }}>
             <Typography variant="overline" sx={{ color: '#10b981', fontWeight: 900, fontSize: 18, letterSpacing: 2 }}>Total Inventory Value</Typography>
             <Typography variant="h3" sx={{ color: '#0f172a', fontWeight: 900, mt: 2 }}>
               ₱{(totalValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </Typography>
           </Box>
-          <Box sx={{ flex: 1, minWidth: 220 }}>
+          <Box sx={{ flex: 0, width: 280, maxWidth: 300 }}>
             <QuickActions onReceiveStock={handleReceiveStock} onAddProduct={handleAddProduct} onGenerateReport={() => alert('Downloading report...')} />
           </Box>
         </Box>
