@@ -28,8 +28,8 @@ const Sidebar: React.FC = () => {
   ];
 
   const inventoryNavItems = [
-    { path: '/inventory/dashboard', label: 'Inventory Dashboard', icon: <DashboardIcon /> },
-    { path: '/inventory/products', label: 'Products', icon: <AssignmentIcon /> },
+    { path: '/inventory/dashboard', label: 'Dashboard', icon: <DashboardIcon /> },
+    { path: '/inventory/products', label: 'Inventory', icon: <AssignmentIcon /> },
     { path: '/inventory/receive', label: 'Receive Stock', icon: <QueueIcon /> },
     { path: '/inventory/suppliers', label: 'Suppliers', icon: <PeopleIcon /> },
     { path: '/inventory/reports', label: 'Reports', icon: <AssignmentIcon /> },
