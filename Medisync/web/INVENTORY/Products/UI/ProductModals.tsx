@@ -98,8 +98,8 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
         px: { xs: 0, sm: 1 },
       }}>
         <Grid container spacing={2} sx={{ mt: 0 }}>
-          <Grid item xs={12}><TextField fullWidth label="Brand Name" value={form.brand_name} onChange={e => set('brand_name', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
-          <Grid item xs={12}><TextField fullWidth label="Generic Name" value={form.generic_name} onChange={e => set('generic_name', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Brand Name" value={form.brand_name} onChange={e => set('brand_name', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Generic Name" value={form.generic_name} onChange={e => set('generic_name', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
           <Grid item xs={6}><TextField fullWidth label="Category" value={form.category} onChange={e => set('category', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
           <Grid item xs={6}><TextField fullWidth label="Subcategory" value={form.subcategory} onChange={e => set('subcategory', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
           
