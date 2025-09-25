@@ -76,19 +76,37 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
     onSubmit(payload);
   };
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{product ? 'Edit Product' : 'Add New Product'}</DialogTitle>
-      <DialogContent>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{
+      sx: {
+        background: 'rgba(255,255,255,0.85)',
+        backdropFilter: 'blur(18px)',
+        borderRadius: 5,
+        boxShadow: '0 8px 40px 0 rgba(59,130,246,0.18)',
+        border: '1.5px solid rgba(59,130,246,0.10)',
+        p: { xs: 1.5, sm: 3 },
+      }
+    }}>
+      <DialogTitle sx={{
+        fontWeight: 800,
+        fontSize: { xs: '1.3rem', sm: '1.7rem' },
+        color: '#0f172a',
+        letterSpacing: '-0.01em',
+        pb: 0.5,
+      }}>{product ? 'Edit Product' : 'Add New Product'}</DialogTitle>
+      <DialogContent sx={{
+        mt: 0.5,
+        px: { xs: 0, sm: 1 },
+      }}>
         <Grid container spacing={2} sx={{ mt: 0 }}>
-          <Grid item xs={12}><TextField fullWidth label="Brand Name" value={form.brand_name} onChange={e => set('brand_name', e.target.value)} required /></Grid>
-          <Grid item xs={12}><TextField fullWidth label="Generic Name" value={form.generic_name} onChange={e => set('generic_name', e.target.value)} required /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Category" value={form.category} onChange={e => set('category', e.target.value)} required /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Subcategory" value={form.subcategory} onChange={e => set('subcategory', e.target.value)} required /></Grid>
+          <Grid item xs={12}><TextField fullWidth label="Brand Name" value={form.brand_name} onChange={e => set('brand_name', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
+          <Grid item xs={12}><TextField fullWidth label="Generic Name" value={form.generic_name} onChange={e => set('generic_name', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Category" value={form.category} onChange={e => set('category', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Subcategory" value={form.subcategory} onChange={e => set('subcategory', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
           
           {/* Image Upload Section */}
           <Grid item xs={12}>
-            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Product Image</Typography>
-            <Box sx={{ border: '2px dashed #e0e0e0', borderRadius: 2, p: 2, textAlign: 'center', bgcolor: '#fafafa' }}>
+            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700, color: '#0f172a', letterSpacing: '-0.01em' }}>Product Image</Typography>
+            <Box sx={{ border: '2px dashed #3b82f6', borderRadius: 3, p: 2, textAlign: 'center', bgcolor: 'rgba(59,130,246,0.03)', transition: 'border-color 0.2s', '&:hover': { borderColor: '#2563eb' } }}>
               {imagePreview ? (
                 <Box sx={{ position: 'relative', display: 'inline-block' }}>
                   <img 
@@ -98,7 +116,8 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
                       maxWidth: '200px', 
                       maxHeight: '200px', 
                       objectFit: 'contain',
-                      borderRadius: '8px'
+                      borderRadius: '16px',
+                      boxShadow: '0 2px 16px rgba(59,130,246,0.10)'
                     }} 
                   />
                   <IconButton
@@ -107,9 +126,10 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
                       position: 'absolute', 
                       top: -10, 
                       right: -10, 
-                      bgcolor: 'error.main', 
+                      bgcolor: '#3b82f6', 
                       color: 'white',
-                      '&:hover': { bgcolor: 'error.dark' }
+                      boxShadow: '0 2px 8px rgba(59,130,246,0.18)',
+                      '&:hover': { bgcolor: '#2563eb' }
                     }}
                     size="small"
                   >
@@ -118,15 +138,15 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
                 </Box>
               ) : (
                 <Box>
-                  <CloudUploadIcon sx={{ fontSize: 48, color: '#9e9e9e', mb: 1 }} />
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  <CloudUploadIcon sx={{ fontSize: 48, color: '#3b82f6', mb: 1 }} />
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2, color: '#64748b' }}>
                     Click to upload product image
                   </Typography>
                   <Button
                     variant="outlined"
                     component="label"
                     startIcon={<CloudUploadIcon />}
-                    sx={{ textTransform: 'none' }}
+                    sx={{ textTransform: 'none', borderRadius: 3, borderColor: '#3b82f6', color: '#3b82f6', fontWeight: 700, '&:hover': { borderColor: '#2563eb', bgcolor: 'rgba(59,130,246,0.07)' } }}
                   >
                     Choose Image
                     <input
@@ -141,15 +161,15 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
             </Box>
           </Grid>
           
-          <Grid item xs={6}><TextField fullWidth label="Cost Price" type="number" value={form.cost_price} onChange={e => set('cost_price', e.target.value)} required /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Sell Price" type="number" value={form.sell_price} onChange={e => set('sell_price', e.target.value)} required /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Reorder Point" type="number" value={form.reorder_point} onChange={e => set('reorder_point', e.target.value)} /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Qty On Hand" type="number" value={form.qty_on_hand} onChange={e => set('qty_on_hand', e.target.value)} /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Cost Price" type="number" value={form.cost_price} onChange={e => set('cost_price', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Sell Price" type="number" value={form.sell_price} onChange={e => set('sell_price', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Reorder Point" type="number" value={form.reorder_point} onChange={e => set('reorder_point', e.target.value)} InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
+          <Grid item xs={6}><TextField fullWidth label="Qty On Hand" type="number" value={form.qty_on_hand} onChange={e => set('qty_on_hand', e.target.value)} InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
         </Grid>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={handleSubmit}>{product ? 'Save' : 'Add'}</Button>
+      <DialogActions sx={{ px: 2, pb: 2, pt: 1, justifyContent: 'flex-end', gap: 2 }}>
+        <Button onClick={onClose} sx={{ borderRadius: 3, fontWeight: 700, color: '#64748b', bgcolor: 'transparent', '&:hover': { bgcolor: '#f1f5f9' } }}>Cancel</Button>
+        <Button variant="contained" onClick={handleSubmit} sx={{ borderRadius: 3, fontWeight: 700, bgcolor: '#3b82f6', boxShadow: '0 2px 8px rgba(59,130,246,0.10)', '&:hover': { bgcolor: '#2563eb' } }}>{product ? 'Save' : 'Add'}</Button>
       </DialogActions>
     </Dialog>
   );

@@ -20,7 +20,7 @@ const ProductListToolbar: React.FC<ProductListToolbarProps> = ({ search, setSear
     <TextField
       size="small"
       variant="outlined"
-      placeholder="Search products..."
+      placeholder="Search inventory..."
       value={search}
       onChange={e => setSearch(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter') onSearch(); }}
@@ -60,7 +60,7 @@ const ProductListToolbar: React.FC<ProductListToolbarProps> = ({ search, setSear
       onClick={onAdd}
       sx={{ fontWeight: 700, borderRadius: 2 }}
     >
-      + Add New Product
+      + Add New Item
     </Button>
   </Box>
 );
