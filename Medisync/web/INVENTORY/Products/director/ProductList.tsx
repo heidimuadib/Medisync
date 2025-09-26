@@ -6,7 +6,7 @@ import { useProductList, Product } from '../brain/useProductList';
 import { AddEditProductModal, ReceiveStockModal, AdjustStockModal } from '../UI/ProductModals';
 
 export default function ProductList() {
-  const { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, addProduct, updateProduct, receiveStock, adjustStock, deleteProductImage } = useProductList();
+  const { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, addProduct, updateProduct, receiveStock, adjustStock, deleteProductImage, deleteProduct } = useProductList();
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -21,6 +21,13 @@ export default function ProductList() {
   const handleSearch = () => {
     // TODO: implement search logic
     alert('Search for: ' + search);
+  };
+
+  const handleDelete = async (product: Product) => {
+    if (window.confirm(`Are you sure you want to delete "${product.brand_name}"? This action cannot be undone.`)) {
+      await deleteProduct(product.id);
+      setToast('Product deleted');
+    }
   };
 
   const sanitize = (payload: any) => {
@@ -87,6 +94,7 @@ export default function ProductList() {
         onEdit={handleEdit}
         onReceive={handleReceive}
         onAdjust={handleAdjust}
+        onDelete={handleDelete}
       />
       {loading && <Typography variant="body2">Loading...</Typography>}
       {error && <Typography color="error" variant="body2">{error}</Typography>}

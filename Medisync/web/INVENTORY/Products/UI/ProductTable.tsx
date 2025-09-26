@@ -9,9 +9,10 @@ interface ProductTableProps {
   onEdit: (p: Product) => void;
   onReceive: (p: Product) => void;
   onAdjust: (p: Product) => void;
+  onDelete: (p: Product) => void;
 }
 
-const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive, onAdjust }) => (
+const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive, onAdjust, onDelete }) => (
   <TableContainer component={Paper} sx={{ mb: 3, borderRadius: 4, boxShadow: '0 8px 32px rgba(59,130,246,0.10)', background: 'rgba(255,255,255,0.85)', border: '1px solid #e0e7ef' }}>
     <Table size="small" sx={{ minWidth: 900 }}>
       <TableHead>
@@ -39,6 +40,9 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive
             <TableCell align="center">
               <IconButton color="primary" onClick={() => onEdit(product)} size="small" title="Edit" sx={{ mx: 0.5, bgcolor: '#f0f4ff', borderRadius: 2, boxShadow: '0 2px 8px rgba(59,130,246,0.10)', transition: 'all 0.2s', '&:hover': { bgcolor: '#3b82f6', color: '#fff' } }}>
                 <EditIcon />
+              </IconButton>
+              <IconButton color="error" onClick={() => onDelete(product)} size="small" title="Delete" sx={{ mx: 0.5, bgcolor: '#fff1f2', borderRadius: 2, boxShadow: '0 2px 8px rgba(239,68,68,0.10)', transition: 'all 0.2s', '&:hover': { bgcolor: '#ef4444', color: '#fff' } }}>
+                <DeleteIcon />
               </IconButton>
             </TableCell>
           </TableRow>
