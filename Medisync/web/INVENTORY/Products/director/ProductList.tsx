@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Box, Typography, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogActions, Button } from '@mui/material';
 import ProductListToolbar from '../UI/ProductListToolbar';
 import ProductTable from '../UI/ProductTable';
@@ -14,37 +14,36 @@ export default function ProductList() {
   const [adjustFor, setAdjustFor] = useState<Product | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Product | null>(null);
-
   const [showAdd, setShowAdd] = useState(false);
-  const handleAdd = () => setShowAdd(true);
-  const handleEdit = (p: Product) => setEditing(p);
-  const handleReceive = (p: Product) => setReceiveFor(p);
-  const handleAdjust = (p: Product) => setAdjustFor(p);
-  const handleSearch = () => {
+  const handleAdd = useCallback(() => setShowAdd(true), []);
+  const handleEdit = useCallback((p: Product) => setEditing(p), []);
+  const handleReceive = useCallback((p: Product) => setReceiveFor(p), []);
+  const handleAdjust = useCallback((p: Product) => setAdjustFor(p), []);
+  const handleSearch = useCallback(() => {
     // TODO: implement search logic
     alert('Search for: ' + search);
-  };
+  }, [search]);
 
-  const handleDelete = async (product: Product) => {
+  const handleDelete = useCallback((product: Product) => {
     setPendingDelete(product);
     setDeleteDialogOpen(true);
-  };
+  }, []);
 
-  const confirmDelete = async () => {
+  const confirmDelete = useCallback(async () => {
     if (pendingDelete) {
       await deleteProduct(pendingDelete.id);
       setToast('Product deleted');
     }
     setDeleteDialogOpen(false);
     setPendingDelete(null);
-  };
+  }, [pendingDelete, deleteProduct]);
 
-  const cancelDelete = () => {
+  const cancelDelete = useCallback(() => {
     setDeleteDialogOpen(false);
     setPendingDelete(null);
-  };
+  }, []);
 
-  const sanitize = (payload: any) => {
+  const sanitize = useCallback((payload: any) => {
     const numeric = ['cost_price','sell_price','reorder_point','qty_on_hand'];
     const out: any = {};
     for (const [k, v] of Object.entries(payload)) {
@@ -60,31 +59,34 @@ export default function ProductList() {
       out[k] = v;
     }
     return out;
-  };
+  }, []);
 
-  const onSubmitAdd = async (payload: any) => {
+  const onSubmitAdd = useCallback(async (payload: any) => {
     await addProduct(sanitize(payload));
     setShowAdd(false);
     setToast('Product added');
-  };
-  const onSubmitEdit = async (payload: any) => {
+  }, [addProduct, sanitize]);
+  
+  const onSubmitEdit = useCallback(async (payload: any) => {
     if (!editing) return;
     await updateProduct(editing.id, sanitize(payload));
     setEditing(null);
     setToast('Product updated');
-  };
-  const onSubmitReceive = async (payload: any) => {
+  }, [editing, updateProduct, sanitize]);
+  
+  const onSubmitReceive = useCallback(async (payload: any) => {
     if (!receiveFor) return;
     await receiveStock(receiveFor.id, payload);
     setReceiveFor(null);
     setToast('Stock received');
-  };
-  const onSubmitAdjust = async (payload: any) => {
+  }, [receiveFor, receiveStock]);
+  
+  const onSubmitAdjust = useCallback(async (payload: any) => {
     if (!adjustFor) return;
     await adjustStock(adjustFor.id, payload);
     setAdjustFor(null);
     setToast('Stock adjusted');
-  };
+  }, [adjustFor, adjustStock]);
 
   return (
     <Box sx={{ p: 3, bgcolor: '#f8fafc', minHeight: '100vh' }}>
@@ -113,10 +115,31 @@ export default function ProductList() {
       {loading && <Typography variant="body2">Loading...</Typography>}
       {error && <Typography color="error" variant="body2">{error}</Typography>}
 
-      <AddEditProductModal open={showAdd} onClose={() => setShowAdd(false)} onSubmit={onSubmitAdd} categories={categories.map(c => ({ id: c, name: c }))} />
-      <AddEditProductModal open={!!editing} onClose={() => setEditing(null)} onSubmit={onSubmitEdit} product={editing || undefined} categories={categories.map(c => ({ id: c, name: c }))} onDeleteImage={deleteProductImage} />
-      <ReceiveStockModal open={!!receiveFor} onClose={() => setReceiveFor(null)} onSubmit={onSubmitReceive} />
-      <AdjustStockModal open={!!adjustFor} onClose={() => setAdjustFor(null)} onSubmit={onSubmitAdjust} current={adjustFor?.qty_on_hand ?? 0} />
+      <AddEditProductModal 
+        open={showAdd} 
+        onClose={() => setShowAdd(false)} 
+        onSubmit={onSubmitAdd} 
+        categories={categories.map(c => ({ id: c, name: c }))} 
+      />
+      <AddEditProductModal 
+        open={!!editing} 
+        onClose={() => setEditing(null)} 
+        onSubmit={onSubmitEdit} 
+        product={editing || undefined} 
+        categories={categories.map(c => ({ id: c, name: c }))} 
+        onDeleteImage={deleteProductImage} 
+      />
+      <ReceiveStockModal 
+        open={!!receiveFor} 
+        onClose={() => setReceiveFor(null)} 
+        onSubmit={onSubmitReceive} 
+      />
+      <AdjustStockModal 
+        open={!!adjustFor} 
+        onClose={() => setAdjustFor(null)} 
+        onSubmit={onSubmitAdjust} 
+        current={adjustFor?.qty_on_hand ?? 0} 
+      />
 
       <Snackbar open={!!toast} autoHideDuration={2500} onClose={() => setToast(null)}>
         <Alert onClose={() => setToast(null)} severity="success" variant="filled">{toast}</Alert>
