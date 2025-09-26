@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Box, Typography, Snackbar, Alert } from '@mui/material';
+import { Box, Typography, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogActions, Button } from '@mui/material';
 import ProductListToolbar from '../UI/ProductListToolbar';
 import ProductTable from '../UI/ProductTable';
 import { useProductList, Product } from '../brain/useProductList';
@@ -12,6 +12,8 @@ export default function ProductList() {
   const [editing, setEditing] = useState<Product | null>(null);
   const [receiveFor, setReceiveFor] = useState<Product | null>(null);
   const [adjustFor, setAdjustFor] = useState<Product | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Product | null>(null);
 
   const [showAdd, setShowAdd] = useState(false);
   const handleAdd = () => setShowAdd(true);
@@ -24,10 +26,22 @@ export default function ProductList() {
   };
 
   const handleDelete = async (product: Product) => {
-    if (window.confirm(`Are you sure you want to delete "${product.brand_name}"? This action cannot be undone.`)) {
-      await deleteProduct(product.id);
+    setPendingDelete(product);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (pendingDelete) {
+      await deleteProduct(pendingDelete.id);
       setToast('Product deleted');
     }
+    setDeleteDialogOpen(false);
+    setPendingDelete(null);
+  };
+
+  const cancelDelete = () => {
+    setDeleteDialogOpen(false);
+    setPendingDelete(null);
   };
 
   const sanitize = (payload: any) => {
@@ -107,6 +121,121 @@ export default function ProductList() {
       <Snackbar open={!!toast} autoHideDuration={2500} onClose={() => setToast(null)}>
         <Alert onClose={() => setToast(null)} severity="success" variant="filled">{toast}</Alert>
       </Snackbar>
+
+      <Dialog 
+        open={deleteDialogOpen} 
+        onClose={cancelDelete}
+        PaperProps={{
+          sx: {
+            background: 'rgba(255,255,255,0.95)',
+            backdropFilter: 'blur(20px)',
+            borderRadius: 4,
+            boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
+            border: '1px solid rgba(255,255,255,0.2)',
+            minWidth: 400,
+            maxWidth: 500,
+          }
+        }}
+      >
+        <DialogTitle sx={{
+          fontWeight: 800,
+          fontSize: '1.5rem',
+          color: '#0f172a',
+          letterSpacing: '-0.02em',
+          pb: 1,
+          textAlign: 'center',
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          backgroundClip: 'text',
+          WebkitBackgroundClip: 'text',
+          WebkitTextFillColor: 'transparent',
+        }}>
+          ⚠️ Delete Product
+        </DialogTitle>
+        <DialogContent sx={{ px: 4, py: 2, textAlign: 'center' }}>
+          <Typography variant="body1" sx={{ 
+            color: '#64748b', 
+            fontWeight: 500,
+            fontSize: '1.1rem',
+            lineHeight: 1.6,
+            mb: 1
+          }}>
+            Are you sure you want to delete
+          </Typography>
+          <Typography variant="h6" sx={{ 
+            color: '#ef4444', 
+            fontWeight: 700,
+            fontSize: '1.2rem',
+            mb: 2,
+            background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+            backgroundClip: 'text',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+          }}>
+            "{pendingDelete?.brand_name}"?
+          </Typography>
+          <Typography variant="body2" sx={{ 
+            color: '#94a3b8', 
+            fontWeight: 400,
+            fontSize: '0.95rem',
+            fontStyle: 'italic'
+          }}>
+            This action cannot be undone.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ 
+          px: 4, 
+          pb: 3, 
+          pt: 1, 
+          justifyContent: 'center', 
+          gap: 2 
+        }}>
+          <Button 
+            onClick={cancelDelete} 
+            sx={{ 
+              borderRadius: 3, 
+              fontWeight: 700, 
+              color: '#64748b', 
+              bgcolor: 'transparent', 
+              border: '2px solid #e2e8f0',
+              px: 3,
+              py: 1,
+              textTransform: 'none',
+              fontSize: '1rem',
+              transition: 'all 0.3s ease',
+              '&:hover': { 
+                bgcolor: '#f8fafc', 
+                borderColor: '#cbd5e1',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+              } 
+            }}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={confirmDelete} 
+            sx={{ 
+              borderRadius: 3, 
+              fontWeight: 700, 
+              bgcolor: '#ef4444', 
+              color: 'white',
+              px: 3,
+              py: 1,
+              textTransform: 'none',
+              fontSize: '1rem',
+              boxShadow: '0 4px 20px rgba(239,68,68,0.3)',
+              transition: 'all 0.3s ease',
+              '&:hover': { 
+                bgcolor: '#dc2626',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 6px 25px rgba(239,68,68,0.4)'
+              } 
+            }}
+          >
+            Delete Product
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
