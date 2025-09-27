@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { 
-  getDoctorAppointments, 
-  getDoctorQueue, 
+import {
+  getDoctorAppointments,
+  getDoctorQueue,
   updateAppointmentStatus,
   getAppointmentsWithFilters,
   getAppointmentStats,
@@ -14,9 +14,13 @@ import {
   cancelAppointment,
   searchAppointments,
   getDoctorAvailability,
-  toggleDoctorAvailability
+  toggleDoctorAvailability,
+  getPatientMedicalRecords,
+  addPatientMedicalRecord,
+  updatePatientMedicalRecord
 } from '../controllers/doctor.controller';
 import { protect } from '../middleware/auth.middleware';
+import { medicalRecordUpload } from '../middleware/upload.middleware';
 
 const router = Router();
 
@@ -39,6 +43,11 @@ router.get('/queue', protect, getDoctorQueue);
 // Availability routes
 router.get('/availability', protect, getDoctorAvailability);
 router.post('/availability/toggle', protect, toggleDoctorAvailability);
+
+// Medical records routes (doctor access)
+router.get('/patients/:patientId/medical-records', protect, getPatientMedicalRecords);
+router.post('/patients/:patientId/medical-records', protect, medicalRecordUpload.single('document'), addPatientMedicalRecord);
+router.put('/patients/:patientId/medical-records/:recordId', protect, medicalRecordUpload.single('document'), updatePatientMedicalRecord);
 
 // Legacy route for backward compatibility
 router.get('/appointments/legacy', protect, getDoctorAppointments);

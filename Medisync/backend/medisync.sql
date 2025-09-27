@@ -570,17 +570,27 @@ $$ LANGUAGE plpgsql;
 
 -- Table: medical_records
 -- Stores patient medical history and documents.
+-- Each consultation = one record.
 CREATE TABLE medical_records (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    record_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-    record_date TIMESTAMPTZ DEFAULT NOW(),
-    title VARCHAR(255) NOT NULL,
-    description TEXT,
+    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL, -- optional if tied to appointment
+    visit_date TIMESTAMPTZ DEFAULT NOW(),
+    chief_complaint TEXT,
+    diagnosis TEXT,
+    treatment_prescription TEXT, -- text or JSON if structured
+    lab_requests TEXT,
+    notes TEXT,
     document_url TEXT, -- URL to a stored document (e.g., in S3)
-    created_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
--- Index for fetching a patient's medical records
+-- Indexes for fetching medical records
 CREATE INDEX idx_medical_records_patient_id ON medical_records(patient_id);
+CREATE INDEX idx_medical_records_doctor_id ON medical_records(doctor_id);
+CREATE INDEX idx_medical_records_appointment_id ON medical_records(appointment_id);
+CREATE INDEX idx_medical_records_visit_date ON medical_records(visit_date);
 
 
 -- Table: prescriptions
