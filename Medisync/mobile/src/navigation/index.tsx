@@ -10,8 +10,10 @@ import EmailVerificationScreen from '../screens/lsmobileandweb/mobandweb/EmailVe
 import ResendVerificationScreen from '../screens/lsmobileandweb/mobandweb/ResendVerificationScreen';
 import DoctorBottomTabNavigator from './native/DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './native/PatientBottomTabNavigator';
+import StaffBottomTabNavigator from './native/StaffBottomTabNavigator';
 import DoctorChatScreen from '../screens/doctorscreen/messagesTab/ChatScreen';
 import ChatScreen from '../screens/patientscreen/messagestab/ChatScreen';
+import { StaffChatScreen } from '../screens/STAFF/messages';
 
 const Stack = createNativeStackNavigator();
 
@@ -43,6 +45,11 @@ export default function RootNavigator() {
               <>
                 <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
                 <Stack.Screen name="Chat" component={ChatScreen} />
+              </>
+            ) : user?.role === 'STAFF' ? (
+              <>
+                <Stack.Screen name="StaffTabs" component={StaffBottomTabNavigator} />
+                <Stack.Screen name="StaffChat" component={StaffChatScreen} />
               </>
             ) : (
               // Fallback for any other roles

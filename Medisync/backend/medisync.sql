@@ -116,7 +116,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Using ENUMs for fixed sets of values ensures data consistency.
 -- -------------------------------------------
 
-CREATE TYPE user_role AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN');
+CREATE TYPE user_role AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN', 'STAFF');
 CREATE TYPE gender_type AS ENUM ('MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY');
 -- Use IF NOT EXISTS to avoid conflicts and prefer final canonical values
 DO $$
@@ -202,6 +202,28 @@ CREATE TABLE patients (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+
+-- Table: staff
+-- Extends the 'users' table with staff-specific information.
+CREATE TABLE staff (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    employee_id VARCHAR(50) UNIQUE NOT NULL,
+    department VARCHAR(100),
+    job_title VARCHAR(100),
+    hire_date DATE NOT NULL,
+    salary NUMERIC(10, 2),
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+-- Index for quick lookup of staff by employee ID
+CREATE INDEX idx_staff_employee_id ON staff(employee_id);
+CREATE INDEX idx_staff_department ON staff(department);
+
+
+-- Note: Removed complex permissions table - using simple role-based access instead
 
 
 -- Table: doctor_schedules
@@ -1094,6 +1116,20 @@ END $$;
 INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
 VALUES ('pos@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'POS', 'Admin', '+639999999998', 'POS_ADMIN', true);
 
+-- Add STAFF role to user_role enum if not exists
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid WHERE t.typname = 'user_role' AND e.enumlabel = 'STAFF') THEN
+    ALTER TYPE user_role ADD VALUE 'STAFF';
+  END IF;
+END $$;
+
+-- Insert sample staff users (password: 'password123')
+INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified) VALUES
+('staff1@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Maria', 'Santos', '+639999999996', 'STAFF', true),
+('staff2@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Juan', 'Cruz', '+639999999995', 'STAFF', true),
+('staff3@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Ana', 'Reyes', '+639999999994', 'STAFF', true);
+
 -- Ensure POS cashier user exists for POS transactions
 INSERT INTO users (id, email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
 VALUES (
@@ -1182,6 +1218,14 @@ INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES
 ((SELECT id FROM users WHERE email = 'patient1@medisync.com'), '1990-05-15', 'FEMALE', '123 Main St, City, State 12345'),
 ((SELECT id FROM users WHERE email = 'patient2@medisync.com'), '1985-08-22', 'MALE', '456 Oak Ave, City, State 12345'),
 ((SELECT id FROM users WHERE email = 'patient3@medisync.com'), '1992-12-10', 'FEMALE', '789 Pine Rd, City, State 12345');
+
+-- Insert staff profiles
+INSERT INTO staff (user_id, employee_id, department, job_title, hire_date, salary) VALUES
+((SELECT id FROM users WHERE email = 'staff1@medisync.com'), 'EMP001', 'Reception', 'Receptionist', '2024-01-15', 25000.00),
+((SELECT id FROM users WHERE email = 'staff2@medisync.com'), 'EMP002', 'Administration', 'Administrative Assistant', '2024-02-01', 28000.00),
+((SELECT id FROM users WHERE email = 'staff3@medisync.com'), 'EMP003', 'Nursing', 'Nurse Assistant', '2024-03-01', 30000.00);
+
+-- Note: Removed complex permissions - all STAFF role users have same access level
 
 -- Insert sample doctor schedules (default weekly availability)
 INSERT INTO doctor_schedules (doctor_id, day_of_week, start_time, end_time) VALUES
@@ -1306,3 +1350,105 @@ INSERT INTO walk_in_queue (patient_id, doctor_id, queue_date, queue_number, stat
 -- =============================
 -- The inventory system has been simplified to use embedded category/subcategory
 -- fields instead of separate tables, making it much more straightforward and efficient.
+
+-- =============================
+-- STAFF MANAGEMENT SYSTEM
+-- =============================
+
+-- View: staff_info
+-- Simple view of staff members (no complex permissions)
+CREATE OR REPLACE VIEW staff_info AS
+SELECT 
+    s.id as staff_id,
+    s.employee_id,
+    u.first_name,
+    u.last_name,
+    u.email,
+    u.phone_number,
+    s.department,
+    s.job_title,
+    s.hire_date,
+    s.salary,
+    s.is_active,
+    u.is_email_verified,
+    u.created_at as user_created_at,
+    s.created_at as staff_created_at
+FROM staff s
+JOIN users u ON s.user_id = u.id
+WHERE s.is_active = true;
+
+-- Function: get_staff_by_department
+-- Gets all active staff members in a specific department
+CREATE OR REPLACE FUNCTION get_staff_by_department(department_name VARCHAR(100))
+RETURNS TABLE(
+    staff_id UUID,
+    employee_id VARCHAR(50),
+    full_name TEXT,
+    email VARCHAR(255),
+    job_title VARCHAR(100),
+    hire_date DATE
+) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        s.id,
+        s.employee_id,
+        u.first_name || ' ' || u.last_name as full_name,
+        u.email,
+        s.job_title,
+        s.hire_date
+    FROM staff s
+    JOIN users u ON s.user_id = u.id
+    WHERE s.department = department_name
+    AND s.is_active = true
+    ORDER BY s.employee_id;
+END;
+$$ LANGUAGE plpgsql;
+
+-- View: staff_login_info
+-- Provides login information for staff members (for authentication)
+CREATE OR REPLACE VIEW staff_login_info AS
+SELECT 
+    u.id as user_id,
+    u.email,
+    u.password_hash,
+    u.first_name,
+    u.last_name,
+    u.role,
+    u.is_active as user_active,
+    u.is_email_verified,
+    s.id as staff_id,
+    s.employee_id,
+    s.department,
+    s.job_title,
+    s.is_active as staff_active
+FROM users u
+JOIN staff s ON u.id = s.user_id
+WHERE u.role = 'STAFF'
+AND u.is_active = true
+AND s.is_active = true;
+
+-- =============================
+-- STAFF AUTHENTICATION NOTES
+-- =============================
+-- 
+-- SIMPLIFIED ROLE-BASED ACCESS:
+-- All staff members with role 'STAFF' have the same access level to:
+-- - APPOINTMENTS: View, create, edit appointments
+-- - QUEUE: Manage patient queue  
+-- - MESSAGES: Send/receive messages with patients
+-- - PROFILE: View/edit their own profile
+--
+-- Staff members can log in using their email and password.
+-- The system checks:
+-- 1. User exists with role 'STAFF'
+-- 2. User is active (is_active = true)
+-- 3. Staff profile is active (staff.is_active = true)
+-- 4. Email is verified (is_email_verified = true)
+--
+-- Sample staff login credentials:
+-- Email: staff1@medisync.com, Password: password123 (Maria Santos - Receptionist)
+-- Email: staff2@medisync.com, Password: password123 (Juan Cruz - Administrative Assistant)  
+-- Email: staff3@medisync.com, Password: password123 (Ana Reyes - Nurse Assistant)
+--
+-- All staff have the same access level - no complex permissions needed!

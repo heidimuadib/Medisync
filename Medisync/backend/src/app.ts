@@ -65,7 +65,16 @@ const corsOptions: CorsOptions = allowAllOrigins
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '1mb' }));
-app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 200 }));
+// Configure rate limiting (relaxed in development to avoid 429s during local testing)
+const isProduction = (process.env.NODE_ENV || '').toLowerCase() === 'production';
+const globalRateLimiter = rateLimit({
+  windowMs: isProduction ? 15 * 60 * 1000 : 60 * 1000,
+  // Higher limit in development to accommodate dashboard widgets firing in parallel
+  limit: isProduction ? 200 : 3000,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+app.use(globalRateLimiter);
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(process.cwd(), 'uploads');

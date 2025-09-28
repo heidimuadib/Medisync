@@ -9,6 +9,7 @@ import EmailVerificationScreen from '../screens/lsmobileandweb/mobandweb/EmailVe
 import ResendVerificationScreen from '../screens/lsmobileandweb/mobandweb/ResendVerificationScreen';
 import DoctorWebNavigator from './web/DoctorWebNavigator';
 import PatientWebNavigator from './web/PatientWebNavigator';
+import StaffWebNavigator from './web/StaffWebNavigator';
 
 function ProtectedRoute({ children, requiredRole }: { children: React.ReactNode; requiredRole?: string }) {
   const { isAuthenticated, user } = useAuth();
@@ -52,7 +53,9 @@ export default function RootNavigator() {
       {/* Protected routes */}
       <Route path="/" element={
         <ProtectedRoute>
-          {user?.role === 'DOCTOR' ? <DoctorWebNavigator /> : <PatientWebNavigator />}
+          {user?.role === 'DOCTOR' ? <DoctorWebNavigator /> : 
+           user?.role === 'STAFF' ? <StaffWebNavigator /> : 
+           <PatientWebNavigator />}
         </ProtectedRoute>
       } />
       
