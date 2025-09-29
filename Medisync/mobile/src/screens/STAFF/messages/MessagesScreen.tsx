@@ -3,21 +3,22 @@ import { View, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
 import MobileDoctorMessagesLayout from '../../doctorscreen/sharedUI/messages/mobileUI/MobileDoctorMessagesLayout';
-import { useDoctorMessagesData } from '../../doctorscreen/sharedLogic/messages/useDoctorMessagesData';
+import { useStaffMessagesData } from './useStaffMessagesData';
 
 export default function StaffMessagesScreen() {
   const navigation = useNavigation();
   const { user } = useAuth();
-  const { loading, filteredPatients, searchQuery, setSearchQuery, getInitials, formatLastMessageTime } = useDoctorMessagesData();
+  const { loading, filteredContacts, searchQuery, setSearchQuery, getInitials, formatLastMessageTime } = useStaffMessagesData();
 
-  const handleSelect = (patient: any) => {
+  const handleSelect = (contact: any) => {
     (navigation as any).navigate('StaffChat', {
-      patient: {
-        id: patient.id,
-        name: `${patient.first_name} ${patient.last_name}`,
-        email: patient.email,
-        isOnline: patient.isOnline,
-        lastSeen: patient.lastSeen,
+      contact: {
+        id: contact.id,
+        name: `${contact.first_name} ${contact.last_name}`,
+        email: contact.email,
+        isOnline: contact.isOnline,
+        lastSeen: contact.lastSeen,
+        type: contact.type,
       },
     });
   };
@@ -30,7 +31,7 @@ export default function StaffMessagesScreen() {
         userProfilePictureUrl={user?.profile_picture_url}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        patients={filteredPatients}
+        patients={filteredContacts}
         onSelectPatient={handleSelect}
         getInitials={getInitials}
         formatTime={formatLastMessageTime}
