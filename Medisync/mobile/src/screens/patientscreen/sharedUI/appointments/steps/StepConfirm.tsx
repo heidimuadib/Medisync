@@ -25,7 +25,7 @@ export const StepConfirm: React.FC<StepConfirmProps> = ({
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
         <View style={{ backgroundColor: 'white', borderRadius: 16, borderWidth: 1, borderColor: '#e5e7eb', padding: 16, marginBottom: 16,
-          shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } }}>
+          boxShadow: '0px 2px 16px rgba(0,0,0,0.05)' }}>
           <Text style={{ fontSize: 16, fontWeight: '700', color: '#111827', marginBottom: 8 }}>Confirm your booking</Text>
           <View style={{ marginBottom: 6 }}>
             <Text style={{ color: '#6b7280' }}>Doctor</Text>
@@ -43,7 +43,7 @@ export const StepConfirm: React.FC<StepConfirmProps> = ({
 
         {/* Reason for Visit Section */}
         <View style={{ backgroundColor: 'white', borderRadius: 16, borderWidth: 1, borderColor: '#e5e7eb', padding: 16, marginBottom: 16,
-          shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } }}>
+          boxShadow: '0px 2px 16px rgba(0,0,0,0.05)' }}>
           <Text style={{ fontSize: 16, fontWeight: '700', color: '#111827', marginBottom: 8 }}>Reason for Visit</Text>
           <Text style={{ color: '#6b7280', fontSize: 14, marginBottom: 12 }}>
             Let your doctor know why you're scheduling this appointment (optional)

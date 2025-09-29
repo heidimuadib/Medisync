@@ -2,12 +2,13 @@
   "name": "medisync-mobile",
   "version": "0.1.0",
   "private": true,
-  "main": "node_modules/expo/AppEntry.js",
+  "main": "./index.js",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "clear": "expo r -c"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -21,8 +22,11 @@
     "@react-navigation/native": "^7.1.17",
     "@react-navigation/native-stack": "^7.3.25",
     "@types/axios": "^0.9.36",
+    "@types/fbjs": "^3.0.11",
+    "@types/react-router-dom": "^5.3.3",
     "axios": "^1.11.0",
-    "expo": "^53.0.22",
+    "core-js": "^3.45.1",
+    "expo": "~53.0.0",
     "expo-camera": "~16.1.11",
     "expo-constants": "~17.1.7",
     "expo-dev-client": "~5.2.4",
@@ -32,6 +36,7 @@
     "expo-image-picker": "^16.1.4",
     "expo-notifications": "~0.31.4",
     "expo-secure-store": "~14.2.4",
+    "fbjs": "^3.0.5",
     "lucide-react-native": "^0.542.0",
     "react": "19.0.0",
     "react-dom": "19.0.0",
@@ -43,8 +48,8 @@
     "react-native-safe-area-context": "5.4.0",
     "react-native-screens": "~4.11.1",
     "react-native-vector-icons": "^10.3.0",
-    "react-native-web": "^0.20.0",
-    "react-router-dom": "^6.20.1",
+    "react-native-web": "^0.21.1",
+    "react-router-dom": "^6.30.1",
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {

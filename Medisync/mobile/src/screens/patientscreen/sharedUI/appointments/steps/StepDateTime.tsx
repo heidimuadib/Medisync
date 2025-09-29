@@ -120,7 +120,7 @@ export const StepDateTime: React.FC<StepDateTimeProps> = ({ doctor, date, onSele
           </TouchableOpacity>
         </View>
         {showMonthDropdown && (
-          <View style={{ position: 'absolute', zIndex: 20, top: 46, left: 16, right: 16, borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, backgroundColor: 'white', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}>
+          <View style={{ position: 'absolute', zIndex: 20, top: 46, left: 16, right: 16, borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, backgroundColor: 'white', boxShadow: '0px 4px 20px rgba(0,0,0,0.08)' }}>
             <ScrollView style={{ maxHeight: 220 }}>
               {months.map((m, idx) => (
                 <TouchableOpacity key={m} onPress={() => setMonthIndex(idx)} style={{ paddingHorizontal: 12, paddingVertical: 10, backgroundColor: currentMonth.getMonth() === idx ? '#eff6ff' : 'white' }}>
@@ -131,7 +131,7 @@ export const StepDateTime: React.FC<StepDateTimeProps> = ({ doctor, date, onSele
           </View>
         )}
         {showYearDropdown && (
-          <View style={{ position: 'absolute', zIndex: 20, top: 46, left: 160, width: 140, borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, backgroundColor: 'white', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}>
+          <View style={{ position: 'absolute', zIndex: 20, top: 46, left: 160, width: 140, borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 8, backgroundColor: 'white', boxShadow: '0px 4px 20px rgba(0,0,0,0.08)' }}>
             <ScrollView style={{ maxHeight: 180 }}>
               {years.map((y) => (
                 <TouchableOpacity key={y} onPress={() => setYearValue(y)} style={{ paddingHorizontal: 12, paddingVertical: 10, backgroundColor: currentMonth.getFullYear() === y ? '#eff6ff' : 'white' }}>

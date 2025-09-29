@@ -5,7 +5,9 @@
     "moduleResolution": "bundler",
     "moduleSuffixes": [".native", ".ios", ".android", ".web", ""],
     "resolveJsonModule": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["react-native"]
   },
   "include": [
     "src/**/*.ts",

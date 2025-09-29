@@ -27,10 +27,7 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
                 backgroundColor: isCompleted ? '#22c55e' : isActive ? '#3b82f6' : '#e5e7eb',
                 justifyContent: 'center',
                 alignItems: 'center',
-                shadowColor: '#000',
-                shadowOpacity: 0.05,
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 2 },
+                boxShadow: '0px 2px 16px rgba(0,0,0,0.05)',
               }}
             >
               <Text style={{ color: isActive || isCompleted ? '#fff' : '#6b7280', fontWeight: '600' }}>{index + 1}</Text>

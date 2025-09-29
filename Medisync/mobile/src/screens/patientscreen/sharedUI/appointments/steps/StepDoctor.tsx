@@ -69,10 +69,7 @@ export const StepDoctor: React.FC<StepDoctorProps> = ({ selectedDoctor, onSelect
                   borderRadius: 16,
                   padding: 12,
                   marginBottom: 12,
-                  shadowColor: '#000',
-                  shadowOpacity: 0.05,
-                  shadowRadius: 8,
-                  shadowOffset: { width: 0, height: 2 },
+                  boxShadow: '0px 2px 16px rgba(0,0,0,0.05)',
                 }}
               >
                 <View style={{ alignItems: 'center', marginBottom: 8 }}>

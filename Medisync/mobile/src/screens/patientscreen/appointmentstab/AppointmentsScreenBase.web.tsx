@@ -315,10 +315,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderLeftWidth: 1,
     borderLeftColor: '#e5e7eb',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    shadowOffset: { width: -2, height: 0 },
+    boxShadow: '-2px 0px 24px rgba(0,0,0,0.1)',
   },
   detailsHeader: {
     paddingHorizontal: 16,

@@ -40,10 +40,8 @@ const tabBarStyle = {
   paddingBottom: 16,
   paddingTop: 12,
   height: 85,
-  shadowColor: '#000',
-  shadowOffset: { width: 0, height: -2 },
-  shadowOpacity: 0.1,
-  shadowRadius: 3,
+  // boxShadow for web compatibility
+  boxShadow: '0px -2px 6px rgba(0,0,0,0.1)',
   elevation: 8,
 };
 

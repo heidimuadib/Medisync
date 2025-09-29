@@ -1,27 +1,30 @@
 {
-  "plugins": [
-    "expo-secure-store"
-  ],
-  "extra": {
-    "eas": {
-      "projectId": "cf0df5bc-ab33-41a0-970f-1a42583efecc"
-    }
-  },
   "expo": {
+    "name": "medisync-mobile",
+    "slug": "medisync-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.zilchh.medisyncmobile"
+    },
     "android": {
       "package": "com.zilchh.medisyncmobile",
       "softwareKeyboardLayoutMode": "pan"
     },
-    "extra": {
-      "eas": {
-        "projectId": "cf0df5bc-ab33-41a0-970f-1a42583efecc"
-      }
+    "web": {
     },
     "plugins": [
       "expo-secure-store"
     ],
-    "ios": {
-      "bundleIdentifier": "com.zilchh.medisyncmobile"
+    "extra": {
+      "eas": {
+        "projectId": "cf0df5bc-ab33-41a0-970f-1a42583efecc"
+      }
     }
   }
 }

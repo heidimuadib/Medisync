@@ -28,10 +28,7 @@ export const BookingSuccessPopup: React.FC<BookingSuccessPopupProps> = ({ visibl
           alignItems: 'center',
           maxWidth: 320,
           width: '100%',
-          shadowColor: '#000',
-          shadowOpacity: 0.1,
-          shadowRadius: 20,
-          shadowOffset: { width: 0, height: 10 },
+          boxShadow: '0px 10px 40px rgba(0,0,0,0.1)',
         }}>
           <View style={{
             width: 80,
