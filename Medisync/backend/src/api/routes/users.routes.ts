@@ -8,7 +8,8 @@ import {
   getDoctorsWithConversations, 
   getPatientsWithConversations,
   getUserById,
-  updateProfilePicture 
+  updateProfilePicture,
+  getStaff
 } from '../controllers/users.controller';
 
 const router = Router();
@@ -41,6 +42,9 @@ router.get('/doctors/conversations', protect, getDoctorsWithConversations);
 
 // Get patients with conversations for a specific user (doctor)
 router.get('/patients/conversations', protect, getPatientsWithConversations);
+
+// Get staff list
+router.get('/staff', protect, getStaff);
 
 // Get user by ID
 router.get('/:id', protect, getUserById);

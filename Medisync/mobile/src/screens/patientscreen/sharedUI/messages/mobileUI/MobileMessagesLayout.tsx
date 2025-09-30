@@ -3,6 +3,7 @@ import { View, ScrollView, StyleSheet } from 'react-native';
 import HeaderBar from './HeaderBar';
 import SearchBar from './SearchBar';
 import DoctorCarousel from './DoctorCarousel';
+import ContactsCarousel from '../../../../sharedUI/messages/ContactsCarousel';
 import ConversationList from './ConversationList';
 import type { DoctorSummary, FormatTimeAgo } from './types';
 
@@ -23,7 +24,7 @@ export default function MobileMessagesLayout({ userName, initials, searchQuery, 
       <HeaderBar title="Messages" userInitials={initials} />
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <SearchBar value={searchQuery} onChange={onSearchChange} />
-        <DoctorCarousel doctors={doctors} onSelect={onSelectDoctor} />
+        <ContactsCarousel contacts={doctors as any} onSelect={onSelectDoctor as any} getInitials={(f,l)=>`${(f||'').charAt(0)}${(l||'').charAt(0)}`.toUpperCase()} title="All Contacts" />
         <ConversationList conversations={conversations} onSelect={onSelectDoctor} formatTimeAgo={formatTimeAgo} />
       </ScrollView>
     </View>

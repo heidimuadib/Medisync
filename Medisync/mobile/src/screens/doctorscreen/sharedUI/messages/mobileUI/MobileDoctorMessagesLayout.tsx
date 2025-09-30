@@ -3,6 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import HeaderBar from './HeaderBar';
 import SearchBar from './SearchBar';
 import PatientsCarousel from './PatientsCarousel';
+import ContactsCarousel from '../../../../sharedUI/messages/ContactsCarousel';
 import ConversationList from './ConversationList';
 import type { Patient } from '../../../sharedLogic/messages/useDoctorMessagesData';
 
@@ -23,7 +24,7 @@ export default function MobileDoctorMessagesLayout({ userInitials, userProfilePi
     <View style={styles.container}>
       <HeaderBar title="Patient Messages" userInitials={userInitials} userProfilePictureUrl={userProfilePictureUrl} />
       <SearchBar value={searchQuery} onChange={onSearchChange} />
-      <PatientsCarousel patients={patients} onSelect={onSelectPatient} getInitials={getInitials} />
+      <ContactsCarousel contacts={patients as any} onSelect={onSelectPatient as any} getInitials={getInitials} title="All Contacts" />
       <ConversationList patients={patients} onSelect={onSelectPatient} getInitials={getInitials} formatTime={formatTime} />
     </View>
   );

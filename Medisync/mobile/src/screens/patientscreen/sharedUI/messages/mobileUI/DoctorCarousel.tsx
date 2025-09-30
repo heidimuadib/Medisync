@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
 import type { DoctorSummary } from './types.ts';
 
 type Props = {
@@ -21,13 +21,9 @@ export default function DoctorCarousel({ doctors, onSelect, onRetry }: Props) {
           renderItem={({ item }) => (
             <TouchableOpacity style={styles.card} onPress={() => onSelect(item)} activeOpacity={0.7}>
               <View style={styles.avatarWrap}>
-                {item.profile_picture_url ? (
-                  <Image source={{ uri: item.profile_picture_url }} style={styles.avatarImage} />
-                ) : (
-                  <Text style={styles.avatarText}>
-                    {item.first_name.charAt(0)}{item.last_name.charAt(0)}
-                  </Text>
-                )}
+                <Text style={styles.avatarText}>
+                  {item.first_name.charAt(0)}{item.last_name.charAt(0)}
+                </Text>
                 {item.unreadCount > 0 && (
                   <View style={styles.unreadBadge}><Text style={styles.unreadCount}>{item.unreadCount}</Text></View>
                 )}
@@ -62,7 +58,6 @@ const styles = StyleSheet.create({
   card: { width: 120, alignItems: 'center', paddingVertical: 12, marginRight: 12, borderRadius: 12, backgroundColor: '#f8fafc' },
   avatarWrap: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#e5e7eb', alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative', overflow: 'hidden' },
   avatarText: { fontSize: 20, fontWeight: '700', color: '#1f2937' },
-  avatarImage: { width: 64, height: 64, borderRadius: 32 },
   unreadBadge: { position: 'absolute', top: -4, right: -4, backgroundColor: '#ef4444', borderRadius: 12, paddingHorizontal: 6, paddingVertical: 2 },
   unreadCount: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
   onlineIndicator: { position: 'absolute', bottom: 2, right: 2, width: 10, height: 10, borderRadius: 5, backgroundColor: '#22c55e', borderWidth: 2, borderColor: '#fff' },

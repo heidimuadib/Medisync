@@ -44,90 +44,100 @@ export interface Doctor {
 }
 
 export function usePatientMessagesData() {
-	const [doctors, setDoctors] = useState<Doctor[]>([]);
-	const [conversations, setConversations] = useState<Doctor[]>([]);
-	const [loading, setLoading] = useState<boolean>(true);
-	const [searchQuery, setSearchQuery] = useState<string>('');
+    const [doctors, setDoctors] = useState<Doctor[]>([]);
+    const [conversations, setConversations] = useState<Doctor[]>([]);
+    const [loading, setLoading] = useState<boolean>(true);
+    const [searchQuery, setSearchQuery] = useState<string>('');
 
-	const fetchDoctors = async () => {
-		try {
-			setLoading(true);
-			
-			const token = await getToken();
-			if (!token) {
-				setLoading(false);
-				return;
-			}
+    const mapDoctor = (doctor: any): Doctor => ({
+        id: doctor.id,
+        first_name: doctor.first_name || '',
+        last_name: doctor.last_name || '',
+        email: doctor.email,
+        specialization: doctor.specialization || 'General Medicine',
+        lastMessage: 'No messages yet',
+        lastMessageTime: undefined,
+        unreadCount: 0,
+        isOnline: false,
+        lastSeen: 'No recent activity',
+        profile_picture_url: doctor.profile_picture_url || undefined,
+    });
 
-			let allDoctorsData: Doctor[] = [];
-			try {
-				const allDoctorsResponse = await axios.get(getApiUrl('/users/doctors'), {
-					headers: { Authorization: `Bearer ${token}` },
-				});
-				
-				if (Array.isArray(allDoctorsResponse.data)) {
-					allDoctorsData = allDoctorsResponse.data.map((doctor: any) => ({
-						id: doctor.id,
-						first_name: doctor.first_name || '',
-						last_name: doctor.last_name || '',
-						email: doctor.email,
-						specialization: doctor.specialization || 'General Medicine',
-						lastMessage: 'No messages yet',
-						lastMessageTime: undefined,
-						unreadCount: 0,
-						isOnline: false,
-						lastSeen: 'No recent activity',
-						profile_picture_url: doctor.profile_picture_url || undefined,
-					}));
-				}
-			} catch (error) {
-				console.error('Error fetching all doctors:', error);
-			}
+    const mapStaffAsContact = (s: any): Doctor => ({
+        id: s.id,
+        first_name: s.first_name || s.firstName || '',
+        last_name: s.last_name || s.lastName || '',
+        email: s.email,
+        specialization: 'Staff',
+        lastMessage: 'No messages yet',
+        lastMessageTime: undefined,
+        unreadCount: 0,
+        isOnline: false,
+        lastSeen: 'No recent activity',
+        profile_picture_url: undefined,
+    });
 
-			try {
-				const convResponse = await axios.get(getApiUrl('/users/doctors/conversations'), {
-					headers: { Authorization: `Bearer ${token}` },
-					timeout: 10000,
-				});
-				
-				if (Array.isArray(convResponse.data)) {
-					const enhanced = allDoctorsData.map((d) => {
-						const c = (convResponse.data as any[]).find((x: any) => x.id === d.id);
-						return c
-							? {
-								...d,
-								lastMessage: c.lastMessage || 'No messages yet',
-								lastMessageTime: c.lastMessageTime,
-								unreadCount: c.unreadCount || 0,
-								lastSeen: c.lastSeen || 'No recent activity',
-								profile_picture_url: d.profile_picture_url,
-							}
-							: d;
-					});
-					
-					setDoctors(enhanced);
-					const withConvos = enhanced
-						.filter((d) => d.lastMessage && d.lastMessage !== 'No messages yet' && d.lastMessageTime)
-						.sort((a, b) => new Date(b.lastMessageTime || 0).getTime() - new Date(a.lastMessageTime || 0).getTime());
-					
-					setConversations(withConvos);
-				} else {
-					setDoctors(allDoctorsData);
-					setConversations([]);
-				}
-			} catch (error) {
-				console.error('Error fetching conversations:', error);
-				setDoctors(allDoctorsData);
-				setConversations([]);
-			}
-		} catch (error: any) {
-			console.error('General error:', error);
-			setDoctors([]);
-			setConversations([]);
-		} finally {
-			setLoading(false);
-		}
-	};
+    const fetchDoctors = async () => {
+        try {
+            setLoading(true);
+
+            const token = await getToken();
+            if (!token) {
+                setDoctors([]);
+                setConversations([]);
+                return;
+            }
+
+            const headers = { headers: { Authorization: `Bearer ${token}` } } as const;
+
+            const [doctorsRes, staffRes, convRes] = await Promise.allSettled([
+                axios.get(getApiUrl('/users/doctors'), headers),
+                axios.get(getApiUrl('/users/staff'), headers),
+                axios.get(getApiUrl('/users/doctors/conversations'), { ...headers, timeout: 10000 }),
+            ]);
+
+            const doctorList: Doctor[] =
+                doctorsRes.status === 'fulfilled' && Array.isArray(doctorsRes.value.data)
+                    ? doctorsRes.value.data.map(mapDoctor)
+                    : [];
+
+            const staffList: Doctor[] =
+                staffRes.status === 'fulfilled' && Array.isArray(staffRes.value.data)
+                    ? staffRes.value.data.map(mapStaffAsContact)
+                    : [];
+
+            const baseList: Doctor[] = [...doctorList, ...staffList];
+
+            const conversationsData: any[] =
+                convRes.status === 'fulfilled' && Array.isArray(convRes.value.data)
+                    ? convRes.value.data
+                    : [];
+
+            const enhanced: Doctor[] = baseList.map((d) => {
+                const c = conversationsData.find((x: any) => x.id === d.id);
+                return c
+                    ? {
+                        ...d,
+                        lastMessage: c.lastMessage || 'No messages yet',
+                        lastMessageTime: c.lastMessageTime,
+                        unreadCount: c.unreadCount || 0,
+                        lastSeen: c.lastSeen || 'No recent activity',
+                    }
+                    : d;
+            });
+
+            setDoctors(enhanced);
+            const withConvos = enhanced
+                .filter((d) => d.lastMessage && d.lastMessage !== 'No messages yet' && d.lastMessageTime)
+                .sort((a, b) => new Date(b.lastMessageTime || 0).getTime() - new Date(a.lastMessageTime || 0).getTime());
+            setConversations(withConvos);
+        } catch {
+            setDoctors([]);
+            setConversations([]);
+        } finally {
+            setLoading(false);
+        }
+    };
 
 	useEffect(() => {
 		fetchDoctors();

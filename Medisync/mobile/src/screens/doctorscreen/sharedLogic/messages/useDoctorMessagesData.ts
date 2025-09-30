@@ -53,6 +53,7 @@ export function useDoctorMessagesData() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
+      let combined: Patient[] = [];
       if (response.data && Array.isArray(response.data)) {
         const patientsData: Patient[] = response.data.map((p: any) => ({
           id: p.id,
@@ -66,10 +67,34 @@ export function useDoctorMessagesData() {
           lastSeen: p.lastSeen || 'No recent activity',
           profile_picture_url: p.profile_picture_url || undefined,
         }));
-        setPatients(patientsData);
-      } else {
-        setPatients([]);
+        combined = patientsData;
       }
+
+      // Optionally include staff in doctor's contacts, if backend supports it
+      try {
+        const staffRes = await axios.get(getApiUrl('/users/staff'), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (Array.isArray(staffRes.data)) {
+          const staffMapped: Patient[] = staffRes.data.map((s: any) => ({
+            id: s.id,
+            first_name: s.first_name || s.firstName || '',
+            last_name: s.last_name || s.lastName || '',
+            email: s.email,
+            lastMessage: 'No messages yet',
+            lastMessageTime: undefined,
+            unreadCount: 0,
+            isOnline: false,
+            lastSeen: 'No recent activity',
+            profile_picture_url: s.profile_picture_url || undefined,
+          }));
+          combined = [...combined, ...staffMapped];
+        }
+      } catch {
+        // If no staff endpoint, silently skip
+      }
+
+      setPatients(combined);
     } catch {
       setPatients([]);
     } finally {

@@ -4,6 +4,31 @@ import fs from 'fs';
 import { pool } from '../../config/database';
 import { updateUser } from '../models/user.model';
 
+export const getStaff = async (req: Request, res: Response) => {
+  try {
+    const query = `
+      SELECT 
+        u.id,
+        u.first_name,
+        u.last_name,
+        u.email,
+        u.role,
+        u.is_active,
+        s.department,
+        s.job_title
+      FROM users u
+      JOIN staff s ON u.id = s.user_id
+      WHERE u.role = 'STAFF' AND u.is_active = true AND s.is_active = true
+      ORDER BY u.first_name, u.last_name
+    `;
+    const result = await pool.query(query);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error fetching staff:', error);
+    res.status(500).json({ message: 'Failed to fetch staff' });
+  }
+};
+
 export const getDoctors = async (req: Request, res: Response) => {
   try {
     const query = `
