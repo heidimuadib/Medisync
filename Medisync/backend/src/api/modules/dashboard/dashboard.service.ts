@@ -1,4 +1,4 @@
-import { pool } from '../../config/database';
+import { pool } from '../../../config/database';
 
 export const getDashboardStats = async () => {
   const patients = await pool.query('SELECT COUNT(*) FROM patients');
@@ -11,3 +11,5 @@ export const getDashboardStats = async () => {
     appointmentsToday: parseInt(appointmentsToday.rows[0].count, 10),
   };
 };
+
+

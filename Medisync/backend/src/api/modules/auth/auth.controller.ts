@@ -8,7 +8,7 @@ import {
   resendVerificationEmail,
   initiateSignup,
   completeSignup
-} from '../services/auth.service';
+} from './auth.service';
 
 export const loginController = async (req: Request, res: Response) => {
   try {
@@ -89,15 +89,13 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    // Import the user model to find the current user
-    const { findUserById } = await import('../models/user.model');
+    const { findUserById } = await import('../users/user.model');
     const user = await findUserById(userId);
     
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // Return user data without sensitive information
     res.json({
       id: user.id,
       email: user.email,
@@ -111,3 +109,5 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+

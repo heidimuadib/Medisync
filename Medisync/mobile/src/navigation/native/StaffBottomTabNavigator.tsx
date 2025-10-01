@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text, View } from 'react-native';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 
 // Import STAFF screens
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
@@ -93,9 +94,14 @@ export default function StaffBottomTabNavigator() {
       <Tab.Screen 
         name="Messages" 
         component={MessagesStack}
-        options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="💬" focused={focused} />,
-          tabBarLabel: 'Messages',
+        options={({ route }) => {
+          const routeName = getFocusedRouteNameFromRoute(route) ?? 'StaffMessagesHome';
+          const shouldHide = routeName === 'StaffChat';
+          return {
+            tabBarIcon: ({ focused }) => <TabIcon name="💬" focused={focused} />,
+            tabBarLabel: 'Messages',
+            tabBarStyle: shouldHide ? { display: 'none' } as any : tabBarStyle,
+          };
         }}
       />
       <Tab.Screen 

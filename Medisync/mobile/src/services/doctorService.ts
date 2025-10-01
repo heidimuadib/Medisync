@@ -24,6 +24,14 @@ export const fetchDoctorAppointments = async () => {
 export const fetchDoctorQueue = async (doctorId: string) => {
   const headers = await getAuthHeaders();
   const response = await axios.get(getApiUrl(`/queue/doctor/${doctorId}`), headers);
+  // Map queue_type and patient_name for each item
+  if (Array.isArray(response.data)) {
+    return response.data.map((item: any) => ({
+      ...item,
+      queue_type: item.queue_type?.toLowerCase() || item.queueType || 'scheduled',
+      patient_name: item.patient_name || item.patientName || 'Unknown Patient',
+    }));
+  }
   return response.data;
 };
 

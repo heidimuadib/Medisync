@@ -76,7 +76,7 @@ export function useStaffQueue() {
           consultationStartTime: item.consultation_start_time || item.consultationStartTime,
           consultationEndTime: item.consultation_end_time || item.consultationEndTime,
           reasonForVisit: item.reason_for_visit || item.reasonForVisit,
-          queueType: item.queue_type || item.queueType || 'scheduled',
+          queueType: (item.queue_type?.toLowerCase() || item.queueType || 'scheduled'),
         }));
 
         setQueue(queueData);

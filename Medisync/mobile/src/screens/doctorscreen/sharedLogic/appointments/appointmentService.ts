@@ -120,7 +120,7 @@ const normalizeAppointment = (raw: any): DoctorAppointment => {
     patient,
     appointmentDate,
     appointmentTime,
-    status: raw.status,
+    status: raw.status || raw.appointment_status,
     reasonForVisit: raw.reasonForVisit || raw.reason_for_visit || raw.reason,
     notes: raw.notes,
     createdAt: raw.createdAt || raw.created_at,

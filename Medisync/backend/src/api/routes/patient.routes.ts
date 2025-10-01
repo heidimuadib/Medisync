@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getPatientActivity, getPatientHealthTips, getPatientAppointments, bookAppointment, cancelAppointment, getDoctorTimeSlotsForDate, getDoctorAvailability, getDoctorExceptionDates } from '../controllers/patient.controller';
+import { getPatientActivity, getPatientHealthTips, getPatientAppointments, bookAppointment, cancelAppointment, getDoctorTimeSlotsForDate, getDoctorAvailability, getDoctorExceptionDates } from '../modules/patient/patient.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();

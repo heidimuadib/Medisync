@@ -1,7 +1,7 @@
 export type UserRole = 'PATIENT' | 'DOCTOR' | 'ADMIN' | 'INVENTORY_ADMIN' | 'POS_ADMIN';
 
 export interface User {
-  id: string; // uuid
+  id: string;
   email: string;
   password_hash: string;
   first_name: string;
@@ -18,3 +18,5 @@ export interface User {
   reset_password_token?: string;
   reset_password_expires?: Date;
 }
+
+

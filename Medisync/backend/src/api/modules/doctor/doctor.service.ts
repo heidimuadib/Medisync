@@ -1,4 +1,4 @@
-import { pool } from '../../config/database';
+import { pool } from '../../../config/database';
 
 export const getDoctorAppointments = async (doctorUserId: string) => {
   const result = await pool.query(
@@ -27,19 +27,9 @@ export const getDoctorAppointments = async (doctorUserId: string) => {
 };
 
 export const getDoctorQueue = async (doctorUserId: string) => {
-  // Get the doctor's actual ID from the user ID
-  const doctorResult = await pool.query(
-    'SELECT id FROM doctors WHERE user_id = $1',
-    [doctorUserId]
-  );
-  
-  if (doctorResult.rowCount === 0) {
-    return [];
-  }
-  
+  const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
+  if (doctorResult.rowCount === 0) { return []; }
   const doctorId = doctorResult.rows[0].id;
-  
-  // Query both scheduled and walk-in queues
   const result = await pool.query(
     `SELECT 
       'scheduled' as queue_type,
@@ -85,7 +75,6 @@ export const getDoctorQueue = async (doctorUserId: string) => {
     ORDER BY queue_number ASC`,
     [doctorId]
   );
-  
   return result.rows.map((row: any) => ({
     id: row.id,
     queue_type: row.queue_type,
@@ -102,7 +91,6 @@ export const getDoctorQueue = async (doctorUserId: string) => {
   }));
 };
 
-// Get today's appointments
 export const getTodaysAppointments = async (doctorUserId: string) => {
   const result = await pool.query(
     `SELECT 
@@ -131,21 +119,9 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
     ORDER BY a.appointment_time ASC`,
     [doctorUserId]
   );
-
   return result.rows.map((row: any) => ({
     id: row.id,
-    patient: {
-      id: row.patient_id,
-      userId: row.patient_id,
-      firstName: row.patient_first_name,
-      lastName: row.patient_last_name,
-      email: row.patient_email,
-      phoneNumber: row.patient_phone,
-      dateOfBirth: row.date_of_birth,
-      gender: row.gender,
-      address: row.address,
-      profilePictureUrl: row.patient_profile_picture,
-    },
+    patient: { id: row.patient_id, userId: row.patient_id, firstName: row.patient_first_name, lastName: row.patient_last_name, email: row.patient_email, phoneNumber: row.patient_phone, dateOfBirth: row.date_of_birth, gender: row.gender, address: row.address, profilePictureUrl: row.patient_profile_picture },
     appointmentDate: row.appointment_date,
     appointmentTime: row.appointment_time,
     status: row.status,
@@ -156,7 +132,6 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
   }));
 };
 
-// Get upcoming appointments (next 7 days)
 export const getUpcomingAppointments = async (doctorUserId: string) => {
   const result = await pool.query(
     `SELECT 
@@ -188,21 +163,9 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
     ORDER BY a.appointment_date ASC, a.appointment_time ASC`,
     [doctorUserId]
   );
-
   return result.rows.map((row: any) => ({
     id: row.id,
-    patient: {
-      id: row.patient_id,
-      userId: row.patient_id,
-      firstName: row.patient_first_name,
-      lastName: row.patient_last_name,
-      email: row.patient_email,
-      phoneNumber: row.patient_phone,
-      dateOfBirth: row.date_of_birth,
-      gender: row.gender,
-      address: row.address,
-      profilePictureUrl: row.patient_profile_picture,
-    },
+    patient: { id: row.patient_id, userId: row.patient_id, firstName: row.patient_first_name, lastName: row.patient_last_name, email: row.patient_email, phoneNumber: row.patient_phone, dateOfBirth: row.date_of_birth, gender: row.gender, address: row.address, profilePictureUrl: row.patient_profile_picture },
     appointmentDate: row.appointment_date,
     appointmentTime: row.appointment_time,
     status: row.status,
@@ -213,21 +176,13 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
   }));
 };
 
-// Get doctor availability for a given month
 export const getDoctorAvailability = async (doctorUserId: string, month: string) => {
-  // Get doctor ID from user ID
   const doctorRes = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
-  if (doctorRes.rowCount === 0) {
-    throw new Error('Doctor not found');
-  }
+  if (doctorRes.rowCount === 0) { throw new Error('Doctor not found'); }
   const doctorId = doctorRes.rows[0].id;
-
-  // Parse month to get start and end dates
   const [year, monthNum] = month.split('-').map(Number);
   const startDate = new Date(year, monthNum - 1, 1);
-  const endDate = new Date(year, monthNum, 0); // Last day of the month
-
-  // Query doctor_exceptions for the month
+  const endDate = new Date(year, monthNum, 0);
   const result = await pool.query(
     `SELECT exception_date, is_available, reason, start_time, end_time
      FROM doctor_exceptions
@@ -237,51 +192,22 @@ export const getDoctorAvailability = async (doctorUserId: string, month: string)
      ORDER BY exception_date`,
     [doctorId, startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]]
   );
-
-  return result.rows.map((row: any) => ({
-    date: row.exception_date,
-    isAvailable: row.is_available,
-    reason: row.reason,
-    startTime: row.start_time,
-    endTime: row.end_time,
-  }));
+  return result.rows.map((row: any) => ({ date: row.exception_date, isAvailable: row.is_available, reason: row.reason, startTime: row.start_time, endTime: row.end_time }));
 };
 
-// Toggle doctor availability for a specific date
 export const toggleDoctorAvailability = async (doctorUserId: string, date: string) => {
-  // Get doctor ID from user ID
   const doctorRes = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
-  if (doctorRes.rowCount === 0) {
-    throw new Error('Doctor not found');
-  }
+  if (doctorRes.rowCount === 0) { throw new Error('Doctor not found'); }
   const doctorId = doctorRes.rows[0].id;
-
-  // Check if exception exists for this date
-  const existingRes = await pool.query(
-    'SELECT id, is_available FROM doctor_exceptions WHERE doctor_id = $1 AND exception_date = $2',
-    [doctorId, date]
-  );
-
+  const existingRes = await pool.query('SELECT id, is_available FROM doctor_exceptions WHERE doctor_id = $1 AND exception_date = $2', [doctorId, date]);
   if (existingRes.rowCount && existingRes.rowCount > 0) {
     const existing = existingRes.rows[0];
-    if (existing.is_available) {
-      // If currently available override, delete the exception (return to default)
-      await pool.query('DELETE FROM doctor_exceptions WHERE id = $1', [existing.id]);
-      return { date, isAvailable: null, action: 'deleted' }; // null means default (available)
-    } else {
-      // If currently unavailable, make it available override
-      await pool.query(
-        'UPDATE doctor_exceptions SET is_available = true, updated_at = NOW() WHERE id = $1',
-        [existing.id]
-      );
-      return { date, isAvailable: true, action: 'updated' };
-    }
-  } else {
-    // No exception exists, create one marking the date as unavailable
-    await pool.query(
-      'INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, reason) VALUES ($1, $2, false, $3)',
-      [doctorId, date, 'Marked unavailable by doctor']
-    );
-    return { date, isAvailable: false, action: 'created' };
+    if (existing.is_available) { await pool.query('DELETE FROM doctor_exceptions WHERE id = $1', [existing.id]); return { date, isAvailable: null, action: 'deleted' }; }
+    await pool.query('UPDATE doctor_exceptions SET is_available = true, updated_at = NOW() WHERE id = $1', [existing.id]);
+    return { date, isAvailable: true, action: 'updated' };
   }
+  await pool.query('INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, reason) VALUES ($1, $2, false, $3)', [doctorId, date, 'Marked unavailable by doctor']);
+  return { date, isAvailable: false, action: 'created' };
 };
+
+

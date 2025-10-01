@@ -17,7 +17,7 @@ import {
   getPatientWalkInHistory,
   callNextPatientWithConfirm,
   patientConfirmAttendance
-} from '../controllers/queue.controller';
+} from '../modules/queue/queue.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();

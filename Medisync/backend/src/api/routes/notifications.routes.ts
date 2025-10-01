@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getNotifications, markNotificationAsRead, registerPushToken } from '../controllers/notifications.controller';
+import { getNotifications, markNotificationAsRead, registerPushToken } from '../modules/notifications/notifications.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();

@@ -18,7 +18,7 @@ import {
   getPatientMedicalRecords,
   addPatientMedicalRecord,
   updatePatientMedicalRecord
-} from '../controllers/doctor.controller';
+} from '../modules/doctor/doctor.controller';
 import { protect } from '../middleware/auth.middleware';
 import { medicalRecordUpload } from '../middleware/upload.middleware';
 

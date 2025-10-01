@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { pool } from '../../config/database';
-import * as adminService from '../services/admin.service';
+import { pool } from '../../../config/database';
+import * as adminService from '../admin/admin.service';
 
 export const getDashboardStats = async (req: Request, res: Response) => {
   try {
@@ -71,12 +71,10 @@ export const createUser = async (req: Request, res: Response) => {
   try {
     const { email, password, first_name, last_name, role } = req.body;
     
-    // Hash password
     const bcrypt = require('bcrypt');
     const saltRounds = 10;
     const password_hash = await bcrypt.hash(password, saltRounds);
     
-    // Create user
     const userQuery = `
       INSERT INTO users (email, password_hash, first_name, last_name, role, is_active)
       VALUES ($1, $2, $3, $4, $5, true)
@@ -163,7 +161,6 @@ export const deleteUser = async (req: Request, res: Response) => {
   }
 };
 
-// Get doctor availability for a given month (admin version)
 export const getDoctorAvailability = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
@@ -180,7 +177,6 @@ export const getDoctorAvailability = async (req: Request, res: Response) => {
   }
 };
 
-// Toggle doctor availability for a specific date (admin version)
 export const toggleDoctorAvailability = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
@@ -197,7 +193,6 @@ export const toggleDoctorAvailability = async (req: Request, res: Response) => {
   }
 };
 
-// Batch update doctor availability (admin version)
 export const batchUpdateDoctorAvailability = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
@@ -214,3 +209,5 @@ export const batchUpdateDoctorAvailability = async (req: Request, res: Response)
     res.status(500).json({ message: 'Failed to batch update doctor availability', error: error.message });
   }
 };
+
+

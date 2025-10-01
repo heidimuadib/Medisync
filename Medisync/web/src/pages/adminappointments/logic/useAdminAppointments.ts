@@ -42,8 +42,14 @@ export function useAdminAppointments() {
   const { data: appointments = [], isLoading: loadingAppointments } = useQuery<AdminAppointment[]>({
     queryKey: ['admin-appt-appointments', selectedDoctorId, selectedDate.toDateString(), view],
     queryFn: async () => {
-      // TODO: Replace with real admin endpoint like /admin/appointments with filters
-      return [] as AdminAppointment[];
+      const { data } = await api.get('/admin/appointments', {
+        params: {
+          doctorId: selectedDoctorId !== 'ALL' ? selectedDoctorId : undefined,
+          date: selectedDate.toISOString().split('T')[0],
+          view,
+        },
+      });
+      return data as AdminAppointment[];
     }
   });
 

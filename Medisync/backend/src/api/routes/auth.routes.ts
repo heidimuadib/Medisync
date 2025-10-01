@@ -9,7 +9,7 @@ import {
   initiateSignupController,
   completeSignupController,
   getCurrentUserController
-} from '../controllers/auth.controller';
+} from '../modules/auth/auth.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();

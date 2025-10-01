@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import * as dashboardService from '../services/dashboard.service';
+import * as dashboardService from '../dashboard/dashboard.service';
 
 export const getDashboardStats = async (req: Request, res: Response) => {
   try {
@@ -9,3 +9,5 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Failed to fetch dashboard stats', error: error.message });
   }
 };
+
+

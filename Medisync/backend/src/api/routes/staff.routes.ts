@@ -4,7 +4,7 @@ import {
   getAllQueueData,
   updateAppointmentStatus,
   updateQueueStatus
-} from '../controllers/staff.controller';
+} from '../modules/staff/staff.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();

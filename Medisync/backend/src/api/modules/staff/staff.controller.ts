@@ -1,16 +1,10 @@
 import { Request, Response } from 'express';
-import { pool } from '../../config/database';
+import { pool } from '../../../config/database';
 
-// Get all appointments (staff can see all)
 export const getAllAppointments = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    
-    // Check if user is staff
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
-    }
-
+    if (user.role !== 'STAFF') { return res.status(403).json({ message: 'Access denied. Staff role required.' }); }
     const result = await pool.query(`
       SELECT 
         a.id,
@@ -38,22 +32,10 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       JOIN users du ON d.user_id = du.id
       ORDER BY a.appointment_date DESC, a.appointment_time DESC
     `);
-
     const appointments = result.rows.map(row => ({
       id: row.id,
-      patient: {
-        id: row.patient_id,
-        firstName: row.patient_first_name,
-        lastName: row.patient_last_name,
-        email: row.patient_email,
-        phoneNumber: row.patient_phone,
-      },
-      doctor: {
-        id: row.doctor_id,
-        firstName: row.doctor_first_name,
-        lastName: row.doctor_last_name,
-        specialization: row.doctor_specialization,
-      },
+      patient: { id: row.patient_id, firstName: row.patient_first_name, lastName: row.patient_last_name, email: row.patient_email, phoneNumber: row.patient_phone },
+      doctor: { id: row.doctor_id, firstName: row.doctor_first_name, lastName: row.doctor_last_name, specialization: row.doctor_specialization },
       appointmentDate: row.appointment_date,
       appointmentTime: row.appointment_time,
       status: row.status,
@@ -62,7 +44,6 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       created_at: row.created_at,
       updated_at: row.updated_at,
     }));
-
     res.status(200).json(appointments);
   } catch (error: any) {
     console.error('Error fetching all appointments:', error);
@@ -70,17 +51,10 @@ export const getAllAppointments = async (req: Request, res: Response) => {
   }
 };
 
-// Get all queue data (staff can see all)
 export const getAllQueueData = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    
-    // Check if user is staff
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
-    }
-
-    // Get scheduled queue
+    if (user.role !== 'STAFF') { return res.status(403).json({ message: 'Access denied. Staff role required.' }); }
     const scheduledResult = await pool.query(`
       SELECT 
         q.id,
@@ -108,8 +82,6 @@ export const getAllQueueData = async (req: Request, res: Response) => {
       WHERE q.queue_date = CURRENT_DATE
       ORDER BY q.queue_number ASC
     `);
-
-    // Get walk-in queue
     const walkInResult = await pool.query(`
       SELECT 
         wq.id,
@@ -136,7 +108,6 @@ export const getAllQueueData = async (req: Request, res: Response) => {
       WHERE wq.queue_date = CURRENT_DATE
       ORDER BY wq.queue_number ASC
     `);
-
     const allQueueData = [
       ...scheduledResult.rows.map(row => ({
         id: row.id,
@@ -169,7 +140,6 @@ export const getAllQueueData = async (req: Request, res: Response) => {
         queueType: row.queue_type,
       }))
     ];
-
     res.status(200).json(allQueueData);
   } catch (error: any) {
     console.error('Error fetching all queue data:', error);
@@ -177,27 +147,14 @@ export const getAllQueueData = async (req: Request, res: Response) => {
   }
 };
 
-// Update appointment status
 export const updateAppointmentStatus = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
     const { id } = req.params;
     const { status, notes } = req.body;
-    
-    // Check if user is staff
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
-    }
-
-    const result = await pool.query(
-      'UPDATE appointments SET status = $1, notes = COALESCE($2, notes), updated_at = NOW() WHERE id = $3 RETURNING *',
-      [status, notes, id]
-    );
-
-    if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Appointment not found' });
-    }
-
+    if (user.role !== 'STAFF') { return res.status(403).json({ message: 'Access denied. Staff role required.' }); }
+    const result = await pool.query('UPDATE appointments SET status = $1, notes = COALESCE($2, notes), updated_at = NOW() WHERE id = $3 RETURNING *', [status, notes, id]);
+    if (result.rowCount === 0) { return res.status(404).json({ message: 'Appointment not found' }); }
     res.status(200).json({ message: 'Appointment updated successfully', appointment: result.rows[0] });
   } catch (error: any) {
     console.error('Error updating appointment:', error);
@@ -205,39 +162,20 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
   }
 };
 
-// Update queue status
 export const updateQueueStatus = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
     const { id } = req.params;
     const { status } = req.body;
-    
-    // Check if user is staff
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
-    }
-
-    // Update scheduled queue
-    let result = await pool.query(
-      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      [status, id]
-    );
-
-    // If not found in scheduled queue, try walk-in queue
-    if (result.rowCount === 0) {
-      result = await pool.query(
-        'UPDATE walk_in_queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-        [status, id]
-      );
-    }
-
-    if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Queue item not found' });
-    }
-
+    if (user.role !== 'STAFF') { return res.status(403).json({ message: 'Access denied. Staff role required.' }); }
+    let result = await pool.query('UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *', [status, id]);
+    if (result.rowCount === 0) { result = await pool.query('UPDATE walk_in_queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *', [status, id]); }
+    if (result.rowCount === 0) { return res.status(404).json({ message: 'Queue item not found' }); }
     res.status(200).json({ message: 'Queue status updated successfully', queueItem: result.rows[0] });
   } catch (error: any) {
     console.error('Error updating queue status:', error);
     res.status(500).json({ message: 'Failed to update queue status', error: error.message });
   }
 };
+
+

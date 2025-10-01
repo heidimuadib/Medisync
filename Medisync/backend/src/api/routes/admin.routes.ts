@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability } from '../controllers/admin.controller';
+import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability } from '../modules/admin/admin.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();

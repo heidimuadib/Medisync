@@ -95,7 +95,7 @@ router.post('/test-post', (req, res) => {
 // Cleanup endpoint for expired unverified users
 router.post('/cleanup-users', async (req, res) => {
   try {
-    const { cleanupExpiredUnverifiedUsers } = await import('../services/auth.service');
+    const { cleanupExpiredUnverifiedUsers } = await import('../modules/auth/auth.service');
     const count = await cleanupExpiredUnverifiedUsers();
     res.json({
       ok: true,

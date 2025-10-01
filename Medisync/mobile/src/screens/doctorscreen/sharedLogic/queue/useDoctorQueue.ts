@@ -80,7 +80,7 @@ export function useDoctorQueue() {
       id: row.id,
       patientName: row.patient_name || row.patientName || 'Patient',
       status: row.status as QueueStatus,
-      type: (row.type as QueueType) || undefined,
+      type: (row.queue_type?.toUpperCase() as QueueType) || (row.type as QueueType) || undefined,
       appointmentTime: row.appointment_time || row.appointmentTime || undefined,
       checkInTime: row.check_in_time || row.checkInTime || undefined,
       queueNumber: typeof row.queue_number === 'number' ? row.queue_number : (typeof row.queueNumber === 'number' ? row.queueNumber : undefined),

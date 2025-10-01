@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { protect } from '../middleware/auth.middleware';
-import { getMessages, sendMessage } from '../controllers/chat.controller';
+import { getMessages, sendMessage } from '../modules/chat/chat.controller';
 
 const router = Router();
 
