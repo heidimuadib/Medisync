@@ -7,7 +7,7 @@ export type Contact = {
   last_name: string;
   email: string;
   unreadCount?: number;
-  type?: 'PATIENT' | 'DOCTOR';
+  type?: 'PATIENT' | 'DOCTOR' | 'STAFF';
 };
 
 type Props = {

@@ -1,46 +1,42 @@
 import React from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useChat } from '../../shared_chat_messages/hooks/useChat';
+import ChatLayout from '../../shared_chat_messages/ui/chat/ChatLayout';
 import { useAuth } from '../../../context/AuthContext';
-import MobileChatLayout from '../sharedUI/chatscreen/mobileUI/MobileChatLayout';
-import { useChatLogic } from '../sharedlogic/chats/useChatLogic';
-import type { DoctorSummary } from '../sharedUI/messages/mobileUI/types';
 
 export default function ChatScreen() {
   const navigation = useNavigation();
   const route = useRoute();
-  const { user } = useAuth();
+  const { height } = useWindowDimensions();
+  const { user } = useAuth(); // Get current user (patient)
   
-  // Get doctor data from navigation params
-  const { doctor } = route.params as { doctor: DoctorSummary };
-  
+  // Get the selected doctor from route params
+  const selectedDoctor = route.params?.doctor || null;
+
+  const goBackToMessages = () => {
+    navigation.goBack();
+  };
+
   const {
-    selectedDoctor,
     messages,
     newMessage,
+    setNewMessage,
     loading,
     isTyping,
     messagesEndRef,
-    setNewMessage,
     sendMessage,
     handleTyping,
-    goBack,
     formatTime,
+    formatDate,
     getInitials,
-  } = useChatLogic(doctor);
+  } = useChat(selectedDoctor);
 
-  // If no doctor is selected, show a message
-  if (!doctor) {
+  if (!selectedDoctor) {
     return (
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.backButton} onPress={() => navigation.goBack()}>
-            ← Back
-          </Text>
-          <Text style={styles.title}>Chat</Text>
-        </View>
-        <View style={styles.content}>
-          <Text style={styles.placeholder}>No doctor selected</Text>
+      <View style={[styles.fullHeight, { height }] }>
+        <View style={styles.centerWrap}>
+          <Text style={styles.textOnly}>No doctor selected. Please go back and select a doctor to chat with.</Text>
         </View>
       </View>
     );
@@ -48,102 +44,87 @@ export default function ChatScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#3b82f6" />
-        <Text style={styles.loadingText}>Loading chat...</Text>
+      <View style={[styles.fullHeight, { height }] }>
+        <View style={styles.centerWrap}>
+          <View style={styles.spinner} />
+          <Text style={styles.loadingText}>Loading messages...</Text>
+        </View>
       </View>
     );
   }
 
+  const handleAttach = () => {
+    // TODO: Implement attachment functionality
+    console.log('Attachment pressed');
+  };
+
+  const handleEmoji = () => {
+    // TODO: Implement emoji picker
+    console.log('Emoji pressed');
+  };
+
+  const handleVoice = () => {
+    // TODO: Implement voice recording
+    console.log('Voice pressed');
+  };
+
+  const handleCamera = () => {
+    // TODO: Implement camera functionality
+    console.log('Camera pressed');
+  };
+
   return (
-    <MobileChatLayout
-      userId={user?.id}
-      doctor={doctor}
-      messages={messages.map(m => {
-        // Safe date parsing to prevent "Date value out of bounds" error
-        let timestamp: Date;
-        try {
-          timestamp = new Date(m.timestamp);
-          // Check if date is valid
-          if (isNaN(timestamp.getTime())) {
-            timestamp = new Date(); // Fallback to current date
-          }
-        } catch (error) {
-          console.warn('Invalid timestamp:', m.timestamp, error);
-          timestamp = new Date(); // Fallback to current date
-        }
-        
-        return {
-          id: m.id,
-          text: m.content,
-          senderId: m.sender_id,
-          senderName: '',
-          timestamp,
-          isRead: m.is_read
-        };
-      })}
-      newMessage={newMessage}
-      isTyping={isTyping}
-      onBack={() => navigation.goBack()}
-      onChangeMessage={setNewMessage}
-      onSend={sendMessage}
-      onTyping={handleTyping}
-      formatTimestamp={(d: Date) => {
-        try {
-          return formatTime(d.toISOString());
-        } catch (error) {
-          console.warn('Error formatting timestamp:', error);
-          return 'Now';
-        }
-      }}
-    />
+    <View style={[styles.fullHeight, { height }] }>
+      <ChatLayout
+        contactName={`${selectedDoctor.first_name} ${selectedDoctor.last_name}`}
+        contactEmail={selectedDoctor.email}
+        initials={getInitials(selectedDoctor.first_name, selectedDoctor.last_name)}
+        userId={user?.id}
+        messages={messages}
+        newMessage={newMessage}
+        loading={loading}
+        isTyping={isTyping}
+        messagesEndRef={messagesEndRef}
+        onBack={goBackToMessages}
+        onChangeMessage={setNewMessage}
+        onSend={sendMessage}
+        onAttach={handleAttach}
+        onEmoji={handleEmoji}
+        onVoice={handleVoice}
+        onCamera={handleCamera}
+        formatTime={formatTime}
+        formatDate={formatDate}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8fafc',
+  fullHeight: {
+    width: '100%',
+    maxHeight: '100%',
   },
-  loadingContainer: {
+  centerWrap: {
     flex: 1,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f8fafc',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#6b7280',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
     backgroundColor: '#ffffff',
   },
-  backButton: {
-    fontSize: 16,
-    color: '#3b82f6',
-    marginRight: 16,
+  spinner: {
+    width: 40,
+    height: 40,
+    borderWidth: 4,
+    borderColor: '#e2e8f0',
+    borderTopColor: '#3b82f6',
+    borderRadius: 20,
   },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1f2937',
+  loadingText: {
+    marginTop: 12,
+    color: '#64748b',
   },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  placeholder: {
-    fontSize: 16,
-    color: '#6b7280',
+  textOnly: {
+    paddingHorizontal: 16,
+    color: '#111827',
     textAlign: 'center',
   },
 });
-

@@ -1,6 +1,15 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, Alert, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useStaffAppointments, StaffAppointment } from '../sharedLogic/useStaffAppointments';
+import { 
+  StaffTheme, 
+  StaffCard, 
+  StatsCard, 
+  StatusBadge, 
+  SectionHeader, 
+  EmptyState, 
+  LoadingState 
+} from '../shared';
 
 export default function StaffAppointmentScreen() {
   const [refreshing, setRefreshing] = useState(false);
@@ -24,125 +33,170 @@ export default function StaffAppointmentScreen() {
   }, [refreshAppointments]);
 
   const handleAppointmentPress = useCallback((appointment: StaffAppointment) => {
-    Alert.alert(
-      'Appointment Details',
-      `Patient: ${appointment.patient.firstName} ${appointment.patient.lastName}\n` +
-      `Doctor: ${appointment.doctor.firstName} ${appointment.doctor.lastName}\n` +
-      `Date: ${appointment.appointmentDate}\n` +
-      `Time: ${appointment.appointmentTime}\n` +
-      `Status: ${appointment.status}\n` +
-      `Reason: ${appointment.reasonForVisit || 'Not specified'}`,
-      [
-        { text: 'Close', style: 'cancel' },
-        { text: 'Update Status', onPress: () => handleStatusUpdate(appointment) }
-      ]
-    );
+    // TODO: Replace with modern modal instead of Alert
+    console.log('Appointment pressed:', appointment);
   }, []);
 
-  const handleStatusUpdate = useCallback((appointment: StaffAppointment) => {
-    Alert.alert(
-      'Update Status',
-      'Select new status:',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Approved', onPress: () => updateAppointmentStatus(appointment.id, 'APPROVED') },
-        { text: 'Completed', onPress: () => updateAppointmentStatus(appointment.id, 'COMPLETED') },
-        { text: 'Cancelled', onPress: () => updateAppointmentStatus(appointment.id, 'CANCELLED') },
-      ]
-    );
-  }, [updateAppointmentStatus]);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'PENDING': return '#fbbf24';
-      case 'APPROVED': return '#3b82f6';
-      case 'COMPLETED': return '#10b981';
-      case 'CANCELLED': return '#ef4444';
-      case 'REJECTED': return '#ef4444';
-      default: return '#6b7280';
+  const getStatusVariant = (status: string): 'success' | 'warning' | 'error' | 'info' => {
+    switch (status.toUpperCase()) {
+      case 'APPROVED': return 'success';
+      case 'PENDING': return 'warning';
+      case 'CANCELLED': return 'error';
+      case 'COMPLETED': return 'info';
+      default: return 'warning';
     }
   };
 
-  if (error) {
-    return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Error: {error.message}</Text>
-      </View>
-    );
-  }
+  const formatDateTime = (date: string, time: string) => {
+    const appointmentDate = new Date(date);
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    
+    let dateStr = '';
+    if (appointmentDate.toDateString() === today.toDateString()) {
+      dateStr = 'Today';
+    } else if (appointmentDate.toDateString() === tomorrow.toDateString()) {
+      dateStr = 'Tomorrow';
+    } else {
+      dateStr = appointmentDate.toLocaleDateString('en-US', { 
+        month: 'short', 
+        day: 'numeric' 
+      });
+    }
+    
+    return `${dateStr} at ${time}`;
+  };
 
   return (
     <View style={styles.container}>
-      {/* Stats Header */}
+      {/* Stats Overview */}
       <View style={styles.statsContainer}>
-        <Text style={styles.statsTitle}>Appointment Overview</Text>
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{stats.total}</Text>
-            <Text style={styles.statLabel}>Total</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{stats.pending}</Text>
-            <Text style={styles.statLabel}>Pending</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{stats.approved}</Text>
-            <Text style={styles.statLabel}>Approved</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{stats.completed}</Text>
-            <Text style={styles.statLabel}>Completed</Text>
-          </View>
+        <SectionHeader 
+          title="Appointment Overview" 
+          subtitle="Today's appointment statistics"
+        />
+        <View style={styles.statsGrid}>
+          <StatsCard
+            icon="📅"
+            title="Total"
+            value={stats.total}
+            subtitle="All appointments"
+            color={StaffTheme.colors.primary}
+          />
+          <StatsCard
+            icon="⏳"
+            title="Pending"
+            value={stats.pending}
+            subtitle="Awaiting approval"
+            color={StaffTheme.colors.warning}
+          />
+          <StatsCard
+            icon="✅"
+            title="Approved"
+            value={stats.approved}
+            subtitle="Ready to go"
+            color={StaffTheme.colors.success}
+          />
+          <StatsCard
+            icon="🏁"
+            title="Completed"
+            value={stats.completed}
+            subtitle="Finished today"
+            color={StaffTheme.colors.info}
+          />
         </View>
       </View>
 
       {/* Appointments List */}
       <ScrollView 
         style={styles.listContainer}
+        contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            colors={['#3b82f6']}
-            tintColor="#3b82f6"
+            colors={[StaffTheme.colors.primary]}
+            tintColor={StaffTheme.colors.primary}
           />
         }
+        showsVerticalScrollIndicator={false}
       >
+        <SectionHeader 
+          title="Recent Appointments" 
+          subtitle={`${appointments.length} appointments found`}
+          action={{
+            label: 'Filter',
+            onPress: () => console.log('Filter pressed')
+          }}
+        />
+
         {loading ? (
-          <View style={styles.loadingContainer}>
-            <Text style={styles.loadingText}>Loading appointments...</Text>
-          </View>
+          <LoadingState message="Loading appointments..." />
         ) : appointments.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No appointments found</Text>
-          </View>
+          <EmptyState
+            icon="📅"
+            title="No Appointments"
+            subtitle="There are no appointments scheduled for today"
+            action={{
+              label: 'Refresh',
+              onPress: handleRefresh
+            }}
+          />
         ) : (
           appointments.map((appointment) => (
-            <TouchableOpacity
+            <StaffCard
               key={appointment.id}
-              style={styles.appointmentCard}
               onPress={() => handleAppointmentPress(appointment)}
+              style={styles.appointmentCard}
             >
               <View style={styles.appointmentHeader}>
-                <Text style={styles.patientName}>
-                  {appointment.patient.firstName} {appointment.patient.lastName}
-                </Text>
-                <Text style={[styles.statusBadge, { backgroundColor: getStatusColor(appointment.status) }]}>
-                  {appointment.status}
-                </Text>
+                <View style={styles.patientInfo}>
+                  <View style={styles.patientAvatar}>
+                    <Text style={styles.patientAvatarText}>
+                      {appointment.patient.firstName[0]}{appointment.patient.lastName[0]}
+                    </Text>
+                  </View>
+                  <View style={styles.patientDetails}>
+                    <Text style={styles.patientName}>
+                      {appointment.patient.firstName} {appointment.patient.lastName}
+                    </Text>
+                    <Text style={styles.doctorName}>
+                      Dr. {appointment.doctor.firstName} {appointment.doctor.lastName}
+                    </Text>
+                  </View>
+                </View>
+                <StatusBadge 
+                  status={appointment.status} 
+                  variant={getStatusVariant(appointment.status)}
+                />
               </View>
-              <Text style={styles.doctorName}>
-                Dr. {appointment.doctor.firstName} {appointment.doctor.lastName} - {appointment.doctor.specialization}
-              </Text>
-              <Text style={styles.appointmentDateTime}>
-                {appointment.appointmentDate} at {appointment.appointmentTime}
-              </Text>
-              {appointment.reasonForVisit && (
-                <Text style={styles.reasonText}>
-                  Reason: {appointment.reasonForVisit}
-                </Text>
-              )}
-            </TouchableOpacity>
+
+              <View style={styles.appointmentDetails}>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailIcon}>🕐</Text>
+                  <Text style={styles.detailText}>
+                    {formatDateTime(appointment.appointmentDate, appointment.appointmentTime)}
+                  </Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailIcon}>🏥</Text>
+                  <Text style={styles.detailText}>
+                    {appointment.doctor.specialization}
+                  </Text>
+                </View>
+
+                {appointment.reasonForVisit && (
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailIcon}>📝</Text>
+                    <Text style={styles.detailText} numberOfLines={2}>
+                      {appointment.reasonForVisit}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </StaffCard>
           ))
         )}
       </ScrollView>
@@ -153,116 +207,93 @@ export default function StaffAppointmentScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: StaffTheme.colors.background,
   },
+  
   statsContainer: {
-    backgroundColor: '#ffffff',
-    padding: 16,
-    marginBottom: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    paddingTop: StaffTheme.spacing.lg,
   },
-  statsTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1f2937',
-    marginBottom: 12,
-  },
-  statsRow: {
+  
+  statsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    paddingHorizontal: StaffTheme.spacing.lg,
+    gap: StaffTheme.spacing.md,
   },
-  statItem: {
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#3b82f6',
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginTop: 4,
-  },
+  
   listContainer: {
     flex: 1,
-    padding: 16,
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+  
+  listContent: {
+    paddingBottom: StaffTheme.spacing.xl,
   },
-  loadingText: {
-    fontSize: 16,
-    color: '#6b7280',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: '#6b7280',
-  },
+  
   appointmentCard: {
-    backgroundColor: '#ffffff',
-    padding: 16,
-    marginBottom: 12,
-    borderRadius: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    marginHorizontal: StaffTheme.spacing.lg,
   },
+  
   appointmentHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: StaffTheme.spacing.md,
   },
-  patientName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1f2937',
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  doctorName: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 4,
-  },
-  appointmentDateTime: {
-    fontSize: 14,
-    color: '#374151',
-    marginBottom: 4,
-  },
-  reasonText: {
-    fontSize: 12,
-    color: '#6b7280',
-    fontStyle: 'italic',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  
+  patientInfo: {
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: 20,
+    flex: 1,
   },
-  errorText: {
+  
+  patientAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: StaffTheme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: StaffTheme.spacing.md,
+  },
+  
+  patientAvatarText: {
+    color: '#ffffff',
     fontSize: 16,
-    color: '#EF4444',
-    textAlign: 'center',
+    fontWeight: '700',
+  },
+  
+  patientDetails: {
+    flex: 1,
+  },
+  
+  patientName: {
+    ...StaffTheme.typography.h4,
+    fontSize: 16,
+    marginBottom: 2,
+  },
+  
+  doctorName: {
+    ...StaffTheme.typography.bodySmall,
+    color: StaffTheme.colors.textSecondary,
+  },
+  
+  appointmentDetails: {
+    gap: StaffTheme.spacing.sm,
+  },
+  
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  
+  detailIcon: {
+    fontSize: 16,
+    marginRight: StaffTheme.spacing.sm,
+    width: 20,
+  },
+  
+  detailText: {
+    ...StaffTheme.typography.bodySmall,
+    flex: 1,
+    color: StaffTheme.colors.textPrimary,
   },
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
 import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext.web';
 
 // Import screens
 import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDashboard';

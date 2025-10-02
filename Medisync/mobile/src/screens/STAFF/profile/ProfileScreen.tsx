@@ -1,188 +1,185 @@
-import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Switch,
-  useWindowDimensions,
-  Platform,
-  Image,
-} from 'react-native';
-import useProfileLogic, { ProfileSetting } from '../../sharedprofile/logic/useProfileLogic';
-import { getProfilePictureUrl } from '../../../services/userService';
-import ProfileHeader from '../../sharedprofile/component/sharedcomponents/ProfileHeader';
-import ContactInfo from '../../sharedprofile/component/sharedcomponents/ContactInfo';
-import AccountSecurity from '../../sharedprofile/component/sharedcomponents/AccountSecurity';
-import ThemeToggle from '../../sharedprofile/component/sharedcomponents/ThemeToggle';
-import NotificationPreferences from '../../sharedprofile/component/sharedcomponents/NotificationPreferences';
-import LanguageSelector from '../../sharedprofile/component/sharedcomponents/LanguageSelector';
-
-function SettingItem({ setting, compact }: { setting: ProfileSetting; compact: boolean }) {
-  return (
-    <TouchableOpacity
-      key={setting.id}
-      style={[styles.settingItem, compact ? styles.settingItemCompact : null]}
-      onPress={setting.onPress}
-      disabled={setting.type === 'switch'}
-    >
-      <View style={styles.settingContent}>
-        <Text style={styles.settingTitle}>{setting.title}</Text>
-        {setting.subtitle ? (
-          <Text style={styles.settingSubtitle}>{setting.subtitle}</Text>
-        ) : null}
-      </View>
-
-      {setting.type === 'switch' && setting.onToggle ? (
-        <Switch
-          value={!!setting.value}
-          onValueChange={setting.onToggle}
-          trackColor={{ false: '#e9ecef', true: '#27ae60' }}
-          thumbColor={setting.value ? '#ffffff' : '#ffffff'}
-        />
-      ) : null}
-
-      {setting.type === 'navigation' ? (
-        <Text style={styles.navigationArrow}>→</Text>
-      ) : null}
-    </TouchableOpacity>
-  );
-}
+import React, { useState, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
+import { 
+  StaffTheme, 
+  StaffCard, 
+  SectionHeader, 
+  LoadingState 
+} from '../shared';
 
 export default function StaffProfileScreen() {
-  const {
-    user,
-    initials,
-    displayName,
-    isDoctor,
-    isPatient,
-    isWeb,
-    profilePictureUrl,
-    changeProfilePicture,
-    // Prefs
-    pushEnabled,
-    setPushEnabled,
-    smsEnabled,
-    setSmsEnabled,
-    availabilityEnabled,
-    setAvailabilityEnabled,
-    darkModeEnabled,
-    setDarkModeEnabled,
-    selectedLanguage,
-    setSelectedLanguage,
-    languageOptions,
-    // Contact
-    phoneNumber,
-    setPhoneNumber,
-    messengerHandle,
-    setMessengerHandle,
-    // Security
-    twoFactorEnabled,
-    setTwoFactorEnabled,
-    onChangePassword,
-    onViewLoginHistory,
-    // Role stubs
-    managePatientMedicalInfo,
-    managePatientInsurance,
-    managePatientLifestyle,
-    manageDoctorProfessionalInfo,
-    manageDoctorPracticeManagement,
-    manageDoctorFinancials,
-    handleLogout,
-  } = useProfileLogic();
-
+  const { user, logout } = useAuth();
   const { width } = useWindowDimensions();
-  const isMobile = width < 768;
-  const wide = isWeb && width >= 900;
-  const compact = isWeb && width >= 700;
+  const isWide = width > 768;
+  const [loading, setLoading] = useState(false);
 
-  const renderList = (settings: ProfileSetting[]) => (
-    <View style={[styles.settingsWrap, wide ? styles.settingsWrapWide : null]}>
-      {settings.map((s) => (
-        <SettingItem key={s.id} setting={s} compact={wide} />
-      ))}
-    </View>
-  );
+  const handleLogout = useCallback(async () => {
+    setLoading(true);
+    try {
+      await logout();
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [logout]);
+
+  const handleEditProfile = useCallback(() => {
+    // TODO: Implement profile editing
+    console.log('Edit profile pressed');
+  }, []);
+
+  const handleChangePassword = useCallback(() => {
+    // TODO: Implement password change
+    console.log('Change password pressed');
+  }, []);
+
+  const getInitials = (firstName?: string, lastName?: string) => {
+    return `${firstName?.[0] || ''}${lastName?.[0] || ''}`.toUpperCase();
+  };
+
+  if (!user) {
+    return <LoadingState message="Loading profile..." />;
+  }
 
   return (
     <View style={styles.container}>
-      <ProfileHeader title="Staff Profile" subtitle="Manage your account settings" />
-
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={[styles.contentInner, isWeb ? styles.webCentered : null, wide ? styles.webMax : null]}>
-          <View style={[styles.profileSection, compact ? styles.profileSectionWide : null]}>
-            <TouchableOpacity style={styles.profileImageWrap} onPress={changeProfilePicture} activeOpacity={0.7}>
-              {profilePictureUrl ? (
-                <Image 
-                  source={{ 
-                    uri: getProfilePictureUrl(profilePictureUrl) || ''
-                  }} 
-                  style={styles.profileImage}
-                  resizeMode="cover" 
-                />
-              ) : (
-                <View style={[styles.profileImage, styles.profileImagePlaceholder]}>
-                  <Text style={styles.profileImageText}>{initials}</Text>
-                </View>
-              )}
-              <View style={styles.changeBadge}>
-                <Text style={styles.changeBadgeText}>Change</Text>
-              </View>
+      <ScrollView 
+        style={styles.content}
+        contentContainerStyle={[
+          styles.contentInner,
+          isWide && styles.webCentered,
+          isWide && styles.webMax
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Profile Header */}
+        <StaffCard style={[styles.profileSection, isWide && styles.profileSectionWide]}>
+          <View style={styles.profileImageWrap}>
+            <View style={[styles.profileImage, styles.profileImagePlaceholder]}>
+              <Text style={styles.profileImageText}>
+                {getInitials(user.first_name, user.last_name)}
+              </Text>
+            </View>
+            <TouchableOpacity style={styles.changeBadge} onPress={() => console.log('Change photo')}>
+              <Text style={styles.changeBadgeText}>📷</Text>
             </TouchableOpacity>
-            <View style={styles.profileInfo}>
-              <Text style={styles.profileName}>{displayName}</Text>
-              <Text style={styles.profileEmail}>{user?.email}</Text>
-              <View style={styles.roleBadge}>
-                <Text style={styles.roleText}>{user?.role}</Text>
-              </View>
+          </View>
+          
+          <View style={styles.profileInfo}>
+            <Text style={styles.profileName}>
+              {user.first_name} {user.last_name}
+            </Text>
+            <Text style={styles.profileEmail}>{user.email}</Text>
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>Staff Member</Text>
             </View>
           </View>
+        </StaffCard>
 
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Preferences</Text>
-            <ThemeToggle darkModeEnabled={darkModeEnabled} setDarkModeEnabled={setDarkModeEnabled} />
-            <NotificationPreferences
-              pushEnabled={pushEnabled}
-              setPushEnabled={setPushEnabled}
-              smsEnabled={smsEnabled}
-              setSmsEnabled={setSmsEnabled}
-            />
-            <LanguageSelector
-              selectedLanguage={selectedLanguage}
-              setSelectedLanguage={setSelectedLanguage}
-              languageOptions={languageOptions}
-            />
+        {/* Account Information */}
+        <View style={styles.section}>
+          <SectionHeader 
+            title="Account Information" 
+            subtitle="Manage your account details"
+          />
+          
+          <StaffCard>
+            <View style={styles.infoGrid}>
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>First Name</Text>
+                <Text style={styles.infoValue}>{user.first_name || 'Not set'}</Text>
+              </View>
+              
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>Last Name</Text>
+                <Text style={styles.infoValue}>{user.last_name || 'Not set'}</Text>
+              </View>
+              
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>Email Address</Text>
+                <Text style={styles.infoValue}>{user.email}</Text>
+              </View>
+              
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>Role</Text>
+                <Text style={styles.infoValue}>Staff</Text>
+              </View>
+              
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>Member Since</Text>
+                <Text style={styles.infoValue}>
+                  {user.created_at ? new Date(user.created_at).toLocaleDateString() : 'Unknown'}
+                </Text>
+              </View>
+            </View>
+          </StaffCard>
+        </View>
+
+        {/* Quick Actions */}
+        <View style={styles.section}>
+          <SectionHeader 
+            title="Quick Actions" 
+            subtitle="Manage your account settings"
+          />
+          
+          <View style={styles.actionsGrid}>
+            <TouchableOpacity style={styles.actionCard} onPress={handleEditProfile}>
+              <View style={styles.actionIcon}>
+                <Text style={styles.actionIconText}>✏️</Text>
+              </View>
+              <Text style={styles.actionTitle}>Edit Profile</Text>
+              <Text style={styles.actionSubtitle}>Update your information</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.actionCard} onPress={handleChangePassword}>
+              <View style={styles.actionIcon}>
+                <Text style={styles.actionIconText}>🔒</Text>
+              </View>
+              <Text style={styles.actionTitle}>Change Password</Text>
+              <Text style={styles.actionSubtitle}>Update your password</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.actionCard} onPress={() => console.log('Notifications')}>
+              <View style={styles.actionIcon}>
+                <Text style={styles.actionIconText}>🔔</Text>
+              </View>
+              <Text style={styles.actionTitle}>Notifications</Text>
+              <Text style={styles.actionSubtitle}>Manage preferences</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.actionCard} onPress={() => console.log('Help')}>
+              <View style={styles.actionIcon}>
+                <Text style={styles.actionIconText}>❓</Text>
+              </View>
+              <Text style={styles.actionTitle}>Help & Support</Text>
+              <Text style={styles.actionSubtitle}>Get assistance</Text>
+            </TouchableOpacity>
           </View>
+        </View>
 
-          <ContactInfo
-            email={user?.email}
-            phoneNumber={phoneNumber}
-            setPhoneNumber={setPhoneNumber}
-            messengerHandle={messengerHandle}
-            setMessengerHandle={setMessengerHandle}
-          />
-
-          <AccountSecurity
-            twoFactorEnabled={twoFactorEnabled}
-            setTwoFactorEnabled={setTwoFactorEnabled}
-            onChangePassword={onChangePassword}
-            onViewLoginHistory={onViewLoginHistory}
-          />
-
-          {/* Only show logout button on mobile screens */}
-          {isMobile && (
-            <View style={styles.section}>
-              <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-                <Text style={styles.logoutButtonText}>Logout</Text>
+        {/* Logout Section */}
+        <View style={styles.section}>
+          <StaffCard>
+            <View style={styles.logoutSection}>
+              <View style={styles.logoutInfo}>
+                <Text style={styles.logoutTitle}>Sign Out</Text>
+                <Text style={styles.logoutSubtitle}>
+                  You'll need to sign in again to access your account
+                </Text>
+              </View>
+              <TouchableOpacity 
+                style={styles.logoutButton} 
+                onPress={handleLogout}
+                disabled={loading}
+              >
+                <Text style={styles.logoutButtonText}>
+                  {loading ? 'Signing Out...' : 'Sign Out'}
+                </Text>
               </TouchableOpacity>
             </View>
-          )}
-
-          <View style={styles.appInfo}>
-            <Text style={styles.appInfoText}>Medisync Mobile v1.0.0</Text>
-            <Text style={styles.appInfoText}>Built with ❤️ for healthcare</Text>
-          </View>
+          </StaffCard>
         </View>
       </ScrollView>
     </View>
@@ -192,168 +189,214 @@ export default function StaffProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: StaffTheme.colors.background,
   },
+  
   content: {
     flex: 1,
   },
+  
   contentInner: {
-    padding: 20,
+    padding: StaffTheme.spacing.xl,
+    paddingBottom: StaffTheme.spacing.xxxl,
   },
+  
   webCentered: {
     alignSelf: 'center',
     width: '100%',
   },
+  
   webMax: {
-    maxWidth: 1000,
+    maxWidth: 800,
   },
+  
   profileSection: {
-    backgroundColor: '#ffffff',
-    padding: 20,
-    borderRadius: 12,
-    marginBottom: 24,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
+    paddingVertical: StaffTheme.spacing.xxl,
   },
+  
   profileSectionWide: {
     flexDirection: 'row',
     justifyContent: 'flex-start',
-    gap: 16 as any,
-  },
-  profileImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    marginBottom: 12,
-  },
-  profileImagePlaceholder: {
-    backgroundColor: '#3498db',
-    justifyContent: 'center',
     alignItems: 'center',
+    gap: StaffTheme.spacing.xl,
   },
+  
   profileImageWrap: {
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  
+  profileImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    marginBottom: StaffTheme.spacing.md,
+  },
+  
+  profileImagePlaceholder: {
+    backgroundColor: StaffTheme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  
   profileImageText: {
-    fontSize: 32,
-    fontWeight: 'bold',
+    fontSize: 36,
+    fontWeight: '800',
     color: '#ffffff',
   },
+  
   changeBadge: {
     position: 'absolute',
-    bottom: -4,
+    bottom: 8,
     right: -4,
-    backgroundColor: '#2c3e50',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
+    backgroundColor: StaffTheme.colors.accent1,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: '#ffffff',
   },
+  
   changeBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: 14,
   },
+  
   profileInfo: {
     alignItems: 'center',
   },
+  
   profileName: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#2c3e50',
-    marginBottom: 4,
+    ...StaffTheme.typography.h2,
+    marginBottom: StaffTheme.spacing.xs,
   },
+  
   profileEmail: {
-    fontSize: 14,
-    color: '#7f8c8d',
-    marginBottom: 12,
+    ...StaffTheme.typography.bodySmall,
+    color: StaffTheme.colors.textSecondary,
+    marginBottom: StaffTheme.spacing.md,
   },
+  
   roleBadge: {
-    backgroundColor: '#e8f5e8',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    backgroundColor: StaffTheme.colors.accent3,
+    paddingHorizontal: StaffTheme.spacing.md,
+    paddingVertical: StaffTheme.spacing.sm,
+    borderRadius: StaffTheme.borderRadius.full,
   },
+  
   roleText: {
-    fontSize: 12,
-    color: '#27ae60',
-    fontWeight: '600',
+    ...StaffTheme.typography.caption,
+    color: StaffTheme.colors.primary,
+    fontWeight: '700',
     textTransform: 'uppercase',
   },
+  
   section: {
-    marginBottom: 24,
+    marginBottom: StaffTheme.spacing.xxl,
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#2c3e50',
-    marginBottom: 16,
+  
+  infoGrid: {
+    gap: StaffTheme.spacing.lg,
   },
-  settingsWrap: {
-    gap: 8 as any,
+  
+  infoItem: {
+    borderBottomWidth: 1,
+    borderBottomColor: StaffTheme.colors.border,
+    paddingBottom: StaffTheme.spacing.md,
   },
-  settingsWrapWide: {
+  
+  infoLabel: {
+    ...StaffTheme.typography.caption,
+    color: StaffTheme.colors.textSecondary,
+    marginBottom: StaffTheme.spacing.xs,
+    textTransform: 'uppercase',
+    fontWeight: '600',
+  },
+  
+  infoValue: {
+    ...StaffTheme.typography.body,
+    color: StaffTheme.colors.textPrimary,
+  },
+  
+  actionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    gap: StaffTheme.spacing.md,
   },
-  settingItem: {
-    backgroundColor: '#ffffff',
-    padding: 16,
-    borderRadius: 8,
-    marginBottom: 8,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  settingItemCompact: {
-    width: '48%',
-  },
-  settingContent: {
+  
+  actionCard: {
     flex: 1,
+    minWidth: 150,
+    backgroundColor: StaffTheme.colors.cardBackground,
+    borderRadius: StaffTheme.borderRadius.lg,
+    padding: StaffTheme.spacing.lg,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.1)',
+    ...StaffTheme.shadows.sm,
   },
-  settingTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#2c3e50',
-    marginBottom: 2,
+  
+  actionIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: StaffTheme.colors.accent3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: StaffTheme.spacing.md,
   },
-  settingSubtitle: {
+  
+  actionIconText: {
+    fontSize: 20,
+  },
+  
+  actionTitle: {
+    ...StaffTheme.typography.h4,
     fontSize: 14,
-    color: '#7f8c8d',
+    marginBottom: StaffTheme.spacing.xs,
+    textAlign: 'center',
   },
-  navigationArrow: {
-    fontSize: 18,
-    color: '#7f8c8d',
-    marginLeft: 12,
+  
+  actionSubtitle: {
+    ...StaffTheme.typography.caption,
+    textAlign: 'center',
+    color: StaffTheme.colors.textSecondary,
   },
-  logoutButton: {
-    backgroundColor: '#e74c3c',
-    padding: 16,
-    borderRadius: 8,
+  
+  logoutSection: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
+  
+  logoutInfo: {
+    flex: 1,
+    marginRight: StaffTheme.spacing.lg,
+  },
+  
+  logoutTitle: {
+    ...StaffTheme.typography.h4,
+    marginBottom: StaffTheme.spacing.xs,
+  },
+  
+  logoutSubtitle: {
+    ...StaffTheme.typography.bodySmall,
+    color: StaffTheme.colors.textSecondary,
+  },
+  
+  logoutButton: {
+    backgroundColor: StaffTheme.colors.error,
+    paddingHorizontal: StaffTheme.spacing.xl,
+    paddingVertical: StaffTheme.spacing.md,
+    borderRadius: StaffTheme.borderRadius.lg,
+  },
+  
   logoutButtonText: {
+    color: '#ffffff',
     fontSize: 16,
     fontWeight: '600',
-    color: '#ffffff',
-  },
-  appInfo: {
-    alignItems: 'center',
-    paddingVertical: 20,
-  },
-  appInfoText: {
-    fontSize: 12,
-    color: '#7f8c8d',
-    marginBottom: 4,
   },
 });

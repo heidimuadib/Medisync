@@ -1,45 +1,138 @@
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useState } from 'react';
+import { View, StyleSheet, useWindowDimensions, Text } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
-import MobileDoctorMessagesLayout from '../../doctorscreen/sharedUI/messages/mobileUI/MobileDoctorMessagesLayout';
-import { useStaffMessagesData } from './useStaffMessagesData';
+import { useContacts } from '../../shared_chat_messages/hooks/useContacts';
+import { useChat } from '../../shared_chat_messages/hooks/useChat';
+import MessagesLayout from '../../shared_chat_messages/ui/chat/MessagesLayout';
+import ChatLayout from '../../shared_chat_messages/ui/chat/ChatLayout';
 
 export default function StaffMessagesScreen() {
-  const navigation = useNavigation();
   const { user } = useAuth();
-  const { loading, filteredContacts, searchQuery, setSearchQuery, getInitials, formatLastMessageTime } = useStaffMessagesData();
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
+  const [selectedContact, setSelectedContact] = useState<any | null>(null);
+  
+  const {
+    loading,
+    searchQuery,
+    setSearchQuery,
+    filteredContacts,
+    filteredConversations,
+    getInitials,
+    formatLastMessageTime,
+  } = useContacts({ includeDoctors: true, includePatients: true });
+  
+  const {
+    messages,
+    newMessage,
+    setNewMessage,
+    loading: chatLoading,
+    isTyping,
+    messagesEndRef,
+    sendMessage,
+    handleTyping,
+    formatTime,
+    formatDate,
+  } = useChat(selectedContact);
 
   const handleSelect = (contact: any) => {
-    (navigation as any).navigate('StaffChat', {
-      contact: {
-        id: contact.id,
-        name: `${contact.first_name} ${contact.last_name}`,
-        email: contact.email,
-        isOnline: contact.isOnline,
-        lastSeen: contact.lastSeen,
-        type: contact.type,
-      },
-    });
+    setSelectedContact(contact);
+  };
+  
+  const handleBack = () => {
+    setSelectedContact(null);
   };
 
+  // Mobile: show either messages list OR chat (like before)
+  if (isMobile) {
+    if (!selectedContact) {
+      return (
+        <View style={styles.container}>
+          <MessagesLayout
+            userName={user ? `${user.first_name} ${user.last_name}` : ''}
+            initials={getInitials(user?.first_name || '', user?.last_name || '')}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            contacts={filteredContacts}
+            conversations={filteredConversations}
+            onSelect={handleSelect}
+            formatTimeAgo={formatLastMessageTime}
+            loading={loading}
+          />
+        </View>
+      );
+    }
+    return (
+      <View style={styles.container}>
+        <ChatLayout
+          contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
+          contactEmail={selectedContact.email}
+          initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
+          userId={user?.id}
+          messages={messages}
+          newMessage={newMessage}
+          loading={chatLoading}
+          isTyping={isTyping}
+          messagesEndRef={messagesEndRef}
+          onBack={handleBack}
+          onChangeMessage={setNewMessage}
+          onSend={sendMessage}
+          formatTime={formatTime}
+          formatDate={formatDate}
+        />
+      </View>
+    );
+  }
+
+  // Desktop: show both panels side by side (like doctor/patient layout)
   return (
-    <View style={styles.container}>
-      <MobileDoctorMessagesLayout
-        loading={loading}
-        userInitials={getInitials(user?.first_name || '', user?.last_name || '')}
-        userProfilePictureUrl={user?.profile_picture_url}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        patients={filteredContacts}
-        onSelectPatient={handleSelect}
-        getInitials={getInitials}
-        formatTime={formatLastMessageTime}
-      />
+    <View style={styles.desktopWrap}>
+      <View style={styles.leftPanel}>
+        <MessagesLayout
+          userName={user ? `${user.first_name} ${user.last_name}` : ''}
+          initials={getInitials(user?.first_name || '', user?.last_name || '')}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          contacts={filteredContacts}
+          conversations={filteredConversations}
+          onSelect={handleSelect}
+          formatTimeAgo={formatLastMessageTime}
+          loading={loading}
+        />
+      </View>
+      <View style={styles.rightPanel}>
+        {selectedContact ? (
+          <ChatLayout
+            contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
+            contactEmail={selectedContact.email}
+            initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
+            userId={user?.id}
+            messages={messages}
+            newMessage={newMessage}
+            loading={chatLoading}
+            isTyping={isTyping}
+            messagesEndRef={messagesEndRef}
+            onBack={handleBack}
+            onChangeMessage={setNewMessage}
+            onSend={sendMessage}
+            formatTime={formatTime}
+            formatDate={formatDate}
+          />
+        ) : (
+          <View style={styles.emptyChat}>
+            <Text style={styles.emptyText}>Select a contact to start chatting.</Text>
+          </View>
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  desktopWrap: { flex: 1, flexDirection: 'row' },
+  leftPanel: { width: 360, maxWidth: 400, flex: 1 },
+  rightPanel: { flex: 2, borderLeftWidth: 1, borderLeftColor: '#e0e7ef' },
+  emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  emptyText: { color: '#64748b', fontSize: 18 },
 });

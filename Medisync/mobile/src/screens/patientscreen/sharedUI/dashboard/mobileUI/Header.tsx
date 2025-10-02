@@ -19,7 +19,7 @@ export default function Header({ userName = 'Maria', onProfilePress, onNotificat
         </View>
         <View style={styles.actions}>
           <NotificationPopover />
-          <TouchableOpacity style={styles.avatar} onPress={onProfilePress}>
+          <TouchableOpacity style={styles.avatar} onPress={onProfilePress} activeOpacity={1.0}>
             <Text style={styles.avatarText}>👤</Text>
           </TouchableOpacity>
         </View>

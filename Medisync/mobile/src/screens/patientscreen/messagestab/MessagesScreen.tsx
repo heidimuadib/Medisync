@@ -1,59 +1,42 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import React from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { useContacts } from '../../shared_chat_messages/hooks/useContacts';
+import MessagesLayout from '../../shared_chat_messages/ui/chat/MessagesLayout';
 import { useAuth } from '../../../context/AuthContext';
-import MobileMessagesLayout from '../sharedUI/messages/mobileUI/MobileMessagesLayout';
-import { usePatientMessagesData, getInitials, formatLastMessageTime } from '../sharedlogic/messages/PatientMessagesShared';
-import type { DoctorSummary } from '../sharedUI/messages/mobileUI/types';
 
 export default function MessagesScreen() {
   const navigation = useNavigation();
   const { user } = useAuth();
-  const { loading, searchQuery, setSearchQuery, filteredDoctors, filteredConversations } = usePatientMessagesData();
+  
+  const {
+    loading,
+    searchQuery,
+    setSearchQuery,
+    filteredContacts,
+    filteredConversations,
+    getInitials,
+    formatLastMessageTime,
+  } = useContacts({ includeDoctors: true });
 
-  const handleSelectDoctor = (doctor: DoctorSummary) => {
-    // Navigate to chat screen with selected doctor
-    (navigation as any).navigate('Chat', { doctor });
+  const userName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : 'User';
+  const initials = user ? getInitials(user.first_name || '', user.last_name || '') : 'U';
+
+  const handleSelectDoctor = (doctor: any) => {
+    // Navigate to chat screen with doctor as parameter
+    navigation.navigate('Chat' as never, { doctor } as never);
   };
-
-  const formatTimeAgo = (timestamp: string) => {
-    return formatLastMessageTime(timestamp);
-  };
-
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#3b82f6" />
-        <Text style={styles.loadingText}>Loading messages...</Text>
-      </View>
-    );
-  }
 
   return (
-    <MobileMessagesLayout
-      userName={`${user?.first_name || ''} ${user?.last_name || ''}`.trim()}
-      initials={getInitials(user?.first_name || '', user?.last_name || '')}
+    <MessagesLayout
+      userName={userName}
+      initials={initials}
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
-      doctors={filteredDoctors as DoctorSummary[]}
-      conversations={filteredConversations as DoctorSummary[]}
-      onSelectDoctor={handleSelectDoctor}
-      formatTimeAgo={formatTimeAgo}
+      contacts={filteredContacts}
+      conversations={filteredConversations}
+      onSelect={handleSelectDoctor}
+      formatTimeAgo={formatLastMessageTime}
+      loading={loading}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f8fafc',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#6b7280',
-  },
-});
-

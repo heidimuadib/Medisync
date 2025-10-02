@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import axios from 'axios';
 import { getApiUrl } from '../../../utils/networkConfig';
+import { useSocket } from '../../../context/SocketContext';
 
 export interface StaffAppointment {
   id: string;
@@ -57,6 +58,7 @@ const getToken = async (): Promise<string | null> => {
 
 export function useStaffAppointments() {
   const { user } = useAuth();
+  const { socket } = useSocket();
   const [appointments, setAppointments] = useState<StaffAppointment[]>([]);
   const [stats, setStats] = useState<AppointmentStats>({
     total: 0,
@@ -157,6 +159,19 @@ export function useStaffAppointments() {
       fetchAppointments();
     }
   }, [user, fetchAppointments]);
+
+  // Realtime updates: listen to appointment events
+  useEffect(() => {
+    if (user?.role !== 'STAFF' || !socket) return;
+    const handleCreated = () => fetchAppointments();
+    const handleUpdated = () => fetchAppointments();
+    socket.on('appointment:created', handleCreated);
+    socket.on('appointment:updated', handleUpdated);
+    return () => {
+      socket.off('appointment:created', handleCreated);
+      socket.off('appointment:updated', handleUpdated);
+    };
+  }, [user, socket, fetchAppointments]);
 
   return {
     appointments,

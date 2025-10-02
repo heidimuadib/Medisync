@@ -1,6 +1,15 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { useStaffQueue, StaffQueueItem } from '../sharedLogic/useStaffQueue';
+import { 
+  StaffTheme, 
+  StaffCard, 
+  StatsCard, 
+  StatusBadge, 
+  SectionHeader, 
+  EmptyState, 
+  LoadingState 
+} from '../shared';
 
 export default function StaffQueueScreen() {
   const { queue, loading, error, refresh, updateQueueStatus } = useStaffQueue();
@@ -16,119 +25,178 @@ export default function StaffQueueScreen() {
   }, [refresh]);
 
   const handleQueueItemPress = useCallback((item: StaffQueueItem) => {
-    Alert.alert(
-      'Queue Item Details',
-      `Patient: ${item.patientName}\n` +
-      `Doctor: ${item.doctorName}\n` +
-      `Queue #: ${item.queueNumber}\n` +
-      `Status: ${item.status}\n` +
-      `Type: ${item.queueType}\n` +
-      `Check-in: ${new Date(item.checkInTime).toLocaleString()}`,
-      [
-        { text: 'Close', style: 'cancel' },
-        { text: 'Update Status', onPress: () => handleStatusUpdate(item) }
-      ]
-    );
+    // TODO: Replace with modern modal instead of Alert
+    console.log('Queue item pressed:', item);
   }, []);
 
-  const handleStatusUpdate = useCallback((item: StaffQueueItem) => {
-    Alert.alert(
-      'Update Queue Status',
-      'Select new status:',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'In Consultation', onPress: () => updateQueueStatus(item.id, 'IN_CONSULTATION') },
-        { text: 'Finished', onPress: () => updateQueueStatus(item.id, 'FINISHED') },
-      ]
-    );
-  }, [updateQueueStatus]);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'WAITING': return '#fbbf24';
-      case 'IN_CONSULTATION': return '#3b82f6';
-      case 'FINISHED': return '#10b981';
-      default: return '#6b7280';
+  const getStatusVariant = (status: string): 'success' | 'warning' | 'error' | 'info' => {
+    switch (status.toUpperCase()) {
+      case 'WAITING': return 'warning';
+      case 'IN_CONSULTATION': return 'info';
+      case 'FINISHED': return 'success';
+      default: return 'warning';
     }
   };
 
+  const getQueueTypeIcon = (type: string) => {
+    switch (type.toLowerCase()) {
+      case 'appointment': return '📅';
+      case 'walk-in': return '🚶';
+      case 'emergency': return '🚨';
+      default: return '👤';
+    }
+  };
+
+  const formatWaitTime = (checkInTime: string) => {
+    const now = new Date();
+    const checkIn = new Date(checkInTime);
+    const diffMs = now.getTime() - checkIn.getTime();
+    const diffMins = Math.floor(diffMs / (1000 * 60));
+    
+    if (diffMins < 60) {
+      return `${diffMins}m`;
+    } else {
+      const hours = Math.floor(diffMins / 60);
+      const mins = diffMins % 60;
+      return `${hours}h ${mins}m`;
+    }
+  };
+
+  // Calculate stats
   const waitingCount = queue.filter(item => item.status === 'WAITING').length;
   const inConsultationCount = queue.filter(item => item.status === 'IN_CONSULTATION').length;
   const finishedCount = queue.filter(item => item.status === 'FINISHED').length;
-
-  if (error) {
-    return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Error: {error.message}</Text>
-      </View>
-    );
-  }
+  const totalCount = queue.length;
 
   return (
     <View style={styles.container}>
-      {/* Stats Header */}
+      {/* Stats Overview */}
       <View style={styles.statsContainer}>
-        <Text style={styles.statsTitle}>Queue Overview</Text>
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{waitingCount}</Text>
-            <Text style={styles.statLabel}>Waiting</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{inConsultationCount}</Text>
-            <Text style={styles.statLabel}>In Consultation</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{finishedCount}</Text>
-            <Text style={styles.statLabel}>Finished</Text>
-          </View>
+        <SectionHeader 
+          title="Queue Overview" 
+          subtitle="Real-time queue statistics"
+        />
+        <View style={styles.statsGrid}>
+          <StatsCard
+            icon="👥"
+            title="Total"
+            value={totalCount}
+            subtitle="In queue today"
+            color={StaffTheme.colors.primary}
+          />
+          <StatsCard
+            icon="⏳"
+            title="Waiting"
+            value={waitingCount}
+            subtitle="Currently waiting"
+            color={StaffTheme.colors.warning}
+          />
+          <StatsCard
+            icon="👨‍⚕️"
+            title="In Progress"
+            value={inConsultationCount}
+            subtitle="Being consulted"
+            color={StaffTheme.colors.info}
+          />
+          <StatsCard
+            icon="✅"
+            title="Finished"
+            value={finishedCount}
+            subtitle="Completed today"
+            color={StaffTheme.colors.success}
+          />
         </View>
       </View>
 
       {/* Queue List */}
       <ScrollView 
         style={styles.listContainer}
+        contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            colors={['#3b82f6']}
-            tintColor="#3b82f6"
+            colors={[StaffTheme.colors.primary]}
+            tintColor={StaffTheme.colors.primary}
           />
         }
+        showsVerticalScrollIndicator={false}
       >
+        <SectionHeader 
+          title="Current Queue" 
+          subtitle={`${queue.length} patients in queue`}
+          action={{
+            label: 'Refresh',
+            onPress: handleRefresh
+          }}
+        />
+
         {loading ? (
-          <View style={styles.loadingContainer}>
-            <Text style={styles.loadingText}>Loading queue...</Text>
-          </View>
+          <LoadingState message="Loading queue..." />
         ) : queue.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No patients in queue</Text>
-          </View>
+          <EmptyState
+            icon="🎫"
+            title="Queue is Empty"
+            subtitle="No patients are currently in the queue"
+            action={{
+              label: 'Refresh',
+              onPress: handleRefresh
+            }}
+          />
         ) : (
-          queue.map((item) => (
-            <TouchableOpacity
+          queue.map((item, index) => (
+            <StaffCard
               key={item.id}
-              style={styles.queueCard}
               onPress={() => handleQueueItemPress(item)}
+              style={styles.queueCard}
             >
               <View style={styles.queueHeader}>
-                <Text style={styles.queueNumber}>#{item.queueNumber}</Text>
-                <Text style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) }]}>
-                  {item.status}
-                </Text>
+                <View style={styles.queueInfo}>
+                  <View style={styles.queueNumber}>
+                    <Text style={styles.queueNumberText}>#{item.queueNumber}</Text>
+                  </View>
+                  <View style={styles.patientInfo}>
+                    <Text style={styles.patientName}>{item.patientName}</Text>
+                    <Text style={styles.doctorName}>Dr. {item.doctorName}</Text>
+                  </View>
+                </View>
+                <StatusBadge 
+                  status={item.status.replace('_', ' ')} 
+                  variant={getStatusVariant(item.status)}
+                />
               </View>
-              <Text style={styles.patientName}>{item.patientName}</Text>
-              <Text style={styles.doctorName}>Dr. {item.doctorName}</Text>
-              <Text style={styles.queueType}>
-                {item.queueType === 'scheduled' ? '📅 Scheduled' : '🚶 Walk-in'}
-              </Text>
-              {item.reasonForVisit && (
-                <Text style={styles.reasonText}>
-                  Reason: {item.reasonForVisit}
-                </Text>
+
+              <View style={styles.queueDetails}>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailIcon}>{getQueueTypeIcon(item.queueType)}</Text>
+                  <Text style={styles.detailText}>{item.queueType}</Text>
+                </View>
+                
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailIcon}>🕐</Text>
+                  <Text style={styles.detailText}>
+                    Check-in: {new Date(item.checkInTime).toLocaleTimeString('en-US', { 
+                      hour: '2-digit', 
+                      minute: '2-digit' 
+                    })}
+                  </Text>
+                </View>
+
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailIcon}>⏱️</Text>
+                  <Text style={styles.detailText}>
+                    Wait time: {formatWaitTime(item.checkInTime)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Priority indicator for urgent cases */}
+              {item.queueType.toLowerCase() === 'emergency' && (
+                <View style={styles.priorityBanner}>
+                  <Text style={styles.priorityText}>🚨 EMERGENCY - HIGH PRIORITY</Text>
+                </View>
               )}
-            </TouchableOpacity>
+            </StaffCard>
           ))
         )}
       </ScrollView>
@@ -139,122 +207,111 @@ export default function StaffQueueScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: StaffTheme.colors.background,
   },
+  
   statsContainer: {
-    backgroundColor: '#ffffff',
-    padding: 16,
-    marginBottom: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    paddingTop: StaffTheme.spacing.lg,
   },
-  statsTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1f2937',
-    marginBottom: 12,
-  },
-  statsRow: {
+  
+  statsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    paddingHorizontal: StaffTheme.spacing.lg,
+    gap: StaffTheme.spacing.md,
   },
-  statItem: {
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#3b82f6',
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginTop: 4,
-  },
+  
   listContainer: {
     flex: 1,
-    padding: 16,
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+  
+  listContent: {
+    paddingBottom: StaffTheme.spacing.xl,
   },
-  loadingText: {
-    fontSize: 16,
-    color: '#6b7280',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: '#6b7280',
-  },
+  
   queueCard: {
-    backgroundColor: '#ffffff',
-    padding: 16,
-    marginBottom: 12,
-    borderRadius: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    marginHorizontal: StaffTheme.spacing.lg,
+    position: 'relative',
   },
+  
   queueHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: StaffTheme.spacing.md,
   },
-  queueNumber: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#3b82f6',
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  patientName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1f2937',
-    marginBottom: 4,
-  },
-  doctorName: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 4,
-  },
-  queueType: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginBottom: 4,
-  },
-  reasonText: {
-    fontSize: 12,
-    color: '#6b7280',
-    fontStyle: 'italic',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  
+  queueInfo: {
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: 20,
+    flex: 1,
   },
-  errorText: {
+  
+  queueNumber: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: StaffTheme.colors.accent1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: StaffTheme.spacing.md,
+  },
+  
+  queueNumberText: {
+    color: '#ffffff',
     fontSize: 16,
-    color: '#EF4444',
-    textAlign: 'center',
+    fontWeight: '800',
+  },
+  
+  patientInfo: {
+    flex: 1,
+  },
+  
+  patientName: {
+    ...StaffTheme.typography.h4,
+    fontSize: 16,
+    marginBottom: 2,
+  },
+  
+  doctorName: {
+    ...StaffTheme.typography.bodySmall,
+    color: StaffTheme.colors.textSecondary,
+  },
+  
+  queueDetails: {
+    gap: StaffTheme.spacing.sm,
+  },
+  
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  
+  detailIcon: {
+    fontSize: 16,
+    marginRight: StaffTheme.spacing.sm,
+    width: 20,
+  },
+  
+  detailText: {
+    ...StaffTheme.typography.bodySmall,
+    flex: 1,
+    color: StaffTheme.colors.textPrimary,
+  },
+  
+  priorityBanner: {
+    position: 'absolute',
+    top: -8,
+    right: -8,
+    backgroundColor: StaffTheme.colors.error,
+    paddingHorizontal: StaffTheme.spacing.sm,
+    paddingVertical: 4,
+    borderRadius: StaffTheme.borderRadius.md,
+    transform: [{ rotate: '12deg' }],
+  },
+  
+  priorityText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '800',
   },
 });

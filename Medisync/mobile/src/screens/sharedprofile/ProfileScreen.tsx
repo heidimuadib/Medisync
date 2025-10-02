@@ -118,7 +118,7 @@ export default function ProfileScreen() {
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.contentInner, isWeb ? styles.webCentered : null, wide ? styles.webMax : null]}>
           <View style={[styles.profileSection, compact ? styles.profileSectionWide : null]}>
-            <TouchableOpacity style={styles.profileImageWrap} onPress={changeProfilePicture} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.profileImageWrap} onPress={changeProfilePicture} activeOpacity={1.0}>
               {profilePictureUrl ? (
                 <Image 
                   source={{ 

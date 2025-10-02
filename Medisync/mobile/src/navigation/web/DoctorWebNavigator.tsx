@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert, Platform } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { DoctorWebNavProvider, useDoctorWebNav } from './DoctorWebNavContext';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext.web';
 
 // Import screens
 import DoctorDashboard from '../../screens/doctorscreen/dashboardtab/DoctorDashboard';

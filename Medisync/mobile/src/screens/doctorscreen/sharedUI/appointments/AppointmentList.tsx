@@ -81,8 +81,9 @@ const AppointmentList: React.FC<AppointmentListProps & {
     <AppointmentCard
       appointment={item}
       onPress={onAppointmentPress}
-      onAction={onAppointmentAction}
+      onAction={undefined}
       variant={variant === 'grid' ? 'compact' : 'default'}
+      showActions={false}
     />
   );
 
@@ -94,8 +95,9 @@ const AppointmentList: React.FC<AppointmentListProps & {
           key={appointment.id}
           appointment={appointment}
           onPress={onAppointmentPress}
-          onAction={onAppointmentAction}
+          onAction={undefined}
           variant={variant === 'grid' ? 'compact' : 'default'}
+          showActions={false}
         />
       ))}
     </View>
@@ -169,8 +171,9 @@ const AppointmentList: React.FC<AppointmentListProps & {
               <AppointmentCard
                 appointment={appointment}
                 onPress={onAppointmentPress}
-                onAction={onAppointmentAction}
+                onAction={undefined}
                 variant="compact"
+                showActions={false}
               />
             </View>
           ))}

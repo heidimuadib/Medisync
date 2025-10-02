@@ -26,6 +26,7 @@ export default function HeaderBlock({ onPressProfile, onPressNotifications, noti
           <TouchableOpacity
             style={[styles.avatar, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
             onPress={onPressProfile}
+            activeOpacity={1.0}
           >
             <Text style={styles.avatarText}>DR</Text>
           </TouchableOpacity>

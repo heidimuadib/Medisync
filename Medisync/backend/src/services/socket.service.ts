@@ -68,6 +68,71 @@ class SocketService {
     }
   }
 
+  // Broadcast when an appointment is created by a patient
+  broadcastAppointmentCreated(appointment: any) {
+    if (!this.io) {
+      console.log('Socket.IO not initialized, cannot broadcast appointment created');
+      return;
+    }
+
+    try {
+      const payload = {
+        ...appointment,
+        ts: Date.now(),
+      };
+
+      // Notify all staff dashboards
+      this.io.emit('appointment:created', payload);
+
+      // Notify the specific doctor room if doctorId is present
+      const doctorId = String(appointment?.doctorId || appointment?.doctor_id || '');
+      if (doctorId) {
+        this.io.to(`doctor:${doctorId}`).emit('appointment:created', payload);
+      }
+
+      // Notify patient user room if available
+      const patientUserId = String(appointment?.patientUserId || appointment?.patient_user_id || '');
+      if (patientUserId) {
+        this.io.to(`user:${patientUserId}`).emit('appointment:created', payload);
+      }
+
+      console.log('📅 Broadcasted appointment:created');
+    } catch (error) {
+      console.error('❌ Error broadcasting appointment created:', error);
+    }
+  }
+
+  // Broadcast when an appointment is updated (approved/rejected/cancelled/etc)
+  broadcastAppointmentUpdated(update: any) {
+    if (!this.io) {
+      console.log('Socket.IO not initialized, cannot broadcast appointment updated');
+      return;
+    }
+
+    try {
+      const payload = {
+        ...update,
+        ts: Date.now(),
+      };
+
+      this.io.emit('appointment:updated', payload);
+
+      const doctorId = String(update?.doctorId || update?.doctor_id || '');
+      if (doctorId) {
+        this.io.to(`doctor:${doctorId}`).emit('appointment:updated', payload);
+      }
+
+      const patientUserId = String(update?.patientUserId || update?.patient_user_id || '');
+      if (patientUserId) {
+        this.io.to(`user:${patientUserId}`).emit('appointment:updated', payload);
+      }
+
+      console.log('📅 Broadcasted appointment:updated');
+    } catch (error) {
+      console.error('❌ Error broadcasting appointment updated:', error);
+    }
+  }
+
   // Broadcast profile picture update to all connected clients
   broadcastProfileUpdate(userId: string, profilePictureUrl: string) {
     if (!this.io) {

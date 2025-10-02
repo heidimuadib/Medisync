@@ -1,182 +1,270 @@
 import React, { useState } from 'react';
-import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAuth } from '../../context/AuthContext.web';
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
-import { StaffMessagesScreen, StaffChatScreen } from '../../screens/STAFF/messages';
+import { StaffMessagesScreen } from '../../screens/STAFF/messages';
 import { StaffProfileScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
 
 interface MenuItem {
-  id: string;
+  id: 'appointments' | 'queue' | 'messages' | 'profile';
   label: string;
   icon: string;
-  path: string;
   component: React.ComponentType;
 }
 
-const menuItems: MenuItem[] = [
-  {
-    id: 'appointments',
-    label: 'Appointments',
-    icon: '📅',
-    path: '/appointments',
-    component: StaffAppointmentScreen,
-  },
-  {
-    id: 'queue',
-    label: 'Queue',
-    icon: '🎫',
-    path: '/queue',
-    component: StaffQueueScreen,
-  },
-  {
-    id: 'messages',
-    label: 'Messages',
-    icon: '💬',
-    path: '/messages',
-    component: StaffMessagesScreen,
-  },
-  {
-    id: 'profile',
-    label: 'Profile',
-    icon: '👤',
-    path: '/profile',
-    component: StaffProfileScreen,
-  },
+const allMenuItems: MenuItem[] = [
+  { id: 'appointments', label: 'Appointments', icon: '📅', component: StaffAppointmentScreen },
+  { id: 'queue', label: 'Queue', icon: '🎫', component: StaffQueueScreen },
+  { id: 'messages', label: 'Messages', icon: '💬', component: StaffMessagesScreen },
+  { id: 'profile', label: 'Profile', icon: '👤', component: StaffProfileScreen },
 ];
 
 function NavigatorInner() {
+  const [activeScreen, setActiveScreen] = useState<MenuItem['id']>('appointments');
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const ActiveComponent = allMenuItems.find(item => item.id === activeScreen)?.component || StaffAppointmentScreen;
 
   const handleLogout = async () => {
+    const confirmed = window.confirm('Are you sure you want to logout?');
+    if (!confirmed) return;
     try {
       await logout();
-      navigate('/login');
     } catch (error) {
       console.error('Logout error:', error);
+      alert('Logout failed. Please try again.');
     }
   };
 
-  const toggleSidebar = () => {
-    setSidebarOpen(!sidebarOpen);
-  };
-
-  const currentPath = location.pathname;
-
   return (
-    <div className="min-h-screen bg-gray-50 flex">
-      {/* Sidebar */}
-      <div className={`${sidebarOpen ? 'w-64' : 'w-16'} bg-white shadow-lg transition-all duration-300 flex flex-col`}>
-        {/* Header */}
-        <div className="p-4 border-b border-gray-200">
-          <div className="flex items-center justify-between">
-            {sidebarOpen && (
-              <h1 className="text-xl font-bold text-gray-800">Staff Portal</h1>
-            )}
-            <button
-              onClick={toggleSidebar}
-              className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+    <View style={styles.container}>
+      {/* Top Navigation Bar - Only show on desktop */}
+      {!isMobile && (
+        <View style={styles.topNav}>
+          <View style={styles.topNavHeader}>
+            <Text style={styles.appTitle}>MediSync</Text>
+            <Text style={styles.appSubtitle}>Staff Portal</Text>
+          </View>
+          
+          <View style={styles.topNavMenu}>
+            {allMenuItems.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={[
+                  styles.topNavItem,
+                  activeScreen === item.id && styles.activeTopNavItem
+                ]}
+                onPress={() => setActiveScreen(item.id)}
+              >
+                <Text style={styles.topNavIcon}>{item.icon}</Text>
+                <Text style={[
+                  styles.topNavLabel,
+                  activeScreen === item.id && styles.activeTopNavLabel
+                ]}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <View style={styles.topNavActions}>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
             >
-              <span className="text-gray-600">☰</span>
-            </button>
-          </div>
-        </div>
-
-        {/* User Info */}
-        <div className="p-4 border-b border-gray-200">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center">
-              <span className="text-white font-semibold">
-                {user?.first_name?.[0]}{user?.last_name?.[0]}
-              </span>
-            </div>
-            {sidebarOpen && (
-              <div>
-                <p className="font-medium text-gray-800">
-                  {user?.first_name} {user?.last_name}
-                </p>
-                <p className="text-sm text-gray-500">Staff</p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Navigation Menu */}
-        <nav className="flex-1 p-4">
-          <ul className="space-y-2">
-            {menuItems.map((item) => {
-              const isActive = currentPath === item.path;
-              return (
-                <li key={item.id}>
-                  <button
-                    onClick={() => navigate(item.path)}
-                    className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors ${
-                      isActive
-                        ? 'bg-blue-100 text-blue-700'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    <span className="text-xl">{item.icon}</span>
-                    {sidebarOpen && (
-                      <span className="font-medium">{item.label}</span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        {/* Logout Button */}
-        <div className="p-4 border-t border-gray-200">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center space-x-3 px-3 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-          >
-            <span className="text-xl">🚪</span>
-            {sidebarOpen && <span className="font-medium">Logout</span>}
-          </button>
-        </div>
-      </div>
+              <Text style={styles.logoutIcon}>🚪</Text>
+              <Text style={styles.logoutText}>Logout</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col">
-        {/* Top Bar */}
-        <div className="bg-white shadow-sm border-b border-gray-200 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-semibold text-gray-800">
-              {menuItems.find(item => item.path === currentPath)?.label || 'Staff Portal'}
-            </h2>
-            <div className="flex items-center space-x-4">
-              <span className="text-sm text-gray-500">
-                Welcome, {user?.first_name}!
-              </span>
-            </div>
-          </div>
-        </div>
+      <View style={[
+        styles.main, 
+        isMobile && styles.mobileMain,
+        !isMobile && styles.desktopMain
+      ]}>
+        <ActiveComponent />
+      </View>
 
-        {/* Page Content */}
-        <div className="flex-1 p-6">
-          <Routes>
-            {menuItems.map((item) => (
-              <Route
-                key={item.id}
-                path={item.path}
-                element={<item.component />}
-              />
-            ))}
-            <Route path="/messages/chat" element={<StaffChatScreen />} />
-            <Route path="/" element={<StaffAppointmentScreen />} />
-          </Routes>
-        </div>
-      </div>
-    </div>
+      {/* Bottom Navigation Bar - Only show on mobile */}
+      {isMobile && (
+        <View style={styles.bottomNav}>
+          {allMenuItems.map((item) => (
+            <TouchableOpacity
+              key={item.id}
+              style={[
+                styles.bottomNavItem,
+                activeScreen === item.id && styles.activeBottomNavItem
+              ]}
+              onPress={() => setActiveScreen(item.id)}
+            >
+              <Text style={[
+                styles.bottomNavIcon,
+                activeScreen === item.id && styles.activeBottomNavIcon
+              ]}>
+                {item.icon}
+              </Text>
+              <Text style={[
+                styles.bottomNavLabel,
+                activeScreen === item.id && styles.activeBottomNavLabel
+              ]}>
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
   );
 }
 
 export default function StaffWebNavigator() {
   return <NavigatorInner />;
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  topNav: {
+    backgroundColor: '#1e293b',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: '#334155',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  topNavHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  appTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#ffffff',
+  },
+  appSubtitle: {
+    fontSize: 12,
+    color: '#cbd5e1',
+  },
+  topNavMenu: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  topNavItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    cursor: 'pointer',
+  },
+  activeTopNavItem: {
+    backgroundColor: '#f59e0b',
+  },
+  topNavIcon: {
+    fontSize: 14,
+    marginRight: 6,
+    width: 14,
+    textAlign: 'center',
+  },
+  topNavLabel: {
+    fontSize: 13,
+    color: '#e2e8f0',
+    fontWeight: '500',
+  },
+  activeTopNavLabel: {
+    color: '#ffffff',
+    fontWeight: '600',
+  },
+  topNavActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.3)',
+  },
+  logoutIcon: {
+    fontSize: 14,
+    marginRight: 6,
+  },
+  logoutText: {
+    fontSize: 13,
+    color: '#ef4444',
+    fontWeight: '500',
+  },
+  main: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  desktopMain: {
+    paddingTop: 16,
+  },
+  mobileMain: {
+    paddingBottom: 80, // Space for bottom nav
+  },
+  bottomNav: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+    paddingBottom: 8,
+    paddingTop: 8,
+    height: 70,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bottomNavItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  activeBottomNavItem: {
+    backgroundColor: 'transparent',
+  },
+  bottomNavIcon: {
+    fontSize: 20,
+    color: '#64748b',
+    marginBottom: 2,
+  },
+  activeBottomNavIcon: {
+    color: '#f59e0b',
+  },
+  bottomNavLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  activeBottomNavLabel: {
+    color: '#f59e0b',
+  },
+});

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { pool } from '../../../config/database';
+import { socketService } from '../../../services/socket.service';
 
 export const getAllAppointments = async (req: Request, res: Response) => {
   try {
@@ -155,7 +156,20 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
     if (user.role !== 'STAFF') { return res.status(403).json({ message: 'Access denied. Staff role required.' }); }
     const result = await pool.query('UPDATE appointments SET status = $1, notes = COALESCE($2, notes), updated_at = NOW() WHERE id = $3 RETURNING *', [status, notes, id]);
     if (result.rowCount === 0) { return res.status(404).json({ message: 'Appointment not found' }); }
-    res.status(200).json({ message: 'Appointment updated successfully', appointment: result.rows[0] });
+    const updated = result.rows[0];
+    try {
+      socketService.broadcastAppointmentUpdated({
+        id: updated.id,
+        status: updated.status,
+        notes: updated.notes,
+        doctorId: updated.doctor_id,
+        patientUserId: updated.patient_user_id,
+        updated_at: updated.updated_at,
+      });
+    } catch (e) {
+      console.error('Socket broadcast failed for appointment updated:', e);
+    }
+    res.status(200).json({ message: 'Appointment updated successfully', appointment: updated });
   } catch (error: any) {
     console.error('Error updating appointment:', error);
     res.status(500).json({ message: 'Failed to update appointment', error: error.message });

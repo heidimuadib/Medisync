@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as patientService from '../patient/patient.service';
 import { pool } from '../../../config/database';
+import { socketService } from '../../../services/socket.service';
 
 export const getPatientActivity = async (req: Request, res: Response) => {
   try {
@@ -46,6 +47,18 @@ export const bookAppointment = async (req: Request, res: Response) => {
       reasonForVisit,
       doctorId
     );
+    try {
+      socketService.broadcastAppointmentCreated({
+        id: created?.id,
+        appointmentDate: created?.appointment_date || appointmentDate,
+        appointmentTime: created?.appointment_time || appointmentTime,
+        status: 'PENDING',
+        doctorId: doctorId || doctorUserId,
+        patientUserId,
+      });
+    } catch (e) {
+      console.error('Socket broadcast failed for appointment created:', e);
+    }
     res.status(201).json(created);
   } catch (error: any) {
     res.status(400).json({ message: error.message || 'Failed to book appointment' });
