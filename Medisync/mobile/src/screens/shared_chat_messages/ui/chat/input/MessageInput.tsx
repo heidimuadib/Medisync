@@ -112,8 +112,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#e0e7ef',
     paddingHorizontal: 8,
-    paddingVertical: 6,
-    minHeight: 50,
+    paddingVertical: 6, // restore to comfortable value
+    minHeight: 40, // restore to comfortable value
   },
   leftButtons: {
     flexDirection: 'row',
@@ -130,8 +130,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e2e8f0',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 3, // restore to comfortable value
     marginRight: 6,
-    minHeight: 36,
+    minHeight: 30, // restore to comfortable value
   },
 });

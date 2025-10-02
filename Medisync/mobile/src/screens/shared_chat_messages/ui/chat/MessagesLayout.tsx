@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, FlatList, Platform, StyleSheet, ScrollView } from 'react-native';
 import type { Contact } from '../../types/chat.types';
+import ChatSettingsModal from '../settings/ChatSettingsModal';
 
 interface Props {
   userName?: string;
@@ -16,6 +17,7 @@ interface Props {
 
 export default function MessagesLayout(props: Props) {
   const { userName, initials, loading, searchQuery, onSearchChange, contacts, conversations, onSelect, formatTimeAgo } = props;
+  const [settingsVisible, setSettingsVisible] = useState(false);
   const data = conversations.length ? conversations : contacts;
   const carousel = (conversations.length ? conversations : contacts).slice(0, 12);
 
@@ -23,9 +25,11 @@ export default function MessagesLayout(props: Props) {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <View>
+        <TouchableOpacity style={styles.menuButton} onPress={() => setSettingsVisible(true)}>
+          <Text style={styles.menuIcon}>☰</Text>
+        </TouchableOpacity>
+        <View style={styles.titleContainer}>
           <Text style={styles.title}>Messages</Text>
-          {userName ? <Text style={styles.userName}>{userName}</Text> : null}
         </View>
       </View>
 
@@ -87,6 +91,12 @@ export default function MessagesLayout(props: Props) {
           style={{ flex: 1 }}
         />
       )}
+
+      {/* Settings Modal */}
+      <ChatSettingsModal
+        visible={settingsVisible}
+        onClose={() => setSettingsVisible(false)}
+      />
     </View>
   );
 }
@@ -106,7 +116,29 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 12,
+    paddingVertical: 8,
+  },
+  menuButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuIcon: {
+    fontSize: 18,
+    color: '#3b82f6',
+    fontWeight: '600',
+  },
+  titleContainer: {
+    flex: 1,
+    alignItems: 'flex-end',
+    paddingRight: 8,
   },
   title: {
     color: '#0f172a',
