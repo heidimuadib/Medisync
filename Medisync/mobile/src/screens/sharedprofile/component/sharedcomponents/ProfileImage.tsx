@@ -1,0 +1,134 @@
+import React, { useState } from 'react';
+import { View, Text, Image, StyleSheet } from 'react-native';
+import { getProfilePictureUrl } from '../../../../services/userService';
+
+interface ProfileImageProps {
+  user: any; // Can be Doctor, Patient, or any user object
+  size?: number;
+  backgroundColor?: string;
+  textColor?: string;
+  showBorder?: boolean;
+  borderColor?: string;
+  style?: any;
+}
+
+/**
+ * Shared Profile Image Component
+ * 
+ * Handles profile pictures consistently across the app:
+ * - Shows actual image if available
+ * - Falls back to initials in colored circle
+ * - Handles multiple field name variations
+ * - Uses shared getProfilePictureUrl helper
+ * - Consistent styling and error handling
+ */
+export const ProfileImage: React.FC<ProfileImageProps> = ({
+  user,
+  size = 48,
+  backgroundColor = '#3B82F6',
+  textColor = '#FFFFFF',
+  showBorder = false,
+  borderColor = '#E5E7EB',
+  style,
+}) => {
+  const [imageError, setImageError] = useState(false);
+
+  // Get profile image URL using shared pattern
+  const getProfileImageUrl = (userObj: any): string | undefined => {
+    // Check multiple possible field names for profile picture
+    const profileUrl = userObj?.profilePictureUrl || 
+                      userObj?.profile_picture_url ||
+                      userObj?.avatarUrl || 
+                      userObj?.profileImageUrl || 
+                      userObj?.avatar || 
+                      userObj?.profileImage;
+    
+    return getProfilePictureUrl(profileUrl);
+  };
+
+  const profileImageUrl = getProfileImageUrl(user);
+  
+  // Generate initials following shared pattern
+  const getInitials = (userObj: any): string => {
+    // Handle both camelCase (from types) and snake_case (from backend)
+    const firstName = userObj?.firstName || userObj?.first_name || '';
+    const lastName = userObj?.lastName || userObj?.last_name || '';
+    const chars = `${firstName.charAt(0)}${lastName.charAt(0)}`.trim();
+    return chars.length > 0 ? chars.toUpperCase() : '?';
+  };
+
+  const initials = getInitials(user);
+
+  // Show image if available and no error
+  if (profileImageUrl && !imageError) {
+    return (
+      <Image 
+        source={{ uri: profileImageUrl }} 
+        style={[
+          styles.image,
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: '#F3F4F6',
+            ...(showBorder && {
+              borderWidth: 2,
+              borderColor: borderColor,
+            }),
+          },
+          style,
+        ]}
+        resizeMode="cover"
+        onError={() => setImageError(true)}
+      />
+    );
+  }
+
+  // Fallback: Show initials in colored circle
+  return (
+    <View style={[
+      styles.initialsContainer,
+      {
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor,
+        ...(showBorder && {
+          borderWidth: 2,
+          borderColor: borderColor,
+        }),
+      },
+      style,
+    ]}>
+      <Text style={[
+        styles.initialsText,
+        {
+          color: textColor,
+          fontSize: size * 0.4,
+        },
+      ]}>
+        {initials}
+      </Text>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  image: {
+    // Base image styles
+  },
+  initialsContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  initialsText: {
+    fontWeight: 'bold',
+  },
+});
+
+export default ProfileImage;

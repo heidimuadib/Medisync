@@ -34,6 +34,7 @@ export const getPatientAppointments = async (patientId: string) => {
       a.status,
       du.first_name as doctor_first_name,
       du.last_name as doctor_last_name,
+      du.profile_picture_url as doctor_profile_picture_url,
       a.reason_for_visit
     FROM appointments a
     JOIN patients p ON a.patient_id = p.id
@@ -54,7 +55,11 @@ export const getPatientAppointments = async (patientId: string) => {
     appointmentTime: row.appointment_time,
     status: row.status,
     reasonForVisit: row.reason_for_visit,
-    doctor: { first_name: row.doctor_first_name, last_name: row.doctor_last_name },
+    doctor: { 
+      first_name: row.doctor_first_name, 
+      last_name: row.doctor_last_name,
+      profile_picture_url: row.doctor_profile_picture_url
+    },
   }));
 };
 

@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, Image, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
+import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 
 interface DoctorPickerProps {
   selectedDoctor: Doctor | null;
@@ -12,6 +13,7 @@ interface DoctorPickerProps {
   error: string | undefined;
   refresh: () => void;
 }
+
 
 export const DoctorPicker: React.FC<DoctorPickerProps> = ({ 
   selectedDoctor, 
@@ -104,14 +106,11 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                 }}
               >
                 <View style={[commonStyles.alignCenter, { marginBottom: appointmentTheme.spacing.sm }]}>
-                  <Image 
-                    source={{ uri: (doc.profilePictureUrl || (doc as any).avatarUrl || (doc as any).profileImageUrl) as string }} 
-                    style={{ 
-                      width: 72, 
-                      height: 72, 
-                      borderRadius: 36, 
-                      backgroundColor: appointmentTheme.colors.background.secondary 
-                    }} 
+                  <ProfileImage 
+                    user={doc} 
+                    size={72} 
+                    backgroundColor={appointmentTheme.colors.primary}
+                    textColor={appointmentTheme.colors.white}
                   />
                 </View>
                 <Text style={[commonStyles.textPrimary, { fontWeight: '700' }]}>

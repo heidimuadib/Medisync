@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native
 import { BaseAppointment, UserRole, AppointmentStatus } from '../../types/appointment.types';
 import { appointmentTheme, getStatusColor, getRoleTheme, commonStyles } from '../../theme';
 import { canPerformAction, AppointmentAction } from '../../permissions/rolePermissions';
+import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 
 interface AppointmentCardProps {
   appointment: BaseAppointment;
@@ -12,6 +13,7 @@ interface AppointmentCardProps {
   variant?: 'default' | 'compact' | 'detailed';
   userRole?: UserRole;
 }
+
 
 const AppointmentCard: React.FC<AppointmentCardProps> = ({
   appointment,
@@ -189,13 +191,6 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           return 'Doctor';
         })();
         
-        const initials = (() => {
-          const parts = doctorName.split(' ').filter(Boolean);
-          const first = parts[0]?.[0] || '';
-          const last = parts[1]?.[0] || '';
-          return (first + last).toUpperCase() || 'DR';
-        })();
-
         const isPending = appointment.status === AppointmentStatus.PENDING;
 
         return (
@@ -205,21 +200,13 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               <View style={styles.gradientOverlay} />
             )}
             
-            {/* Doctor Avatar with modern styling */}
-            <View style={[
-              styles.modernAvatar, 
-              { 
-                backgroundColor: isPending ? 'rgba(255, 193, 7, 0.15)' : 'rgba(59, 130, 246, 0.1)',
-                borderColor: isPending ? 'rgba(255, 193, 7, 0.4)' : 'rgba(59, 130, 246, 0.2)',
-              }
-            ]}>
-              <Text style={[
-                styles.modernAvatarText,
-                { color: isPending ? '#F59E0B' : '#3B82F6' }
-              ]}>
-                {initials}
-              </Text>
-            </View>
+            {/* Doctor Avatar with shared profile image */}
+            <ProfileImage 
+              user={patientAppointment?.doctor} 
+              size={48} 
+              backgroundColor={isPending ? '#F59E0B' : appointmentTheme.colors.primary}
+              textColor={appointmentTheme.colors.white}
+            />
             
             {/* Doctor Info */}
             <View style={styles.modernHeaderTextWrap}>
@@ -793,24 +780,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
     paddingTop: 4,
-  },
-  modernAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-    borderWidth: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  modernAvatarText: {
-    fontSize: 16,
-    fontWeight: '700',
   },
   modernHeaderTextWrap: {
     flex: 1,
