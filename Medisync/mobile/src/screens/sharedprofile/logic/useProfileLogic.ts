@@ -201,13 +201,11 @@ export default function useProfileLogic(): UseProfileLogicResult {
         if (!uri) return;
       }
 
-      const { profile_picture_url, user: updatedUser } = await uploadProfilePicture(uri);
+      const { user: updatedUser } = await uploadProfilePicture(uri);
 
-      // Update auth user directly with the response data
-      if (updatedUser) {
-        setUserState({ ...(user as any), ...updatedUser });
-      } else if (user) {
-        setUserState({ ...user, profile_picture_url });
+      // Update auth user with the response data
+      if (updatedUser && user) {
+        setUserState({ ...user, ...updatedUser });
       }
 
       if (Platform.OS === 'web' && typeof window !== 'undefined') {

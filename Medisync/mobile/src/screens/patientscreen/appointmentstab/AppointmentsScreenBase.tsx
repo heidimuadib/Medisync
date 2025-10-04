@@ -1,31 +1,40 @@
-import React, { useState, useCallback, useMemo } from 'react';
-import { View, StyleSheet, Alert, Text, TouchableOpacity } from 'react-native';
+import React, { useCallback, useMemo, useEffect } from 'react';
+import { View, StyleSheet, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { secureStorage } from '../../../utils/secureStorage';
 import {
   usePatientAppointments,
-  usePatientAppointmentActions,
   PatientAppointment,
-  AppointmentStatus
+  UserRole,
+  useAppointmentScreenLogic,
+  useAppointmentHandlers
 } from '../../shared_appointments';
-import type { PatientAppointmentFilters as PatientAppointmentFiltersType } from '../../shared_appointments';
 import {
-  AppointmentList as PatientAppointmentList,
+  AppointmentList,
   AppointmentStatsComponent as PatientAppointmentStats,
-  BookingFlow
 } from '../../shared_appointments';
 import { FloatingAppointmentAction } from '../../shared_appointments';
 import { AppointmentTabs } from '../../shared_appointments';
- 
 
 export default function AppointmentsScreenBase() {
   const navigation = useNavigation();
-  const [filters, setFilters] = useState<PatientAppointmentFiltersType>({});
-  const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>('pending');
-  const [isInitialized, setIsInitialized] = useState(false);
+  
+  // Use shared logic hook
+  const {
+    filters,
+    refreshing,
+    activeTab,
+    isInitialized,
+    setRefreshing,
+    setIsInitialized,
+    handleTabChange,
+    handleFiltersChange,
+    getTabsData,
+    filterAppointments,
+    checkAndSetDefaultTab,
+  } = useAppointmentScreenLogic();
 
-  // Debug authentication (only run once) - REMOVED to prevent console spam
+  // Use shared handlers hook
+  const { handleAppointmentPress, handleAppointmentAction } = useAppointmentHandlers();
 
   const {
     appointments,
@@ -35,18 +44,10 @@ export default function AppointmentsScreenBase() {
     refreshAppointments,
     loadMoreAppointments,
     hasMore
-  } = usePatientAppointments({
-    initialFilters: filters,
-    autoRefresh: false, // Disable auto-refresh to prevent flashing
+  } = usePatientAppointments(filters, {
+    autoRefresh: false,
     refreshInterval: 30000
   });
-
-  const {
-    cancelWithReason,
-    addNotesWithInput,
-    showAppointmentDetails,
-    confirmAction
-  } = usePatientAppointmentActions();
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -55,38 +56,7 @@ export default function AppointmentsScreenBase() {
     } finally {
       setRefreshing(false);
     }
-  }, [refreshAppointments]);
-
-  const handleAppointmentPress = useCallback((appointment: PatientAppointment) => {
-    showAppointmentDetails(appointment);
-  }, [showAppointmentDetails]);
-
-  const handleAppointmentAction = useCallback((action: string, appointment: PatientAppointment) => {
-    switch (action) {
-      case 'cancel':
-        cancelWithReason(appointment);
-        break;
-      case 'reschedule':
-        Alert.alert(
-          'Reschedule Appointment',
-          'Reschedule functionality will be implemented in the booking modal.',
-          [{ text: 'OK' }]
-        );
-        break;
-      case 'checkin':
-        confirmAction('checkin', appointment);
-        break;
-      case 'notes':
-        addNotesWithInput(appointment);
-        break;
-      default:
-        console.log('Unknown action:', action);
-    }
-  }, [cancelWithReason, confirmAction, addNotesWithInput]);
-
-  const handleFiltersChange = useCallback((newFilters: PatientAppointmentFiltersType) => {
-    setFilters(newFilters);
-  }, []);
+  }, [refreshAppointments, setRefreshing]);
 
   const handleLoadMore = useCallback(() => {
     if (hasMore && !loading) {
@@ -96,87 +66,26 @@ export default function AppointmentsScreenBase() {
 
   const handleBookNewAppointment = useCallback(() => {
     console.log('Book appointment button clicked!');
-    // Navigate to the new booking screen
-    // Ensure your navigator has a route named 'PatientBooking'
     navigation.navigate('PatientBooking' as never);
   }, [navigation]);
 
-  // Tabs configuration for AppointmentTabs
-  const tabsData = useMemo(() => [
-    { id: 'pending', label: 'Pending', count: (stats as any)?.pending || 0 },
-    { id: 'approved', label: 'Approved', count: (stats as any)?.approved || 0 },
-    { id: 'today', label: 'Today', count: (stats as any)?.todayCount || 0 }
-  ], [stats]);
+  // Tabs configuration
+  const tabsData = useMemo(() => getTabsData(stats), [stats, getTabsData]);
 
   // Filter appointments based on active tab
   const filteredAppointments = useMemo(() => {
-    let filtered = appointments || [];
-
-    // Filter by status based on active tab
-    if (activeTab === 'pending') {
-      filtered = filtered.filter(appointment => 
-        appointment.status === AppointmentStatus.SCHEDULED || 
-        appointment.status === 'PENDING' as any
-      );
-    } else if (activeTab === 'approved') {
-      filtered = filtered.filter(appointment => 
-        appointment.status === AppointmentStatus.COMPLETED || 
-        appointment.status === 'APPROVED' as any ||
-        appointment.status === AppointmentStatus.IN_PROGRESS
-      );
-    } else if (activeTab === 'today') {
-      // For today tab, show all appointments for today regardless of status
-      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
-      filtered = filtered.filter(appointment => 
-        appointment.appointmentDate === today
-      );
-    }
-
-    return filtered;
-  }, [appointments, activeTab]);
-
-  // Handle tab change
-  const handleTabChange = useCallback((tabId: string) => {
-    setActiveTab(tabId);
-  }, []);
+    return filterAppointments(appointments || []);
+  }, [appointments, filterAppointments]);
 
   // Check if there are appointments today and set default tab
-  React.useEffect(() => {
-    if (appointments && appointments.length > 0 && !isInitialized && !loading) {
-      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
-      const todayAppointments = appointments.filter(appointment => 
-        appointment.appointmentDate === today
-      );
-      
-      if (todayAppointments.length > 0) {
-        // If there are appointments today, default to today view
-        setActiveTab('today');
-      } else {
-        // If no appointments today, default to pending view
-        setActiveTab('pending');
-      }
-      
-      setIsInitialized(true);
-    }
-  }, [appointments, loading, isInitialized]);
-
-  // When returning from booking screen, refresh to show the new appointment
-  // This will run when the screen regains focus
-  // @ts-ignore
-  React.useEffect(() => {
-    const unsubscribe = (navigation as any).addListener('focus', () => {
-      refreshAppointments();
-    });
-    return unsubscribe;
-  }, [navigation, refreshAppointments]);
+  useEffect(() => {
+    checkAndSetDefaultTab(appointments || [], loading);
+  }, [appointments, loading, checkAndSetDefaultTab]);
 
   if (error) {
     return (
       <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Error: {error.message}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={handleRefresh}>
-          <Text style={styles.retryButtonText}>Retry</Text>
-        </TouchableOpacity>
+        <Text style={styles.errorText}>Error loading appointments: {error.message}</Text>
       </View>
     );
   }
@@ -184,10 +93,12 @@ export default function AppointmentsScreenBase() {
   return (
     <View style={styles.container}>
       <View style={styles.headerArea}>
+        <Text style={styles.sectionTitle}>Appointments</Text>
         <PatientAppointmentStats
           stats={stats}
           loading={loading}
           variant="compact"
+          userRole={UserRole.PATIENT}
         />
       </View>
       
@@ -197,7 +108,7 @@ export default function AppointmentsScreenBase() {
         onTabChange={handleTabChange}
       />
       
-      <PatientAppointmentList
+      <AppointmentList
         appointments={filteredAppointments}
         loading={loading}
         onAppointmentPress={handleAppointmentPress}
@@ -225,6 +136,12 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 8,
   },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 8,
+  },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -237,17 +154,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 16,
   },
-  retryButton: {
-    backgroundColor: '#3B82F6',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 14,
-  },
 });
-
-

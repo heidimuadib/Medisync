@@ -74,50 +74,61 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
 
   const statusInfo = getStatusInfo(appointment.status);
 
-  // Platform-specific styles like the original
+  // Modern gradient and glassmorphism styles
   const getPlatformStyles = () => {
+    const isPending = appointment.status === AppointmentStatus.PENDING;
+    
     const baseStyles = {
       card: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 12,
-        padding: 16,
-        marginVertical: 4,
-        marginHorizontal: Platform.OS === 'web' ? 0 : 16,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-      },
-      compactCard: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 8,
-        padding: 12,
-        marginVertical: 2,
-        marginHorizontal: Platform.OS === 'web' ? 0 : 8,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-        elevation: 2,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-      },
-      detailedCard: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: isPending ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.9)',
         borderRadius: 16,
         padding: 20,
         marginVertical: 8,
+        marginHorizontal: Platform.OS === 'web' ? 0 : 16,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.12,
+        shadowRadius: 16,
+        elevation: 8,
+        borderWidth: 1,
+        borderColor: isPending ? 'rgba(255, 193, 7, 0.3)' : 'rgba(255, 255, 255, 0.2)',
+        backdropFilter: 'blur(20px)',
+        overflow: 'hidden' as const,
+        position: 'relative' as const,
+      },
+      compactCard: {
+        backgroundColor: isPending ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.9)',
+        borderRadius: 12,
+        padding: 16,
+        marginVertical: 6,
+        marginHorizontal: Platform.OS === 'web' ? 0 : 12,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.1,
+        shadowRadius: 12,
+        elevation: 6,
+        borderWidth: 1,
+        borderColor: isPending ? 'rgba(255, 193, 7, 0.3)' : 'rgba(255, 255, 255, 0.2)',
+        backdropFilter: 'blur(15px)',
+        overflow: 'hidden' as const,
+        position: 'relative' as const,
+      },
+      detailedCard: {
+        backgroundColor: isPending ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.9)',
+        borderRadius: 20,
+        padding: 24,
+        marginVertical: 12,
         marginHorizontal: Platform.OS === 'web' ? 0 : 20,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
+        shadowOffset: { width: 0, height: 12 },
         shadowOpacity: 0.15,
-        shadowRadius: 8,
-        elevation: 5,
+        shadowRadius: 20,
+        elevation: 10,
         borderWidth: 1,
-        borderColor: '#E5E7EB',
+        borderColor: isPending ? 'rgba(255, 193, 7, 0.3)' : 'rgba(255, 255, 255, 0.2)',
+        backdropFilter: 'blur(25px)',
+        overflow: 'hidden' as const,
+        position: 'relative' as const,
       }
     };
 
@@ -147,10 +158,35 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
       case UserRole.PATIENT:
         const patientAppointment = appointment as any;
         const doctorName = (() => {
-          const fn = patientAppointment?.doctor?.first_name || patientAppointment?.doctor_first_name || patientAppointment?.doctorName || '';
-          const ln = patientAppointment?.doctor?.last_name || patientAppointment?.doctor_last_name || '';
-          const combined = `${fn} ${ln}`.trim();
-          return combined || 'Doctor';
+          // Check multiple possible field names for doctor name
+          const doctor = patientAppointment?.doctor;
+          if (!doctor) {
+            console.log('No doctor object found in appointment:', patientAppointment);
+            return 'Doctor';
+          }
+          
+          // Debug: Log the doctor object to see its structure
+          console.log('Doctor object:', doctor);
+          
+          // Try various field name variations
+          const fn = doctor.firstName || doctor.first_name || '';
+          const ln = doctor.lastName || doctor.last_name || '';
+          
+          console.log('Extracted names - firstName:', fn, 'lastName:', ln);
+          
+          // If we have both names, combine them
+          if (fn && ln) {
+            return `${fn} ${ln}`.trim();
+          }
+          
+          // If we only have one name, use it
+          if (fn || ln) {
+            return (fn || ln).trim();
+          }
+          
+          // Fallback to 'Doctor' if no name found
+          console.log('No doctor name found, using fallback');
+          return 'Doctor';
         })();
         
         const initials = (() => {
@@ -160,19 +196,77 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           return (first + last).toUpperCase() || 'DR';
         })();
 
+        const isPending = appointment.status === AppointmentStatus.PENDING;
+
         return (
-          <View style={styles.headerRow}>
-            <View style={[styles.avatar, { backgroundColor: '#F1F5F9', borderColor: '#E2E8F0' }]}>
-              <Text style={styles.avatarText}>{initials}</Text>
+          <View style={styles.modernHeaderRow}>
+            {/* Gradient background overlay for pending appointments */}
+            {isPending && (
+              <View style={styles.gradientOverlay} />
+            )}
+            
+            {/* Doctor Avatar with modern styling */}
+            <View style={[
+              styles.modernAvatar, 
+              { 
+                backgroundColor: isPending ? 'rgba(255, 193, 7, 0.15)' : 'rgba(59, 130, 246, 0.1)',
+                borderColor: isPending ? 'rgba(255, 193, 7, 0.4)' : 'rgba(59, 130, 246, 0.2)',
+              }
+            ]}>
+              <Text style={[
+                styles.modernAvatarText,
+                { color: isPending ? '#F59E0B' : '#3B82F6' }
+              ]}>
+                {initials}
+              </Text>
             </View>
-            <View style={styles.headerTextWrap}>
-              <Text style={styles.title}>{doctorName}</Text>
-              <View style={styles.metaRow}>
-                <Text style={styles.metaText}>🗓️ {dateStr}</Text>
+            
+            {/* Doctor Info */}
+            <View style={styles.modernHeaderTextWrap}>
+              <Text style={[
+                styles.modernTitle,
+                { 
+                  fontSize: variant === 'compact' ? 16 : 18,
+                  color: isPending ? '#92400E' : '#1F2937'
+                }
+              ]}>
+                Dr. {doctorName}
+              </Text>
+              <View style={styles.modernMetaRow}>
+                <Text style={[
+                  styles.modernMetaText,
+                  { color: isPending ? '#A16207' : '#6B7280' }
+                ]}>
+                  📅 {dateStr}
+                </Text>
+                {appointment.queueNumber && (
+                  <>
+                    <View style={styles.modernDot} />
+                    <Text style={[
+                      styles.modernMetaText,
+                      { color: isPending ? '#A16207' : '#6B7280' }
+                    ]}>
+                      Queue #{appointment.queueNumber}
+                    </Text>
+                  </>
+                )}
               </View>
             </View>
-            <View style={[styles.statusPill, { backgroundColor: statusInfo.bgColor, borderColor: statusInfo.color }]}>
-              <Text style={[styles.statusText, { color: statusInfo.color }]}>{statusInfo.text}</Text>
+            
+            {/* Modern Status Badge */}
+            <View style={[
+              styles.modernStatusBadge,
+              { 
+                backgroundColor: isPending ? 'rgba(255, 193, 7, 0.2)' : statusInfo.bgColor,
+                borderColor: isPending ? 'rgba(255, 193, 7, 0.4)' : statusInfo.color,
+              }
+            ]}>
+              <Text style={[
+                styles.modernStatusText,
+                { color: isPending ? '#F59E0B' : statusInfo.color }
+              ]}>
+                {statusInfo.text}
+              </Text>
             </View>
           </View>
         );
@@ -267,25 +361,82 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
   };
 
   if (userRole === UserRole.PATIENT) {
-    // Use patient-specific layout
+    // Use modern patient-specific layout
+    const isPending = appointment.status === AppointmentStatus.PENDING;
+    
     return (
       <TouchableOpacity
         onPress={handlePress}
         activeOpacity={0.85}
-        style={[styles.card, variant === 'compact' && styles.cardCompact]}
+        style={[cardStyle, { opacity: appointment.status === AppointmentStatus.CANCELLED ? 0.6 : 1 }]}
       >
-        <View style={[styles.accentBar, { backgroundColor: statusInfo.color }]} />
-        {renderAppointmentInfo()}
-        
-        <View style={styles.divider} />
-        {appointment.reasonForVisit && (
-          <View style={styles.reasonWrap}>
-            <Text style={styles.reasonLabel}>Reason</Text>
-            <Text style={styles.reasonText}>{appointment.reasonForVisit}</Text>
-          </View>
+        {/* Gradient background for pending appointments */}
+        {isPending && (
+          <View style={styles.pendingGradientBackground} />
         )}
+        
+        {/* Main content */}
+        <View style={styles.modernContentContainer}>
+          {renderAppointmentInfo()}
+          
+          {/* Reason for visit with modern styling */}
+          {appointment.reasonForVisit && (
+            <View style={styles.modernReasonContainer}>
+              <Text style={[
+                styles.modernReasonLabel,
+                { color: isPending ? '#A16207' : '#6B7280' }
+              ]}>
+                Reason for Visit
+              </Text>
+              <Text style={[
+                styles.modernReasonText,
+                { color: isPending ? '#92400E' : '#374151' }
+              ]}>
+                {appointment.reasonForVisit}
+              </Text>
+            </View>
+          )}
 
-        {renderActions()}
+          {/* Modern actions */}
+          {showActions && variant !== 'compact' && (
+            <View style={styles.modernActionsContainer}>
+              {getAvailableActions().map((action) => (
+                <TouchableOpacity
+                  key={action.key}
+                  style={[
+                    styles.modernActionButton,
+                    {
+                      backgroundColor: action.type === 'primary' 
+                        ? (isPending ? 'rgba(255, 193, 7, 0.2)' : '#3B82F6')
+                        : action.type === 'secondary'
+                        ? 'rgba(107, 114, 128, 0.1)'
+                        : 'transparent',
+                      borderColor: action.type === 'primary'
+                        ? (isPending ? 'rgba(255, 193, 7, 0.4)' : '#3B82F6')
+                        : action.type === 'secondary'
+                        ? 'rgba(107, 114, 128, 0.2)'
+                        : 'rgba(107, 114, 128, 0.1)',
+                    }
+                  ]}
+                  onPress={() => handleAction(action.key)}
+                >
+                  <Text style={[
+                    styles.modernActionButtonText,
+                    {
+                      color: action.type === 'primary'
+                        ? (isPending ? '#F59E0B' : '#FFFFFF')
+                        : action.type === 'secondary'
+                        ? '#6B7280'
+                        : '#6B7280',
+                    }
+                  ]}>
+                    {action.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
       </TouchableOpacity>
     );
   }
@@ -612,6 +763,137 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 8,
     alignItems: 'center',
+  },
+
+  // Modern Patient Card Styles
+  pendingGradientBackground: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 193, 7, 0.05)',
+    borderRadius: 16,
+  },
+  gradientOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 60,
+    backgroundColor: 'rgba(255, 193, 7, 0.08)',
+    borderRadius: 16,
+  },
+  modernContentContainer: {
+    position: 'relative',
+    zIndex: 1,
+  },
+  modernHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingTop: 4,
+  },
+  modernAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+    borderWidth: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  modernAvatarText: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  modernHeaderTextWrap: {
+    flex: 1,
+  },
+  modernTitle: {
+    fontWeight: '700',
+    fontSize: 18,
+    marginBottom: 4,
+    letterSpacing: 0.5,
+  },
+  modernMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  modernMetaText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  modernDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#D1D5DB',
+    marginHorizontal: 8,
+  },
+  modernStatusBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  modernStatusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+  },
+  modernReasonContainer: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(229, 231, 235, 0.5)',
+  },
+  modernReasonLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 6,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  modernReasonText: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '500',
+  },
+  modernActionsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(229, 231, 235, 0.5)',
+  },
+  modernActionButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginLeft: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  modernActionButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.5,
   },
 });
 

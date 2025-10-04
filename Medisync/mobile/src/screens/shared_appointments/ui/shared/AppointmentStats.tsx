@@ -20,45 +20,74 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const isLargeScreen = screenWidth >= 1024;
   const isWeb = Platform.OS === 'web';
 
-  // 6 key stat items like the original
-  const statItems = [
-    {
-      label: 'Total',
-      value: stats.total,
-      color: '#6B7280',
-      bgColor: '#F9FAFB',
-    },
-    {
-      label: 'Scheduled',
-      value: stats.scheduled,
-      color: '#3B82F6',
-      bgColor: '#EFF6FF',
-    },
-    {
-      label: 'In Progress',
-      value: stats.inProgress,
-      color: '#F59E0B',
-      bgColor: '#FFFBEB',
-    },
-    {
-      label: 'Completed',
-      value: stats.completed,
-      color: '#10B981',
-      bgColor: '#ECFDF5',
-    },
-    {
-      label: 'Cancelled',
-      value: stats.cancelled,
-      color: '#EF4444',
-      bgColor: '#FEF2F2',
-    },
-    {
-      label: 'Today',
-      value: stats.todayCount,
-      color: '#1D4ED8',
-      bgColor: '#DBEAFE',
-    },
-  ];
+  // Show different stats based on user role
+  const getStatItems = () => {
+    if (userRole === UserRole.PATIENT) {
+      // For patients: show only essential stats
+      return [
+        {
+          label: 'Upcoming',
+          value: stats.scheduled,
+          color: '#3B82F6',
+          bgColor: '#EFF6FF',
+        },
+        {
+          label: 'Today',
+          value: stats.todayCount,
+          color: '#1D4ED8',
+          bgColor: '#DBEAFE',
+        },
+        {
+          label: 'Completed',
+          value: stats.completed,
+          color: '#10B981',
+          bgColor: '#ECFDF5',
+        },
+      ];
+    } else {
+      // For doctors/staff: show all stats
+      return [
+        {
+          label: 'Total',
+          value: stats.total,
+          color: '#6B7280',
+          bgColor: '#F9FAFB',
+        },
+        {
+          label: 'Scheduled',
+          value: stats.scheduled,
+          color: '#3B82F6',
+          bgColor: '#EFF6FF',
+        },
+        {
+          label: 'In Progress',
+          value: stats.inProgress,
+          color: '#F59E0B',
+          bgColor: '#FFFBEB',
+        },
+        {
+          label: 'Completed',
+          value: stats.completed,
+          color: '#10B981',
+          bgColor: '#ECFDF5',
+        },
+        {
+          label: 'Cancelled',
+          value: stats.cancelled,
+          color: '#EF4444',
+          bgColor: '#FEF2F2',
+        },
+        {
+          label: 'Today',
+          value: stats.todayCount,
+          color: '#1D4ED8',
+          bgColor: '#DBEAFE',
+        },
+      ];
+    }
+  };
+
+  const statItems = getStatItems();
 
   if (loading) {
     return (
@@ -129,21 +158,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={[
-          styles.title,
-          { fontSize: variant === 'compact' ? 16 : variant === 'detailed' ? 20 : 18 }
-        ]}>
-          Appointment Statistics
-        </Text>
-        {variant === 'detailed' && (
-          <Text style={styles.subtitle}>
-            Overview of your appointment management
-          </Text>
-        )}
-      </View>
-
       {/* Responsive Stats Grid (6 items) */}
       <View style={[
         styles.statsGrid,
@@ -160,8 +174,10 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             style={[
               styles.statItem,
               { 
-                // 6 columns on large screens, 3 columns otherwise
-                width: isLargeScreen ? '16.6667%' : '33.3333%',
+                // Adjust width based on number of stats
+                width: statItems.length === 3 
+                  ? (isLargeScreen ? '33.3333%' : '33.3333%')  // 3 stats: 3 columns
+                  : (isLargeScreen ? '16.6667%' : '33.3333%'), // 6 stats: 6 columns on large, 3 on small
                 marginBottom: 6
               }
             ]}
@@ -230,19 +246,6 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 16,
-    color: '#6B7280',
-  },
-  header: {
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 14,
     color: '#6B7280',
   },
   statsGrid: {

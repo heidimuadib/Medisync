@@ -3,14 +3,10 @@ import { protect } from '../middleware/auth.middleware';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-// import { 
-//   getDoctors, 
-//   getDoctorsWithConversations, 
-//   getPatientsWithConversations,
-//   getUserById,
-//   updateProfilePicture,
-//   getStaff
-// } from '../modules/users/users.controller';
+import { 
+  getUserById,
+  updateProfilePicture
+} from '../modules/users/users.controller';
 import { pool } from '../../config/database';
 
 const router = Router();
@@ -126,9 +122,9 @@ router.get('/patients/conversations', protect, async (req, res) => {
 });
 
 // Get user by ID
-// router.get('/:id', protect, getUserById);
+router.get('/:id', protect, getUserById);
 
 // Upload profile picture
-// router.post('/me/profile-picture', protect, upload.single('avatar'), updateProfilePicture);
+router.post('/me/profile-picture', protect, upload.single('avatar'), updateProfilePicture);
 
 export default router;

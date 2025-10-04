@@ -2,18 +2,35 @@ import React, { useMemo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text, View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
 
 // Import screens
 import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDashboard';
 import QueueScreen from '../../screens/patientscreen/queuetab/QueueScreen';
 import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScreen';
-import AppointmentsScreen from '../../screens/patientscreen/appointmentstab/AppointmentsScreen';
-import BookingScreen from '../../screens/patientscreen/appointmentstab/BookingScreen';
+import AppointmentsScreenBase from '../../screens/patientscreen/appointmentstab/AppointmentsScreenBase';
+import { BookingFlow } from '../../screens/shared_appointments';
 import { DoctorDetails } from '../../screens/shared_appointments';
 import PaymentsScreen from '../../screens/patientscreen/paymentstab/PaymentsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
+
+// Inline booking component to replace BookingScreen
+const PatientBookingScreen = () => {
+  const navigation = useNavigation();
+  return (
+    <View style={{ flex: 1, backgroundColor: '#F9FAFB' }}>
+      <BookingFlow
+        onViewDoctor={(d) => navigation.navigate('DoctorDetails' as any, { doctorId: d.id, doctor: d } as any)}
+        onSuccess={() => {
+          // Close booking and return to appointments list; it will refresh on focus
+          (navigation as any).goBack();
+        }}
+      />
+    </View>
+  );
+};
 
 // Enhanced icon component with better styling
 const TabIcon = React.memo(({ name, focused }: { name: string; focused: boolean }) => (
@@ -50,12 +67,12 @@ export default function PatientBottomTabNavigator() {
     <Stack.Navigator>
       <Stack.Screen
         name="AppointmentsHome"
-        component={AppointmentsScreen}
+        component={AppointmentsScreenBase}
         options={{ headerShown: false }}
       />
       <Stack.Screen
         name="PatientBooking"
-        component={BookingScreen}
+        component={PatientBookingScreen}
         options={{ title: 'Book Appointment' }}
       />
       <Stack.Screen

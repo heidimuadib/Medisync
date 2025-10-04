@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { appointmentTheme } from '../../theme';
 
 export interface AppointmentTab {
@@ -25,6 +25,12 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
   variant = 'default',
   showCounts = true
 }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  // Define the two sets of tabs
+  const primaryTabs = tabs.filter(tab => tab.id === 'pending' || tab.id === 'approved');
+  const secondaryTabs = tabs.filter(tab => tab.id === 'today' || tab.id === 'past');
+
   const renderTab = (tab: AppointmentTab) => {
     const isActive = activeTab === tab.id;
     const tabColor = tab.color || appointmentTheme.colors.primary;
@@ -71,36 +77,70 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
     );
   };
 
-  if (variant === 'scrollable') {
-    return (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollableContainer}
-      >
-        {tabs.map(renderTab)}
-      </ScrollView>
-    );
-  }
+  const handleSwitchPress = () => {
+    setIsExpanded(!isExpanded);
+    // Switch to the first tab of the new set
+    if (!isExpanded) {
+      // Switching to secondary tabs (Today/Past)
+      const firstSecondaryTab = secondaryTabs[0];
+      if (firstSecondaryTab) {
+        onTabChange(firstSecondaryTab.id);
+      }
+    } else {
+      // Switching to primary tabs (Pending/Approved)
+      const firstPrimaryTab = primaryTabs[0];
+      if (firstPrimaryTab) {
+        onTabChange(firstPrimaryTab.id);
+      }
+    }
+  };
 
   return (
-    <View style={styles.container}>
-      {tabs.map(renderTab)}
+    <View style={styles.outerContainer}>
+      <View style={styles.container}>
+        {/* Single row with tabs and switch button */}
+        <View style={styles.tabsRow}>
+          {/* Show either primary or secondary tabs */}
+          {(isExpanded ? secondaryTabs : primaryTabs).map(renderTab)}
+          
+          {/* Switch button */}
+          <TouchableOpacity
+            style={styles.switchButton}
+            onPress={handleSwitchPress}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.switchButtonText}>
+              🔄
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  outerContainer: {
+    paddingHorizontal: appointmentTheme.spacing.md,
+    paddingVertical: appointmentTheme.spacing.sm,
+    backgroundColor: '#F9FAFB',
+    borderRadius: appointmentTheme.borderRadius.lg,
+    marginHorizontal: appointmentTheme.spacing.sm,
+    marginBottom: appointmentTheme.spacing.md,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
   container: {
-    flexDirection: 'row',
     backgroundColor: appointmentTheme.colors.background.primary,
     borderRadius: appointmentTheme.borderRadius.md,
     padding: appointmentTheme.spacing.xs,
-    marginBottom: appointmentTheme.spacing.md,
   },
-  scrollableContainer: {
-    paddingHorizontal: appointmentTheme.spacing.sm,
-    marginBottom: appointmentTheme.spacing.md,
+  tabsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   tab: {
     flex: 1,
@@ -139,6 +179,27 @@ const styles = StyleSheet.create({
     fontSize: appointmentTheme.typography.caption.fontSize,
     fontWeight: appointmentTheme.typography.caption.fontWeight,
     color: appointmentTheme.colors.text.muted,
+  },
+  switchButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: appointmentTheme.colors.background.secondary,
+    borderWidth: 1,
+    borderColor: appointmentTheme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: appointmentTheme.spacing.xs,
+    marginRight: appointmentTheme.spacing.xs,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  switchButtonText: {
+    fontSize: 18,
+    fontWeight: '600',
   },
 });
 
