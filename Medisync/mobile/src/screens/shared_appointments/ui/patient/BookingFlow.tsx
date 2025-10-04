@@ -49,42 +49,44 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
   ];
 
   return (
-    <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: appointmentTheme.spacing.lg, paddingTop: appointmentTheme.spacing.md }}>
-        <Stepper steps={steps} current={stepIndex} />
+    <View style={{ flex: 1, backgroundColor: appointmentTheme.colors.background.primary }}>
+      {/* Modern Stepper Container */}
+      <Stepper steps={steps} current={stepIndex} />
+
+      {/* Content Area */}
+      <View style={{ flex: 1 }}>
+        {state.currentStep === 'doctor' && (
+          <DoctorPicker
+            selectedDoctor={state.selectedDoctor}
+            onSelect={(d) => { 
+              setDoctor(d);
+              next();
+            }}
+            onViewDoctor={onViewDoctor}
+          />
+        )}
+
+        {state.currentStep === 'datetime' && (
+          <DateTimePicker
+            doctor={state.selectedDoctor}
+            date={state.selectedDate}
+            onSelectDate={setDate}
+            onContinue={() => next()}
+            canContinue={!!state.selectedDate}
+          />
+        )}
+
+        {state.currentStep === 'confirm' && (
+          <ConfirmBooking 
+            doctor={state.selectedDoctor} 
+            date={state.selectedDate} 
+            reason={state.reasonForVisit || ''}
+            onReasonChange={setReason}
+            onConfirm={submit} 
+            loading={submitting} 
+          />
+        )}
       </View>
-
-      {state.currentStep === 'doctor' && (
-        <DoctorPicker
-          selectedDoctor={state.selectedDoctor}
-          onSelect={(d) => { 
-            setDoctor(d);
-            next();
-          }}
-          onViewDoctor={onViewDoctor}
-        />
-      )}
-
-      {state.currentStep === 'datetime' && (
-        <DateTimePicker
-          doctor={state.selectedDoctor}
-          date={state.selectedDate}
-          onSelectDate={setDate}
-          onContinue={() => next()}
-          canContinue={!!state.selectedDate}
-        />
-      )}
-
-      {state.currentStep === 'confirm' && (
-        <ConfirmBooking 
-          doctor={state.selectedDoctor} 
-          date={state.selectedDate} 
-          reason={state.reasonForVisit || ''}
-          onReasonChange={setReason}
-          onConfirm={submit} 
-          loading={submitting} 
-        />
-      )}
 
       <BookingSuccessPopup 
         visible={showSuccessPopup}
