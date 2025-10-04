@@ -26,7 +26,32 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
   try {
     const patientId = (req as any).user.id;
     const appointments = await patientService.getPatientAppointments(patientId);
-    res.status(200).json(appointments);
+    
+    // Calculate basic stats
+    const stats = {
+      total: appointments.length,
+      scheduled: appointments.filter((apt: any) => apt.status === 'SCHEDULED' || apt.status === 'PENDING').length,
+      completed: appointments.filter((apt: any) => apt.status === 'COMPLETED').length,
+      cancelled: appointments.filter((apt: any) => apt.status === 'CANCELLED').length,
+      noShow: appointments.filter((apt: any) => apt.status === 'NO_SHOW').length,
+      inProgress: appointments.filter((apt: any) => apt.status === 'IN_PROGRESS').length,
+      pending: appointments.filter((apt: any) => apt.status === 'PENDING').length,
+      approved: appointments.filter((apt: any) => apt.status === 'APPROVED').length,
+      rejected: appointments.filter((apt: any) => apt.status === 'REJECTED').length,
+      todayCount: appointments.filter((apt: any) => apt.appointment_date === new Date().toISOString().split('T')[0]).length,
+      thisWeekCount: appointments.filter((apt: any) => {
+        const aptDate = new Date(apt.appointment_date);
+        const today = new Date();
+        const weekStart = new Date(today.setDate(today.getDate() - today.getDay()));
+        const weekEnd = new Date(today.setDate(today.getDate() - today.getDay() + 6));
+        return aptDate >= weekStart && aptDate <= weekEnd;
+      }).length
+    };
+    
+    res.status(200).json({
+      appointments,
+      stats
+    });
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch patient appointments', error: error.message });
   }
@@ -35,15 +60,25 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
 export const bookAppointment = async (req: Request, res: Response) => {
   try {
     const patientUserId = (req as any).user.id;
-    const { doctorUserId, doctorId, appointmentDate, appointmentTime, reasonForVisit } = req.body || {};
-    if ((!doctorUserId && !doctorId) || !appointmentDate || !appointmentTime) {
-      return res.status(400).json({ message: 'doctorUserId or doctorId, appointmentDate, and appointmentTime are required' });
+    const { doctorUserId, doctorId, appointmentDate, reasonForVisit } = req.body || {};
+    
+    console.log('Booking appointment request:', {
+      patientUserId,
+      doctorUserId,
+      doctorId,
+      appointmentDate,
+      reasonForVisit,
+      body: req.body
+    });
+    
+    if ((!doctorUserId && !doctorId) || !appointmentDate) {
+      console.log('Missing required fields:', { doctorUserId, doctorId, appointmentDate });
+      return res.status(400).json({ message: 'doctorUserId or doctorId, and appointmentDate are required' });
     }
     const created = await patientService.bookPatientAppointment(
       patientUserId,
       doctorUserId,
       appointmentDate,
-      appointmentTime,
       reasonForVisit,
       doctorId
     );
@@ -51,7 +86,6 @@ export const bookAppointment = async (req: Request, res: Response) => {
       socketService.broadcastAppointmentCreated({
         id: created?.id,
         appointmentDate: created?.appointment_date || appointmentDate,
-        appointmentTime: created?.appointment_time || appointmentTime,
         status: 'PENDING',
         doctorId: doctorId || doctorUserId,
         patientUserId,
@@ -114,10 +148,25 @@ export const getDoctorTimeSlotsForDate = async (req: Request, res: Response) => 
 export const getDoctorAvailability = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params as { doctorId: string };
-    const { startDate, endDate } = req.query as { startDate?: string; endDate?: string };
-    if (!doctorId || !startDate || !endDate) { return res.status(400).json({ message: 'doctorId, startDate, and endDate are required' }); }
-    const availability = await patientService.getDoctorAvailabilityForDateRange(doctorId, startDate, endDate);
-    res.status(200).json(availability);
+    const { date, startDate, endDate } = req.query as { date?: string; startDate?: string; endDate?: string };
+    
+    if (!doctorId) {
+      return res.status(400).json({ message: 'doctorId is required' });
+    }
+
+    // Handle single date request (for date-only bookings)
+    if (date) {
+      const availability = await patientService.getDoctorAvailabilityForDate(doctorId, date);
+      res.status(200).json(availability);
+    }
+    // Handle date range request (for existing functionality)
+    else if (startDate && endDate) {
+      const availability = await patientService.getDoctorAvailabilityForDateRange(doctorId, startDate, endDate);
+      res.status(200).json(availability);
+    }
+    else {
+      return res.status(400).json({ message: 'Either date or both startDate and endDate are required' });
+    }
   } catch (error: any) {
     console.error(error);
     res.status(500).json({ message: 'Failed to get doctor availability', error: error.message });

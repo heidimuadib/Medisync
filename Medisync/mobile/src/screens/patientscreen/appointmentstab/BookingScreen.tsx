@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { BookingFlow } from '../sharedUI/appointments/steps';
+import { BookingFlow } from '../../shared_appointments';
 import { useNavigation } from '@react-navigation/native';
 
 export default function BookingScreen() {

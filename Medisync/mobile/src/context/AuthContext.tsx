@@ -75,7 +75,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: !!user,
       login: async (credentials: any) => {
         try {
-          const response = await axios.post(getApiUrl('/auth/login'), credentials);
+          const apiUrl = getApiUrl('/auth/login');
+          console.log('AuthContext - Attempting login to:', apiUrl);
+          console.log('AuthContext - Credentials:', { email: credentials.email, password: '[HIDDEN]' });
+          
+          // Test basic connectivity first
+          try {
+            const healthUrl = getApiUrl('/health');
+            console.log('AuthContext - Testing connectivity to:', healthUrl);
+            const healthResponse = await fetch(healthUrl);
+            console.log('AuthContext - Health check response:', healthResponse.status, healthResponse.ok);
+          } catch (healthError) {
+            console.warn('AuthContext - Health check failed:', healthError);
+          }
+          
+          const response = await axios.post(apiUrl, credentials);
+          console.log('AuthContext - Login response status:', response.status);
+          console.log('AuthContext - Login response data:', response.data);
+          
           const { user: loggedInUser, token } = response.data as { user: any; token: string };
           
           // Store token in both SecureStore (mobile) and web storage (web)
@@ -99,7 +116,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             console.warn('Failed to connect socket after login:', e);
           }
         } catch (error: any) {
-          console.error('Error during login:', error.response?.data || error.message);
+          console.error('AuthContext - Login error details:', {
+            message: error.message,
+            response: error.response?.data,
+            status: error.response?.status,
+            statusText: error.response?.statusText,
+            config: {
+              url: error.config?.url,
+              method: error.config?.method,
+              headers: error.config?.headers
+            }
+          });
           throw new Error(error.response?.data?.message || 'Login failed. Please check your credentials.');
         }
       },

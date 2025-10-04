@@ -1265,14 +1265,14 @@ INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, reason) 
 
 -- Insert sample appointments
 INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit) VALUES
--- Today's appointments for Dr. Smith
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '09:00:00', 'PENDING', 'Heart checkup - Today'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '14:00:00', 'PENDING', 'Blood pressure check - Today'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-27', '16:00:00', 'APPROVED', 'ECG Test - Today'),
+-- Today's appointments for Dr. Smith (Updated to current date)
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', '09:00:00', 'PENDING', 'Heart checkup - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', '14:00:00', 'PENDING', 'Blood pressure check - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', '16:00:00', 'APPROVED', 'ECG Test - Today'),
 
--- Tomorrow's appointments for Dr. Smith
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-28', '10:00:00', 'PENDING', 'Follow-up consultation'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-28', '15:00:00', 'PENDING', 'Cardiac stress test'),
+-- Tomorrow's appointments for Dr. Smith (Updated to current date + 1)
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-04', '10:00:00', 'PENDING', 'Follow-up consultation'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-04', '15:00:00', 'PENDING', 'Cardiac stress test'),
 
 -- Day after tomorrow for Dr. Smith
 ((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-29', '11:00:00', 'PENDING', 'Echocardiogram'),

@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { pool } from '../../config/database';
+import { protect } from '../middleware/auth.middleware';
 import authRoutes from './auth.routes';
 import queueRoutes from './queue.routes';
 import dashboardRoutes from './dashboard.routes';
@@ -120,6 +122,45 @@ router.use('/staff', staffRoutes);
 router.use('/users', usersRoutes);
 router.use('/chat', chatRoutes);
 router.use('/notifications', notificationsRoutes);
+
+// Conversations endpoint - returns conversations for current user
+router.get('/conversations', protect, async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    
+    // Get conversations with both doctors and patients
+    const { rows } = await pool.query(`
+      SELECT 
+        u.id, 
+        u.first_name, 
+        u.last_name, 
+        u.email, 
+        u.profile_picture_url,
+        u.role,
+        m.content as lastMessage, 
+        m.created_at as lastMessageTime,
+        COALESCE(un.unread_count, 0) AS unreadCount
+      FROM users u
+      LEFT JOIN LATERAL (
+        SELECT content, created_at FROM messages
+        WHERE (sender_id = u.id AND receiver_id = $1) OR (sender_id = $1 AND receiver_id = u.id)
+        ORDER BY created_at DESC LIMIT 1
+      ) m ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*) AS unread_count
+        FROM messages m2
+        WHERE m2.sender_id = u.id AND m2.receiver_id = $1 AND m2.is_read = false
+      ) un ON TRUE
+      WHERE u.id != $1 AND (u.role = 'DOCTOR' OR u.role = 'PATIENT' OR u.role = 'STAFF')
+      ORDER BY m.created_at DESC NULLS LAST
+    `, [userId]);
+    
+    res.json(rows);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to fetch conversations', error: (error as any).message });
+  }
+});
 router.use('/inventory', inventoryApiRoutes);
 router.use('/inventory/product', productRoutes);
 router.use('/pos', posRoutes);

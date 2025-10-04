@@ -1,28 +1,31 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, StyleSheet, Alert, Text, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { secureStorage } from '../../../utils/secureStorage';
 import {
   usePatientAppointments,
   usePatientAppointmentActions,
   PatientAppointment,
   AppointmentStatus
-} from '../sharedlogic/appointments';
-import type { PatientAppointmentFilters as PatientAppointmentFiltersType } from '../sharedlogic/appointments';
+} from '../../shared_appointments';
+import type { PatientAppointmentFilters as PatientAppointmentFiltersType } from '../../shared_appointments';
 import {
-  PatientAppointmentList,
-  PatientAppointmentStats,
-  AppointmentTabs
-} from '../sharedUI/appointments';
-import FloatingAppointmentAction from '../sharedUI/appointments/FloatingAppointmentAction';
-import type { AppointmentTab } from '../sharedUI/appointments/AppointmentTabs';
+  AppointmentList as PatientAppointmentList,
+  AppointmentStatsComponent as PatientAppointmentStats,
+  BookingFlow
+} from '../../shared_appointments';
+import { FloatingAppointmentAction } from '../../shared_appointments';
+import { AppointmentTabs } from '../../shared_appointments';
+ 
 
 export default function AppointmentsScreenBase() {
   const navigation = useNavigation();
   const [filters, setFilters] = useState<PatientAppointmentFiltersType>({});
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<AppointmentTab>('pending');
-  const [showTodayOnly, setShowTodayOnly] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>('pending');
   const [isInitialized, setIsInitialized] = useState(false);
+
+  // Debug authentication (only run once) - REMOVED to prevent console spam
 
   const {
     appointments,
@@ -34,7 +37,7 @@ export default function AppointmentsScreenBase() {
     hasMore
   } = usePatientAppointments({
     initialFilters: filters,
-    autoRefresh: true,
+    autoRefresh: false, // Disable auto-refresh to prevent flashing
     refreshInterval: 30000
   });
 
@@ -92,12 +95,20 @@ export default function AppointmentsScreenBase() {
   }, [hasMore, loading, loadMoreAppointments]);
 
   const handleBookNewAppointment = useCallback(() => {
+    console.log('Book appointment button clicked!');
     // Navigate to the new booking screen
     // Ensure your navigator has a route named 'PatientBooking'
     navigation.navigate('PatientBooking' as never);
   }, [navigation]);
 
-  // Filter appointments based on active tab and today filter
+  // Tabs configuration for AppointmentTabs
+  const tabsData = useMemo(() => [
+    { id: 'pending', label: 'Pending', count: (stats as any)?.pending || 0 },
+    { id: 'approved', label: 'Approved', count: (stats as any)?.approved || 0 },
+    { id: 'today', label: 'Today', count: (stats as any)?.todayCount || 0 }
+  ], [stats]);
+
+  // Filter appointments based on active tab
   const filteredAppointments = useMemo(() => {
     let filtered = appointments || [];
 
@@ -125,13 +136,8 @@ export default function AppointmentsScreenBase() {
   }, [appointments, activeTab]);
 
   // Handle tab change
-  const handleTabChange = useCallback((tab: AppointmentTab) => {
-    setActiveTab(tab);
-  }, []);
-
-  // Handle today switch toggle
-  const handleTodaySwitch = useCallback((showToday: boolean) => {
-    setShowTodayOnly(showToday);
+  const handleTabChange = useCallback((tabId: string) => {
+    setActiveTab(tabId);
   }, []);
 
   // Check if there are appointments today and set default tab
@@ -145,11 +151,9 @@ export default function AppointmentsScreenBase() {
       if (todayAppointments.length > 0) {
         // If there are appointments today, default to today view
         setActiveTab('today');
-        setShowTodayOnly(true);
       } else {
         // If no appointments today, default to pending view
         setActiveTab('pending');
-        setShowTodayOnly(false);
       }
       
       setIsInitialized(true);
@@ -188,11 +192,9 @@ export default function AppointmentsScreenBase() {
       </View>
       
       <AppointmentTabs
+        tabs={tabsData}
         activeTab={activeTab}
         onTabChange={handleTabChange}
-        showTodaySwitch={true}
-        showTodayOnly={showTodayOnly}
-        onTodaySwitch={handleTodaySwitch}
       />
       
       <PatientAppointmentList

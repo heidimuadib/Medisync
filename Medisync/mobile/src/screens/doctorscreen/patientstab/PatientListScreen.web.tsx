@@ -17,21 +17,9 @@ import { fetchPatientMedicalRecords, addPatientMedicalRecord } from '../../../se
 import { useAuth } from '../../../context/AuthContext';
 import { fetchDoctorAppointments } from '../../../services/doctorService';
 
-// Conditional imports for file pickers
-let DocumentPicker: any = null;
-let ImagePicker: any = null;
-
-try {
-  DocumentPicker = require('expo-document-picker');
-} catch (error) {
-  console.warn('expo-document-picker not available');
-}
-
-try {
-  ImagePicker = require('expo-image-picker');
-} catch (error) {
-  console.warn('expo-image-picker not available');
-}
+// Import file pickers
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 
 interface MedicalRecord {
   record_id: string;
@@ -178,11 +166,6 @@ export default function PatientListScreen() {
   };
 
   const pickDocument = async () => {
-    if (!DocumentPicker) {
-      Alert.alert('Error', 'Document picker not available. Please install expo-document-picker');
-      return;
-    }
-
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['application/pdf', 'image/jpeg', 'image/png'],
@@ -199,11 +182,6 @@ export default function PatientListScreen() {
   };
 
   const pickImage = async () => {
-    if (!ImagePicker) {
-      Alert.alert('Error', 'Image picker not available. Please install expo-image-picker');
-      return;
-    }
-
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,

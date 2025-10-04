@@ -9,7 +9,7 @@ import QueueScreen from '../../screens/patientscreen/queuetab/QueueScreen';
 import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScreen';
 import AppointmentsScreen from '../../screens/patientscreen/appointmentstab/AppointmentsScreen';
 import BookingScreen from '../../screens/patientscreen/appointmentstab/BookingScreen';
-import { DoctorDetails } from '../../screens/patientscreen/sharedUI/appointments/steps';
+import { DoctorDetails } from '../../screens/shared_appointments';
 import PaymentsScreen from '../../screens/patientscreen/paymentstab/PaymentsScreen';
 
 const Tab = createBottomTabNavigator();

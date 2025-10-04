@@ -76,53 +76,62 @@ export const bookPatientAppointment = async (
   patientUserId: string,
   doctorUserId: string | undefined,
   appointmentDate: string,
-  appointmentTime: string,
   reasonForVisit?: string,
   doctorIdDirect?: string
 ) => {
+  console.log('bookPatientAppointment called with:', {
+    patientUserId,
+    doctorUserId,
+    appointmentDate,
+    reasonForVisit,
+    doctorIdDirect
+  });
+
   const patientRes = await pool.query(`SELECT id FROM patients WHERE user_id = $1`, [patientUserId]);
-  if (patientRes.rowCount === 0) { throw new Error('Patient profile not found for current user'); }
+  if (patientRes.rowCount === 0) { 
+    console.log('Patient not found for user:', patientUserId);
+    throw new Error('Patient profile not found for current user'); 
+  }
   const patientIdDb = patientRes.rows[0].id as string;
+  console.log('Found patient ID:', patientIdDb);
+  
   let doctorIdDb: string | undefined = undefined;
-  if (doctorIdDirect) { doctorIdDb = doctorIdDirect; }
+  if (doctorIdDirect) { 
+    doctorIdDb = doctorIdDirect; 
+    console.log('Using direct doctor ID:', doctorIdDb);
+  }
   else if (doctorUserId) {
+    console.log('Looking up doctor by user ID:', doctorUserId);
     const doctorRes = await pool.query(`SELECT id FROM doctors WHERE user_id = $1`, [doctorUserId]);
-    if (doctorRes.rowCount === 0) { throw new Error('Doctor not found'); }
+    if (doctorRes.rowCount === 0) { 
+      console.log('Doctor not found for user ID:', doctorUserId);
+      throw new Error('Doctor not found'); 
+    }
     doctorIdDb = doctorRes.rows[0].id as string;
-  } else { throw new Error('Doctor identifier is required'); }
-  const availabilityRes = await pool.query(`SELECT is_doctor_available($1, $2::date) as is_available`, [doctorIdDb, appointmentDate]);
-  if (availabilityRes.rowCount === 0 || !availabilityRes.rows[0].is_available) { throw new Error('Doctor is not available on this date'); }
-  const slotsRes = await pool.query(`SELECT * FROM get_doctor_available_slots($1, $2::date)`, [doctorIdDb, appointmentDate]);
-  if (slotsRes.rowCount === 0) { throw new Error('No available time slots for this date'); }
-  const availableSlot = slotsRes.rows[0];
-  const normalizedAppointmentTime = normalizeTimeToHms(appointmentTime);
-  const normalizedStartTime = normalizeTimeToHms(availableSlot.start_time);
-  const normalizedEndTime = normalizeTimeToHms(availableSlot.end_time);
-  const appointmentTimeObj = new Date(`2000-01-01T${normalizedAppointmentTime}`);
-  const startTimeObj = new Date(`2000-01-01T${normalizedStartTime}`);
-  const endTimeObj = new Date(`2000-01-01T${normalizedEndTime}`);
-  if (appointmentTimeObj < startTimeObj || appointmentTimeObj >= endTimeObj) { throw new Error('Selected time is outside doctor\'s available hours'); }
-  const conflictDoctor = await pool.query(
-    `SELECT 1 FROM appointments 
-     WHERE doctor_id = $1 AND appointment_date = $2 AND appointment_time = $3
-       AND status NOT IN ('CANCELLED','REJECTED')
-     LIMIT 1`,
-    [doctorIdDb, appointmentDate, appointmentTime]
-  );
-  if ((conflictDoctor?.rowCount || 0) > 0) { throw new Error('Selected time is not available for the doctor'); }
+    console.log('Found doctor ID:', doctorIdDb);
+  } else { 
+    console.log('No doctor identifier provided');
+    throw new Error('Doctor identifier is required'); 
+  }
+  // For date-only bookings, check if patient already has an appointment on this date
+  console.log('Checking for existing appointment on date:', { patientIdDb, appointmentDate });
   const conflictPatient = await pool.query(
     `SELECT 1 FROM appointments 
-     WHERE patient_id = $1 AND appointment_date = $2 AND appointment_time = $3
+     WHERE patient_id = $1 AND appointment_date = $2
        AND status NOT IN ('CANCELLED','REJECTED')
      LIMIT 1`,
-    [patientIdDb, appointmentDate, appointmentTime]
+    [patientIdDb, appointmentDate]
   );
-  if ((conflictPatient?.rowCount || 0) > 0) { throw new Error('You already have an appointment at this time'); }
+  if ((conflictPatient?.rowCount || 0) > 0) { 
+    throw new Error('You already have an appointment on this date'); 
+  }
+  
+  // Insert appointment with date only (no time) - use default time of 09:00:00
   const insertRes = await pool.query(
     `INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit)
-     VALUES ($1, $2, $3, $4, 'PENDING', $5)
-     RETURNING id, appointment_date, appointment_time` ,
-    [patientIdDb, doctorIdDb, appointmentDate, appointmentTime, reasonForVisit || null]
+     VALUES ($1, $2, $3, '09:00:00', 'PENDING', $4)
+     RETURNING id, appointment_date, appointment_time`,
+    [patientIdDb, doctorIdDb, appointmentDate, reasonForVisit || null]
   );
   return insertRes.rows[0];
 };
@@ -160,6 +169,39 @@ export const getDoctorAvailabilityForDateRange = async (
     [actualDoctorId, startDate, endDate]
   );
   return result.rows.map((row: any) => ({ date: row.date, isAvailable: row.is_available }));
+};
+
+export const getDoctorAvailabilityForDate = async (
+  doctorIdOrUserId: string,
+  date: string
+) => {
+  let actualDoctorId = doctorIdOrUserId;
+  const doctorCheck = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorIdOrUserId]);
+  if (doctorCheck.rowCount && doctorCheck.rowCount > 0) { 
+    actualDoctorId = doctorCheck.rows[0].id; 
+  }
+  
+  // For date-only bookings, check if doctor has any exceptions for this date
+  const result = await pool.query(
+    `SELECT is_available, reason
+     FROM doctor_exceptions
+     WHERE doctor_id = $1 AND exception_date = $2`,
+    [actualDoctorId, date]
+  );
+  
+  // If there's an exception, use that; otherwise assume available (for date-only bookings)
+  if (result.rows.length > 0) {
+    return {
+      date,
+      isAvailable: result.rows[0].is_available
+    };
+  }
+  
+  // For date-only bookings, doctor is available every day including weekends
+  return {
+    date,
+    isAvailable: true
+  };
 };
 
 export const getDoctorExceptionDatesForMonth = async (

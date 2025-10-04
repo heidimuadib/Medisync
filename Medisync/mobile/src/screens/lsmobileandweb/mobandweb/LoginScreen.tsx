@@ -126,6 +126,7 @@ export default function LoginScreen() {
           </Typography>
         </ContentSection>
       )}
+      
     </ScreenLayout>
   );
 }

@@ -40,6 +40,19 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       console.log('SocketContext - Platform:', Platform.OS);
       console.log('SocketContext - Debug info:', getDebugInfo());
       
+      // Test the URL before attempting connection
+      try {
+        const testUrl = `${SOCKET_URL}/api/health`;
+        console.log('SocketContext - Testing backend connectivity to:', testUrl);
+        const response = await fetch(testUrl, { 
+          method: 'GET',
+          timeout: 5000 
+        });
+        console.log('SocketContext - Backend test response:', response.status, response.ok);
+      } catch (testError) {
+        console.warn('SocketContext - Backend connectivity test failed:', testError);
+      }
+      
       if (!SOCKET_URL || SOCKET_URL === 'http://localhost:3001') {
         console.warn('SocketContext - Using localhost fallback, this may not work on mobile');
       }
@@ -74,6 +87,13 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
       newSocket.on('connect_error', (error) => {
         console.error('SocketContext - Socket connection error:', error);
+        console.error('SocketContext - Error details:', {
+          message: error.message,
+          description: error.description,
+          context: error.context,
+          type: error.type,
+          transport: error.transport
+        });
         setIsConnected(false);
         setConnectionError(`Connection failed: ${error.message}`);
         

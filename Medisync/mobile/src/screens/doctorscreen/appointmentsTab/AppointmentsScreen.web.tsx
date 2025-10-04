@@ -1,19 +1,21 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, Alert } from 'react-native';
-import { 
-  useDoctorAppointments, 
-  useAppointmentManagement,
+import { useDoctorAppointments } from '../../shared_appointments/hooks/useAppointments';
+import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
+import {
   DoctorAppointment,
-  AppointmentFilters
-} from '../sharedLogic/appointments';
-import { 
-  AppointmentStats 
-} from '../sharedUI/appointments';
-import AppointmentFiltersUI from '../sharedUI/appointments/AppointmentFilters';
-import AppointmentList from '../sharedUI/appointments/AppointmentList';
+  UserRole,
+  AppointmentFilters as AppointmentFiltersHook,
+  DoctorAppointmentFilters as AppointmentFiltersType
+} from '../../shared_appointments/types/appointment.types';
+import {
+  AppointmentStats,
+  AppointmentFilters as AppointmentFiltersComponent,
+  DoctorAppointmentList as AppointmentList
+} from '../../shared_appointments/ui';
 
 export default function AppointmentsScreen() {
-  const [filters, setFilters] = useState<AppointmentFilters>({});
+  const [filters, setFilters] = useState<AppointmentFiltersType>({});
   const [refreshing, setRefreshing] = useState(false);
 
   const {
@@ -24,8 +26,7 @@ export default function AppointmentsScreen() {
     refreshAppointments,
     loadMoreAppointments,
     hasMore
-  } = useDoctorAppointments({
-    initialFilters: filters,
+  } = useDoctorAppointments(filters, {
     autoRefresh: true,
     refreshInterval: 30000
   });
@@ -34,7 +35,7 @@ export default function AppointmentsScreen() {
     updateStatusWithConfirmation,
     addNotesWithInput,
     cancelWithReason
-  } = useAppointmentManagement();
+  } = useAppointmentManagement(UserRole.DOCTOR);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -50,7 +51,6 @@ export default function AppointmentsScreen() {
       'Appointment Details',
       `Patient: ${appointment.patient.firstName} ${appointment.patient.lastName}\n` +
       `Date: ${appointment.appointmentDate}\n` +
-      `Time: ${appointment.appointmentTime}\n` +
       `Status: ${appointment.status}\n` +
       `Reason: ${appointment.reasonForVisit || 'Not specified'}`,
       [
@@ -79,7 +79,7 @@ export default function AppointmentsScreen() {
     }
   }, [updateStatusWithConfirmation, cancelWithReason, addNotesWithInput]);
 
-  const handleFiltersChange = useCallback((newFilters: AppointmentFilters) => {
+  const handleFiltersChange = useCallback((newFilters: AppointmentFiltersType) => {
     setFilters(newFilters);
   }, []);
 
@@ -130,7 +130,7 @@ export default function AppointmentsScreen() {
           variant="detailed"
         />
 
-        <AppointmentFiltersUI
+        <AppointmentFiltersComponent
           filters={filters}
           onFiltersChange={handleFiltersChange}
           onReset={handleResetFilters}

@@ -12,3 +12,8 @@ export const pool = new Pool({
 pool.on('connect', () => {
   console.log('Connected to the database');
 });
+
+pool.on('error', (err) => {
+  console.error('Database connection error:', err);
+  console.log('Continuing without database connection...');
+});

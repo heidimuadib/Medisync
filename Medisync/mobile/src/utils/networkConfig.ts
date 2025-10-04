@@ -162,10 +162,15 @@ export const getSocketUrl = () => {
 
 export const getApiUrl = (endpoint: string) => {
   try {
-    return `${getBackendUrl()}/api${endpoint}`;
+    const backendUrl = getBackendUrl();
+    const apiUrl = `${backendUrl}/api${endpoint}`;
+    console.log('NetworkConfig - Generated API URL:', apiUrl);
+    return apiUrl;
   } catch (error) {
     console.warn('NetworkConfig: Error getting API URL, using fallback:', error);
-    return `http://localhost:3001/api${endpoint}`;
+    const fallbackUrl = `http://localhost:3001/api${endpoint}`;
+    console.log('NetworkConfig - Using fallback URL:', fallbackUrl);
+    return fallbackUrl;
   }
 };
 
@@ -252,7 +257,7 @@ export const getApiUrlWithOverride = (endpoint: string): string => {
 
 // --- Debug Information ---
 export const getDebugInfo = () => {
-  return {
+  const debugInfo = {
     platform: Platform.OS,
     isWeb,
     isMobile,
@@ -263,6 +268,8 @@ export const getDebugInfo = () => {
     manualIP: manualBackendIP,
     networkConfig: getNetworkConfig(),
   };
+  console.log('NetworkConfig - Debug info:', debugInfo);
+  return debugInfo;
 };
 
 // --- Network Troubleshooting Helper ---
