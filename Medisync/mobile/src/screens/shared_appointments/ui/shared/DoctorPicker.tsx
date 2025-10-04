@@ -132,11 +132,6 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({ selectedDoctor, onSe
                     {doc.specialization}
                   </Text>
                 )}
-                {!!doc.consultationFee && (
-                  <Text style={[commonStyles.textSecondary, { marginTop: 2, fontWeight: '600' }]}>
-                    ₱{doc.consultationFee}
-                  </Text>
-                )}
               </TouchableOpacity>
             </View>
           );

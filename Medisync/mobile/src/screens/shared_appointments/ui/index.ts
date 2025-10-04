@@ -37,7 +37,5 @@ export {
 
 // Re-export patient components with aliases to avoid conflicts with shared
 export { 
-  BookingSuccessPopup as PatientBookingSuccessPopup,
-  DateTimePicker as PatientDateTimePicker,
-  DoctorPicker as PatientDoctorPicker
+  BookingSuccessPopup as PatientBookingSuccessPopup
 } from './patient';

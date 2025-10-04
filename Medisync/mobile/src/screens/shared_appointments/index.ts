@@ -98,7 +98,5 @@ export {
   // Component aliases to avoid conflicts
   AppointmentStats as AppointmentStatsComponent,
   AppointmentFilters as AppointmentFiltersComponent,
-  BookingSuccessPopup as PatientBookingSuccessPopup,
-  DateTimePicker as PatientDateTimePicker,
-  DoctorPicker as PatientDoctorPicker
+  BookingSuccessPopup as PatientBookingSuccessPopup
 } from './ui';

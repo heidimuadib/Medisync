@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import DoctorPicker from './DoctorPicker';
+import { DoctorPicker } from '../shared';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme } from '../../theme';
 
