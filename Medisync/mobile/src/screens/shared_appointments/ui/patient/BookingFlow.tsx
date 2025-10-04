@@ -47,7 +47,7 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
 
   const steps = [
     { key: 'doctor', label: 'Doctor' },
-    { key: 'datetime', label: 'Date & Time' },
+    { key: 'datetime', label: 'Select Date' },
     { key: 'confirm', label: 'Confirm' }
   ];
 
