@@ -280,7 +280,7 @@ export const useAppointmentManagement = (userRole: UserRole) => {
     appointment: BaseAppointment,
     newStatus: AppointmentStatus
   ) => {
-    const statusMessages = {
+    const statusMessages: Record<AppointmentStatus, string> = {
       [AppointmentStatus.SCHEDULED]: 'Mark as scheduled?',
       [AppointmentStatus.IN_PROGRESS]: 'Start consultation?',
       [AppointmentStatus.COMPLETED]: 'Mark consultation as completed?',
@@ -288,6 +288,8 @@ export const useAppointmentManagement = (userRole: UserRole) => {
       [AppointmentStatus.NO_SHOW]: 'Mark patient as no-show?',
       [AppointmentStatus.APPROVED]: 'Approve this appointment?',
       [AppointmentStatus.REJECTED]: 'Reject this appointment?',
+      [AppointmentStatus.PENDING]: 'Mark as pending?',
+      [AppointmentStatus.RESCHEDULED]: 'Mark as rescheduled?',
     };
 
     const message = statusMessages[newStatus];
@@ -316,7 +318,7 @@ export const useAppointmentManagement = (userRole: UserRole) => {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Add',
-          onPress: (notes) => {
+          onPress: (notes: string | undefined) => {
             if (notes && notes.trim()) {
               actions.addNotes(appointment.id, notes.trim());
             }
@@ -338,7 +340,7 @@ export const useAppointmentManagement = (userRole: UserRole) => {
         {
           text: 'Cancel Appointment',
           style: 'destructive',
-          onPress: (reason) => actions.cancelAppointment(appointment.id, reason),
+          onPress: (reason: string | undefined) => actions.cancelAppointment(appointment.id, reason),
         },
       ],
       'plain-text'
@@ -355,7 +357,7 @@ export const useAppointmentManagement = (userRole: UserRole) => {
         {
           text: 'Reject Appointment',
           style: 'destructive',
-          onPress: (reason) => {
+          onPress: (reason: string | undefined) => {
             if (reason && reason.trim()) {
               actions.rejectAppointment(appointment.id, reason.trim());
             } else {
@@ -370,25 +372,25 @@ export const useAppointmentManagement = (userRole: UserRole) => {
 
   // Quick actions based on current status and role
   const getAvailableActions = useCallback((appointment: BaseAppointment) => {
-    const actions = [];
+    const availableActions: Array<{ key: string; label: string; action: () => void }> = [];
 
     switch (userRole) {
       case UserRole.DOCTOR:
         switch (appointment.status) {
           case AppointmentStatus.SCHEDULED:
-            actions.push(
+            availableActions.push(
               { key: 'start', label: 'Start Consultation', action: () => actions.startConsultation(appointment.id) },
               { key: 'noShow', label: 'Mark No-Show', action: () => actions.markNoShow(appointment.id) }
             );
             break;
           case AppointmentStatus.IN_PROGRESS:
-            actions.push(
+            availableActions.push(
               { key: 'end', label: 'End Consultation', action: () => actions.endConsultation(appointment.id) },
               { key: 'notes', label: 'Add Notes', action: () => addNotesWithInput(appointment) }
             );
             break;
           case AppointmentStatus.COMPLETED:
-            actions.push(
+            availableActions.push(
               { key: 'notes', label: 'Add Notes', action: () => addNotesWithInput(appointment) }
             );
             break;
@@ -399,7 +401,7 @@ export const useAppointmentManagement = (userRole: UserRole) => {
         switch (appointment.status) {
           case AppointmentStatus.SCHEDULED:
           case AppointmentStatus.PENDING:
-            actions.push(
+            availableActions.push(
               { key: 'cancel', label: 'Cancel', action: () => cancelWithReason(appointment) },
               { key: 'reschedule', label: 'Reschedule', action: () => {/* Implement reschedule modal */} },
               { key: 'checkin', label: 'Check In', action: () => actions.checkIn(appointment.id) }
@@ -411,14 +413,14 @@ export const useAppointmentManagement = (userRole: UserRole) => {
       case UserRole.STAFF:
         switch (appointment.status) {
           case AppointmentStatus.PENDING:
-            actions.push(
+            availableActions.push(
               { key: 'approve', label: 'Approve', action: () => actions.approveAppointment(appointment.id) },
               { key: 'reject', label: 'Reject', action: () => rejectWithReason(appointment) }
             );
             break;
           case AppointmentStatus.SCHEDULED:
           case AppointmentStatus.APPROVED:
-            actions.push(
+            availableActions.push(
               { key: 'cancel', label: 'Cancel', action: () => cancelWithReason(appointment) },
               { key: 'notes', label: 'Add Notes', action: () => addNotesWithInput(appointment) }
             );
@@ -427,7 +429,7 @@ export const useAppointmentManagement = (userRole: UserRole) => {
         break;
     }
 
-    return actions;
+    return availableActions;
   }, [userRole, actions, addNotesWithInput, cancelWithReason, rejectWithReason]);
 
   return {

@@ -23,28 +23,42 @@ export const useSelectDoctor = (): UseSelectDoctorReturn => {
       setLoading(true);
       setError(undefined);
       const data = await appointmentService.getAvailableDoctors();
-      console.log('Raw doctors data from API:', data);
       const source: any[] = Array.isArray(data)
         ? data
         : (data && typeof data === 'object' && 'doctors' in data && Array.isArray((data as any).doctors))
         ? (data as any).doctors
         : [];
-      const list: Doctor[] = source.map((d: any) => ({
-        id: d.id ?? d.userId ?? d._id ?? String(Math.random()),
-        userId: d.userId ?? d.id ?? d._id ?? '',
-        firstName: d.firstName ?? d.name?.first ?? '',
-        lastName: d.lastName ?? d.name?.last ?? '',
-        email: d.email ?? '',
-        phoneNumber: d.phoneNumber,
-        specialization: d.specialization ?? d.specialty,
-        profilePictureUrl: d.profilePictureUrl ?? d.avatarUrl ?? d.profileImageUrl,
-        bio: d.bio,
-        experience: d.experience,
-        rating: d.rating,
-        consultationFee: d.consultationFee,
-      }));
+      const list: Doctor[] = source.map((d: any) => {
+        // Handle various name field structures (including lowercase from API)
+        let firstName = d.firstName ?? d.firstname ?? d.name?.first ?? '';
+        let lastName = d.lastName ?? d.lastname ?? d.name?.last ?? '';
+        
+        // If firstName/lastName are empty, try to parse from other name fields
+        if (!firstName && !lastName) {
+          const fullName = d.name ?? d.fullName ?? d.displayName ?? d.doctorName ?? '';
+          if (fullName) {
+            const nameParts = fullName.trim().split(' ');
+            firstName = nameParts[0] || '';
+            lastName = nameParts.slice(1).join(' ') || '';
+          }
+        }
+        
+        return {
+          id: d.id ?? d.userId ?? d._id ?? String(Math.random()),
+          userId: d.userId ?? d.userid ?? d.id ?? d._id ?? '',
+          firstName,
+          lastName,
+          email: d.email ?? '',
+          phoneNumber: d.phoneNumber ?? d.phonenumber,
+          specialization: d.specialization ?? d.specialty,
+          profilePictureUrl: d.profilePictureUrl ?? d.profilepictureurl ?? d.avatarUrl ?? d.profileImageUrl,
+          bio: d.bio,
+          experience: d.experience,
+          rating: d.rating,
+          consultationFee: d.consultationFee ?? d.consultationfee,
+        };
+      });
       
-      console.log('Mapped doctors:', list);
       setDoctors(list);
     } catch (err: any) {
       console.error('Failed to load doctors', err);

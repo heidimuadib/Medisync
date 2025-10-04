@@ -59,9 +59,9 @@ const DoctorAppointmentCard: React.FC<DoctorAppointmentCardProps> = ({
     return statusLabels[status] || 'Unknown';
   };
 
-  const formatDateTime = (date: string, time: string): string => {
-    const appointmentDateTime = new Date(`${date}T${time}`);
-    return appointmentDateTime.toLocaleString();
+  const formatDateTime = (date: string): string => {
+    const appointmentDate = new Date(date);
+    return appointmentDate.toLocaleDateString();
   };
 
   const getAvailableActions = () => {
@@ -214,9 +214,9 @@ const DoctorAppointmentCard: React.FC<DoctorAppointmentCardProps> = ({
         </View>
         
         <View style={styles.datetimeContainer}>
-          <Text style={styles.datetimeLabel}>Appointment Time:</Text>
+          <Text style={styles.datetimeLabel}>Appointment Date:</Text>
           <Text style={styles.datetimeText}>
-            {formatDateTime(appointment.appointmentDate, appointment.appointmentTime)}
+            {formatDateTime(appointment.appointmentDate)}
           </Text>
         </View>
 

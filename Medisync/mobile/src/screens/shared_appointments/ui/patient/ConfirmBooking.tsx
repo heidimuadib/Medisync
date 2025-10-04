@@ -51,7 +51,12 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
           <View style={{ marginBottom: 6 }}>
             <Text style={commonStyles.textSecondary}>Doctor</Text>
             <Text style={[commonStyles.textPrimary, { fontWeight: '600' }]}>
-              {doctor ? `${doctor.firstName} ${doctor.lastName}` : '-'}
+              {doctor ? 
+                `${doctor.firstName || ''} ${doctor.lastName || ''}`.trim() || 
+                `${(doctor as any).name || ''}`.trim() || 
+                `${(doctor as any).fullName || ''}`.trim() || 
+                'Dr. Unknown' 
+                : '-'}
             </Text>
           </View>
           
