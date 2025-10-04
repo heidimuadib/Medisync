@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
@@ -95,32 +95,78 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
               <TouchableOpacity
                 onPress={() => onSelect(doc)}
                 activeOpacity={0.8}
-                style={{
-                  backgroundColor: active ? appointmentTheme.colors.primaryLight : appointmentTheme.colors.white,
-                  borderWidth: 1,
-                  borderColor: active ? appointmentTheme.colors.primary : appointmentTheme.colors.border,
-                  borderRadius: appointmentTheme.borderRadius.lg,
-                  padding: appointmentTheme.spacing.md,
-                  marginBottom: appointmentTheme.spacing.md,
-                  ...appointmentTheme.shadows.sm,
-                }}
+                style={[
+                  styles.doctorCard,
+                  {
+                    backgroundColor: active ? '#EFF6FF' : '#FFFFFF',
+                    borderColor: active ? appointmentTheme.colors.primary : '#E5E7EB',
+                    borderWidth: active ? 2 : 1,
+                  }
+                ]}
               >
-                <View style={[commonStyles.alignCenter, { marginBottom: appointmentTheme.spacing.sm }]}>
-                  <ProfileImage 
-                    user={doc} 
-                    size={72} 
-                    backgroundColor={appointmentTheme.colors.primary}
-                    textColor={appointmentTheme.colors.white}
-                  />
+                {/* White-Blue Gradient Overlay */}
+                <View style={[
+                  styles.gradientOverlay,
+                  {
+                    backgroundColor: active 
+                      ? 'rgba(59, 130, 246, 0.05)' 
+                      : 'rgba(255, 255, 255, 0.8)',
+                  }
+                ]} />
+                
+                {/* Card Content */}
+                <View style={styles.cardContent}>
+                  {/* Profile Image Section */}
+                  <View style={styles.profileSection}>
+                    <ProfileImage 
+                      user={doc} 
+                      size={64} 
+                      backgroundColor={active ? appointmentTheme.colors.primary : '#6B7280'}
+                      textColor={appointmentTheme.colors.white}
+                      showBorder={true}
+                      borderColor={active ? appointmentTheme.colors.primary : '#E5E7EB'}
+                    />
+                  </View>
+                  
+                  {/* Doctor Info Section */}
+                  <View style={styles.infoSection}>
+                    <Text style={[
+                      styles.doctorName,
+                      { color: active ? appointmentTheme.colors.primary : '#1F2937' }
+                    ]}>
+                      Dr. {doc.firstName} {doc.lastName}
+                    </Text>
+                    
+                    {!!doc.specialization && (
+                      <View style={styles.specializationContainer}>
+                        <Text style={[
+                          styles.specialization,
+                          { color: active ? '#3B82F6' : '#6B7280' }
+                        ]}>
+                          {doc.specialization}
+                        </Text>
+                      </View>
+                    )}
+                    
+                    {/* Additional Info */}
+                    <View style={styles.additionalInfo}>
+                      {doc.experience && (
+                        <View style={styles.infoBadge}>
+                          <Text style={styles.infoBadgeText}>
+                            {doc.experience} years exp
+                          </Text>
+                        </View>
+                      )}
+                      {doc.rating && (
+                        <View style={styles.infoBadge}>
+                          <Text style={styles.infoBadgeText}>
+                            ⭐ {doc.rating}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
                 </View>
-                <Text style={[commonStyles.textPrimary, { fontWeight: '700' }]}>
-                  {doc.firstName} {doc.lastName}
-                </Text>
-                {!!doc.specialization && (
-                  <Text style={[commonStyles.textSecondary, { marginTop: 2 }]}>
-                    {doc.specialization}
-                  </Text>
-                )}
               </TouchableOpacity>
             </View>
           );
@@ -129,3 +175,67 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
     </ScrollView>
   );
 };
+
+const styles = StyleSheet.create({
+  doctorCard: {
+    borderRadius: 16,
+    marginBottom: appointmentTheme.spacing.md,
+    overflow: 'hidden',
+    position: 'relative',
+    ...appointmentTheme.shadows.md,
+  },
+  gradientOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 16,
+  },
+  cardContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: appointmentTheme.spacing.lg,
+    position: 'relative',
+    zIndex: 1,
+  },
+  profileSection: {
+    marginRight: appointmentTheme.spacing.md,
+  },
+  infoSection: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  doctorName: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 4,
+    letterSpacing: 0.5,
+  },
+  specializationContainer: {
+    marginBottom: 8,
+  },
+  specialization: {
+    fontSize: 14,
+    fontWeight: '500',
+    fontStyle: 'italic',
+  },
+  additionalInfo: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  infoBadge: {
+    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(59, 130, 246, 0.2)',
+  },
+  infoBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#3B82F6',
+  },
+});
