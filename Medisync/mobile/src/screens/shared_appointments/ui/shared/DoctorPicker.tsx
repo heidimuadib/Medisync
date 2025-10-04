@@ -1,17 +1,27 @@
 import React from 'react';
-import { View, Text, Image, TouchableOpacity, ActivityIndicator, ScrollView, TextInput } from 'react-native';
+import { View, Text, Image, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
-import { useSelectDoctor } from '../../hooks';
 
 interface DoctorPickerProps {
   selectedDoctor: Doctor | null;
   onSelect: (doctor: Doctor) => void;
   onViewDoctor?: (doctor: Doctor) => void;
+  doctors: Doctor[];
+  loading: boolean;
+  error: string | undefined;
+  refresh: () => void;
 }
 
-export const DoctorPicker: React.FC<DoctorPickerProps> = ({ selectedDoctor, onSelect, onViewDoctor }) => {
-  const { doctors, loading, error, refresh, searchDoctors, searchQuery, setSearchQuery } = useSelectDoctor();
+export const DoctorPicker: React.FC<DoctorPickerProps> = ({ 
+  selectedDoctor, 
+  onSelect, 
+  onViewDoctor, 
+  doctors, 
+  loading, 
+  error, 
+  refresh 
+}) => {
 
   if (loading) {
     return (
@@ -55,26 +65,6 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({ selectedDoctor, onSe
 
   return (
     <ScrollView contentContainerStyle={{ padding: appointmentTheme.spacing.lg }}>
-      {/* Search Input */}
-      <View style={{ marginBottom: appointmentTheme.spacing.lg }}>
-        <TextInput
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Search doctors by name or specialization..."
-          style={[
-            commonStyles.input,
-            {
-              backgroundColor: appointmentTheme.colors.background.primary,
-              borderColor: appointmentTheme.colors.border,
-              paddingHorizontal: appointmentTheme.spacing.md,
-              paddingVertical: appointmentTheme.spacing.sm,
-              borderRadius: appointmentTheme.borderRadius.md,
-            }
-          ]}
-          placeholderTextColor={appointmentTheme.colors.text.secondary}
-        />
-      </View>
-
       <View style={commonStyles.column}>
         {doctors.map((doc) => {
           const active = selectedDoctor?.id === doc.id || selectedDoctor?.userId === doc.userId;

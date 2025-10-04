@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { View, TextInput, Text } from 'react-native';
 import { Stepper, DoctorPicker, DateTimePicker, BookingSuccessPopup } from '../shared';
 import { ConfirmBooking } from './ConfirmBooking';
-import { useBookingStepper, useConfirmBooking } from '../../hooks';
-import { appointmentTheme } from '../../theme';
+import { useBookingStepper, useConfirmBooking, useSelectDoctor } from '../../hooks';
+import { appointmentTheme, commonStyles } from '../../theme';
 
 type Props = { 
   onViewDoctor?: (doctor: any) => void; 
@@ -33,6 +33,9 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
     }
   );
 
+  // Doctor search functionality
+  const { doctors, loading, error, refresh, searchDoctors, searchQuery, setSearchQuery } = useSelectDoctor();
+
   const stepIndex = useMemo(() => {
     switch (state.currentStep) {
       case 'doctor': return 0;
@@ -53,6 +56,41 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
       {/* Modern Stepper Container */}
       <Stepper steps={steps} current={stepIndex} />
 
+      {/* Doctor Search Bar - Fixed below stepper */}
+      {state.currentStep === 'doctor' && (
+        <View style={{
+          backgroundColor: appointmentTheme.colors.white,
+          borderRadius: appointmentTheme.borderRadius.xl,
+          padding: appointmentTheme.spacing.md,
+          marginHorizontal: appointmentTheme.spacing.sm,
+          marginVertical: appointmentTheme.spacing.xs,
+          borderWidth: 1,
+          borderColor: appointmentTheme.colors.border,
+        }}>
+          <TextInput
+            value={searchQuery}
+            onChangeText={(text) => {
+              setSearchQuery(text);
+              searchDoctors(text);
+            }}
+            placeholder="🔍 Search doctors by name or specialization..."
+            style={[
+              commonStyles.input,
+              {
+                backgroundColor: appointmentTheme.colors.background.primary,
+                borderColor: appointmentTheme.colors.border,
+                paddingHorizontal: appointmentTheme.spacing.md,
+                paddingVertical: appointmentTheme.spacing.sm,
+                borderRadius: appointmentTheme.borderRadius.md,
+                fontSize: 14,
+                fontWeight: '500',
+              }
+            ]}
+            placeholderTextColor={appointmentTheme.colors.text.secondary}
+          />
+        </View>
+      )}
+
       {/* Content Area */}
       <View style={{ flex: 1 }}>
         {state.currentStep === 'doctor' && (
@@ -63,6 +101,10 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
               next();
             }}
             onViewDoctor={onViewDoctor}
+            doctors={doctors}
+            loading={loading}
+            error={error}
+            refresh={refresh}
           />
         )}
 
