@@ -195,7 +195,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
     <View style={[styles.container, finalContainerStyle]}>
       {/* Header with loading indicator */}
       <View style={styles.header}>
-        <Text style={styles.title}>Appointment Overview</Text>
         <Text style={styles.subtitle}>
           Today's appointment statistics
           {loading && <Text style={styles.loadingIndicator}> • Updating...</Text>}

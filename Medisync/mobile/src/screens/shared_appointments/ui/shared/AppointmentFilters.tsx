@@ -9,6 +9,9 @@ interface AppointmentFiltersProps {
   onReset: () => void;
   loading?: boolean;
   userRole?: UserRole;
+  doctors?: Array<{ id: string; firstName: string; lastName: string; specialization?: string }>;
+  patients?: Array<{ id: string; firstName: string; lastName: string }>;
+  onCreateAppointment?: () => void;
 }
 
 const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
@@ -17,26 +20,33 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
   onReset,
   loading = false,
   userRole = UserRole.PATIENT,
+  doctors = [],
+  patients = [],
+  onCreateAppointment,
 }) => {
   const { width: screenWidth } = useWindowDimensions();
   const isLargeScreen = screenWidth >= 1024;
   const isWeb = Platform.OS === 'web';
-  const [showDateDropdown, setShowDateDropdown] = useState<"" | "month" | "year">("");
+  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
+  const [showMonthDropdown, setShowMonthDropdown] = useState(false);
+  const [searchQuery, setSearchQuery] = useState<string>(filters.searchQuery || "");
+  const [selectedStatus, setSelectedStatus] = useState<string>(filters.status || "");
   const [selectedMonth, setSelectedMonth] = useState<string>(
     filters.dateFrom ? filters.dateFrom.split('-')[1] : (new Date().getMonth() + 1).toString().padStart(2, '0')
   );
-  const [selectedYear, setSelectedYear] = useState<string>(
-    filters.dateFrom ? filters.dateFrom.split('-')[0] : new Date().getFullYear().toString()
-  );
-  const [selectedDate, setSelectedDate] = useState<string>("");
 
-  const tabOptions = [
-    { value: 'PENDING', label: 'Pending', color: '#F59E0B', bgColor: '#FFFBEB' },
-    { value: 'REJECTED', label: 'Rejected', color: '#EF4444', bgColor: '#FEF2F2' },
-    { value: 'APPROVED', label: 'Approved', color: '#10B981', bgColor: '#ECFDF5' },
+  // Status options
+  const statusOptions = [
+    { value: '', label: 'All Status' },
+    { value: 'PENDING', label: 'Pending' },
+    { value: 'APPROVED', label: 'Approved' },
+    { value: 'REJECTED', label: 'Rejected' },
+    { value: 'SCHEDULED', label: 'Scheduled' },
+    { value: 'COMPLETED', label: 'Completed' },
+    { value: 'CANCELLED', label: 'Cancelled' },
   ];
 
-  // Generate month options
+  // Month options
   const monthOptions = [
     { value: '01', label: 'January' },
     { value: '02', label: 'February' },
@@ -52,48 +62,45 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
     { value: '12', label: 'December' },
   ];
 
-  // Generate year options (current year ± 2 years)
-  const currentYear = new Date().getFullYear();
-  const yearOptions = Array.from({ length: 5 }, (_, i) => {
-    const year = currentYear - 2 + i;
-    return { value: year.toString(), label: year.toString() };
-  });
 
-  const handleTabSelect = (tabValue: string) => {
-    onFiltersChange({ ...filters, status: tabValue as any });
+
+  // Simple handler functions
+  const handleSearchChange = (query: string) => {
+    setSearchQuery(query);
+    onFiltersChange({
+      ...filters,
+      searchQuery: query
+    });
+  };
+
+  const handleStatusSelect = (status: string) => {
+    setSelectedStatus(status);
+    onFiltersChange({
+      ...filters,
+      status: status as any
+    });
+    setShowStatusDropdown(false);
   };
 
   const handleMonthSelect = (month: string) => {
     setSelectedMonth(month);
-    const year = selectedYear;
-    const firstDay = `${year}-${month}-01`;
-    const lastDay = new Date(parseInt(year), parseInt(month), 0).toISOString().split('T')[0];
+    const currentYear = new Date().getFullYear();
+    const firstDay = `${currentYear}-${month}-01`;
+    const lastDay = new Date(currentYear, parseInt(month), 0).toISOString().split('T')[0];
+    
     onFiltersChange({
       ...filters,
       dateFrom: firstDay,
       dateTo: lastDay
     });
+    setShowMonthDropdown(false);
   };
 
-  const handleYearSelect = (year: string) => {
-    setSelectedYear(year);
-    const month = selectedMonth;
-    const firstDay = `${year}-${month}-01`;
-    const lastDay = new Date(parseInt(year), parseInt(month), 0).toISOString().split('T')[0];
-    onFiltersChange({
-      ...filters,
-      dateFrom: firstDay,
-      dateTo: lastDay
-    });
-  };
-
-  const handleDateInput = (date: string) => {
-    setSelectedDate(date);
-    onFiltersChange({
-      ...filters,
-      dateFrom: date,
-      dateTo: date
-    });
+  const handleResetAll = () => {
+    setSearchQuery("");
+    setSelectedStatus("");
+    setSelectedMonth((new Date().getMonth() + 1).toString().padStart(2, '0'));
+    onReset();
   };
 
   // Platform-specific styles
@@ -165,103 +172,100 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
 
   return (
     <View style={[styles.container, platformStyles.container]}>
-      {/* Filter Row - horizontal layout */}
-      <View style={commonStyles.filterRow}> 
-        <Text style={commonStyles.selectDateLabel}>Select Date</Text>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}> 
-          {/* Month Dropdown */}
-          <View style={commonStyles.filterDropdown}>
-            <TouchableOpacity
-              style={commonStyles.dropdownButton}
-              onPress={() => setShowDateDropdown(showDateDropdown === 'month' ? '' : 'month')}
-              disabled={loading}
-              accessibilityRole="button"
-              accessible={true}
-              {...(isWeb ? { 'aria-label': 'Select Month' } : {})}
-            >
-              <Text style={commonStyles.dropdownButtonText}>{monthOptions.find(m => m.value === selectedMonth)?.label || 'Month'}</Text>
-              <Text style={commonStyles.dropdownIcon}>▼</Text>
-            </TouchableOpacity>
-            {showDateDropdown === 'month' && (
-              <View style={commonStyles.dropdownContent}>
-                {monthOptions.map((month) => (
-                  <TouchableOpacity
-                    key={month.value}
-                    style={commonStyles.dropdownOption}
-                    onPress={() => { handleMonthSelect(month.value); setShowDateDropdown(''); }}
-                    accessibilityRole="button"
-                    accessible={true}
-                    {...(isWeb ? { 'aria-label': month.label } : {})}
-                  >
-                    <Text style={commonStyles.dropdownOptionText}>{month.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
-          {/* Year Dropdown */}
-          <View style={commonStyles.filterDropdown}>
-            <TouchableOpacity
-              style={commonStyles.dropdownButton}
-              onPress={() => setShowDateDropdown(showDateDropdown === 'year' ? '' : 'year')}
-              disabled={loading}
-              accessibilityRole="button"
-              accessible={true}
-              {...(isWeb ? { 'aria-label': 'Select Year' } : {})}
-            >
-              <Text style={commonStyles.dropdownButtonText}>{selectedYear}</Text>
-              <Text style={commonStyles.dropdownIcon}>▼</Text>
-            </TouchableOpacity>
-            {showDateDropdown === 'year' && (
-              <View style={commonStyles.dropdownContent}>
-                {yearOptions.map((year) => (
-                  <TouchableOpacity
-                    key={year.value}
-                    style={commonStyles.dropdownOption}
-                    onPress={() => { handleYearSelect(year.value); setShowDateDropdown(''); }}
-                    accessibilityRole="button"
-                    accessible={true}
-                    {...(isWeb ? { 'aria-label': year.label } : {})}
-                  >
-                    <Text style={commonStyles.dropdownOptionText}>{year.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
-        </View>
-      </View>
-      {/* Tab Row - always show all three */}
-      <View
-        style={[
-          commonStyles.tabContainer,
-          platformStyles.tabContainer
-        ]}
-      >
-        {tabOptions.map((tab) => (
+      {/* First Row: Search + Create Button */}
+      <View style={styles.firstRow}>
+        {/* Search Input */}
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search appointments..."
+          value={searchQuery}
+          onChangeText={handleSearchChange}
+          editable={!loading}
+          accessibilityLabel="Search appointments"
+        />
+
+        {/* Create Appointment Button (Staff only) */}
+        {userRole === UserRole.STAFF && onCreateAppointment && (
           <TouchableOpacity
-            key={tab.value}
-            style={[
-              commonStyles.tabButton,
-              {
-                backgroundColor: filters.status === tab.value ? tab.bgColor : '#F9FAFB',
-                borderColor: filters.status === tab.value ? tab.color : '#E5E7EB',
-              }
-            ]}
-            onPress={() => handleTabSelect(tab.value)}
+            style={styles.createButton}
+            onPress={onCreateAppointment}
             disabled={loading}
             accessibilityRole="button"
             accessible={true}
-            {...(isWeb ? { 'aria-label': tab.label } : {})}
+            {...(isWeb ? { 'aria-label': 'Create new appointment' } : {})}
           >
-            <Text style={[
-              commonStyles.tabButtonText,
-              { color: filters.status === tab.value ? tab.color : '#6B7280' }
-            ]}>
-              {tab.label}
-            </Text>
+            <Text style={styles.createButtonText}>+</Text>
           </TouchableOpacity>
-        ))}
+        )}
+      </View>
+
+      {/* Second Row: Status + Month */}
+      <View style={styles.secondRow}>
+        {/* Status Dropdown */}
+        <View style={styles.dropdownContainer}>
+          <TouchableOpacity
+            style={styles.dropdownButton}
+            onPress={() => setShowStatusDropdown(!showStatusDropdown)}
+            disabled={loading}
+            accessibilityRole="button"
+            accessible={true}
+            {...(isWeb ? { 'aria-label': 'Select Status' } : {})}
+          >
+            <Text style={styles.dropdownButtonText}>
+              {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'Status'}
+            </Text>
+            <Text style={styles.dropdownIcon}>▼</Text>
+          </TouchableOpacity>
+          {showStatusDropdown && (
+            <View style={styles.dropdownContent}>
+              {statusOptions.map((option) => (
+                <TouchableOpacity
+                  key={option.value}
+                  style={styles.dropdownOption}
+                  onPress={() => handleStatusSelect(option.value)}
+                  accessibilityRole="button"
+                  accessible={true}
+                  {...(isWeb ? { 'aria-label': option.label } : {})}
+                >
+                  <Text style={styles.dropdownOptionText}>{option.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
+
+        {/* Month Dropdown */}
+        <View style={styles.dropdownContainer}>
+          <TouchableOpacity
+            style={styles.dropdownButton}
+            onPress={() => setShowMonthDropdown(!showMonthDropdown)}
+            disabled={loading}
+            accessibilityRole="button"
+            accessible={true}
+            {...(isWeb ? { 'aria-label': 'Select Month' } : {})}
+          >
+            <Text style={styles.dropdownButtonText}>
+              {monthOptions.find(m => m.value === selectedMonth)?.label || 'Month'}
+            </Text>
+            <Text style={styles.dropdownIcon}>▼</Text>
+          </TouchableOpacity>
+          {showMonthDropdown && (
+            <View style={styles.dropdownContent}>
+              {monthOptions.map((option) => (
+                <TouchableOpacity
+                  key={option.value}
+                  style={styles.dropdownOption}
+                  onPress={() => handleMonthSelect(option.value)}
+                  accessibilityRole="button"
+                  accessible={true}
+                  {...(isWeb ? { 'aria-label': option.label } : {})}
+                >
+                  <Text style={styles.dropdownOptionText}>{option.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -269,116 +273,111 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: appointmentTheme.borderRadius.lg,
-    marginBottom: appointmentTheme.spacing.md,
-    ...appointmentTheme.shadows.sm,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: appointmentTheme.spacing.md,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: appointmentTheme.typography.sizes.lg,
-    fontWeight: appointmentTheme.typography.weights.semibold,
-    marginRight: appointmentTheme.spacing.sm,
-  },
-  badge: {
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-  },
-  badgeText: {
-    color: appointmentTheme.colors.text.inverse,
-    fontSize: appointmentTheme.typography.sizes.xs,
-    fontWeight: appointmentTheme.typography.weights.bold,
-  },
-  expandIcon: {
-    fontSize: appointmentTheme.typography.sizes.sm,
-    fontWeight: appointmentTheme.typography.weights.bold,
-  },
-  content: {
-    paddingHorizontal: appointmentTheme.spacing.md,
-    paddingBottom: appointmentTheme.spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: appointmentTheme.colors.border,
-  },
-  filterSection: {
-    marginBottom: appointmentTheme.spacing.md,
-  },
-  filterLabel: {
-    fontSize: appointmentTheme.typography.sizes.sm,
-    fontWeight: appointmentTheme.typography.weights.medium,
-    color: appointmentTheme.colors.text.secondary,
-    marginBottom: appointmentTheme.spacing.sm,
-  },
-  statusContainer: {
-    flexDirection: 'row',
-  },
-  statusOption: {
-    paddingHorizontal: appointmentTheme.spacing.md,
-    paddingVertical: appointmentTheme.spacing.sm,
-    borderRadius: appointmentTheme.borderRadius.md,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginHorizontal: 8,
+    marginVertical: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    marginRight: appointmentTheme.spacing.sm,
-    backgroundColor: appointmentTheme.colors.background.primary,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  statusOptionActive: {
-    backgroundColor: appointmentTheme.colors.background.secondary,
+  firstRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 8,
   },
-  statusOptionText: {
-    fontSize: appointmentTheme.typography.sizes.sm,
-    color: appointmentTheme.colors.text.primary,
-    fontWeight: appointmentTheme.typography.weights.medium,
+  secondRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   searchInput: {
-    borderWidth: 1,
-    borderRadius: appointmentTheme.borderRadius.md,
-    padding: appointmentTheme.spacing.sm,
-    fontSize: appointmentTheme.typography.sizes.md,
-    color: appointmentTheme.colors.text.primary,
-    backgroundColor: appointmentTheme.colors.background.primary,
-  },
-  dateContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  dateInputContainer: {
     flex: 1,
-    marginRight: appointmentTheme.spacing.sm,
-  },
-  dateLabel: {
-    fontSize: appointmentTheme.typography.sizes.xs,
-    color: appointmentTheme.colors.text.secondary,
-    marginBottom: appointmentTheme.spacing.xs,
-  },
-  dateInput: {
+    backgroundColor: '#F9FAFB',
     borderWidth: 1,
-    borderRadius: appointmentTheme.borderRadius.md,
-    padding: appointmentTheme.spacing.sm,
-    fontSize: appointmentTheme.typography.sizes.sm,
-    color: appointmentTheme.colors.text.primary,
-    backgroundColor: appointmentTheme.colors.background.primary,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+    color: '#111827',
   },
-  resetButton: {
-    paddingVertical: appointmentTheme.spacing.sm,
-    paddingHorizontal: appointmentTheme.spacing.md,
-    borderRadius: appointmentTheme.borderRadius.md,
+  dropdownContainer: {
+    position: 'relative',
+  },
+  dropdownButton: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: appointmentTheme.spacing.sm,
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    minWidth: 100,
   },
-  resetButtonText: {
-    color: appointmentTheme.colors.text.inverse,
-    fontSize: appointmentTheme.typography.sizes.sm,
-    fontWeight: appointmentTheme.typography.weights.medium,
+  dropdownButtonText: {
+    fontSize: 14,
+    color: '#111827',
+    fontWeight: '500',
+    flex: 1,
+  },
+  dropdownIcon: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginLeft: 4,
+  },
+  dropdownContent: {
+    position: 'absolute',
+    top: 45,
+    right: 0,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    zIndex: 1000,
+    minWidth: 150,
+  },
+  dropdownOption: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  dropdownOptionText: {
+    fontSize: 14,
+    color: '#111827',
+  },
+  createButton: {
+    backgroundColor: '#3B82F6',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 40,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  createButtonText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '600',
   },
 });
 

@@ -3,6 +3,7 @@ import { View, FlatList, Text, StyleSheet, RefreshControl, ActivityIndicator, Pl
 import { BaseAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import AppointmentCard from './AppointmentCard';
+import AppointmentFiltersComponent from './AppointmentFilters';
 
 // Type for grouped appointments
 interface GroupedAppointment {
@@ -26,6 +27,9 @@ interface AppointmentListProps {
   headerComponent?: React.ReactElement | null;
   userRole?: UserRole;
   emptyMessage?: string;
+  doctors?: Array<{ id: string; firstName: string; lastName: string; specialization?: string }>;
+  patients?: Array<{ id: string; firstName: string; lastName: string }>;
+  onCreateAppointment?: () => void;
 }
 
 const AppointmentList: React.FC<AppointmentListProps> = ({
@@ -43,8 +47,28 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
   headerComponent,
   userRole = UserRole.PATIENT,
   emptyMessage = 'No appointments found',
+  doctors = [],
+  patients = [],
+  onCreateAppointment,
 }) => {
   
+  // Handle filter reset
+  const handleFilterReset = () => {
+    if (onFiltersChange) {
+      onFiltersChange({
+        status: undefined,
+        dateFrom: undefined,
+        dateTo: undefined,
+        searchQuery: undefined,
+        sortField: undefined,
+        sortOrder: undefined,
+        doctorId: undefined,
+        patientId: undefined,
+        approvalStatus: undefined,
+      });
+    }
+  };
+
   // Sort appointments by priority and time like the original
   const sortedAppointments = useMemo(() => {
     return [...appointments].sort((a, b) => {
@@ -187,6 +211,20 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
 
   return (
     <View style={[styles.container, platformStyles.container]}>
+      {/* Render filters if enabled */}
+      {showFilters && filters && onFiltersChange && (
+        <AppointmentFiltersComponent
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+          onReset={handleFilterReset}
+          loading={loading}
+          userRole={userRole}
+          doctors={doctors}
+          patients={patients}
+          onCreateAppointment={onCreateAppointment}
+        />
+      )}
+      
       {variant === 'grid' ? (
         <View style={platformStyles.gridContainer}>
           {sortedAppointments.map((appointment) => (

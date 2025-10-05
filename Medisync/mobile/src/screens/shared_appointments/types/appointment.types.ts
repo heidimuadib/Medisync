@@ -108,6 +108,11 @@ export interface AppointmentFilters {
   searchQuery?: string;
   page?: number;
   limit?: number;
+  sortField?: AppointmentSortField;
+  sortOrder?: AppointmentSortOrder;
+  doctorId?: string;
+  patientId?: string;
+  approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
 // Doctor-specific filters

@@ -1,8 +1,8 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert, TouchableOpacity, Platform } from 'react-native';
 import { useStaffAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentActions } from '../../shared_appointments/hooks/useAppointmentActions';
-import { StaffAppointment, UserRole } from '../../shared_appointments/types/appointment.types';
+import { StaffAppointment, UserRole, AppointmentFilters } from '../../shared_appointments/types/appointment.types';
 import { AppointmentList, AppointmentStats } from '../../shared_appointments/ui/shared';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
 import { StaffTheme, SectionHeader } from '../shared';
@@ -13,6 +13,7 @@ export default function StaffAppointmentScreen() {
   const [selectedAppointment, setSelectedAppointment] = useState<StaffAppointment | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
+  const [filters, setFilters] = useState<AppointmentFilters>({});
 
   const {
     appointments,
@@ -90,6 +91,42 @@ export default function StaffAppointmentScreen() {
     setModalVisible(true);
   }, []);
 
+  const handleFiltersChange = useCallback((newFilters: AppointmentFilters) => {
+    setFilters(newFilters);
+  }, []);
+
+  const handleCreateAppointment = useCallback(() => {
+    Alert.alert(
+      'Create Appointment',
+      'This feature allows staff to create appointments for patients. In a real app, this would open a booking form.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Open Booking Form', 
+          onPress: () => {
+            // In a real app, this would navigate to a booking screen
+            Alert.alert('Info', 'Booking form would open here with patient selection, doctor selection, and date/time picker.');
+          }
+        }
+      ]
+    );
+  }, []);
+
+  // Mock data for doctors and patients (in a real app, this would come from API)
+  const mockDoctors = [
+    { id: '1', firstName: 'Dr. John', lastName: 'Smith', specialization: 'Cardiology' },
+    { id: '2', firstName: 'Dr. Sarah', lastName: 'Johnson', specialization: 'Dermatology' },
+    { id: '3', firstName: 'Dr. Michael', lastName: 'Brown', specialization: 'Pediatrics' },
+    { id: '4', firstName: 'Dr. Emily', lastName: 'Davis', specialization: 'Neurology' },
+  ];
+
+  const mockPatients = [
+    { id: '1', firstName: 'Alice', lastName: 'Wilson' },
+    { id: '2', firstName: 'Bob', lastName: 'Miller' },
+    { id: '3', firstName: 'Carol', lastName: 'Taylor' },
+    { id: '4', firstName: 'David', lastName: 'Anderson' },
+  ];
+
   return (
     <View style={styles.container}>
       {/* Stats Overview */}
@@ -105,21 +142,17 @@ export default function StaffAppointmentScreen() {
         appointments={appointments}
         loading={loading}
         onAppointmentPress={(appointment) => handleAppointmentPress(appointment as StaffAppointment)}
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
         userRole={UserRole.STAFF}
         variant="list"
         emptyMessage="No appointments found for today"
-        headerComponent={
-        <SectionHeader 
-          title="Recent Appointments" 
-          subtitle={`${appointments.length} appointments found`}
-          action={{
-            label: 'Filter',
-            onPress: () => console.log('Filter pressed')
-          }}
-        />
-        }
+        showFilters={true}
+        filters={filters}
+        onFiltersChange={handleFiltersChange}
+        doctors={mockDoctors}
+        patients={mockPatients}
+        onCreateAppointment={handleCreateAppointment}
       />
 
       {/* Appointment Details Modal */}
@@ -143,5 +176,4 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: StaffTheme.spacing.xl,
   },
-
 });
