@@ -449,7 +449,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                   onPress={() => handleAction(action.key)}
                 >
                   <Text style={[
-                    styles.modernActionButtonText,
+                    styles.modernPrimaryButtonText,
                     {
                       color: action.type === 'primary'
                         ? (isPending ? '#F59E0B' : '#FFFFFF')
@@ -505,7 +505,194 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     );
   }
 
-  // Use doctor layout for other roles
+  // Modern doctor layout
+  if (userRole === UserRole.DOCTOR) {
+    const doctorAppointment = appointment as any;
+    const getPatientAge = () => {
+      if (!doctorAppointment.patient?.dateOfBirth) return null;
+      const today = new Date();
+      const birthDate = new Date(doctorAppointment.patient.dateOfBirth);
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const monthDiff = today.getMonth() - birthDate.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+      return age;
+    };
+
+    return (
+      <TouchableOpacity
+        style={[styles.modernCard, { opacity: appointment.status === AppointmentStatus.CANCELLED ? 0.6 : 1 }]}
+        onPress={handlePress}
+        activeOpacity={0.7}
+      >
+        {/* Patient Profile Section */}
+        <View style={styles.modernProfileSection}>
+          <View style={styles.modernProfileHeader}>
+            <View style={styles.modernProfileAvatar}>
+              <ProfileImage
+                user={doctorAppointment.patient}
+                size={50}
+                style={styles.modernAvatarImage}
+              />
+            </View>
+            <View style={styles.modernProfileDetails}>
+              <View style={styles.modernProfileNameRow}>
+                <Text style={styles.modernProfileName}>
+                  {doctorAppointment.patient?.firstName} {doctorAppointment.patient?.lastName}
+                </Text>
+                <View style={[styles.modernStatusBadgeSmall, { backgroundColor: statusInfo.bgColor }]}>
+                  <Text style={[styles.modernStatusTextSmall, { color: statusInfo.color }]}>
+                    {statusInfo.text}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.modernProfileEmail}>{doctorAppointment.patient?.email}</Text>
+              <Text style={styles.modernProfilePhone}>{doctorAppointment.patient?.phoneNumber}</Text>
+            </View>
+          </View>
+          
+          {/* Patient Details Grid */}
+          <View style={styles.modernDetailsGrid}>
+            <View style={styles.modernDetailItem}>
+              <Text style={styles.modernDetailIcon}>👤</Text>
+              <View style={styles.modernDetailContent}>
+                <Text style={styles.modernDetailLabel}>Gender</Text>
+                <Text style={styles.modernDetailValue}>
+                  {doctorAppointment.patient?.gender || 'Not specified'}
+                </Text>
+              </View>
+            </View>
+            
+            <View style={styles.modernDetailItem}>
+              <Text style={styles.modernDetailIcon}>🎂</Text>
+              <View style={styles.modernDetailContent}>
+                <Text style={styles.modernDetailLabel}>Age</Text>
+                <Text style={styles.modernDetailValue}>
+                  {getPatientAge() ? `${getPatientAge()} years` : 'Not specified'}
+                </Text>
+              </View>
+            </View>
+            
+            {doctorAppointment.patient?.bloodType && (
+              <View style={styles.modernDetailItem}>
+                <Text style={styles.modernDetailIcon}>🩸</Text>
+                <View style={styles.modernDetailContent}>
+                  <Text style={styles.modernDetailLabel}>Blood Type</Text>
+                  <Text style={styles.modernDetailValue}>{doctorAppointment.patient.bloodType}</Text>
+                </View>
+              </View>
+            )}
+            
+            {doctorAppointment.patient?.allergies && (
+              <View style={styles.modernDetailItem}>
+                <Text style={styles.modernDetailIcon}>⚠️</Text>
+                <View style={styles.modernDetailContent}>
+                  <Text style={styles.modernDetailLabel}>Allergies</Text>
+                  <Text style={styles.modernDetailValue}>{doctorAppointment.patient.allergies}</Text>
+                </View>
+              </View>
+            )}
+            
+            <View style={styles.modernDetailItem}>
+              <Text style={styles.modernDetailIcon}>📍</Text>
+              <View style={styles.modernDetailContent}>
+                <Text style={styles.modernDetailLabel}>Location</Text>
+                <Text style={styles.modernDetailValue}>
+                  {doctorAppointment.patient?.address || 'Not specified'}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Modern Info Grid */}
+        <View style={styles.modernInfoGrid}>
+          <View style={styles.modernInfoItem}>
+            <Text style={styles.modernInfoIcon}>📅</Text>
+            <View style={styles.modernInfoContent}>
+              <Text style={styles.modernInfoLabel}>Appointment</Text>
+              <Text style={styles.modernInfoValue}>{dateStr}</Text>
+            </View>
+          </View>
+          
+          {appointment.queueNumber && (
+            <View style={styles.modernInfoItem}>
+              <Text style={styles.modernInfoIcon}>🎯</Text>
+              <View style={styles.modernInfoContent}>
+                <Text style={styles.modernInfoLabel}>Queue</Text>
+                <Text style={styles.modernInfoValue}>#{appointment.queueNumber}</Text>
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Modern Reason Section */}
+        {appointment.reasonForVisit && variant !== 'compact' && (
+          <View style={styles.modernReasonSection}>
+            <Text style={styles.modernReasonIcon}>🏥</Text>
+            <View style={styles.modernReasonContent}>
+              <Text style={styles.modernReasonLabel}>Reason for Visit</Text>
+              <Text style={styles.modernReasonText}>{appointment.reasonForVisit}</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Modern Actions */}
+        {showActions && variant !== 'compact' && (
+          <View style={styles.modernActionsContainer}>
+            {appointment.status === AppointmentStatus.SCHEDULED && (
+              <>
+                <TouchableOpacity
+                  style={[styles.modernActionButton, styles.modernPrimaryButton]}
+                  onPress={() => handleAction('start')}
+                >
+                  <Text style={styles.modernActionIcon}>▶️</Text>
+                  <Text style={styles.modernPrimaryButtonText}>Start Consultation</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.modernActionButton, styles.modernSecondaryButton]}
+                  onPress={() => handleAction('cancel')}
+                >
+                  <Text style={styles.modernActionIcon}>❌</Text>
+                  <Text style={styles.modernSecondaryButtonText}>Cancel</Text>
+                </TouchableOpacity>
+              </>
+            )}
+            {appointment.status === AppointmentStatus.IN_PROGRESS && (
+              <>
+                <TouchableOpacity
+                  style={[styles.modernActionButton, styles.modernPrimaryButton]}
+                  onPress={() => handleAction('complete')}
+                >
+                  <Text style={styles.modernActionIcon}>✅</Text>
+                  <Text style={styles.modernPrimaryButtonText}>Complete</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.modernActionButton, styles.modernSecondaryButton]}
+                  onPress={() => handleAction('notes')}
+                >
+                  <Text style={styles.modernActionIcon}>📝</Text>
+                  <Text style={styles.modernSecondaryButtonText}>Add Notes</Text>
+                </TouchableOpacity>
+              </>
+            )}
+            {appointment.status === AppointmentStatus.COMPLETED && (
+              <TouchableOpacity
+                style={[styles.modernActionButton, styles.modernSecondaryButton]}
+                onPress={() => handleAction('notes')}
+              >
+                <Text style={styles.modernActionIcon}>📝</Text>
+                <Text style={styles.modernSecondaryButtonText}>Add Notes</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+      </TouchableOpacity>
+    );
+  }
+
+  // Use default layout for other roles
   return (
     <TouchableOpacity
       style={[cardStyle, { opacity: appointment.status === AppointmentStatus.CANCELLED ? 0.6 : 1 }]}
@@ -904,43 +1091,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(229, 231, 235, 0.5)',
   },
-  modernReasonLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 6,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-  modernReasonText: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '500',
-  },
-  modernActionsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginTop: 16,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(229, 231, 235, 0.5)',
-  },
-  modernActionButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginLeft: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  modernActionButtonText: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
 
   // Staff-specific styles
   staffAppointmentCard: {
@@ -994,6 +1144,281 @@ const styles = StyleSheet.create({
     color: '#374151',
     flex: 1,
     lineHeight: 20,
+  },
+
+  // Modern Doctor Card Styles
+  modernCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingTop: 16,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 8,
+    marginHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 8,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  modernHeader: {
+    backgroundColor: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  modernHeaderContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  patientInfoModern: {
+    flex: 1,
+  },
+  patientNameModern: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 4,
+    letterSpacing: -0.5,
+  },
+  patientAgeModern: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontWeight: '500',
+  },
+  statusBadgeModern: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  statusIconModern: {
+    fontSize: 8,
+    color: '#FFFFFF',
+    marginRight: 6,
+  },
+  statusTextModern: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  modernInfoGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+    gap: 12,
+  },
+  modernInfoItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  modernInfoIcon: {
+    fontSize: 18,
+    marginRight: 8,
+  },
+  modernInfoContent: {
+    flex: 1,
+  },
+  modernInfoLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  modernInfoValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  modernReasonSection: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#F0F9FF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  modernReasonIcon: {
+    fontSize: 18,
+    marginRight: 12,
+    marginTop: 2,
+  },
+  modernReasonContent: {
+    flex: 1,
+  },
+  modernReasonLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0369A1',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  modernReasonText: {
+    fontSize: 14,
+    color: '#0C4A6E',
+    fontWeight: '500',
+    lineHeight: 20,
+  },
+  modernActionsContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modernActionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+  },
+  modernPrimaryButton: {
+    backgroundColor: '#3B82F6',
+    borderColor: '#3B82F6',
+  },
+  modernSecondaryButton: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
+  },
+  modernActionIcon: {
+    fontSize: 16,
+    marginRight: 8,
+  },
+  modernPrimaryButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  modernSecondaryButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+
+  // Patient Profile Section Styles
+  modernProfileSection: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    paddingTop: 8,
+    paddingBottom: 16,
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  modernProfileHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modernProfileAvatar: {
+    marginRight: 16,
+  },
+  modernAvatarImage: {
+    borderRadius: 25,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  modernProfileDetails: {
+    flex: 1,
+  },
+  modernProfileNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  modernProfileName: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1E293B',
+    letterSpacing: -0.3,
+    flex: 1,
+  },
+  modernStatusBadgeSmall: {
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginLeft: 8,
+  },
+  modernStatusTextSmall: {
+    fontSize: 10,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  modernProfileEmail: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  modernProfilePhone: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  modernDetailsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  modernDetailItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    minWidth: '45%',
+    flex: 1,
+  },
+  modernDetailIcon: {
+    fontSize: 16,
+    marginRight: 8,
+  },
+  modernDetailContent: {
+    flex: 1,
+  },
+  modernDetailLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  modernDetailValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1E293B',
   },
 });
 

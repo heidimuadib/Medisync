@@ -29,11 +29,15 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
   const isWeb = Platform.OS === 'web';
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [showMonthDropdown, setShowMonthDropdown] = useState(false);
-  const [searchQuery, setSearchQuery] = useState<string>(filters.searchQuery || "");
+  const [showYearDropdown, setShowYearDropdown] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<string>(filters.status || "");
   const [selectedMonth, setSelectedMonth] = useState<string>(
     filters.dateFrom ? filters.dateFrom.split('-')[1] : (new Date().getMonth() + 1).toString().padStart(2, '0')
   );
+  const [selectedYear, setSelectedYear] = useState<string>(
+    filters.dateFrom ? filters.dateFrom.split('-')[0] : new Date().getFullYear().toString()
+  );
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
 
   // Status options
   const statusOptions = [
@@ -62,17 +66,16 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
     { value: '12', label: 'December' },
   ];
 
+  // Year options (current year ± 2 years)
+  const currentYear = new Date().getFullYear();
+  const yearOptions = Array.from({ length: 5 }, (_, i) => {
+    const year = currentYear - 2 + i;
+    return { value: year.toString(), label: year.toString() };
+  });
 
 
-  // Simple handler functions
-  const handleSearchChange = (query: string) => {
-    setSearchQuery(query);
-    onFiltersChange({
-      ...filters,
-      searchQuery: query
-    });
-  };
 
+  // Handler functions
   const handleStatusSelect = (status: string) => {
     setSelectedStatus(status);
     onFiltersChange({
@@ -84,22 +87,37 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
 
   const handleMonthSelect = (month: string) => {
     setSelectedMonth(month);
-    const currentYear = new Date().getFullYear();
-    const firstDay = `${currentYear}-${month}-01`;
-    const lastDay = new Date(currentYear, parseInt(month), 0).toISOString().split('T')[0];
+    updateDateFilter(month, selectedYear);
+    setShowMonthDropdown(false);
+  };
+
+  const handleYearSelect = (year: string) => {
+    setSelectedYear(year);
+    updateDateFilter(selectedMonth, year);
+    setShowYearDropdown(false);
+  };
+
+  const updateDateFilter = (month: string, year: string) => {
+    const firstDay = `${year}-${month}-01`;
+    const lastDay = new Date(parseInt(year), parseInt(month), 0).toISOString().split('T')[0];
     
     onFiltersChange({
       ...filters,
       dateFrom: firstDay,
       dateTo: lastDay
     });
-    setShowMonthDropdown(false);
+  };
+
+  const handleViewModeChange = (mode: 'card' | 'calendar') => {
+    setViewMode(mode);
+    // You can add logic here to notify parent component about view mode change
   };
 
   const handleResetAll = () => {
-    setSearchQuery("");
     setSelectedStatus("");
     setSelectedMonth((new Date().getMonth() + 1).toString().padStart(2, '0'));
+    setSelectedYear(new Date().getFullYear().toString());
+    setViewMode('card');
     onReset();
   };
 
@@ -172,81 +190,8 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
 
   return (
     <View style={[styles.container, platformStyles.container]}>
-      {/* First Row: Search + Create Button */}
+      {/* First Row: Month + Year */}
       <View style={styles.firstRow}>
-        {/* Search Input */}
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search appointments..."
-          value={searchQuery}
-          onChangeText={handleSearchChange}
-          editable={!loading}
-          accessibilityLabel="Search appointments"
-        />
-
-        {/* Create Appointment Button (Staff only) */}
-        {userRole === UserRole.STAFF && onCreateAppointment && (
-          <TouchableOpacity
-            style={styles.createButton}
-            onPress={onCreateAppointment}
-            disabled={loading}
-            accessibilityRole="button"
-            accessible={true}
-            {...(isWeb ? { 'aria-label': 'Create new appointment' } : {})}
-          >
-            <Text style={styles.createButtonText}>+</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Second Row: Status + Month */}
-      <View style={styles.secondRow}>
-        {/* Status Dropdown */}
-        <View style={styles.dropdownContainerFlex}>
-          <TouchableOpacity
-            style={styles.dropdownButton}
-            onPress={() => setShowStatusDropdown(!showStatusDropdown)}
-            disabled={loading}
-            accessibilityRole="button"
-            accessible={true}
-            {...(isWeb ? { 'aria-label': 'Select Status' } : {})}
-          >
-            <Text style={styles.dropdownButtonText}>
-              {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'Status'}
-            </Text>
-            <Text style={styles.dropdownIcon}>▼</Text>
-          </TouchableOpacity>
-          {showStatusDropdown && (
-            <Modal
-              transparent={true}
-              visible={showStatusDropdown}
-              animationType="fade"
-              onRequestClose={() => setShowStatusDropdown(false)}
-            >
-              <TouchableOpacity
-                style={styles.modalOverlay}
-                activeOpacity={1}
-                onPress={() => setShowStatusDropdown(false)}
-              >
-                <View style={styles.modalContent}>
-                  {statusOptions.map((option) => (
-                    <TouchableOpacity
-                      key={option.value}
-                      style={styles.modalOption}
-                      onPress={() => handleStatusSelect(option.value)}
-                      accessibilityRole="button"
-                      accessible={true}
-                      {...(isWeb ? { 'aria-label': option.label } : {})}
-                    >
-                      <Text style={styles.modalOptionText}>{option.label}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </TouchableOpacity>
-            </Modal>
-          )}
-        </View>
-
         {/* Month Dropdown */}
         <View style={styles.dropdownContainerFlex}>
           <TouchableOpacity
@@ -292,6 +237,140 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
             </Modal>
           )}
         </View>
+
+        {/* Year Dropdown */}
+        <View style={styles.dropdownContainerFlex}>
+          <TouchableOpacity
+            style={styles.dropdownButton}
+            onPress={() => setShowYearDropdown(!showYearDropdown)}
+            disabled={loading}
+            accessibilityRole="button"
+            accessible={true}
+            {...(isWeb ? { 'aria-label': 'Select Year' } : {})}
+          >
+            <Text style={styles.dropdownButtonText}>
+              {selectedYear || 'Year'}
+            </Text>
+            <Text style={styles.dropdownIcon}>▼</Text>
+          </TouchableOpacity>
+          {showYearDropdown && (
+            <Modal
+              transparent={true}
+              visible={showYearDropdown}
+              animationType="fade"
+              onRequestClose={() => setShowYearDropdown(false)}
+            >
+              <TouchableOpacity
+                style={styles.modalOverlay}
+                activeOpacity={1}
+                onPress={() => setShowYearDropdown(false)}
+              >
+                <View style={styles.modalContent}>
+                  {yearOptions.map((option) => (
+                    <TouchableOpacity
+                      key={option.value}
+                      style={styles.modalOption}
+                      onPress={() => handleYearSelect(option.value)}
+                      accessibilityRole="button"
+                      accessible={true}
+                      {...(isWeb ? { 'aria-label': option.label } : {})}
+                    >
+                      <Text style={styles.modalOptionText}>{option.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </TouchableOpacity>
+            </Modal>
+          )}
+        </View>
+      </View>
+
+      {/* Second Row: Status + View Options */}
+      <View style={styles.secondRow}>
+        {/* Role-based Second Row */}
+        {userRole === UserRole.STAFF ? (
+          /* Staff: Status Dropdown */
+          <View style={styles.dropdownContainerFlex}>
+            <TouchableOpacity
+              style={styles.dropdownButton}
+              onPress={() => setShowStatusDropdown(!showStatusDropdown)}
+              disabled={loading}
+              accessibilityRole="button"
+              accessible={true}
+              {...(isWeb ? { 'aria-label': 'Select Status' } : {})}
+            >
+              <Text style={styles.dropdownButtonText}>
+                {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'Status'}
+              </Text>
+              <Text style={styles.dropdownIcon}>▼</Text>
+            </TouchableOpacity>
+            {showStatusDropdown && (
+              <Modal
+                transparent={true}
+                visible={showStatusDropdown}
+                animationType="fade"
+                onRequestClose={() => setShowStatusDropdown(false)}
+              >
+                <TouchableOpacity
+                  style={styles.modalOverlay}
+                  activeOpacity={1}
+                  onPress={() => setShowStatusDropdown(false)}
+                >
+                  <View style={styles.modalContent}>
+                    {statusOptions.map((option) => (
+                      <TouchableOpacity
+                        key={option.value}
+                        style={styles.modalOption}
+                        onPress={() => handleStatusSelect(option.value)}
+                        accessibilityRole="button"
+                        accessible={true}
+                        {...(isWeb ? { 'aria-label': option.label } : {})}
+                      >
+                        <Text style={styles.modalOptionText}>{option.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </TouchableOpacity>
+              </Modal>
+            )}
+          </View>
+        ) : (
+          /* Doctor: View Options */
+          <View style={styles.viewOptionsContainer}>
+            <TouchableOpacity
+              style={[
+                styles.viewOptionButton,
+                viewMode === 'card' && styles.viewOptionActive
+              ]}
+              onPress={() => handleViewModeChange('card')}
+              disabled={loading}
+              accessibilityRole="button"
+              accessible={true}
+              {...(isWeb ? { 'aria-label': 'Card View' } : {})}
+            >
+              <Text style={[
+                styles.viewOptionText,
+                viewMode === 'card' && styles.viewOptionTextActive
+              ]}>Card View</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.viewOptionButton,
+                viewMode === 'calendar' && styles.viewOptionActive
+              ]}
+              onPress={() => handleViewModeChange('calendar')}
+              disabled={loading}
+              accessibilityRole="button"
+              accessible={true}
+              {...(isWeb ? { 'aria-label': 'Calendar View' } : {})}
+            >
+              <Text style={[
+                styles.viewOptionText,
+                viewMode === 'calendar' && styles.viewOptionTextActive
+              ]}>Calendar View</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -462,6 +541,34 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#111827',
     textAlign: 'center',
+  },
+  viewOptionsContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    flex: 1,
+  },
+  viewOptionButton: {
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+  },
+  viewOptionActive: {
+    backgroundColor: '#3B82F6',
+    borderColor: '#3B82F6',
+  },
+  viewOptionText: {
+    fontSize: 16,
+    color: '#6B7280',
+  },
+  viewOptionTextActive: {
+    color: '#FFFFFF',
   },
 });
 

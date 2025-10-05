@@ -124,12 +124,12 @@ export default function AppointmentsScreen() {
         }}
         scrollEventThrottle={400}
       >
-        <Text style={styles.sectionTitle}>Appointments</Text>
         <AppointmentStats 
           stats={stats} 
           loading={loading}
           variant="detailed"
           userRole={UserRole.DOCTOR}
+          doctorName="Dr. Smith"
         />
 
         <AppointmentFiltersComponent
@@ -158,14 +158,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 8,
-    paddingHorizontal: 16,
-    paddingTop: 8,
   },
   scrollView: {
     flex: 1,

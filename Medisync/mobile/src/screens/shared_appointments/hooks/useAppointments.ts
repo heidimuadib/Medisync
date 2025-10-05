@@ -127,6 +127,11 @@ export const useDoctorAppointments = (
   const filteredAppointments = useMemo(() => {
     let filtered = [...appointments];
 
+    // Filter out pending appointments for doctors - only show approved ones
+    filtered = filtered.filter(appointment => 
+      appointment.status !== 'PENDING' && appointment.status !== 'REJECTED'
+    );
+
     // Apply client-side filters if needed
     if (filters.patientName) {
       const searchTerm = filters.patientName.toLowerCase();

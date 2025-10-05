@@ -4,13 +4,14 @@ import { useDoctorAppointments } from '../../shared_appointments/hooks/useAppoin
 import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
 import {
   DoctorAppointment,
+  BaseAppointment,
   UserRole,
   AppointmentFilters as AppointmentFiltersHook,
   DoctorAppointmentFilters as AppointmentFiltersType
 } from '../../shared_appointments/types/appointment.types';
 import { isMobile } from '../../shared_appointments/theme';
 import {
-  DoctorAppointmentList as AppointmentList,
+  AppointmentList,
   AppointmentStats,
   AppointmentFilters as AppointmentFiltersComponent
 } from '../../shared_appointments/ui';
@@ -48,34 +49,37 @@ export default function AppointmentsScreen() {
     }
   }, [refreshAppointments]);
 
-  const handleAppointmentPress = useCallback((appointment: DoctorAppointment) => {
+  const handleAppointmentPress = useCallback((appointment: BaseAppointment) => {
+    const doctorAppointment = appointment as DoctorAppointment;
     // Navigate to appointment details or show modal
     Alert.alert(
       'Appointment Details',
-      `Patient: ${appointment.patient.firstName} ${appointment.patient.lastName}\n` +
-      `Date: ${appointment.appointmentDate}\n` +
-      `Status: ${appointment.status}\n` +
-      `Reason: ${appointment.reasonForVisit || 'Not specified'}`,
+      `Patient: ${doctorAppointment.patient.firstName} ${doctorAppointment.patient.lastName}\n` +
+      `Date: ${doctorAppointment.appointmentDate}\n` +
+      `Status: ${doctorAppointment.status}\n` +
+      `Reason: ${doctorAppointment.reasonForVisit || 'Not specified'}\n` +
+      `Location: ${doctorAppointment.patient.address || 'Not specified'}`,
       [
         { text: 'Close', style: 'cancel' },
-        { text: 'Add Notes', onPress: () => addNotesWithInput(appointment) }
+        { text: 'Add Notes', onPress: () => addNotesWithInput(doctorAppointment) }
       ]
     );
   }, [addNotesWithInput]);
 
-  const handleAppointmentAction = useCallback((action: string, appointment: DoctorAppointment) => {
+  const handleAppointmentAction = useCallback((action: string, appointment: BaseAppointment) => {
+    const doctorAppointment = appointment as DoctorAppointment;
     switch (action) {
       case 'start':
-        updateStatusWithConfirmation(appointment, 'IN_PROGRESS' as any);
+        updateStatusWithConfirmation(doctorAppointment, 'IN_PROGRESS' as any);
         break;
       case 'complete':
-        updateStatusWithConfirmation(appointment, 'COMPLETED' as any);
+        updateStatusWithConfirmation(doctorAppointment, 'COMPLETED' as any);
         break;
       case 'cancel':
-        cancelWithReason(appointment);
+        cancelWithReason(doctorAppointment);
         break;
       case 'notes':
-        addNotesWithInput(appointment);
+        addNotesWithInput(doctorAppointment);
         break;
       default:
         console.log('Unknown action:', action);
@@ -102,36 +106,45 @@ export default function AppointmentsScreen() {
 
   return (
     <View style={styles.container}>
-      <AppointmentList
-        appointments={appointments}
-        loading={loading}
-        onAppointmentPress={handleAppointmentPress}
-        onAppointmentAction={handleAppointmentAction}
-        showFilters={false}
-        filters={filters}
-        onFiltersChange={handleFiltersChange}
-        variant="list"
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        onEndReached={handleLoadMore}
-        headerComponent={
-          <View>
-            <Text style={styles.sectionTitle}>Appointments</Text>
-            <AppointmentStats 
-              stats={stats} 
-              loading={loading}
-              variant="compact"
-              userRole={UserRole.DOCTOR}
-            />
-            <AppointmentFiltersComponent
-              filters={filters}
-              onFiltersChange={handleFiltersChange}
-              onReset={() => handleFiltersChange({})}
-              loading={loading}
-            />
-          </View>
-        }
-      />
+      {/* Fixed Stats Section */}
+      <View style={styles.fixedHeader}>
+        <AppointmentStats 
+          stats={stats} 
+          loading={loading}
+          variant="compact"
+          userRole={UserRole.DOCTOR}
+          doctorName="Dr. Smith"
+        />
+      </View>
+
+      {/* Fixed Filters Section */}
+      <View style={styles.fixedFilters}>
+        <AppointmentFiltersComponent
+          filters={filters}
+          onFiltersChange={handleFiltersChange}
+          onReset={() => setFilters({})}
+          loading={loading}
+          userRole={UserRole.DOCTOR}
+        />
+      </View>
+
+      {/* Scrollable Appointments List */}
+      <View style={styles.scrollableContent}>
+        <AppointmentList
+          appointments={appointments}
+          loading={loading}
+          onAppointmentPress={handleAppointmentPress}
+          onAppointmentAction={handleAppointmentAction}
+          showFilters={false}
+          filters={filters}
+          onFiltersChange={handleFiltersChange}
+          variant="list"
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          onEndReached={handleLoadMore}
+          userRole={UserRole.DOCTOR}
+        />
+      </View>
     </View>
   );
 }
@@ -139,26 +152,36 @@ export default function AppointmentsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#F8FAFC',
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 8,
-    paddingHorizontal: 16,
-    paddingTop: 8,
+  fixedHeader: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 2,
+    paddingTop: 1,
+    paddingBottom: 2,
+    zIndex: 10,
+  },
+  fixedFilters: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 2,
+    paddingBottom: 2,
+    zIndex: 10,
+  },
+  scrollableContent: {
+    flex: 1,
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
+    backgroundColor: '#F8FAFC',
   },
   errorText: {
     fontSize: 16,
     color: '#EF4444',
     textAlign: 'center',
+    fontWeight: '500',
   },
 });
 

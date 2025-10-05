@@ -8,6 +8,7 @@ interface AppointmentStatsProps {
   loading?: boolean;
   variant?: 'default' | 'compact' | 'detailed';
   userRole?: UserRole;
+  doctorName?: string;
 }
 
 const AppointmentStats: React.FC<AppointmentStatsProps> = ({
@@ -15,10 +16,57 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   loading = false,
   variant = 'default',
   userRole = UserRole.PATIENT,
+  doctorName = 'Dr. Smith',
 }) => {
   const { width: screenWidth } = useWindowDimensions();
   const isLargeScreen = screenWidth >= 1024;
   const isWeb = Platform.OS === 'web';
+
+  // Get motivational greeting based on time and appointments
+  const getMotivationalGreeting = () => {
+    const now = new Date();
+    const hour = now.getHours();
+    
+    // Determine time of day
+    let timeGreeting = '';
+    if (hour < 12) {
+      timeGreeting = 'Good morning';
+    } else if (hour < 17) {
+      timeGreeting = 'Good afternoon';
+    } else {
+      timeGreeting = 'Good evening';
+    }
+    
+    // Determine appointment message
+    let appointmentMessage = '';
+    if (stats.todayCount > 0) {
+      appointmentMessage = `Ready for today's appointments?`;
+    } else {
+      appointmentMessage = 'You have no appointments today.';
+    }
+    
+    return {
+      greeting: `${timeGreeting}, ${doctorName}`,
+      message: appointmentMessage
+    };
+  };
+
+  // Get current date and time for display
+  const getCurrentDateTime = () => {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric'
+    });
+    const timeStr = now.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+    return { date: dateStr, time: timeStr };
+  };
 
   // Show different stats based on user role
   const getStatItems = () => {
@@ -85,49 +133,33 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         },
       ];
     } else {
-      // For doctors: show all stats
+      // For doctors: show only 3 essential stats
       return [
         {
           label: 'Total',
           value: stats.total,
           color: '#6B7280',
-          bgColor: '#F9FAFB',
-        },
-        {
-          label: 'Scheduled',
-          value: stats.scheduled,
-          color: '#3B82F6',
-          bgColor: '#EFF6FF',
-        },
-        {
-          label: 'In Progress',
-          value: stats.inProgress,
-          color: '#F59E0B',
-          bgColor: '#FFFBEB',
-        },
-        {
-          label: 'Completed',
-          value: stats.completed,
-          color: '#10B981',
-          bgColor: '#ECFDF5',
-        },
-        {
-          label: 'Cancelled',
-          value: stats.cancelled,
-          color: '#EF4444',
-          bgColor: '#FEF2F2',
+          bgColor: '#F8FAFC',
         },
         {
           label: 'Today',
           value: stats.todayCount,
-          color: '#1D4ED8',
-          bgColor: '#DBEAFE',
+          color: '#3B82F6',
+          bgColor: '#EFF6FF',
+        },
+        {
+          label: 'Upcoming',
+          value: stats.scheduled,
+          color: '#F59E0B',
+          bgColor: '#FFFBEB',
         },
       ];
     }
   };
 
   const statItems = getStatItems();
+  const greeting = getMotivationalGreeting();
+  const currentDateTime = getCurrentDateTime();
 
   // Always render the UI, but show loading indicator when refreshing
   const containerStyle = variant === 'compact' ? styles.compactContainer : 
@@ -141,8 +173,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         backgroundColor: '#FFFFFF',
         borderRadius: 12,
         padding: isWeb ? 20 : 16,
-        // Slightly reduce margins on small screens to widen container
-        marginHorizontal: isLargeScreen ? 0 : 8,
+        // Small margins for better appearance
+        marginHorizontal: isLargeScreen ? 0 : 6,
         marginVertical: 8,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
@@ -157,7 +189,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         backgroundColor: '#FFFFFF',
         borderRadius: 8,
         padding: isWeb ? 16 : 12,
-        marginHorizontal: isLargeScreen ? 0 : 8,
+        // Small margins for better appearance
+        marginHorizontal: isLargeScreen ? 0 : 6,
         marginVertical: 4,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
@@ -171,7 +204,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         padding: isWeb ? 24 : 20,
-        marginHorizontal: isLargeScreen ? 0 : 8,
+        // Small margins for better appearance
+        marginHorizontal: isLargeScreen ? 0 : 6,
         marginVertical: 12,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
@@ -193,24 +227,36 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
 
   return (
     <View style={[styles.container, finalContainerStyle]}>
-      {/* Header with loading indicator */}
-      <View style={styles.header}>
-        <Text style={styles.subtitle}>
-          Today's appointment statistics
-          {loading && <Text style={styles.loadingIndicator}> • Updating...</Text>}
-        </Text>
-      </View>
+      {/* Motivational Greeting for Doctors */}
+      {userRole === UserRole.DOCTOR && (
+        <View style={styles.greetingSection}>
+          {/* First Row: Greeting + Date/Time */}
+          <View style={styles.greetingRow}>
+            <Text style={styles.greetingText}>{greeting.greeting}</Text>
+            <View style={styles.greetingRight}>
+              <Text style={styles.dateText}>{currentDateTime.date}</Text>
+              <Text style={styles.timeText}>{currentDateTime.time}</Text>
+            </View>
+          </View>
+          {/* Second Row: Message */}
+          <Text style={styles.motivationalText}>{greeting.message}</Text>
+        </View>
+      )}
 
-      {/* Responsive Stats Grid (6 items) */}
+      {/* Header with loading indicator - only for non-doctors */}
+      {userRole !== UserRole.DOCTOR && (
+        <View style={styles.header}>
+          <Text style={styles.subtitle}>
+            Today's appointment statistics
+            {loading && <Text style={styles.loadingIndicator}> • Updating...</Text>}
+          </Text>
+        </View>
+      )}
+
+      {/* Modern Stats Grid */}
       <View style={[
         styles.statsGrid,
-        loading && styles.loadingStats,
-        { 
-          flexDirection: 'row' as const,
-          flexWrap: 'wrap' as const,
-          justifyContent: 'flex-start' as const,
-          alignContent: 'flex-start' as const
-        }
+        loading && styles.loadingStats
       ]}>
         {statItems.map((item, index) => (
           <View
@@ -218,11 +264,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             style={[
               styles.statItem,
               { 
-                // Adjust width based on number of stats
-                width: statItems.length === 3 
-                  ? (isLargeScreen ? '33.3333%' : '33.3333%')  // 3 stats: 3 columns
-                  : (isLargeScreen ? '16.6667%' : '33.3333%'), // 6 stats: 6 columns on large, 3 on small
-                marginBottom: 6
+                // Compact spacing for 3 stats in single row
+                width: statItems.length === 3 ? '32%' : '48%',
+                marginBottom: 4
               }
             ]}
           >
@@ -234,7 +278,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 styles.statValue,
                 { 
                   color: item.color,
-                  fontSize: variant === 'compact' ? 14 : variant === 'detailed' ? 18 : 16
+                  fontSize: variant === 'compact' ? 24 : variant === 'detailed' ? 28 : 26
                 }
               ]}>
                 {item.value}
@@ -243,7 +287,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 styles.statLabel,
                 { 
                   color: item.color,
-                  fontSize: variant === 'compact' ? 9 : 10,
+                  fontSize: variant === 'compact' ? 12 : 13,
                   textAlign: 'center' as const
                 }
               ]}>
@@ -253,8 +297,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
           </View>
         ))}
       </View>
-
-      {/* Summary removed as requested */}
     </View>
   );
 };
@@ -292,6 +334,43 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#6B7280',
   },
+  greetingSection: {
+    marginBottom: 8,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  greetingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  greetingRight: {
+    alignItems: 'flex-end',
+  },
+  greetingText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  motivationalText: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '500',
+    lineHeight: 18,
+  },
+  dateText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+    marginBottom: 1,
+  },
+  timeText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#3B82F6',
+  },
   header: {
     marginBottom: 16,
   },
@@ -313,25 +392,39 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   statsGrid: {
-    paddingHorizontal: 4
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    paddingHorizontal: 0,
   },
   statItem: {
-    paddingHorizontal: 3
+    paddingHorizontal: 0,
   },
   statCard: {
     padding: 8,
     borderRadius: 8,
     alignItems: 'center',
-    minHeight: 50
+    minHeight: 50,
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
   },
   statValue: {
-    fontSize: 16,
+    fontSize: 24,
     fontWeight: '700',
-    marginBottom: 2,
+    marginBottom: 3,
+    letterSpacing: -0.5,
   },
   statLabel: {
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 10,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
 });
 

@@ -13,9 +13,7 @@ export {
 } from './shared';
 
 export {
-  DoctorAppointmentCard,
-  NextAppointmentCard,
-  DoctorAppointmentList
+  NextAppointmentCard
 } from './doctor';
 
 export {
