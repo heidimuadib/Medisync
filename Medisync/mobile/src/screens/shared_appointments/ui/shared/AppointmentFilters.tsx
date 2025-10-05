@@ -12,6 +12,8 @@ interface AppointmentFiltersProps {
   doctors?: Array<{ id: string; firstName: string; lastName: string; specialization?: string }>;
   patients?: Array<{ id: string; firstName: string; lastName: string }>;
   onCreateAppointment?: () => void;
+  onViewModeChange?: (mode: 'card' | 'calendar') => void;
+  onMonthYearChange?: (month: number, year: number) => void;
 }
 
 const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
@@ -23,6 +25,8 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
   doctors = [],
   patients = [],
   onCreateAppointment,
+  onViewModeChange,
+  onMonthYearChange,
 }) => {
   const { width: screenWidth } = useWindowDimensions();
   const isLargeScreen = screenWidth >= 1024;
@@ -89,12 +93,20 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
     setSelectedMonth(month);
     updateDateFilter(month, selectedYear);
     setShowMonthDropdown(false);
+    // Notify parent about month change
+    if (onMonthYearChange) {
+      onMonthYearChange(parseInt(month) - 1, parseInt(selectedYear)); // Convert to 0-based month
+    }
   };
 
   const handleYearSelect = (year: string) => {
     setSelectedYear(year);
     updateDateFilter(selectedMonth, year);
     setShowYearDropdown(false);
+    // Notify parent about year change
+    if (onMonthYearChange) {
+      onMonthYearChange(parseInt(selectedMonth) - 1, parseInt(year)); // Convert to 0-based month
+    }
   };
 
   const updateDateFilter = (month: string, year: string) => {
@@ -110,7 +122,9 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
 
   const handleViewModeChange = (mode: 'card' | 'calendar') => {
     setViewMode(mode);
-    // You can add logic here to notify parent component about view mode change
+    if (onViewModeChange) {
+      onViewModeChange(mode);
+    }
   };
 
   const handleResetAll = () => {

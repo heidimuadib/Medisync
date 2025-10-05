@@ -9,6 +9,8 @@ export { default as AppointmentStats } from './AppointmentStats';
 // @ts-ignore - TS resolver sometimes fails on .tsx in some setups
 export { default as AppointmentFilters } from './AppointmentFilters';
 // @ts-ignore - TS resolver sometimes fails on .tsx in some setups
+export { default as AppointmentCalendar } from './AppointmentCalendar';
+// @ts-ignore - TS resolver sometimes fails on .tsx in some setups
 export { default as FloatingAppointmentAction } from './FloatingAppointmentAction';
 // @ts-ignore - TS resolver sometimes fails on .tsx in some setups
 export { default as AppointmentTabs } from './AppointmentTabs';

@@ -13,12 +13,16 @@ import { isMobile } from '../../shared_appointments/theme';
 import {
   AppointmentList,
   AppointmentStats,
-  AppointmentFilters as AppointmentFiltersComponent
+  AppointmentFilters as AppointmentFiltersComponent,
+  AppointmentCalendar
 } from '../../shared_appointments/ui';
 
 export default function AppointmentsScreen() {
   const [filters, setFilters] = useState<AppointmentFiltersType>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
+  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
+  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
 
   const {
     appointments,
@@ -90,6 +94,15 @@ export default function AppointmentsScreen() {
     setFilters(newFilters);
   }, []);
 
+  const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
+    setViewMode(mode);
+  }, []);
+
+  const handleMonthYearChange = useCallback((month: number, year: number) => {
+    setCurrentMonth(month);
+    setCurrentYear(year);
+  }, []);
+
   const handleLoadMore = useCallback(() => {
     if (hasMore && !loading) {
       loadMoreAppointments();
@@ -125,25 +138,38 @@ export default function AppointmentsScreen() {
           onReset={() => setFilters({})}
           loading={loading}
           userRole={UserRole.DOCTOR}
+          onViewModeChange={handleViewModeChange}
+          onMonthYearChange={handleMonthYearChange}
         />
       </View>
 
-      {/* Scrollable Appointments List */}
+      {/* Scrollable Content */}
       <View style={styles.scrollableContent}>
-        <AppointmentList
-          appointments={appointments}
-          loading={loading}
-          onAppointmentPress={handleAppointmentPress}
-          onAppointmentAction={handleAppointmentAction}
-          showFilters={false}
-          filters={filters}
-          onFiltersChange={handleFiltersChange}
-          variant="list"
-          refreshing={refreshing}
-          onRefresh={handleRefresh}
-          onEndReached={handleLoadMore}
-          userRole={UserRole.DOCTOR}
-        />
+        {viewMode === 'card' ? (
+          <AppointmentList
+            appointments={appointments}
+            loading={loading}
+            onAppointmentPress={handleAppointmentPress}
+            onAppointmentAction={handleAppointmentAction}
+            showFilters={false}
+            filters={filters}
+            onFiltersChange={handleFiltersChange}
+            variant="list"
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            onEndReached={handleLoadMore}
+            userRole={UserRole.DOCTOR}
+          />
+        ) : (
+          <AppointmentCalendar
+            appointments={appointments}
+            onAppointmentPress={handleAppointmentPress}
+            userRole={UserRole.DOCTOR}
+            loading={loading}
+            currentMonth={currentMonth}
+            currentYear={currentYear}
+          />
+        )}
       </View>
     </View>
   );

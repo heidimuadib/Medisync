@@ -4,6 +4,7 @@ export {
   AppointmentList,
   AppointmentStats,
   AppointmentFilters,
+  AppointmentCalendar,
   FloatingAppointmentAction,
   AppointmentTabs,
   Stepper,
