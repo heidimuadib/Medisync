@@ -202,7 +202,7 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
       {/* Second Row: Status + Month */}
       <View style={styles.secondRow}>
         {/* Status Dropdown */}
-        <View style={styles.dropdownContainer}>
+        <View style={styles.dropdownContainerFlex}>
           <TouchableOpacity
             style={styles.dropdownButton}
             onPress={() => setShowStatusDropdown(!showStatusDropdown)}
@@ -235,7 +235,7 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
         </View>
 
         {/* Month Dropdown */}
-        <View style={styles.dropdownContainer}>
+        <View style={styles.dropdownContainerFlex}>
           <TouchableOpacity
             style={styles.dropdownButton}
             onPress={() => setShowMonthDropdown(!showMonthDropdown)}
@@ -296,7 +296,13 @@ const styles = StyleSheet.create({
   secondRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+  },
+  dropdownContainer: {
+    position: 'relative',
+  },
+  dropdownContainerFlex: {
+    position: 'relative',
+    flex: 1,
   },
   searchInput: {
     flex: 1,
@@ -308,9 +314,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 16,
     color: '#111827',
-  },
-  dropdownContainer: {
-    position: 'relative',
   },
   dropdownButton: {
     flexDirection: 'row',
