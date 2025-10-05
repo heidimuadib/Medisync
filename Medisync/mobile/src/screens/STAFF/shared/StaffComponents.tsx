@@ -1,22 +1,39 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ViewStyle, TextStyle } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ViewStyle, TextStyle, Animated } from 'react-native';
 import { StaffTheme } from './StaffTheme';
 
-// Glass Card Component
+// Modern Glass Card Component
 interface StaffCardProps {
   children: React.ReactNode;
   style?: ViewStyle;
   onPress?: () => void;
+  variant?: 'default' | 'elevated' | 'outlined';
 }
 
-export const StaffCard: React.FC<StaffCardProps> = ({ children, style, onPress }) => {
+export const StaffCard: React.FC<StaffCardProps> = ({ 
+  children, 
+  style, 
+  onPress, 
+  variant = 'default' 
+}) => {
   const Component = onPress ? TouchableOpacity : View;
+  
+  const getVariantStyle = () => {
+    switch (variant) {
+      case 'elevated':
+        return styles.cardElevated;
+      case 'outlined':
+        return styles.cardOutlined;
+      default:
+        return styles.card;
+    }
+  };
   
   return (
     <Component
-      style={[styles.card, style]}
+      style={[getVariantStyle(), style]}
       onPress={onPress}
-      activeOpacity={onPress ? 0.8 : 1}
+      activeOpacity={onPress ? 0.95 : 1}
     >
       {children}
     </Component>
@@ -49,26 +66,69 @@ export const StatsCard: React.FC<StatsCardProps> = ({
   </StaffCard>
 );
 
-// Status Badge Component
+// Modern Status Badge Component
 interface StatusBadgeProps {
   status: string;
-  variant?: 'success' | 'warning' | 'error' | 'info' | 'primary';
+  variant?: 'success' | 'warning' | 'error' | 'info' | 'primary' | 'pending' | 'approved' | 'completed' | 'cancelled';
+  size?: 'sm' | 'md' | 'lg';
 }
 
-export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, variant = 'primary' }) => {
+export const StatusBadge: React.FC<StatusBadgeProps> = ({ 
+  status, 
+  variant = 'primary', 
+  size = 'md' 
+}) => {
   const getVariantStyle = () => {
     switch (variant) {
-      case 'success': return { backgroundColor: StaffTheme.colors.success };
-      case 'warning': return { backgroundColor: StaffTheme.colors.warning };
-      case 'error': return { backgroundColor: StaffTheme.colors.error };
-      case 'info': return { backgroundColor: StaffTheme.colors.info };
-      default: return { backgroundColor: StaffTheme.colors.primary };
+      case 'success':
+      case 'approved': 
+        return { 
+          backgroundColor: StaffTheme.colors.approved,
+          borderColor: StaffTheme.colors.approved 
+        };
+      case 'warning':
+      case 'pending': 
+        return { 
+          backgroundColor: StaffTheme.colors.pending,
+          borderColor: StaffTheme.colors.pending 
+        };
+      case 'error':
+      case 'cancelled': 
+        return { 
+          backgroundColor: StaffTheme.colors.cancelled,
+          borderColor: StaffTheme.colors.cancelled 
+        };
+      case 'completed': 
+        return { 
+          backgroundColor: StaffTheme.colors.completed,
+          borderColor: StaffTheme.colors.completed 
+        };
+      case 'info': 
+        return { 
+          backgroundColor: StaffTheme.colors.info,
+          borderColor: StaffTheme.colors.info 
+        };
+      default: 
+        return { 
+          backgroundColor: StaffTheme.colors.primary,
+          borderColor: StaffTheme.colors.primary 
+        };
+    }
+  };
+
+  const getSizeStyle = () => {
+    switch (size) {
+      case 'sm': return styles.badgeSmall;
+      case 'lg': return styles.badgeLarge;
+      default: return styles.badge;
     }
   };
 
   return (
-    <View style={[styles.badge, getVariantStyle()]}>
-      <Text style={styles.badgeText}>{status}</Text>
+    <View style={[getSizeStyle(), getVariantStyle()]}>
+      <Text style={[styles.badgeText, size === 'sm' && styles.badgeTextSmall, size === 'lg' && styles.badgeTextLarge]}>
+        {status}
+      </Text>
     </View>
   );
 };
@@ -132,13 +192,31 @@ export const LoadingState: React.FC<{ message?: string }> = ({ message = 'Loadin
 const styles = StyleSheet.create({
   card: {
     backgroundColor: StaffTheme.colors.cardBackground,
-    borderRadius: StaffTheme.borderRadius.lg,
+    borderRadius: StaffTheme.borderRadius.xl,
     padding: StaffTheme.spacing.lg,
     marginBottom: StaffTheme.spacing.md,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.1)',
+    borderColor: StaffTheme.colors.border,
     ...StaffTheme.shadows.md,
-    backdropFilter: 'blur(10px)',
+  },
+  
+  cardElevated: {
+    backgroundColor: StaffTheme.colors.cardBackground,
+    borderRadius: StaffTheme.borderRadius.xl,
+    padding: StaffTheme.spacing.lg,
+    marginBottom: StaffTheme.spacing.md,
+    borderWidth: 1,
+    borderColor: StaffTheme.colors.border,
+    ...StaffTheme.shadows.lg,
+  },
+  
+  cardOutlined: {
+    backgroundColor: 'transparent',
+    borderRadius: StaffTheme.borderRadius.xl,
+    padding: StaffTheme.spacing.lg,
+    marginBottom: StaffTheme.spacing.md,
+    borderWidth: 2,
+    borderColor: StaffTheme.colors.primary,
   },
   
   statsCard: {
@@ -177,10 +255,27 @@ const styles = StyleSheet.create({
   },
   
   badge: {
+    paddingHorizontal: StaffTheme.spacing.md,
+    paddingVertical: StaffTheme.spacing.sm,
+    borderRadius: StaffTheme.borderRadius.full,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+  },
+  
+  badgeSmall: {
     paddingHorizontal: StaffTheme.spacing.sm,
     paddingVertical: StaffTheme.spacing.xs,
     borderRadius: StaffTheme.borderRadius.full,
     alignSelf: 'flex-start',
+    borderWidth: 1,
+  },
+  
+  badgeLarge: {
+    paddingHorizontal: StaffTheme.spacing.lg,
+    paddingVertical: StaffTheme.spacing.md,
+    borderRadius: StaffTheme.borderRadius.full,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
   },
   
   badgeText: {
@@ -188,6 +283,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  
+  badgeTextSmall: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  
+  badgeTextLarge: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   
   sectionHeader: {
@@ -209,15 +315,17 @@ const styles = StyleSheet.create({
   
   actionButton: {
     backgroundColor: StaffTheme.colors.primary,
-    paddingHorizontal: StaffTheme.spacing.md,
-    paddingVertical: StaffTheme.spacing.sm,
-    borderRadius: StaffTheme.borderRadius.md,
+    paddingHorizontal: StaffTheme.spacing.lg,
+    paddingVertical: StaffTheme.spacing.md,
+    borderRadius: StaffTheme.borderRadius.lg,
+    ...StaffTheme.shadows.sm,
   },
   
   actionButtonText: {
     color: '#ffffff',
     fontSize: 14,
     fontWeight: '600',
+    letterSpacing: 0.3,
   },
   
   emptyState: {
@@ -248,14 +356,16 @@ const styles = StyleSheet.create({
   emptyAction: {
     backgroundColor: StaffTheme.colors.primary,
     paddingHorizontal: StaffTheme.spacing.xl,
-    paddingVertical: StaffTheme.spacing.md,
-    borderRadius: StaffTheme.borderRadius.lg,
+    paddingVertical: StaffTheme.spacing.lg,
+    borderRadius: StaffTheme.borderRadius.xl,
+    ...StaffTheme.shadows.md,
   },
   
   emptyActionText: {
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '600',
+    letterSpacing: 0.3,
   },
   
   loadingState: {
