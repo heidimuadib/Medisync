@@ -21,9 +21,11 @@ export const getAllAppointments = async (req: Request, res: Response) => {
         pu.last_name as patient_last_name,
         pu.email as patient_email,
         pu.phone_number as patient_phone,
+        pu.profile_picture_url as patient_profile_picture_url,
         d.id as doctor_id,
         du.first_name as doctor_first_name,
         du.last_name as doctor_last_name,
+        du.profile_picture_url as doctor_profile_picture_url,
         s.name as doctor_specialization
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
@@ -35,8 +37,23 @@ export const getAllAppointments = async (req: Request, res: Response) => {
     `);
     const appointments = result.rows.map(row => ({
       id: row.id,
-      patient: { id: row.patient_id, firstName: row.patient_first_name, lastName: row.patient_last_name, email: row.patient_email, phoneNumber: row.patient_phone },
-      doctor: { id: row.doctor_id, firstName: row.doctor_first_name, lastName: row.doctor_last_name, specialization: row.doctor_specialization },
+      patient: { 
+        id: row.patient_id, 
+        firstName: row.patient_first_name, 
+        lastName: row.patient_last_name, 
+        email: row.patient_email, 
+        phoneNumber: row.patient_phone,
+        profilePictureUrl: row.patient_profile_picture_url,
+        profile_picture_url: row.patient_profile_picture_url
+      },
+      doctor: { 
+        id: row.doctor_id, 
+        firstName: row.doctor_first_name, 
+        lastName: row.doctor_last_name, 
+        specialization: row.doctor_specialization,
+        profilePictureUrl: row.doctor_profile_picture_url,
+        profile_picture_url: row.doctor_profile_picture_url
+      },
       appointmentDate: row.appointment_date,
       appointmentTime: row.appointment_time,
       status: row.status,

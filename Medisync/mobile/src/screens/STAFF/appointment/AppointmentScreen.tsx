@@ -10,6 +10,7 @@ import {
   EmptyState, 
   LoadingState 
 } from '../shared';
+import { ProfileImage } from '../../sharedprofile/component/sharedcomponents/ProfileImage';
 
 export default function StaffAppointmentScreen() {
   const [refreshing, setRefreshing] = useState(false);
@@ -161,11 +162,14 @@ export default function StaffAppointmentScreen() {
             >
               <View style={styles.appointmentHeader}>
                 <View style={styles.patientInfo}>
-                  <View style={styles.patientAvatar}>
-                    <Text style={styles.patientAvatarText}>
-                      {appointment.patient.firstName[0]}{appointment.patient.lastName[0]}
-                    </Text>
-                  </View>
+                  <ProfileImage
+                    user={appointment.patient}
+                    size={52}
+                    backgroundColor={StaffTheme.colors.primary}
+                    textColor="#FFFFFF"
+                    showBorder={false}
+                    style={styles.patientAvatar}
+                  />
                   <View style={styles.patientDetails}>
                     <Text style={styles.patientName}>
                       {appointment.patient.firstName} {appointment.patient.lastName}
@@ -229,11 +233,14 @@ export default function StaffAppointmentScreen() {
                   <View style={styles.modalSection}>
                     <Text style={styles.sectionTitle}>Patient Information</Text>
                     <View style={styles.patientInfoModal}>
-                      <View style={styles.patientAvatarModal}>
-                        <Text style={styles.patientAvatarTextModal}>
-                          {selectedAppointment.patient.firstName[0]}{selectedAppointment.patient.lastName[0]}
-                        </Text>
-                      </View>
+                      <ProfileImage
+                        user={selectedAppointment.patient}
+                        size={60}
+                        backgroundColor={StaffTheme.colors.primary}
+                        textColor="#FFFFFF"
+                        showBorder={false}
+                        style={styles.patientAvatarModal}
+                      />
                       <View style={styles.patientDetailsModal}>
                         <Text style={styles.patientNameModal}>
                           {selectedAppointment.patient.firstName} {selectedAppointment.patient.lastName}
@@ -376,21 +383,8 @@ const styles = StyleSheet.create({
   },
   
   patientAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: StaffTheme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginRight: StaffTheme.spacing.md,
     ...StaffTheme.shadows.sm,
-  },
-  
-  patientAvatarText: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '700',
-    letterSpacing: 0.5,
   },
   
   patientDetails: {
@@ -499,21 +493,8 @@ const styles = StyleSheet.create({
   },
   
   patientAvatarModal: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: StaffTheme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginRight: StaffTheme.spacing.lg,
     ...StaffTheme.shadows.sm,
-  },
-  
-  patientAvatarTextModal: {
-    color: '#ffffff',
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: 0.5,
   },
   
   patientDetailsModal: {

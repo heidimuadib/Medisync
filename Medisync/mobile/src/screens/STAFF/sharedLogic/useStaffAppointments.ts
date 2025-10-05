@@ -56,6 +56,7 @@ const getToken = async (): Promise<string | null> => {
   return null;
 };
 
+
 export function useStaffAppointments() {
   const { user } = useAuth();
   const { socket } = useSocket();
@@ -94,6 +95,12 @@ export function useStaffAppointments() {
             lastName: apt.patient?.last_name || apt.patient?.lastName || 'Patient',
             email: apt.patient?.email || '',
             phoneNumber: apt.patient?.phone_number || apt.patient?.phoneNumber,
+            profilePictureUrl: apt.patient?.profile_picture_url || apt.patient?.profilePictureUrl,
+            profile_picture_url: apt.patient?.profile_picture_url || apt.patient?.profilePictureUrl,
+            avatarUrl: apt.patient?.avatar_url || apt.patient?.avatarUrl,
+            avatar: apt.patient?.avatar,
+            profileImageUrl: apt.patient?.profile_image_url || apt.patient?.profileImageUrl,
+            profileImage: apt.patient?.profile_image || apt.patient?.profileImage,
           },
           doctor: {
             id: apt.doctor?.id || apt.doctor_id,
