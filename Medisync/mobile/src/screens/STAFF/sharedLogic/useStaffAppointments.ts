@@ -70,8 +70,20 @@ export function useStaffAppointments() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const [lastFetchTime, setLastFetchTime] = useState<number>(0);
+  
+  // Cache appointments for 10 seconds to prevent unnecessary refetches
+  const CACHE_DURATION = 10000;
 
-  const fetchAppointments = useCallback(async () => {
+  const fetchAppointments = useCallback(async (forceRefresh = false) => {
+    const now = Date.now();
+    
+    // Skip fetch if we have recent data and not forcing refresh
+    if (!forceRefresh && appointments.length > 0 && (now - lastFetchTime) < CACHE_DURATION) {
+      setLoading(false);
+      return;
+    }
+    
     try {
       setLoading(true);
       setError(null);
@@ -118,6 +130,7 @@ export function useStaffAppointments() {
         }));
 
         setAppointments(appointmentsData);
+        setLastFetchTime(Date.now());
 
         // Calculate stats
         const newStats: AppointmentStats = {
@@ -164,6 +177,13 @@ export function useStaffAppointments() {
   useEffect(() => {
     if (user?.role === 'STAFF') {
       fetchAppointments();
+      
+      // Background refresh every 15 seconds for fresher data
+      const interval = setInterval(() => {
+        fetchAppointments(false);
+      }, 15000);
+      
+      return () => clearInterval(interval);
     }
   }, [user, fetchAppointments]);
 

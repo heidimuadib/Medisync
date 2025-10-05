@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Modal, Alert } from 'react-native';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Modal, Alert, ActivityIndicator, FlatList, Animated } from 'react-native';
 import { useStaffAppointments, StaffAppointment } from '../sharedLogic/useStaffAppointments';
 import { 
   StaffTheme, 
@@ -12,10 +12,79 @@ import {
 } from '../shared';
 import { ProfileImage } from '../../sharedprofile/component/sharedcomponents/ProfileImage';
 
+// Memoized appointment item component for better performance
+const AppointmentItem = React.memo(({ 
+  appointment, 
+  onPress, 
+  getStatusVariant, 
+  formatDate 
+}: {
+  appointment: StaffAppointment;
+  onPress: (appointment: StaffAppointment) => void;
+  getStatusVariant: (status: string) => any;
+  formatDate: (date: string) => string;
+}) => (
+  <StaffCard
+    onPress={() => onPress(appointment)}
+    style={styles.appointmentCard}
+    variant="elevated"
+  >
+    <View style={styles.appointmentHeader}>
+      <View style={styles.patientInfo}>
+        <ProfileImage
+          user={appointment.patient}
+          size={52}
+          backgroundColor={StaffTheme.colors.primary}
+          textColor="#FFFFFF"
+          showBorder={false}
+          style={styles.patientAvatar}
+        />
+        <View style={styles.patientDetails}>
+          <Text style={styles.patientName}>
+            {appointment.patient.firstName} {appointment.patient.lastName}
+          </Text>
+          <Text style={styles.doctorName}>
+            Dr. {appointment.doctor.firstName} {appointment.doctor.lastName}
+          </Text>
+        </View>
+      </View>
+      <StatusBadge 
+        status={appointment.status} 
+        variant={getStatusVariant(appointment.status)}
+      />
+    </View>
+
+    <View style={styles.appointmentDetails}>
+      <View style={styles.detailRow}>
+        <Text style={styles.detailIcon}>📅</Text>
+        <Text style={styles.detailText}>
+          {formatDate(appointment.appointmentDate)}
+        </Text>
+        <Text style={styles.detailIcon}>🏥</Text>
+        <Text style={styles.detailText}>
+          {appointment.doctor.specialization}
+        </Text>
+      </View>
+
+      {appointment.reasonForVisit && (
+        <View style={styles.detailRow}>
+          <Text style={styles.detailIcon}>📝</Text>
+          <Text style={styles.detailText} numberOfLines={2}>
+            {appointment.reasonForVisit}
+          </Text>
+        </View>
+      )}
+    </View>
+  </StaffCard>
+));
+
 export default function StaffAppointmentScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<StaffAppointment | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
+  const [modalContent, setModalContent] = useState<React.ReactNode>(null);
+  const fadeAnim = useRef(new Animated.Value(0)).current;
 
   const {
     appointments,
@@ -29,53 +98,221 @@ export default function StaffAppointmentScreen() {
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await refreshAppointments();
+      await refreshAppointments(true); // Force refresh
     } finally {
       setRefreshing(false);
     }
   }, [refreshAppointments]);
 
-  const handleAppointmentPress = useCallback((appointment: StaffAppointment) => {
-    setSelectedAppointment(appointment);
-    setModalVisible(true);
-  }, []);
-
-  const handleCloseModal = useCallback(() => {
-    setModalVisible(false);
-    setSelectedAppointment(null);
-  }, []);
-
-  const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string) => {
-    try {
-      await updateAppointmentStatus(appointmentId, newStatus);
-      Alert.alert('Success', 'Appointment status updated successfully');
-      handleCloseModal();
-    } catch (error) {
-      Alert.alert('Error', 'Failed to update appointment status');
-    }
-  }, [updateAppointmentStatus, handleCloseModal]);
-
   const getStatusVariant = (status: string): 'success' | 'warning' | 'error' | 'info' | 'pending' | 'approved' | 'completed' | 'cancelled' => {
     switch (status.toUpperCase()) {
       case 'APPROVED': return 'approved';
       case 'PENDING': return 'pending';
-      case 'CANCELLED': 
-      case 'REJECTED': return 'cancelled';
       case 'COMPLETED': return 'completed';
-      case 'NO_SHOW': return 'error';
-      case 'RESCHEDULED': return 'info';
-      default: return 'pending';
+      case 'CANCELLED': return 'cancelled';
+      case 'REJECTED': return 'cancelled';
+      default: return 'info';
     }
   };
 
-  const formatDate = (date: string) => {
-    const appointmentDate = new Date(date);
+  const formatDate = (dateString: string): string => {
+    const appointmentDate = new Date(dateString);
     return appointmentDate.toLocaleDateString('en-US', { 
       month: 'short', 
       day: 'numeric',
       year: 'numeric'
     });
   };
+
+  const handleCloseModal = useCallback(() => {
+    // Fast fade out animation
+    Animated.timing(fadeAnim, {
+      toValue: 0,
+      duration: 100,
+      useNativeDriver: true,
+    }).start(() => {
+      setModalVisible(false);
+      setSelectedAppointment(null);
+      setModalContent(null);
+    });
+  }, [fadeAnim]);
+
+  const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string) => {
+    setIsUpdatingStatus(appointmentId);
+    
+    try {
+      // Optimistic update - update UI immediately
+      if (selectedAppointment) {
+        setSelectedAppointment(prev => prev ? { ...prev, status: newStatus as any } : null);
+      }
+      
+      await updateAppointmentStatus(appointmentId, newStatus);
+      
+      // Close modal after successful update
+      setTimeout(() => {
+        handleCloseModal();
+      }, 500);
+      
+    } catch (error) {
+      // Revert optimistic update on error
+      if (selectedAppointment) {
+        setSelectedAppointment(prev => prev ? { ...prev, status: selectedAppointment.status } : null);
+      }
+      Alert.alert('Error', 'Failed to update appointment status');
+    } finally {
+      setIsUpdatingStatus(null);
+    }
+  }, [updateAppointmentStatus, handleCloseModal, selectedAppointment]);
+
+  const handleAppointmentPress = useCallback((appointment: StaffAppointment) => {
+    setSelectedAppointment(appointment);
+    
+    // Pre-render modal content immediately
+    const content = (
+      <>
+        <View style={styles.modalHeader}>
+          <Text style={styles.modalTitle}>Appointment Details</Text>
+          <TouchableOpacity onPress={handleCloseModal} style={styles.closeButton}>
+            <Text style={styles.closeButtonText}>✕</Text>
+          </TouchableOpacity>
+        </View>
+        
+        <ScrollView style={styles.modalContent}>
+          <View style={styles.modalSection}>
+            <Text style={styles.sectionTitle}>Patient Information</Text>
+            <View style={styles.patientInfoModal}>
+              <ProfileImage
+                user={appointment.patient}
+                size={60}
+                backgroundColor={StaffTheme.colors.primary}
+                textColor="#FFFFFF"
+                showBorder={false}
+                style={styles.patientAvatarModal}
+              />
+              <View style={styles.patientDetailsModal}>
+                <Text style={styles.patientNameModal}>
+                  {appointment.patient.firstName} {appointment.patient.lastName}
+                </Text>
+                <Text style={styles.patientEmailModal}>
+                  {appointment.patient.email}
+                </Text>
+                {appointment.patient.phoneNumber && (
+                  <Text style={styles.patientPhoneModal}>
+                    {appointment.patient.phoneNumber}
+                  </Text>
+                )}
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.modalSection}>
+            <Text style={styles.sectionTitle}>Appointment Details</Text>
+            <View style={styles.detailRowModal}>
+              <Text style={styles.detailIconModal}>📅</Text>
+              <Text style={styles.detailTextModal}>
+                {formatDate(appointment.appointmentDate)}
+              </Text>
+            </View>
+            <View style={styles.detailRowModal}>
+              <Text style={styles.detailIconModal}>👨‍⚕️</Text>
+              <Text style={styles.detailTextModal}>
+                Dr. {appointment.doctor.firstName} {appointment.doctor.lastName}
+              </Text>
+            </View>
+            <View style={styles.detailRowModal}>
+              <Text style={styles.detailIconModal}>🏥</Text>
+              <Text style={styles.detailTextModal}>
+                {appointment.doctor.specialization}
+              </Text>
+            </View>
+            <View style={styles.detailRowModal}>
+              <Text style={styles.detailIconModal}>📊</Text>
+              <Text style={styles.detailTextModal}>
+                Status: <Text style={[styles.statusText, { color: StaffTheme.colors[getStatusVariant(appointment.status)] }]}>
+                  {appointment.status}
+                </Text>
+              </Text>
+            </View>
+            {appointment.reasonForVisit && (
+              <View style={styles.detailRowModal}>
+                <Text style={styles.detailIconModal}>📝</Text>
+                <Text style={styles.detailTextModal}>
+                  {appointment.reasonForVisit}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.modalSection}>
+            <Text style={styles.sectionTitle}>Actions</Text>
+            <View style={styles.actionButtons}>
+              {appointment.status === 'PENDING' && (
+                <>
+                  <TouchableOpacity 
+                    style={[
+                      styles.actionButton, 
+                      styles.approveButton,
+                      isUpdatingStatus === appointment.id && styles.actionButtonDisabled
+                    ]}
+                    onPress={() => handleStatusUpdate(appointment.id, 'APPROVED')}
+                    disabled={isUpdatingStatus === appointment.id}
+                  >
+                    {isUpdatingStatus === appointment.id ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <Text style={styles.actionButtonText}>✓ Approve</Text>
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[
+                      styles.actionButton, 
+                      styles.rejectButton,
+                      isUpdatingStatus === appointment.id && styles.actionButtonDisabled
+                    ]}
+                    onPress={() => handleStatusUpdate(appointment.id, 'REJECTED')}
+                    disabled={isUpdatingStatus === appointment.id}
+                  >
+                    {isUpdatingStatus === appointment.id ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <Text style={styles.actionButtonText}>✗ Reject</Text>
+                    )}
+                  </TouchableOpacity>
+                </>
+              )}
+              {appointment.status === 'APPROVED' && (
+                <TouchableOpacity 
+                  style={[
+                    styles.actionButton, 
+                    styles.completeButton,
+                    isUpdatingStatus === appointment.id && styles.actionButtonDisabled
+                  ]}
+                  onPress={() => handleStatusUpdate(appointment.id, 'COMPLETED')}
+                  disabled={isUpdatingStatus === appointment.id}
+                >
+                  {isUpdatingStatus === appointment.id ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <Text style={styles.actionButtonText}>✓ Mark Complete</Text>
+                  )}
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        </ScrollView>
+      </>
+    );
+    
+    setModalContent(content);
+    setModalVisible(true);
+    
+    // Fast fade in animation
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 150,
+      useNativeDriver: true,
+    }).start();
+  }, [handleCloseModal, handleStatusUpdate, getStatusVariant, formatDate, isUpdatingStatus]);
 
   return (
     <View style={styles.container}>
@@ -118,9 +355,17 @@ export default function StaffAppointmentScreen() {
       </View>
 
       {/* Appointments List */}
-      <ScrollView 
-        style={styles.listContainer}
-        contentContainerStyle={styles.listContent}
+      <FlatList
+        data={appointments}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <AppointmentItem
+            appointment={item}
+            onPress={handleAppointmentPress}
+            getStatusVariant={getStatusVariant}
+            formatDate={formatDate}
+          />
+        )}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -130,211 +375,66 @@ export default function StaffAppointmentScreen() {
           />
         }
         showsVerticalScrollIndicator={false}
-      >
-        <SectionHeader 
-          title="Recent Appointments" 
-          subtitle={`${appointments.length} appointments found`}
-          action={{
-            label: 'Filter',
-            onPress: () => console.log('Filter pressed')
-          }}
-        />
-
-        {loading ? (
-          <LoadingState message="Loading appointments..." />
-        ) : appointments.length === 0 ? (
-          <EmptyState
-            icon="📅"
-            title="No Appointments"
-            subtitle="There are no appointments scheduled for today"
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <SectionHeader 
+            title="Recent Appointments" 
+            subtitle={`${appointments.length} appointments found`}
             action={{
-              label: 'Refresh',
-              onPress: handleRefresh
+              label: 'Filter',
+              onPress: () => console.log('Filter pressed')
             }}
           />
-        ) : (
-          appointments.map((appointment) => (
-            <StaffCard
-              key={appointment.id}
-              onPress={() => handleAppointmentPress(appointment)}
-              style={styles.appointmentCard}
-              variant="elevated"
-            >
-              <View style={styles.appointmentHeader}>
-                <View style={styles.patientInfo}>
-                  <ProfileImage
-                    user={appointment.patient}
-                    size={52}
-                    backgroundColor={StaffTheme.colors.primary}
-                    textColor="#FFFFFF"
-                    showBorder={false}
-                    style={styles.patientAvatar}
-                  />
-                  <View style={styles.patientDetails}>
-                    <Text style={styles.patientName}>
-                      {appointment.patient.firstName} {appointment.patient.lastName}
-                    </Text>
-                    <Text style={styles.doctorName}>
-                      Dr. {appointment.doctor.firstName} {appointment.doctor.lastName}
-                    </Text>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <View style={styles.skeletonContainer}>
+              {[1, 2, 3].map((i) => (
+                <View key={i} style={styles.skeletonCard}>
+                  <View style={styles.skeletonAvatar} />
+                  <View style={styles.skeletonContent}>
+                    <View style={styles.skeletonLine} />
+                    <View style={[styles.skeletonLine, { width: '70%' }]} />
+                    <View style={[styles.skeletonLine, { width: '50%' }]} />
                   </View>
                 </View>
-                <StatusBadge 
-                  status={appointment.status} 
-                  variant={getStatusVariant(appointment.status)}
-                />
-              </View>
-
-              <View style={styles.appointmentDetails}>
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailIcon}>📅</Text>
-                  <Text style={styles.detailText}>
-                    {formatDate(appointment.appointmentDate)}
-                  </Text>
-                  <Text style={styles.detailIcon}>🏥</Text>
-                  <Text style={styles.detailText}>
-                    {appointment.doctor.specialization}
-                  </Text>
-                </View>
-
-                {appointment.reasonForVisit && (
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailIcon}>📝</Text>
-                    <Text style={styles.detailText} numberOfLines={2}>
-                      {appointment.reasonForVisit}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </StaffCard>
-          ))
-        )}
-      </ScrollView>
+              ))}
+            </View>
+          ) : (
+            <EmptyState
+              icon="📅"
+              title="No Appointments"
+              subtitle="There are no appointments scheduled for today"
+              action={{
+                label: 'Refresh',
+                onPress: handleRefresh
+              }}
+            />
+          )
+        }
+        initialNumToRender={10}
+        maxToRenderPerBatch={5}
+        windowSize={10}
+        removeClippedSubviews={true}
+        getItemLayout={(data, index) => ({
+          length: 120, // Approximate item height
+          offset: 120 * index,
+          index,
+        })}
+      />
 
       {/* Appointment Details Modal */}
       <Modal
         visible={modalVisible}
-        animationType="slide"
+        animationType="none"
         transparent={true}
         onRequestClose={handleCloseModal}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            {selectedAppointment && (
-              <>
-                <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>Appointment Details</Text>
-                  <TouchableOpacity onPress={handleCloseModal} style={styles.closeButton}>
-                    <Text style={styles.closeButtonText}>✕</Text>
-                  </TouchableOpacity>
-                </View>
-                
-                <ScrollView style={styles.modalContent}>
-                  <View style={styles.modalSection}>
-                    <Text style={styles.sectionTitle}>Patient Information</Text>
-                    <View style={styles.patientInfoModal}>
-                      <ProfileImage
-                        user={selectedAppointment.patient}
-                        size={60}
-                        backgroundColor={StaffTheme.colors.primary}
-                        textColor="#FFFFFF"
-                        showBorder={false}
-                        style={styles.patientAvatarModal}
-                      />
-                      <View style={styles.patientDetailsModal}>
-                        <Text style={styles.patientNameModal}>
-                          {selectedAppointment.patient.firstName} {selectedAppointment.patient.lastName}
-                        </Text>
-                        <Text style={styles.patientEmailModal}>
-                          {selectedAppointment.patient.email}
-                        </Text>
-                        {selectedAppointment.patient.phoneNumber && (
-                          <Text style={styles.patientPhoneModal}>
-                            {selectedAppointment.patient.phoneNumber}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-                  </View>
-
-                  <View style={styles.modalSection}>
-                    <Text style={styles.sectionTitle}>Appointment Details</Text>
-                    <View style={styles.detailRowModal}>
-                      <Text style={styles.detailIconModal}>📅</Text>
-                      <Text style={styles.detailTextModal}>
-                        {formatDate(selectedAppointment.appointmentDate)}
-                      </Text>
-                    </View>
-                    <View style={styles.detailRowModal}>
-                      <Text style={styles.detailIconModal}>🕐</Text>
-                      <Text style={styles.detailTextModal}>
-                        {selectedAppointment.appointmentTime}
-                      </Text>
-                    </View>
-                    <View style={styles.detailRowModal}>
-                      <Text style={styles.detailIconModal}>👨‍⚕️</Text>
-                      <Text style={styles.detailTextModal}>
-                        Dr. {selectedAppointment.doctor.firstName} {selectedAppointment.doctor.lastName}
-                      </Text>
-                    </View>
-                    <View style={styles.detailRowModal}>
-                      <Text style={styles.detailIconModal}>🏥</Text>
-                      <Text style={styles.detailTextModal}>
-                        {selectedAppointment.doctor.specialization}
-                      </Text>
-                    </View>
-                    <View style={styles.detailRowModal}>
-                      <Text style={styles.detailIconModal}>📊</Text>
-                      <Text style={styles.detailTextModal}>
-                        Status: <Text style={[styles.statusText, { color: StaffTheme.colors[getStatusVariant(selectedAppointment.status)] }]}>
-                          {selectedAppointment.status}
-                        </Text>
-                      </Text>
-                    </View>
-                    {selectedAppointment.reasonForVisit && (
-                      <View style={styles.detailRowModal}>
-                        <Text style={styles.detailIconModal}>📝</Text>
-                        <Text style={styles.detailTextModal}>
-                          {selectedAppointment.reasonForVisit}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={styles.modalSection}>
-                    <Text style={styles.sectionTitle}>Actions</Text>
-                    <View style={styles.actionButtons}>
-                      {selectedAppointment.status === 'PENDING' && (
-                        <>
-                          <TouchableOpacity 
-                            style={[styles.actionButton, styles.approveButton]}
-                            onPress={() => handleStatusUpdate(selectedAppointment.id, 'APPROVED')}
-                          >
-                            <Text style={styles.actionButtonText}>✓ Approve</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity 
-                            style={[styles.actionButton, styles.rejectButton]}
-                            onPress={() => handleStatusUpdate(selectedAppointment.id, 'REJECTED')}
-                          >
-                            <Text style={styles.actionButtonText}>✗ Reject</Text>
-                          </TouchableOpacity>
-                        </>
-                      )}
-                      {selectedAppointment.status === 'APPROVED' && (
-                        <TouchableOpacity 
-                          style={[styles.actionButton, styles.completeButton]}
-                          onPress={() => handleStatusUpdate(selectedAppointment.id, 'COMPLETED')}
-                        >
-                          <Text style={styles.actionButtonText}>✓ Mark Complete</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                </ScrollView>
-              </>
-            )}
-          </View>
-        </View>
+        <Animated.View style={[styles.modalOverlay, { opacity: fadeAnim }]}>
+          <Animated.View style={[styles.modalContainer, { opacity: fadeAnim }]}>
+            {modalContent}
+          </Animated.View>
+        </Animated.View>
       </Modal>
     </View>
   );
@@ -442,6 +542,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: StaffTheme.borderRadius.xl,
     maxHeight: '80%',
     ...StaffTheme.shadows.xl,
+    transform: [{ translateY: 0 }],
   },
   
   modalHeader: {
@@ -572,5 +673,44 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     letterSpacing: 0.3,
+  },
+
+  actionButtonDisabled: {
+    opacity: 0.6,
+  },
+
+  // Skeleton Loading Styles
+  skeletonContainer: {
+    paddingHorizontal: StaffTheme.spacing.lg,
+  },
+
+  skeletonCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: StaffTheme.colors.cardBackground,
+    borderRadius: StaffTheme.borderRadius.xl,
+    padding: StaffTheme.spacing.lg,
+    marginBottom: StaffTheme.spacing.md,
+    ...StaffTheme.shadows.md,
+  },
+
+  skeletonAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: StaffTheme.colors.accent3,
+    marginRight: StaffTheme.spacing.md,
+  },
+
+  skeletonContent: {
+    flex: 1,
+    gap: StaffTheme.spacing.sm,
+  },
+
+  skeletonLine: {
+    height: 12,
+    backgroundColor: StaffTheme.colors.accent3,
+    borderRadius: 6,
+    width: '100%',
   },
 });

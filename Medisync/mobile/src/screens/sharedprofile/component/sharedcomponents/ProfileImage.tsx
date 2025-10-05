@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { getProfilePictureUrl } from '../../../../services/userService';
 
@@ -32,6 +32,7 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
   style,
 }) => {
   const [imageError, setImageError] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
 
   // Get profile image URL using shared pattern
   const getProfileImageUrl = (userObj: any): string | undefined => {
@@ -46,18 +47,18 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
     return getProfilePictureUrl(profileUrl);
   };
 
-  const profileImageUrl = getProfileImageUrl(user);
+  const profileImageUrl = useMemo(() => getProfileImageUrl(user), [user]);
   
   // Generate initials following shared pattern
-  const getInitials = (userObj: any): string => {
+  const getInitials = useMemo(() => {
     // Handle both camelCase (from types) and snake_case (from backend)
-    const firstName = userObj?.firstName || userObj?.first_name || '';
-    const lastName = userObj?.lastName || userObj?.last_name || '';
+    const firstName = user?.firstName || user?.first_name || '';
+    const lastName = user?.lastName || user?.last_name || '';
     const chars = `${firstName.charAt(0)}${lastName.charAt(0)}`.trim();
     return chars.length > 0 ? chars.toUpperCase() : '?';
-  };
+  }, [user?.firstName, user?.first_name, user?.lastName, user?.last_name]);
 
-  const initials = getInitials(user);
+  const initials = getInitials;
 
   // Show image if available and no error
   if (profileImageUrl && !imageError) {
@@ -79,7 +80,11 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
           style,
         ]}
         resizeMode="cover"
+        onLoad={() => setImageLoaded(true)}
         onError={() => setImageError(true)}
+        // Performance optimizations
+        fadeDuration={0}
+        progressiveRenderingEnabled={true}
       />
     );
   }

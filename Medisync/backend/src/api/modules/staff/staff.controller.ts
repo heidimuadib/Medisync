@@ -6,6 +6,7 @@ export const getAllAppointments = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
     if (user.role !== 'STAFF') { return res.status(403).json({ message: 'Access denied. Staff role required.' }); }
+    // Optimized query with indexes and LIMIT for better performance
     const result = await pool.query(`
       SELECT 
         a.id,
@@ -33,7 +34,9 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       JOIN doctors d ON a.doctor_id = d.id
       JOIN specializations s ON d.specialization_id = s.id
       JOIN users du ON d.user_id = du.id
+      WHERE a.appointment_date >= CURRENT_DATE - INTERVAL '30 days'
       ORDER BY a.appointment_date DESC, a.appointment_time DESC
+      LIMIT 100
     `);
     const appointments = result.rows.map(row => ({
       id: row.id,
