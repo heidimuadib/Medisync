@@ -85,9 +85,6 @@ export {
   DoctorAppointmentCard,
   NextAppointmentCard,
   DoctorAppointmentList,
-  StaffAppointmentCard,
-  ApprovalCard,
-  StaffAppointmentList,
   BookingFlow,
   ConfirmBooking,
   DoctorDetails,
@@ -98,5 +95,6 @@ export {
   // Component aliases to avoid conflicts
   AppointmentStats as AppointmentStatsComponent,
   AppointmentFilters as AppointmentFiltersComponent,
-  BookingSuccessPopup as PatientBookingSuccessPopup
+  BookingSuccessPopup as PatientBookingSuccessPopup,
+  AppointmentDetailsModal
 } from './ui';

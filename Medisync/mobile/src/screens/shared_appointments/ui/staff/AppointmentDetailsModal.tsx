@@ -1,0 +1,367 @@
+import React from 'react';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { StaffAppointment } from '../../types/appointment.types';
+import { StaffTheme } from '../../../STAFF/shared';
+import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
+
+interface AppointmentDetailsModalProps {
+  appointment: StaffAppointment | null;
+  visible: boolean;
+  onClose: () => void;
+  onStatusUpdate: (id: string, status: string) => void;
+  isUpdatingStatus: string | null;
+}
+
+const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({ 
+  appointment, 
+  visible, 
+  onClose, 
+  onStatusUpdate, 
+  isUpdatingStatus
+}) => {
+  if (!appointment) return null;
+
+  const getStatusVariant = (status: string) => {
+    switch (status.toUpperCase()) {
+      case 'APPROVED': return 'approved';
+      case 'PENDING': return 'pending';
+      case 'COMPLETED': return 'completed';
+      case 'CANCELLED': return 'cancelled';
+      case 'REJECTED': return 'cancelled';
+      case 'SCHEDULED': return 'info';
+      case 'IN_PROGRESS': return 'warning';
+      case 'NO_SHOW': return 'error';
+      default: return 'info';
+    }
+  };
+
+  const formatDate = (date: string) => {
+    const appointmentDate = new Date(date);
+    return appointmentDate.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent={true}
+      onRequestClose={onClose}
+      statusBarTranslucent={true}
+    >
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Appointment Details</Text>
+            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+              <Text style={styles.closeButtonText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+          
+          <View style={styles.modalContent}>
+            <View style={styles.modalSection}>
+              <Text style={styles.sectionTitle}>Patient Information</Text>
+              <View style={styles.patientInfoModal}>
+                <ProfileImage
+                  user={appointment.patient}
+                  size={60}
+                  backgroundColor={StaffTheme.colors.primary}
+                  textColor="#FFFFFF"
+                  showBorder={false}
+                  style={styles.patientAvatarModal}
+                />
+                <View style={styles.patientDetailsModal}>
+                  <Text style={styles.patientNameModal}>
+                    {appointment.patient.firstName} {appointment.patient.lastName}
+                  </Text>
+                  <Text style={styles.patientEmailModal}>
+                    {appointment.patient.email}
+                  </Text>
+                  {appointment.patient.phoneNumber && (
+                    <Text style={styles.patientPhoneModal}>
+                      {appointment.patient.phoneNumber}
+                    </Text>
+                  )}
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.modalSection}>
+              <Text style={styles.sectionTitle}>Appointment Details</Text>
+              <View style={styles.detailRowModal}>
+                <Text style={styles.detailIconModal}>📅</Text>
+                <Text style={styles.detailTextModal}>
+                  {formatDate(appointment.appointmentDate)}
+                </Text>
+              </View>
+              <View style={styles.detailRowModal}>
+                <Text style={styles.detailIconModal}>👨‍⚕️</Text>
+                <Text style={styles.detailTextModal}>
+                  Dr. {appointment.doctor.firstName} {appointment.doctor.lastName}
+                </Text>
+              </View>
+              <View style={styles.detailRowModal}>
+                <Text style={styles.detailIconModal}>🏥</Text>
+                <Text style={styles.detailTextModal}>
+                  {appointment.doctor.specialization}
+                </Text>
+              </View>
+              <View style={styles.detailRowModal}>
+                <Text style={styles.detailIconModal}>📊</Text>
+                <Text style={styles.detailTextModal}>
+                  Status: <Text style={[styles.statusText, { color: StaffTheme.colors[getStatusVariant(appointment.status)] }]}>
+                    {appointment.status}
+                  </Text>
+                </Text>
+              </View>
+              {appointment.reasonForVisit && (
+                <View style={styles.detailRowModal}>
+                  <Text style={styles.detailIconModal}>📝</Text>
+                  <Text style={styles.detailTextModal}>
+                    {appointment.reasonForVisit}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.modalSection}>
+              <Text style={styles.sectionTitle}>Actions</Text>
+              <View style={styles.actionButtons}>
+                {appointment.status === 'PENDING' && (
+                  <>
+                    <TouchableOpacity 
+                      style={[
+                        styles.actionButton, 
+                        styles.approveButton,
+                        isUpdatingStatus === appointment.id && styles.actionButtonDisabled
+                      ]}
+                      onPress={() => onStatusUpdate(appointment.id, 'APPROVED')}
+                      disabled={isUpdatingStatus === appointment.id}
+                    >
+                      {isUpdatingStatus === appointment.id ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Text style={styles.actionButtonText}>✓ Approve</Text>
+                      )}
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={[
+                        styles.actionButton, 
+                        styles.rejectButton,
+                        isUpdatingStatus === appointment.id && styles.actionButtonDisabled
+                      ]}
+                      onPress={() => onStatusUpdate(appointment.id, 'REJECTED')}
+                      disabled={isUpdatingStatus === appointment.id}
+                    >
+                      {isUpdatingStatus === appointment.id ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Text style={styles.actionButtonText}>✗ Reject</Text>
+                      )}
+                    </TouchableOpacity>
+                  </>
+                )}
+                {appointment.status === 'APPROVED' && (
+                  <TouchableOpacity 
+                    style={[
+                      styles.actionButton, 
+                      styles.completeButton,
+                      isUpdatingStatus === appointment.id && styles.actionButtonDisabled
+                    ]}
+                    onPress={() => onStatusUpdate(appointment.id, 'COMPLETED')}
+                    disabled={isUpdatingStatus === appointment.id}
+                  >
+                    {isUpdatingStatus === appointment.id ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <Text style={styles.actionButtonText}>✓ Mark Complete</Text>
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  
+  modalContainer: {
+    backgroundColor: StaffTheme.colors.cardBackground,
+    borderRadius: StaffTheme.borderRadius.xl,
+    maxHeight: '85%',
+    minHeight: 400,
+    width: '100%',
+    maxWidth: 500,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: StaffTheme.spacing.lg,
+    paddingBottom: StaffTheme.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: StaffTheme.colors.border,
+  },
+  
+  modalTitle: {
+    ...StaffTheme.typography.h5,
+    color: StaffTheme.colors.textPrimary,
+    fontSize: 20,
+    fontWeight: '600',
+  },
+  
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: StaffTheme.colors.accent3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  
+  closeButtonText: {
+    fontSize: 20,
+    color: StaffTheme.colors.textPrimary,
+    fontWeight: '600',
+  },
+  
+  modalContent: {
+    padding: StaffTheme.spacing.lg,
+    paddingTop: StaffTheme.spacing.md,
+  },
+  
+  modalSection: {
+    marginBottom: StaffTheme.spacing.lg,
+  },
+  
+  sectionTitle: {
+    ...StaffTheme.typography.h6,
+    color: StaffTheme.colors.textPrimary,
+    marginBottom: StaffTheme.spacing.sm,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  
+  patientInfoModal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: StaffTheme.colors.accent1,
+    padding: StaffTheme.spacing.md,
+    borderRadius: StaffTheme.borderRadius.lg,
+  },
+  
+  patientAvatarModal: {
+    marginRight: StaffTheme.spacing.md,
+    ...StaffTheme.shadows.sm,
+  },
+  
+  patientDetailsModal: {
+    flex: 1,
+  },
+  
+  patientNameModal: {
+    ...StaffTheme.typography.h6,
+    color: StaffTheme.colors.textPrimary,
+    marginBottom: 4,
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  
+  patientEmailModal: {
+    ...StaffTheme.typography.bodySmall,
+    color: StaffTheme.colors.textSecondary,
+    marginBottom: 2,
+  },
+  
+  patientPhoneModal: {
+    ...StaffTheme.typography.bodySmall,
+    color: StaffTheme.colors.textSecondary,
+  },
+  
+  detailRowModal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: StaffTheme.spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: StaffTheme.colors.accent3,
+  },
+  
+  detailIconModal: {
+    fontSize: 16,
+    marginRight: StaffTheme.spacing.sm,
+    width: 20,
+    textAlign: 'center',
+  },
+  
+  detailTextModal: {
+    ...StaffTheme.typography.bodySmall,
+    color: StaffTheme.colors.textPrimary,
+    flex: 1,
+    fontSize: 14,
+  },
+  
+  statusText: {
+    fontWeight: '600',
+  },
+  
+  actionButtons: {
+    flexDirection: 'row',
+    gap: StaffTheme.spacing.sm,
+    marginTop: StaffTheme.spacing.xs,
+  },
+  
+  actionButton: {
+    flex: 1,
+    paddingVertical: StaffTheme.spacing.sm,
+    paddingHorizontal: StaffTheme.spacing.md,
+    borderRadius: StaffTheme.borderRadius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...StaffTheme.shadows.sm,
+  },
+  
+  approveButton: {
+    backgroundColor: StaffTheme.colors.success,
+  },
+  
+  rejectButton: {
+    backgroundColor: StaffTheme.colors.error,
+  },
+  
+  completeButton: {
+    backgroundColor: StaffTheme.colors.primary,
+  },
+  
+  actionButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+  },
+
+  actionButtonDisabled: {
+    opacity: 0.6,
+  },
+});
+
+export default React.memo(AppointmentDetailsModal);

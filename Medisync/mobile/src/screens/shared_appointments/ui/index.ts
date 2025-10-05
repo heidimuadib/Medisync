@@ -19,9 +19,7 @@ export {
 } from './doctor';
 
 export {
-  StaffAppointmentCard,
-  ApprovalCard,
-  StaffAppointmentList
+  AppointmentDetailsModal
 } from './staff';
 
 // Patient components with explicit re-exports to avoid conflicts

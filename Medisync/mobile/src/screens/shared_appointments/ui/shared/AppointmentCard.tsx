@@ -1,9 +1,10 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { BaseAppointment, UserRole, AppointmentStatus } from '../../types/appointment.types';
+import { BaseAppointment, UserRole, AppointmentStatus, StaffAppointment } from '../../types/appointment.types';
 import { appointmentTheme, getStatusColor, getRoleTheme, commonStyles } from '../../theme';
 import { canPerformAction, AppointmentAction } from '../../permissions/rolePermissions';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
+import { StaffTheme, StaffCard, StatusBadge } from '../../../STAFF/shared';
 
 interface AppointmentCardProps {
   appointment: BaseAppointment;
@@ -48,7 +49,18 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     return { dateStr };
   };
 
+  // Staff-specific date formatting (Dec 13, 2025)
+  const formatStaffDate = (date: string) => {
+    const appointmentDate = new Date(date);
+    return appointmentDate.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  };
+
   const { dateStr } = formatDate(appointment.appointmentDate);
+  const staffDateStr = formatStaffDate(appointment.appointmentDate);
 
   // Get status info like the original
   const getStatusInfo = (status: AppointmentStatus) => {
@@ -75,6 +87,21 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
   };
 
   const statusInfo = getStatusInfo(appointment.status);
+
+  // Staff-specific status variant mapping
+  const getStaffStatusVariant = (status: string): 'success' | 'warning' | 'error' | 'info' | 'pending' | 'approved' | 'completed' | 'cancelled' => {
+    switch (status.toUpperCase()) {
+      case 'APPROVED': return 'approved';
+      case 'PENDING': return 'pending';
+      case 'COMPLETED': return 'completed';
+      case 'CANCELLED': return 'cancelled';
+      case 'REJECTED': return 'cancelled';
+      case 'SCHEDULED': return 'info';
+      case 'IN_PROGRESS': return 'warning';
+      case 'NO_SHOW': return 'error';
+      default: return 'info';
+    }
+  };
 
   // Modern gradient and glassmorphism styles
   const getPlatformStyles = () => {
@@ -259,17 +286,31 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         );
         
       case UserRole.STAFF:
-        const staffAppointment = appointment as any;
+        const staffAppointment = appointment as StaffAppointment;
         return (
-          <View style={styles.patientInfo}>
-            <Text style={[styles.patientName, { fontSize: variant === 'compact' ? 16 : 18 }]}>
-              {staffAppointment.patient?.firstName} {staffAppointment.patient?.lastName}
-            </Text>
-            {variant !== 'compact' && (
-              <Text style={styles.patientEmail}>
-                with Dr. {staffAppointment.doctor?.firstName} {staffAppointment.doctor?.lastName}
-              </Text>
-            )}
+          <View style={styles.staffAppointmentHeader}>
+            <View style={styles.staffPatientInfo}>
+              <ProfileImage
+                user={staffAppointment.patient}
+                size={52}
+                backgroundColor={StaffTheme.colors.primary}
+                textColor="#FFFFFF"
+                showBorder={false}
+                style={styles.staffPatientAvatar}
+              />
+              <View style={styles.staffPatientDetails}>
+                <Text style={[styles.staffPatientName, { fontSize: variant === 'compact' ? 16 : 18 }]}>
+                  {staffAppointment.patient.firstName} {staffAppointment.patient.lastName}
+                </Text>
+                <Text style={styles.staffDoctorName}>
+                  Dr. {staffAppointment.doctor.firstName} {staffAppointment.doctor.lastName}
+                </Text>
+              </View>
+            </View>
+            <StatusBadge 
+              status={staffAppointment.status} 
+              variant={getStaffStatusVariant(staffAppointment.status)}
+            />
           </View>
         );
         
@@ -428,7 +469,43 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     );
   }
 
-  // Use doctor/staff layout
+  // Staff-specific layout with modern design
+  if (userRole === UserRole.STAFF) {
+    const staffAppointment = appointment as StaffAppointment;
+    return (
+      <StaffCard
+        onPress={handlePress}
+        style={styles.staffAppointmentCard}
+        variant="elevated"
+      >
+        {renderAppointmentInfo()}
+        
+        <View style={styles.staffAppointmentDetails}>
+          <View style={styles.staffDetailRow}>
+            <Text style={styles.staffDetailIcon}>📅</Text>
+            <Text style={styles.staffDetailText}>
+              {staffDateStr}
+            </Text>
+            <Text style={styles.staffDetailIcon}>🏥</Text>
+            <Text style={styles.staffDetailText}>
+              {staffAppointment.doctor.specialization}
+            </Text>
+          </View>
+
+          {staffAppointment.reasonForVisit && (
+            <View style={styles.staffDetailRow}>
+              <Text style={styles.staffDetailIcon}>📝</Text>
+              <Text style={styles.staffDetailText} numberOfLines={2}>
+                {staffAppointment.reasonForVisit}
+              </Text>
+            </View>
+          )}
+        </View>
+      </StaffCard>
+    );
+  }
+
+  // Use doctor layout for other roles
   return (
     <TouchableOpacity
       style={[cardStyle, { opacity: appointment.status === AppointmentStatus.CANCELLED ? 0.6 : 1 }]}
@@ -863,6 +940,60 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.5,
+  },
+
+  // Staff-specific styles
+  staffAppointmentCard: {
+    marginVertical: 8,
+    marginHorizontal: 16,
+  },
+  staffAppointmentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  staffPatientInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  staffPatientAvatar: {
+    marginRight: 12,
+  },
+  staffPatientDetails: {
+    flex: 1,
+  },
+  staffPatientName: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  staffDoctorName: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  staffAppointmentDetails: {
+    marginTop: 8,
+  },
+  staffDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    flexWrap: 'nowrap',
+    gap: 8,
+  },
+  staffDetailIcon: {
+    fontSize: 16,
+    marginRight: 4,
+  },
+  staffDetailText: {
+    fontSize: 15,
+    color: '#374151',
+    flex: 1,
+    lineHeight: 20,
   },
 });
 

@@ -44,8 +44,48 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
           bgColor: '#ECFDF5',
         },
       ];
+    } else if (userRole === UserRole.STAFF) {
+      // For staff: show staff-specific stats with modern design
+      return [
+        {
+          label: 'Total',
+          value: stats.total,
+          color: '#6B7280',
+          bgColor: '#F8FAFC',
+        },
+        {
+          label: 'Pending',
+          value: stats.pending,
+          color: '#F59E0B',
+          bgColor: '#FFFBEB',
+        },
+        {
+          label: 'Approved',
+          value: stats.approved,
+          color: '#10B981',
+          bgColor: '#ECFDF5',
+        },
+        {
+          label: 'Completed',
+          value: stats.completed,
+          color: '#3B82F6',
+          bgColor: '#EFF6FF',
+        },
+        {
+          label: 'Rejected',
+          value: stats.rejected,
+          color: '#EF4444',
+          bgColor: '#FEF2F2',
+        },
+        {
+          label: 'Today',
+          value: stats.todayCount,
+          color: '#1D4ED8',
+          bgColor: '#DBEAFE',
+        },
+      ];
     } else {
-      // For doctors/staff: show all stats
+      // For doctors: show all stats
       return [
         {
           label: 'Total',
@@ -89,15 +129,10 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
 
   const statItems = getStatItems();
 
-  if (loading) {
-    return (
-      <View style={[styles.container, variant === 'compact' ? styles.compactContainer : styles.defaultContainer]}>
-        <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Loading statistics...</Text>
-        </View>
-      </View>
-    );
-  }
+  // Always render the UI, but show loading indicator when refreshing
+  const containerStyle = variant === 'compact' ? styles.compactContainer : 
+                        variant === 'detailed' ? styles.detailedContainer : 
+                        styles.defaultContainer;
 
   // Platform-specific styles
   const getPlatformStyles = () => {
@@ -152,15 +187,25 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   };
 
   const platformStyles = getPlatformStyles();
-  const containerStyle = variant === 'compact' ? platformStyles.compactContainer : 
-                        variant === 'detailed' ? platformStyles.detailedContainer : 
-                        platformStyles.container;
+  const finalContainerStyle = variant === 'compact' ? platformStyles.compactContainer : 
+                             variant === 'detailed' ? platformStyles.detailedContainer : 
+                             platformStyles.container;
 
   return (
-    <View style={[styles.container, containerStyle]}>
+    <View style={[styles.container, finalContainerStyle]}>
+      {/* Header with loading indicator */}
+      <View style={styles.header}>
+        <Text style={styles.title}>Appointment Overview</Text>
+        <Text style={styles.subtitle}>
+          Today's appointment statistics
+          {loading && <Text style={styles.loadingIndicator}> • Updating...</Text>}
+        </Text>
+      </View>
+
       {/* Responsive Stats Grid (6 items) */}
       <View style={[
         styles.statsGrid,
+        loading && styles.loadingStats,
         { 
           flexDirection: 'row' as const,
           flexWrap: 'wrap' as const,
@@ -247,6 +292,26 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 16,
     color: '#6B7280',
+  },
+  header: {
+    marginBottom: 16,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  loadingIndicator: {
+    color: '#3B82F6',
+    fontWeight: '500',
+  },
+  loadingStats: {
+    opacity: 0.7,
   },
   statsGrid: {
     paddingHorizontal: 4
