@@ -1,10 +1,12 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Modal, Alert, ActivityIndicator, FlatList, Animated } from 'react-native';
-import { useStaffAppointments, StaffAppointment } from '../sharedLogic/useStaffAppointments';
+import { useStaffAppointments } from '../../shared_appointments/hooks/useAppointments';
+import { useAppointmentActions } from '../../shared_appointments/hooks/useAppointmentActions';
+import { StaffAppointment, UserRole } from '../../shared_appointments/types/appointment.types';
+import { StaffAppointmentStats } from '../../shared_appointments/ui/staff';
 import { 
   StaffTheme, 
   StaffCard, 
-  StatsCard, 
   StatusBadge, 
   SectionHeader, 
   EmptyState, 
@@ -91,14 +93,15 @@ export default function StaffAppointmentScreen() {
     stats,
     loading,
     error,
-    refreshAppointments,
-    updateAppointmentStatus
-  } = useStaffAppointments();
+    refreshAppointments
+  } = useStaffAppointments({}, { autoRefresh: false });
+
+  const { updateStatus } = useAppointmentActions(UserRole.STAFF);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await refreshAppointments(true); // Force refresh
+      await refreshAppointments(); // Force refresh
     } finally {
       setRefreshing(false);
     }
@@ -146,7 +149,7 @@ export default function StaffAppointmentScreen() {
         setSelectedAppointment(prev => prev ? { ...prev, status: newStatus as any } : null);
       }
       
-      await updateAppointmentStatus(appointmentId, newStatus);
+      await updateStatus(appointmentId, newStatus as any);
       
       // Close modal after successful update
       setTimeout(() => {
@@ -162,7 +165,7 @@ export default function StaffAppointmentScreen() {
     } finally {
       setIsUpdatingStatus(null);
     }
-  }, [updateAppointmentStatus, handleCloseModal, selectedAppointment]);
+  }, [updateStatus, handleCloseModal, selectedAppointment]);
 
   const handleAppointmentPress = useCallback((appointment: StaffAppointment) => {
     setSelectedAppointment(appointment);
@@ -317,42 +320,11 @@ export default function StaffAppointmentScreen() {
   return (
     <View style={styles.container}>
       {/* Stats Overview */}
-      <View style={styles.statsContainer}>
-        <SectionHeader 
-          title="Appointment Overview" 
-          subtitle="Today's appointment statistics"
-        />
-        <View style={styles.statsGrid}>
-          <StatsCard
-            icon="📅"
-            title="Total"
-            value={stats.total}
-            subtitle="All appointments"
-            color={StaffTheme.colors.primary}
-          />
-          <StatsCard
-            icon="⏳"
-            title="Pending"
-            value={stats.pending}
-            subtitle="Awaiting approval"
-            color={StaffTheme.colors.pending}
-          />
-          <StatsCard
-            icon="✅"
-            title="Approved"
-            value={stats.approved}
-            subtitle="Ready to go"
-            color={StaffTheme.colors.approved}
-          />
-          <StatsCard
-            icon="🏁"
-            title="Completed"
-            value={stats.completed}
-            subtitle="Finished today"
-            color={StaffTheme.colors.completed}
-          />
-        </View>
-      </View>
+      <StaffAppointmentStats 
+        stats={stats}
+        loading={loading}
+        variant="default"
+      />
 
       {/* Appointments List */}
       <FlatList
@@ -377,14 +349,14 @@ export default function StaffAppointmentScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
-          <SectionHeader 
-            title="Recent Appointments" 
-            subtitle={`${appointments.length} appointments found`}
-            action={{
-              label: 'Filter',
-              onPress: () => console.log('Filter pressed')
-            }}
-          />
+        <SectionHeader 
+          title="Recent Appointments" 
+          subtitle={`${appointments.length} appointments found`}
+          action={{
+            label: 'Filter',
+            onPress: () => console.log('Filter pressed')
+          }}
+        />
         }
         ListEmptyComponent={
           loading ? (
@@ -401,15 +373,15 @@ export default function StaffAppointmentScreen() {
               ))}
             </View>
           ) : (
-            <EmptyState
-              icon="📅"
-              title="No Appointments"
-              subtitle="There are no appointments scheduled for today"
-              action={{
-                label: 'Refresh',
-                onPress: handleRefresh
-              }}
-            />
+          <EmptyState
+            icon="📅"
+            title="No Appointments"
+            subtitle="There are no appointments scheduled for today"
+            action={{
+              label: 'Refresh',
+              onPress: handleRefresh
+            }}
+          />
           )
         }
         initialNumToRender={10}
@@ -444,16 +416,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: StaffTheme.colors.background,
-  },
-  
-  statsContainer: {
-    paddingTop: StaffTheme.spacing.lg,
-  },
-  
-  statsGrid: {
-    flexDirection: 'row',
-    paddingHorizontal: StaffTheme.spacing.lg,
-    gap: StaffTheme.spacing.md,
   },
   
   listContainer: {

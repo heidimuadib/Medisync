@@ -443,15 +443,55 @@ class AppointmentService {
       params.append('page', page.toString());
       params.append('limit', limit.toString());
 
-      const response = await axios.get<AppointmentListResponse<StaffAppointment>>(
+      const response = await axios.get<any>(
         `${this.baseUrl}/staff/appointments?${params.toString()}`,
         headers
       );
 
-      return {
-        ...response.data,
-        appointments: response.data.appointments.map(this.normalizeStaffAppointment),
-      };
+      // Handle both old format (array) and new format (AppointmentListResponse)
+      if (Array.isArray(response.data)) {
+        // Old format: just an array of appointments
+        const appointments = response.data.map(this.normalizeStaffAppointment);
+        const stats = {
+          total: appointments.length,
+          scheduled: appointments.filter(apt => apt.status === 'SCHEDULED').length,
+          completed: appointments.filter(apt => apt.status === 'COMPLETED').length,
+          cancelled: appointments.filter(apt => apt.status === 'CANCELLED').length,
+          noShow: appointments.filter(apt => apt.status === 'NO_SHOW').length,
+          inProgress: appointments.filter(apt => apt.status === 'IN_PROGRESS').length,
+          pending: appointments.filter(apt => apt.status === 'PENDING').length,
+          approved: appointments.filter(apt => apt.status === 'APPROVED').length,
+          rejected: appointments.filter(apt => apt.status === 'REJECTED').length,
+          todayCount: appointments.filter(apt => {
+            const today = new Date().toISOString().split('T')[0];
+            return apt.appointmentDate === today;
+          }).length,
+          thisWeekCount: appointments.filter(apt => {
+            const appointmentDate = new Date(apt.appointmentDate);
+            const now = new Date();
+            const weekStart = new Date(now.setDate(now.getDate() - now.getDay()));
+            const weekEnd = new Date(now.setDate(now.getDate() - now.getDay() + 6));
+            return appointmentDate >= weekStart && appointmentDate <= weekEnd;
+          }).length,
+        };
+
+        return {
+          appointments,
+          stats,
+          pagination: {
+            page: 1,
+            limit: appointments.length,
+            total: appointments.length,
+            totalPages: 1
+          }
+        };
+      } else {
+        // New format: AppointmentListResponse
+        return {
+          ...response.data,
+          appointments: response.data.appointments.map(this.normalizeStaffAppointment),
+        };
+      }
     } catch (error) {
       throw handleApiError(error);
     }
