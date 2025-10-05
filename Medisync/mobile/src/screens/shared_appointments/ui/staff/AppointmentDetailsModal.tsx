@@ -265,9 +265,7 @@ const styles = StyleSheet.create({
   patientInfoModal: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: StaffTheme.colors.accent1,
     padding: StaffTheme.spacing.md,
-    borderRadius: StaffTheme.borderRadius.lg,
   },
   
   patientAvatarModal: {
