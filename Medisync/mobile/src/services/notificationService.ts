@@ -90,8 +90,12 @@ export class NotificationService {
   private async sendTokenToBackend(): Promise<void> {
     try {
       const token = await secureStorage.getItem('access_token');
-      if (!token || !this.expoPushToken) return;
+      if (!token || !this.expoPushToken) {
+        console.log('No access token or push token available');
+        return;
+      }
 
+      console.log('Sending push token to backend:', this.expoPushToken);
       await axios.post(
         getApiUrl('/notifications/register-token'),
         { push_token: this.expoPushToken },
@@ -101,10 +105,15 @@ export class NotificationService {
           },
         }
       );
-      console.log('Push token sent to backend successfully');
+      console.log('✅ Push token sent to backend successfully');
     } catch (error) {
-      console.error('Error sending push token to backend:', error);
+      console.error('❌ Error sending push token to backend:', error);
     }
+  }
+
+  // Manually send push token to backend (useful for retry)
+  public async sendTokenToBackendManually(): Promise<void> {
+    await this.sendTokenToBackend();
   }
 
   // Schedule local notification

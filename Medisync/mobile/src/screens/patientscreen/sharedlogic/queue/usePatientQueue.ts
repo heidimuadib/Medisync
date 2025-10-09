@@ -13,7 +13,7 @@ type QueueStatus = {
   peopleAhead?: number;
   etaMinutes?: number;
   lastCalled?: Array<{ id: string; code: string; calledAt: string }>;
-  queueType?: 'scheduled' | 'walk_in';
+  queueType?: 'appointment' | 'walk-in';
   reasonForVisit?: string;
 };
 

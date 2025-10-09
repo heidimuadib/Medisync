@@ -1,0 +1,360 @@
+// Queue Types and Enums for Shared Queueing System
+
+export enum QueueStatus {
+  WAITING = 'WAITING',
+  CALLED = 'CALLED',
+  IN_CONSULTATION = 'IN_CONSULTATION',
+  FINISHED = 'FINISHED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum QueueType {
+  WALK_IN = 'walk-in',
+  SCHEDULED = 'appointment',
+}
+
+export enum UserRole {
+  DOCTOR = 'DOCTOR',
+  PATIENT = 'PATIENT',
+  STAFF = 'STAFF',
+}
+
+// Base interfaces
+export interface BaseQueueEntry {
+  id: string;
+  queueNumber: string;
+  status: QueueStatus;
+  type: QueueType;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DoctorQueueEntry extends BaseQueueEntry {
+  patient: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  reasonForVisit?: string;
+  peopleAhead: number;
+  etaMinutes?: number;
+}
+
+export interface PatientQueueEntry extends BaseQueueEntry {
+  doctor: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    specialization?: string;
+  };
+  reasonForVisit?: string;
+  peopleAhead: number;
+  etaMinutes?: number;
+}
+
+export interface StaffQueueEntry extends BaseQueueEntry {
+  patient: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  doctor: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    specialization?: string;
+  };
+  reasonForVisit?: string;
+  peopleAhead: number;
+  etaMinutes?: number;
+}
+
+// Stats interfaces
+export interface QueueStats {
+  total: number;
+  waiting: number;
+  inConsultation: number;
+  finished: number;
+  walkInCount: number;
+  scheduledCount: number;
+}
+
+export interface DoctorQueueStats extends QueueStats {
+  averageWaitTime?: number;
+  estimatedWaitTime?: number;
+  nextPatient?: DoctorQueueEntry;
+  currentPatient?: DoctorQueueEntry;
+  averageConsultationTime?: number;
+}
+
+export interface PatientQueueStats extends QueueStats {
+  myPosition: number;
+  estimatedWaitTime?: number;
+  isNext: boolean;
+}
+
+export interface StaffQueueStats extends QueueStats {
+  pendingApprovals: number;
+  completedToday: number;
+  averageWaitTime?: number;
+  estimatedWaitTime?: number;
+}
+
+// Filter interfaces
+export interface QueueFilters {
+  status?: QueueStatus;
+  type?: QueueType;
+  dateFrom?: string;
+  dateTo?: string;
+  searchQuery?: string;
+}
+
+export interface DoctorQueueFilters extends QueueFilters {
+  patientName?: string;
+}
+
+export interface PatientQueueFilters extends QueueFilters {
+  doctorName?: string;
+}
+
+export interface StaffQueueFilters extends QueueFilters {
+  patientName?: string;
+  doctorName?: string;
+  showPendingOnly?: boolean;
+}
+
+// Other interfaces
+export interface QueueError {
+  message: string;
+  code?: string;
+  status?: number;
+}
+
+export interface UseQueueReturn {
+  queue: any[];
+  stats: any;
+  status?: any;
+  loading: boolean;
+  error: QueueError | null;
+  refreshQueue: () => Promise<void>;
+  loadMoreQueue: () => Promise<void>;
+  updateFilters: (filters: any) => void;
+  hasMore: boolean;
+  currentPage: number;
+}
+
+// Action interfaces
+export interface QueueActions {
+  callNextPatient: () => Promise<void>;
+  markAsFinished: (queueEntryId: string) => Promise<void>;
+  joinQueue: (doctorId: string, reasonForVisit?: string) => Promise<void>;
+  leaveQueue: () => Promise<void>;
+  confirmReady: (queueEntryId: string) => Promise<void>;
+}
+
+// Socket events
+export interface QueueSocketEvents {
+  'queue:update': (data: any) => void;
+  'queue:patient:called': (data: any) => void;
+  'queue:patient:next': (data: any) => void;
+}
+
+// Toast interface
+export interface QueueToast {
+  message: string;
+  type: 'success' | 'error' | 'warning' | 'info';
+  visible: boolean;
+  duration?: number;
+}
+
+// Notification interface
+export interface QueueNotification {
+  id: string;
+  title: string;
+  message: string;
+  type: 'queue_update' | 'patient_called' | 'position_change';
+  timestamp: string;
+  read: boolean;
+}
+
+// Component prop interfaces
+export interface QueueCardProps {
+  entry: any;
+  userRole: UserRole;
+  onAction?: (action: string, entry: any) => void;
+  showActions?: boolean;
+  isMobile?: boolean;
+  isTablet?: boolean;
+  isDesktop?: boolean;
+}
+
+export interface QueueListProps {
+  items: any[];
+  userRole: UserRole;
+  onItemPress?: (item: any) => void;
+  loading?: boolean;
+  emptyMessage?: string;
+  isMobile?: boolean;
+  isTablet?: boolean;
+  isDesktop?: boolean;
+}
+
+export interface QueueStatsProps {
+  stats: any;
+  userRole: UserRole;
+  isMobile?: boolean;
+  isTablet?: boolean;
+  isDesktop?: boolean;
+}
+
+export interface QueueFiltersProps {
+  filters: any;
+  onFiltersChange: (filters: any) => void;
+  onReset: () => void;
+  loading?: boolean;
+  userRole: UserRole;
+  isMobile?: boolean;
+  isTablet?: boolean;
+  isDesktop?: boolean;
+}
+
+export interface JoinQueueModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onJoin: (doctorId: string, reasonForVisit?: string) => void;
+  loading?: boolean;
+  userRole: UserRole;
+}
+
+// Platform styles
+export interface PlatformStyles {
+  mobile: any;
+  tablet: any;
+  desktop: any;
+}
+
+// Sort interfaces
+export enum QueueSortField {
+  CREATED_AT = 'createdAt',
+  QUEUE_NUMBER = 'queueNumber',
+  STATUS = 'status',
+  TYPE = 'type',
+}
+
+export enum QueueSortOrder {
+  ASC = 'asc',
+  DESC = 'desc',
+}
+
+export interface QueueSortOptions {
+  field: QueueSortField;
+  order: QueueSortOrder;
+}
+
+// Quick action interfaces
+export interface QueueQuickAction {
+  id: string;
+  label: string;
+  icon: string;
+  action: string;
+  variant?: 'primary' | 'secondary' | 'danger';
+  disabled?: boolean;
+}
+
+export interface QueueQuickActionConfig {
+  [key: string]: QueueQuickAction[];
+}
+
+// Utility functions
+export const getQueueStatusColor = (status: QueueStatus): string => {
+  switch (status) {
+    case QueueStatus.WAITING:
+      return '#f59e0b';
+    case QueueStatus.CALLED:
+      return '#8b5cf6';
+    case QueueStatus.IN_CONSULTATION:
+      return '#3b82f6';
+    case QueueStatus.FINISHED:
+      return '#10b981';
+    case QueueStatus.CANCELLED:
+      return '#ef4444';
+    default:
+      return '#6b7280';
+  }
+};
+
+export const getQueueStatusLabel = (status: QueueStatus): string => {
+  switch (status) {
+    case QueueStatus.WAITING:
+      return 'Waiting';
+    case QueueStatus.CALLED:
+      return 'Called';
+    case QueueStatus.IN_CONSULTATION:
+      return 'In Consultation';
+    case QueueStatus.FINISHED:
+      return 'Finished';
+    case QueueStatus.CANCELLED:
+      return 'Cancelled';
+    default:
+      return status;
+  }
+};
+
+export const getQueueTypeColor = (type: QueueType): string => {
+  switch (type) {
+    case QueueType.WALK_IN:
+      return '#3b82f6';
+    case QueueType.SCHEDULED:
+      return '#10b981';
+    default:
+      return '#6b7280';
+  }
+};
+
+export const getQueueTypeLabel = (type: QueueType): string => {
+  switch (type) {
+    case QueueType.WALK_IN:
+      return 'Walk-in';
+    case QueueType.SCHEDULED:
+      return 'Scheduled';
+    default:
+      return type;
+  }
+};
+
+export const formatQueueTime = (dateString: string): string => {
+  const date = new Date(dateString);
+  return date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+};
+
+export const formatQueueDate = (dateString: string): string => {
+  const date = new Date(dateString);
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+};
+
+export const isQueueEntryToday = (dateString: string): boolean => {
+  const date = new Date(dateString);
+  const today = new Date();
+  return date.toDateString() === today.toDateString();
+};
+
+export const getQueueWaitTime = (createdAt: string): number => {
+  const created = new Date(createdAt);
+  const now = new Date();
+  return Math.floor((now.getTime() - created.getTime()) / (1000 * 60)); // minutes
+};
+
+export const getEstimatedWaitTime = (peopleAhead: number, averageWaitTime?: number): number => {
+  if (!averageWaitTime) return peopleAhead * 15; // Default 15 minutes per person
+  return peopleAhead * averageWaitTime;
+};

@@ -2,7 +2,7 @@ import { pool } from '../../../config/database';
 
 export interface QueueEntry {
   id: string;
-  queue_type: 'scheduled' | 'walk_in';
+  queue_type: 'walk-in' | 'appointment';
   appointment_id?: string;
   patient_id?: string;
   patient_name: string;
@@ -13,6 +13,10 @@ export interface QueueEntry {
   check_in_time: Date;
   consultation_start_time?: Date;
   consultation_end_time?: Date;
+  handled_by_staff_id?: string;
+  created_by_staff_id?: string;
+  created_at: Date;
+  updated_at: Date;
 }
 
 export const getQueueByDoctorId = async (doctorId: string): Promise<QueueEntry[]> => {
@@ -28,23 +32,27 @@ export const getQueueByDoctorId = async (doctorId: string): Promise<QueueEntry[]
 export const getWalkInQueueByDoctorId = async (doctorId: string): Promise<QueueEntry[]> => {
   const { rows } = await pool.query(
     `SELECT 
-      wq.id,
-      'walk_in' as queue_type,
-      NULL as appointment_id,
-      wq.patient_id,
+      q.id,
+      q.queue_type,
+      q.appointment_id,
+      q.patient_id,
       u.first_name || ' ' || u.last_name as patient_name,
-      wq.doctor_id,
-      wq.queue_number,
-      wq.status,
-      wq.reason_for_visit,
-      wq.check_in_time,
-      wq.consultation_start_time,
-      wq.consultation_end_time
-     FROM walk_in_queue wq
-     JOIN patients p ON wq.patient_id = p.id
+      q.doctor_id,
+      q.queue_number,
+      q.status,
+      q.reason_for_visit,
+      q.check_in_time,
+      q.consultation_start_time,
+      q.consultation_end_time,
+      q.handled_by_staff_id,
+      q.created_by_staff_id,
+      q.created_at,
+      q.updated_at
+     FROM queue q
+     JOIN patients p ON q.patient_id = p.id
      JOIN users u ON p.user_id = u.id
-     WHERE wq.doctor_id = $1 AND wq.queue_date = CURRENT_DATE
-     ORDER BY wq.queue_number ASC`,
+     WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE AND q.queue_type = 'walk-in'
+     ORDER BY q.queue_number ASC`,
     [doctorId]
   );
   return rows;
@@ -54,40 +62,49 @@ export const getScheduledQueueByDoctorId = async (doctorId: string): Promise<Que
   const { rows } = await pool.query(
     `SELECT 
       q.id,
-      'scheduled' as queue_type,
+      q.queue_type,
       q.appointment_id,
-      NULL as patient_id,
+      q.patient_id,
       u.first_name || ' ' || u.last_name as patient_name,
       q.doctor_id,
       q.queue_number,
       q.status,
-      NULL as reason_for_visit,
+      q.reason_for_visit,
       q.check_in_time,
       q.consultation_start_time,
-      q.consultation_end_time
+      q.consultation_end_time,
+      q.handled_by_staff_id,
+      q.created_by_staff_id,
+      q.created_at,
+      q.updated_at
      FROM queue q
-     JOIN appointments a ON q.appointment_id = a.id
-     JOIN patients p ON a.patient_id = p.id
+     JOIN patients p ON q.patient_id = p.id
      JOIN users u ON p.user_id = u.id
-     WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE
+     WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE AND q.queue_type = 'appointment'
      ORDER BY q.queue_number ASC`,
     [doctorId]
   );
   return rows;
 };
 
-export const updateQueueStatus = async (queueId: string, status: string, queueType: 'scheduled' | 'walk_in'): Promise<void> => {
-  if (queueType === 'walk_in') {
-    await pool.query('UPDATE walk_in_queue SET status = $1 WHERE id = $2', [status, queueId]);
-  } else {
-    await pool.query('UPDATE queue SET status = $1 WHERE id = $2', [status, queueId]);
-  }
+export const updateQueueStatus = async (queueId: string, status: string, queueType: 'walk-in' | 'appointment'): Promise<void> => {
+  await pool.query('UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2', [status, queueId]);
 };
 
 export const addPatientToWalkInQueue = async (
   patientId: string,
   doctorId: string,
   reasonForVisit?: string
+): Promise<QueueEntry> => {
+  return await addPatientToQueue(patientId, doctorId, 'walk-in', reasonForVisit);
+};
+
+export const addPatientToQueue = async (
+  patientId: string,
+  doctorId: string,
+  queueType: 'walk-in' | 'appointment',
+  reasonForVisit?: string,
+  appointmentId?: string
 ): Promise<QueueEntry> => {
   let retryCount = 0;
   const maxRetries = 3;
@@ -96,14 +113,14 @@ export const addPatientToWalkInQueue = async (
       const queueNumberResult = await pool.query('SELECT get_next_queue_number($1, CURRENT_DATE) as next_number', [doctorId]);
       const nextQueueNumber = queueNumberResult.rows[0].next_number;
       await pool.query(
-        `INSERT INTO walk_in_queue (patient_id, doctor_id, queue_date, queue_number, status, reason_for_visit)
-         VALUES ($1, $2, CURRENT_DATE, $3, 'WAITING', $4)`,
-        [patientId, doctorId, nextQueueNumber, reasonForVisit]
+        `INSERT INTO queue (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, 'WAITING', $6, NOW(), NOW())`,
+        [patientId, doctorId, appointmentId, queueType, nextQueueNumber, reasonForVisit]
       );
       const patientResult = await pool.query(`SELECT u.first_name, u.last_name FROM patients p JOIN users u ON p.user_id = u.id WHERE p.id = $1`, [patientId]);
       return {
-        id: (await pool.query('SELECT currval(pg_get_serial_sequence(\'walk_in_queue\', \'id\')) as id')).rows[0].id,
-        queue_type: 'walk_in',
+        id: (await pool.query('SELECT currval(pg_get_serial_sequence(\'queue\', \'id\')) as id')).rows[0].id,
+        queue_type: queueType,
         patient_id: patientId,
         patient_name: `${patientResult.rows[0].first_name} ${patientResult.rows[0].last_name}`,
         doctor_id: doctorId,
@@ -113,6 +130,11 @@ export const addPatientToWalkInQueue = async (
         check_in_time: new Date() as any,
         consultation_start_time: undefined,
         consultation_end_time: undefined,
+        appointment_id: appointmentId,
+        handled_by_staff_id: undefined,
+        created_by_staff_id: undefined,
+        created_at: new Date() as any,
+        updated_at: new Date() as any,
       } as any;
     } catch (error: any) {
       if (error.code === '23505' && retryCount < maxRetries - 1) { retryCount++; await new Promise(r => setTimeout(r, 100)); continue; }
@@ -123,66 +145,105 @@ export const addPatientToWalkInQueue = async (
 };
 
 export const removePatientFromWalkInQueue = async (patientId: string): Promise<void> => {
-  await pool.query('DELETE FROM walk_in_queue WHERE patient_id = $1 AND queue_date = CURRENT_DATE', [patientId]);
+  await pool.query('DELETE FROM queue WHERE patient_id = $1 AND queue_date = CURRENT_DATE AND queue_type = \'walk-in\'', [patientId]);
+};
+
+export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'appointment'): Promise<QueueEntry[]> => {
+  const { rows } = await pool.query(
+    `SELECT 
+      q.id,
+      q.queue_type,
+      q.appointment_id,
+      q.patient_id,
+      u.first_name || ' ' || u.last_name as patient_name,
+      q.doctor_id,
+      q.queue_number,
+      q.status,
+      q.reason_for_visit,
+      q.check_in_time,
+      q.consultation_start_time,
+      q.consultation_end_time,
+      q.handled_by_staff_id,
+      q.created_by_staff_id,
+      q.created_at,
+      q.updated_at
+     FROM queue q
+     JOIN patients p ON q.patient_id = p.id
+     JOIN users u ON p.user_id = u.id
+     WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE AND q.queue_type = $2
+     ORDER BY q.queue_number ASC`,
+    [doctorId, queueType]
+  );
+  return rows;
 };
 
 export const getPatientQueueStatus = async (patientUserId: string): Promise<QueueEntry | null> => {
   try {
-    const walkInResult = await pool.query(
-      `SELECT 
-        wq.id,
-        'walk_in' as queue_type,
-        wq.patient_id,
-        wq.doctor_id,
-        wq.queue_number,
-        wq.status,
-        wq.reason_for_visit,
-        wq.check_in_time,
-        wq.consultation_start_time,
-        wq.consultation_end_time
-       FROM walk_in_queue wq
-       JOIN patients p ON wq.patient_id = p.id
-       WHERE p.user_id = $1 AND wq.queue_date = CURRENT_DATE AND wq.status <> 'FINISHED'
-       LIMIT 1`,
-      [patientUserId]
-    );
-    if (walkInResult.rows.length > 0) {
-      const row = walkInResult.rows[0];
-      return { id: row.id, queue_type: row.queue_type, patient_id: row.patient_id, patient_name: '', doctor_id: row.doctor_id, queue_number: row.queue_number, status: row.status, reason_for_visit: row.reason_for_visit, check_in_time: row.check_in_time, consultation_start_time: row.consultation_start_time, consultation_end_time: row.consultation_end_time } as any;
-    }
-    const scheduledResult = await pool.query(
+    console.log('getPatientQueueStatus: Querying for patient user ID:', patientUserId);
+    
+    const result = await pool.query(
       `SELECT 
         q.id,
-        'scheduled' as queue_type,
+        q.queue_type,
         q.appointment_id,
+        q.patient_id,
         q.doctor_id,
         q.queue_number,
         q.status,
+        q.reason_for_visit,
         q.check_in_time,
         q.consultation_start_time,
-        q.consultation_end_time
+        q.consultation_end_time,
+        q.handled_by_staff_id,
+        q.created_by_staff_id,
+        q.created_at,
+        q.updated_at
        FROM queue q
-       JOIN appointments a ON q.appointment_id = a.id
-       JOIN patients p ON a.patient_id = p.id
+       JOIN patients p ON q.patient_id = p.id
        WHERE p.user_id = $1 AND q.queue_date = CURRENT_DATE AND q.status <> 'FINISHED'
        LIMIT 1`,
       [patientUserId]
     );
-    if (scheduledResult.rows.length > 0) {
-      const row = scheduledResult.rows[0];
-      return { id: row.id, queue_type: row.queue_type, appointment_id: row.appointment_id, patient_id: undefined, patient_name: '', doctor_id: row.doctor_id, queue_number: row.queue_number, status: row.status, reason_for_visit: undefined, check_in_time: row.check_in_time, consultation_start_time: row.consultation_start_time, consultation_end_time: row.consultation_end_time } as any;
+    
+    console.log('getPatientQueueStatus: Query result rows:', result.rows.length);
+    console.log('getPatientQueueStatus: Query result:', result.rows);
+    
+    if (result.rows.length > 0) {
+      const row = result.rows[0];
+      console.log('getPatientQueueStatus: Found queue entry:', row);
+      return { 
+        id: row.id, 
+        queue_type: row.queue_type, 
+        appointment_id: row.appointment_id,
+        patient_id: row.patient_id, 
+        patient_name: '', 
+        doctor_id: row.doctor_id, 
+        queue_number: row.queue_number, 
+        status: row.status, 
+        reason_for_visit: row.reason_for_visit, 
+        check_in_time: row.check_in_time, 
+        consultation_start_time: row.consultation_start_time, 
+        consultation_end_time: row.consultation_end_time,
+        handled_by_staff_id: row.handled_by_staff_id,
+        created_by_staff_id: row.created_by_staff_id,
+        created_at: row.created_at,
+        updated_at: row.updated_at
+      } as any;
     }
+    
+    console.log('getPatientQueueStatus: No queue entry found');
     return null;
-  } catch {
+  } catch (error) {
+    console.error('getPatientQueueStatus: Error:', error);
     return null;
   }
 };
 
 export const moveWalkInToEnd = async (queueId: string): Promise<void> => {
   await pool.query(
-    `UPDATE walk_in_queue AS wq
-     SET queue_number = get_next_queue_number(wq.doctor_id, CURRENT_DATE)
-     WHERE wq.id = $1`,
+    `UPDATE queue AS q
+     SET queue_number = get_next_queue_number(q.doctor_id, CURRENT_DATE)
+     WHERE q.id = $1 AND q.queue_type = 'walk-in'`,
     [queueId]
   );
 };

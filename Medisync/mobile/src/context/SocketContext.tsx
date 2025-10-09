@@ -139,6 +139,31 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         // This will be handled by the useProfileUpdate hook
       });
 
+      // Listen for queue events
+      newSocket.on('queue:update', (data) => {
+        console.log('SocketContext - Queue update received:', data);
+      });
+
+      newSocket.on('queue:patient:joined', (data) => {
+        console.log('SocketContext - Patient joined queue:', data);
+      });
+
+      newSocket.on('queue:patient:left', (data) => {
+        console.log('SocketContext - Patient left queue:', data);
+      });
+
+      newSocket.on('queue:status:changed', (data) => {
+        console.log('SocketContext - Queue status changed:', data);
+      });
+
+      newSocket.on('queue:patient:called', (data) => {
+        console.log('SocketContext - Patient called:', data);
+      });
+
+      newSocket.on('queue:patient_updated', (data) => {
+        console.log('SocketContext - Patient updated:', data);
+      });
+
       return newSocket;
     } catch (error) {
       console.error('SocketContext - Failed to create socket connection:', error);

@@ -21,21 +21,29 @@ const getNetworkIP = (): string => {
       return hostname;
     }
     
-    // For mobile, use Expo logic
+    // For mobile, use Expo logic with multiple fallbacks
     if (isMobile) {
       // Check if the expoConfig is available (modern Expo versions)
       if (Constants.expoConfig?.hostUri) {
         const hostUri = Constants.expoConfig.hostUri;
         if (hostUri && typeof hostUri === 'string') {
-          return hostUri.split(':')[0];
+          const ip = hostUri.split(':')[0];
+          if (ip && ip !== 'localhost' && ip !== '127.0.0.1') {
+            console.log('NetworkConfig: Using expoConfig hostUri IP:', ip);
+            return ip;
+          }
         }
       }
       
       // Fallback for older Expo manifest formats
-      if (Constants.manifest?.debuggerHost) {
-        const debuggerHost = Constants.manifest.debuggerHost;
+      if (Constants.manifest && 'debuggerHost' in Constants.manifest) {
+        const debuggerHost = (Constants.manifest as any).debuggerHost;
         if (debuggerHost && typeof debuggerHost === 'string') {
-          return debuggerHost.split(':')[0];
+          const ip = debuggerHost.split(':')[0];
+          if (ip && ip !== 'localhost' && ip !== '127.0.0.1') {
+            console.log('NetworkConfig: Using manifest debuggerHost IP:', ip);
+            return ip;
+          }
         }
       }
       
@@ -45,13 +53,28 @@ const getNetworkIP = (): string => {
         if (Constants.manifest2?.extra?.expoGo?.debuggerHost) {
           const debuggerHost = Constants.manifest2.extra.expoGo.debuggerHost;
           if (debuggerHost && typeof debuggerHost === 'string') {
-            return debuggerHost.split(':')[0];
+            const ip = debuggerHost.split(':')[0];
+            if (ip && ip !== 'localhost' && ip !== '127.0.0.1') {
+              console.log('NetworkConfig: Using manifest2 debuggerHost IP:', ip);
+              return ip;
+            }
           }
+        }
+      }
+      
+      // Try to detect from Expo development server
+      if (Constants.expoConfig?.hostUri) {
+        const hostUri = Constants.expoConfig.hostUri;
+        if (hostUri && typeof hostUri === 'string') {
+          const ip = hostUri.split(':')[0];
+          console.log('NetworkConfig: Using expoConfig hostUri (fallback):', ip);
+          return ip;
         }
       }
     }
     
     // Final fallback
+    console.log('NetworkConfig: Using localhost fallback');
     return 'localhost';
   } catch (error) {
     console.warn('NetworkConfig: Error detecting network IP, using fallback:', error);
@@ -59,45 +82,8 @@ const getNetworkIP = (): string => {
   }
 };
 
-// --- Dynamically Get the Host URI (for mobile) ---
-const getHostUri = (): string => {
-  try {
-    // Check if the expoConfig is available (modern Expo versions)
-    if (Constants.expoConfig?.hostUri) {
-      const hostUri = Constants.expoConfig.hostUri;
-      if (hostUri && typeof hostUri === 'string') {
-        return hostUri.split(':')[0];
-      }
-    }
-    
-    // Fallback for older Expo manifest formats
-    if (Constants.manifest?.debuggerHost) {
-      const debuggerHost = Constants.manifest.debuggerHost;
-      if (debuggerHost && typeof debuggerHost === 'string') {
-        return debuggerHost.split(':')[0];
-      }
-    }
-    
-    // Additional fallback for development builds
-    if (__DEV__) {
-      if (Constants.manifest2?.extra?.expoGo?.debuggerHost) {
-        const debuggerHost = Constants.manifest2.extra.expoGo.debuggerHost;
-        if (debuggerHost && typeof debuggerHost === 'string') {
-          return debuggerHost.split(':')[0];
-        }
-      }
-    }
-    
-    // Final fallback if no host is found
-    return 'localhost';
-  } catch (error) {
-    console.warn('NetworkConfig: Error getting host URI, using fallback:', error);
-    return 'localhost';
-  }
-};
-
 // The dynamically determined IP address of your development machine
-const LOCAL_IP = getHostUri();
+const LOCAL_IP = getNetworkIP();
 
 // --- Network Configuration ---
 export const getNetworkConfig = () => {
@@ -126,17 +112,25 @@ export const getNetworkConfig = () => {
       };
     }
     
-    // For mobile, use dynamic IP detection
-    const mobileBackendUrl = `http://${LOCAL_IP}:3001`;
+    // For mobile, use smart fallback system
+    const backendIP = getSmartFallbackIP();
+    const mobileBackendUrl = `http://${backendIP}:3001`;
+    
+    console.log('NetworkConfig: Using backend IP:', backendIP);
+    console.log('NetworkConfig: Mobile backend URL:', mobileBackendUrl);
+    console.log('NetworkConfig: Manual override set:', !!manualBackendIP);
+    console.log('NetworkConfig: Detected LOCAL_IP:', LOCAL_IP);
+    
     return {
       backendUrl: mobileBackendUrl,
       socketUrl: mobileBackendUrl,
     };
   } catch (error) {
     console.warn('NetworkConfig: Error in getNetworkConfig, using fallback:', error);
+    const fallbackIP = getSmartFallbackIP();
     return {
-      backendUrl: 'http://localhost:3001',
-      socketUrl: 'http://localhost:3001',
+      backendUrl: `http://${fallbackIP}:3001`,
+      socketUrl: `http://${fallbackIP}:3001`,
     };
   }
 };
@@ -147,7 +141,8 @@ export const getBackendUrl = () => {
     return getNetworkConfig().backendUrl;
   } catch (error) {
     console.warn('NetworkConfig: Error getting backend URL, using fallback:', error);
-    return 'http://localhost:3001';
+    const fallbackIP = getSmartFallbackIP();
+    return `http://${fallbackIP}:3001`;
   }
 };
 
@@ -156,7 +151,8 @@ export const getSocketUrl = () => {
     return getNetworkConfig().socketUrl;
   } catch (error) {
     console.warn('NetworkConfig: Error getting socket URL, using fallback:', error);
-    return 'http://localhost:3001';
+    const fallbackIP = getSmartFallbackIP();
+    return `http://${fallbackIP}:3001`;
   }
 };
 
@@ -168,57 +164,13 @@ export const getApiUrl = (endpoint: string) => {
     return apiUrl;
   } catch (error) {
     console.warn('NetworkConfig: Error getting API URL, using fallback:', error);
-    const fallbackUrl = `http://localhost:3001/api${endpoint}`;
+    const fallbackIP = getSmartFallbackIP();
+    const fallbackUrl = `http://${fallbackIP}:3001/api${endpoint}`;
     console.log('NetworkConfig - Using fallback URL:', fallbackUrl);
     return fallbackUrl;
   }
 };
 
-// --- Simple IP Detection for Web ---
-export const getCurrentNetworkIP = (): Promise<string> => {
-  return new Promise((resolve) => {
-    try {
-      if (isWeb && typeof window !== 'undefined' && window.location) {
-        const hostname = window.location.hostname;
-        resolve(hostname);
-      } else {
-        resolve('localhost');
-      }
-    } catch (error) {
-      console.warn('NetworkConfig: Error in getCurrentNetworkIP, using fallback:', error);
-      resolve('localhost');
-    }
-  });
-};
-
-// --- Web-specific direct access ---
-export const getWebBackendUrl = (): string => {
-  try {
-    if (!isWeb) return 'http://localhost:3001';
-    
-    if (typeof window !== 'undefined' && window.location) {
-      const hostname = window.location.hostname;
-      if (hostname === 'localhost' || hostname === '127.0.0.1') {
-        return 'http://localhost:3001';
-      }
-      return `http://${hostname}:3001`;
-    }
-    return 'http://localhost:3001';
-  } catch (error) {
-    console.warn('NetworkConfig: Error in getWebBackendUrl, using fallback:', error);
-    return 'http://localhost:3001';
-  }
-};
-
-export const getWebApiUrl = (endpoint: string): string => {
-  try {
-    const backendUrl = getWebBackendUrl();
-    return `${backendUrl}/api${endpoint}`;
-  } catch (error) {
-    console.warn('NetworkConfig: Error in getWebApiUrl, using fallback:', error);
-    return `http://localhost:3001/api${endpoint}`;
-  }
-};
 
 // --- Manual IP Override (for when auto-detection fails) ---
 let manualBackendIP: string | null = null;
@@ -232,69 +184,52 @@ export const getManualBackendIP = (): string | null => {
   return manualBackendIP;
 };
 
-// --- Override-aware backend URL ---
-export const getBackendUrlWithOverride = (): string => {
-  try {
-    if (manualBackendIP) {
-      return `http://${manualBackendIP}:3001`;
-    }
-    return getBackendUrl();
-  } catch (error) {
-    console.warn('NetworkConfig: Error in getBackendUrlWithOverride, using fallback:', error);
-    return 'http://localhost:3001';
+// --- Smart Fallback IP Detection ---
+const getSmartFallbackIP = (): string => {
+  // Priority order: manual override > detected IP > common fallbacks
+  if (manualBackendIP) {
+    console.log('NetworkConfig: Using manual override IP:', manualBackendIP);
+    return manualBackendIP;
   }
+  
+  if (LOCAL_IP && LOCAL_IP !== 'localhost' && LOCAL_IP !== '127.0.0.1') {
+    console.log('NetworkConfig: Using detected IP:', LOCAL_IP);
+    return LOCAL_IP;
+  }
+  
+  // Try to detect from current network context
+  const detectedIP = getNetworkIP();
+  if (detectedIP && detectedIP !== 'localhost' && detectedIP !== '127.0.0.1') {
+    console.log('NetworkConfig: Using network detected IP:', detectedIP);
+    return detectedIP;
+  }
+  
+  // Common development IPs as last resort
+  const commonIPs = ['10.58.225.86', '192.168.1.100', '192.168.0.100', 'localhost'];
+  console.log('NetworkConfig: Using localhost fallback');
+  return 'localhost';
 };
 
-export const getApiUrlWithOverride = (endpoint: string): string => {
-  try {
-    const backendUrl = getBackendUrlWithOverride();
-    return `${backendUrl}/api${endpoint}`;
-  } catch (error) {
-    console.warn('NetworkConfig: Error in getApiUrlWithOverride, using fallback:', error);
-    return `http://localhost:3001/api${endpoint}`;
-  }
-};
 
 // --- Debug Information ---
 export const getDebugInfo = () => {
   const debugInfo = {
     platform: Platform.OS,
-    isWeb,
     isMobile,
-    expoConfig: Constants.expoConfig,
-    manifest: Constants.manifest,
-    manifest2: Constants.manifest2,
     localIP: LOCAL_IP,
     manualIP: manualBackendIP,
-    networkConfig: getNetworkConfig(),
+    smartFallbackIP: getSmartFallbackIP(),
+    backendUrl: getBackendUrl(),
+    socketUrl: getSocketUrl(),
   };
   console.log('NetworkConfig - Debug info:', debugInfo);
-  return debugInfo;
-};
-
-// --- Network Troubleshooting Helper ---
-export const troubleshootNetwork = () => {
-  const debugInfo = getDebugInfo();
-  console.group('🔍 Network Configuration Debug Info');
-  console.log('Platform:', debugInfo.platform);
-  console.log('Is Web:', debugInfo.isWeb);
-  console.log('Is Mobile:', debugInfo.isMobile);
-  console.log('Expo Config:', debugInfo.expoConfig);
-  console.log('Manifest:', debugInfo.manifest);
-  console.log('Manifest2:', debugInfo.manifest2);
-  console.log('Detected Local IP:', debugInfo.localIP);
-  console.log('Manual IP Override:', debugInfo.manualIP);
-  console.log('Network Config:', debugInfo.networkConfig);
-  console.log('Backend URL:', getBackendUrl());
-  console.log('Socket URL:', getSocketUrl());
-  console.groupEnd();
-  
   return debugInfo;
 };
 
 // --- Quick Network Test ---
 export const testNetworkConnection = async (): Promise<{ success: boolean; error?: string; url: string }> => {
   const url = getBackendUrl();
+  console.log('Testing connection to:', url);
   try {
     // Create an AbortController for timeout functionality
     const controller = new AbortController();
@@ -306,8 +241,10 @@ export const testNetworkConnection = async (): Promise<{ success: boolean; error
     });
     
     clearTimeout(timeoutId);
+    console.log('Connection test result:', response.ok);
     return { success: response.ok, url };
   } catch (error) {
+    console.log('Connection test error:', error);
     if (error instanceof Error && error.name === 'AbortError') {
       return { 
         success: false, 
@@ -319,6 +256,38 @@ export const testNetworkConnection = async (): Promise<{ success: boolean; error
       success: false, 
       error: error instanceof Error ? error.message : 'Unknown error',
       url 
+    };
+  }
+};
+
+// --- Auto-detect and set best IP ---
+export const autoDetectAndSetIP = async (): Promise<{ success: boolean; detectedIP?: string; error?: string }> => {
+  try {
+    console.log('NetworkConfig: Starting auto-detection...');
+    
+    // Get the current detected IP
+    const detectedIP = getSmartFallbackIP();
+    console.log('NetworkConfig: Detected IP:', detectedIP);
+    
+    // Test the connection
+    const testResult = await testNetworkConnection();
+    
+    if (testResult.success) {
+      console.log('NetworkConfig: Auto-detection successful with IP:', detectedIP);
+      return { success: true, detectedIP };
+    } else {
+      console.log('NetworkConfig: Auto-detection failed');
+      return { 
+        success: false, 
+        error: 'Could not connect to backend with detected IP',
+        detectedIP 
+      };
+    }
+  } catch (error) {
+    console.error('NetworkConfig: Auto-detection error:', error);
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Unknown error' 
     };
   }
 };

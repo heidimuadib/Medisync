@@ -39,16 +39,17 @@ export default function Container() {
 
   return (
     <View style={containerStyle}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 16, marginTop: 12 }}>
-        <Text style={styles.title}>Queue</Text>
+      <View style={styles.header}>
+        <Text style={styles.leftTitle}>Medisync</Text>
+        <Text style={styles.rightTitle}>Queueing</Text>
         <TouchableOpacity
           onPress={() => {
             setShowHistory(true);
             loadHistory();
           }}
-          style={{ padding: 8 }}
+          style={styles.historyButton}
         >
-          <Text style={{ color: '#2563eb', fontWeight: 'bold', fontSize: 16 }}>See History</Text>
+          <Text style={styles.historyButtonText}>See History</Text>
         </TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={scrollContentStyle}>
@@ -180,6 +181,32 @@ const styles = StyleSheet.create({
   },
   
   // Shared styles
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    marginBottom: 16,
+  },
+  leftTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  rightTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#3b82f6',
+  },
+  historyButton: {
+    padding: 8,
+  },
+  historyButtonText: {
+    color: '#2563eb',
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
   title: { 
     fontSize: 22, 
     fontWeight: '800', 

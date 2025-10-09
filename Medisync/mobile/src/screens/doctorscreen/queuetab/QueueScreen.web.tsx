@@ -1,8 +1,6 @@
 import React from 'react';
-import Container from '../sharedUI/queue/Container';
+import { DoctorQueueContainer } from '../../shared_queueing';
 
 export default function QueueScreen() {
-  return <Container />;
+  return <DoctorQueueContainer />;
 }
-
-

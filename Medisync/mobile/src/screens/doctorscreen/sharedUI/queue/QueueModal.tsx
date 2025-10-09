@@ -123,9 +123,9 @@ export default function QueueModal({
         <View style={styles.queueNumberContainer}>
           <Text style={styles.queueNumber}>#{patient.queue_number}</Text>
         </View>
-        <View style={[styles.queueTypeBadge, patient.queue_type === 'walk_in' ? styles.walkInBadge : styles.scheduledBadge]}>
+        <View style={[styles.queueTypeBadge, patient.queue_type === 'walk-in' ? styles.walkInBadge : styles.scheduledBadge]}>
           <Text style={styles.queueTypeText}>
-            {patient.queue_type === 'walk_in' ? 'Walk-in' : 'Scheduled'}
+            {patient.queue_type === 'walk-in' ? 'Walk-in' : 'Scheduled'}
           </Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: getStatusColor(patient.status) + '20' }]}>

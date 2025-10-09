@@ -31,9 +31,9 @@ export default function YourQueueCard({
       <View style={styles.header}>
         <Text style={styles.cardTitle}>Your Queue Status</Text>
         {queueType && (
-          <View style={[styles.queueTypeBadge, queueType === 'walk_in' ? styles.walkInBadge : styles.scheduledBadge]}>
+          <View style={[styles.queueTypeBadge, queueType === 'walk-in' ? styles.walkInBadge : styles.scheduledBadge]}>
             <Text style={styles.queueTypeText}>
-              {queueType === 'walk_in' ? 'Walk-in' : 'Scheduled'}
+              {queueType === 'walk-in' ? 'Walk-in' : 'Scheduled'}
             </Text>
           </View>
         )}
@@ -70,7 +70,7 @@ export default function YourQueueCard({
           )}
 
           {/* Reason for Visit (Walk-in only) */}
-          {queueType === 'walk_in' && reasonForVisit && (
+          {queueType === 'walk-in' && reasonForVisit && (
             <View style={styles.infoSection}>
               <Text style={styles.sectionTitle}>Reason for Visit</Text>
               <Text style={styles.reasonText}>{reasonForVisit}</Text>

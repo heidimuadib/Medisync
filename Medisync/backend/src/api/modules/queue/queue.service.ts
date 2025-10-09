@@ -48,7 +48,7 @@ const getDoctorQueueDirect = async (doctorUserId: string) => {
   const doctorId = doctorResult.rows[0].id;
   const result = await pool.query(
     `SELECT 
-      'scheduled' as queue_type,
+      q.queue_type,
       q.id,
       pu.first_name as patient_first_name,
       pu.last_name as patient_last_name,
@@ -57,38 +57,18 @@ const getDoctorQueueDirect = async (doctorUserId: string) => {
       q.check_in_time,
       q.consultation_start_time,
       q.consultation_end_time,
-      a.reason_for_visit,
-      a.patient_id,
-      a.id as appointment_id,
-      NULL as walk_in_reason
+      q.reason_for_visit,
+      q.patient_id,
+      q.appointment_id,
+      q.handled_by_staff_id,
+      q.created_by_staff_id,
+      q.created_at,
+      q.updated_at
     FROM queue q
-    JOIN appointments a ON q.appointment_id = a.id
-    JOIN patients p ON a.patient_id = p.id
-    JOIN users pu ON p.user_id = u.id
+    JOIN patients p ON q.patient_id = p.id
+    JOIN users pu ON p.user_id = pu.id
     WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE
-    
-    UNION ALL
-    
-    SELECT 
-      'walk_in' as queue_type,
-      wq.id,
-      pu.first_name as patient_first_name,
-      pu.last_name as patient_last_name,
-      wq.queue_number,
-      wq.status,
-      wq.check_in_time,
-      wq.consultation_start_time,
-      wq.consultation_end_time,
-      NULL as appointment_reason,
-      wq.patient_id,
-      NULL as appointment_id,
-      wq.reason_for_visit as walk_in_reason
-    FROM walk_in_queue wq
-    JOIN patients p ON wq.patient_id = p.id
-    JOIN users pu ON p.user_id = u.id
-    WHERE wq.doctor_id = $1 AND wq.queue_date = CURRENT_DATE
-    
-    ORDER BY queue_number ASC`,
+    ORDER BY q.queue_number ASC`,
     [doctorId]
   );
   return result.rows.map((row: any) => ({
@@ -100,15 +80,27 @@ const getDoctorQueueDirect = async (doctorUserId: string) => {
     check_in_time: row.check_in_time,
     consultation_start_time: row.consultation_start_time,
     consultation_end_time: row.consultation_end_time,
-    reason_for_visit: row.walk_in_reason || row.reason_for_visit,
+    reason_for_visit: row.reason_for_visit,
     doctor_id: doctorId,
-    patient_id: row.patient_id || null,
-    appointment_id: row.appointment_id || null
+    patient_id: row.patient_id,
+    appointment_id: row.appointment_id,
+    handled_by_staff_id: row.handled_by_staff_id,
+    created_by_staff_id: row.created_by_staff_id,
+    created_at: row.created_at,
+    updated_at: row.updated_at
   }));
 };
 
 export const addPatientToWalkInQueue = async (patientId: string, doctorId: string, reasonForVisit?: string) => {
   return await queueModel.addPatientToWalkInQueue(patientId, doctorId, reasonForVisit);
+};
+
+export const addPatientToQueue = async (patientId: string, doctorId: string, queueType: 'walk-in' | 'appointment', reasonForVisit?: string, appointmentId?: string) => {
+  return await queueModel.addPatientToQueue(patientId, doctorId, queueType, reasonForVisit, appointmentId);
+};
+
+export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'appointment') => {
+  return await queueModel.getQueueByType(doctorId, queueType);
 };
 
 export const removePatientFromWalkInQueue = async (patientId: string) => {

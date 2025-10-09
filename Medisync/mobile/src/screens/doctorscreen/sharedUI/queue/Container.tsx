@@ -5,7 +5,6 @@ import { useSocket } from '../../../../context/SocketContext';
 import { advanceDoctorQueue, fetchDoctorQueue, markCurrentPatientAsFinished } from '../../../../services/doctorService';
 import NowServingCard from './NowServingCard';
 import UpcomingList from './UpcomingList';
-import QueueStats from './QueueStats';
 import ActionBar from './ActionBar';
 
 export type QueueEntry = {
@@ -167,14 +166,6 @@ export default function Container() {
     finished: finished.length 
   });
 
-  const queueStats = useMemo(() => ({
-    total: queue.length,
-    waiting: waiting.length,
-    inConsultation: nowServing ? 1 : 0,
-    finished: finished.length,
-    walkInCount: queue.filter(q => q.queue_type === 'walk_in').length,
-    scheduledCount: queue.filter(q => q.queue_type === 'scheduled').length
-  }), [queue, waiting, nowServing, finished]);
 
   const handleNext = useCallback(async () => {
     console.log('handleNext called - doctorId:', doctorId, 'waiting.length:', waiting.length);
@@ -348,7 +339,10 @@ export default function Container() {
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
       >
-        <Text style={dynamicStyles.title}>Queue Management</Text>
+        <View style={styles.header}>
+          <Text style={styles.leftTitle}>Medisync</Text>
+          <Text style={styles.rightTitle}>Queueing</Text>
+        </View>
         {!doctorId ? <Text style={styles.error}>Missing doctor ID (user context not loaded)</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {loading ? (
@@ -358,12 +352,6 @@ export default function Container() {
         ) : (
           <View style={dynamicStyles.layout}>
             <View style={dynamicStyles.leftColumn}>
-              <QueueStats 
-                {...queueStats} 
-                isMobile={isMobile} 
-                isTablet={isTablet} 
-                isDesktop={isDesktop} 
-              />
               <NowServingCard 
                 entry={nowServing} 
                 isMobile={isMobile} 
@@ -403,6 +391,24 @@ export default function Container() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    marginBottom: 16,
+  },
+  leftTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  rightTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#3b82f6',
+  },
   loadingWrap: {
     marginTop: 40,
     alignItems: 'center',

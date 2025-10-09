@@ -170,6 +170,38 @@ class SocketService {
     if (!this.io) return [];
     return Array.from(this.io.sockets.sockets.keys());
   }
+
+  // Emit to a specific room
+  emitToRoom(room: string, event: string, data: any) {
+    if (!this.io) {
+      console.log('Socket.IO not initialized, cannot emit to room');
+      return;
+    }
+
+    try {
+      console.log(`🔔 Emitting ${event} to room: ${room}`, data);
+      this.io.to(room).emit(event, data);
+      console.log(`✅ Successfully emitted ${event} to room: ${room}`);
+    } catch (error) {
+      console.error(`❌ Error emitting ${event} to room ${room}:`, error);
+    }
+  }
+
+  // Emit globally
+  emitGlobal(event: string, data: any) {
+    if (!this.io) {
+      console.log('Socket.IO not initialized, cannot emit globally');
+      return;
+    }
+
+    try {
+      console.log(`🔔 Emitting ${event} globally`, data);
+      this.io.emit(event, data);
+      console.log(`✅ Successfully emitted ${event} globally`);
+    } catch (error) {
+      console.error(`❌ Error emitting ${event} globally:`, error);
+    }
+  }
 }
 
 // Export singleton instance

@@ -71,6 +71,16 @@ export const completeSignup = async (token: string, password: string) => {
     profile_picture_url: undefined,
   };
   const user = await createUserInDb(newUser);
+  
+  // Create patient profile for PATIENT role users
+  if (user.role === 'PATIENT') {
+    const { pool } = await import('../../../config/database');
+    await pool.query(
+      'INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES ($1, $2, $3, $4)',
+      [user.id, '1990-01-01', 'OTHER', 'Address not provided']
+    );
+  }
+  
   global.tempUsers.delete(userEmail);
   return { message: 'Account created successfully. You can now log in.', user: { id: user.id, email: user.email, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url } };
 };
@@ -91,6 +101,16 @@ export const register = async (userData: any) => {
     email_verification_expires: verificationExpires,
   };
   const user = await createUserInDb(newUser);
+  
+  // Create patient profile for PATIENT role users
+  if (user.role === 'PATIENT') {
+    const { pool } = await import('../../../config/database');
+    await pool.query(
+      'INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES ($1, $2, $3, $4)',
+      [user.id, '1990-01-01', 'OTHER', 'Address not provided']
+    );
+  }
+  
   await sendVerificationEmail(user.email, verificationToken, user.first_name);
   return { user: { id: user.id, email: user.email, first_name: user.first_name, last_name: user.last_name, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url }, message: 'Registration successful. Please check your email for verification code.' };
 };

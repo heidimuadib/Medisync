@@ -29,14 +29,14 @@ function getPriorityBucket(item: DoctorQueueItem, nowTs: number) {
   // Late rule: scheduled but checked in after appointment time => treat as walk-in front
   const isLate = apptTs !== null && checkTs !== null && checkTs > apptTs;
 
-  if (item.type === 'SCHEDULED' && apptTs !== null && checkTs !== null && !isLate) {
+  if (item.type === 'appointment' && apptTs !== null && checkTs !== null && !isLate) {
     if (apptTs <= nowTs) {
       // Priority 1: on-time/early scheduled who have checked in, sorted by appointment time
       return { bucket: 0, key: apptTs };
     }
   }
 
-  if (isLate || item.type === 'WALK_IN') {
+  if (isLate || item.type === 'walk-in') {
     // Priority 2: walk-ins and late scheduled
     // Put late scheduled slightly ahead within the walk-in bucket
     const base = isLate ? 0 : 1;
