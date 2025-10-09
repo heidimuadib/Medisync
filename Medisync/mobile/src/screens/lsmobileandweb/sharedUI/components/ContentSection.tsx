@@ -25,6 +25,7 @@ const styles = StyleSheet.create({
   section: {
     width: '100%',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   header: {
     marginBottom: 32,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, ViewProps } from 'react-native';
+import { View, StyleSheet, ViewProps, Platform, Dimensions } from 'react-native';
 import Logo from './Logo';
 
 interface ScreenLayoutProps extends ViewProps {
@@ -7,6 +7,10 @@ interface ScreenLayoutProps extends ViewProps {
   showLogo?: boolean;
   variant?: 'auth' | 'form' | 'content';
 }
+
+const { width: screenWidth } = Dimensions.get('window');
+const isWeb = Platform.OS === 'web';
+const isLargeScreen = screenWidth > 768;
 
 export default function ScreenLayout({ 
   children, 
@@ -33,26 +37,54 @@ export default function ScreenLayout({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
-    paddingHorizontal: 20,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: isLargeScreen ? 40 : 20,
+    ...(isLargeScreen && {
+      backgroundColor: '#f8fafc',
+      justifyContent: 'center',
+      alignItems: 'center',
+    }),
   },
   auth: {
     justifyContent: 'center',
     alignItems: 'center',
+    ...(isLargeScreen && {
+      paddingVertical: 40,
+    }),
   },
   form: {
     justifyContent: 'flex-start',
-    paddingTop: 40,
+    paddingTop: isLargeScreen ? 20 : 40,
+    ...(isLargeScreen && {
+      paddingVertical: 20,
+    }),
   },
   content: {
     justifyContent: 'flex-start',
-    paddingTop: 20,
+    paddingTop: isLargeScreen ? 10 : 20,
     flex: 1,
     width: '100%',
     alignItems: 'center',
+    ...(isLargeScreen && {
+      maxWidth: 400,
+      backgroundColor: '#ffffff',
+      borderRadius: 16,
+      paddingHorizontal: 32,
+      paddingVertical: 40,
+      shadowColor: '#000',
+      shadowOffset: {
+        width: 0,
+        height: 4,
+      },
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      elevation: 8,
+      alignSelf: 'center',
+      marginHorizontal: 'auto',
+    }),
   },
   logoContainer: {
-    marginBottom: 40,
+    marginBottom: isLargeScreen ? 24 : 40,
     alignItems: 'center',
   },
 });

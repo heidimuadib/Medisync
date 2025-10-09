@@ -1,7 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Alert, View, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import axios from 'axios';
+import { getApiUrl } from '../../../utils/networkConfig';
 // Conditional import for web-only
 const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavigate : () => null;
 
@@ -13,7 +16,8 @@ import {
   Input, 
   PasswordInput, 
   Button, 
-  LinkButton 
+  LinkButton,
+  AccountNotExistsModal
 } from '../sharedUI';
 
 // Import shared logic hooks
@@ -34,18 +38,45 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const isWeb = Platform.OS === 'web';
 
 export default function LoginScreen() {
+  // Account not exists modal state
+  const [showAccountNotExistsModal, setShowAccountNotExistsModal] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
+  
   // Platform-specific navigation
-  const navigation = isWeb ? null : useNavigation<NavigationProp>();
+  const navigation = isWeb ? null : useNavigation();
   const navigate = isWeb ? useNavigate() : null;
   
   // Use shared logic hooks
   const { formState, updateField, validateForm, getFormData } = useAuthForm('login');
   const { loading, error, handleLogin } = useAuthActions();
-  const { googleSignIn } = useAuth();
+  const { googleSignIn, setUserState } = useAuth();
 
   useEffect(() => {
     console.log('LoginScreen rendered');
   }, []);
+
+  // Modal handlers
+  const handleCloseModal = () => {
+    setShowAccountNotExistsModal(false);
+    setUserEmail('');
+  };
+
+  const handleSignUpInstead = () => {
+    handleCloseModal();
+    handleNavigate('Register');
+  };
+
+  const handleTryDifferentAccount = async () => {
+    handleCloseModal();
+    // Force sign-out to show account picker again
+    try {
+      await GoogleSignin.signOut();
+      await handleGoogleSignIn();
+    } catch (error) {
+      console.log('Error in handleTryDifferentAccount:', error);
+      await handleGoogleSignIn();
+    }
+  };
 
   const handleSubmit = async () => {
     const validationError = validateForm();
@@ -70,18 +101,78 @@ export default function LoginScreen() {
 
   const handleGoogleSignIn = async () => {
     try {
-      const { isNewUser } = await googleSignIn();
+      // Force sign-out first to ensure picker appears
+      await GoogleSignin.signOut();
       
-      // Google Sign-In successful - user is now authenticated
-      // Navigation will be handled automatically by the navigation system
-      console.log('Google Sign-In completed successfully');
+      // Get Google account info
+      const userInfo = await GoogleSignin.signIn();
+      const idToken = (userInfo as any).data?.idToken;
       
-      if (!isWeb) {
-        Alert.alert('Success', 'Welcome back to MediSync!');
+      if (!idToken) {
+        // User canceled the sign-in process
+        console.log('ℹ️ User canceled Google Sign-In');
+        return;
+      }
+
+      // Get user email for display
+      const email = (userInfo as any).data?.user?.email;
+      
+      // Call backend to check if account exists (without creating new account)
+      try {
+        const response = await axios.post(getApiUrl('/auth/google'), { idToken });
+        const { user: loggedInUser, token, isNewUser } = response.data;
+
+        if (isNewUser) {
+          // Account doesn't exist - show modal instead of creating account
+          console.log('⚠️ Account does not exist, showing warning modal');
+          setUserEmail(email || 'this email address');
+          setShowAccountNotExistsModal(true);
+          
+          // Sign out the user since we don't want them logged in
+          await GoogleSignin.signOut();
+        } else {
+          // Existing user - proceed with login
+          console.log('✅ Google Sign-In completed successfully');
+          
+          // Store token and update auth context
+          if (Platform.OS === 'web') {
+            localStorage.setItem('access_token', token);
+            localStorage.setItem('user', JSON.stringify(loggedInUser));
+          } else {
+            const { secureStorage } = require('../../../utils/secureStorage');
+            await secureStorage.setItem('access_token', token);
+          }
+          
+          // Update auth context
+          setUserState(loggedInUser);
+          
+          if (!isWeb) {
+            Alert.alert('Success', 'Welcome back to MediSync!');
+          }
+        }
+      } catch (backendError: any) {
+        // If backend returns 400/404, it might mean account doesn't exist
+        if (backendError.response?.status === 400 || backendError.response?.status === 404) {
+          console.log('⚠️ Account does not exist, showing warning modal');
+          setUserEmail(email || 'this email address');
+          setShowAccountNotExistsModal(true);
+          
+          // Sign out the user
+          await GoogleSignin.signOut();
+        } else {
+          throw backendError;
+        }
       }
     } catch (error: any) {
+      // Check if it's a user cancellation error
+      if (error.code === 'SIGN_IN_CANCELLED' || error.message?.includes('cancelled') || error.message?.includes('canceled')) {
+        console.log('ℹ️ User canceled Google Sign-In');
+        return; // Don't show error for user cancellation
+      }
+      
+      console.error('❌ Google Sign-In error:', error);
       if (!isWeb) {
-        Alert.alert('Error', error.message);
+        Alert.alert('Error', error.message || 'Google Sign-In failed');
       }
     }
   };
@@ -159,6 +250,15 @@ export default function LoginScreen() {
           </Typography>
         </ContentSection>
       )}
+      
+      {/* Account Not Exists Modal */}
+      <AccountNotExistsModal
+        visible={showAccountNotExistsModal}
+        onClose={handleCloseModal}
+        onSignUp={handleSignUpInstead}
+        onTryDifferentAccount={handleTryDifferentAccount}
+        userEmail={userEmail}
+      />
       
     </ScreenLayout>
   );

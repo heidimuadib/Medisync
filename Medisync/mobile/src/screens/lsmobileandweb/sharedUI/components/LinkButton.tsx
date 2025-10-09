@@ -38,9 +38,13 @@ export default function LinkButton({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    paddingVertical: 8,
   },
   text: {
     fontWeight: '600',
+    textAlign: 'center',
   },
   small: {
     fontSize: 12,
@@ -49,13 +53,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   primaryText: {
-    color: '#3498db',
+    color: '#2563eb',
   },
   secondaryText: {
-    color: '#7f8c8d',
+    color: '#64748b',
   },
   accentText: {
-    color: '#667eea',
+    color: '#2563eb',
   },
 });
 

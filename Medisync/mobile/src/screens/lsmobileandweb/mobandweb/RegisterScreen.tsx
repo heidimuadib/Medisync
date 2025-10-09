@@ -47,7 +47,7 @@ export default function RegisterScreen() {
   const { initiateSignup, verifyEmail, completeSignup, googleSignIn, logout, user, setUserState } = useAuth();
   
   // Platform-specific navigation
-  const navigation = isWeb ? null : useNavigation<NavigationProp>();
+  const navigation = isWeb ? null : useNavigation();
   const navigate = isWeb ? useNavigate() : null;
 
   useEffect(() => {
@@ -110,7 +110,9 @@ export default function RegisterScreen() {
       const idToken = (userInfo as any).data?.idToken;
       
       if (!idToken) {
-        throw new Error('No ID token received from Google Sign-In');
+        // User likely canceled the sign-in process - this is not an error
+        console.log('ℹ️ User canceled Google Sign-In');
+        return; // Just return without showing an error
       }
 
       // Call the existing backend endpoint to check account status
@@ -159,6 +161,12 @@ export default function RegisterScreen() {
         await GoogleSignin.signOut();
       }
     } catch (error: any) {
+      // Check if it's a user cancellation error
+      if (error.code === 'SIGN_IN_CANCELLED' || error.message?.includes('cancelled') || error.message?.includes('canceled')) {
+        console.log('ℹ️ User canceled Google Sign-In');
+        return; // Don't show error for user cancellation
+      }
+      
       const errorMessage = error.message || 'Google sign-up failed';
       setError(errorMessage);
       if (!isWeb) {

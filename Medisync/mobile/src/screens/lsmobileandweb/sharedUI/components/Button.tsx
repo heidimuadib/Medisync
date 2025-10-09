@@ -1,12 +1,15 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, TouchableOpacityProps } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet, TouchableOpacityProps, Platform, Dimensions } from 'react-native';
 
 interface ButtonProps extends TouchableOpacityProps {
-  variant?: 'primary' | 'secondary' | 'text';
+  variant?: 'primary' | 'secondary' | 'text' | 'google';
   size?: 'small' | 'medium' | 'large';
   loading?: boolean;
   title: string;
 }
+
+const { width: screenWidth } = Dimensions.get('window');
+const isLargeScreen = screenWidth > 768;
 
 export default function Button({ 
   variant = 'primary', 
@@ -25,7 +28,9 @@ export default function Button({
     } else if (variant === 'secondary') {
       baseStyle.push(styles.secondary);
     } else if (variant === 'text') {
-      baseStyle.push(styles.textVariantText);
+      baseStyle.push(styles.textVariant);
+    } else if (variant === 'google') {
+      baseStyle.push(styles.google);
     }
     
     if (disabled || loading) {
@@ -44,6 +49,8 @@ export default function Button({
       baseStyle.push(styles.secondaryText);
     } else if (variant === 'text') {
       baseStyle.push(styles.textVariantText);
+    } else if (variant === 'google') {
+      baseStyle.push(styles.googleText);
     }
     
     if (disabled || loading) {
@@ -77,49 +84,81 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
+    ...(isLargeScreen && {
+      borderRadius: 10,
+    }),
   },
   small: {
     paddingVertical: 12,
-    minHeight: 40,
+    minHeight: 44,
   },
   medium: {
     paddingVertical: 16,
-    minHeight: 50,
+    minHeight: 52,
   },
   large: {
-    paddingVertical: 20,
-    minHeight: 60,
+    paddingVertical: 18,
+    minHeight: 56,
   },
   primary: {
-    backgroundColor: '#3498db',
+    backgroundColor: '#2563eb',
+    shadowColor: '#2563eb',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
   },
   secondary: {
     backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: '#3498db',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+  },
+  google: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   textVariant: {
     backgroundColor: 'transparent',
   },
   disabled: {
-    backgroundColor: '#bdc3c7',
-    borderColor: '#bdc3c7',
+    backgroundColor: '#f1f5f9',
+    borderColor: '#e2e8f0',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   textBase: {
     fontSize: 16,
     fontWeight: '600',
+    ...(isLargeScreen && {
+      fontSize: 15,
+    }),
   },
   primaryText: {
     color: '#ffffff',
   },
   secondaryText: {
-    color: '#3498db',
+    color: '#475569',
+  },
+  googleText: {
+    color: '#374151',
   },
   textVariantText: {
-    color: '#3498db',
+    color: '#2563eb',
   },
   disabledText: {
-    color: '#7f8c8d',
+    color: '#94a3b8',
   },
 });
 
