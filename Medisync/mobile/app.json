@@ -3,6 +3,8 @@
     "name": "medisync-mobile",
     "slug": "medisync-mobile",
     "version": "1.0.0",
+    
+    "scheme": "medisync",
     "sdkVersion": "54.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -20,7 +22,13 @@
     "web": {
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.926860185031-2n6rd62soof3cqrh8ksi4fagruv7eq5f"
+        }
+      ]
     ],
     "extra": {
       "eas": {

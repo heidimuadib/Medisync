@@ -9,3 +9,4 @@ export { default as ScreenLayout } from './components/ScreenLayout';
 export { default as ContentSection } from './components/ContentSection';
 export { default as Typography } from './components/Typography';
 export { default as Icon } from './components/Icon';
+export { default as AccountExistsModal } from './components/AccountExistsModal';

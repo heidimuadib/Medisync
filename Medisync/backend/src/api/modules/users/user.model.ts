@@ -17,6 +17,8 @@ export const createUser = async (user: Omit<User, 'id' | 'created_at' | 'updated
     profile_picture_url, is_active, is_email_verified,
     email_verification_token, email_verification_expires
   } = user;
+  
+  // Only insert columns that exist in the current database schema
   const { rows } = await pool.query(
     `INSERT INTO users (
       email, password_hash, first_name, last_name, role, phone_number,
@@ -63,6 +65,46 @@ export const verifyUserEmail = async (id: string): Promise<User | null> => {
     [id]
   );
   return rows[0] || null;
+};
+
+export const findUserByGoogleId = async (googleId: string): Promise<User | null> => {
+  const { rows } = await pool.query('SELECT * FROM users WHERE google_id = $1', [googleId]);
+  return rows[0] || null;
+};
+
+export const updateUserProfile = async (id: string, profileData: {
+  phone_number?: string;
+  date_of_birth?: string;
+  gender?: string;
+  address?: string;
+  profile_completed?: boolean;
+}): Promise<User | null> => {
+  const { phone_number, profile_completed } = profileData;
+  
+  // Update user table
+  const userUpdates: any = {};
+  if (phone_number !== undefined) userUpdates.phone_number = phone_number;
+  if (profile_completed !== undefined) userUpdates.profile_completed = profile_completed;
+  
+  if (Object.keys(userUpdates).length > 0) {
+    await updateUser(id, userUpdates);
+  }
+  
+  // Update patient table if user is a patient
+  const { date_of_birth, gender, address } = profileData;
+  if (date_of_birth || gender || address) {
+    await pool.query(
+      `UPDATE patients SET 
+       date_of_birth = COALESCE($1, date_of_birth),
+       gender = COALESCE($2, gender),
+       address = COALESCE($3, address),
+       updated_at = NOW()
+       WHERE user_id = $4`,
+      [date_of_birth, gender, address, id]
+    );
+  }
+  
+  return await findUserById(id);
 };
 
 

@@ -10,18 +10,19 @@
   // Fallback to CWD .env (e.g., when running with tsx from project root)
   dotenv.config();
 
-  export const config = {
-    port: Number(process.env.PORT || 3001),
-    jwtSecret: process.env.JWT_SECRET || 'dev-secret',
-    db: {
-      host: process.env.DB_HOST || 'localhost',
-      port: Number(process.env.DB_PORT) || 5432,
-      user: process.env.DB_USER || 'user',
-      password: process.env.DB_PASSWORD || 'password',
-      database: process.env.DB_NAME || 'medisync',
-    },
-    cors: {
-      origin_web: process.env.CORS_ORIGIN_WEB || '*',
-      origin_mobile: process.env.CORS_ORIGIN_MOBILE || '*'
-    }
-  };
+export const config = {
+  port: Number(process.env.PORT || 3001),
+  jwtSecret: process.env.JWT_SECRET || 'dev-secret',
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  db: {
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT) || 5432,
+    user: process.env.DB_USER || 'user',
+    password: process.env.DB_PASSWORD || 'password',
+    database: process.env.DB_NAME || 'medisync',
+  },
+  cors: {
+    origin_web: process.env.CORS_ORIGIN_WEB || '*',
+    origin_mobile: process.env.CORS_ORIGIN_MOBILE || '*'
+  }
+};

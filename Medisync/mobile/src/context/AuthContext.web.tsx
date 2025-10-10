@@ -28,6 +28,7 @@ type AuthContextType = {
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   setUserState: (u: NonNullable<User>) => void;
   refreshUser: () => Promise<void>;
+  googleSignIn: () => Promise<{ isNewUser: boolean }>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -130,6 +131,116 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // This prevents logout when refresh fails
       }
     },
+    googleSignIn: async () => {
+      try {
+        console.log('🚀 Starting Google OAuth 2.0 Sign-In with FedCM');
+        console.log('🌐 Current origin:', window.location.origin);
+        console.log('🌐 Current URL:', window.location.href);
+        
+        // Use the same real Google client ID as mobile
+        const clientId = '926860185031-3s49s8ifpoqc67fb6k61m5a7h9q3nqf0.apps.googleusercontent.com'; // Real Client ID
+        
+        // Use Google Identity Services for web - REAL authentication
+        return new Promise((resolve, reject) => {
+          const handleGoogleSignIn = () => {
+            try {
+              // Initialize Google Identity Services with proper FedCM configuration
+              window.google.accounts.id.initialize({
+                client_id: clientId,
+                callback: async (response: any) => {
+                  try {
+                    console.log('🔑 Google callback received');
+                    
+                    // Send credential to backend
+                    const backendResponse = await axios.post(getApiUrl('/auth/google'), {
+                      idToken: response.credential
+                    });
+                    
+                    const { user: loggedInUser, token, isNewUser } = backendResponse.data;
+                    
+                    // Store token and update auth context
+                    localStorage.setItem('access_token', token);
+                    localStorage.setItem('user', JSON.stringify(loggedInUser));
+                    setUser(loggedInUser);
+                    
+                    console.log('🎉 Google Sign-In successful - user authenticated:', loggedInUser);
+                    resolve({ isNewUser });
+                  } catch (error: any) {
+                    console.error('❌ Backend authentication error:', error);
+                    reject(new Error('Authentication failed'));
+                  }
+                },
+                auto_select: false,
+                cancel_on_tap_outside: true
+              });
+              
+              // Use renderButton instead of prompt for better compatibility
+              const buttonDiv = document.createElement('div');
+              buttonDiv.id = 'google-signin-button';
+              buttonDiv.style.display = 'none';
+              document.body.appendChild(buttonDiv);
+              
+              // Render the Google Sign-In button
+              window.google.accounts.id.renderButton(buttonDiv, {
+                theme: 'outline',
+                size: 'large',
+                text: 'signin_with',
+                shape: 'rectangular',
+                logo_alignment: 'left'
+              });
+              
+              // Simulate button click to trigger sign-in
+              const button = buttonDiv.querySelector('div[role="button"]') as HTMLElement;
+              if (button) {
+                button.click();
+                // Clean up the button after use
+                setTimeout(() => {
+                  document.body.removeChild(buttonDiv);
+                }, 1000);
+              } else {
+                reject(new Error('Google Sign-In button not rendered'));
+              }
+              
+            } catch (error: any) {
+              console.error('❌ Google sign-in initialization error:', error);
+              reject(new Error('Google sign-in initialization failed'));
+            }
+          };
+          
+          // Check if Google API is already loaded
+          if (window.google && window.google.accounts) {
+            handleGoogleSignIn();
+            return;
+          }
+          
+          // Load Google API script
+          const script = document.createElement('script');
+          script.src = 'https://accounts.google.com/gsi/client';
+          script.async = true;
+          script.defer = true;
+          
+          script.onload = () => {
+            console.log('✅ Google API script loaded successfully');
+            if (window.google && window.google.accounts) {
+              handleGoogleSignIn();
+            } else {
+              reject(new Error('Google API failed to initialize'));
+            }
+          };
+          
+          script.onerror = () => {
+            console.error('❌ Failed to load Google API script');
+            reject(new Error('Failed to load Google API script'));
+          };
+          
+          document.head.appendChild(script);
+        });
+        
+      } catch (error: any) {
+        console.error('❌ Google OAuth 2.0 error:', error);
+        throw new Error(error.message || 'Google Sign-In failed');
+      }
+    },
   }), [user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -139,4 +250,19 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
+}
+
+// Extend Window interface for Google API
+declare global {
+  interface Window {
+    google: {
+      accounts: {
+        id: {
+          initialize: (config: any) => void;
+          prompt: (callback: (notification: any) => void) => void;
+          renderButton: (element: HTMLElement, config: any) => void;
+        };
+      };
+    };
+  }
 }

@@ -8,6 +8,7 @@ import ForgotPasswordScreen from '../screens/lsmobileandweb/mobandweb/ForgotPass
 import ResendPasswordScreen from '../screens/lsmobileandweb/mobandweb/ResendPasswordScreen';
 import EmailVerificationScreen from '../screens/lsmobileandweb/mobandweb/EmailVerificationScreen';
 import ResendVerificationScreen from '../screens/lsmobileandweb/mobandweb/ResendVerificationScreen';
+import ProfileCompletionScreen from '../screens/lsmobileandweb/mobandweb/ProfileCompletionScreen';
 import DoctorBottomTabNavigator from './native/DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './native/PatientBottomTabNavigator';
 import StaffBottomTabNavigator from './native/StaffBottomTabNavigator';
@@ -17,43 +18,50 @@ import { StaffChatScreen } from '../screens/STAFF/messages';
 
 const Stack = createNativeStackNavigator();
 
-export default function RootNavigator() {
-  const { isAuthenticated, user } = useAuth();
-  
-  return (
-    <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {!isAuthenticated ? (
-          // Auth screens when not authenticated - using unified mobandweb screens
-          <>
-            <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="Register" component={RegisterScreen} />
-            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-            <Stack.Screen name="ResendPassword" component={ResendPasswordScreen} />
-            <Stack.Screen name="EmailVerification" component={EmailVerificationScreen} />
-            <Stack.Screen name="ResendVerification" component={ResendVerificationScreen} />
-          </>
+       export default function RootNavigator() {
+         const { isAuthenticated, user } = useAuth();
+
+         return (
+           <NavigationContainer>
+             <Stack.Navigator screenOptions={{ headerShown: false }}>
+               {!isAuthenticated ? (
+                 // Auth screens when not authenticated - using unified mobandweb screens
+                 <>
+                   <Stack.Screen name="Login" component={LoginScreen} />
+                   <Stack.Screen name="Register" component={RegisterScreen} />
+                   <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+                   <Stack.Screen name="ResendPassword" component={ResendPasswordScreen} />
+                   <Stack.Screen name="EmailVerification" component={EmailVerificationScreen} />
+                   <Stack.Screen name="ResendVerification" component={ResendVerificationScreen} />
+                 </>
         ) : (
           // App screens when authenticated
           <>
-            {user?.role === 'DOCTOR' ? (
-              <>
-                <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
-                <Stack.Screen name="DoctorChat" component={DoctorChatScreen} />
-              </>
-            ) : user?.role === 'PATIENT' ? (
-              <>
-                <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
-                <Stack.Screen name="Chat" component={ChatScreen} />
-              </>
-            ) : user?.role === 'STAFF' ? (
-              <>
-                <Stack.Screen name="StaffTabs" component={StaffBottomTabNavigator} />
-                <Stack.Screen name="StaffChat" component={StaffChatScreen} />
-              </>
+            {/* Profile completion screen for users who haven't completed their profile */}
+            {!user?.profile_completed ? (
+              <Stack.Screen name="ProfileCompletion" component={ProfileCompletionScreen} />
             ) : (
-              // Fallback for any other roles
-              <Stack.Screen name="Login" component={LoginScreen} />
+              <>
+                {user?.role === 'DOCTOR' ? (
+                  <>
+                    <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
+                    <Stack.Screen name="DoctorChat" component={DoctorChatScreen} />
+                  </>
+                ) : user?.role === 'PATIENT' ? (
+                  <>
+                    <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
+                    <Stack.Screen name="Chat" component={ChatScreen} />
+                  </>
+                ) : user?.role === 'STAFF' ? (
+                  <>
+                    <Stack.Screen name="StaffTabs" component={StaffBottomTabNavigator} />
+                    <Stack.Screen name="StaffChat" component={StaffChatScreen} />
+                  </>
+                ) : (
+                  // Fallback for any other roles
+                  <Stack.Screen name="Login" component={LoginScreen} />
+                )}
+              </>
             )}
           </>
         )}

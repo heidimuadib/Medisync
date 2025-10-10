@@ -146,7 +146,7 @@ CREATE TYPE discount_type AS ENUM ('PERCENTAGE', 'FIXED_AMOUNT', 'SC_PWD', 'SENI
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     email VARCHAR(255) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
+    password_hash VARCHAR(255), -- Made nullable for Google OAuth users
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     phone_number VARCHAR(20) UNIQUE,
@@ -159,10 +159,16 @@ CREATE TABLE users (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     reset_password_token VARCHAR(255),
-    reset_password_expires TIMESTAMPTZ
+    reset_password_expires TIMESTAMPTZ,
+    -- Google OAuth fields
+    google_id VARCHAR(255) UNIQUE,
+    auth_provider VARCHAR(20) DEFAULT 'email', -- 'email' or 'google'
+    profile_completed BOOLEAN DEFAULT false
 );
 -- Index for faster email lookups during login
 CREATE INDEX idx_users_email ON users(email);
+-- Index for Google OAuth lookups
+CREATE INDEX idx_users_google_id ON users(google_id);
 
 
 -- Table: specializations

@@ -9,6 +9,8 @@ import {
   initiateSignup,
   completeSignup
 } from './auth.service';
+import { updateUserProfile } from '../users/user.model';
+import { verifyGoogleToken, handleGoogleAuth } from '../../../services/google-auth.service';
 
 export const loginController = async (req: Request, res: Response) => {
   try {
@@ -104,6 +106,76 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
       role: user.role,
       is_email_verified: user.is_email_verified,
       profile_picture_url: user.profile_picture_url,
+      auth_provider: user.auth_provider,
+      profile_completed: user.profile_completed,
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const googleAuthController = async (req: Request, res: Response) => {
+  try {
+    const { idToken } = req.body;
+    
+    if (!idToken) {
+      return res.status(400).json({ message: 'Google ID token is required' });
+    }
+
+    // Verify Google token
+    const googleUserInfo = await verifyGoogleToken(idToken);
+    
+    // Handle Google authentication
+    const result = await handleGoogleAuth(googleUserInfo);
+    
+    res.json(result);
+  } catch (error: any) {
+    res.status(400).json({ message: error.message });
+  }
+};
+
+export const completeProfileController = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const { phone_number, date_of_birth, gender, address } = req.body;
+    
+    // Validate required fields
+    if (!phone_number || !date_of_birth || !gender || !address) {
+      return res.status(400).json({ 
+        message: 'All fields are required: phone_number, date_of_birth, gender, address' 
+      });
+    }
+
+    // Update user profile
+    const updatedUser = await updateUserProfile(userId, {
+      phone_number,
+      date_of_birth,
+      gender,
+      address,
+      profile_completed: true,
+    });
+
+    if (!updatedUser) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({
+      message: 'Profile completed successfully',
+      user: {
+        id: updatedUser.id,
+        email: updatedUser.email,
+        first_name: updatedUser.first_name,
+        last_name: updatedUser.last_name,
+        role: updatedUser.role,
+        phone_number: updatedUser.phone_number,
+        profile_picture_url: updatedUser.profile_picture_url,
+        auth_provider: updatedUser.auth_provider,
+        profile_completed: updatedUser.profile_completed,
+      }
     });
   } catch (error: any) {
     res.status(500).json({ message: error.message });

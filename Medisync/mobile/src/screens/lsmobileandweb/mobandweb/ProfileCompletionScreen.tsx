@@ -1,0 +1,507 @@
+import React, { useState, useEffect } from 'react';
+import { Platform, Alert, View, Text, ScrollView, TouchableOpacity, Modal } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+// Conditional import for web-only
+const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavigate : () => null;
+import { 
+  Typography, 
+  Input, 
+  Button
+} from '../sharedUI';
+import PhilippineAddressSelector from '../sharedUI/components/PhilippineAddressSelector';
+import { useAuth } from '../../../context/AuthContext';
+import axios from 'axios';
+import { getApiUrl } from '../../../utils/networkConfig';
+
+type RootStackParamList = {
+  ProfileCompletion: undefined;
+  PatientTabs: undefined;
+  DoctorTabs: undefined;
+  StaffTabs: undefined;
+};
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+// Platform-specific imports
+const isWeb = Platform.OS === 'web';
+
+interface ProfileData {
+  first_name: string;
+  last_name: string;
+  gender: 'MALE' | 'FEMALE' | 'OTHER';
+  date_of_birth: string;
+  phone_number: string;
+  region: string;
+  province: string;
+  city: string;
+  barangay: string;
+}
+
+// Custom Date Picker Component
+const DatePickerInputs = ({ 
+  initialDate, 
+  onDateChange, 
+  onCancel 
+}: { 
+  initialDate: Date; 
+  onDateChange: (year: number, month: number, day: number) => void; 
+  onCancel: () => void; 
+}) => {
+  const [year, setYear] = useState(initialDate.getFullYear());
+  const [month, setMonth] = useState(initialDate.getMonth() + 1);
+  const [day, setDay] = useState(initialDate.getDate());
+
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+  const handleConfirm = () => {
+    onDateChange(year, month, day);
+  };
+
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 20 }}>
+        {/* Year Picker */}
+        <View style={{ flex: 1 }}>
+           <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
+             Year
+           </Typography>
+          <ScrollView style={{ maxHeight: 100, borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 6 }}>
+            {years.map((y) => (
+              <TouchableOpacity
+                key={y}
+                style={{
+                  padding: 8,
+                  backgroundColor: year === y ? '#eff6ff' : '#ffffff',
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#e0e0e0',
+                }}
+                onPress={() => setYear(y)}
+              >
+                <Typography variant="caption" color={year === y ? 'primary' : 'secondary'} align="center">
+                  {y}
+                </Typography>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Month Picker */}
+        <View style={{ flex: 1 }}>
+           <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
+             Month
+           </Typography>
+          <ScrollView style={{ maxHeight: 100, borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 6 }}>
+            {months.map((m) => (
+              <TouchableOpacity
+                key={m}
+                style={{
+                  padding: 8,
+                  backgroundColor: month === m ? '#eff6ff' : '#ffffff',
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#e0e0e0',
+                }}
+                onPress={() => setMonth(m)}
+              >
+                <Typography variant="caption" color={month === m ? 'primary' : 'secondary'} align="center">
+                  {m.toString().padStart(2, '0')}
+                </Typography>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Day Picker */}
+        <View style={{ flex: 1 }}>
+           <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
+             Day
+           </Typography>
+          <ScrollView style={{ maxHeight: 100, borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 6 }}>
+            {days.map((d) => (
+              <TouchableOpacity
+                key={d}
+                style={{
+                  padding: 8,
+                  backgroundColor: day === d ? '#eff6ff' : '#ffffff',
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#e0e0e0',
+                }}
+                onPress={() => setDay(d)}
+              >
+                <Typography variant="caption" color={day === d ? 'primary' : 'secondary'} align="center">
+                  {d.toString().padStart(2, '0')}
+                </Typography>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button
+          title="Cancel"
+          variant="secondary"
+          onPress={onCancel}
+          style={{ flex: 1 }}
+        />
+        <Button
+          title="Confirm"
+          variant="primary"
+          onPress={handleConfirm}
+          style={{ flex: 1 }}
+        />
+      </View>
+    </View>
+  );
+};
+
+export default function ProfileCompletionScreen() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  
+  // Form data
+  const [profileData, setProfileData] = useState<ProfileData>({
+    first_name: '',
+    last_name: '',
+    gender: 'MALE',
+    date_of_birth: '',
+    phone_number: '',
+    region: '',
+    province: '',
+    city: '',
+    barangay: ''
+  });
+  
+  const { user, setUserState, logout } = useAuth();
+  
+  // Platform-specific navigation
+  const navigation = isWeb ? null : useNavigation();
+  const navigate = isWeb ? useNavigate() : null;
+
+  useEffect(() => {
+    // Pre-fill data from Google account
+    if (user) {
+      setProfileData(prev => ({
+        ...prev,
+        first_name: user.first_name || '',
+        last_name: user.last_name || '',
+      }));
+    }
+  }, [user]);
+
+  const updateField = (field: keyof ProfileData, value: string) => {
+    setProfileData(prev => ({ ...prev, [field]: value }));
+  };
+
+  // Handle address changes from cascading dropdown
+  const handleAddressChange = (address: { region: string; province: string; city: string; barangay: string }) => {
+    setProfileData(prev => ({
+      ...prev,
+      region: address.region,
+      province: address.province,
+      city: address.city,
+      barangay: address.barangay
+    }));
+  };
+
+  const handleDateChange = (year: number, month: number, day: number) => {
+    const formattedDate = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+    updateField('date_of_birth', formattedDate);
+    setShowDatePicker(false);
+  };
+
+  const validateForm = (): string | null => {
+    if (!profileData.first_name.trim()) return 'First name is required';
+    if (!profileData.last_name.trim()) return 'Last name is required';
+    if (!profileData.date_of_birth) return 'Birthdate is required';
+    if (!profileData.phone_number.trim()) return 'Contact number is required';
+    if (!profileData.region) return 'Region is required';
+    if (!profileData.province) return 'Province is required';
+    if (!profileData.city) return 'City/Municipality is required';
+    if (!profileData.barangay) return 'Barangay is required';
+    
+    // Validate phone number format (basic validation)
+    const phoneRegex = /^[\+]?[0-9\s\-\(\)]{10,}$/;
+    if (!phoneRegex.test(profileData.phone_number)) {
+      return 'Please enter a valid phone number';
+    }
+    
+    return null;
+  };
+
+  const handleSubmit = async () => {
+    const validationError = validateForm();
+    if (validationError) {
+      setError(validationError);
+      if (!isWeb) {
+        Alert.alert('Validation Error', validationError);
+      }
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    try {
+      // Update user profile
+      const response = await axios.post(getApiUrl('/auth/complete-profile'), {
+        phone_number: profileData.phone_number,
+        date_of_birth: profileData.date_of_birth,
+        gender: profileData.gender,
+        address: `${profileData.barangay}, ${profileData.city}, ${profileData.province}, ${profileData.region}`
+      }, {
+        headers: {
+          Authorization: `Bearer ${await getStoredToken()}`,
+        },
+      });
+
+      // Update auth context with new user data from backend response
+      const updatedUser = response.data.user;
+      setUserState(updatedUser);
+
+      // Show success message
+      if (!isWeb) {
+        Alert.alert('Success', 'Profile completed successfully! Welcome to MediSync!');
+      }
+
+      // Navigation will happen automatically when auth context updates
+      console.log('✅ Profile completion successful');
+      
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.message || 'Failed to update profile';
+      setError(errorMessage);
+      if (!isWeb) {
+        Alert.alert('Error', errorMessage);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStoredToken = async (): Promise<string> => {
+    if (Platform.OS === 'web') {
+      return localStorage.getItem('access_token') || '';
+    } else {
+      const { secureStorage } = require('../../../utils/secureStorage');
+      return await secureStorage.getItem('access_token') || '';
+    }
+  };
+
+  const formatDateForDisplay = (dateString: string): string => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString();
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
+      <ScrollView 
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        style={{ paddingHorizontal: 20 }}
+      >
+        <View style={{ paddingTop: 20 }}>
+          <Typography variant="h2" color="primary" align="center" style={{ marginBottom: 8 }}>
+            Complete Your Profile
+          </Typography>
+          <Typography variant="body" color="secondary" align="center" style={{ marginBottom: 20 }}>
+            Help us personalize your MediSync experience
+          </Typography>
+          
+          {/* Logout option for users who want to start over */}
+          <TouchableOpacity
+            style={{
+              alignSelf: 'center',
+              marginBottom: 20,
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              borderRadius: 6,
+              borderWidth: 1,
+              borderColor: '#e0e0e0',
+              backgroundColor: '#ffffff',
+            }}
+            onPress={async () => {
+              try {
+                await logout();
+                if (isWeb) {
+                  navigate?.('/login');
+                } else {
+                  navigation?.navigate('Login');
+                }
+              } catch (error) {
+                console.error('Logout error:', error);
+              }
+            }}
+          >
+            <Typography variant="caption" color="secondary">
+              Sign out and start over
+            </Typography>
+          </TouchableOpacity>
+        </View>
+        
+        <View style={{ paddingHorizontal: 0 }}>
+          {/* Full Name */}
+          <View style={{ marginBottom: 12 }}>
+             <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
+               Full Name *
+             </Typography>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Input
+                placeholder="First Name"
+                value={profileData.first_name}
+                onChangeText={(value) => updateField('first_name', value)}
+                style={{ flex: 1 }}
+              />
+              <Input
+                placeholder="Last Name"
+                value={profileData.last_name}
+                onChangeText={(value) => updateField('last_name', value)}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+
+          {/* Gender */}
+          <View style={{ marginBottom: 12 }}>
+             <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
+               Gender *
+             </Typography>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {['MALE', 'FEMALE', 'OTHER'].map((gender) => (
+                <TouchableOpacity
+                  key={gender}
+                  style={{
+                    flex: 1,
+                    padding: 10,
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderColor: profileData.gender === gender ? '#3b82f6' : '#e0e0e0',
+                    backgroundColor: profileData.gender === gender ? '#eff6ff' : '#ffffff',
+                    alignItems: 'center',
+                  }}
+                  onPress={() => updateField('gender', gender)}
+                >
+                  <Typography 
+                    variant="caption" 
+                    color={profileData.gender === gender ? 'primary' : 'secondary'}
+                  >
+                    {gender === 'MALE' ? 'Male' : gender === 'FEMALE' ? 'Female' : 'Other'}
+                  </Typography>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          {/* Birthdate */}
+          <View style={{ marginBottom: 12 }}>
+             <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
+               Birthdate *
+             </Typography>
+            <TouchableOpacity
+              style={{
+                borderWidth: 1,
+                borderColor: '#e0e0e0',
+                borderRadius: 8,
+                padding: 12,
+                backgroundColor: '#ffffff',
+                minHeight: 48,
+                justifyContent: 'center',
+              }}
+              onPress={() => setShowDatePicker(true)}
+            >
+              <Typography variant="body" color={profileData.date_of_birth ? 'primary' : 'secondary'}>
+                {profileData.date_of_birth ? formatDateForDisplay(profileData.date_of_birth) : 'Select Birthdate'}
+              </Typography>
+            </TouchableOpacity>
+            
+            {/* Custom Date Picker Modal */}
+            <Modal
+              visible={showDatePicker}
+              transparent
+              animationType="slide"
+              onRequestClose={() => setShowDatePicker(false)}
+            >
+              <View style={{
+                flex: 1,
+                justifyContent: 'center',
+                alignItems: 'center',
+                backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                padding: 16,
+              }}>
+                <View style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: 12,
+                  padding: 20,
+                  width: '100%',
+                  maxWidth: 400,
+                  maxHeight: '90%',
+                }}>
+                  <Typography variant="h3" color="primary" align="center" style={{ marginBottom: 20 }}>
+                    Select Birthdate
+                  </Typography>
+                  
+                  <DatePickerInputs 
+                    initialDate={profileData.date_of_birth ? new Date(profileData.date_of_birth) : new Date()}
+                    onDateChange={handleDateChange}
+                    onCancel={() => setShowDatePicker(false)}
+                  />
+                </View>
+              </View>
+            </Modal>
+          </View>
+
+          {/* Contact Number */}
+          <View style={{ marginBottom: 12 }}>
+             <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
+               Contact Number *
+             </Typography>
+            <Input
+              placeholder="Enter your phone number"
+              value={profileData.phone_number}
+              onChangeText={(value) => updateField('phone_number', value)}
+              keyboardType="phone-pad"
+            />
+          </View>
+
+          {/* Address - Cascading Dropdown */}
+          <View style={{ marginBottom: 20 }}>
+             <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
+               Address *
+             </Typography>
+            <PhilippineAddressSelector 
+              onAddressChange={handleAddressChange}
+              initialAddress={{
+                region: profileData.region,
+                province: profileData.province,
+                city: profileData.city,
+                barangay: profileData.barangay
+              }}
+            />
+          </View>
+
+          {/* Submit Button */}
+          <Button
+            title={loading ? 'Completing Profile...' : 'Complete Profile'}
+            variant="primary"
+            onPress={handleSubmit}
+            disabled={loading}
+          />
+        </View>
+
+        {error && (
+          <View style={{ marginTop: 16, paddingHorizontal: 0 }}>
+             <Typography variant="caption" color="secondary" align="center">
+               {error}
+             </Typography>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}

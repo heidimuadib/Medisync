@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Platform, Alert } from 'react-native';
+import { Platform, Alert, View, Text } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import axios from 'axios';
+import { getApiUrl } from '../../../utils/networkConfig';
 // Conditional import for web-only
 const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavigate : () => null;
 import { 
@@ -11,7 +14,8 @@ import {
   Typography, 
   Input, 
   Button, 
-  LinkButton 
+  LinkButton,
+  AccountExistsModal
 } from '../sharedUI';
 
 // Platform-specific imports
@@ -36,7 +40,11 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
-  const { initiateSignup, verifyEmail, completeSignup } = useAuth();
+  // Account exists modal state
+  const [showAccountExistsModal, setShowAccountExistsModal] = useState(false);
+  const [existingUserEmail, setExistingUserEmail] = useState('');
+  
+  const { initiateSignup, verifyEmail, completeSignup, googleSignIn, logout, user, setUserState } = useAuth();
   
   // Platform-specific navigation
   const navigation = isWeb ? null : useNavigation<NavigationProp>();
@@ -45,6 +53,121 @@ export default function RegisterScreen() {
   useEffect(() => {
     console.log(`RegisterScreen rendered on ${isWeb ? 'web' : 'mobile'}`);
   }, []);
+
+  // Modal handlers
+  const handleCloseModal = () => {
+    setShowAccountExistsModal(false);
+    setExistingUserEmail('');
+  };
+
+  const handleLoginInstead = async () => {
+    handleCloseModal();
+    // User wants to log in with the existing account
+    // We need to call the Google Sign-In again to log them in properly
+    try {
+      console.log('🔄 User wants to log in with existing account');
+      const { isNewUser } = await googleSignIn();
+      
+      if (!isNewUser) {
+        // Successfully logged in with existing account
+        console.log('✅ User logged in with existing account');
+        // Navigation will happen automatically when auth context updates
+        // The RootNavigator will detect isAuthenticated=true and show the appropriate screens
+      }
+    } catch (error) {
+      console.error('Error logging in with existing account:', error);
+      setError('Failed to log in. Please try again.');
+    }
+  };
+
+  const handleTryDifferentAccount = async () => {
+    handleCloseModal();
+    // User wants to try a different Google account
+    // Force sign-out again to ensure picker appears
+    try {
+      console.log('🔄 User wants different account - forcing sign-out...');
+      await GoogleSignin.signOut();
+      // Now trigger the sign-up flow again
+      await handleGoogleSignUp();
+    } catch (error) {
+      console.log('Error in handleTryDifferentAccount:', error);
+      // Fallback - just try the sign-up flow
+      await handleGoogleSignUp();
+    }
+  };
+
+  const handleGoogleSignUp = async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      // 🔥 FORCE SIGN-OUT FIRST - This ensures the Google picker always appears!
+      console.log('🔄 Forcing Google Sign-Out to show account picker...');
+      await GoogleSignin.signOut();
+      
+      // Get Google account info WITHOUT logging in yet
+      const userInfo = await GoogleSignin.signIn();
+      const idToken = (userInfo as any).data?.idToken;
+      
+      if (!idToken) {
+        throw new Error('No ID token received from Google Sign-In');
+      }
+
+      // Call the existing backend endpoint to check account status
+      console.log('🔍 Checking account status with backend...');
+      const response = await axios.post(getApiUrl('/auth/google'), { idToken });
+      const { user: loggedInUser, token, isNewUser } = response.data;
+
+      if (isNewUser) {
+        // New user - successful signup
+        console.log('✅ Google Sign-Up completed successfully');
+        
+        // Store token and update auth context properly
+        try {
+          // Store token
+          if (Platform.OS === 'web') {
+            localStorage.setItem('access_token', token);
+            localStorage.setItem('user', JSON.stringify(loggedInUser));
+          } else {
+            const { secureStorage } = require('../../../utils/secureStorage');
+            await secureStorage.setItem('access_token', token);
+          }
+          
+          // Update auth context state - mark profile as incomplete for new Google users
+          const userWithIncompleteProfile = { ...loggedInUser, profile_completed: false };
+          setUserState(userWithIncompleteProfile);
+          
+          if (!isWeb) {
+            Alert.alert('Success', 'Welcome to MediSync! You are now signed up.');
+            // Navigation will happen automatically when auth context updates
+            // The RootNavigator will detect isAuthenticated=true and show the appropriate screens
+          } else {
+            // For web, navigate to root (which will show the appropriate dashboard)
+            navigate?.('/');
+          }
+        } catch (error) {
+          console.error('Error setting up user session:', error);
+          setError('Sign-up successful but failed to log in. Please try logging in manually.');
+        }
+      } else {
+        // Existing user - show modal BEFORE they get logged in
+        console.log('⚠️ Account already exists, showing warning modal');
+        setExistingUserEmail(loggedInUser.email);
+        setShowAccountExistsModal(true);
+        
+        // Sign out the user since we don't want them logged in yet
+        await GoogleSignin.signOut();
+      }
+    } catch (error: any) {
+      const errorMessage = error.message || 'Google sign-up failed';
+      setError(errorMessage);
+      if (!isWeb) {
+        Alert.alert('Error', errorMessage);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleRegister = async (data: { 
     email: string; 
@@ -121,16 +244,16 @@ export default function RegisterScreen() {
 
   const getTitle = () => {
     switch (currentStep) {
-      case 'email': return 'Create Your Account';
+      case 'email': return 'Join MediSync';
       case 'verification': return 'Verify Your Email';
       case 'password': return 'Set Your Password';
-      default: return 'Register';
+      default: return 'Sign Up';
     }
   };
 
   const getSubtitle = () => {
     switch (currentStep) {
-      case 'email': return 'Enter your email address to get started with MediSync';
+      case 'email': return 'Sign up with Google for quick access, or use your email';
       case 'verification': return `We've sent a 6-digit verification code to ${email}`;
       case 'password': return 'Create a strong password to secure your account';
       default: return '';
@@ -139,6 +262,23 @@ export default function RegisterScreen() {
 
   const renderEmailStep = () => (
     <ContentSection variant="form" spacing="large">
+      {/* Google Sign Up Button - Primary Option */}
+      <Button
+        title={loading ? 'Signing up...' : 'Sign up with Google'}
+        variant="primary"
+        onPress={handleGoogleSignUp}
+        disabled={loading}
+        style={{ marginBottom: 16 }}
+      />
+      
+      {/* Divider */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 16 }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: '#e0e0e0' }} />
+        <Text style={{ marginHorizontal: 16, color: '#666', fontSize: 14 }}>Or</Text>
+        <View style={{ flex: 1, height: 1, backgroundColor: '#e0e0e0' }} />
+      </View>
+      
+      {/* Traditional Email Sign Up */}
       <Input
         placeholder="Enter your email"
         value={email}
@@ -149,7 +289,8 @@ export default function RegisterScreen() {
       />
       
       <Button
-        title={loading ? 'Sending...' : 'Continue'}
+        title={loading ? 'Sending...' : 'Continue with Email'}
+        variant="secondary"
         onPress={() => handleRegister({ email })}
         disabled={loading || !email}
       />
@@ -240,7 +381,7 @@ export default function RegisterScreen() {
       
       <ContentSection variant="footer" spacing="medium">
         <Typography variant="caption" color="secondary" align="center">
-          Already have an account?{' '}
+          Already have an account? Sign In
         </Typography>
         <LinkButton
           title="Sign In"
@@ -254,6 +395,15 @@ export default function RegisterScreen() {
           }}
         />
       </ContentSection>
+
+      {/* Account Exists Modal */}
+      <AccountExistsModal
+        visible={showAccountExistsModal}
+        onClose={handleCloseModal}
+        onLogin={handleLoginInstead}
+        onTryDifferentAccount={handleTryDifferentAccount}
+        userEmail={existingUserEmail}
+      />
     </ScreenLayout>
   );
 }

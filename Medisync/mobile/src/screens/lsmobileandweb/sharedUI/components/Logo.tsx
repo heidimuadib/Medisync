@@ -76,6 +76,3 @@ const styles = StyleSheet.create({
   },
 });
 
-
-
-

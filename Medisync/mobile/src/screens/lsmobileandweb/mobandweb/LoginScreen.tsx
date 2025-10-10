@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Platform, Alert } from 'react-native';
+import { Platform, Alert, View, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 // Conditional import for web-only
@@ -19,6 +19,7 @@ import {
 // Import shared logic hooks
 import { useAuthForm } from '../sharedlogic/hooks/useAuthForm';
 import { useAuthActions } from '../sharedlogic/hooks/useAuthActions';
+import { useAuth } from '../../../context/AuthContext';
 
 type RootStackParamList = {
   Login: undefined;
@@ -40,6 +41,7 @@ export default function LoginScreen() {
   // Use shared logic hooks
   const { formState, updateField, validateForm, getFormData } = useAuthForm('login');
   const { loading, error, handleLogin } = useAuthActions();
+  const { googleSignIn } = useAuth();
 
   useEffect(() => {
     console.log('LoginScreen rendered');
@@ -66,6 +68,24 @@ export default function LoginScreen() {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    try {
+      const { isNewUser } = await googleSignIn();
+      
+      // Google Sign-In successful - user is now authenticated
+      // Navigation will be handled automatically by the navigation system
+      console.log('Google Sign-In completed successfully');
+      
+      if (!isWeb) {
+        Alert.alert('Success', 'Welcome back to MediSync!');
+      }
+    } catch (error: any) {
+      if (!isWeb) {
+        Alert.alert('Error', error.message);
+      }
+    }
+  };
+
   return (
     <ScreenLayout variant="auth">
       <ContentSection variant="header" spacing="large">
@@ -78,6 +98,19 @@ export default function LoginScreen() {
       </ContentSection>
       
       <ContentSection variant="form" spacing="large">
+        <Button
+          title="Continue with Google"
+          variant="secondary"
+          onPress={handleGoogleSignIn}
+          style={{ marginBottom: 16 }}
+        />
+        
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 16 }}>
+          <View style={{ flex: 1, height: 1, backgroundColor: '#e0e0e0' }} />
+          <Text style={{ marginHorizontal: 16, color: '#666', fontSize: 14 }}>Or</Text>
+          <View style={{ flex: 1, height: 1, backgroundColor: '#e0e0e0' }} />
+        </View>
+        
         <Input
           placeholder="Email"
           value={formState.email}
@@ -110,7 +143,7 @@ export default function LoginScreen() {
       
       <ContentSection variant="footer" spacing="medium">
         <Typography variant="caption" color="secondary" align="center">
-          Don't have an account?{' '}
+          Don't have an account? Sign Up
         </Typography>
         <LinkButton
           title="Sign Up"

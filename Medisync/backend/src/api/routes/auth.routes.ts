@@ -8,7 +8,9 @@ import {
   resendVerificationEmailController,
   initiateSignupController,
   completeSignupController,
-  getCurrentUserController
+  getCurrentUserController,
+  googleAuthController,
+  completeProfileController
 } from '../modules/auth/auth.controller';
 import { protect } from '../middleware/auth.middleware';
 
@@ -29,6 +31,12 @@ router.post('/resend-verification', resendVerificationEmailController);
 // Password reset routes
 router.post('/forgot-password', requestPasswordResetController);
 router.post('/reset-password', resetPasswordController);
+
+// Google OAuth routes
+router.post('/google', googleAuthController);
+
+// Profile completion (protected route)
+router.post('/complete-profile', protect, completeProfileController);
 
 // Get current user (protected route)
 router.get('/me', protect, getCurrentUserController);

@@ -1,17 +1,28 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
 import { secureStorage } from '../utils/secureStorage';
-import axios from 'axios'; // Import axios
+import axios from 'axios';
 import { getApiUrl } from '../utils/networkConfig';
 import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 import { useSocket } from './SocketContext';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
+
+// Configure Google Sign-In
+GoogleSignin.configure({
+  webClientId: '926860185031-3s49s8ifpoqc67fb6k61m5a7h9q3nqf0.apps.googleusercontent.com',
+  offlineAccess: true,
+});
 
 type Role = 'PATIENT' | 'DOCTOR';
-type User = { id: string; email: string; role: Role; first_name?: string; last_name?: string; profile_picture_url?: string } | null;
-
-// For debugging - log the API URL being used
-console.log('Platform:', Platform.OS);
-console.log('Resolved API (login):', getApiUrl('/auth/login'));
+type User = {
+  id: string;
+  email: string;
+  role: Role;
+  first_name?: string;
+  last_name?: string;
+  profile_picture_url?: string;
+  auth_provider?: 'email' | 'google';
+  profile_completed?: boolean;
+} | null;
 
 type AuthContextType = {
   user: User;
@@ -26,6 +37,7 @@ type AuthContextType = {
   logout: () => Promise<void>;
   setUserState: (u: NonNullable<User>) => void;
   refreshUser: () => Promise<void>;
+  googleSignIn: () => Promise<{ isNewUser: boolean }>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -34,197 +46,164 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
   const { socket, connectSocket } = useSocket();
 
-  // Listen for real-time profile updates
+  // Initialize user from stored token on mount
+  useEffect(() => {
+    const initializeAuth = async () => {
+      try {
+        const token = await secureStorage.getItem('access_token');
+        if (token) {
+          // Verify token is still valid by fetching user data
+          const response = await axios.get(getApiUrl('/auth/me'), {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          setUser(response.data as User);
+          console.log('User session restored from stored token');
+        }
+      } catch (error) {
+        console.log('No valid stored session found');
+        // Clear invalid token
+        await secureStorage.removeItem('access_token');
+      }
+    };
+
+    initializeAuth();
+  }, []);
+
+  // Handle socket profile updates
   useEffect(() => {
     if (!socket) return;
 
     const handleProfileUpdate = (data: { userId: string; profilePictureUrl: string }) => {
-      console.log('AuthContext - Profile update received:', data);
-      
-      // Update user state if it's the current user
-      if (user && user.id === data.userId) {
-        setUser(prevUser => prevUser ? { ...prevUser, profile_picture_url: data.profilePictureUrl } : null);
-        console.log('AuthContext - Updated user profile picture:', data.profilePictureUrl);
+      if (user?.id === data.userId) {
+        setUser(prev => prev ? { ...prev, profile_picture_url: data.profilePictureUrl } : null);
       }
     };
 
     socket.on('user:profile_update', handleProfileUpdate);
-
     return () => {
       socket.off('user:profile_update', handleProfileUpdate);
     };
   }, [socket, user]);
 
-  useEffect(() => {
-    console.log('AuthProvider initialized, user:', user, 'isAuthenticated:', !!user);
-    if (user) {
-      console.log('User details:', {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        profile_picture_url: user.profile_picture_url
-      });
+  // Helper function to store tokens
+  const storeToken = async (token: string) => {
+    await secureStorage.setItem('access_token', token);
+    if (Platform.OS === 'web') {
+      localStorage.setItem('access_token', token);
     }
-  }, [user]);
+  };
 
-  const value = useMemo<AuthContextType>(() => {
-    const authValue = {
-      user,
-      isAuthenticated: !!user,
-      login: async (credentials: any) => {
-        try {
-          const apiUrl = getApiUrl('/auth/login');
-          console.log('AuthContext - Attempting login to:', apiUrl);
-          console.log('AuthContext - Credentials:', { email: credentials.email, password: '[HIDDEN]' });
-          
-          // Test basic connectivity first
-          try {
-            const healthUrl = getApiUrl('/health');
-            console.log('AuthContext - Testing connectivity to:', healthUrl);
-            const healthResponse = await fetch(healthUrl);
-            console.log('AuthContext - Health check response:', healthResponse.status, healthResponse.ok);
-          } catch (healthError) {
-            console.warn('AuthContext - Health check failed:', healthError);
-          }
-          
-          const response = await axios.post(apiUrl, credentials);
-          console.log('AuthContext - Login response status:', response.status);
-          console.log('AuthContext - Login response data:', response.data);
-          
-          const { user: loggedInUser, token } = response.data as { user: any; token: string };
-          
-          // Store token in both SecureStore (mobile) and web storage (web)
-          await secureStorage.setItem('access_token', token);
-          
-          // Also store in web storage for web compatibility
-          if (Platform.OS === 'web') {
-            sessionStorage.setItem('access_token', token);
-            localStorage.setItem('access_token', token);
-          }
-          
-          setUser(loggedInUser);
-          console.log('User logged in successfully:', loggedInUser);
+  // Helper function to remove tokens
+  const removeToken = async () => {
+    await secureStorage.removeItem('access_token');
+    if (Platform.OS === 'web') {
+      localStorage.removeItem('access_token');
+    }
+  };
 
-          // Ensure socket connection after login
-          try {
-            if (!socket || !socket.connected) {
-              await connectSocket();
-            }
-          } catch (e) {
-            console.warn('Failed to connect socket after login:', e);
-          }
-        } catch (error: any) {
-          console.error('AuthContext - Login error details:', {
-            message: error.message,
-            response: error.response?.data,
-            status: error.response?.status,
-            statusText: error.response?.statusText,
-            config: {
-              url: error.config?.url,
-              method: error.config?.method,
-              headers: error.config?.headers
-            }
-          });
-          throw new Error(error.response?.data?.message || 'Login failed. Please check your credentials.');
-        }
-      },
-      register: async (userData: any) => {
-        try {
-          const response = await axios.post(getApiUrl('/auth/register'), userData);
-          console.log('User registered successfully:', (response.data as any).user);
-          return (response.data as any).user;
-        } catch (error: any) {
-          console.error('Error during registration:', error.response?.data || error.message);
-          throw new Error(error.response?.data?.message || 'Registration failed.');
-        }
-      },
-      initiateSignup: async (email: string) => {
-        try {
-          const response = await axios.post(getApiUrl('/auth/initiate-signup'), { email });
-          console.log('Signup initiated successfully:', response.data);
-          return response.data;
-        } catch (error: any) {
-          console.error('Error during signup initiation:', error.response?.data || error.message);
-          throw new Error(error.response?.data?.message || 'Failed to initiate signup.');
-        }
-      },
-      verifyEmail: async (token: string) => {
-        try {
-          const response = await axios.post(getApiUrl('/auth/verify-email'), { token });
-          console.log('Email verified successfully:', response.data);
-          return response.data;
-        } catch (error: any) {
-          console.error('Error during email verification:', error.response?.data || error.message);
-          throw new Error(error.response?.data?.message || 'Email verification failed.');
-        }
-      },
-      completeSignup: async (token: string, password: string) => {
-        try {
-          const response = await axios.post(getApiUrl('/auth/complete-signup'), { token, password });
-          console.log('Signup completed successfully:', response.data);
-          return response.data;
-        } catch (error: any) {
-          console.error('Error during signup completion:', error.response?.data || error.message);
-          throw new Error(error.response?.data?.message || 'Failed to complete signup.');
-        }
-      },
-      requestPasswordReset: async (email: string) => {
-        try {
-          await axios.post(getApiUrl('/auth/forgot-password'), { email });
-          console.log('Password reset request successful: Check your email for reset link');
-        } catch (error: any) {
-          console.error('Error during password reset request:', error.response?.data || error.message);
-          throw new Error(error.response?.data?.message || 'Password reset request failed.');
-        }
-      },
-      resetPassword: async (token: string, newPassword: string) => {
-        try {
-          await axios.post(getApiUrl('/auth/reset-password'), { token, newPassword });
-          console.log('Password reset successful: You can now login with your new password');
-        } catch (error: any) {
-          console.error('Error during password reset:', error.response?.data || error.message);
-          throw new Error(error.response?.data?.message || 'Password reset failed.');
-        }
-      },
-      logout: async () => {
-        try {
-          console.log('Logging out user');
-          await secureStorage.removeItem('access_token');
-          
-          // Also clear web storage
-          if (Platform.OS === 'web') {
-            sessionStorage.removeItem('access_token');
-            localStorage.removeItem('access_token');
-          }
-          
-          setUser(null);
-          console.log('User logged out successfully');
-        } catch (error) {
-          console.error('Error during logout:', error);
-          // Still clear the user state even if SecureStore fails
-          setUser(null);
-        }
-      },
-      setUserState: (u: NonNullable<User>) => {
-        setUser(u);
-      },
-      refreshUser: async () => {
-        try {
-          const response = await axios.get(getApiUrl('/auth/me'));
-          setUser(response.data as User);
-          console.log('User refreshed successfully:', response.data);
-        } catch (error: any) {
-          console.error('Error refreshing user:', error.response?.data || error.message);
-          throw new Error(error.response?.data?.message || 'Failed to refresh user data.');
-        }
+  // Helper function to handle authentication success
+  const handleAuthSuccess = async (loggedInUser: User, token: string) => {
+    await storeToken(token);
+    setUser(loggedInUser);
+    if (!socket?.connected) await connectSocket();
+  };
+
+  const value = useMemo<AuthContextType>(() => ({
+    user,
+    isAuthenticated: !!user,
+
+    login: async (credentials: any) => {
+      try {
+        const response = await axios.post(getApiUrl('/auth/login'), credentials);
+        const { user: loggedInUser, token } = response.data;
+        await handleAuthSuccess(loggedInUser, token);
+      } catch (error: any) {
+        console.error('Login error:', error.response?.data || error.message);
+        throw new Error(error.response?.data?.message || 'Login failed.');
       }
-    };
-    
-    console.log('AuthContext value updated:', authValue);
-    return authValue;
-  }, [user, socket]);
+    },
+
+    register: async (userData: any) => {
+      const response = await axios.post(getApiUrl('/auth/register'), userData);
+      return response.data.user;
+    },
+
+    initiateSignup: async (email: string) => {
+      const response = await axios.post(getApiUrl('/auth/initiate-signup'), { email });
+      return response.data;
+    },
+
+    verifyEmail: async (token: string) => {
+      const response = await axios.post(getApiUrl('/auth/verify-email'), { token });
+      return response.data;
+    },
+
+    completeSignup: async (token: string, password: string) => {
+      const response = await axios.post(getApiUrl('/auth/complete-signup'), { token, password });
+      return response.data;
+    },
+
+    requestPasswordReset: async (email: string) => {
+      await axios.post(getApiUrl('/auth/forgot-password'), { email });
+    },
+
+    resetPassword: async (token: string, newPassword: string) => {
+      await axios.post(getApiUrl('/auth/reset-password'), { token, newPassword });
+    },
+
+    logout: async () => {
+      await removeToken();
+      setUser(null);
+    },
+
+    setUserState: (u: NonNullable<User>) => setUser(u),
+
+    refreshUser: async () => {
+      const response = await axios.get(getApiUrl('/auth/me'));
+      setUser(response.data as User);
+    },
+
+    googleSignIn: async () => {
+      try {
+        await GoogleSignin.hasPlayServices();
+        const userInfo = await GoogleSignin.signIn();
+        
+        const idToken = (userInfo as any).data?.idToken;
+        if (!idToken) {
+          throw new Error('No ID token received from Google Sign-In');
+        }
+
+        const response = await axios.post(getApiUrl('/auth/google'), { idToken });
+        const { user: loggedInUser, token, isNewUser } = response.data;
+
+        await handleAuthSuccess(loggedInUser, token);
+        return { isNewUser };
+      } catch (error: any) {
+        console.error('❌ Google Sign-In error:', error);
+        
+        const errorMessages: Record<string, string> = {
+          'SIGN_IN_CANCELLED': 'Sign-in was cancelled',
+          'IN_PROGRESS': 'Sign-in is already in progress',
+          'PLAY_SERVICES_NOT_AVAILABLE': 'Google Play Services not available'
+        };
+
+        if (error.code && errorMessages[error.code]) {
+          throw new Error(errorMessages[error.code]);
+        }
+        
+        if (error.response?.status === 400) {
+          const errorMessage = error.response.data?.message || 'Invalid request';
+          // Check if it's an account already exists error
+          if (errorMessage.includes('already exists') || errorMessage.includes('already registered')) {
+            throw new Error('Account already exists');
+          }
+          throw new Error(`Backend error: ${errorMessage}`);
+        }
+        
+        throw new Error(error.message || 'Google Sign-In failed');
+      }
+    },
+  }), [user, socket, connectSocket]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -234,6 +213,3 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
-
-
-

@@ -3,7 +3,7 @@ export type UserRole = 'PATIENT' | 'DOCTOR' | 'ADMIN' | 'INVENTORY_ADMIN' | 'POS
 export interface User {
   id: string;
   email: string;
-  password_hash: string;
+  password_hash?: string; // Made optional for Google OAuth users
   first_name: string;
   last_name: string;
   phone_number?: string;
@@ -17,6 +17,10 @@ export interface User {
   updated_at: Date;
   reset_password_token?: string;
   reset_password_expires?: Date;
+  // Google OAuth fields
+  google_id?: string;
+  auth_provider?: 'email' | 'google';
+  profile_completed?: boolean;
 }
 
 
