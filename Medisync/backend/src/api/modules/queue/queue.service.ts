@@ -118,22 +118,22 @@ export const getQueueStats = async (doctorId: string) => {
     waiting: combinedQueue.filter(p => p.status === 'WAITING').length,
     inConsultation: combinedQueue.filter(p => p.status === 'IN_CONSULTATION').length,
     finished: combinedQueue.filter(p => p.status === 'FINISHED').length,
-    walkInCount: combinedQueue.filter(p => p.queue_type === 'walk_in').length,
+    walkInCount: combinedQueue.filter(p => p.queue_type === 'walk-in').length,
     scheduledCount: combinedQueue.filter(p => p.queue_type === 'scheduled').length
   };
 };
 
-export const requestPatientConfirmation = async (queueId: string, queueType: 'scheduled' | 'walk_in') => {
+export const requestPatientConfirmation = async (queueId: string, queueType: 'scheduled' | 'walk-in') => {
   await queueModel.updateQueueStatus(queueId, 'WAITING', queueType);
 };
 
-export const confirmPatientAttendance = async (queueId: string, queueType: 'scheduled' | 'walk_in') => {
+export const confirmPatientAttendance = async (queueId: string, queueType: 'scheduled' | 'walk-in') => {
   await queueModel.updateQueueStatus(queueId, 'IN_CONSULTATION', queueType);
 };
 
 export const moveUnconfirmedWalkInToEnd = async (queueId: string) => {
   await queueModel.moveWalkInToEnd(queueId);
-  await queueModel.updateQueueStatus(queueId, 'WAITING', 'walk_in');
+  await queueModel.updateQueueStatus(queueId, 'WAITING', 'walk-in');
 };
 
 

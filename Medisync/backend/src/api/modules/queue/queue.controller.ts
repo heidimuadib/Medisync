@@ -80,7 +80,7 @@ export const markCurrentPatientAsFinished = async (req: Request, res: Response) 
   try {
     const { doctorId } = req.params;
     const updatedQueue = await queueService.markCurrentPatientAsFinished(doctorId);
-    const finishedPatient = updatedQueue.find(p => p.status === 'FINISHED' && p.queue_type === 'walk_in');
+    const finishedPatient = updatedQueue.find(p => p.status === 'FINISHED' && p.queue_type === 'walk-in');
     if (finishedPatient && finishedPatient.patient_id) {
       const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [finishedPatient.patient_id]);
       if (patientResult.rows.length > 0) {
@@ -439,7 +439,7 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       );
       if (nowServingResult.rows.length > 0) { nowServing = `MS-${nowServingResult.rows[0].queue_number}`; }
     } catch {}
-    const response = { joined: true, queueType: queueStatus.queue_type || 'walk_in', queueNumber: queuePosition, status: queueStatus.status || 'WAITING', reasonForVisit: queueStatus.reason_for_visit || null, checkInTime: queueStatus.check_in_time || new Date().toISOString(), doctorName, department, peopleAhead, nowServing, etaMinutes: peopleAhead * 15 };
+    const response = { joined: true, queueType: queueStatus.queue_type || 'walk-in', queueNumber: queuePosition, status: queueStatus.status || 'WAITING', reasonForVisit: queueStatus.reason_for_visit || null, checkInTime: queueStatus.check_in_time || new Date().toISOString(), doctorName, department, peopleAhead, nowServing, etaMinutes: peopleAhead * 15 };
     res.status(200).json(response);
   } catch (error: any) {
     console.error('Error getting patient queue status:', error);
