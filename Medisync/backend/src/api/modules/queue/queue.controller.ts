@@ -58,11 +58,10 @@ export const getPatientWalkInHistory = async (req: Request, res: Response) => {
         q.queue_date,
         u.first_name as doctor_first_name,
         u.last_name as doctor_last_name,
-        s.name as specialization
+        d.specialization
        FROM queue q
        JOIN doctors d ON q.doctor_id = d.id
        JOIN users u ON d.user_id = u.id
-       JOIN specializations s ON d.specialization_id = s.id
        JOIN patients p ON q.patient_id = p.id
        WHERE p.user_id = $1 AND q.queue_type = 'walk-in'
        ORDER BY q.queue_date DESC, q.check_in_time DESC
@@ -149,9 +148,8 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     let doctorInfo = { name: 'Unknown', department: 'General Medicine' } as any;
     try {
       const doctorResult2 = await pool.query(
-        `SELECT d.first_name, d.last_name, s.name as specialization
+        `SELECT d.first_name, d.last_name, d.specialization
          FROM doctors d
-         JOIN specializations s ON d.specialization_id = s.id
          WHERE d.id = $1`,
         [doctorId]
       );
@@ -300,9 +298,8 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
     let doctorName = 'Unknown'; let department = 'General Medicine';
     try {
       const doctorResult = await pool.query(
-        `SELECT d.first_name, d.last_name, s.name as specialization
+        `SELECT d.first_name, d.last_name, d.specialization
          FROM doctors d
-         JOIN specializations s ON d.specialization_id = s.id
          WHERE d.id = $1`,
         [queueStatus.doctor_id]
       );
@@ -434,19 +431,17 @@ export const testQueueSystem = async (req: Request, res: Response) => {
 export const testDoctorInfo = async (req: Request, res: Response) => {
   try {
     const allDoctorsResult = await pool.query(
-      `SELECT d.id as doctor_id, u.first_name, u.last_name, s.name as specialization
+      `SELECT d.id as doctor_id, u.first_name, u.last_name, d.specialization
        FROM doctors d
        JOIN users u ON d.user_id = u.id
-       JOIN specializations s ON d.specialization_id = s.id
        ORDER BY u.first_name`
     );
     if (allDoctorsResult.rows.length > 0) {
       const firstDoctor = allDoctorsResult.rows[0];
       await pool.query(
-        `SELECT u.first_name, u.last_name, s.name as specialization
+        `SELECT u.first_name, u.last_name, d.specialization
          FROM doctors d
          JOIN users u ON d.user_id = u.id
-         JOIN specializations s ON d.specialization_id = s.id
          WHERE d.id = $1`,
         [firstDoctor.doctor_id]
       );
@@ -550,14 +545,13 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
-        s.name as doctor_specialization,
+        d.specialization as doctor_specialization,
         d.consultation_fee as doctor_consultation_fee
       FROM queue qe
       LEFT JOIN patients p ON qe.patient_id = p.id
       LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON qe.doctor_id = d.id
       LEFT JOIN users du ON d.user_id = du.id
-      LEFT JOIN specializations s ON d.specialization_id = s.id
       WHERE 1=1
     `;
 

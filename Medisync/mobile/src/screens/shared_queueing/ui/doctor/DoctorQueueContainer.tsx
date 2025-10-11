@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
+import React, { useMemo, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions, TouchableOpacity, Alert } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
-import { useDoctorQueue } from '../../hooks/useQueue';
+import { useDoctorQueue, useQueueActions } from '../../hooks/useQueue';
 import { UserRole } from '../../permissions';
 import NowServingCard from '../shared/NowServingCard';
 
@@ -102,6 +102,12 @@ export default function DoctorQueueContainer() {
     refreshQueue,
   } = useDoctorQueue({}, { autoRefresh: true, refreshInterval: 10000 });
 
+  const {
+    callNextPatient,
+    markAsFinished,
+    loading: actionLoading,
+  } = useQueueActions(UserRole.DOCTOR);
+
   const nowServing = useMemo(() => queue.find(q => q.status === 'IN_CONSULTATION'), [queue]);
   const waiting = useMemo(() => queue.filter(q => q.status === 'WAITING'), [queue]);
   const finished = useMemo(() => queue.filter(q => q.status === 'FINISHED'), [queue]);
@@ -113,6 +119,25 @@ export default function DoctorQueueContainer() {
     nowServing: nowServing?.patient?.firstName, 
     finished: finished.length 
   });
+
+  // Queue management actions
+  const handleCallNextPatient = useCallback(async () => {
+    try {
+      await callNextPatient();
+      await refreshQueue();
+    } catch (error) {
+      console.error('Error calling next patient:', error);
+    }
+  }, [callNextPatient, refreshQueue]);
+
+  const handleMarkAsFinished = useCallback(async (queueEntryId: string) => {
+    try {
+      await markAsFinished(queueEntryId);
+      await refreshQueue();
+    } catch (error) {
+      console.error('Error marking patient as finished:', error);
+    }
+  }, [markAsFinished, refreshQueue]);
 
 
   // Dynamic styles based on layout configuration
@@ -181,6 +206,34 @@ export default function DoctorQueueContainer() {
                 isTablet={isTablet} 
                 isDesktop={isDesktop} 
               />
+              
+              {/* Queue Management Actions */}
+              <View style={styles.actionsSection}>
+                <Text style={styles.sectionTitle}>Queue Actions</Text>
+                <View style={styles.actionButtons}>
+                  <TouchableOpacity 
+                    style={[styles.actionButton, styles.callButton, waiting.length === 0 && styles.disabledButton]}
+                    onPress={handleCallNextPatient}
+                    disabled={waiting.length === 0 || actionLoading}
+                  >
+                    <Text style={styles.actionButtonText}>
+                      📞 Call Next Patient
+                    </Text>
+                  </TouchableOpacity>
+                  
+                  {nowServing && (
+                    <TouchableOpacity 
+                      style={[styles.actionButton, styles.finishButton]}
+                      onPress={() => handleMarkAsFinished(nowServing.id)}
+                      disabled={actionLoading}
+                    >
+                      <Text style={styles.actionButtonText}>
+                        ✅ Mark as Finished
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
             </View>
             <View style={dynamicStyles.rightColumn}>
               {/* Waiting patients list */}
@@ -281,6 +334,49 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     textAlign: 'center',
     paddingVertical: 20,
+  },
+  actionsSection: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+  },
+  actionButtons: {
+    gap: 12,
+  },
+  actionButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  callButton: {
+    backgroundColor: '#3b82f6',
+  },
+  finishButton: {
+    backgroundColor: '#10b981',
+  },
+  disabledButton: {
+    backgroundColor: '#9ca3af',
+    opacity: 0.6,
+  },
+  actionButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

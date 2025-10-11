@@ -23,13 +23,12 @@ router.get('/doctors', protect, async (req, res) => {
         u.last_name as lastName,
         u.email,
         u.phone_number as phoneNumber,
-        s.name as specialization,
+        d.specialization,
         u.profile_picture_url as profilePictureUrl,
         d.bio,
         d.consultation_fee as consultationFee
       FROM doctors d
       JOIN users u ON d.user_id = u.id
-      JOIN specializations s ON d.specialization_id = s.id
       WHERE u.role = 'DOCTOR'
       ORDER BY u.first_name, u.last_name
     `);

@@ -53,7 +53,8 @@ export const cancelAppointment = async (appointmentId: string) => {
 export const fetchDoctors = async () => {
   const headers = await getAuthHeaders();
   const response = await axios.get(getApiUrl('/users/doctors'), headers);
-  return response.data;
+  // Backend returns { doctors: [...] }, but frontend expects array directly
+  return response.data.doctors || response.data || [];
 };
 
 // Fetch a doctor's appointments for a specific date (YYYY-MM-DD)

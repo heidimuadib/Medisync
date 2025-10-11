@@ -40,10 +40,22 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
       setLoading(true);
       setError(null);
       const data = await fetchDoctors() as Doctor[];
-      setDoctors(Array.isArray(data) ? data : []);
+      console.log('DoctorSelectionScreen: Loaded doctors:', data);
+      
+      if (!Array.isArray(data)) {
+        console.error('DoctorSelectionScreen: Invalid data format:', data);
+        setError('Invalid data format received from server');
+        return;
+      }
+      
+      setDoctors(data);
+      
+      if (data.length === 0) {
+        setError('No doctors available at the moment. Please try again later.');
+      }
     } catch (error) {
       console.error('Failed to load doctors:', error);
-      setError('Failed to load doctors. Please try again.');
+      setError('Failed to load doctors. Please check your connection and try again.');
     } finally {
       setLoading(false);
     }
