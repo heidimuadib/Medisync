@@ -2,14 +2,127 @@ import { Server } from 'socket.io';
 
 class SocketService {
   private io: Server | null = null;
+  private roomConnections: Map<string, Set<string>> = new Map(); // Track room members
+  private readonly MAX_ROOMS = 10000; // Limit room connections
+  private readonly MAX_MEMBERS_PER_ROOM = 100; // Limit members per room
 
   setIO(io: Server) {
     this.io = io;
     console.log('🔌 Socket.IO service initialized with server instance');
     console.log('🔌 Connected clients:', io.engine.clientsCount);
+    
+    // Set up connection tracking
+    this.setupConnectionTracking();
+    
+    // Set up memory management
+    this.setupMemoryManagement();
   }
 
-  // Broadcast a new message to all connected clients
+  private setupConnectionTracking() {
+    if (!this.io) return;
+
+    this.io.on('connection', (socket) => {
+      console.log(`🔌 Client connected: ${socket.id}`);
+      
+      // Track room joins
+      socket.on('chat:join', (data: { roomId: string }) => {
+        if (data.roomId) {
+          socket.join(data.roomId);
+          this.trackRoomConnection(data.roomId, socket.id);
+          console.log(`📱 Client ${socket.id} joined room: ${data.roomId}`);
+        }
+      });
+
+      // Track room leaves
+      socket.on('chat:leave', (data: { roomId: string }) => {
+        if (data.roomId) {
+          socket.leave(data.roomId);
+          this.untrackRoomConnection(data.roomId, socket.id);
+          console.log(`📱 Client ${socket.id} left room: ${data.roomId}`);
+        }
+      });
+
+      // Handle disconnection
+      socket.on('disconnect', () => {
+        console.log(`🔌 Client disconnected: ${socket.id}`);
+        this.cleanupSocketConnections(socket.id);
+      });
+    });
+  }
+
+  private setupMemoryManagement() {
+    // Clean up memory every 5 minutes
+    setInterval(() => {
+      this.cleanupMemory();
+    }, 5 * 60 * 1000);
+  }
+
+  private cleanupMemory() {
+    // Limit total rooms
+    if (this.roomConnections.size > this.MAX_ROOMS) {
+      const rooms = Array.from(this.roomConnections.keys());
+      const excessRooms = rooms.slice(this.MAX_ROOMS);
+      excessRooms.forEach(roomId => {
+        this.roomConnections.delete(roomId);
+      });
+      console.log(`🧹 Cleaned up ${excessRooms.length} excess rooms`);
+    }
+
+    // Limit members per room
+    this.roomConnections.forEach((members, roomId) => {
+      if (members.size > this.MAX_MEMBERS_PER_ROOM) {
+        const memberArray = Array.from(members);
+        const excessMembers = memberArray.slice(this.MAX_MEMBERS_PER_ROOM);
+        excessMembers.forEach(socketId => {
+          members.delete(socketId);
+        });
+        console.log(`🧹 Cleaned up ${excessMembers.length} excess members from room ${roomId}`);
+      }
+    });
+  }
+
+  private trackRoomConnection(roomId: string, socketId: string) {
+    // Prevent memory overflow
+    if (this.roomConnections.size >= this.MAX_ROOMS) {
+      console.warn(`⚠️ Maximum rooms limit reached (${this.MAX_ROOMS}), skipping room ${roomId}`);
+      return;
+    }
+
+    if (!this.roomConnections.has(roomId)) {
+      this.roomConnections.set(roomId, new Set());
+    }
+    
+    const room = this.roomConnections.get(roomId)!;
+    if (room.size >= this.MAX_MEMBERS_PER_ROOM) {
+      console.warn(`⚠️ Maximum members limit reached for room ${roomId} (${this.MAX_MEMBERS_PER_ROOM})`);
+      return;
+    }
+    
+    room.add(socketId);
+  }
+
+  private untrackRoomConnection(roomId: string, socketId: string) {
+    const connections = this.roomConnections.get(roomId);
+    if (connections) {
+      connections.delete(socketId);
+      if (connections.size === 0) {
+        this.roomConnections.delete(roomId);
+      }
+    }
+  }
+
+  private cleanupSocketConnections(socketId: string) {
+    for (const [roomId, connections] of this.roomConnections.entries()) {
+      if (connections.has(socketId)) {
+        connections.delete(socketId);
+        if (connections.size === 0) {
+          this.roomConnections.delete(roomId);
+        }
+      }
+    }
+  }
+
+  // Optimized message broadcasting - only to relevant room members
   broadcastNewMessage(message: {
     id: string;
     sender_id: string;
@@ -35,24 +148,13 @@ class SocketService {
         ts: Date.now()
       };
 
-      console.log('🔔 Broadcasting new message via Socket.IO:', messageToEmit);
-      
-      // Back-compat broadcast (to be removed later)
-      this.io.emit('new_message', messageToEmit);
-      
       // Standardized room ID using sorted user IDs
       const sortedIds = [String(message.sender_id), String(message.receiver_id)].sort();
       const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       
-      // Emit standardized event to both room formats for broad client compatibility
-      this.io.to(`chat:dm:${roomId}`).emit('chat:message', {
-        id: messageToEmit.id,
-        senderId: messageToEmit.senderId,
-        receiverId: messageToEmit.receiverId,
-        messageText: messageToEmit.content,
-        sent_at: messageToEmit.timestamp,
-        ts: messageToEmit.ts
-      });
+      console.log(`🔔 Broadcasting message to room: ${roomId}`, messageToEmit);
+      
+      // Only emit to the specific chat room (not globally)
       this.io.to(roomId).emit('chat:message', {
         id: messageToEmit.id,
         senderId: messageToEmit.senderId,
@@ -61,8 +163,8 @@ class SocketService {
         sent_at: messageToEmit.timestamp,
         ts: messageToEmit.ts
       });
-      
-      console.log('✅ Message broadcasted successfully');
+
+      console.log(`✅ Message broadcasted to room: ${roomId}`);
     } catch (error) {
       console.error('❌ Error broadcasting message via Socket.IO:', error);
     }
@@ -169,6 +271,25 @@ class SocketService {
   getConnectedSocketIds(): string[] {
     if (!this.io) return [];
     return Array.from(this.io.sockets.sockets.keys());
+  }
+
+  // Get room statistics for monitoring
+  getRoomStats(): { totalRooms: number; roomConnections: Record<string, number> } {
+    const roomConnections: Record<string, number> = {};
+    for (const [roomId, connections] of this.roomConnections.entries()) {
+      roomConnections[roomId] = connections.size;
+    }
+    
+    return {
+      totalRooms: this.roomConnections.size,
+      roomConnections
+    };
+  }
+
+  // Check if a room has active connections
+  hasActiveConnections(roomId: string): boolean {
+    const connections = this.roomConnections.get(roomId);
+    return connections ? connections.size > 0 : false;
   }
 
   // Emit to a specific room

@@ -16,14 +16,14 @@ export default function MessagesScreen() {
     filteredConversations,
     getInitials,
     formatLastMessageTime,
-  } = useContacts({ includeDoctors: true });
+  } = useContacts({ includeDoctors: true, includeStaff: true });
 
   const userName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : 'User';
   const initials = user ? getInitials(user.first_name || '', user.last_name || '') : 'U';
 
-  const handleSelectDoctor = (doctor: any) => {
-    // Navigate to chat screen with doctor as parameter
-    navigation.navigate('Chat' as never, { doctor } as never);
+  const handleSelectContact = (contact: any) => {
+    // Navigate to chat screen with contact as parameter
+    navigation.navigate('Chat' as never, { doctor: contact } as never);
   };
 
   return (
@@ -34,7 +34,7 @@ export default function MessagesScreen() {
       onSearchChange={setSearchQuery}
       contacts={filteredContacts}
       conversations={filteredConversations}
-      onSelect={handleSelectDoctor}
+      onSelect={handleSelectContact}
       formatTimeAgo={formatLastMessageTime}
       loading={loading}
     />

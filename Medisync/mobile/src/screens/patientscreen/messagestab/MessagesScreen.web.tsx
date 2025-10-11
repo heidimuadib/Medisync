@@ -10,7 +10,7 @@ export default function MessagesScreen() {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
-  const [selectedDoctor, setSelectedDoctor] = useState<any | null>(null);
+  const [selectedContact, setSelectedContact] = useState<any | null>(null);
   
   const {
     loading,
@@ -20,7 +20,7 @@ export default function MessagesScreen() {
     filteredConversations,
     getInitials,
     formatLastMessageTime,
-  } = useContacts({ includeDoctors: true });
+  } = useContacts({ includeDoctors: true, includeStaff: true });
   
   const {
     messages,
@@ -33,20 +33,20 @@ export default function MessagesScreen() {
     handleTyping,
     formatTime,
     formatDate,
-  } = useChat(selectedDoctor);
+  } = useChat(selectedContact);
 
-  const handleSelect = (doctor: any) => {
-    setSelectedDoctor(doctor);
+  const handleSelect = (contact: any) => {
+    setSelectedContact(contact);
     // Don't change screen - stay in messages screen
   };
   
   const handleBack = () => {
-    setSelectedDoctor(null);
+    setSelectedContact(null);
   };
 
   // Mobile: show either messages list OR chat (like before)
   if (isMobile) {
-    if (!selectedDoctor) {
+    if (!selectedContact) {
       return (
         <View style={styles.container}>
           <MessagesLayout
@@ -66,9 +66,9 @@ export default function MessagesScreen() {
     return (
       <View style={styles.container}>
         <ChatLayout
-          contactName={`${selectedDoctor.first_name} ${selectedDoctor.last_name}`}
-          contactEmail={selectedDoctor.email}
-          initials={getInitials(selectedDoctor.first_name, selectedDoctor.last_name)}
+          contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
+          contactEmail={selectedContact.email}
+          initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
           userId={user?.id}
           messages={messages}
           newMessage={newMessage}
@@ -102,11 +102,11 @@ export default function MessagesScreen() {
         />
       </View>
       <View style={styles.rightPanel}>
-        {selectedDoctor ? (
+        {selectedContact ? (
           <ChatLayout
-            contactName={`${selectedDoctor.first_name} ${selectedDoctor.last_name}`}
-            contactEmail={selectedDoctor.email}
-            initials={getInitials(selectedDoctor.first_name, selectedDoctor.last_name)}
+            contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
+            contactEmail={selectedContact.email}
+            initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
             userId={user?.id}
             messages={messages}
             newMessage={newMessage}
@@ -121,7 +121,7 @@ export default function MessagesScreen() {
           />
         ) : (
           <View style={styles.emptyChat}>
-            <Text style={styles.emptyText}>Select a doctor to start chatting.</Text>
+            <Text style={styles.emptyText}>Select a doctor or staff member to start chatting.</Text>
           </View>
         )}
       </View>

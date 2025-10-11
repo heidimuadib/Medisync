@@ -28,8 +28,9 @@ const isWeb = Platform.OS === 'web';
 
 interface ProfileData {
   first_name: string;
+  middle_name: string;
   last_name: string;
-  gender: 'MALE' | 'FEMALE' | 'OTHER';
+  gender: 'MALE' | 'FEMALE' | 'OTHER' | 'NON_BINARY' | 'PREFER_NOT_TO_SAY';
   date_of_birth: string;
   phone_number: string;
   region: string;
@@ -167,6 +168,7 @@ export default function ProfileCompletionScreen() {
   // Form data
   const [profileData, setProfileData] = useState<ProfileData>({
     first_name: '',
+    middle_name: '',
     last_name: '',
     gender: 'MALE',
     date_of_birth: '',
@@ -184,13 +186,11 @@ export default function ProfileCompletionScreen() {
   const navigate = isWeb ? useNavigate() : null;
 
   useEffect(() => {
-    // Pre-fill data from Google account
+    // Pre-fill data from user profile if available
     if (user) {
-      setProfileData(prev => ({
-        ...prev,
-        first_name: user.first_name || '',
-        last_name: user.last_name || '',
-      }));
+      // For Google users, we might have some name data, but we'll let them fill it properly
+      // The user object no longer contains first_name/last_name since we moved them to patients table
+      console.log('User data:', user);
     }
   }, [user]);
 
@@ -250,6 +250,9 @@ export default function ProfileCompletionScreen() {
     try {
       // Update user profile
       const response = await axios.post(getApiUrl('/auth/complete-profile'), {
+        first_name: profileData.first_name,
+        middle_name: profileData.middle_name,
+        last_name: profileData.last_name,
         phone_number: profileData.phone_number,
         date_of_birth: profileData.date_of_birth,
         gender: profileData.gender,
@@ -351,18 +354,24 @@ export default function ProfileCompletionScreen() {
              <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
                Full Name *
              </Typography>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ gap: 8 }}>
               <Input
                 placeholder="First Name"
                 value={profileData.first_name}
                 onChangeText={(value) => updateField('first_name', value)}
-                style={{ flex: 1 }}
+                style={{ width: '100%' }}
+              />
+              <Input
+                placeholder="Middle Name"
+                value={profileData.middle_name}
+                onChangeText={(value) => updateField('middle_name', value)}
+                style={{ width: '100%' }}
               />
               <Input
                 placeholder="Last Name"
                 value={profileData.last_name}
                 onChangeText={(value) => updateField('last_name', value)}
-                style={{ flex: 1 }}
+                style={{ width: '100%' }}
               />
             </View>
           </View>
@@ -372,26 +381,43 @@ export default function ProfileCompletionScreen() {
              <Typography variant="caption" color="primary" style={{ marginBottom: 6 }}>
                Gender *
              </Typography>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {['MALE', 'FEMALE', 'OTHER'].map((gender) => (
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              {['MALE', 'FEMALE', 'OTHER', 'NON_BINARY', 'PREFER_NOT_TO_SAY'].map((gender) => (
                 <TouchableOpacity
                   key={gender}
                   style={{
                     flex: 1,
-                    padding: 10,
-                    borderRadius: 6,
-                    borderWidth: 1,
-                    borderColor: profileData.gender === gender ? '#3b82f6' : '#e0e0e0',
-                    backgroundColor: profileData.gender === gender ? '#eff6ff' : '#ffffff',
+                    minWidth: '30%',
+                    paddingVertical: 12,
+                    paddingHorizontal: 16,
+                    borderRadius: 12,
+                    borderWidth: 1.5,
+                    borderColor: profileData.gender === gender ? '#2563eb' : '#e5e7eb',
+                    backgroundColor: profileData.gender === gender ? '#f8fafc' : '#ffffff',
                     alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: 8,
+                    shadowColor: profileData.gender === gender ? '#2563eb' : '#000',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: profileData.gender === gender ? 0.1 : 0.05,
+                    shadowRadius: 2,
+                    elevation: profileData.gender === gender ? 2 : 1,
                   }}
                   onPress={() => updateField('gender', gender)}
                 >
                   <Typography 
-                    variant="caption" 
+                    variant="body" 
                     color={profileData.gender === gender ? 'primary' : 'secondary'}
+                    style={{ 
+                      fontWeight: profileData.gender === gender ? '600' : '500',
+                      fontSize: 14,
+                    }}
                   >
-                    {gender === 'MALE' ? 'Male' : gender === 'FEMALE' ? 'Female' : 'Other'}
+                    {gender === 'MALE' ? 'Male' : 
+                     gender === 'FEMALE' ? 'Female' : 
+                     gender === 'OTHER' ? 'Other' :
+                     gender === 'NON_BINARY' ? 'Non-binary' :
+                     'Prefer not to say'}
                   </Typography>
                 </TouchableOpacity>
               ))}

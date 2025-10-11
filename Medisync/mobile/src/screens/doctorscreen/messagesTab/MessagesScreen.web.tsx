@@ -12,7 +12,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
-  const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
+  const [selectedContact, setSelectedContact] = useState<any | null>(null);
   const {
     loading,
     searchQuery,
@@ -21,31 +21,34 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
     filteredConversations,
     getInitials,
     formatLastMessageTime,
-  } = useContacts({ includePatients: true });
+  } = useContacts({ includePatients: true, includeDoctors: true, includeStaff: true });
   const {
     messages,
     newMessage,
     setNewMessage,
     loading: chatLoading,
+    loadingMore,
+    hasMoreMessages,
+    loadMoreMessages,
     isTyping,
     messagesEndRef,
     sendMessage,
     handleTyping,
     formatTime,
     formatDate,
-  } = useChat(selectedPatient);
+  } = useChat(selectedContact);
 
-  const handleSelect = (patient: any) => {
-    setSelectedPatient(patient);
+  const handleSelect = (contact: any) => {
+    setSelectedContact(contact);
     if (isMobile) onChatModeChange?.(true);
   };
   const handleBack = () => {
-    setSelectedPatient(null);
+    setSelectedContact(null);
     if (isMobile) onChatModeChange?.(false);
   };
 
   if (isMobile) {
-    if (!selectedPatient) {
+    if (!selectedContact) {
       return (
         <View style={styles.container}>
           <MessagesLayout
@@ -65,13 +68,16 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
     return (
       <View style={styles.container}>
         <ChatLayout
-          contactName={`${selectedPatient.first_name} ${selectedPatient.last_name}`}
-          contactEmail={selectedPatient.email}
-          initials={getInitials(selectedPatient.first_name, selectedPatient.last_name)}
+          contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
+          contactEmail={selectedContact.email}
+          initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
           userId={user?.id}
           messages={messages}
           newMessage={newMessage}
           loading={chatLoading}
+          loadingMore={loadingMore}
+          hasMoreMessages={hasMoreMessages}
+          onLoadMore={loadMoreMessages}
           isTyping={isTyping}
           messagesEndRef={messagesEndRef}
           onBack={handleBack}
@@ -101,15 +107,18 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
         />
       </View>
       <View style={styles.rightPanel}>
-        {selectedPatient ? (
+        {selectedContact ? (
           <ChatLayout
-            contactName={`${selectedPatient.first_name} ${selectedPatient.last_name}`}
-            contactEmail={selectedPatient.email}
-            initials={getInitials(selectedPatient.first_name, selectedPatient.last_name)}
+            contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
+            contactEmail={selectedContact.email}
+            initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
             userId={user?.id}
             messages={messages}
             newMessage={newMessage}
             loading={chatLoading}
+            loadingMore={loadingMore}
+            hasMoreMessages={hasMoreMessages}
+            onLoadMore={loadMoreMessages}
             isTyping={isTyping}
             messagesEndRef={messagesEndRef}
             onBack={handleBack}
@@ -119,7 +128,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
             formatDate={formatDate}
           />
         ) : (
-          <View style={styles.emptyChat}><Text style={styles.emptyText}>Select a patient to start chatting.</Text></View>
+          <View style={styles.emptyChat}><Text style={styles.emptyText}>Select a contact to start chatting.</Text></View>
         )}
       </View>
     </View>

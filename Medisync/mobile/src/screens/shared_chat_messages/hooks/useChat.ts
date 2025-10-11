@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Contact, Message } from '../types/chat.types';
 import { buildRoomId, createSocket, fetchMessages } from '../services/chat.service';
+import { invalidateContactsCache } from '../services/contacts.service';
 import { useAuth } from '../../../context/AuthContext';
 
 export function useChat(contact: Contact | null) {
@@ -8,6 +9,9 @@ export function useChat(contact: Contact | null) {
 	const [messages, setMessages] = useState<Message[]>([]);
 	const [newMessage, setNewMessage] = useState<string>('');
 	const [loading, setLoading] = useState<boolean>(true);
+	const [loadingMore, setLoadingMore] = useState<boolean>(false);
+	const [hasMoreMessages, setHasMoreMessages] = useState<boolean>(true);
+	const [currentPage, setCurrentPage] = useState<number>(1);
 	const [isTyping, setIsTyping] = useState<boolean>(false);
 	const [socketInstance, setSocketInstance] = useState<any>(null);
 	const typingTimeoutRef = useRef<any>(null);
@@ -15,14 +19,39 @@ export function useChat(contact: Contact | null) {
 
 	const roomId = useMemo(() => (user?.id && contact?.id ? buildRoomId(user.id, contact.id) : ''), [user?.id, contact?.id]);
 
-	const loadMessages = useCallback(async () => {
+	const loadMessages = useCallback(async (page: number = 1, append: boolean = false) => {
 		if (!contact?.id) { setMessages([]); setLoading(false); return; }
-		setLoading(true);
+		
+		if (append) {
+			setLoadingMore(true);
+		} else {
+			setLoading(true);
+		}
+		
 		try {
-			const data = await fetchMessages(contact.id);
-			setMessages(data);
-		} finally { setLoading(false); }
+			const result = await fetchMessages(contact.id, page, 50);
+			const newMessages = result.messages;
+			
+			if (append) {
+				// Prepend older messages to the beginning
+				setMessages(prev => [...newMessages, ...prev]);
+			} else {
+				// Replace all messages (initial load)
+				setMessages(newMessages);
+			}
+			
+			setHasMoreMessages(result.pagination.hasMore);
+			setCurrentPage(page);
+		} finally { 
+			setLoading(false);
+			setLoadingMore(false);
+		}
 	}, [contact?.id]);
+
+	const loadMoreMessages = useCallback(async () => {
+		if (!hasMoreMessages || loadingMore) return;
+		await loadMessages(currentPage + 1, true);
+	}, [hasMoreMessages, loadingMore, currentPage, loadMessages]);
 
 	useEffect(() => { loadMessages(); }, [loadMessages]);
 
@@ -112,6 +141,10 @@ export function useChat(contact: Contact | null) {
 		setMessages((prev) => [...prev, optimistic]);
 		setNewMessage('');
 		socketInstance.emit('chat:message', { roomId, receiverId: contact.id, messageText: optimistic.content });
+		
+		// Invalidate contacts cache to refresh conversation list
+		invalidateContactsCache();
+		
 		setTimeout(() => setMessages(prev => prev.map(m => m.id === optimistic.id ? { ...m, status: 'failed' } : m)), 10000);
 	}, [newMessage, socketInstance, contact?.id, user?.id, roomId]);
 
@@ -131,7 +164,23 @@ export function useChat(contact: Contact | null) {
 	const formatDate = (t: string) => { const d = new Date(t); const today = new Date(); const y = new Date(today); y.setDate(y.getDate() - 1); if (d.toDateString() === today.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday'; return d.toLocaleDateString(); };
 	const getInitials = (name: string) => name.split(' ').map(n => n[0]).join('').toUpperCase();
 
-	return { messages, newMessage, setNewMessage, loading, isTyping, messagesEndRef, sendMessage, handleTyping, markAsRead, formatTime, formatDate, getInitials };
+	return { 
+		messages, 
+		newMessage, 
+		setNewMessage, 
+		loading, 
+		loadingMore,
+		hasMoreMessages,
+		loadMoreMessages,
+		isTyping, 
+		messagesEndRef, 
+		sendMessage, 
+		handleTyping, 
+		markAsRead, 
+		formatTime, 
+		formatDate, 
+		getInitials 
+	};
 }
 
 

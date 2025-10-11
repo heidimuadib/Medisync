@@ -1,8 +1,8 @@
 -- =============================
 -- Migration: Update appointment_status enum and default
 -- Changes:
--- - New statuses: PENDING, APPROVED, REJECTED, CANCELLED, RESCHEDULED, NO_SHOW, COMPLETED
--- - Map old values: SCHEDULED -> PENDING, IN_PROGRESS -> APPROVED
+-- - New statuses: PENDING, APPROVED, IN_PROGRESS, REJECTED, CANCELLED, RESCHEDULED, NO_SHOW, COMPLETED
+-- - Map old values: SCHEDULED -> PENDING, IN_PROGRESS -> APPROVED (existing IN_PROGRESS stays IN_PROGRESS)
 -- - Set default to PENDING on appointments.status
 -- - Preserve existing data via USING mapping
 -- =============================
@@ -16,7 +16,7 @@ BEGIN
     WHERE t.typname = 'appointment_status'
     GROUP BY t.oid
     HAVING array_agg(e.enumlabel::text ORDER BY e.enumsortorder) = ARRAY[
-      'PENDING','APPROVED','REJECTED','CANCELLED','RESCHEDULED','NO_SHOW','COMPLETED'
+      'PENDING','APPROVED','IN_PROGRESS','REJECTED','CANCELLED','RESCHEDULED','NO_SHOW','COMPLETED'
     ]::text[]
   ) THEN
     IF EXISTS (
@@ -39,6 +39,7 @@ BEGIN
   CREATE TYPE appointment_status_new AS ENUM (
     'PENDING',
     'APPROVED',
+    'IN_PROGRESS',
     'REJECTED',
     'CANCELLED',
     'RESCHEDULED',
@@ -117,7 +118,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- -------------------------------------------
 
 CREATE TYPE user_role AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN', 'STAFF');
-CREATE TYPE gender_type AS ENUM ('MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY');
+CREATE TYPE gender_type AS ENUM ('MALE', 'FEMALE', 'OTHER', 'NON_BINARY', 'PREFER_NOT_TO_SAY');
 -- Use IF NOT EXISTS to avoid conflicts and prefer final canonical values
 DO $$
 BEGIN
@@ -125,7 +126,7 @@ BEGIN
     SELECT 1 FROM pg_type t WHERE t.typname = 'appointment_status'
   ) THEN
     CREATE TYPE appointment_status AS ENUM (
-      'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW', 'COMPLETED'
+      'PENDING', 'APPROVED', 'IN_PROGRESS', 'REJECTED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW', 'COMPLETED'
     );
   END IF;
 END $$;
@@ -147,9 +148,6 @@ CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255), -- Made nullable for Google OAuth users
-    first_name VARCHAR(100) NOT NULL,
-    last_name VARCHAR(100) NOT NULL,
-    phone_number VARCHAR(20) UNIQUE,
     role user_role NOT NULL,
     profile_picture_url TEXT,
     is_active BOOLEAN DEFAULT true,
@@ -171,30 +169,27 @@ CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_google_id ON users(google_id);
 
 
--- Table: specializations
--- Stores the different medical specializations available (e.g., Cardiology, Pediatrics).
-CREATE TABLE specializations (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(100) UNIQUE NOT NULL,
-    description TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-
 -- Table: doctors
 -- Extends the 'users' table with doctor-specific information.
 CREATE TABLE doctors (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    specialization_id UUID NOT NULL REFERENCES specializations(id) ON DELETE RESTRICT,
+    first_name VARCHAR(100) NOT NULL,
+    middle_name VARCHAR(100),
+    last_name VARCHAR(100) NOT NULL,
+    phone_number VARCHAR(20) UNIQUE,
+    specialization VARCHAR(100) NOT NULL, -- Combined from specializations table
     license_number VARCHAR(50) UNIQUE NOT NULL,
     bio TEXT,
     consultation_fee NUMERIC(10, 2) DEFAULT 0.00,
+    -- Fixed schedule: 9 AM to 12 PM (12:00 PM)
+    schedule_start_time TIME DEFAULT '09:00:00',
+    schedule_end_time TIME DEFAULT '12:00:00',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Index for quick lookup of doctors by specialization
-CREATE INDEX idx_doctors_specialization_id ON doctors(specialization_id);
+CREATE INDEX idx_doctors_specialization ON doctors(specialization);
 
 
 -- Table: patients
@@ -202,6 +197,10 @@ CREATE INDEX idx_doctors_specialization_id ON doctors(specialization_id);
 CREATE TABLE patients (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    first_name VARCHAR(100) NOT NULL,
+    middle_name VARCHAR(100),
+    last_name VARCHAR(100) NOT NULL,
+    phone_number VARCHAR(20) UNIQUE,
     date_of_birth DATE NOT NULL,
     gender gender_type,
     address TEXT,
@@ -215,6 +214,10 @@ CREATE TABLE patients (
 CREATE TABLE staff (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    first_name VARCHAR(100) NOT NULL,
+    middle_name VARCHAR(100),
+    last_name VARCHAR(100) NOT NULL,
+    phone_number VARCHAR(20) UNIQUE,
     employee_id VARCHAR(50) UNIQUE NOT NULL,
     department VARCHAR(100),
     job_title VARCHAR(100),
@@ -232,24 +235,11 @@ CREATE INDEX idx_staff_department ON staff(department);
 -- Note: Removed complex permissions table - using simple role-based access instead
 
 
--- Table: doctor_schedules
--- Defines the default weekly availability of doctors (e.g., Mon-Fri 9-5).
--- This replaces the old schedules table with a more flexible approach.
-CREATE TABLE doctor_schedules (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
-    day_of_week INT NOT NULL, -- 0=Sunday, 1=Monday, ..., 6=Saturday
-    start_time TIME NOT NULL,
-    end_time TIME NOT NULL,
-    is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
-    CONSTRAINT unique_doctor_day_schedule UNIQUE (doctor_id, day_of_week)
-);
+-- Note: Removed doctor_schedules table - all doctors have fixed 9 AM to 12 PM schedule
 
 -- Table: doctor_exceptions
 -- Stores specific days when doctors are unavailable (or available overrides).
--- Only stores exceptions - by default, all days are available based on doctor_schedules.
+-- Only stores exceptions - by default, all doctors are available 9 AM to 12 PM.
 CREATE TABLE doctor_exceptions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
@@ -264,32 +254,19 @@ CREATE TABLE doctor_exceptions (
 );
 
 -- Indexes for performance
-CREATE INDEX idx_doctor_schedules_doctor_id ON doctor_schedules(doctor_id);
 CREATE INDEX idx_doctor_exceptions_doctor_id ON doctor_exceptions(doctor_id);
 CREATE INDEX idx_doctor_exceptions_date ON doctor_exceptions(exception_date);
 CREATE INDEX idx_doctor_exceptions_available ON doctor_exceptions(is_available);
 
 -- Function to check if a doctor is available on a specific date
 -- Returns true if available, false if unavailable
+-- All doctors are available 9 AM to 12 PM unless there's an exception
 CREATE OR REPLACE FUNCTION is_doctor_available(doctor_uuid UUID, check_date DATE)
 RETURNS BOOLEAN AS $$
 DECLARE
-    dow_var INT;
-    has_schedule BOOLEAN;
     has_exception BOOLEAN;
     exception_available BOOLEAN;
 BEGIN
-    -- Get day of week (0=Sunday, 1=Monday, ..., 6=Saturday)
-    dow_var := EXTRACT(DOW FROM check_date);
-    
-    -- Check if doctor has a default schedule for this day of week
-    SELECT EXISTS(
-        SELECT 1 FROM doctor_schedules 
-        WHERE doctor_id = doctor_uuid 
-        AND doctor_schedules.day_of_week = dow_var
-        AND is_active = true
-    ) INTO has_schedule;
-    
     -- Check if there's an exception for this specific date
     SELECT EXISTS(
         SELECT 1 FROM doctor_exceptions 
@@ -306,14 +283,13 @@ BEGIN
         RETURN exception_available;
     END IF;
     
-    -- If no exception, use the default schedule
-    -- If no schedule exists for this day, return false
-    RETURN COALESCE(has_schedule, false);
+    -- If no exception, doctor is available (9 AM to 12 PM)
+    RETURN true;
 END;
 $$ LANGUAGE plpgsql;
 
 -- Function to get doctor's available time slots for a specific date
--- Returns available time slots based on schedule and exceptions
+-- Returns available time slots based on exceptions
 CREATE OR REPLACE FUNCTION get_doctor_available_slots(doctor_uuid UUID, check_date DATE)
 RETURNS TABLE(
     start_time TIME,
@@ -321,29 +297,22 @@ RETURNS TABLE(
     is_available BOOLEAN
 ) AS $$
 DECLARE
-    dow_var INT;
-    schedule_start TIME;
-    schedule_end TIME;
     exception_start TIME;
     exception_end TIME;
     exception_available BOOLEAN;
     has_exception BOOLEAN;
+    doctor_start TIME;
+    doctor_end TIME;
 BEGIN
-    -- Get day of week
-    dow_var := EXTRACT(DOW FROM check_date);
+    -- Get doctor's default schedule (9 AM to 12 PM)
+    SELECT schedule_start_time, schedule_end_time
+    FROM doctors
+    WHERE id = doctor_uuid
+    INTO doctor_start, doctor_end;
     
-    -- Check if doctor has a default schedule for this day
-    SELECT ds.start_time, ds.end_time
-    FROM doctor_schedules ds
-    WHERE ds.doctor_id = doctor_uuid 
-    AND ds.day_of_week = dow_var 
-    AND ds.is_active = true
-    INTO schedule_start, schedule_end;
-    
-    -- If no default schedule, return empty
-    IF schedule_start IS NULL THEN
-        RETURN;
-    END IF;
+    -- Default to 9 AM to 12 PM if not set
+    doctor_start := COALESCE(doctor_start, '09:00:00');
+    doctor_end := COALESCE(doctor_end, '12:00:00');
     
     -- Check for exceptions
     SELECT de.start_time, de.end_time, de.is_available
@@ -361,15 +330,15 @@ BEGIN
             RETURN;
         END IF;
         
-        -- If exception has specific times, use those; otherwise use schedule times
+        -- If exception has specific times, use those; otherwise use default times
         IF exception_start IS NOT NULL AND exception_end IS NOT NULL THEN
             RETURN QUERY SELECT exception_start, exception_end, true;
         ELSE
-            RETURN QUERY SELECT schedule_start, schedule_end, true;
+            RETURN QUERY SELECT doctor_start, doctor_end, true;
         END IF;
     ELSE
         -- No exception, use default schedule
-        RETURN QUERY SELECT schedule_start, schedule_end, true;
+        RETURN QUERY SELECT doctor_start, doctor_end, true;
     END IF;
 END;
 $$ LANGUAGE plpgsql;
@@ -400,7 +369,6 @@ CREATE TABLE appointments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
-    schedule_id UUID REFERENCES doctor_schedules(id) ON DELETE SET NULL, -- Can be null if it's a special appointment
     appointment_date DATE NOT NULL,
     appointment_time TIME NOT NULL,
     status appointment_status DEFAULT 'PENDING',
@@ -485,8 +453,10 @@ SELECT
     q.queue_number,
     q.status,
     p.user_id as patient_user_id,
-    u.first_name,
-    u.last_name,
+    CASE 
+        WHEN p.middle_name IS NOT NULL THEN p.first_name || ' ' || p.middle_name || ' ' || p.last_name
+        ELSE p.first_name || ' ' || p.last_name
+    END as patient_name,
     q.check_in_time,
     q.consultation_start_time,
     q.consultation_end_time,
@@ -496,8 +466,7 @@ SELECT
     q.created_at,
     q.updated_at
 FROM queue q
-JOIN patients p ON q.patient_id = p.id
-JOIN users u ON p.user_id = u.id;
+JOIN patients p ON q.patient_id = p.id;
 
 -- Helper view for current day queue status
 CREATE VIEW current_day_queue AS
@@ -509,17 +478,18 @@ ORDER BY doctor_id, queue_number;
 CREATE VIEW doctor_current_queue AS
 SELECT 
     d.id as doctor_id,
-    u.first_name || ' ' || u.last_name as doctor_name,
-    s.name as specialization,
+    CASE 
+        WHEN d.middle_name IS NOT NULL THEN d.first_name || ' ' || d.middle_name || ' ' || d.last_name
+        ELSE d.first_name || ' ' || d.last_name
+    END as doctor_name,
+    d.specialization,
     COUNT(CASE WHEN cqs.status = 'WAITING' THEN 1 END) as patients_waiting,
     COUNT(CASE WHEN cqs.status = 'IN_CONSULTATION' THEN 1 END) as patients_in_consultation,
     COUNT(CASE WHEN cqs.status = 'FINISHED' THEN 1 END) as patients_finished,
     MAX(cqs.queue_number) as last_queue_number
 FROM doctors d
-JOIN users u ON d.user_id = u.id
-JOIN specializations s ON d.specialization_id = s.id
 LEFT JOIN combined_queue_status cqs ON d.id = cqs.doctor_id AND cqs.queue_date = CURRENT_DATE
-GROUP BY d.id, u.first_name, u.last_name, s.name;
+GROUP BY d.id, d.first_name, d.middle_name, d.last_name, d.specialization;
 
 -- Function to get patient's current queue status (both scheduled and walk-in)
 CREATE OR REPLACE FUNCTION get_patient_queue_status(patient_uuid UUID)
@@ -536,8 +506,11 @@ BEGIN
     RETURN QUERY
     SELECT 
         cqs.queue_type,
-        cqs.first_name || ' ' || cqs.last_name as doctor_name,
-        s.name as specialization,
+        CASE 
+            WHEN d.middle_name IS NOT NULL THEN d.first_name || ' ' || d.middle_name || ' ' || d.last_name
+            ELSE d.first_name || ' ' || d.last_name
+        END as doctor_name,
+        d.specialization,
         cqs.queue_number,
         cqs.status,
         (SELECT COUNT(*) FROM combined_queue_status 
@@ -556,7 +529,6 @@ BEGIN
         END as estimated_wait_minutes
     FROM combined_queue_status cqs
     JOIN doctors d ON cqs.doctor_id = d.id
-    JOIN specializations s ON d.specialization_id = s.id
     WHERE cqs.patient_user_id = patient_uuid
     AND cqs.queue_date = CURRENT_DATE
     AND cqs.status IN ('WAITING', 'IN_CONSULTATION');
@@ -593,28 +565,19 @@ CREATE INDEX idx_medical_records_visit_date ON medical_records(visit_date);
 -- Stores prescriptions issued by doctors for a specific appointment.
 CREATE TABLE prescriptions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    appointment_id UUID UNIQUE NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+    appointment_id UUID NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    medication_name VARCHAR(255) NOT NULL,
+    dosage VARCHAR(100),
+    frequency VARCHAR(100),
     issue_date DATE NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Indexes for common prescription queries
 CREATE INDEX idx_prescriptions_patient_id ON prescriptions(patient_id);
 CREATE INDEX idx_prescriptions_doctor_id ON prescriptions(doctor_id);
-
-
--- Table: prescription_items
--- Line items for each prescription, detailing medications and instructions.
-CREATE TABLE prescription_items (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    prescription_id UUID NOT NULL REFERENCES prescriptions(id) ON DELETE CASCADE,
-    medication_name VARCHAR(255) NOT NULL,
-    dosage VARCHAR(100),
-    frequency VARCHAR(100),
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-CREATE INDEX idx_prescription_items_prescription_id ON prescription_items(prescription_id);
+CREATE INDEX idx_prescriptions_appointment_id ON prescriptions(appointment_id);
 
 
 -- Table: invoices
@@ -1029,42 +992,50 @@ ORDER BY total_quantity_sold DESC;
 
 -- View: pos_cashier_performance
 CREATE OR REPLACE VIEW pos_cashier_performance AS
-SELECT 
-    u.first_name || ' ' || u.last_name as cashier_name,
-    COUNT(DISTINCT s.transaction_number) as total_transactions,
-    SUM(s.total_amount) as total_sales,
-    AVG(s.total_amount) as average_transaction_value,
-    COUNT(CASE WHEN s.status = 'COMPLETED' THEN 1 END) as completed_transactions,
-    COUNT(CASE WHEN s.status = 'CANCELLED' THEN 1 END) as cancelled_transactions
-FROM pos_sales s
-JOIN users u ON s.cashier_id = u.id
-GROUP BY u.id, u.first_name, u.last_name
+SELECT
+    COALESCE(s.first_name || ' ' || s.last_name, u.email) as cashier_name,
+    COUNT(DISTINCT ps.transaction_number) as total_transactions,
+    SUM(ps.total_amount) as total_sales,
+    AVG(ps.total_amount) as average_transaction_value,
+    COUNT(CASE WHEN ps.status = 'COMPLETED' THEN 1 END) as completed_transactions,
+    COUNT(CASE WHEN ps.status = 'CANCELLED' THEN 1 END) as cancelled_transactions
+FROM pos_sales ps
+JOIN users u ON ps.cashier_id = u.id
+LEFT JOIN staff s ON u.id = s.user_id
+GROUP BY u.id, COALESCE(s.first_name || ' ' || s.last_name, u.email)
 ORDER BY total_sales DESC;
 
--- Insert sample specializations
-INSERT INTO specializations (name, description) VALUES
-('Cardiology', 'Heart and cardiovascular system specialist'),
-('Pediatrics', 'Children and adolescent medicine'),
-('General Medicine', 'General practitioner and family medicine'),
-('Dermatology', 'Skin, hair, and nail conditions'),
-('Orthopedics', 'Bones, joints, and musculoskeletal system');
+-- Insert sample specializations (now stored directly in doctors table)
+-- Note: Specializations are now stored as VARCHAR in doctors.specialization field
 
 -- Insert sample users (password: 'password123' - hashed with bcrypt)
--- Admin user
-INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified) VALUES
-('admin@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Admin', 'User', '+1234567890', 'ADMIN', true);
+-- Admin user (admin account, profile_completed = true)
+INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed) VALUES
+('admin@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'ADMIN', true, true);
 
--- Doctor users
-INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified) VALUES
-('dr.smith@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'John', 'Smith', '+1234567891', 'DOCTOR', true),
-('dr.johnson@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Sarah', 'Johnson', '+1234567892', 'DOCTOR', true),
-('dr.wilson@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Michael', 'Wilson', '+1234567893', 'DOCTOR', true);
+-- Doctor users (admin-created accounts, profile_completed = true)
+INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed) VALUES
+('dr.smith@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'DOCTOR', true, true),
+('dr.johnson@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'DOCTOR', true, true),
+('dr.wilson@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'DOCTOR', true, true);
 
 -- Patient users
-INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified) VALUES
-('patient1@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Alice', 'Brown', '+1234567894', 'PATIENT', true),
-('patient2@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Bob', 'Davis', '+1234567895', 'PATIENT', true),
-('patient3@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Carol', 'Miller', '+1234567896', 'PATIENT', true);
+INSERT INTO users (email, password_hash, role, is_email_verified) VALUES
+('patient1@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true),
+('patient2@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true),
+('patient3@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true);
+
+-- Staff users (admin-created accounts, profile_completed = true)
+INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed) VALUES
+('staff1@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'STAFF', true, true),
+('staff2@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'STAFF', true, true),
+('staff3@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'STAFF', true, true);
+
+-- Insert doctor profiles
+INSERT INTO doctors (user_id, first_name, middle_name, last_name, phone_number, specialization, license_number, bio, consultation_fee) VALUES
+((SELECT id FROM users WHERE email = 'dr.smith@medisync.com'), 'John', 'Michael', 'Smith', '+1234567891', 'Cardiology', 'MD12345', 'Experienced cardiologist with 15+ years of practice', 150.00),
+((SELECT id FROM users WHERE email = 'dr.johnson@medisync.com'), 'Sarah', 'Elizabeth', 'Johnson', '+1234567892', 'Pediatrics', 'MD12346', 'Pediatrician specializing in child development', 120.00),
+((SELECT id FROM users WHERE email = 'dr.wilson@medisync.com'), 'Michael', 'David', 'Wilson', '+1234567893', 'General Medicine', 'MD12347', 'Family medicine practitioner with holistic approach', 100.00);
 
 -- Add INVENTORY_ADMIN role to user_role enum
 DO $$
@@ -1074,9 +1045,9 @@ BEGIN
   END IF;
 END $$;
 
--- Insert inventory admin user (password: 'password123')
-INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
-VALUES ('inventory@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Inventory', 'Admin', '+639999999999', 'INVENTORY_ADMIN', true);
+-- Insert inventory admin user (password: 'password123') - admin account, profile_completed = true
+INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed)
+VALUES ('inventory@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'INVENTORY_ADMIN', true, true);
 
 -- Add POS_ADMIN role to user_role enum
 DO $$
@@ -1086,9 +1057,9 @@ BEGIN
   END IF;
 END $$;
 
--- Insert POS admin user (password: 'password123')
-INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
-VALUES ('pos@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'POS', 'Admin', '+639999999998', 'POS_ADMIN', true);
+-- Insert POS admin user (password: 'password123') - admin account, profile_completed = true
+INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed)
+VALUES ('pos@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'POS_ADMIN', true, true);
 
 -- Add STAFF role to user_role enum if not exists
 DO $$
@@ -1098,22 +1069,14 @@ BEGIN
   END IF;
 END $$;
 
--- Insert sample staff users (password: 'password123')
-INSERT INTO users (email, password_hash, first_name, last_name, phone_number, role, is_email_verified) VALUES
-('staff1@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Maria', 'Santos', '+639999999996', 'STAFF', true),
-('staff2@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Juan', 'Cruz', '+639999999995', 'STAFF', true),
-('staff3@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'Ana', 'Reyes', '+639999999994', 'STAFF', true);
-
--- Ensure POS cashier user exists for POS transactions
-INSERT INTO users (id, email, password_hash, first_name, last_name, phone_number, role, is_email_verified)
+-- Ensure POS cashier user exists for POS transactions (admin account, profile_completed = true)
+INSERT INTO users (id, email, password_hash, role, is_email_verified, profile_completed)
 VALUES (
   'c9ce7ae0-9874-4150-9d6e-5e58c13559fd',
   'cashier@example.com',
   '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', -- password: password123
-  'POS',
-  'Cashier',
-  '+639999999997',
   'POS_ADMIN',
+  true,
   true
 )
 ON CONFLICT (id) DO NOTHING;
@@ -1181,46 +1144,19 @@ INSERT INTO pos_discounts (name, type, value, min_amount, max_amount) VALUES
 ('SC/PWD Fixed Discount', 'SC_PWD', 0.00, 0.00, 200.00),
 ('Bulk Purchase Discount', 'PERCENTAGE', 10.00, 1000.00, 5000.00);
 
--- Insert doctor profiles
-INSERT INTO doctors (user_id, specialization_id, license_number, bio, consultation_fee) VALUES
-((SELECT id FROM users WHERE email = 'dr.smith@medisync.com'), (SELECT id FROM specializations WHERE name = 'Cardiology'), 'MD12345', 'Experienced cardiologist with 15+ years of practice', 150.00),
-((SELECT id FROM users WHERE email = 'dr.johnson@medisync.com'), (SELECT id FROM specializations WHERE name = 'Pediatrics'), 'MD12346', 'Pediatrician specializing in child development', 120.00),
-((SELECT id FROM users WHERE email = 'dr.wilson@medisync.com'), (SELECT id FROM specializations WHERE name = 'General Medicine'), 'MD12347', 'Family medicine practitioner with holistic approach', 100.00);
-
 -- Insert patient profiles
-INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES
-((SELECT id FROM users WHERE email = 'patient1@medisync.com'), '1990-05-15', 'FEMALE', '123 Main St, City, State 12345'),
-((SELECT id FROM users WHERE email = 'patient2@medisync.com'), '1985-08-22', 'MALE', '456 Oak Ave, City, State 12345'),
-((SELECT id FROM users WHERE email = 'patient3@medisync.com'), '1992-12-10', 'FEMALE', '789 Pine Rd, City, State 12345');
+INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES
+((SELECT id FROM users WHERE email = 'patient1@medisync.com'), 'Alice', 'Marie', 'Brown', '+1234567894', '1990-05-15', 'FEMALE', '123 Main St, City, State 12345'),
+((SELECT id FROM users WHERE email = 'patient2@medisync.com'), 'Bob', 'James', 'Davis', '+1234567895', '1985-08-22', 'MALE', '456 Oak Ave, City, State 12345'),
+((SELECT id FROM users WHERE email = 'patient3@medisync.com'), 'Carol', 'Ann', 'Miller', '+1234567896', '1992-12-10', 'FEMALE', '789 Pine Rd, City, State 12345');
 
 -- Insert staff profiles
-INSERT INTO staff (user_id, employee_id, department, job_title, hire_date, salary) VALUES
-((SELECT id FROM users WHERE email = 'staff1@medisync.com'), 'EMP001', 'Reception', 'Receptionist', '2024-01-15', 25000.00),
-((SELECT id FROM users WHERE email = 'staff2@medisync.com'), 'EMP002', 'Administration', 'Administrative Assistant', '2024-02-01', 28000.00),
-((SELECT id FROM users WHERE email = 'staff3@medisync.com'), 'EMP003', 'Nursing', 'Nurse Assistant', '2024-03-01', 30000.00);
+INSERT INTO staff (user_id, first_name, middle_name, last_name, phone_number, employee_id, department, job_title, hire_date, salary) VALUES
+((SELECT id FROM users WHERE email = 'staff1@medisync.com'), 'Maria', 'Cruz', 'Santos', '+639999999996', 'EMP001', 'Reception', 'Receptionist', '2024-01-15', 25000.00),
+((SELECT id FROM users WHERE email = 'staff2@medisync.com'), 'Juan', 'Carlos', 'Cruz', '+639999999995', 'EMP002', 'Administration', 'Administrative Assistant', '2024-02-01', 28000.00),
+((SELECT id FROM users WHERE email = 'staff3@medisync.com'), 'Ana', 'Isabel', 'Reyes', '+639999999994', 'EMP003', 'Nursing', 'Nurse Assistant', '2024-03-01', 30000.00);
 
--- Note: Removed complex permissions - all STAFF role users have same access level
-
--- Insert sample doctor schedules (default weekly availability)
-INSERT INTO doctor_schedules (doctor_id, day_of_week, start_time, end_time) VALUES
--- Dr. Smith: Monday to Friday, 9 AM to 5 PM
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 1, '09:00:00', '17:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 2, '09:00:00', '17:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 3, '09:00:00', '17:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 4, '09:00:00', '17:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 5, '09:00:00', '17:00:00'),
-
--- Dr. Johnson: Monday to Friday, 8 AM to 4 PM
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 1, '08:00:00', '16:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 2, '08:00:00', '16:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 3, '08:00:00', '16:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 4, '08:00:00', '16:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 5, '08:00:00', '16:00:00'),
-
--- Dr. Wilson: Monday, Wednesday, Friday, 10 AM to 6 PM
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 1, '10:00:00', '18:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 3, '10:00:00', '18:00:00'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 5, '10:00:00', '18:00:00');
+-- Note: Removed doctor_schedules - all doctors have fixed 9 AM to 12 PM schedule
 
 -- Insert sample doctor exceptions (unavailable days)
 INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, reason) VALUES
@@ -1355,10 +1291,12 @@ CREATE OR REPLACE VIEW staff_info AS
 SELECT 
     s.id as staff_id,
     s.employee_id,
-    u.first_name,
-    u.last_name,
+    CASE 
+        WHEN s.middle_name IS NOT NULL THEN s.first_name || ' ' || s.middle_name || ' ' || s.last_name
+        ELSE s.first_name || ' ' || s.last_name
+    END as full_name,
     u.email,
-    u.phone_number,
+    s.phone_number,
     s.department,
     s.job_title,
     s.hire_date,
@@ -1387,7 +1325,10 @@ BEGIN
     SELECT 
         s.id,
         s.employee_id,
-        u.first_name || ' ' || u.last_name as full_name,
+        CASE 
+            WHEN s.middle_name IS NOT NULL THEN s.first_name || ' ' || s.middle_name || ' ' || s.last_name
+            ELSE s.first_name || ' ' || s.last_name
+        END as full_name,
         u.email,
         s.job_title,
         s.hire_date
@@ -1406,8 +1347,10 @@ SELECT
     u.id as user_id,
     u.email,
     u.password_hash,
-    u.first_name,
-    u.last_name,
+    CASE 
+        WHEN s.middle_name IS NOT NULL THEN s.first_name || ' ' || s.middle_name || ' ' || s.last_name
+        ELSE s.first_name || ' ' || s.last_name
+    END as full_name,
     u.role,
     u.is_active as user_active,
     u.is_email_verified,
@@ -1445,4 +1388,57 @@ AND s.is_active = true;
 -- Email: staff2@medisync.com, Password: password123 (Juan Cruz - Administrative Assistant)  
 -- Email: staff3@medisync.com, Password: password123 (Ana Reyes - Nurse Assistant)
 --
--- All staff have the same access level - no complex permissions needed!
+-- =============================
+-- AUTOMATIC PROFILE COMPLETION TRIGGERS
+-- =============================
+-- 
+-- NOTE: These triggers only affect PATIENT role users.
+-- DOCTOR and STAFF accounts are created by admins and don't need profile completion.
+-- 
+-- Function to automatically set profile_completed = true when patient data exists
+CREATE OR REPLACE FUNCTION update_profile_completed_status()
+RETURNS TRIGGER AS $$
+BEGIN
+  -- Only update profile_completed for PATIENT role users
+  UPDATE users 
+  SET profile_completed = true, updated_at = NOW()
+  WHERE id = NEW.user_id 
+  AND role = 'PATIENT';
+  
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Trigger for INSERT on patients table
+CREATE TRIGGER trigger_patient_insert_profile_completed
+  AFTER INSERT ON patients
+  FOR EACH ROW
+  EXECUTE FUNCTION update_profile_completed_status();
+
+-- Trigger for UPDATE on patients table  
+CREATE TRIGGER trigger_patient_update_profile_completed
+  AFTER UPDATE ON patients
+  FOR EACH ROW
+  EXECUTE FUNCTION update_profile_completed_status();
+
+-- Function to check and update existing users who have patient data but profile_completed = false
+CREATE OR REPLACE FUNCTION sync_existing_profile_completion()
+RETURNS void AS $$
+BEGIN
+  -- Only sync PATIENT role users who have patient data
+  UPDATE users 
+  SET profile_completed = true, updated_at = NOW()
+  WHERE id IN (
+    SELECT DISTINCT p.user_id 
+    FROM patients p 
+    WHERE p.user_id IS NOT NULL
+  )
+  AND role = 'PATIENT'
+  AND profile_completed = false;
+  
+  RAISE NOTICE 'Synced profile_completed status for existing PATIENT users with patient data';
+END;
+$$ LANGUAGE plpgsql;
+
+-- Run the sync function to fix existing data
+SELECT sync_existing_profile_completion();

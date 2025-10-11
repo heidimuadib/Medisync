@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Text, View } from 'react-native';
+import { TabIcon } from '../shared';
 
 // Import screens
 import DoctorDashboard from '../../screens/doctorscreen/dashboardtab/DoctorDashboard';
@@ -10,23 +10,6 @@ import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientLis
 import DoctorMessagesScreen from '../../screens/doctorscreen/messagesTab/MessagesScreen';
 
 const Tab = createBottomTabNavigator();
-
-// Enhanced icon component with better styling
-const TabIcon = memo(({ name, focused }: { name: string; focused: boolean }) => (
-  <View style={{ 
-    alignItems: 'center', 
-    justifyContent: 'center',
-    paddingVertical: 2
-  }}>
-    <Text style={{ 
-      fontSize: 20, 
-      color: focused ? '#27ae60' : '#7f8c8d',
-      marginBottom: 2
-    }}>
-      {name}
-    </Text>
-  </View>
-));
 
 const tabBarStyle = {
   backgroundColor: '#ffffff',
@@ -51,14 +34,16 @@ export default function DoctorBottomTabNavigator() {
           marginTop: 4,
         },
         tabBarHideOnKeyboard: false,
-        lazy: true,
+        lazy: false, // Disable lazy loading for instant navigation
       }}
     >
       <Tab.Screen 
         name="Dashboard" 
         component={DoctorDashboard}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="🏠" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => (
+            <TabIcon name="🏠" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+          ),
           tabBarLabel: 'Dashboard',
         }}
       />
@@ -66,7 +51,9 @@ export default function DoctorBottomTabNavigator() {
         name="Queue" 
         component={DoctorQueueScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="🎫" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => (
+            <TabIcon name="🎫" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+          ),
           tabBarLabel: 'Queue',
         }}
       />
@@ -74,7 +61,9 @@ export default function DoctorBottomTabNavigator() {
         name="Appointments" 
         component={DoctorScheduleScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="📅" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => (
+            <TabIcon name="📅" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+          ),
           tabBarLabel: 'Appointments',
         }}
       />
@@ -82,7 +71,9 @@ export default function DoctorBottomTabNavigator() {
         name="Patients" 
         component={PatientListScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="👨‍⚕️👩‍⚕️" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => (
+            <TabIcon name="👨‍⚕️👩‍⚕️" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+          ),
           tabBarLabel: 'Patients',
         }}
       />
@@ -90,7 +81,9 @@ export default function DoctorBottomTabNavigator() {
         name="Messages" 
         component={DoctorMessagesScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="💬" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => (
+            <TabIcon name="💬" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+          ),
           tabBarLabel: 'Messages',
         }}
       />

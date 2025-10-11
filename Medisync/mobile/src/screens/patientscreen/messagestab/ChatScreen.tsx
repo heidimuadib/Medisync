@@ -11,8 +11,8 @@ export default function ChatScreen() {
   const { height } = useWindowDimensions();
   const { user } = useAuth(); // Get current user (patient)
   
-  // Get the selected doctor from route params
-  const selectedDoctor = route.params?.doctor || null;
+  // Get the selected contact (doctor or staff) from route params
+  const selectedContact = route.params?.doctor || route.params?.contact || null;
 
   const goBackToMessages = () => {
     navigation.goBack();
@@ -30,13 +30,13 @@ export default function ChatScreen() {
     formatTime,
     formatDate,
     getInitials,
-  } = useChat(selectedDoctor);
+  } = useChat(selectedContact);
 
-  if (!selectedDoctor) {
+  if (!selectedContact) {
     return (
       <View style={[styles.fullHeight, { height }] }>
         <View style={styles.centerWrap}>
-          <Text style={styles.textOnly}>No doctor selected. Please go back and select a doctor to chat with.</Text>
+          <Text style={styles.textOnly}>No contact selected. Please go back and select a doctor or staff member to chat with.</Text>
         </View>
       </View>
     );
@@ -76,9 +76,9 @@ export default function ChatScreen() {
   return (
     <View style={[styles.fullHeight, { height }] }>
       <ChatLayout
-        contactName={`${selectedDoctor.first_name} ${selectedDoctor.last_name}`}
-        contactEmail={selectedDoctor.email}
-        initials={getInitials(selectedDoctor.first_name, selectedDoctor.last_name)}
+        contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
+        contactEmail={selectedContact.email}
+        initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
         userId={user?.id}
         messages={messages}
         newMessage={newMessage}

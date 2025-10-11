@@ -2,7 +2,9 @@ import React, { useMemo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text, View } from 'react-native';
+// @ts-ignore - getFocusedRouteNameFromRoute is deprecated but still used
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import { TabIcon } from '../shared';
 
 // Import STAFF screens
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
@@ -12,18 +14,6 @@ import { StaffQueueScreen } from '../../screens/STAFF/queueing';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
-
-// Tab icon component
-function TabIcon({ name, focused }: { name: string; focused: boolean }) {
-  return (
-    <Text style={{
-      fontSize: 20,
-      opacity: focused ? 1 : 0.6,
-    }}>
-      {name}
-    </Text>
-  );
-}
 
 const tabBarStyle = {
   backgroundColor: '#ffffff',
@@ -72,14 +62,14 @@ export default function StaffBottomTabNavigator() {
           marginTop: 2,
         },
         tabBarHideOnKeyboard: false,
-        lazy: true,
+        lazy: false, // Disable lazy loading for instant navigation
       }}
     >
       <Tab.Screen 
         name="Appointments" 
         component={StaffAppointmentScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="📅" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="📅" focused={focused} />,
           tabBarLabel: 'Appointments',
         }}
       />
@@ -87,18 +77,18 @@ export default function StaffBottomTabNavigator() {
         name="Queue" 
         component={StaffQueueScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="🎫" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🎫" focused={focused} />,
           tabBarLabel: 'Queue',
         }}
       />
       <Tab.Screen 
         name="Messages" 
         component={MessagesStack}
-        options={({ route }) => {
+        options={({ route }: { route: any }) => {
           const routeName = getFocusedRouteNameFromRoute(route) ?? 'StaffMessagesHome';
           const shouldHide = routeName === 'StaffChat';
           return {
-            tabBarIcon: ({ focused }) => <TabIcon name="💬" focused={focused} />,
+            tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="💬" focused={focused} />,
             tabBarLabel: 'Messages',
             tabBarStyle: shouldHide ? { display: 'none' } as any : tabBarStyle,
           };
@@ -108,7 +98,7 @@ export default function StaffBottomTabNavigator() {
         name="Profile" 
         component={StaffProfileScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="👤" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="👤" focused={focused} />,
           tabBarLabel: 'Profile',
         }}
       />

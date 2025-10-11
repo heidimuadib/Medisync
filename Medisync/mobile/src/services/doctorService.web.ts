@@ -36,6 +36,17 @@ export const markCurrentPatientAsFinished = async (doctorId: string) => {
   return response.data;
 };
 
+export const fetchAllPatients = async (search?: string, page: number = 1, limit: number = 50) => {
+  const headers = await getAuthHeaders();
+  const params = new URLSearchParams();
+  if (search) params.append('search', search);
+  params.append('page', page.toString());
+  params.append('limit', limit.toString());
+  
+  const response = await axios.get(getApiUrl(`/doctor/patients?${params.toString()}`), headers);
+  return response.data;
+};
+
 export const fetchPatientMedicalRecords = async (patientId: string) => {
   const headers = await getAuthHeaders();
   const response = await axios.get(getApiUrl(`/doctor/patients/${patientId}/medical-records`), headers);

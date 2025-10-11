@@ -76,110 +76,7 @@ export const getPatientWalkInHistory = async (req: Request, res: Response) => {
   }
 };
 
-export const markCurrentPatientAsFinished = async (req: Request, res: Response) => {
-  try {
-    const { doctorId } = req.params;
-    const updatedQueue = await queueService.markCurrentPatientAsFinished(doctorId);
-    const finishedPatient = updatedQueue.find(p => p.status === 'FINISHED' && p.queue_type === 'walk-in');
-    if (finishedPatient && finishedPatient.patient_id) {
-      const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [finishedPatient.patient_id]);
-      if (patientResult.rows.length > 0) {
-        const patientUserId = patientResult.rows[0].user_id;
-        const pushToken = await getUserPushToken(patientUserId);
-        await pool.query(
-          `INSERT INTO notifications (user_id, notification_type, title, message, is_read, related_entity_id, push_token)
-           VALUES ($1, 'QUEUE_UPDATE', $2, $3, false, NULL, $4)`,
-          [patientUserId, 'Consultation Completed!', 'Your consultation has been completed. Thank you for visiting!', pushToken]
-        );
-        io.to(`notifications:${patientUserId}`).emit('notification:new', {
-          id: `finished-${Date.now()}`,
-          user_id: patientUserId,
-          notification_type: 'QUEUE_UPDATE',
-          title: 'Consultation Completed!',
-          message: 'Your consultation has been completed. Thank you for visiting!',
-          is_read: false,
-          created_at: new Date().toISOString()
-        });
-        io.to(`queue:patient:${patientUserId}`).emit('queue:patient_finished', {
-          message: 'Your consultation has been completed!',
-          queueStatus: null,
-          notification: { type: 'FINISHED', title: 'Consultation Completed!', body: 'Your consultation has been completed. Thank you for visiting!', timestamp: new Date().toISOString() }
-        });
-      }
-    }
-    io.to(`queue:doctor:${doctorId}`).emit('queue:updated', updatedQueue);
-    const stats = await queueService.getQueueStats(doctorId);
-    io.to(`queue:doctor:${doctorId}`).emit('queue:stats_updated', stats);
-    const nowServingPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
-    const nowServing = nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null;
-    io.emit('queue:global_update', { doctorId, message: 'Queue status updated', nowServing, queueLength: updatedQueue.filter(p => p.status === 'WAITING').length, timestamp: new Date().toISOString() });
-    for (const patient of updatedQueue) {
-      if (patient.patient_id) {
-        const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [patient.patient_id]);
-        if (patientResult.rows.length > 0) {
-          const patientUserId = patientResult.rows[0].user_id;
-          const nowServingPatient2 = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
-          const nowServing2 = nowServingPatient2 ? `MS-${nowServingPatient2.queue_number}` : null;
-          const peopleAhead = updatedQueue.filter(p => p.status === 'WAITING' && p.queue_number < patient.queue_number).length;
-          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', { message: 'Queue status updated', queueStatus: patient, nowServing: nowServing2, peopleAhead });
-        }
-      }
-    }
-    res.status(200).json({ message: 'Patient marked as finished successfully', queue: updatedQueue, stats });
-  } catch (error: any) {
-    console.error('Error marking patient as finished:', error);
-    res.status(500).json({ message: 'Failed to mark patient as finished', error: error.message });
-  }
-};
 
-export const advanceQueue = async (req: Request, res: Response) => {
-  try {
-    const { doctorId } = req.params;
-    const updatedQueue = await queueService.advanceQueue(doctorId);
-    io.to(`queue:doctor:${doctorId}`).emit('queue:updated', updatedQueue);
-    const calledPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
-    const nowServingPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
-    const nowServing = nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null;
-    io.emit('queue:global_update', { doctorId, message: 'Queue has advanced', nowServing, queueLength: updatedQueue.filter(p => p.status === 'WAITING').length, timestamp: new Date().toISOString() });
-    for (const patient of updatedQueue) {
-      if (patient.patient_id) {
-        const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [patient.patient_id]);
-        if (patientResult.rows.length > 0) {
-          const patientUserId = patientResult.rows[0].user_id;
-          if (calledPatient && calledPatient.patient_id === patient.patient_id) {
-            const pushToken = await getUserPushToken(patientUserId);
-            await pool.query(
-              `INSERT INTO notifications (user_id, notification_type, title, message, is_read, related_entity_id, push_token)
-               VALUES ($1, 'QUEUE_UPDATE', $2, $3, false, NULL, $4)`,
-              [patientUserId, 'You are being called!', 'Dr. is ready to see you. Please proceed to the consultation room.', pushToken]
-            );
-            io.to(`notifications:${patientUserId}`).emit('notification:new', {
-              id: `queue-${Date.now()}`,
-              user_id: patientUserId,
-              notification_type: 'QUEUE_UPDATE',
-              title: 'You are being called!',
-              message: 'Dr. is ready to see you. Please proceed to the consultation room.',
-              is_read: false,
-              created_at: new Date().toISOString()
-            });
-            io.to(`queue:patient:${patientUserId}`).emit('queue:patient_called', {
-              message: 'You are being called! Please proceed to the consultation room.',
-              queueStatus: patient,
-              notification: { type: 'CALLED', title: 'You are being called!', body: `Dr. is ready to see you. Please proceed to the consultation room.`, queueNumber: `MS-${patient.queue_number}`, timestamp: new Date().toISOString() }
-            });
-          } else {
-            const peopleAhead = updatedQueue.filter(p => p.status === 'WAITING' && p.queue_number < patient.queue_number).length;
-            io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', { message: 'Queue has advanced', queueStatus: patient, nowServing, peopleAhead });
-          }
-        }
-      }
-    }
-    res.status(200).json(updatedQueue);
-  } catch (error: any) {
-    console.error('Error advancing queue:', error);
-    res.status(500).json({ message: 'Failed to advance queue', error: error.message });
-  }
-};
 
 export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
   try {
@@ -212,8 +109,8 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
       
       try {
         await pool.query(
-          'INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES ($1, $2, $3, $4)',
-          [patientUserId, '1990-01-01', 'OTHER', 'Address not provided']
+          'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+          [patientUserId, 'First Name', null, 'Last Name', null, '1990-01-01', 'OTHER', 'Address not provided']
         );
         // Re-query to get the patient ID
         patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
@@ -252,9 +149,8 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     let doctorInfo = { name: 'Unknown', department: 'General Medicine' } as any;
     try {
       const doctorResult2 = await pool.query(
-        `SELECT u.first_name, u.last_name, s.name as specialization
+        `SELECT d.first_name, d.last_name, s.name as specialization
          FROM doctors d
-         JOIN users u ON d.user_id = u.id
          JOIN specializations s ON d.specialization_id = s.id
          WHERE d.id = $1`,
         [doctorId]
@@ -404,9 +300,8 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
     let doctorName = 'Unknown'; let department = 'General Medicine';
     try {
       const doctorResult = await pool.query(
-        `SELECT u.first_name, u.last_name, s.name as specialization
+        `SELECT d.first_name, d.last_name, s.name as specialization
          FROM doctors d
-         JOIN users u ON d.user_id = u.id
          JOIN specializations s ON d.specialization_id = s.id
          WHERE d.id = $1`,
         [queueStatus.doctor_id]
@@ -492,55 +387,6 @@ export const debugQueueStatus = async (req: Request, res: Response) => {
   }
 };
 
-export const callNextPatientWithConfirm = async (req: Request, res: Response) => {
-  try {
-    const { doctorId } = req.params;
-    const queue = await (queueService as any)["getDoctorQueue"].call(queueService, doctorId);
-    const nextPatient = queue.find((p: any) => p.status === 'WAITING');
-    if (!nextPatient) { return res.status(200).json({ message: 'No waiting patients' }); }
-    await queueService.requestPatientConfirmation(nextPatient.id, nextPatient.queue_type);
-    let patientUserId: string | null = null;
-    if (nextPatient.patient_id) {
-      const pr = await pool.query('SELECT user_id FROM patients WHERE id = $1', [nextPatient.patient_id]);
-      if (pr.rows.length > 0) patientUserId = pr.rows[0].user_id;
-    }
-    if (patientUserId) {
-      io.to(`queue:patient:${patientUserId}`).emit('queue:patient_call_confirm', { message: 'Your turn is next. Please confirm you are ready.', queueId: nextPatient.id, queueType: nextPatient.queue_type, timeoutSeconds: 120, queueNumber: `MS-${nextPatient.queue_number}` });
-    }
-    io.to(`queue:doctor:${doctorId}`).emit('queue:confirmation_pending', { queueId: nextPatient.id, patientName: nextPatient.patient_name, queueNumber: `MS-${nextPatient.queue_number}` });
-    for (const patient of queue) {
-      if (patient.patient_id) {
-        const pr = await pool.query('SELECT user_id FROM patients WHERE id = $1', [patient.patient_id]);
-        if (pr.rows.length > 0) {
-          const uid = pr.rows[0].user_id;
-          io.to(`queue:patient:${uid}`).emit('queue:patient_updated', { message: 'Queue updated' });
-        }
-      }
-    }
-    if (nextPatient.queue_type === 'walk_in') {
-      setTimeout(async () => {
-        try {
-          const refreshed = await (queueService as any)["getDoctorQueue"].call(queueService, doctorId);
-          const stillWaiting = refreshed.find((p: any) => p.id === nextPatient.id && p.status === 'WAITING');
-          if (!stillWaiting) return;
-          await queueService.moveUnconfirmedWalkInToEnd(nextPatient.id);
-          const updated = await (queueService as any)["getDoctorQueue"].call(queueService, doctorId);
-          io.to(`queue:doctor:${doctorId}`).emit('queue:updated', updated);
-          for (const patient of updated) {
-            if (patient.patient_id) {
-              const pr = await pool.query('SELECT user_id FROM patients WHERE id = $1', [patient.patient_id]);
-              if (pr.rows.length > 0) { const uid = pr.rows[0].user_id; io.to(`queue:patient:${uid}`).emit('queue:patient_updated', { message: 'Queue updated' }); }
-            }
-          }
-        } catch (e) { console.error('Error handling no-confirm timeout:', e); }
-      }, 120000);
-    }
-    return res.status(200).json({ message: 'Confirmation requested' });
-  } catch (error: any) {
-    console.error('Error calling next patient with confirm:', error);
-    return res.status(500).json({ message: 'Failed to call next patient with confirm', error: error.message });
-  }
-};
 
 export const patientConfirmAttendance = async (req: Request, res: Response) => {
   try {
@@ -696,12 +542,14 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         qe.appointment_id,
         qe.patient_id,
         qe.doctor_id,
-        pu.first_name as patient_first_name,
-        pu.last_name as patient_last_name,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
         pu.email as patient_email,
-        pu.phone_number as patient_phone,
-        du.first_name as doctor_first_name,
-        du.last_name as doctor_last_name,
+        p.phone_number as patient_phone,
+        d.first_name as doctor_first_name,
+        d.middle_name as doctor_middle_name,
+        d.last_name as doctor_last_name,
         s.name as doctor_specialization,
         d.consultation_fee as doctor_consultation_fee
       FROM queue qe
@@ -742,14 +590,14 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     }
 
     if (patientName) {
-      query += ` AND (pu.first_name ILIKE $${paramCount} OR pu.last_name ILIKE $${paramCount})`;
+      query += ` AND (p.first_name ILIKE $${paramCount} OR p.last_name ILIKE $${paramCount})`;
       queryParams.push(`%${patientName}%`);
       queryParams.push(`%${patientName}%`);
       paramCount += 2;
     }
 
     if (doctorName) {
-      query += ` AND (du.first_name ILIKE $${paramCount} OR du.last_name ILIKE $${paramCount})`;
+      query += ` AND (d.first_name ILIKE $${paramCount} OR d.last_name ILIKE $${paramCount})`;
       queryParams.push(`%${doctorName}%`);
       queryParams.push(`%${doctorName}%`);
       paramCount += 2;
@@ -757,8 +605,8 @@ export const getStaffQueue = async (req: Request, res: Response) => {
 
     if (search) {
       query += ` AND (
-        pu.first_name ILIKE $${paramCount} OR 
-        pu.last_name ILIKE $${paramCount} OR 
+        p.first_name ILIKE $${paramCount} OR 
+        p.last_name ILIKE $${paramCount} OR 
         pu.email ILIKE $${paramCount} OR
         qe.reason_for_visit ILIKE $${paramCount} OR
         qe.queue_number::text ILIKE $${paramCount}

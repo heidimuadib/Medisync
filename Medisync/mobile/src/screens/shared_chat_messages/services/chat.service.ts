@@ -15,22 +15,36 @@ const getToken = async (): Promise<string | null> => {
 	return null;
 };
 
-export async function fetchMessages(otherUserId: string): Promise<Message[]> {
+export async function fetchMessages(otherUserId: string, page: number = 1, limit: number = 50): Promise<{ messages: Message[], pagination: any }> {
 	const token = await getToken();
-	if (!token) return [];
+	if (!token) return { messages: [], pagination: { hasMore: false } };
+	
 	const res = await axios.get(getApiUrl(`/chat/messages/${otherUserId}`), {
 		headers: { Authorization: `Bearer ${token}` },
+		params: { page, limit }
 	});
-	const data = Array.isArray(res.data) ? res.data : [];
-	return data.map((m: any) => ({
-		id: m.id,
-		senderId: m.sender_id ?? m.senderId,
-		receiverId: m.receiver_id ?? m.receiverId,
-		content: m.content ?? m.messageText,
-		timestamp: m.created_at ?? m.timestamp ?? m.sent_at,
-		isRead: Boolean(m.is_read ?? m.isRead),
-		status: 'read',
-	}));
+	
+	const data = res.data;
+	const messages = Array.isArray(data.messages) ? data.messages : [];
+	
+	return {
+		messages: messages.map((m: any) => ({
+			id: m.id,
+			senderId: m.sender_id ?? m.senderId,
+			receiverId: m.receiver_id ?? m.receiverId,
+			content: m.content ?? m.messageText,
+			timestamp: m.created_at ?? m.timestamp ?? m.sent_at,
+			isRead: Boolean(m.is_read ?? m.isRead),
+			status: 'read',
+		})),
+		pagination: data.pagination || { hasMore: false }
+	};
+}
+
+// Legacy function for backward compatibility
+export async function fetchMessagesLegacy(otherUserId: string): Promise<Message[]> {
+	const result = await fetchMessages(otherUserId, 1, 50);
+	return result.messages;
 }
 
 export async function createSocket(): Promise<Socket | null> {

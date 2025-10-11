@@ -26,7 +26,24 @@ function ProtectedRoute({ children, requiredRole }: { children: React.ReactNode;
 }
 
 export default function RootNavigator() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, isInitializing } = useAuth();
+  
+  // Show loading while initializing
+  if (isInitializing) {
+    return (
+      <div style={{
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        height: '100vh',
+        backgroundColor: '#F9FAFB',
+        fontSize: '18px',
+        color: '#3B82F6'
+      }}>
+        Loading...
+      </div>
+    );
+  }
   
   return (
     <Routes>

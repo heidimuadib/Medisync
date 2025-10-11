@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { 
   getDoctorQueue, 
-  advanceQueue, 
   getWalkInQueue, 
   getScheduledQueue,
   addPatientToWalkInQueue,
@@ -13,10 +12,7 @@ import {
   testDoctorInfo,
   testQueueStatusUpdate,
   testGlobalQueueUpdate,
-  markCurrentPatientAsFinished,
   getPatientWalkInHistory,
-  callNextPatientWithConfirm,
-  patientConfirmAttendance,
   getStaffQueue
 } from '../modules/queue/queue.controller';
 import { protect } from '../middleware/auth.middleware';
@@ -135,16 +131,12 @@ router.get('/debug-all-users', async (req, res) => {
 router.get('/doctor/:doctorId', protect, getDoctorQueue);
 router.get('/doctor/:doctorId/walk-in', protect, getWalkInQueue);
 router.get('/doctor/:doctorId/scheduled', protect, getScheduledQueue);
-router.post('/doctor/:doctorId/next', protect, advanceQueue);
-router.post('/doctor/:doctorId/call-with-confirm', protect, callNextPatientWithConfirm);
-router.post('/doctor/:doctorId/finish', protect, markCurrentPatientAsFinished);
 router.get('/doctor/:doctorId/stats', protect, getQueueStats);
 router.get('/doctor/:doctorId/debug', protect, debugQueueStatus);
 
 // Patient queue operations
 router.post('/patient/walk-in', protect, addPatientToWalkInQueue);
 router.post('/patient/leave', protect, removePatientFromQueue);
-router.post('/patient/confirm', protect, patientConfirmAttendance);
 router.get('/patient/status', protect, getPatientQueueStatus);
 router.get('/patient/walk-in-history', protect, getPatientWalkInHistory);
 

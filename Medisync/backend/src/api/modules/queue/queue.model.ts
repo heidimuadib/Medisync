@@ -36,7 +36,10 @@ export const getWalkInQueueByDoctorId = async (doctorId: string): Promise<QueueE
       q.queue_type,
       q.appointment_id,
       q.patient_id,
-      u.first_name || ' ' || u.last_name as patient_name,
+      CASE 
+        WHEN p.middle_name IS NOT NULL THEN p.first_name || ' ' || p.middle_name || ' ' || p.last_name
+        ELSE p.first_name || ' ' || p.last_name
+      END as patient_name,
       q.doctor_id,
       q.queue_number,
       q.status,
@@ -50,7 +53,6 @@ export const getWalkInQueueByDoctorId = async (doctorId: string): Promise<QueueE
       q.updated_at
      FROM queue q
      JOIN patients p ON q.patient_id = p.id
-     JOIN users u ON p.user_id = u.id
      WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE AND q.queue_type = 'walk-in'
      ORDER BY q.queue_number ASC`,
     [doctorId]
@@ -65,7 +67,10 @@ export const getScheduledQueueByDoctorId = async (doctorId: string): Promise<Que
       q.queue_type,
       q.appointment_id,
       q.patient_id,
-      u.first_name || ' ' || u.last_name as patient_name,
+      CASE 
+        WHEN p.middle_name IS NOT NULL THEN p.first_name || ' ' || p.middle_name || ' ' || p.last_name
+        ELSE p.first_name || ' ' || p.last_name
+      END as patient_name,
       q.doctor_id,
       q.queue_number,
       q.status,
@@ -79,7 +84,6 @@ export const getScheduledQueueByDoctorId = async (doctorId: string): Promise<Que
       q.updated_at
      FROM queue q
      JOIN patients p ON q.patient_id = p.id
-     JOIN users u ON p.user_id = u.id
      WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE AND q.queue_type = 'appointment'
      ORDER BY q.queue_number ASC`,
     [doctorId]
@@ -89,6 +93,10 @@ export const getScheduledQueueByDoctorId = async (doctorId: string): Promise<Que
 
 export const updateQueueStatus = async (queueId: string, status: string, queueType: 'walk-in' | 'appointment'): Promise<void> => {
   await pool.query('UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2', [status, queueId]);
+  
+  // Import and call the sync function
+  const { syncAppointmentStatusWithQueue } = await import('./queue.service');
+  await syncAppointmentStatusWithQueue(queueId, status);
 };
 
 export const addPatientToWalkInQueue = async (
@@ -117,7 +125,7 @@ export const addPatientToQueue = async (
          VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, 'WAITING', $6, NOW(), NOW())`,
         [patientId, doctorId, appointmentId, queueType, nextQueueNumber, reasonForVisit]
       );
-      const patientResult = await pool.query(`SELECT u.first_name, u.last_name FROM patients p JOIN users u ON p.user_id = u.id WHERE p.id = $1`, [patientId]);
+      const patientResult = await pool.query(`SELECT p.first_name, p.last_name FROM patients p WHERE p.id = $1`, [patientId]);
       return {
         id: (await pool.query('SELECT currval(pg_get_serial_sequence(\'queue\', \'id\')) as id')).rows[0].id,
         queue_type: queueType,
@@ -155,7 +163,10 @@ export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'a
       q.queue_type,
       q.appointment_id,
       q.patient_id,
-      u.first_name || ' ' || u.last_name as patient_name,
+      CASE 
+        WHEN p.middle_name IS NOT NULL THEN p.first_name || ' ' || p.middle_name || ' ' || p.last_name
+        ELSE p.first_name || ' ' || p.last_name
+      END as patient_name,
       q.doctor_id,
       q.queue_number,
       q.status,
@@ -169,7 +180,6 @@ export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'a
       q.updated_at
      FROM queue q
      JOIN patients p ON q.patient_id = p.id
-     JOIN users u ON p.user_id = u.id
      WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE AND q.queue_type = $2
      ORDER BY q.queue_number ASC`,
     [doctorId, queueType]

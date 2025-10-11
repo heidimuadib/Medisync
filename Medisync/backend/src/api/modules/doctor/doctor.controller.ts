@@ -29,7 +29,7 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
     const { id } = req.params;
     const { status } = req.body || {};
     if (!id || !status) return res.status(400).json({ message: 'id and status are required' });
-    const allowed = ['PENDING','APPROVED','REJECTED','CANCELLED','RESCHEDULED','NO_SHOW','COMPLETED'];
+    const allowed = ['PENDING','APPROVED','IN_PROGRESS','REJECTED','CANCELLED','RESCHEDULED','NO_SHOW','COMPLETED'];
     if (!allowed.includes(status)) return res.status(400).json({ message: 'Invalid status' });
     const verify = await pool.query(
       `SELECT a.id FROM appointments a 
@@ -65,10 +65,11 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         a.created_at,
         a.updated_at,
         p.id as patient_id,
-        u.first_name as patient_first_name,
-        u.last_name as patient_last_name,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
         u.email as patient_email,
-        u.phone_number as patient_phone,
+        p.phone_number as patient_phone,
         p.date_of_birth,
         p.gender,
         p.address,
@@ -80,18 +81,25 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     `;
     const queryParams: any[] = [doctorId];
     let paramCount = 1;
-    if (status) { query += ` AND a.status = $${++paramCount}`; queryParams.push(status); }
+    
+    // Default filter: only show approved appointments unless status filter is applied
+    if (status) { 
+      query += ` AND a.status = $${++paramCount}`; 
+      queryParams.push(status); 
+    } else {
+      query += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED')`;
+    }
     if (dateFrom) { query += ` AND a.appointment_date >= $${++paramCount}`; queryParams.push(dateFrom); }
     if (dateTo) { query += ` AND a.appointment_date <= $${++paramCount}`; queryParams.push(dateTo); }
     if (patientName) {
-      query += ` AND (u.first_name ILIKE $${++paramCount} OR u.last_name ILIKE $${++paramCount})`;
+      query += ` AND (p.first_name ILIKE $${++paramCount} OR p.last_name ILIKE $${++paramCount})`;
       const namePattern = `%${patientName}%`;
       queryParams.push(namePattern, namePattern);
     }
     if (search) {
       query += ` AND (
-        u.first_name ILIKE $${++paramCount} OR 
-        u.last_name ILIKE $${++paramCount} OR 
+        p.first_name ILIKE $${++paramCount} OR 
+        p.last_name ILIKE $${++paramCount} OR 
         a.reason_for_visit ILIKE $${++paramCount} OR 
         a.notes ILIKE $${++paramCount}
       )`;
@@ -112,18 +120,25 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     `;
     const countParams: any[] = [doctorId];
     let countParamCount = 1;
-    if (status) { countQuery += ` AND a.status = $${++countParamCount}`; countParams.push(status); }
+    
+    // Default filter: only count approved appointments unless status filter is applied
+    if (status) { 
+      countQuery += ` AND a.status = $${++countParamCount}`; 
+      countParams.push(status); 
+    } else {
+      countQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED')`;
+    }
     if (dateFrom) { countQuery += ` AND a.appointment_date >= $${++countParamCount}`; countParams.push(dateFrom); }
     if (dateTo) { countQuery += ` AND a.appointment_date <= $${++countParamCount}`; countParams.push(dateTo); }
     if (patientName) {
-      countQuery += ` AND (u.first_name ILIKE $${++countParamCount} OR u.last_name ILIKE $${++countParamCount})`;
+      countQuery += ` AND (p.first_name ILIKE $${++countParamCount} OR p.last_name ILIKE $${++countParamCount})`;
       const namePattern = `%${patientName}%`;
       countParams.push(namePattern, namePattern);
     }
     if (search) {
       countQuery += ` AND (
-        u.first_name ILIKE $${++countParamCount} OR 
-        u.last_name ILIKE $${++countParamCount} OR 
+        p.first_name ILIKE $${++countParamCount} OR 
+        p.last_name ILIKE $${++countParamCount} OR 
         a.reason_for_visit ILIKE $${++countParamCount} OR 
         a.notes ILIKE $${++countParamCount}
       )`;
@@ -138,6 +153,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         id: row.patient_id,
         userId: row.patient_id,
         firstName: row.patient_first_name,
+        middleName: row.patient_middle_name,
         lastName: row.patient_last_name,
         email: row.patient_email,
         phoneNumber: row.patient_phone,
@@ -154,20 +170,49 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
-    const statsQuery = `
+    let statsQuery = `
       SELECT 
         COUNT(*) as total,
-        COUNT(CASE WHEN status = 'PENDING' THEN 1 END) as pending,
-        COUNT(CASE WHEN status = 'APPROVED' THEN 1 END) as approved,
-        COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) as completed,
-        COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled,
-        COUNT(CASE WHEN status = 'NO_SHOW' THEN 1 END) as no_show,
-        COUNT(CASE WHEN appointment_date = CURRENT_DATE THEN 1 END) as today_count,
-        COUNT(CASE WHEN appointment_date >= CURRENT_DATE AND appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
-      FROM appointments 
-      WHERE doctor_id = $1
+        COUNT(CASE WHEN a.status = 'PENDING' THEN 1 END) as pending,
+        COUNT(CASE WHEN a.status = 'APPROVED' THEN 1 END) as approved,
+        COUNT(CASE WHEN a.status = 'COMPLETED' THEN 1 END) as completed,
+        COUNT(CASE WHEN a.status = 'CANCELLED' THEN 1 END) as cancelled,
+        COUNT(CASE WHEN a.status = 'NO_SHOW' THEN 1 END) as no_show,
+        COUNT(CASE WHEN a.appointment_date = CURRENT_DATE THEN 1 END) as today_count,
+        COUNT(CASE WHEN a.appointment_date >= CURRENT_DATE AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN users u ON p.user_id = u.id
+      WHERE a.doctor_id = $1
     `;
-    const statsResult = await pool.query(statsQuery, [doctorId]);
+    const statsParams: any[] = [doctorId];
+    let statsParamCount = 1;
+    
+    // Default filter: only count approved appointments unless status filter is applied
+    if (status) { 
+      statsQuery += ` AND a.status = $${++statsParamCount}`; 
+      statsParams.push(status); 
+    } else {
+      statsQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED')`;
+    }
+    if (dateFrom) { statsQuery += ` AND a.appointment_date >= $${++statsParamCount}`; statsParams.push(dateFrom); }
+    if (dateTo) { statsQuery += ` AND a.appointment_date <= $${++statsParamCount}`; statsParams.push(dateTo); }
+    if (patientName) {
+      statsQuery += ` AND (p.first_name ILIKE $${++statsParamCount} OR p.last_name ILIKE $${++statsParamCount})`;
+      const namePattern = `%${patientName}%`;
+      statsParams.push(namePattern, namePattern);
+    }
+    if (search) {
+      statsQuery += ` AND (
+        p.first_name ILIKE $${++statsParamCount} OR 
+        p.last_name ILIKE $${++statsParamCount} OR 
+        a.reason_for_visit ILIKE $${++statsParamCount} OR 
+        a.notes ILIKE $${++statsParamCount}
+      )`;
+      const searchPattern = `%${search}%`;
+      statsParams.push(searchPattern, searchPattern, searchPattern, searchPattern);
+    }
+    const statsResult = await pool.query(statsQuery, statsParams);
     const stats = statsResult.rows[0];
     res.status(200).json({
       appointments,
@@ -371,10 +416,11 @@ export const searchAppointments = async (req: Request, res: Response) => {
         a.created_at,
         a.updated_at,
         p.id as patient_id,
-        u.first_name as patient_first_name,
-        u.last_name as patient_last_name,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
         u.email as patient_email,
-        u.phone_number as patient_phone,
+        p.phone_number as patient_phone,
         p.date_of_birth,
         p.gender,
         p.address,
@@ -383,8 +429,8 @@ export const searchAppointments = async (req: Request, res: Response) => {
       JOIN patients p ON a.patient_id = p.id
       JOIN users u ON p.user_id = u.id
       WHERE a.doctor_id = $1 AND (
-        u.first_name ILIKE $2 OR 
-        u.last_name ILIKE $2 OR 
+        p.first_name ILIKE $2 OR 
+        p.last_name ILIKE $2 OR 
         a.reason_for_visit ILIKE $2 OR 
         a.notes ILIKE $2
       )
@@ -399,6 +445,7 @@ export const searchAppointments = async (req: Request, res: Response) => {
         id: row.patient_id,
         userId: row.patient_id,
         firstName: row.patient_first_name,
+        middleName: row.patient_middle_name,
         lastName: row.patient_last_name,
         email: row.patient_email,
         phoneNumber: row.patient_phone,
@@ -448,26 +495,40 @@ export const toggleDoctorAvailability = async (req: Request, res: Response) => {
 export const getPatientMedicalRecords = async (req: Request, res: Response) => {
   try {
     const { patientId } = req.params;
+    const doctorUserId = (req as any).user.id;
+    
     if (!patientId) return res.status(400).json({ message: 'patientId is required' });
+    
+    // Get the doctor's ID from the user ID
+    const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
+    if (doctorResult.rowCount === 0) {
+      return res.status(403).json({ message: 'Access denied. Only doctors can view medical records.' });
+    }
+    const doctorId = doctorResult.rows[0].id;
+    
     const result = await pool.query(
       `SELECT 
-        record_id, 
-        patient_id, 
-        doctor_id, 
-        appointment_id, 
-        visit_date, 
-        chief_complaint, 
-        diagnosis, 
-        treatment_prescription, 
-        lab_requests, 
-        notes, 
-        document_url, 
-        created_at, 
-        updated_at 
-      FROM medical_records 
-      WHERE patient_id = $1 
-      ORDER BY visit_date DESC, created_at DESC`,
-      [patientId]
+        mr.record_id, 
+        mr.patient_id, 
+        mr.doctor_id, 
+        mr.appointment_id, 
+        mr.visit_date, 
+        mr.chief_complaint, 
+        mr.diagnosis, 
+        mr.treatment_prescription, 
+        mr.lab_requests, 
+        mr.notes, 
+        mr.document_url, 
+        mr.created_at, 
+        mr.updated_at,
+        d.first_name as doctor_first_name,
+        d.middle_name as doctor_middle_name,
+        d.last_name as doctor_last_name
+      FROM medical_records mr
+      JOIN doctors d ON mr.doctor_id = d.id
+      WHERE mr.patient_id = $1 AND mr.doctor_id = $2
+      ORDER BY mr.visit_date DESC, mr.created_at DESC`,
+      [patientId, doctorId]
     );
     res.status(200).json(result.rows);
   } catch (error: any) {
@@ -512,32 +573,201 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
 export const updatePatientMedicalRecord = async (req: Request, res: Response) => {
   try {
     const { patientId, recordId } = req.params;
+    const doctorUserId = (req as any).user.id;
     const { chief_complaint, diagnosis, treatment_prescription, lab_requests, notes } = req.body;
-    if (!patientId || !recordId) { return res.status(400).json({ message: 'patientId and recordId are required' }); }
+    
+    if (!patientId || !recordId) { 
+      return res.status(400).json({ message: 'patientId and recordId are required' }); 
+    }
+    
+    // Get the doctor's ID from the user ID
+    const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
+    if (doctorResult.rowCount === 0) {
+      return res.status(403).json({ message: 'Access denied. Only doctors can update medical records.' });
+    }
+    const doctorId = doctorResult.rows[0].id;
+    
     let documentUrl = null;
-    if (req.file) { documentUrl = path.join('uploads', 'medical-records', req.file.filename).replace(/\\/g, '/'); }
-    const updateFields = [] as string[]; const updateValues = [] as any[]; let paramCount = 1;
-    if (chief_complaint !== undefined) { updateFields.push(`chief_complaint = $${paramCount++}`); updateValues.push(chief_complaint); }
-    if (diagnosis !== undefined) { updateFields.push(`diagnosis = $${paramCount++}`); updateValues.push(diagnosis); }
-    if (treatment_prescription !== undefined) { updateFields.push(`treatment_prescription = $${paramCount++}`); updateValues.push(treatment_prescription); }
-    if (lab_requests !== undefined) { updateFields.push(`lab_requests = $${paramCount++}`); updateValues.push(lab_requests); }
-    if (notes !== undefined) { updateFields.push(`notes = $${paramCount++}`); updateValues.push(notes); }
-    if (documentUrl !== null) { updateFields.push(`document_url = $${paramCount++}`); updateValues.push(documentUrl); }
-    if (updateFields.length === 0) { return res.status(400).json({ message: 'No fields to update' }); }
+    if (req.file) { 
+      documentUrl = path.join('uploads', 'medical-records', req.file.filename).replace(/\\/g, '/'); 
+    }
+    
+    const updateFields = [] as string[]; 
+    const updateValues = [] as any[]; 
+    let paramCount = 1;
+    
+    if (chief_complaint !== undefined) { 
+      updateFields.push(`chief_complaint = $${paramCount++}`); 
+      updateValues.push(chief_complaint); 
+    }
+    if (diagnosis !== undefined) { 
+      updateFields.push(`diagnosis = $${paramCount++}`); 
+      updateValues.push(diagnosis); 
+    }
+    if (treatment_prescription !== undefined) { 
+      updateFields.push(`treatment_prescription = $${paramCount++}`); 
+      updateValues.push(treatment_prescription); 
+    }
+    if (lab_requests !== undefined) { 
+      updateFields.push(`lab_requests = $${paramCount++}`); 
+      updateValues.push(lab_requests); 
+    }
+    if (notes !== undefined) { 
+      updateFields.push(`notes = $${paramCount++}`); 
+      updateValues.push(notes); 
+    }
+    if (documentUrl !== null) { 
+      updateFields.push(`document_url = $${paramCount++}`); 
+      updateValues.push(documentUrl); 
+    }
+    
+    if (updateFields.length === 0) { 
+      return res.status(400).json({ message: 'No fields to update' }); 
+    }
+    
     updateFields.push(`updated_at = NOW()`);
-    updateValues.push(patientId, recordId);
+    updateValues.push(patientId, recordId, doctorId);
+    
     const result = await pool.query(
       `UPDATE medical_records 
        SET ${updateFields.join(', ')} 
-       WHERE patient_id = $${paramCount++} AND record_id = $${paramCount++}
+       WHERE patient_id = $${paramCount++} AND record_id = $${paramCount++} AND doctor_id = $${paramCount++}
        RETURNING record_id, patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, treatment_prescription, lab_requests, notes, document_url, created_at, updated_at`,
       updateValues
     );
-    if (result.rows.length === 0) { return res.status(404).json({ message: 'Medical record not found' }); }
+    
+    if (result.rows.length === 0) { 
+      return res.status(404).json({ message: 'Medical record not found or access denied' }); 
+    }
+    
     res.status(200).json(result.rows[0]);
   } catch (error: any) {
     console.error('Error in updatePatientMedicalRecord:', error);
     res.status(500).json({ message: 'Failed to update medical record', error: error.message });
+  }
+};
+
+// Get all patients for doctor (system-wide access)
+export const getAllPatients = async (req: Request, res: Response) => {
+  try {
+    const doctorUserId = (req as any).user.id;
+    
+    // Verify the user is a doctor
+    const doctorCheck = await pool.query(
+      'SELECT id FROM doctors WHERE user_id = $1',
+      [doctorUserId]
+    );
+    
+    if (doctorCheck.rowCount === 0) {
+      return res.status(403).json({ message: 'Access denied. Only doctors can view all patients.' });
+    }
+
+    const { search, page = 1, limit = 50 } = req.query;
+    const offset = (Number(page) - 1) * Number(limit);
+
+    let query = `
+      SELECT 
+        p.id,
+        p.first_name,
+        p.middle_name,
+        p.last_name,
+        p.phone_number,
+        p.date_of_birth,
+        p.gender,
+        p.address,
+        u.email,
+        u.profile_picture_url,
+        u.created_at as user_created_at,
+        u.is_active,
+        u.profile_completed
+      FROM patients p
+      JOIN users u ON p.user_id = u.id
+      WHERE u.role = 'PATIENT' AND u.is_active = true
+    `;
+    
+    const queryParams: any[] = [];
+    let paramCount = 0;
+
+    // Add search functionality
+    if (search && typeof search === 'string' && search.trim()) {
+      paramCount++;
+      query += ` AND (
+        p.first_name ILIKE $${paramCount} OR 
+        p.last_name ILIKE $${paramCount} OR 
+        p.middle_name ILIKE $${paramCount} OR
+        u.email ILIKE $${paramCount} OR
+        p.phone_number ILIKE $${paramCount}
+      )`;
+      queryParams.push(`%${search.trim()}%`);
+    }
+
+    // Add ordering and pagination
+    query += `
+      ORDER BY p.first_name ASC, p.last_name ASC
+      LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}
+    `;
+    
+    queryParams.push(Number(limit), offset);
+
+    const result = await pool.query(query, queryParams);
+
+    // Get total count for pagination
+    let countQuery = `
+      SELECT COUNT(*) as total
+      FROM patients p
+      JOIN users u ON p.user_id = u.id
+      WHERE u.role = 'PATIENT' AND u.is_active = true
+    `;
+    
+    const countParams: any[] = [];
+    let countParamCount = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      countParamCount++;
+      countQuery += ` AND (
+        p.first_name ILIKE $${countParamCount} OR 
+        p.last_name ILIKE $${countParamCount} OR 
+        p.middle_name ILIKE $${countParamCount} OR
+        u.email ILIKE $${countParamCount} OR
+        p.phone_number ILIKE $${countParamCount}
+      )`;
+      countParams.push(`%${search.trim()}%`);
+    }
+
+    const countResult = await pool.query(countQuery, countParams);
+    const total = parseInt(countResult.rows[0].total);
+
+    // Format response
+    const patients = result.rows.map((row: any) => ({
+      id: row.id,
+      firstName: row.first_name,
+      middleName: row.middle_name,
+      lastName: row.last_name,
+      email: row.email,
+      phoneNumber: row.phone_number,
+      dateOfBirth: row.date_of_birth,
+      gender: row.gender,
+      address: row.address,
+      profilePictureUrl: row.profile_picture_url,
+      userCreatedAt: row.user_created_at,
+      isActive: row.is_active,
+      profileCompleted: row.profile_completed,
+      fullName: `${row.first_name}${row.middle_name ? ' ' + row.middle_name : ''} ${row.last_name}`.trim()
+    }));
+
+    res.status(200).json({
+      patients,
+      pagination: {
+        page: Number(page),
+        limit: Number(limit),
+        total,
+        totalPages: Math.ceil(total / Number(limit))
+      }
+    });
+
+  } catch (error: any) {
+    console.error('Error in getAllPatients:', error);
+    res.status(500).json({ message: 'Failed to fetch patients', error: error.message });
   }
 };
 

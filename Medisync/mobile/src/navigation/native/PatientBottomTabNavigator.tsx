@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Text, View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
+import { View } from 'react-native';
+import { TabIcon } from '../shared';
 
 // Import screens
 import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDashboard';
@@ -31,24 +32,6 @@ const PatientBookingScreen = () => {
     </View>
   );
 };
-
-// Enhanced icon component with better styling
-const TabIcon = React.memo(({ name, focused }: { name: string; focused: boolean }) => (
-  <View style={{ 
-    alignItems: 'center', 
-    justifyContent: 'center',
-    paddingVertical: 2
-  }}>
-    <Text style={{ 
-      fontSize: 20, 
-      color: focused ? '#3b82f6' : '#64748b',
-      marginBottom: 2,
-      opacity: focused ? 1 : 0.7
-    }}>
-      {name}
-    </Text>
-  </View>
-));
 
 const tabBarStyle = {
   backgroundColor: '#ffffff',
@@ -99,14 +82,14 @@ export default function PatientBottomTabNavigator() {
           marginTop: 2,
         },
         tabBarHideOnKeyboard: false,
-        lazy: true,
+        lazy: false, // Disable lazy loading for instant navigation
       }}
     >
       <Tab.Screen 
         name="Dashboard" 
         component={PatientDashboard}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="🏠" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🏠" focused={focused} />,
           tabBarLabel: 'Dashboard',
         }}
       />
@@ -114,7 +97,7 @@ export default function PatientBottomTabNavigator() {
         name="Queue" 
         component={QueueScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="🎫" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🎫" focused={focused} />,
           tabBarLabel: 'Queue',
         }}
       />
@@ -122,7 +105,7 @@ export default function PatientBottomTabNavigator() {
         name="Messages" 
         component={MessagesScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="💬" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="💬" focused={focused} />,
           tabBarLabel: 'Messages',
         }}
       />
@@ -130,7 +113,7 @@ export default function PatientBottomTabNavigator() {
         name="Appointments" 
         component={AppointmentsStack}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="📅" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="📅" focused={focused} />,
           tabBarLabel: 'Appointments',
         }}
       />
@@ -138,7 +121,7 @@ export default function PatientBottomTabNavigator() {
         name="Payments" 
         component={PaymentsScreen}
         options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="💳" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="💳" focused={focused} />,
           tabBarLabel: 'Payments',
         }}
       />

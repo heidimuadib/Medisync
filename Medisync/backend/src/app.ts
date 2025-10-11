@@ -74,7 +74,19 @@ const globalRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false
 });
+
+// Message-specific rate limiting (stricter for chat)
+const messageRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: isProduction ? 30 : 100, // 30 messages per minute in production
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many messages sent, please slow down'
+});
+
 app.use(globalRateLimiter);
+app.use('/chat/send', messageRateLimiter);
+app.use('/messages', messageRateLimiter);
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(process.cwd(), 'uploads');

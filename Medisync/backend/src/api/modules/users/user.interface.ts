@@ -4,9 +4,6 @@ export interface User {
   id: string;
   email: string;
   password_hash?: string; // Made optional for Google OAuth users
-  first_name: string;
-  last_name: string;
-  phone_number?: string;
   role: UserRole;
   profile_picture_url?: string;
   is_active?: boolean;

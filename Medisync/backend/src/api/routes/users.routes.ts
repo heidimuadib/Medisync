@@ -32,21 +32,169 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 // Add working endpoints for chat/messages
-// Get all doctors
+// Get all doctors with pagination
 router.get('/doctors', protect, async (req, res) => {
   try {
-    const { rows } = await pool.query("SELECT id, first_name, last_name, email, profile_picture_url FROM users WHERE role = 'DOCTOR'");
-    res.json(rows);
+    const { page = 1, limit = 50, search } = req.query;
+    const offset = (Number(page) - 1) * Number(limit);
+    const maxLimit = Math.min(Number(limit), 100); // Cap at 100 per request
+
+    let query = `
+      SELECT 
+        u.id,
+        u.email,
+        u.profile_picture_url,
+        d.first_name,
+        d.middle_name,
+        d.last_name,
+        d.phone_number,
+        d.consultation_fee,
+        d.specialization
+      FROM users u
+      JOIN doctors d ON u.id = d.user_id
+      WHERE u.role = 'DOCTOR' AND u.is_active = true
+    `;
+    
+    const queryParams: any[] = [];
+    let paramCount = 0;
+
+    // Add search functionality
+    if (search && typeof search === 'string' && search.trim()) {
+      paramCount++;
+      query += ` AND (
+        d.first_name ILIKE $${paramCount} OR 
+        d.last_name ILIKE $${paramCount} OR 
+        d.middle_name ILIKE $${paramCount} OR
+        u.email ILIKE $${paramCount} OR
+        d.specialization ILIKE $${paramCount}
+      )`;
+      queryParams.push(`%${search.trim()}%`);
+    }
+
+    query += ` ORDER BY d.first_name, d.last_name LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+    queryParams.push(maxLimit, offset);
+
+    const { rows } = await pool.query(query, queryParams);
+
+    // Get total count for pagination
+    let countQuery = `
+      SELECT COUNT(*) as total
+      FROM users u
+      JOIN doctors d ON u.id = d.user_id
+      WHERE u.role = 'DOCTOR' AND u.is_active = true
+    `;
+    
+    const countParams: any[] = [];
+    let countParamCount = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      countParamCount++;
+      countQuery += ` AND (
+        d.first_name ILIKE $${countParamCount} OR 
+        d.last_name ILIKE $${countParamCount} OR 
+        d.middle_name ILIKE $${countParamCount} OR
+        u.email ILIKE $${countParamCount} OR
+        d.specialization ILIKE $${countParamCount}
+      )`;
+      countParams.push(`%${search.trim()}%`);
+    }
+
+    const countResult = await pool.query(countQuery, countParams);
+    const total = parseInt(countResult.rows[0].total);
+
+    res.json({
+      doctors: rows,
+      pagination: {
+        page: Number(page),
+        limit: maxLimit,
+        total,
+        hasMore: offset + rows.length < total,
+        nextPage: offset + rows.length < total ? Number(page) + 1 : null
+      }
+    });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch doctors', error: (error as any).message });
   }
 });
 
-// Get all staff
+// Get all staff with pagination
 router.get('/staff', protect, async (req, res) => {
   try {
-    const { rows } = await pool.query("SELECT id, first_name, last_name, email, profile_picture_url FROM users WHERE role = 'STAFF'");
-    res.json(rows);
+    const { page = 1, limit = 50, search } = req.query;
+    const offset = (Number(page) - 1) * Number(limit);
+    const maxLimit = Math.min(Number(limit), 100);
+
+    let query = `
+      SELECT 
+        u.id,
+        u.email,
+        u.profile_picture_url,
+        s.first_name,
+        s.middle_name,
+        s.last_name,
+        s.phone_number,
+        s.department
+      FROM users u
+      JOIN staff s ON u.id = s.user_id
+      WHERE u.role = 'STAFF' AND u.is_active = true
+    `;
+    
+    const queryParams: any[] = [];
+    let paramCount = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      paramCount++;
+      query += ` AND (
+        s.first_name ILIKE $${paramCount} OR 
+        s.last_name ILIKE $${paramCount} OR 
+        s.middle_name ILIKE $${paramCount} OR
+        u.email ILIKE $${paramCount} OR
+        s.department ILIKE $${paramCount}
+      )`;
+      queryParams.push(`%${search.trim()}%`);
+    }
+
+    query += ` ORDER BY s.first_name, s.last_name LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+    queryParams.push(maxLimit, offset);
+
+    const { rows } = await pool.query(query, queryParams);
+
+    // Get total count
+    let countQuery = `
+      SELECT COUNT(*) as total
+      FROM users u
+      JOIN staff s ON u.id = s.user_id
+      WHERE u.role = 'STAFF' AND u.is_active = true
+    `;
+    
+    const countParams: any[] = [];
+    let countParamCount = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      countParamCount++;
+      countQuery += ` AND (
+        s.first_name ILIKE $${countParamCount} OR 
+        s.last_name ILIKE $${countParamCount} OR 
+        s.middle_name ILIKE $${countParamCount} OR
+        u.email ILIKE $${countParamCount} OR
+        s.department ILIKE $${countParamCount}
+      )`;
+      countParams.push(`%${search.trim()}%`);
+    }
+
+    const countResult = await pool.query(countQuery, countParams);
+    const total = parseInt(countResult.rows[0].total);
+
+    res.json({
+      staff: rows,
+      pagination: {
+        page: Number(page),
+        limit: maxLimit,
+        total,
+        hasMore: offset + rows.length < total,
+        nextPage: offset + rows.length < total ? Number(page) + 1 : null
+      }
+    });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch staff', error: (error as any).message });
   }
@@ -76,11 +224,86 @@ router.get('/doctors/conversations', protect, async (req, res) => {
   }
 });
 
-// Get all patients
+// Get all patients with pagination
 router.get('/patients', protect, async (req, res) => {
   try {
-    const { rows } = await pool.query("SELECT id, first_name, last_name, email, profile_picture_url FROM users WHERE role = 'PATIENT'");
-    res.json(rows);
+    const { page = 1, limit = 50, search } = req.query;
+    const offset = (Number(page) - 1) * Number(limit);
+    const maxLimit = Math.min(Number(limit), 100);
+
+    let query = `
+      SELECT 
+        u.id,
+        u.email,
+        u.profile_picture_url,
+        p.first_name,
+        p.middle_name,
+        p.last_name,
+        p.phone_number,
+        p.date_of_birth,
+        p.gender,
+        p.address
+      FROM users u
+      JOIN patients p ON u.id = p.user_id
+      WHERE u.role = 'PATIENT' AND u.is_active = true
+    `;
+    
+    const queryParams: any[] = [];
+    let paramCount = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      paramCount++;
+      query += ` AND (
+        p.first_name ILIKE $${paramCount} OR 
+        p.last_name ILIKE $${paramCount} OR 
+        p.middle_name ILIKE $${paramCount} OR
+        u.email ILIKE $${paramCount} OR
+        p.phone_number ILIKE $${paramCount}
+      )`;
+      queryParams.push(`%${search.trim()}%`);
+    }
+
+    query += ` ORDER BY p.first_name, p.last_name LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
+    queryParams.push(maxLimit, offset);
+
+    const { rows } = await pool.query(query, queryParams);
+
+    // Get total count
+    let countQuery = `
+      SELECT COUNT(*) as total
+      FROM users u
+      JOIN patients p ON u.id = p.user_id
+      WHERE u.role = 'PATIENT' AND u.is_active = true
+    `;
+    
+    const countParams: any[] = [];
+    let countParamCount = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      countParamCount++;
+      countQuery += ` AND (
+        p.first_name ILIKE $${countParamCount} OR 
+        p.last_name ILIKE $${countParamCount} OR 
+        p.middle_name ILIKE $${countParamCount} OR
+        u.email ILIKE $${countParamCount} OR
+        p.phone_number ILIKE $${countParamCount}
+      )`;
+      countParams.push(`%${search.trim()}%`);
+    }
+
+    const countResult = await pool.query(countQuery, countParams);
+    const total = parseInt(countResult.rows[0].total);
+
+    res.json({
+      patients: rows,
+      pagination: {
+        page: Number(page),
+        limit: maxLimit,
+        total,
+        hasMore: offset + rows.length < total,
+        nextPage: offset + rows.length < total ? Number(page) + 1 : null
+      }
+    });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch patients', error: (error as any).message });
   }

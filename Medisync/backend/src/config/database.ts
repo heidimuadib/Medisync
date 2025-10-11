@@ -7,6 +7,11 @@ export const pool = new Pool({
   user: config.db.user,
   password: config.db.password,
   database: config.db.database,
+  // Scalability settings for thousands of users
+  max: 100, // Maximum connections in pool
+  min: 10,  // Minimum connections in pool
+  idleTimeoutMillis: 30000, // Close idle connections after 30s
+  connectionTimeoutMillis: 2000, // Timeout after 2s
 });
 
 pool.on('connect', () => {

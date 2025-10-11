@@ -58,8 +58,6 @@ export const completeSignup = async (token: string, password: string) => {
   const newUser: Omit<User, 'id' | 'created_at' | 'updated_at'> = {
     email: userEmail,
     password_hash,
-    first_name: '',
-    last_name: '',
     role: 'PATIENT',
     is_active: true,
     is_email_verified: true,
@@ -67,7 +65,6 @@ export const completeSignup = async (token: string, password: string) => {
     email_verification_expires: undefined,
     reset_password_token: undefined,
     reset_password_expires: undefined,
-    phone_number: undefined,
     profile_picture_url: undefined,
   };
   const user = await createUserInDb(newUser);
@@ -75,10 +72,10 @@ export const completeSignup = async (token: string, password: string) => {
   // Create patient profile for PATIENT role users
   if (user.role === 'PATIENT') {
     const { pool } = await import('../../../config/database');
-    await pool.query(
-      'INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES ($1, $2, $3, $4)',
-      [user.id, '1990-01-01', 'OTHER', 'Address not provided']
-    );
+        await pool.query(
+          'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+          [user.id, 'First Name', null, 'Last Name', null, '1990-01-01', 'OTHER', 'Address not provided']
+        );
   }
   
   global.tempUsers.delete(userEmail);
@@ -105,14 +102,14 @@ export const register = async (userData: any) => {
   // Create patient profile for PATIENT role users
   if (user.role === 'PATIENT') {
     const { pool } = await import('../../../config/database');
-    await pool.query(
-      'INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES ($1, $2, $3, $4)',
-      [user.id, '1990-01-01', 'OTHER', 'Address not provided']
-    );
+        await pool.query(
+          'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+          [user.id, 'First Name', null, 'Last Name', null, '1990-01-01', 'OTHER', 'Address not provided']
+        );
   }
   
-  await sendVerificationEmail(user.email, verificationToken, user.first_name);
-  return { user: { id: user.id, email: user.email, first_name: user.first_name, last_name: user.last_name, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url }, message: 'Registration successful. Please check your email for verification code.' };
+  await sendVerificationEmail(user.email, verificationToken, 'User');
+  return { user: { id: user.id, email: user.email, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url }, message: 'Registration successful. Please check your email for verification code.' };
 };
 
 export const login = async (credentials: any) => {
@@ -122,7 +119,20 @@ export const login = async (credentials: any) => {
   if (!isPasswordCorrect) { throw new Error('Invalid credentials'); }
   if (!user.is_active) { throw new Error('Account is deactivated'); }
   const token = jwt.sign({ id: user.id, role: user.role }, config.jwtSecret, { expiresIn: '1d' });
-  return { user: { id: user.id, email: user.email, first_name: user.first_name, last_name: user.last_name, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url }, token };
+  
+  // Return basic user info - frontend should call /auth/me for complete data
+  return { 
+    user: { 
+      id: user.id, 
+      email: user.email, 
+      role: user.role, 
+      is_email_verified: user.is_email_verified, 
+      profile_picture_url: user.profile_picture_url,
+      auth_provider: user.auth_provider,
+      profile_completed: user.profile_completed
+    }, 
+    token 
+  };
 };
 
 export const requestPasswordReset = async (email: string) => {

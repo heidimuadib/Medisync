@@ -13,15 +13,20 @@ import {
 import type { Message } from '../../types/chat.types';
 import MessageInput from './input/MessageInput';
 import MessageAvatar from './MessageAvatar';
+import MessagesList from './MessagesList';
 
 interface Props {
   contactName: string;
   contactEmail?: string;
+  contactAvatar?: string;
   initials?: string;
   userId?: string | number;
   messages: Message[];
   newMessage: string;
   loading?: boolean;
+  loadingMore?: boolean;
+  hasMoreMessages?: boolean;
+  onLoadMore?: () => void;
   isTyping?: boolean;
   messagesEndRef?: any;
   onBack?: () => void;
@@ -39,11 +44,15 @@ export default function ChatLayout(props: Props) {
   const { 
     contactName, 
     contactEmail, 
+    contactAvatar,
     initials, 
     userId, 
     messages, 
     newMessage, 
     loading, 
+    loadingMore,
+    hasMoreMessages,
+    onLoadMore,
     isTyping, 
     messagesEndRef, 
     onBack, 
@@ -106,41 +115,24 @@ export default function ChatLayout(props: Props) {
       >
         {/* Messages */}
         <View style={styles.body}>
-          {loading ? (
-            <View style={styles.loadingWrap}>
-              <ActivityIndicator size="large" color="#3b82f6" />
-              <Text style={styles.loadingText}>Loading chat…</Text>
-            </View>
-          ) : (
-            <ScrollView
-              ref={scrollViewRef}
-              style={styles.messagesScrollView}
-              contentContainerStyle={styles.messagesContent}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {messages.map((m) => {
-                const mine = String(m.senderId) === String(userId);
-                return (
-                  <View 
-                    key={m.id} 
-                    style={[
-                      styles.messageRow, 
-                      mine ? styles.messageRowMine : styles.messageRowOther
-                    ]}
-                  >
-                    {!mine && <MessageAvatar name={contactName} size={32} />}
-                    <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}>
-                      <Text style={styles.bubbleText}>{m.content}</Text>
-                      <Text style={styles.bubbleTime}>{formatTime(m.timestamp)}</Text>
-                    </View>
-                  </View>
-                );
-              })}
-              <View ref={messagesEndRef} />
-              {isTyping ? <Text style={styles.typingText}>Typing…</Text> : null}
-            </ScrollView>
-          )}
+          <MessagesList
+            messages={messages}
+            userId={userId}
+            loading={loading}
+            loadingMore={loadingMore}
+            hasMoreMessages={hasMoreMessages}
+            onLoadMore={onLoadMore}
+            renderBubble={(m, mine) => (
+              <>
+                {!mine && <MessageAvatar name={contactName} size={32} />}
+                <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}>
+                  <Text style={styles.bubbleText}>{m.content}</Text>
+                  <Text style={styles.bubbleTime}>{formatTime(m.timestamp)}</Text>
+                </View>
+              </>
+            )}
+          />
+          {isTyping ? <Text style={styles.typingText}>Typing…</Text> : null}
         </View>
 
         {/* Input */}

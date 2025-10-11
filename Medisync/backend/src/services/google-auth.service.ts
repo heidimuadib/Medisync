@@ -79,8 +79,6 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo) => {
         user: {
           id: existingUser.id,
           email: existingUser.email,
-          first_name: existingUser.first_name,
-          last_name: existingUser.last_name,
           role: existingUser.role,
           is_email_verified: existingUser.is_email_verified,
           profile_picture_url: existingUser.profile_picture_url,
@@ -97,8 +95,6 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo) => {
       const newUser: Omit<User, 'id' | 'created_at' | 'updated_at'> = {
         email: googleUserInfo.email,
         password_hash: '', // No password for Google OAuth users
-        first_name: googleUserInfo.given_name || 'User', // Default if null
-        last_name: googleUserInfo.family_name || 'Name', // Default if null
         role: 'PATIENT', // Default role
         is_active: true,
         is_email_verified: googleUserInfo.verified_email,
@@ -106,21 +102,26 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo) => {
         email_verification_expires: undefined,
         reset_password_token: undefined,
         reset_password_expires: undefined,
-        phone_number: undefined,
         profile_picture_url: googleUserInfo.picture,
+        auth_provider: 'google', // Set auth provider
       };
 
       const user = await createUserInDb(newUser);
-      console.log('New user created:', user.email);
+      console.log('New user created:', user.email, 'with ID:', user.id);
 
       // Create patient profile for PATIENT role users
       if (user.role === 'PATIENT') {
         const { pool } = await import('../config/database');
-        await pool.query(
-          'INSERT INTO patients (user_id, date_of_birth, gender, address) VALUES ($1, $2, $3, $4)',
-          [user.id, '1990-01-01', 'OTHER', 'Address not provided']
-        );
-        console.log('Patient profile created for:', user.email);
+        try {
+          await pool.query(
+            'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+            [user.id, googleUserInfo.given_name || 'First Name', null, googleUserInfo.family_name || 'Last Name', null, '1990-01-01', 'OTHER', 'Address not provided']
+          );
+          console.log('Patient profile created for:', user.email);
+        } catch (error) {
+          console.error('Error creating patient profile:', error);
+          throw error;
+        }
       }
 
       // Generate JWT token
@@ -134,13 +135,11 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo) => {
         user: {
           id: user.id,
           email: user.email,
-          first_name: user.first_name,
-          last_name: user.last_name,
           role: user.role,
           is_email_verified: user.is_email_verified,
           profile_picture_url: user.profile_picture_url,
           auth_provider: 'google',
-          profile_completed: false, // Google users need to complete profile
+          profile_completed: user.profile_completed, // Use actual value from database
         },
         token,
         isNewUser: true,

@@ -17,7 +17,8 @@ import {
   toggleDoctorAvailability,
   getPatientMedicalRecords,
   addPatientMedicalRecord,
-  updatePatientMedicalRecord
+  updatePatientMedicalRecord,
+  getAllPatients
 } from '../modules/doctor/doctor.controller';
 import { protect } from '../middleware/auth.middleware';
 import { medicalRecordUpload } from '../middleware/upload.middleware';
@@ -44,7 +45,8 @@ router.get('/queue', protect, getDoctorQueue);
 router.get('/availability', protect, getDoctorAvailability);
 router.post('/availability/toggle', protect, toggleDoctorAvailability);
 
-// Medical records routes (doctor access)
+// Patient management routes (doctor access)
+router.get('/patients', protect, getAllPatients);
 router.get('/patients/:patientId/medical-records', protect, getPatientMedicalRecords);
 router.post('/patients/:patientId/medical-records', protect, medicalRecordUpload.single('document'), addPatientMedicalRecord);
 router.put('/patients/:patientId/medical-records/:recordId', protect, medicalRecordUpload.single('document'), updatePatientMedicalRecord);

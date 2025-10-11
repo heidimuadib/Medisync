@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Alert, useWindowDimensions, TouchableOpacity } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
-import { useDoctorQueue, useQueueActions } from '../../hooks/useQueue';
+import { useDoctorQueue } from '../../hooks/useQueue';
 import { UserRole } from '../../permissions';
 import NowServingCard from '../shared/NowServingCard';
 
@@ -102,12 +102,6 @@ export default function DoctorQueueContainer() {
     refreshQueue,
   } = useDoctorQueue({}, { autoRefresh: true, refreshInterval: 10000 });
 
-  const {
-    callNextPatient,
-    markAsFinished,
-    loading: actionLoading,
-  } = useQueueActions(UserRole.DOCTOR);
-
   const nowServing = useMemo(() => queue.find(q => q.status === 'IN_CONSULTATION'), [queue]);
   const waiting = useMemo(() => queue.filter(q => q.status === 'WAITING'), [queue]);
   const finished = useMemo(() => queue.filter(q => q.status === 'FINISHED'), [queue]);
@@ -120,84 +114,6 @@ export default function DoctorQueueContainer() {
     finished: finished.length 
   });
 
-  const handleNext = useCallback(async () => {
-    console.log('handleNext called - doctorId:', doctorId, 'waiting.length:', waiting.length);
-    if (!doctorId) {
-      console.log('No doctorId available');
-      return;
-    }
-    if (!waiting.length) {
-      console.log('No patients waiting in queue');
-      if (Platform.OS === 'web') {
-        alert('No Patients Waiting: There are no patients waiting in the queue.');
-      } else {
-        Alert.alert('No Patients Waiting', 'There are no patients waiting in the queue.');
-      }
-      return;
-    }
-    
-    const nextPatient = waiting[0];
-    const queueTypeText = nextPatient.type === 'WALK_IN' ? 'Walk-in Patient' : 'Scheduled Patient';
-    const reasonText = nextPatient.reasonForVisit ? `\nReason: ${nextPatient.reasonForVisit}` : '';
-    const message = `Call ${queueTypeText} #MS-${nextPatient.queueNumber} - ${nextPatient.patient.firstName} ${nextPatient.patient.lastName}?${reasonText}`;
-    
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm(message);
-      if (confirmed) {
-        await callNextPatient();
-      }
-    } else {
-      Alert.alert(
-        'Call Next Patient',
-        message,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Call Patient',
-            onPress: async () => {
-              await callNextPatient();
-            },
-          },
-        ]
-      );
-    }
-  }, [doctorId, waiting, callNextPatient]);
-
-  const handleMarkAsFinished = useCallback(async () => {
-    if (!nowServing) {
-      if (Platform.OS === 'web') {
-        alert('No Patient in Consultation: There is no patient currently in consultation.');
-      } else {
-        Alert.alert('No Patient in Consultation', 'There is no patient currently in consultation.');
-      }
-      return;
-    }
-    
-    const queueTypeText = nowServing.type === 'WALK_IN' ? 'Walk-in Patient' : 'Scheduled Patient';
-    const reasonText = nowServing.reasonForVisit ? `\nReason: ${nowServing.reasonForVisit}` : '';
-    const message = `Mark consultation with ${queueTypeText} #MS-${nowServing.queueNumber} - ${nowServing.patient.firstName} ${nowServing.patient.lastName} as finished?${reasonText}`;
-    
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm(message);
-      if (confirmed) {
-        await markAsFinished(nowServing.id);
-      }
-    } else {
-      Alert.alert(
-        'Mark as Finished',
-        message,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Mark Finished',
-            onPress: async () => {
-              await markAsFinished(nowServing.id);
-            },
-          },
-        ]
-      );
-    }
-  }, [nowServing, markAsFinished]);
 
   // Dynamic styles based on layout configuration
   const dynamicStyles = useMemo(() => ({
@@ -289,42 +205,6 @@ export default function DoctorQueueContainer() {
             </View>
           </View>
         )}
-        {/* Action Buttons */}
-        <View style={styles.actionButtons}>
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              styles.nextButton,
-              (!waiting.length || actionLoading) && styles.buttonDisabled
-            ]}
-            onPress={handleNext}
-            disabled={!waiting.length || actionLoading}
-          >
-            <Text style={[
-              styles.actionButtonText,
-              (!waiting.length || actionLoading) && styles.buttonTextDisabled
-            ]}>
-              {actionLoading ? 'Calling...' : 'Call Next Patient'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              styles.finishButton,
-              (!nowServing || actionLoading) && styles.buttonDisabled
-            ]}
-            onPress={handleMarkAsFinished}
-            disabled={!nowServing || actionLoading}
-          >
-            <Text style={[
-              styles.actionButtonText,
-              (!nowServing || actionLoading) && styles.buttonTextDisabled
-            ]}>
-              {actionLoading ? 'Processing...' : 'Mark as Finished'}
-            </Text>
-          </TouchableOpacity>
-        </View>
       </ScrollView>
     </View>
   );
@@ -401,42 +281,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     textAlign: 'center',
     paddingVertical: 20,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
-    gap: 12,
-  },
-  actionButton: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-  },
-  actionButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  nextButton: {
-    backgroundColor: '#10b981',
-  },
-  finishButton: {
-    backgroundColor: '#3b82f6',
-  },
-  buttonDisabled: {
-    backgroundColor: '#e5e7eb',
-  },
-  buttonTextDisabled: {
-    color: '#9ca3af',
   },
 });
 

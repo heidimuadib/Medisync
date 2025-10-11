@@ -1,6 +1,51 @@
 import * as queueModel from './queue.model';
 import { pool } from '../../../config/database';
 
+// Function to sync appointment status with queue status
+export const syncAppointmentStatusWithQueue = async (queueId: string, queueStatus: string) => {
+  try {
+    // Get the appointment_id from the queue entry
+    const queueResult = await pool.query(
+      'SELECT appointment_id FROM queue WHERE id = $1',
+      [queueId]
+    );
+    
+    if (queueResult.rowCount === 0 || !queueResult.rows[0].appointment_id) {
+      return; // No appointment linked to this queue entry
+    }
+    
+    const appointmentId = queueResult.rows[0].appointment_id;
+    let appointmentStatus: string;
+    
+    // Map queue status to appointment status
+    switch (queueStatus) {
+      case 'IN_CONSULTATION':
+        appointmentStatus = 'IN_PROGRESS';
+        break;
+      case 'FINISHED':
+        appointmentStatus = 'COMPLETED';
+        break;
+      case 'CANCELLED':
+        appointmentStatus = 'CANCELLED';
+        break;
+      default:
+        // For WAITING, CALLED - keep appointment as APPROVED
+        appointmentStatus = 'APPROVED';
+        break;
+    }
+    
+    // Update the appointment status
+    await pool.query(
+      'UPDATE appointments SET status = $1, updated_at = NOW() WHERE id = $2',
+      [appointmentStatus, appointmentId]
+    );
+    
+    console.log(`Synced appointment ${appointmentId} status to ${appointmentStatus} based on queue status ${queueStatus}`);
+  } catch (error) {
+    console.error('Error syncing appointment status with queue:', error);
+  }
+};
+
 export const getDoctorQueue = async (doctorId: string) => {
   return await queueModel.getQueueByDoctorId(doctorId);
 };
@@ -13,34 +58,7 @@ export const getScheduledQueue = async (doctorId: string) => {
   return await queueModel.getScheduledQueueByDoctorId(doctorId);
 };
 
-export const markCurrentPatientAsFinished = async (doctorId: string) => {
-  const queue = await getDoctorQueueDirect(doctorId);
-  const currentPatientIndex = queue.findIndex(p => p.status === 'IN_CONSULTATION');
-  if (currentPatientIndex === -1) { return queue; }
-  const currentPatient = queue[currentPatientIndex];
-  await queueModel.updateQueueStatus(currentPatient.id, 'FINISHED', currentPatient.queue_type);
-  const updatedQueue = await getDoctorQueueDirect(doctorId);
-  return updatedQueue;
-};
 
-export const advanceQueue = async (doctorId: string) => {
-  const queue = await getDoctorQueueDirect(doctorId);
-  const currentPatientIndex = queue.findIndex(p => p.status === 'IN_CONSULTATION');
-  const nextPatientIndex = queue.findIndex(p => p.status === 'WAITING');
-  if (currentPatientIndex === -1 && nextPatientIndex !== -1) {
-    const nextPatient = queue[nextPatientIndex];
-    await queueModel.updateQueueStatus(nextPatient.id, 'IN_CONSULTATION', nextPatient.queue_type);
-  } else if (currentPatientIndex !== -1) {
-    const currentPatient = queue[currentPatientIndex];
-    await queueModel.updateQueueStatus(currentPatient.id, 'FINISHED', currentPatient.queue_type);
-    if (nextPatientIndex !== -1) {
-      const nextPatient = queue[nextPatientIndex];
-      await queueModel.updateQueueStatus(nextPatient.id, 'IN_CONSULTATION', nextPatient.queue_type);
-    }
-  }
-  const updatedQueue = await getDoctorQueueDirect(doctorId);
-  return updatedQueue;
-};
 
 const getDoctorQueueDirect = async (doctorUserId: string) => {
   const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
@@ -50,8 +68,9 @@ const getDoctorQueueDirect = async (doctorUserId: string) => {
     `SELECT 
       q.queue_type,
       q.id,
-      pu.first_name as patient_first_name,
-      pu.last_name as patient_last_name,
+      p.first_name as patient_first_name,
+      p.middle_name as patient_middle_name,
+      p.last_name as patient_last_name,
       q.queue_number,
       q.status,
       q.check_in_time,
@@ -66,7 +85,6 @@ const getDoctorQueueDirect = async (doctorUserId: string) => {
       q.updated_at
     FROM queue q
     JOIN patients p ON q.patient_id = p.id
-    JOIN users pu ON p.user_id = pu.id
     WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE
     ORDER BY q.queue_number ASC`,
     [doctorId]
@@ -74,7 +92,7 @@ const getDoctorQueueDirect = async (doctorUserId: string) => {
   return result.rows.map((row: any) => ({
     id: row.id,
     queue_type: row.queue_type,
-    patient_name: `${row.patient_first_name} ${row.patient_last_name}`,
+    patient_name: `${row.patient_first_name} ${row.patient_middle_name ? row.patient_middle_name + ' ' : ''}${row.patient_last_name}`,
     queue_number: row.queue_number,
     status: row.status,
     check_in_time: row.check_in_time,
@@ -123,17 +141,5 @@ export const getQueueStats = async (doctorId: string) => {
   };
 };
 
-export const requestPatientConfirmation = async (queueId: string, queueType: 'scheduled' | 'walk-in') => {
-  await queueModel.updateQueueStatus(queueId, 'WAITING', queueType);
-};
-
-export const confirmPatientAttendance = async (queueId: string, queueType: 'scheduled' | 'walk-in') => {
-  await queueModel.updateQueueStatus(queueId, 'IN_CONSULTATION', queueType);
-};
-
-export const moveUnconfirmedWalkInToEnd = async (queueId: string) => {
-  await queueModel.moveWalkInToEnd(queueId);
-  await queueModel.updateQueueStatus(queueId, 'WAITING', 'walk-in');
-};
 
 

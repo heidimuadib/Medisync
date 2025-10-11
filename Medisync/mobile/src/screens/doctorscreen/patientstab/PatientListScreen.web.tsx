@@ -13,9 +13,8 @@ import {
   Image,
   Linking,
 } from 'react-native';
-import { fetchPatientMedicalRecords, addPatientMedicalRecord } from '../../../services/doctorService';
+import { fetchAllPatients, fetchPatientMedicalRecords, addPatientMedicalRecord } from '../../../services/doctorService';
 import { useAuth } from '../../../context/AuthContext';
-import { fetchDoctorAppointments } from '../../../services/doctorService';
 
 // Import file pickers
 import * as DocumentPicker from 'expo-document-picker';
@@ -57,6 +56,7 @@ export default function PatientListScreen() {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newRecord, setNewRecord] = useState({
     doctor_id: user?.id || '',
@@ -71,34 +71,56 @@ export default function PatientListScreen() {
   const [selectedFile, setSelectedFile] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Fetch real patients from doctor appointments
+  const fetchAllPatientsData = async () => {
+    try {
+      const data = await fetchAllPatients();
+      // data.patients is an array of all patients
+      const patientsList = (data.patients || []).map((patient: any) => ({
+        id: patient.id,
+        firstName: patient.firstName || '',
+        lastName: patient.lastName || '',
+        email: patient.email || '',
+        phoneNumber: patient.phoneNumber || '',
+        dateOfBirth: patient.dateOfBirth || '',
+        gender: patient.gender || '',
+        address: patient.address || '',
+        profilePictureUrl: patient.profilePictureUrl || undefined,
+      }));
+      setPatients(patientsList);
+    } catch (error) {
+      console.error('Error fetching all patients:', error);
+      setPatients([]);
+    }
+  };
+
+  // Fetch all patients in the system
   useEffect(() => {
-    const fetchPatientsFromAppointments = async () => {
-      try {
-        const data = await fetchDoctorAppointments();
-        const uniquePatients: { [id: string]: Patient } = {};
-        (data.appointments || []).forEach((appt: any) => {
-          if (appt.patient && appt.patient.id) {
-            uniquePatients[appt.patient.id] = {
-              id: appt.patient.id,
-              firstName: appt.patient.firstName || appt.patient.first_name || '',
-              lastName: appt.patient.lastName || appt.patient.last_name || '',
-              email: appt.patient.email || '',
-              phoneNumber: appt.patient.phoneNumber || appt.patient.phone_number || '',
-              dateOfBirth: appt.patient.dateOfBirth || appt.patient.date_of_birth || '',
-              gender: appt.patient.gender || '',
-              address: appt.patient.address || '',
-              profilePictureUrl: appt.patient.profilePictureUrl || appt.patient.profile_picture_url || undefined,
-            };
-          }
-        });
-        setPatients(Object.values(uniquePatients));
-      } catch (error) {
-        setPatients([]);
-      }
-    };
-    fetchPatientsFromAppointments();
+    fetchAllPatientsData();
   }, []);
+
+  const searchPatients = async (query: string) => {
+    try {
+      setIsSearching(true);
+      const data = await fetchAllPatients(query);
+      const patientsList = (data.patients || []).map((patient: any) => ({
+        id: patient.id,
+        firstName: patient.firstName || '',
+        lastName: patient.lastName || '',
+        email: patient.email || '',
+        phoneNumber: patient.phoneNumber || '',
+        dateOfBirth: patient.dateOfBirth || '',
+        gender: patient.gender || '',
+        address: patient.address || '',
+        profilePictureUrl: patient.profilePictureUrl || undefined,
+      }));
+      setPatients(patientsList);
+    } catch (error) {
+      console.error('Error searching patients:', error);
+      setPatients([]);
+    } finally {
+      setIsSearching(false);
+    }
+  };
 
   const fetchRecords = async (patientId: string) => {
     try {
@@ -128,6 +150,20 @@ export default function PatientListScreen() {
     setSelectedPatient(patient);
     setSearchQuery('');
     fetchRecords(patient.id);
+  };
+
+  const handleSearchChange = (text: string) => {
+    setSearchQuery(text);
+    if (text.trim()) {
+      // Debounce search to avoid too many API calls
+      const timeoutId = setTimeout(() => {
+        searchPatients(text);
+      }, 300);
+      return () => clearTimeout(timeoutId);
+    } else {
+      // If search is empty, fetch all patients
+      fetchAllPatientsData();
+    }
   };
 
   const handleAddRecord = async () => {
@@ -204,10 +240,6 @@ export default function PatientListScreen() {
     Alert.alert('Document', `Would open: ${documentUrl}`);
   };
 
-  const filteredPatients = patients.filter(patient =>
-    `${patient.firstName} ${patient.lastName}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    patient.email.toLowerCase().includes(searchQuery.toLowerCase())
-  );
 
   const filteredRecords = medicalRecords.filter(record =>
     (record.chief_complaint || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -229,13 +261,16 @@ export default function PatientListScreen() {
             style={styles.searchInput}
             placeholder="Search patients..."
             value={searchQuery}
-            onChangeText={setSearchQuery}
+            onChangeText={handleSearchChange}
             placeholderTextColor="#9ca3af"
           />
+          {isSearching && (
+            <ActivityIndicator size="small" color="#3b82f6" style={styles.searchLoader} />
+          )}
         </View>
 
         <ScrollView style={styles.patientsList} showsVerticalScrollIndicator={false}>
-          {filteredPatients.map((patient) => (
+          {patients.map((patient) => (
             <TouchableOpacity
               key={patient.id}
               style={styles.patientCard}
@@ -568,6 +603,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
     backgroundColor: '#ffffff',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   searchInput: {
     backgroundColor: '#f9fafb',
@@ -578,6 +615,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
     color: '#111827',
+    flex: 1,
+  },
+  searchLoader: {
+    marginLeft: 12,
   },
   patientsList: {
     flex: 1,

@@ -10,6 +10,9 @@ interface ProfileCompletionFormProps {
 export default function ProfileCompletionForm({ onComplete }: ProfileCompletionFormProps) {
   const { user, login } = useAuth();
   const [formData, setFormData] = useState({
+    first_name: '',
+    middle_name: '',
+    last_name: '',
     phone_number: '',
     date_of_birth: '',
     gender: '',
@@ -74,15 +77,35 @@ export default function ProfileCompletionForm({ onComplete }: ProfileCompletionF
         <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
           <form className="space-y-6" onSubmit={handleSubmit}>
             <div>
-              <label htmlFor="full_name" className="block text-sm font-medium text-gray-700">
-                Full Name
+              <label className="block text-sm font-medium text-gray-700">
+                Full Name *
               </label>
-              <div className="mt-1">
+              <div className="mt-1 grid grid-cols-3 gap-3">
                 <input
                   type="text"
-                  value={`${user?.first_name || ''} ${user?.last_name || ''}`}
-                  disabled
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-gray-100"
+                  name="first_name"
+                  required
+                  value={formData.first_name}
+                  onChange={handleChange}
+                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                  placeholder="First Name"
+                />
+                <input
+                  type="text"
+                  name="middle_name"
+                  value={formData.middle_name}
+                  onChange={handleChange}
+                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                  placeholder="Middle Name"
+                />
+                <input
+                  type="text"
+                  name="last_name"
+                  required
+                  value={formData.last_name}
+                  onChange={handleChange}
+                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                  placeholder="Last Name"
                 />
               </div>
             </div>
@@ -123,24 +146,46 @@ export default function ProfileCompletionForm({ onComplete }: ProfileCompletionF
             </div>
 
             <div>
-              <label htmlFor="gender" className="block text-sm font-medium text-gray-700">
-                Gender
+              <label className="block text-sm font-medium text-gray-700 mb-3">
+                Gender *
               </label>
-              <div className="mt-1">
-                <select
-                  id="gender"
-                  name="gender"
-                  required
-                  value={formData.gender}
-                  onChange={handleChange}
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                >
-                  <option value="">Select Gender</option>
-                  <option value="MALE">Male</option>
-                  <option value="FEMALE">Female</option>
-                  <option value="OTHER">Other</option>
-                  <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { value: 'MALE', label: 'Male' },
+                  { value: 'FEMALE', label: 'Female' },
+                  { value: 'OTHER', label: 'Other' },
+                  { value: 'NON_BINARY', label: 'Non-binary' },
+                  { value: 'PREFER_NOT_TO_SAY', label: 'Prefer not to say' }
+                ].map((option) => (
+                  <label
+                    key={option.value}
+                    className={`
+                      relative flex items-center justify-center p-4 border-2 rounded-xl cursor-pointer transition-all duration-200 hover:scale-[1.02]
+                      ${formData.gender === option.value
+                        ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-md shadow-blue-100'
+                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50'
+                      }
+                    `}
+                  >
+                    <input
+                      type="radio"
+                      name="gender"
+                      value={option.value}
+                      checked={formData.gender === option.value}
+                      onChange={handleChange}
+                      className="sr-only"
+                    />
+                    <span className={`
+                      text-sm font-medium text-center
+                      ${formData.gender === option.value ? 'font-semibold' : 'font-medium'}
+                    `}>
+                      {option.label}
+                    </span>
+                    {formData.gender === option.value && (
+                      <div className="absolute top-2 right-2 w-2 h-2 bg-blue-600 rounded-full"></div>
+                    )}
+                  </label>
+                ))}
               </div>
             </div>
 

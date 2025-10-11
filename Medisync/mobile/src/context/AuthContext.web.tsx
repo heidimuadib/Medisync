@@ -3,21 +3,29 @@ import axios from 'axios';
 import { getApiUrl } from '../utils/networkConfig';
 import { useSocket } from './SocketContext.web';
 
-type Role = 'PATIENT' | 'DOCTOR';
+type Role = 'PATIENT' | 'DOCTOR' | 'STAFF';
 type User = { 
   id: string; 
   email: string; 
   role: Role; 
   first_name?: string; 
+  middle_name?: string;
   last_name?: string;
+  phone_number?: string;
+  date_of_birth?: string;
+  gender?: string;
+  address?: string;
   is_email_verified?: boolean;
   specialization?: string;
   profile_picture_url?: string;
+  auth_provider?: 'email' | 'google';
+  profile_completed?: boolean;
 } | null;
 
 type AuthContextType = {
   user: User;
   isAuthenticated: boolean;
+  isInitializing: boolean;
   login: (credentials: any) => Promise<void>;
   logout: () => Promise<void>;
   register: (userData: any) => Promise<any>;
@@ -35,6 +43,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
+  const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const { socket } = useSocket();
 
   // Listen for real-time profile updates
@@ -62,20 +71,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Initialize user from localStorage on mount
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch (error) {
-        console.error('Error parsing stored user:', error);
-        localStorage.removeItem('user');
+    const initializeAuth = async () => {
+      const token = localStorage.getItem('access_token');
+      const storedUser = localStorage.getItem('user');
+      
+      if (token && storedUser) {
+        try {
+          // Set user optimistically first (show dashboard immediately)
+          const parsedUser = JSON.parse(storedUser);
+          setUser(parsedUser);
+          setIsInitializing(false);
+          
+          // Then verify token in background
+          try {
+            const response = await axios.get(getApiUrl('/auth/me'), {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            const realUser = response.data as User;
+            localStorage.setItem('user', JSON.stringify(realUser));
+            setUser(realUser);
+            console.log('User session restored from stored token (web)');
+          } catch (error) {
+            // Token is invalid, clear it and show login
+            console.log('Token verification failed, clearing session (web)');
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('user');
+            setUser(null);
+          }
+        } catch (error) {
+          console.error('Error parsing stored user:', error);
+          localStorage.removeItem('user');
+          localStorage.removeItem('access_token');
+          setIsInitializing(false);
+        }
+      } else {
+        setIsInitializing(false);
       }
-    }
+    };
+
+    initializeAuth();
   }, []);
 
   const value = useMemo<AuthContextType>(() => ({
     user,
     isAuthenticated: !!user,
+    isInitializing,
     login: async (credentials: any) => {
       const response = await axios.post(getApiUrl('/auth/login'), credentials);
       const { user: u, token } = response.data as { user: NonNullable<User>; token: string };
@@ -241,7 +281,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error(error.message || 'Google Sign-In failed');
       }
     },
-  }), [user]);
+  }), [user, isInitializing]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

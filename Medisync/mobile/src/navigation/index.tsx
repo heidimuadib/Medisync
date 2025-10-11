@@ -1,7 +1,9 @@
 import React from 'react';
+// @ts-ignore - Temporary fix for TypeScript language server issue
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
+import { LoadingScreen } from './shared';
 import LoginScreen from '../screens/lsmobileandweb/mobandweb/LoginScreen';
 import RegisterScreen from '../screens/lsmobileandweb/mobandweb/RegisterScreen';
 import ForgotPasswordScreen from '../screens/lsmobileandweb/mobandweb/ForgotPasswordScreen';
@@ -19,7 +21,18 @@ import { StaffChatScreen } from '../screens/STAFF/messages';
 const Stack = createNativeStackNavigator();
 
        export default function RootNavigator() {
-         const { isAuthenticated, user } = useAuth();
+         const { isAuthenticated, user, isInitializing } = useAuth();
+
+         // Show loading screen while initializing
+         if (isInitializing) {
+           return (
+             <NavigationContainer>
+               <Stack.Navigator screenOptions={{ headerShown: false }}>
+                 <Stack.Screen name="Loading" component={LoadingScreen} />
+               </Stack.Navigator>
+             </NavigationContainer>
+           );
+         }
 
          return (
            <NavigationContainer>

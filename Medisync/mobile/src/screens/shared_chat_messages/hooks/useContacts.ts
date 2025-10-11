@@ -1,14 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import type { Contact, ContactsResult } from '../types/chat.types';
 import { fetchContactsAndConversations, type ContactsFetchOptions } from '../services/contacts.service';
 
+// Global preload state
+let preloadedData: ContactsResult | null = null;
+let preloadPromise: Promise<ContactsResult> | null = null;
+
 export function useContacts(options: ContactsFetchOptions) {
-	const [contacts, setContacts] = useState<Contact[]>([]);
-	const [conversations, setConversations] = useState<Contact[]>([]);
-	const [loading, setLoading] = useState<boolean>(true);
+	const [contacts, setContacts] = useState<Contact[]>(preloadedData?.contacts || []);
+	const [conversations, setConversations] = useState<Contact[]>(preloadedData?.conversations || []);
+	const [loading, setLoading] = useState<boolean>(false); // Start with false since we have preloaded data
 	const [searchQuery, setSearchQuery] = useState<string>('');
 
-	const load = async () => {
+	const load = useCallback(async () => {
+		// If we already have preloaded data, use it immediately
+		if (preloadedData) {
+			setContacts(preloadedData.contacts);
+			setConversations(preloadedData.conversations);
+			return;
+		}
+
+		// If preload is in progress, wait for it
+		if (preloadPromise) {
+			const result = await preloadPromise;
+			setContacts(result.contacts);
+			setConversations(result.conversations);
+			return;
+		}
+
+		// Otherwise, fetch normally
 		setLoading(true);
 		try {
 			const res: ContactsResult = await fetchContactsAndConversations(options);
@@ -17,9 +37,9 @@ export function useContacts(options: ContactsFetchOptions) {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [JSON.stringify(options)]);
 
-	useEffect(() => { load(); }, [options.includeDoctors, options.includePatients, options.includeStaff]);
+	useEffect(() => { load(); }, [load]);
 
 	const filteredContacts = useMemo(() => {
 		const q = searchQuery.trim().toLowerCase();
@@ -43,11 +63,11 @@ export function useContacts(options: ContactsFetchOptions) {
 		);
 	}, [conversations, searchQuery]);
 
-	const getInitials = (firstName: string, lastName: string): string => {
+	const getInitials = useCallback((firstName: string, lastName: string): string => {
 		return `${firstName?.charAt(0) || ''}${lastName?.charAt(0) || ''}`.toUpperCase();
-	};
+	}, []);
 
-	const formatLastMessageTime = (timestamp?: string): string => {
+	const formatLastMessageTime = useCallback((timestamp?: string): string => {
 		if (!timestamp) return 'No messages';
 		const date = new Date(timestamp);
 		const now = new Date();
@@ -56,7 +76,7 @@ export function useContacts(options: ContactsFetchOptions) {
 		if (diffInHours < 24) return `${Math.floor(diffInHours)}h ago`;
 		if (diffInHours < 48) return 'Yesterday';
 		return date.toLocaleDateString();
-	};
+	}, []);
 
 	return {
 		loading,
@@ -70,6 +90,20 @@ export function useContacts(options: ContactsFetchOptions) {
 		getInitials,
 		formatLastMessageTime,
 	};
+}
+
+// Preload function to be called when app starts
+export async function preloadContacts(options: ContactsFetchOptions): Promise<void> {
+	if (preloadedData || preloadPromise) return; // Already preloaded or in progress
+	
+	preloadPromise = fetchContactsAndConversations(options);
+	try {
+		preloadedData = await preloadPromise;
+		console.log('📦 Contacts preloaded successfully');
+	} catch (error) {
+		console.error('❌ Failed to preload contacts:', error);
+		preloadPromise = null; // Reset so it can be retried
+	}
 }
 
 

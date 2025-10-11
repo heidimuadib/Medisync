@@ -5,6 +5,7 @@ import { getApiUrl } from '../utils/networkConfig';
 import { Platform } from 'react-native';
 import { useSocket } from './SocketContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { preloadContacts } from '../screens/shared_chat_messages/hooks/useContacts';
 
 // Configure Google Sign-In
 GoogleSignin.configure({
@@ -18,7 +19,12 @@ type User = {
   email: string;
   role: Role;
   first_name?: string;
+  middle_name?: string;
   last_name?: string;
+  phone_number?: string;
+  date_of_birth?: string;
+  gender?: string;
+  address?: string;
   profile_picture_url?: string;
   auth_provider?: 'email' | 'google';
   profile_completed?: boolean;
@@ -27,6 +33,7 @@ type User = {
 type AuthContextType = {
   user: User;
   isAuthenticated: boolean;
+  isInitializing: boolean;
   login: (credentials: any) => Promise<void>;
   register: (userData: any) => Promise<any>;
   initiateSignup: (email: string) => Promise<any>;
@@ -44,6 +51,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
+  const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const { socket, connectSocket } = useSocket();
 
   // Initialize user from stored token on mount
@@ -52,17 +60,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const token = await secureStorage.getItem('access_token');
         if (token) {
-          // Verify token is still valid by fetching user data
-          const response = await axios.get(getApiUrl('/auth/me'), {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          setUser(response.data as User);
-          console.log('User session restored from stored token');
+          // Set user optimistically first (show dashboard immediately)
+          setUser({ 
+            id: 'temp', 
+            email: 'loading...', 
+            role: 'PATIENT' // Default role, will be updated
+          } as User);
+          setIsInitializing(false);
+          
+          // Then verify token in background
+          try {
+            const response = await axios.get(getApiUrl('/auth/me'), {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            const realUser = response.data as User;
+            if (realUser) {
+              setUser(realUser);
+              console.log('User session restored from stored token');
+              
+              // Preload contacts data for instant navigation
+              const userRole = realUser.role;
+              if (userRole === 'PATIENT') {
+                preloadContacts({ includeDoctors: true, includeStaff: true });
+              } else if (userRole === 'DOCTOR') {
+                preloadContacts({ includePatients: true, includeDoctors: true, includeStaff: true });
+              } else if (userRole === 'STAFF') {
+                preloadContacts({ includePatients: true, includeDoctors: true });
+              }
+            }
+          } catch (error) {
+            // Token is invalid, clear it and show login
+            console.log('Token verification failed, clearing session');
+            await secureStorage.removeItem('access_token');
+            setUser(null);
+          }
+        } else {
+          setIsInitializing(false);
         }
       } catch (error) {
-        console.log('No valid stored session found');
-        // Clear invalid token
-        await secureStorage.removeItem('access_token');
+        console.log('No stored session found');
+        setIsInitializing(false);
       }
     };
 
@@ -111,12 +148,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthContextType>(() => ({
     user,
     isAuthenticated: !!user,
+    isInitializing,
 
     login: async (credentials: any) => {
       try {
         const response = await axios.post(getApiUrl('/auth/login'), credentials);
         const { user: loggedInUser, token } = response.data;
-        await handleAuthSuccess(loggedInUser, token);
+        
+        // Fetch complete user data including profile_completed and patient data
+        const userResponse = await axios.get(getApiUrl('/auth/me'), {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const completeUser = userResponse.data as User;
+        
+        if (completeUser) {
+          await handleAuthSuccess(completeUser, token);
+          
+          // Preload contacts data for instant navigation
+          const userRole = completeUser.role;
+          if (userRole === 'PATIENT') {
+            preloadContacts({ includeDoctors: true, includeStaff: true });
+          } else if (userRole === 'DOCTOR') {
+            preloadContacts({ includePatients: true, includeDoctors: true, includeStaff: true });
+          } else if (userRole === 'STAFF') {
+            preloadContacts({ includePatients: true, includeDoctors: true });
+          }
+        }
       } catch (error: any) {
         console.error('Login error:', error.response?.data || error.message);
         throw new Error(error.response?.data?.message || 'Login failed.');
@@ -176,7 +233,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const response = await axios.post(getApiUrl('/auth/google'), { idToken });
         const { user: loggedInUser, token, isNewUser } = response.data;
 
-        await handleAuthSuccess(loggedInUser, token);
+        // Fetch complete user data including profile_completed and patient data
+        const userResponse = await axios.get(getApiUrl('/auth/me'), {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const completeUser = userResponse.data as User;
+        
+        if (completeUser) {
+          await handleAuthSuccess(completeUser, token);
+          
+          // Preload contacts data for instant navigation
+          const userRole = completeUser.role;
+          if (userRole === 'PATIENT') {
+            preloadContacts({ includeDoctors: true, includeStaff: true });
+          } else if (userRole === 'DOCTOR') {
+            preloadContacts({ includePatients: true, includeDoctors: true, includeStaff: true });
+          } else if (userRole === 'STAFF') {
+            preloadContacts({ includePatients: true, includeDoctors: true });
+          }
+        }
+        
         return { isNewUser };
       } catch (error: any) {
         console.error('❌ Google Sign-In error:', error);
@@ -203,7 +279,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error(error.message || 'Google Sign-In failed');
       }
     },
-  }), [user, socket, connectSocket]);
+  }), [user, socket, connectSocket, isInitializing]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

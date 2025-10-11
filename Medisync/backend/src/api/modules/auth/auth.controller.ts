@@ -98,16 +98,35 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
+    // If user is a patient, fetch patient data
+    let patientData = null;
+    if (user.role === 'PATIENT') {
+      const { pool } = await import('../../../config/database');
+      const { rows } = await pool.query(
+        'SELECT first_name, middle_name, last_name, phone_number, date_of_birth, gender, address FROM patients WHERE user_id = $1',
+        [userId]
+      );
+      patientData = rows[0] || null;
+    }
+
     res.json({
       id: user.id,
       email: user.email,
-      first_name: user.first_name,
-      last_name: user.last_name,
       role: user.role,
       is_email_verified: user.is_email_verified,
       profile_picture_url: user.profile_picture_url,
       auth_provider: user.auth_provider,
       profile_completed: user.profile_completed,
+      // Include patient data if available
+      ...(patientData && {
+        first_name: patientData.first_name,
+        middle_name: patientData.middle_name,
+        last_name: patientData.last_name,
+        phone_number: patientData.phone_number,
+        date_of_birth: patientData.date_of_birth,
+        gender: patientData.gender,
+        address: patientData.address,
+      })
     });
   } catch (error: any) {
     res.status(500).json({ message: error.message });
@@ -141,17 +160,20 @@ export const completeProfileController = async (req: Request, res: Response) => 
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    const { phone_number, date_of_birth, gender, address } = req.body;
+    const { first_name, middle_name, last_name, phone_number, date_of_birth, gender, address } = req.body;
     
     // Validate required fields
-    if (!phone_number || !date_of_birth || !gender || !address) {
+    if (!first_name || !last_name || !phone_number || !date_of_birth || !gender || !address) {
       return res.status(400).json({ 
-        message: 'All fields are required: phone_number, date_of_birth, gender, address' 
+        message: 'All fields are required: first_name, last_name, phone_number, date_of_birth, gender, address' 
       });
     }
 
     // Update user profile
     const updatedUser = await updateUserProfile(userId, {
+      first_name,
+      middle_name,
+      last_name,
       phone_number,
       date_of_birth,
       gender,
@@ -168,10 +190,7 @@ export const completeProfileController = async (req: Request, res: Response) => 
       user: {
         id: updatedUser.id,
         email: updatedUser.email,
-        first_name: updatedUser.first_name,
-        last_name: updatedUser.last_name,
         role: updatedUser.role,
-        phone_number: updatedUser.phone_number,
         profile_picture_url: updatedUser.profile_picture_url,
         auth_provider: updatedUser.auth_provider,
         profile_completed: updatedUser.profile_completed,

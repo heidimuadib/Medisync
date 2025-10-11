@@ -19,21 +19,22 @@ export const getAllAppointments = async (req: Request, res: Response) => {
         a.created_at,
         a.updated_at,
         p.id as patient_id,
-        pu.first_name as patient_first_name,
-        pu.last_name as patient_last_name,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
         pu.email as patient_email,
-        pu.phone_number as patient_phone,
+        p.phone_number as patient_phone,
         pu.profile_picture_url as patient_profile_picture_url,
         d.id as doctor_id,
-        du.first_name as doctor_first_name,
-        du.last_name as doctor_last_name,
+        d.first_name as doctor_first_name,
+        d.middle_name as doctor_middle_name,
+        d.last_name as doctor_last_name,
         du.profile_picture_url as doctor_profile_picture_url,
-        s.name as doctor_specialization
+        d.specialization as doctor_specialization
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
       JOIN users pu ON p.user_id = pu.id
       JOIN doctors d ON a.doctor_id = d.id
-      JOIN specializations s ON d.specialization_id = s.id
       JOIN users du ON d.user_id = du.id
       WHERE a.appointment_date >= CURRENT_DATE - INTERVAL '30 days'
       ORDER BY a.appointment_date DESC, a.appointment_time DESC
@@ -43,7 +44,8 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       id: row.id,
       patient: { 
         id: row.patient_id, 
-        firstName: row.patient_first_name, 
+        firstName: row.patient_first_name,
+        middleName: row.patient_middle_name,
         lastName: row.patient_last_name, 
         email: row.patient_email, 
         phoneNumber: row.patient_phone,
@@ -52,7 +54,8 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       },
       doctor: { 
         id: row.doctor_id, 
-        firstName: row.doctor_first_name, 
+        firstName: row.doctor_first_name,
+        middleName: row.doctor_middle_name,
         lastName: row.doctor_last_name, 
         specialization: row.doctor_specialization,
         profilePictureUrl: row.doctor_profile_picture_url,
@@ -123,18 +126,18 @@ export const getAllQueueData = async (req: Request, res: Response) => {
         a.reason_for_visit,
         a.patient_id,
         a.id as appointment_id,
-        pu.first_name as patient_first_name,
-        pu.last_name as patient_last_name,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
         d.id as doctor_id,
-        du.first_name as doctor_first_name,
-        du.last_name as doctor_last_name,
+        d.first_name as doctor_first_name,
+        d.middle_name as doctor_middle_name,
+        d.last_name as doctor_last_name,
         'scheduled' as queue_type
       FROM queue q
       JOIN appointments a ON q.appointment_id = a.id
       JOIN patients p ON a.patient_id = p.id
-      JOIN users pu ON p.user_id = pu.id
       JOIN doctors d ON q.doctor_id = d.id
-      JOIN users du ON d.user_id = du.id
       WHERE q.queue_date = CURRENT_DATE
       ORDER BY q.queue_number ASC
     `);
@@ -150,26 +153,26 @@ export const getAllQueueData = async (req: Request, res: Response) => {
         q.reason_for_visit,
         q.patient_id,
         NULL as appointment_id,
-        pu.first_name as patient_first_name,
-        pu.last_name as patient_last_name,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
         d.id as doctor_id,
-        du.first_name as doctor_first_name,
-        du.last_name as doctor_last_name,
+        d.first_name as doctor_first_name,
+        d.middle_name as doctor_middle_name,
+        d.last_name as doctor_last_name,
         'walk_in' as queue_type
       FROM queue q
       JOIN patients p ON q.patient_id = p.id
-      JOIN users pu ON p.user_id = pu.id
       JOIN doctors d ON q.doctor_id = d.id
-      JOIN users du ON d.user_id = du.id
       WHERE q.queue_date = CURRENT_DATE AND q.queue_type = 'walk-in'
       ORDER BY q.queue_number ASC
     `);
     const allQueueData = [
       ...scheduledResult.rows.map(row => ({
         id: row.id,
-        patientName: `${row.patient_first_name} ${row.patient_last_name}`,
+        patientName: `${row.patient_first_name}${row.patient_middle_name ? ' ' + row.patient_middle_name : ''} ${row.patient_last_name}`,
         patientId: row.patient_id,
-        doctorName: `${row.doctor_first_name} ${row.doctor_last_name}`,
+        doctorName: `${row.doctor_first_name}${row.doctor_middle_name ? ' ' + row.doctor_middle_name : ''} ${row.doctor_last_name}`,
         doctorId: row.doctor_id,
         status: row.status,
         queueNumber: row.queue_number,
@@ -182,9 +185,9 @@ export const getAllQueueData = async (req: Request, res: Response) => {
       })),
       ...walkInResult.rows.map(row => ({
         id: row.id,
-        patientName: `${row.patient_first_name} ${row.patient_last_name}`,
+        patientName: `${row.patient_first_name}${row.patient_middle_name ? ' ' + row.patient_middle_name : ''} ${row.patient_last_name}`,
         patientId: row.patient_id,
-        doctorName: `${row.doctor_first_name} ${row.doctor_last_name}`,
+        doctorName: `${row.doctor_first_name}${row.doctor_middle_name ? ' ' + row.doctor_middle_name : ''} ${row.doctor_last_name}`,
         doctorId: row.doctor_id,
         status: row.status,
         queueNumber: row.queue_number,
@@ -282,16 +285,16 @@ export const addPatientToQueue = async (req: Request, res: Response) => {
     if (patientResult.rowCount === 0) {
       // Create new user and patient
       const newUserResult = await pool.query(
-        'INSERT INTO users (email, first_name, last_name, role, is_verified) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-        [patientEmail, patientName.split(' ')[0] || '', patientName.split(' ').slice(1).join(' ') || '', 'PATIENT', true]
+        'INSERT INTO users (email, role, is_active, is_email_verified) VALUES ($1, $2, $3, $4) RETURNING id',
+        [patientEmail, 'PATIENT', true, true]
       );
       
       const userId = newUserResult.rows[0].id;
       
       // Create patient profile
       const newPatientResult = await pool.query(
-        'INSERT INTO patients (user_id, phone_number) VALUES ($1, $2) RETURNING id',
-        [userId, phoneNumber || null]
+        'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id',
+        [userId, patientName.split(' ')[0] || '', null, patientName.split(' ').slice(1).join(' ') || '', phoneNumber || null, '1990-01-01', 'OTHER', 'Address not provided']
       );
       
       patientId = newPatientResult.rows[0].id;
