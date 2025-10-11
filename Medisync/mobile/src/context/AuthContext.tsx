@@ -64,7 +64,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser({ 
             id: 'temp', 
             email: 'loading...', 
-            role: 'PATIENT' // Default role, will be updated
+            role: 'PATIENT', // Default role, will be updated
+            profile_completed: true // Assume completed to avoid profile completion screen
           } as User);
           setIsInitializing(false);
           
