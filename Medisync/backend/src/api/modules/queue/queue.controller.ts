@@ -373,7 +373,10 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
     try {
       const peopleAheadResult = await pool.query(
         `SELECT COUNT(*) as count FROM queue 
-         WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'WAITING' AND queue_number < $2`,
+         WHERE doctor_id = $1 
+           AND DATE(created_at) = CURRENT_DATE 
+           AND status = 'WAITING' 
+           AND queue_number < $2`,
         [queueStatus.doctor_id, queueStatus.queue_number]
       );
       peopleAhead = parseInt(peopleAheadResult.rows[0]?.count || '0');
@@ -382,7 +385,9 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
     try {
       const nowServingResult = await pool.query(
         `SELECT queue_number FROM queue 
-         WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'SERVING'
+         WHERE doctor_id = $1 
+           AND DATE(created_at) = CURRENT_DATE 
+           AND status = 'SERVING'
          ORDER BY queue_number ASC LIMIT 1`,
         [queueStatus.doctor_id]
       );

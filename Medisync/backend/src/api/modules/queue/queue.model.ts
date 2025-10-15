@@ -215,7 +215,9 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
         q.updated_at
        FROM queue q
        JOIN patients p ON q.patient_id = p.id
-       WHERE p.user_id = $1 AND q.queue_date = CURRENT_DATE AND q.status <> 'DONE'
+       WHERE p.user_id = $1 
+         AND DATE(q.created_at) = CURRENT_DATE 
+         AND q.status <> 'DONE'
        LIMIT 1`,
       [patientUserId]
     );
