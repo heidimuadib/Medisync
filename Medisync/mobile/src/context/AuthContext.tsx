@@ -79,6 +79,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               setUser(realUser);
               console.log('User session restored from stored token');
               
+              // Ensure push token is sent to backend
+              try {
+                const notificationService = (await import('../services/notificationService')).default;
+                await notificationService.ensureTokenSent();
+                console.log('Push token ensured for restored session');
+              } catch (error) {
+                console.error('Error ensuring push token for restored session:', error);
+              }
+              
               // Preload contacts data for instant navigation
               const userRole = realUser.role;
               if (userRole === 'PATIENT') {
@@ -144,6 +153,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await storeToken(token);
     setUser(loggedInUser);
     if (!socket?.connected) await connectSocket();
+    
+    // Ensure push token is sent to backend after successful authentication
+    try {
+      const notificationService = (await import('../services/notificationService')).default;
+      await notificationService.ensureTokenSent();
+      console.log('Push token ensured after authentication');
+    } catch (error) {
+      console.error('Error ensuring push token after authentication:', error);
+    }
   };
 
   const value = useMemo<AuthContextType>(() => ({

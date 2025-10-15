@@ -624,7 +624,7 @@ export default function StaffQueueContainer() {
                 <Text style={styles.modalButtonText}>Close</Text>
               </TouchableOpacity>
               
-              {/* Queue Management Actions */}
+              {/* Simplified Queue Management Actions */}
               {selectedEntry?.status === QueueStatus.WAITING && (
                 <TouchableOpacity
                   style={[styles.modalButton, styles.callButton]}
@@ -683,51 +683,6 @@ export default function StaffQueueContainer() {
                 >
                   <Text style={styles.modalButtonText}>✅ Finish Consultation</Text>
                 </TouchableOpacity>
-              )}
-              
-              {selectedEntry?.status === QueueStatus.CALLING && (
-                <>
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.arrivedButton]}
-                    onPress={() => {
-                      handleMarkAsArrived(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>✅ Mark as Arrived</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.recallButton]}
-                    onPress={() => {
-                      handleRecallPatient(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>🔁 Recall</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.noShowButton]}
-                    onPress={() => {
-                      Alert.alert(
-                        'Mark as No Show',
-                        'Are you sure you want to mark this patient as no show? This patient was called but never arrived.',
-                        [
-                          { text: 'Cancel', style: 'cancel' },
-                          { 
-                            text: 'Mark as No Show', 
-                            style: 'destructive',
-                            onPress: () => {
-                              handleMarkAsNoShow(selectedEntry.id);
-                              setShowEntryModal(false);
-                            }
-                          }
-                        ]
-                      );
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>🚫 Mark as No Show</Text>
-                  </TouchableOpacity>
-                </>
               )}
               
               {selectedEntry?.status === QueueStatus.SERVING && (

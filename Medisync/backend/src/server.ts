@@ -49,6 +49,9 @@ export const io = new Server(httpServer, {
 registerSocketHandlers(io);
 socketService.setIO(io);
 
+// Make io globally available for controllers
+(global as any).io = io;
+
 // Listen on all network interfaces (0.0.0.0) to allow external access
 httpServer.listen(port, '0.0.0.0', () => {
   console.log(`[medisync] server listening on 0.0.0.0:${port}`);

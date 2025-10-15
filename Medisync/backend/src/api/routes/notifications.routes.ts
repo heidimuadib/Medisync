@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { getNotifications, markNotificationAsRead, registerPushToken } from '../modules/notifications/notifications.controller';
 import { protect } from '../middleware/auth.middleware';
-import { sendPushNotification } from '../../services/fcm.service';
 
 const router = Router();
 
@@ -17,17 +16,40 @@ router.post('/mark-read', markNotificationAsRead);
 // Register push token for push notifications
 router.post('/register-token', registerPushToken);
 
-// POST /api/notifications/test-fcm
-router.post('/test-fcm', async (req, res) => {
-  const { deviceToken, title, body, data } = req.body;
-  if (!deviceToken || !title || !body) {
-    return res.status(400).json({ error: 'deviceToken, title and body are required.' });
-  }
-  const result = await sendPushNotification(deviceToken, title, body, data || {});
-  if (result.success) {
-    res.json({ success: true, response: result.response });
-  } else {
-    res.status(500).json({ success: false, error: result.error });
+// Test endpoint to check if user has push token
+router.get('/check-token', async (req, res) => {
+  try {
+    const userId = (req as any).user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'User not authenticated' });
+    }
+    
+    const { getUserPushToken } = await import('../modules/notifications/notifications.controller');
+    const token = await getUserPushToken(userId);
+    
+    // Check device_tokens table directly for debugging
+    const { pool } = await import('../../../config/database');
+    
+    const deviceTokenResult = await pool.query(
+      'SELECT expo_push_token, platform, created_at FROM device_tokens WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
+      [userId]
+    );
+    
+    res.json({
+      userId,
+      hasToken: !!token,
+      token: token ? token.substring(0, 20) + '...' : null,
+      debug: {
+        deviceTokensTable: {
+          count: deviceTokenResult.rows.length,
+          token: deviceTokenResult.rows.length > 0 ? deviceTokenResult.rows[0].expo_push_token?.substring(0, 20) + '...' : null,
+          platform: deviceTokenResult.rows.length > 0 ? deviceTokenResult.rows[0].platform : null,
+          created_at: deviceTokenResult.rows.length > 0 ? deviceTokenResult.rows[0].created_at : null
+        }
+      }
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to check token', error: error.message });
   }
 });
 

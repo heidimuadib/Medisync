@@ -640,7 +640,6 @@ CREATE TABLE IF NOT EXISTS notifications (
     message TEXT NOT NULL,
     is_read BOOLEAN DEFAULT false,
     related_entity_id UUID,
-    push_token TEXT, -- Store push token for this user
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -649,7 +648,27 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
 CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at);
-CREATE INDEX IF NOT EXISTS idx_notifications_push_token ON notifications(push_token);
+
+-- Migration: Remove push_token column from notifications table
+-- Since we now have a dedicated device_tokens table, remove the redundant push_token column
+DO $$
+BEGIN
+  -- Check if push_token column exists in notifications table
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'notifications' 
+    AND column_name = 'push_token'
+    AND table_schema = 'public'
+  ) THEN
+    -- Drop the index first
+    DROP INDEX IF EXISTS idx_notifications_push_token;
+    
+    -- Drop the column
+    ALTER TABLE notifications DROP COLUMN push_token;
+    
+    RAISE NOTICE 'Removed push_token column from notifications table';
+  END IF;
+END $$;
 
 -- -------------------------------------------
 -- DEVICE TOKENS AND REFRESH TOKENS

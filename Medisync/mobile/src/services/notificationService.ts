@@ -32,40 +32,60 @@ export class NotificationService {
   // Initialize notifications
   public async initialize(): Promise<void> {
     try {
+      console.log('🔔 [NOTIFICATION DEBUG] Starting notification initialization...');
+      console.log('🔔 [NOTIFICATION DEBUG] Device.isDevice:', Device.isDevice);
+      console.log('🔔 [NOTIFICATION DEBUG] Platform.OS:', Platform.OS);
+      
       // Request permissions
       const { status: existingStatus } = await Notifications.getPermissionsAsync();
       let finalStatus = existingStatus;
       
+      console.log('🔔 [NOTIFICATION DEBUG] Existing permission status:', existingStatus);
+      
       if (existingStatus !== 'granted') {
+        console.log('🔔 [NOTIFICATION DEBUG] Requesting permissions...');
         const { status } = await Notifications.requestPermissionsAsync();
         finalStatus = status;
+        console.log('🔔 [NOTIFICATION DEBUG] New permission status:', status);
       }
       
       if (finalStatus !== 'granted') {
-        console.log('Failed to get push token for push notification!');
+        console.log('❌ [NOTIFICATION DEBUG] Failed to get push token for push notification! Permission denied.');
         return;
       }
 
+      console.log('✅ [NOTIFICATION DEBUG] Permissions granted, proceeding with token generation...');
+
       // Get push token (only works in development builds, not Expo Go)
       if (Device.isDevice) {
+        console.log('🔔 [NOTIFICATION DEBUG] Physical device detected, getting Expo push token...');
         try {
           const token = await Notifications.getExpoPushTokenAsync({
             projectId: 'cf0df5bc-ab33-41a0-970f-1a42583efecc', // Your actual Expo project ID
           });
           this.expoPushToken = token.data;
-          console.log('Expo push token:', this.expoPushToken);
+          console.log('✅ [NOTIFICATION DEBUG] Expo push token received:', this.expoPushToken);
           
           // Store token in secure storage
           await secureStorage.setItem('expo_push_token', this.expoPushToken);
+          console.log('✅ [NOTIFICATION DEBUG] Token stored in secure storage');
           
           // Send token to backend
+          console.log('🔔 [NOTIFICATION DEBUG] Sending token to backend...');
           await this.sendTokenToBackend();
         } catch (error) {
-          console.log('Push token not available (likely running in Expo Go):', error);
-          // This is expected in Expo Go - push notifications won't work but local notifications will
+          console.log('❌ [NOTIFICATION DEBUG] Push token not available:', error);
+          console.log('❌ [NOTIFICATION DEBUG] Error details:', JSON.stringify(error, null, 2));
         }
       } else {
-        console.log('Must use physical device for Push Notifications');
+        console.log('❌ [NOTIFICATION DEBUG] Not a physical device, cannot get push token');
+        // For testing purposes, create a mock token for web
+        if (Platform.OS === 'web') {
+          this.expoPushToken = 'ExponentPushToken[web-test-token-' + Date.now() + ']';
+          console.log('🔔 [NOTIFICATION DEBUG] Using mock push token for web testing:', this.expoPushToken);
+          await secureStorage.setItem('expo_push_token', this.expoPushToken);
+          await this.sendTokenToBackend();
+        }
       }
 
       // Configure notification channels for Android
@@ -89,31 +109,70 @@ export class NotificationService {
   // Send push token to backend
   private async sendTokenToBackend(): Promise<void> {
     try {
+      console.log('🔔 [TOKEN DEBUG] Starting sendTokenToBackend...');
+      
       const token = await secureStorage.getItem('access_token');
+      console.log('🔔 [TOKEN DEBUG] Access token exists:', !!token);
+      console.log('🔔 [TOKEN DEBUG] Push token exists:', !!this.expoPushToken);
+      
       if (!token || !this.expoPushToken) {
-        console.log('No access token or push token available');
+        console.log('❌ [TOKEN DEBUG] No access token or push token available');
+        console.log('❌ [TOKEN DEBUG] Access token:', token ? 'exists' : 'missing');
+        console.log('❌ [TOKEN DEBUG] Push token:', this.expoPushToken ? 'exists' : 'missing');
         return;
       }
 
-      console.log('Sending push token to backend:', this.expoPushToken);
-      await axios.post(
-        getApiUrl('/notifications/register-token'),
-        { push_token: this.expoPushToken },
+      const apiUrl = getApiUrl('/notifications/register-token');
+      console.log('🔔 [TOKEN DEBUG] Sending to URL:', apiUrl);
+      console.log('🔔 [TOKEN DEBUG] Push token (first 20 chars):', this.expoPushToken.substring(0, 20) + '...');
+      
+      const response = await axios.post(
+        apiUrl,
+        { 
+          push_token: this.expoPushToken,
+          platform: Platform.OS // Send platform information
+        },
         {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         }
       );
-      console.log('✅ Push token sent to backend successfully');
-    } catch (error) {
-      console.error('❌ Error sending push token to backend:', error);
+      
+      console.log('✅ [TOKEN DEBUG] Push token sent to backend successfully');
+      console.log('✅ [TOKEN DEBUG] Response status:', response.status);
+      console.log('✅ [TOKEN DEBUG] Response data:', response.data);
+    } catch (error: any) {
+      console.error('❌ [TOKEN DEBUG] Error sending push token to backend:', error);
+      console.error('❌ [TOKEN DEBUG] Error message:', error.message);
+      console.error('❌ [TOKEN DEBUG] Error response:', error.response?.data);
+      console.error('❌ [TOKEN DEBUG] Error status:', error.response?.status);
     }
   }
 
   // Manually send push token to backend (useful for retry)
   public async sendTokenToBackendManually(): Promise<void> {
     await this.sendTokenToBackend();
+  }
+
+  // Ensure token is sent to backend (call this on app startup and login)
+  public async ensureTokenSent(): Promise<void> {
+    try {
+      console.log('🔔 [TOKEN DEBUG] Ensuring token is sent to backend...');
+      
+      // Check if we have a stored token
+      const storedToken = await secureStorage.getItem('expo_push_token');
+      if (storedToken) {
+        this.expoPushToken = storedToken;
+        console.log('🔔 [TOKEN DEBUG] Found stored token, sending to backend...');
+        await this.sendTokenToBackend();
+      } else {
+        console.log('🔔 [TOKEN DEBUG] No stored token found, initializing notifications...');
+        await this.initialize();
+      }
+    } catch (error) {
+      console.error('❌ [TOKEN DEBUG] Error ensuring token is sent:', error);
+    }
   }
 
   // Schedule local notification

@@ -4,25 +4,19 @@ import axios from 'axios';
 
 export const getUserPushToken = async (userId: string): Promise<string | null> => {
   try {
-    // Check if notifications table exists first
-    const tableCheck = await pool.query(`
-      SELECT EXISTS (
-        SELECT FROM information_schema.tables 
-        WHERE table_schema = 'public' 
-        AND table_name = 'notifications'
-      );
-    `);
-    
-    if (!tableCheck.rows[0].exists) {
-      console.log('Notifications table does not exist, returning null for push token');
-      return null;
-    }
-    
-    const result = await pool.query(
-      'SELECT push_token FROM notifications WHERE user_id = $1 AND push_token IS NOT NULL ORDER BY created_at DESC LIMIT 1',
+    // Get token from device_tokens table
+    const deviceTokenResult = await pool.query(
+      'SELECT expo_push_token FROM device_tokens WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
       [userId]
     );
-    return result.rows.length > 0 ? result.rows[0].push_token : null;
+    
+    if (deviceTokenResult.rows.length > 0 && deviceTokenResult.rows[0].expo_push_token) {
+      console.log('Found push token in device_tokens table');
+      return deviceTokenResult.rows[0].expo_push_token;
+    }
+    
+    console.log('No push token found in device_tokens table');
+    return null;
   } catch (error) {
     console.error('Error getting user push token:', error);
     return null;
@@ -111,9 +105,9 @@ export const markNotificationAsRead = async (req: Request, res: Response) => {
 export const registerPushToken = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
-    const { push_token } = req.body;
+    const { push_token, platform = 'unknown' } = req.body;
     
-    console.log('📱 Registering push token:', { userId, push_token: push_token?.substring(0, 20) + '...' });
+    console.log('📱 Registering push token:', { userId, push_token: push_token?.substring(0, 20) + '...', platform });
     
     if (!userId) { 
       console.log('❌ No user ID found');
@@ -124,63 +118,55 @@ export const registerPushToken = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Push token is required' }); 
     }
     
-    // Check if notifications table exists first
+    // Check if device_tokens table exists first
     const tableCheck = await pool.query(`
       SELECT EXISTS (
         SELECT FROM information_schema.tables 
         WHERE table_schema = 'public' 
-        AND table_name = 'notifications'
+        AND table_name = 'device_tokens'
       );
     `);
     
     if (!tableCheck.rows[0].exists) {
-      console.log('Notifications table does not exist, creating it...');
-      // Create the notifications table
+      console.log('device_tokens table does not exist, creating it...');
+      // Create the device_tokens table
       await pool.query(`
-        CREATE TABLE IF NOT EXISTS notifications (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        CREATE TABLE IF NOT EXISTS device_tokens (
+          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          notification_type VARCHAR(50) NOT NULL,
-          title VARCHAR(255) NOT NULL,
-          message TEXT NOT NULL,
-          is_read BOOLEAN DEFAULT false,
-          related_entity_id UUID,
-          push_token TEXT,
-          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-          updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+          expo_push_token TEXT NOT NULL,
+          platform VARCHAR(20) NOT NULL,
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          UNIQUE (user_id, expo_push_token)
         );
       `);
       
       // Create indexes
       await pool.query(`
-        CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
-        CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
-        CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at);
-        CREATE INDEX IF NOT EXISTS idx_notifications_push_token ON notifications(push_token);
+        CREATE INDEX IF NOT EXISTS idx_device_tokens_user_id ON device_tokens(user_id);
       `);
       
-      console.log('Notifications table created successfully');
+      console.log('device_tokens table created successfully');
     }
     
+    // Store/update token in device_tokens table (primary storage)
     const existingToken = await pool.query(
-      'SELECT id FROM notifications WHERE user_id = $1 AND push_token IS NOT NULL LIMIT 1',
-      [userId]
+      'SELECT id FROM device_tokens WHERE user_id = $1 AND expo_push_token = $2',
+      [userId, push_token]
     );
     
     if (existingToken.rows.length > 0) {
-      console.log('📱 Updating existing push token for user:', userId);
-      await pool.query(
-        'UPDATE notifications SET push_token = $1, updated_at = NOW() WHERE user_id = $2 AND push_token IS NOT NULL',
-        [push_token, userId]
-      );
+      console.log('📱 Device token already exists for user:', userId);
     } else {
-      console.log('📱 Creating new push token record for user:', userId);
+      console.log('📱 Creating new device token record for user:', userId);
       await pool.query(
-        `INSERT INTO notifications (user_id, notification_type, title, message, push_token, created_at, updated_at) 
-         VALUES ($1, 'SYSTEM', 'Push Notifications Enabled', 'You will now receive push notifications for important updates.', $2, NOW(), NOW())`,
-        [userId, push_token]
+        `INSERT INTO device_tokens (user_id, expo_push_token, platform, created_at) 
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (user_id, expo_push_token) DO NOTHING`,
+        [userId, push_token, platform]
       );
     }
+    
     
     console.log('✅ Push token registered successfully for user:', userId);
     res.status(200).json({ message: 'Push token registered successfully' });

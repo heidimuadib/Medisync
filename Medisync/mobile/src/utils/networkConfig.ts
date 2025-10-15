@@ -85,9 +85,45 @@ const getNetworkIP = (): string => {
 // The dynamically determined IP address of your development machine
 const LOCAL_IP = getNetworkIP();
 
+// Prefer explicit config via Expo extra or env vars when available
+const getExplicitBackendBaseUrl = (): string | null => {
+  try {
+    // Expo extra (app.json/app.config.js): { extra: { apiBaseUrl: "http://<ip>:3001" } }
+    const extraBaseUrl = (Constants?.expoConfig as any)?.extra?.apiBaseUrl as string | undefined;
+    if (extraBaseUrl && typeof extraBaseUrl === 'string') {
+      return extraBaseUrl;
+    }
+
+    // Public env var available at runtime in EAS Dev/Build
+    const envBaseUrl = (process as any)?.env?.EXPO_PUBLIC_API_BASE_URL as string | undefined;
+    if (envBaseUrl && typeof envBaseUrl === 'string') {
+      return envBaseUrl;
+    }
+  } catch {}
+  return null;
+};
+
 // --- Network Configuration ---
 export const getNetworkConfig = () => {
   try {
+    const explicit = getExplicitBackendBaseUrl();
+    if (explicit) {
+      try {
+        const url = new URL(explicit);
+        const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+        const isMobile = Platform.OS === 'ios' || Platform.OS === 'android';
+        // On mobile devices, localhost does not reach the dev machine; ignore explicit localhost
+        if (!(isMobile && isLocalhost)) {
+          return {
+            backendUrl: explicit.replace(/\/$/, ''),
+            socketUrl: explicit.replace(/\/$/, ''),
+          };
+        }
+      } catch {
+        // If URL parsing fails, fall back to auto-detection
+      }
+    }
+
     if (isWeb) {
       // For web development, safely use the current hostname
       let hostname = 'localhost';
@@ -114,7 +150,17 @@ export const getNetworkConfig = () => {
     
     // For mobile, use smart fallback system
     const backendIP = getSmartFallbackIP();
-    const mobileBackendUrl = `http://${backendIP}:3001`;
+    // Handle emulators and avoid localhost on device
+    let resolvedHost = backendIP;
+    if (Platform.OS === 'android' && (backendIP === 'localhost' || backendIP === '127.0.0.1')) {
+      // Android emulator maps host machine to 10.0.2.2
+      resolvedHost = '10.0.2.2';
+    }
+    if (Platform.OS === 'ios' && (backendIP === 'localhost' || backendIP === '127.0.0.1')) {
+      // iOS simulator can use localhost, real device cannot (should set explicit URL)
+      resolvedHost = 'localhost';
+    }
+    const mobileBackendUrl = `http://${resolvedHost}:3001`;
     
     console.log('NetworkConfig: Using backend IP:', backendIP);
     console.log('NetworkConfig: Mobile backend URL:', mobileBackendUrl);
@@ -142,6 +188,10 @@ export const getBackendUrl = () => {
   } catch (error) {
     console.warn('NetworkConfig: Error getting backend URL, using fallback:', error);
     const fallbackIP = getSmartFallbackIP();
+    // Emulator-safe fallback
+    if (Platform.OS === 'android' && (fallbackIP === 'localhost' || fallbackIP === '127.0.0.1')) {
+      return 'http://10.0.2.2:3001';
+    }
     return `http://${fallbackIP}:3001`;
   }
 };
