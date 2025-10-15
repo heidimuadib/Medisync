@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { useSocket } from './SocketContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { preloadContacts } from '../screens/shared_chat_messages/hooks/useContacts';
+import notificationService from '../services/notificationService';
 
 // Configure Google Sign-In
 GoogleSignin.configure({
@@ -81,7 +82,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               
               // Ensure push token is sent to backend
               try {
-                const notificationService = (await import('../services/notificationService')).default;
                 await notificationService.ensureTokenSent();
                 console.log('Push token ensured for restored session');
               } catch (error) {
@@ -156,7 +156,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     
     // Ensure push token is sent to backend after successful authentication
     try {
-      const notificationService = (await import('../services/notificationService')).default;
       await notificationService.ensureTokenSent();
       console.log('Push token ensured after authentication');
     } catch (error) {
