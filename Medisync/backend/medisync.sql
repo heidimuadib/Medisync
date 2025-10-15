@@ -130,7 +130,7 @@ BEGIN
     );
   END IF;
 END $$;
-CREATE TYPE queue_status AS ENUM ('WAITING', 'CALLED', 'IN_CONSULTATION', 'FINISHED', 'CANCELLED');
+CREATE TYPE queue_status AS ENUM ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'DONE', 'CANCELLED', 'SKIPPED');
 CREATE TYPE notification_type AS ENUM ('APPOINTMENT_REMINDER', 'QUEUE_UPDATE', 'CHAT_MESSAGE', 'ANNOUNCEMENT');
 CREATE TYPE invoice_status AS ENUM ('UNPAID', 'PAID', 'PARTIALLY_PAID', 'OVERDUE', 'CANCELLED');
 CREATE TYPE payment_method AS ENUM ('CASH', 'G-CASH', 'MAYA', 'CARD', 'HMO_INSURANCE');
@@ -370,7 +370,6 @@ CREATE TABLE appointments (
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
     appointment_date DATE NOT NULL,
-    appointment_time TIME NOT NULL,
     status appointment_status DEFAULT 'PENDING',
     reason_for_visit TEXT,
     notes TEXT, -- Doctor's notes after consultation
@@ -484,8 +483,8 @@ SELECT
     END as doctor_name,
     d.specialization,
     COUNT(CASE WHEN cqs.status = 'WAITING' THEN 1 END) as patients_waiting,
-    COUNT(CASE WHEN cqs.status = 'IN_CONSULTATION' THEN 1 END) as patients_in_consultation,
-    COUNT(CASE WHEN cqs.status = 'FINISHED' THEN 1 END) as patients_finished,
+    COUNT(CASE WHEN cqs.status = 'SERVING' THEN 1 END) as patients_serving,
+    COUNT(CASE WHEN cqs.status = 'DONE' THEN 1 END) as patients_finished,
     MAX(cqs.queue_number) as last_queue_number
 FROM doctors d
 LEFT JOIN combined_queue_status cqs ON d.id = cqs.doctor_id AND cqs.queue_date = CURRENT_DATE
@@ -531,7 +530,7 @@ BEGIN
     JOIN doctors d ON cqs.doctor_id = d.id
     WHERE cqs.patient_user_id = patient_uuid
     AND cqs.queue_date = CURRENT_DATE
-    AND cqs.status IN ('WAITING', 'IN_CONSULTATION');
+    AND cqs.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING');
 END;
 $$ LANGUAGE plpgsql;
 
@@ -1174,26 +1173,26 @@ INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, reason) 
 ((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2026-01-01', false, 'New Year Day');
 
 -- Insert sample appointments
-INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit) VALUES
+INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit) VALUES
 -- Today's appointments for Dr. Smith (Updated to current date)
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', '09:00:00', 'PENDING', 'Heart checkup - Today'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', '14:00:00', 'PENDING', 'Blood pressure check - Today'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', '16:00:00', 'APPROVED', 'ECG Test - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', 'PENDING', 'Heart checkup - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', 'PENDING', 'Blood pressure check - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', 'APPROVED', 'ECG Test - Today'),
 
 -- Tomorrow's appointments for Dr. Smith (Updated to current date + 1)
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-04', '10:00:00', 'PENDING', 'Follow-up consultation'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-04', '15:00:00', 'PENDING', 'Cardiac stress test'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-04', 'PENDING', 'Follow-up consultation'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-04', 'PENDING', 'Cardiac stress test'),
 
 -- Day after tomorrow for Dr. Smith
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-29', '11:00:00', 'PENDING', 'Echocardiogram'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-29', 'PENDING', 'Echocardiogram'),
 
 -- This week appointments for Dr. Johnson
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-28', '14:00:00', 'PENDING', 'Child wellness check'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-30', '09:00:00', 'PENDING', 'Vaccination appointment'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-28', 'PENDING', 'Child wellness check'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-30', 'PENDING', 'Vaccination appointment'),
 
 -- This week appointments for Dr. Wilson
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-29', '11:00:00', 'PENDING', 'General consultation'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-31', '13:00:00', 'PENDING', 'Annual physical exam');
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-29', 'PENDING', 'General consultation'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-31', 'PENDING', 'Annual physical exam');
 
 -- Insert sample queue entries
 INSERT INTO queue (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status) VALUES
@@ -1204,8 +1203,8 @@ INSERT INTO queue (patient_id, doctor_id, appointment_id, queue_type, queue_date
 -- Insert sample walk-in queue entries with different statuses
 INSERT INTO queue (patient_id, doctor_id, queue_type, queue_date, queue_number, status, reason_for_visit) VALUES
 ((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 'walk-in', '2025-10-03', 4, 'WAITING', 'Walk-in consultation for chest pain'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 'walk-in', '2025-10-03', 2, 'CALLED', 'Walk-in consultation for fever'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 'walk-in', '2025-10-03', 2, 'IN_CONSULTATION', 'Walk-in consultation for back pain');
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 'walk-in', '2025-10-03', 2, 'CALLING', 'Walk-in consultation for fever'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 'walk-in', '2025-10-03', 2, 'SERVING', 'Walk-in consultation for back pain');
 
 
 -- Sample chat messages removed - chat will start empty for real conversations
@@ -1243,28 +1242,32 @@ INSERT INTO queue (patient_id, doctor_id, queue_type, queue_date, queue_number, 
 -- SELECT * FROM doctor_current_queue WHERE doctor_id = 'doctor_uuid';
 --
 -- 5. Update queue status:
--- UPDATE queue SET status = 'CALLED' WHERE id = 'queue_uuid';
--- UPDATE queue SET status = 'IN_CONSULTATION' WHERE id = 'queue_uuid';
+-- UPDATE queue SET status = 'CALLING' WHERE id = 'queue_uuid';
+-- UPDATE queue SET status = 'SERVING' WHERE id = 'queue_uuid';
 --
 -- QUEUE FLOW:
--- 1. Patient joins walk-in queue (status: WAITING)
--- 2. Staff calls patient (status: CALLED) - Patient gets notification
--- 3. Patient arrives, staff marks as arrived (status: IN_CONSULTATION)
--- 4. Consultation ends (status: FINISHED) or patient no-show (status: CANCELLED)
+-- 1. Patient joins walk-in queue (status: WAITING) - Hidden from doctor
+-- 2. Staff marks patient as arrived (status: ARRIVED) - Doctor can see in "waiting" list
+-- 3. Staff calls patient (status: CALLING) - "Now Calling: Q-102"
+-- 4. Doctor starts serving (status: SERVING) - Doctor screen shows "Now Serving Q-102"
+-- 5. Doctor marks as done (status: DONE) - Removes from active queue
 --
 -- QUEUE MANAGEMENT ACTIONS:
--- - Call Patient: WAITING → CALLED (sends notification to patient)
--- - Mark as Arrived: CALLED → IN_CONSULTATION (confirms patient arrival)
--- - Recall Patient: CALLED → CALLED (sends recall notification, status stays CALLED)
--- - Mark as Done: IN_CONSULTATION → FINISHED (consultation completed)
--- - Mark as No Show: CALLED → CANCELLED (patient was called but never arrived)
+-- - Join Queue: Patient → WAITING (hidden from doctor)
+-- - Mark as Arrived: Staff → ARRIVED (doctor can see in waiting list)
+-- - Call Patient: Staff → CALLING (sends notification, shows "Now Calling: Q-102")
+-- - Start Serving: Doctor (auto) → SERVING (shows "Now Serving Q-102")
+-- - Mark as Done: Doctor → DONE (removes from active queue)
+-- - Recall Patient: Staff → CALLING (sends recall notification, status stays CALLING)
+-- - Mark as No Show: Staff → CANCELLED (patient was called but never arrived)
 --
 -- API ENDPOINTS FOR QUEUE MANAGEMENT:
--- POST /api/staff/queue/:queueEntryId/call - Changes status from WAITING to CALLED
--- POST /api/staff/queue/:queueEntryId/mark-arrived - Changes status from CALLED to IN_CONSULTATION
--- POST /api/staff/queue/:queueEntryId/recall - Sends recall notification (status stays CALLED)
--- POST /api/staff/queue/:queueEntryId/mark-done - Changes status from IN_CONSULTATION to FINISHED
--- POST /api/staff/queue/:queueEntryId/mark-no-show - Changes status from CALLED to CANCELLED
+-- POST /api/staff/queue/:queueEntryId/mark-arrived - Changes status from WAITING to ARRIVED
+-- POST /api/staff/queue/:queueEntryId/call - Changes status from ARRIVED to CALLING
+-- POST /api/staff/queue/:queueEntryId/recall - Sends recall notification (status stays CALLING)
+-- POST /api/doctor/queue/:queueEntryId/start-serving - Changes status from CALLING to SERVING
+-- POST /api/doctor/queue/:queueEntryId/mark-done - Changes status from SERVING to DONE
+-- POST /api/staff/queue/:queueEntryId/mark-no-show - Changes status from CALLING to CANCELLED
 --
 -- INTEGRATION NOTES:
 -- - Queue numbers are sequential per doctor per day

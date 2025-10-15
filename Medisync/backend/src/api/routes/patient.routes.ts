@@ -15,14 +15,29 @@ router.delete('/appointments/:id', protect, cancelAppointment);
 // Get available doctors for patients
 router.get('/doctors', protect, async (req, res) => {
   try {
+    console.log('🔍 Fetching doctors for patient...');
+    
+    // First test database connection
+    const connectionTest = await pool.query('SELECT NOW() as current_time');
+    console.log('✅ Database connection successful:', connectionTest.rows[0]);
+    
+    // Check if tables exist
+    const tableCheck = await pool.query(`
+      SELECT table_name 
+      FROM information_schema.tables 
+      WHERE table_schema = 'public' 
+      AND table_name IN ('doctors', 'users')
+    `);
+    console.log('📋 Available tables:', tableCheck.rows.map(r => r.table_name));
+    
     const { rows } = await pool.query(`
       SELECT 
         d.id,
         d.user_id as userId,
-        u.first_name as firstName,
-        u.last_name as lastName,
+        d.first_name as firstName,
+        d.last_name as lastName,
         u.email,
-        u.phone_number as phoneNumber,
+        d.phone_number as phoneNumber,
         d.specialization,
         u.profile_picture_url as profilePictureUrl,
         d.bio,
@@ -30,12 +45,71 @@ router.get('/doctors', protect, async (req, res) => {
       FROM doctors d
       JOIN users u ON d.user_id = u.id
       WHERE u.role = 'DOCTOR'
-      ORDER BY u.first_name, u.last_name
+      ORDER BY d.first_name, d.last_name
     `);
     
+    console.log(`✅ Found ${rows.length} doctors`);
     res.json({ doctors: rows });
   } catch (error: any) {
-    res.status(500).json({ message: 'Failed to fetch doctors', error: error.message });
+    console.error('❌ Error fetching doctors:', error);
+    console.error('❌ Error details:', {
+      message: error.message,
+      code: error.code,
+      detail: error.detail,
+      hint: error.hint
+    });
+    
+    // Check if it's a database connection error
+    if (error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND' || error.message.includes('connect ECONNREFUSED')) {
+      console.log('🔄 Database not available, returning mock data for development...');
+      
+      // Return mock data when database is not available
+      const mockDoctors = [
+        {
+          id: 'mock-doctor-1',
+          userId: 'mock-user-1',
+          firstName: 'John',
+          lastName: 'Smith',
+          email: 'john.smith@medisync.com',
+          phoneNumber: '+1-555-0101',
+          specialization: 'General Medicine',
+          profilePictureUrl: null,
+          bio: 'Experienced general practitioner with 10+ years of experience.',
+          consultationFee: 150.00
+        },
+        {
+          id: 'mock-doctor-2',
+          userId: 'mock-user-2',
+          firstName: 'Sarah',
+          lastName: 'Johnson',
+          email: 'sarah.johnson@medisync.com',
+          phoneNumber: '+1-555-0102',
+          specialization: 'Cardiology',
+          profilePictureUrl: null,
+          bio: 'Cardiologist specializing in heart disease prevention and treatment.',
+          consultationFee: 200.00
+        },
+        {
+          id: 'mock-doctor-3',
+          userId: 'mock-user-3',
+          firstName: 'Michael',
+          lastName: 'Brown',
+          email: 'michael.brown@medisync.com',
+          phoneNumber: '+1-555-0103',
+          specialization: 'Pediatrics',
+          profilePictureUrl: null,
+          bio: 'Pediatrician dedicated to children\'s health and development.',
+          consultationFee: 175.00
+        }
+      ];
+      
+      res.json({ 
+        doctors: mockDoctors,
+        message: 'Database not available - showing mock data for development'
+      });
+    } else {
+      res.status(500).json({ message: 'Failed to fetch doctors', error: error.message });
+    }
   }
 });
 

@@ -9,9 +9,39 @@ import { getUserPushToken } from '../notifications/notifications.controller';
 export const getDoctorQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
+    console.log('🔍 Queue Controller - getDoctorQueue called with doctorId:', doctorId);
+    
+    // The doctorId parameter is actually the user_id, which is what doctorService.getDoctorQueue expects
     const queue = await doctorService.getDoctorQueue(doctorId);
-    res.status(200).json(queue);
+    
+    console.log('📊 Queue Controller - Retrieved queue:', {
+      totalItems: queue.length,
+      items: queue.map(q => ({ id: q.id, status: q.status, queueNumber: q.queue_number }))
+    });
+    
+    // Return in the format expected by the mobile app
+    const response = {
+      queue: queue,
+      stats: {
+        total: queue.length,
+        waiting: queue.filter(q => q.status === 'WAITING').length,
+        arrived: queue.filter(q => q.status === 'ARRIVED').length,
+        calling: queue.filter(q => q.status === 'CALLING').length,
+        serving: queue.filter(q => q.status === 'SERVING').length,
+        done: queue.filter(q => q.status === 'DONE').length,
+        walkInCount: queue.filter(q => q.queue_type === 'walk-in').length,
+        scheduledCount: queue.filter(q => q.queue_type === 'appointment').length,
+      }
+    };
+    
+    console.log('📤 Queue Controller - Sending response:', {
+      queueLength: response.queue.length,
+      stats: response.stats
+    });
+    
+    res.status(200).json(response);
   } catch (error: any) {
+    console.error('❌ Queue Controller - Error:', error);
     res.status(500).json({ message: 'Failed to fetch queue', error: error.message });
   }
 };
@@ -56,8 +86,8 @@ export const getPatientWalkInHistory = async (req: Request, res: Response) => {
         q.consultation_start_time,
         q.consultation_end_time,
         q.queue_date,
-        u.first_name as doctor_first_name,
-        u.last_name as doctor_last_name,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
         d.specialization
        FROM queue q
        JOIN doctors d ON q.doctor_id = d.id
@@ -120,12 +150,39 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
       }
     }
     const patientId = patientResult.rows[0].id;
+    console.log('Patient ID found:', patientId);
+    
+    console.log('Looking for doctor with user_id:', doctorUserId);
     const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
-    if (doctorResult.rowCount === 0) { return res.status(404).json({ message: 'Doctor not found' }); }
+    console.log('Doctor query result:', doctorResult.rows);
+    console.log('Doctor query row count:', doctorResult.rowCount);
+    
+    if (doctorResult.rowCount === 0) { 
+      console.log('❌ Doctor not found in database!');
+      return res.status(404).json({ message: 'Doctor not found' }); 
+    }
     const doctorId = doctorResult.rows[0].id;
+    console.log('Doctor ID found:', doctorId);
     try { const existingQueue = await queueService.getPatientQueueStatus(patientUserId); if (existingQueue) { return res.status(400).json({ message: 'Patient is already in a queue', currentQueue: existingQueue }); } } catch {}
-    const queueEntry = await queueService.addPatientToQueue(patientId, doctorId, 'walk-in', reasonForVisit);
-    console.log('Queue entry created successfully:', queueEntry);
+    console.log('About to create queue entry with:', { patientId, doctorId, queueType: 'walk-in', reasonForVisit });
+    let queueEntry;
+    try {
+      queueEntry = await queueService.addPatientToQueue(patientId, doctorId, 'walk-in', reasonForVisit);
+      console.log('Queue entry created successfully:', queueEntry);
+    } catch (queueError: any) {
+      console.error('Error creating queue entry:', queueError);
+      console.error('Queue error details:', {
+        message: queueError.message,
+        code: queueError.code,
+        detail: queueError.detail,
+        hint: queueError.hint
+      });
+      return res.status(500).json({ 
+        message: 'Failed to create queue entry', 
+        error: queueError.message,
+        details: queueError.detail 
+      });
+    }
     
     let updatedQueue: any[] = [];
     try {
@@ -161,7 +218,7 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
         doctorInfo.department = doctor.specialization || 'General Medicine';
       }
     } catch {}
-    const nowServingPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
+    const nowServingPatient = updatedQueue.find(p => p.status === 'SERVING');
     
     try {
       io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
@@ -230,7 +287,7 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
             console.error('Error sending doctor socket update:', socketError);
           }
           
-          const nowServingPatient = updatedQueue.find((p: any) => p.status === 'IN_CONSULTATION');
+          const nowServingPatient = updatedQueue.find((p: any) => p.status === 'SERVING');
           
           try {
             io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', { 
@@ -325,7 +382,7 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
     try {
       const nowServingResult = await pool.query(
         `SELECT queue_number FROM queue 
-         WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'IN_CONSULTATION'
+         WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'SERVING'
          ORDER BY queue_number ASC LIMIT 1`,
         [queueStatus.doctor_id]
       );
@@ -372,7 +429,7 @@ export const debugQueueStatus = async (req: Request, res: Response) => {
     );
     const nowServing = await pool.query(
       `SELECT queue_number FROM queue 
-       WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'IN_CONSULTATION'
+       WHERE doctor_id = $1 AND queue_date = CURRENT_DATE AND status = 'SERVING'
        ORDER BY queue_number ASC LIMIT 1`,
       [actualDoctorId]
     );
@@ -467,7 +524,7 @@ export const testQueueStatusUpdate = async (req: Request, res: Response) => {
     if (!doctorId || !queueId || !newStatus || !queueType) { return res.status(400).json({ message: 'Missing required parameters: doctorId, queueId, newStatus, queueType' }); }
     await queueModel.updateQueueStatus(queueId, newStatus, queueType);
     const updatedQueue = await queueService.getDoctorQueue(doctorId);
-    const nowServingPatient = updatedQueue.find(p => p.status === 'IN_CONSULTATION');
+    const nowServingPatient = updatedQueue.find(p => p.status === 'SERVING');
     const nowServing = nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null;
     io.emit('queue:global_update', { doctorId, message: 'Queue status updated (test)', nowServing, queueLength: updatedQueue.filter(p => p.status === 'WAITING').length, timestamp: new Date().toISOString() });
     for (const patient of updatedQueue) {
@@ -521,6 +578,9 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       limit = 20
     } = req.query;
 
+    // Get today's date in YYYY-MM-DD format (application timezone)
+    const today = new Date().toISOString().split('T')[0];
+    
     // Build the query
     let query = `
       SELECT 
@@ -552,11 +612,11 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON qe.doctor_id = d.id
       LEFT JOIN users du ON d.user_id = du.id
-      WHERE 1=1
+      WHERE qe.queue_date = $1
     `;
 
-    const queryParams: any[] = [];
-    let paramCount = 1;
+    const queryParams: any[] = [today];
+    let paramCount = 2;
 
     // Add filters
     if (status) {
@@ -614,7 +674,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     }
 
     if (showPendingOnly === 'true') {
-      query += ` AND qe.status IN ('WAITING', 'IN_CONSULTATION')`;
+      query += ` AND qe.status IN ('WAITING', 'SERVING')`;
     }
 
     // Add ordering
@@ -636,11 +696,11 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON qe.doctor_id = d.id
       LEFT JOIN users du ON d.user_id = du.id
-      WHERE 1=1
+      WHERE qe.queue_date = $1
     `;
 
-    const countParams: any[] = [];
-    let countParamCount = 1;
+    const countParams: any[] = [today];
+    let countParamCount = 2;
 
     // Apply same filters for count
     if (status) {
@@ -698,7 +758,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     }
 
     if (showPendingOnly === 'true') {
-      countQuery += ` AND qe.status IN ('WAITING', 'IN_CONSULTATION')`;
+      countQuery += ` AND qe.status IN ('WAITING', 'SERVING')`;
     }
 
     const countResult = await pool.query(countQuery, countParams);
@@ -709,8 +769,8 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       SELECT 
         COUNT(*) as total,
         COUNT(CASE WHEN status = 'WAITING' THEN 1 END) as waiting,
-        COUNT(CASE WHEN status = 'IN_CONSULTATION' THEN 1 END) as in_consultation,
-        COUNT(CASE WHEN status = 'FINISHED' THEN 1 END) as finished,
+        COUNT(CASE WHEN status = 'SERVING' THEN 1 END) as in_consultation,
+        COUNT(CASE WHEN status = 'DONE' THEN 1 END) as finished,
         COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled,
         COUNT(CASE WHEN queue_type = 'walk-in' THEN 1 END) as walk_in_count,
         COUNT(CASE WHEN queue_type = 'appointment' THEN 1 END) as scheduled_count
@@ -719,11 +779,11 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON qe.doctor_id = d.id
       LEFT JOIN users du ON d.user_id = du.id
-      WHERE 1=1
+      WHERE qe.queue_date = $1
     `;
 
-    const statsParams: any[] = [];
-    let statsParamCount = 1;
+    const statsParams: any[] = [today];
+    let statsParamCount = 2;
 
     // Apply same filters for stats
     if (dateFrom) {

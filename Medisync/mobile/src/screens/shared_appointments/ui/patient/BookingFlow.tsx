@@ -23,7 +23,7 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
   } = useBookingStepper();
   
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
-  const { submitting, submit } = useConfirmBooking(
+  const { submitting, error: bookingError, submit } = useConfirmBooking(
     () => state,
     () => {
       setShowSuccessPopup(true);
@@ -125,7 +125,8 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
             reason={state.reasonForVisit || ''}
             onReasonChange={setReason}
             onConfirm={submit} 
-            loading={submitting} 
+            loading={submitting}
+            error={bookingError}
           />
         )}
       </View>

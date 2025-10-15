@@ -3,8 +3,12 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 
 interface Doctor {
   id: string;
-  first_name: string;
-  last_name: string;
+  firstName?: string;
+  lastName?: string;
+  first_name?: string; // Keep for backward compatibility
+  last_name?: string;  // Keep for backward compatibility
+  firstname?: string;  // Handle lowercase from backend
+  lastname?: string;   // Handle lowercase from backend
   specialization?: string;
   roomNumber?: string;
   isAvailable?: boolean;
@@ -18,6 +22,14 @@ interface DoctorCardProps {
 }
 
 export default function DoctorCard({ doctor, onSelect }: DoctorCardProps) {
+  // Get name values with fallbacks - handle all possible formats
+  const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
+  const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
+  
+  console.log('DoctorCard: doctor object:', doctor);
+  console.log('DoctorCard: firstName:', firstName);
+  console.log('DoctorCard: lastName:', lastName);
+  
   const getStatusColor = (status?: string) => {
     switch (status) {
       case 'Accepting': return '#10b981';
@@ -46,14 +58,14 @@ export default function DoctorCard({ doctor, onSelect }: DoctorCardProps) {
       <View style={styles.profileContainer}>
         <View style={styles.profileImage}>
           <Text style={styles.profileInitials}>
-            {doctor.first_name.charAt(0)}{doctor.last_name.charAt(0)}
+            {firstName.charAt(0)}{lastName.charAt(0)}
           </Text>
         </View>
       </View>
 
       {/* Doctor Info */}
       <Text style={styles.doctorName}>
-        Dr. {doctor.first_name} {doctor.last_name}
+        Dr. {firstName} {lastName}
       </Text>
       
       <Text style={styles.specialization}>

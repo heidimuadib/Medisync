@@ -255,8 +255,9 @@ export default function PatientQueueContainer() {
     if (!selectedDoctor) return;
     
     try {
-      console.log('PatientQueue: Joining queue for doctor:', selectedDoctor.id);
-      await joinQueue(selectedDoctor.id, reasonForVisit);
+      console.log('PatientQueue: Joining queue for doctor ID:', selectedDoctor.id);
+      console.log('PatientQueue: Joining queue for doctor userid:', selectedDoctor.userid);
+      await joinQueue(selectedDoctor.userid, reasonForVisit);
       console.log('PatientQueue: Successfully joined queue');
       
       setShowJoinModal(false);
@@ -273,7 +274,7 @@ export default function PatientQueueContainer() {
       console.log('PatientQueue: Is in queue after refresh:', status?.joined);
       
       setToast({
-        message: `Successfully joined Dr. ${selectedDoctor.last_name}'s queue!`,
+        message: `Successfully joined Dr. ${selectedDoctor.firstName || selectedDoctor.first_name || selectedDoctor.firstname || ''} ${selectedDoctor.lastName || selectedDoctor.last_name || selectedDoctor.lastname || ''}'s queue!`,
         type: 'success',
         visible: true,
       });
@@ -389,7 +390,7 @@ export default function PatientQueueContainer() {
         <TouchableOpacity onPress={handleBackToDoctorSelection} style={styles.backButton}>
           <Text style={styles.backButtonText}>← Back</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>Queue - Dr. {selectedDoctor?.last_name}</Text>
+        <Text style={styles.title}>Queue - Dr. {selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || ''} {selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || ''}</Text>
         <TouchableOpacity onPress={() => setShowMockup(!showMockup)} style={styles.mockupButton}>
           <Text style={styles.mockupButtonText}>{showMockup ? 'Live' : 'Mock'}</Text>
         </TouchableOpacity>
@@ -441,7 +442,7 @@ export default function PatientQueueContainer() {
                 status={status}
                 queueNumber={status?.queueNumber}
                 position={status?.position}
-                doctorName={selectedDoctor ? `${selectedDoctor.first_name} ${selectedDoctor.last_name}` : undefined}
+                doctorName={selectedDoctor ? `${selectedDoctor.firstName || selectedDoctor.first_name || selectedDoctor.firstname || ''} ${selectedDoctor.lastName || selectedDoctor.last_name || selectedDoctor.lastname || ''}` : undefined}
                 etaMinutes={status?.etaMinutes}
                 peopleAhead={status?.peopleAhead}
                 onJoinQueue={handleJoinPress}
@@ -460,7 +461,7 @@ export default function PatientQueueContainer() {
           onJoin={handleJoin}
           loading={actionLoading}
           userRole={UserRole.PATIENT}
-          doctorName={selectedDoctor ? `Dr. ${selectedDoctor.first_name} ${selectedDoctor.last_name}` : ''}
+          doctorName={selectedDoctor ? `Dr. ${selectedDoctor.firstName || selectedDoctor.first_name || selectedDoctor.firstname || ''} ${selectedDoctor.lastName || selectedDoctor.last_name || selectedDoctor.lastname || ''}` : ''}
           doctorSpecialization={selectedDoctor?.specialization || ''}
         />
 

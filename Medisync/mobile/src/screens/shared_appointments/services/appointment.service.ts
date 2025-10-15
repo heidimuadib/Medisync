@@ -90,11 +90,14 @@ const normalizeDateToYmd = (d?: string): string => {
   if (!d) return '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
   if (d.includes('T')) return d.split('T')[0];
+  
+  // Handle timezone issues by parsing the date in UTC
   const nd = new Date(d);
   if (!isNaN(nd.getTime())) {
-    const yyyy = nd.getFullYear();
-    const mm = String(nd.getMonth() + 1).padStart(2, '0');
-    const dd = String(nd.getDate()).padStart(2, '0');
+    // Use UTC methods to avoid timezone conversion
+    const yyyy = nd.getUTCFullYear();
+    const mm = String(nd.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(nd.getUTCDate()).padStart(2, '0');
     return `${yyyy}-${mm}-${dd}`;
   }
   return d;
@@ -262,6 +265,7 @@ class AppointmentService {
     limit = 20
   ): Promise<AppointmentListResponse<PatientAppointment>> {
     try {
+      console.log('🔍 Frontend: getPatientAppointments called with filters:', filters);
       const headers = await getAuthHeaders();
       const params = new URLSearchParams();
       
@@ -277,12 +281,14 @@ class AppointmentService {
       params.append('limit', limit.toString());
 
       const fullUrl = `${this.baseUrl}/patient/appointments?${params.toString()}`;
+      console.log('🔍 Frontend: Making request to:', fullUrl);
 
       const response = await axios.get<AppointmentListResponse<PatientAppointment>>(
         fullUrl,
         headers
       );
 
+      console.log('🔍 Frontend: Response received:', response.data);
       return {
         ...response.data,
         appointments: response.data.appointments.map(this.normalizePatientAppointment),

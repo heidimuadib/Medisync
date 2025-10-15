@@ -25,12 +25,13 @@ export const getPatientHealthTips = async () => {
   ];
 };
 
-export const getPatientAppointments = async (patientId: string) => {
-  const result = await pool.query(
-    `SELECT 
+export const getPatientAppointments = async (patientId: string, filters: any = {}) => {
+  console.log('🔍 getPatientAppointments called with:', { patientId, filters });
+  
+  let query = `
+    SELECT 
       a.id,
-      a.appointment_date,
-      a.appointment_time,
+      TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
       a.status,
       d.first_name as doctor_first_name,
       d.middle_name as doctor_middle_name,
@@ -42,20 +43,90 @@ export const getPatientAppointments = async (patientId: string) => {
     JOIN patients p ON a.patient_id = p.id
     JOIN doctors d ON a.doctor_id = d.id
     JOIN users du ON d.user_id = du.id
-    WHERE p.user_id = $1 AND a.appointment_date >= CURRENT_DATE
-    ORDER BY a.appointment_date ASC, a.appointment_time ASC`,
-    [patientId]
-  );
+    WHERE p.id = $1
+  `;
+  
+  const params = [patientId];
+  let paramCount = 1;
+  
+  // Add status filter
+  if (filters.status) {
+    paramCount++;
+    query += ` AND a.status = $${paramCount}`;
+    params.push(filters.status);
+    console.log('🔍 Added status filter:', filters.status);
+  }
+  
+  // Add date range filters
+  if (filters.dateFrom) {
+    paramCount++;
+    query += ` AND a.appointment_date >= $${paramCount}`;
+    params.push(filters.dateFrom);
+    console.log('🔍 Added dateFrom filter:', filters.dateFrom);
+  }
+  
+  if (filters.dateTo) {
+    paramCount++;
+    query += ` AND a.appointment_date <= $${paramCount}`;
+    params.push(filters.dateTo);
+    console.log('🔍 Added dateTo filter:', filters.dateTo);
+  }
+  
+  // Add doctor name filter
+  if (filters.doctorName) {
+    paramCount++;
+    query += ` AND (d.first_name ILIKE $${paramCount} OR d.last_name ILIKE $${paramCount})`;
+    params.push(`%${filters.doctorName}%`);
+    console.log('🔍 Added doctorName filter:', filters.doctorName);
+  }
+  
+  // Add search filter
+  if (filters.searchQuery) {
+    paramCount++;
+    query += ` AND (d.first_name ILIKE $${paramCount} OR d.last_name ILIKE $${paramCount} OR a.reason_for_visit ILIKE $${paramCount})`;
+    params.push(`%${filters.searchQuery}%`);
+    console.log('🔍 Added searchQuery filter:', filters.searchQuery);
+  }
+  
+  // Add upcoming/past filters
+  if (filters.showUpcoming === true) {
+    query += ` AND a.appointment_date >= CURRENT_DATE`;
+    console.log('🔍 Added showUpcoming filter');
+  } else if (filters.showPast === true) {
+    query += ` AND a.appointment_date < CURRENT_DATE`;
+    console.log('🔍 Added showPast filter');
+  } else if (filters.showUpcoming === false && filters.showPast === false) {
+    // Show all (no date filter)
+    console.log('🔍 No date filter applied');
+  } else if (filters.dateFrom && filters.dateTo) {
+    // Specific date range (like "today" tab)
+    // Don't add additional date filters since dateFrom and dateTo are already handled
+    console.log('🔍 Using specific date range filter');
+  } else if (filters.status) {
+    // If filtering by status only, don't add date filter
+    console.log('🔍 Status-only filter, no date filter added');
+  } else {
+    // Default: show upcoming appointments (only when no other filters)
+    query += ` AND a.appointment_date >= CURRENT_DATE`;
+    console.log('🔍 Added default upcoming filter');
+  }
+  
+  query += ` ORDER BY a.appointment_date ASC`;
+  
+  console.log('🔍 Final query:', query);
+  console.log('🔍 Final params:', params);
+  
+  const result = await pool.query(query, params);
+  console.log('🔍 Query result:', result.rows.length, 'appointments found');
+  
   return result.rows.map((row: any) => ({
     id: row.id,
     appointment_date: row.appointment_date,
-    appointment_time: row.appointment_time,
     reason_for_visit: row.reason_for_visit,
     doctor_first_name: row.doctor_first_name,
     doctor_middle_name: row.doctor_middle_name,
     doctor_last_name: row.doctor_last_name,
     appointmentDate: row.appointment_date,
-    appointmentTime: row.appointment_time,
     status: row.status,
     reasonForVisit: row.reason_for_visit,
     doctor: { 
@@ -133,14 +204,30 @@ export const bookPatientAppointment = async (
     [patientIdDb, appointmentDate]
   );
   if ((conflictPatient?.rowCount || 0) > 0) { 
-    throw new Error('You already have an appointment on this date'); 
+    // Instead of throwing error, return existing appointment info
+    const existingAppointment = await pool.query(
+      `SELECT a.id, a.appointment_date, a.status, a.reason_for_visit,
+              d.first_name as doctor_first_name, d.last_name as doctor_last_name, d.specialization
+       FROM appointments a
+       JOIN doctors d ON a.doctor_id = d.id
+       WHERE a.patient_id = $1 AND a.appointment_date = $2
+         AND a.status NOT IN ('CANCELLED','REJECTED')
+       ORDER BY a.appointment_date ASC
+       LIMIT 1`,
+      [patientIdDb, appointmentDate]
+    );
+    
+    if (existingAppointment.rows.length > 0) {
+      const existing = existingAppointment.rows[0];
+      throw new Error(`You already have an appointment on ${appointmentDate} with Dr. ${existing.doctor_first_name} ${existing.doctor_last_name}. Please choose a different date or cancel the existing appointment first.`);
+    }
   }
   
-  // Insert appointment with date only (no time) - use default time of 09:00:00
+  // Insert appointment with date only (no time)
   const insertRes = await pool.query(
-    `INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, status, reason_for_visit)
-     VALUES ($1, $2, $3, '09:00:00', 'PENDING', $4)
-     RETURNING id, appointment_date, appointment_time`,
+    `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit)
+     VALUES ($1, $2, $3, 'PENDING', $4)
+     RETURNING id, appointment_date`,
     [patientIdDb, doctorIdDb, appointmentDate, reasonForVisit || null]
   );
   return insertRes.rows[0];

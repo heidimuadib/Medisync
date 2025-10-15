@@ -308,6 +308,92 @@ class SocketService {
     }
   }
 
+  // Broadcast queue status updates
+  broadcastQueueStatusUpdate(queueUpdate: {
+    queueId: string;
+    patientId: string;
+    doctorId: string;
+    status: string;
+    queueNumber: number;
+    patientName: string;
+    doctorName: string;
+    queueType: string;
+    timestamp: string;
+  }) {
+    if (!this.io) {
+      console.log('Socket.IO not initialized, cannot broadcast queue status update');
+      return;
+    }
+
+    try {
+      const payload = {
+        ...queueUpdate,
+        ts: Date.now(),
+      };
+
+      console.log('🔄 Broadcasting queue status update:', payload);
+
+      // Broadcast to all staff dashboards
+      this.io.emit('queue:status_update', payload);
+
+      // Broadcast to specific doctor room
+      const doctorUserId = String(queueUpdate.doctorId);
+      if (doctorUserId) {
+        this.io.to(`doctor:${doctorUserId}`).emit('queue:status_update', payload);
+      }
+
+      // Broadcast to patient room if available
+      const patientUserId = String(queueUpdate.patientId);
+      if (patientUserId) {
+        this.io.to(`user:${patientUserId}`).emit('queue:status_update', payload);
+      }
+
+      console.log('✅ Queue status update broadcasted successfully');
+    } catch (error) {
+      console.error('❌ Error broadcasting queue status update:', error);
+    }
+  }
+
+  // Broadcast when a patient joins the queue
+  broadcastPatientJoinedQueue(queueEntry: {
+    queueId: string;
+    patientId: string;
+    doctorId: string;
+    queueNumber: number;
+    patientName: string;
+    doctorName: string;
+    queueType: string;
+    status: string;
+    timestamp: string;
+  }) {
+    if (!this.io) {
+      console.log('Socket.IO not initialized, cannot broadcast patient joined queue');
+      return;
+    }
+
+    try {
+      const payload = {
+        ...queueEntry,
+        ts: Date.now(),
+      };
+
+      console.log('👥 Broadcasting patient joined queue:', payload);
+
+      // Broadcast to all staff dashboards
+      this.io.emit('queue:patient_joined', payload);
+
+      // Broadcast to specific doctor room
+      const doctorUserId = String(queueEntry.doctorId);
+      if (doctorUserId) {
+        this.io.to(`doctor:${doctorUserId}`).emit('queue:patient_joined', payload);
+      }
+
+      console.log('✅ Patient joined queue broadcasted successfully');
+    } catch (error) {
+      console.error('❌ Error broadcasting patient joined queue:', error);
+    }
+  }
+
   // Emit globally
   emitGlobal(event: string, data: any) {
     if (!this.io) {

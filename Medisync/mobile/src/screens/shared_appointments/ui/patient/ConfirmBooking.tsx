@@ -11,6 +11,7 @@ interface ConfirmBookingProps {
   onReasonChange: (reason: string) => void;
   onConfirm: () => void;
   loading?: boolean;
+  error?: string;
 }
 
 export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
@@ -20,6 +21,7 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
   onReasonChange,
   onConfirm,
   loading,
+  error,
 }) => {
   const formatDate = (dateString: string | null) => {
     if (!dateString) return '-';
@@ -49,6 +51,13 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
             <Text style={styles.headerTitle}>Confirm Appointment</Text>
             <Text style={styles.headerSubtitle}>Review your booking details before confirming</Text>
           </View>
+
+          {/* Error Display */}
+          {error && (
+            <View style={styles.errorCard}>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
 
           {/* Doctor Information Card */}
           <View style={styles.doctorCard}>
@@ -194,6 +203,20 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 14,
     color: appointmentTheme.colors.text.secondary,
+    textAlign: 'center',
+  },
+  errorCard: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: appointmentTheme.spacing.md,
+    marginBottom: appointmentTheme.spacing.lg,
+  },
+  errorText: {
+    color: '#DC2626',
+    fontSize: 14,
+    fontWeight: '500',
     textAlign: 'center',
   },
   doctorCard: {

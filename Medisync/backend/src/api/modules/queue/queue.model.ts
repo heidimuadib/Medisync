@@ -116,14 +116,18 @@ export const addPatientToQueue = async (
 ): Promise<QueueEntry> => {
   let retryCount = 0;
   const maxRetries = 3;
+  
+  // Get today's date in YYYY-MM-DD format (application timezone)
+  const today = new Date().toISOString().split('T')[0];
+  
   while (retryCount < maxRetries) {
     try {
-      const queueNumberResult = await pool.query('SELECT get_next_queue_number($1, CURRENT_DATE) as next_number', [doctorId]);
+      const queueNumberResult = await pool.query('SELECT get_next_queue_number($1, $2) as next_number', [doctorId, today]);
       const nextQueueNumber = queueNumberResult.rows[0].next_number;
       await pool.query(
         `INSERT INTO queue (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, 'WAITING', $6, NOW(), NOW())`,
-        [patientId, doctorId, appointmentId, queueType, nextQueueNumber, reasonForVisit]
+         VALUES ($1, $2, $3, $4, $5, $6, 'WAITING', $7, NOW(), NOW())`,
+        [patientId, doctorId, appointmentId, queueType, today, nextQueueNumber, reasonForVisit]
       );
       const patientResult = await pool.query(`SELECT p.first_name, p.last_name FROM patients p WHERE p.id = $1`, [patientId]);
       return {
@@ -181,6 +185,7 @@ export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'a
      FROM queue q
      JOIN patients p ON q.patient_id = p.id
      WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE AND q.queue_type = $2
+       AND q.status IN ('ARRIVED', 'CALLING', 'SERVING', 'DONE')
      ORDER BY q.queue_number ASC`,
     [doctorId, queueType]
   );
@@ -210,7 +215,7 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
         q.updated_at
        FROM queue q
        JOIN patients p ON q.patient_id = p.id
-       WHERE p.user_id = $1 AND q.queue_date = CURRENT_DATE AND q.status <> 'FINISHED'
+       WHERE p.user_id = $1 AND q.queue_date = CURRENT_DATE AND q.status <> 'DONE'
        LIMIT 1`,
       [patientUserId]
     );

@@ -13,6 +13,170 @@ export const getDoctorAppointments = async (req: Request, res: Response) => {
   }
 };
 
+// ========================================
+// DOCTOR QUEUE MANAGEMENT ENDPOINTS
+// ========================================
+
+// Start serving patient (CALLING → SERVING)
+export const startServingPatient = async (req: Request, res: Response) => {
+  try {
+    const doctorUserId = (req as any).user.id;
+    const { queueEntryId } = req.params;
+    
+    // Verify doctor exists
+    const doctorResult = await pool.query(
+      'SELECT d.id FROM doctors d WHERE d.user_id = $1',
+      [doctorUserId]
+    );
+    
+    if (doctorResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+    
+    const doctorId = doctorResult.rows[0].id;
+    
+    // Update queue status from CALLING to SERVING
+    const result = await pool.query(
+      'UPDATE queue SET status = $1, consultation_start_time = NOW(), updated_at = NOW() WHERE id = $2 AND doctor_id = $3 RETURNING *',
+      ['SERVING', queueEntryId, doctorId]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found or not authorized' });
+    }
+
+    const queueEntry = result.rows[0];
+    
+    // Get patient info for notifications
+    const patientResult = await pool.query(
+      'SELECT p.user_id FROM patients p WHERE p.id = $1',
+      [queueEntry.patient_id]
+    );
+    
+    // Emit socket events
+    try {
+      const io = (global as any).io;
+      if (io) {
+        // Notify patient
+        if (patientResult.rows.length > 0) {
+          const patientUserId = patientResult.rows[0].user_id;
+          io.to(`queue:patient:${patientUserId}`).emit('queue:consultation_started', {
+            queueEntry,
+            message: `Consultation started for Q-${queueEntry.queue_number}`
+          });
+        }
+        
+        // Notify doctor
+        io.to(`queue:doctor:${doctorUserId}`).emit('queue:consultation_started', {
+          queueEntry,
+          message: `Now Serving: Q-${queueEntry.queue_number}`
+        });
+        
+        // Global broadcast for staff
+        io.emit('queue:global_update', {
+          message: `Now Serving: Q-${queueEntry.queue_number}`,
+          queueEntry,
+          timestamp: new Date().toISOString()
+        });
+      }
+    } catch (socketError) {
+      console.error('Socket emission failed:', socketError);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Now Serving: Q-${queueEntry.queue_number}`,
+      queueEntry
+    });
+  } catch (error: any) {
+    console.error('Error starting consultation:', error);
+    res.status(500).json({ 
+      message: 'Failed to start consultation', 
+      error: error.message 
+    });
+  }
+};
+
+// Mark patient as done (SERVING → DONE)
+export const markPatientAsDone = async (req: Request, res: Response) => {
+  try {
+    const doctorUserId = (req as any).user.id;
+    const { queueEntryId } = req.params;
+    
+    // Verify doctor exists
+    const doctorResult = await pool.query(
+      'SELECT d.id FROM doctors d WHERE d.user_id = $1',
+      [doctorUserId]
+    );
+    
+    if (doctorResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+    
+    const doctorId = doctorResult.rows[0].id;
+    
+    // Update queue status from SERVING to DONE
+    const result = await pool.query(
+      'UPDATE queue SET status = $1, consultation_end_time = NOW(), updated_at = NOW() WHERE id = $2 AND doctor_id = $3 RETURNING *',
+      ['DONE', queueEntryId, doctorId]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found or not authorized' });
+    }
+
+    const queueEntry = result.rows[0];
+    
+    // Get patient info for notifications
+    const patientResult = await pool.query(
+      'SELECT p.user_id FROM patients p WHERE p.id = $1',
+      [queueEntry.patient_id]
+    );
+    
+    // Emit socket events
+    try {
+      const io = (global as any).io;
+      if (io) {
+        // Notify patient
+        if (patientResult.rows.length > 0) {
+          const patientUserId = patientResult.rows[0].user_id;
+          io.to(`queue:patient:${patientUserId}`).emit('queue:consultation_completed', {
+            queueEntry,
+            message: `Consultation completed for Q-${queueEntry.queue_number}`
+          });
+        }
+        
+        // Notify doctor
+        io.to(`queue:doctor:${doctorUserId}`).emit('queue:consultation_completed', {
+          queueEntry,
+          message: `Q-${queueEntry.queue_number} consultation completed`
+        });
+        
+        // Global broadcast for staff
+        io.emit('queue:global_update', {
+          message: `Q-${queueEntry.queue_number} consultation completed`,
+          queueEntry,
+          timestamp: new Date().toISOString()
+        });
+      }
+    } catch (socketError) {
+      console.error('Socket emission failed:', socketError);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Q-${queueEntry.queue_number} consultation completed`,
+      queueEntry
+    });
+  } catch (error: any) {
+    console.error('Error completing consultation:', error);
+    res.status(500).json({ 
+      message: 'Failed to complete consultation', 
+      error: error.message 
+    });
+  }
+};
+
 export const getDoctorQueue = async (req: Request, res: Response) => {
   try {
     const doctorId = (req as any).user.id;
@@ -58,7 +222,6 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       SELECT 
         a.id,
         a.appointment_date,
-        a.appointment_time,
         a.status,
         a.reason_for_visit,
         a.notes,
@@ -106,7 +269,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       const searchPattern = `%${search}%`;
       queryParams.push(searchPattern, searchPattern, searchPattern, searchPattern);
     }
-    query += ` ORDER BY a.appointment_date ASC, a.appointment_time ASC`;
+    query += ` ORDER BY a.appointment_date ASC`;
     const offset = (Number(page) - 1) * Number(limit);
     query += ` LIMIT $${++paramCount} OFFSET $${++paramCount}`;
     queryParams.push(Number(limit), offset);
@@ -409,7 +572,6 @@ export const searchAppointments = async (req: Request, res: Response) => {
       SELECT 
         a.id,
         a.appointment_date,
-        a.appointment_time,
         a.status,
         a.reason_for_visit,
         a.notes,
@@ -434,7 +596,7 @@ export const searchAppointments = async (req: Request, res: Response) => {
         a.reason_for_visit ILIKE $2 OR 
         a.notes ILIKE $2
       )
-      ORDER BY a.appointment_date DESC, a.appointment_time DESC
+      ORDER BY a.appointment_date DESC
       LIMIT 50
     `;
     const searchPattern = `%${q}%`;

@@ -4,9 +4,10 @@ import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
 import { useStaffQueue, useQueueActions } from '../../hooks/useQueue';
 import { UserRole } from '../../permissions';
-import { QueueStatus } from '../../types/queue.types';
+import { QueueStatus, QueueType } from '../../types/queue.types';
 import { getApiUrl } from '../../../../utils/networkConfig';
 import { secureStorage } from '../../../../utils/secureStorage';
+import { queueService } from '../../services/queue.service';
 
 export default function StaffQueueContainer() {
   const { user } = useAuth();
@@ -39,15 +40,44 @@ export default function StaffQueueContainer() {
     refreshQueue,
   } = useStaffQueue({}, { autoRefresh: true, refreshInterval: 10000 });
 
+  // Debug queue state
+  useEffect(() => {
+    console.log('🔍 StaffQueueContainer: Queue state updated');
+    console.log('🔍 StaffQueueContainer: Queue length:', queue.length);
+    console.log('🔍 StaffQueueContainer: Queue data:', queue);
+    console.log('🔍 StaffQueueContainer: Stats:', stats);
+    console.log('🔍 StaffQueueContainer: Loading:', loading);
+    console.log('🔍 StaffQueueContainer: Error:', error);
+  }, [queue, stats, loading, error]);
+
   const {
     loading: actionLoading,
   } = useQueueActions(UserRole.STAFF);
 
   // Categorized queue entries
-  const waiting = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.WAITING), [queue]);
-  const called = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.CALLED), [queue]);
-  const inConsultation = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.IN_CONSULTATION), [queue]);
-  const finished = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.FINISHED), [queue]);
+  const waiting = useMemo(() => {
+    const filtered = queue.filter((q: any) => q.status === QueueStatus.WAITING);
+    console.log('🔍 StaffQueueContainer: Waiting queue entries:', filtered.length, filtered);
+    return filtered;
+  }, [queue]);
+  
+  const called = useMemo(() => {
+    const filtered = queue.filter((q: any) => q.status === QueueStatus.CALLING);
+    console.log('🔍 StaffQueueContainer: Called queue entries:', filtered.length, filtered);
+    return filtered;
+  }, [queue]);
+  
+  const inConsultation = useMemo(() => {
+    const filtered = queue.filter((q: any) => q.status === QueueStatus.SERVING);
+    console.log('🔍 StaffQueueContainer: In consultation queue entries:', filtered.length, filtered);
+    return filtered;
+  }, [queue]);
+  
+  const finished = useMemo(() => {
+    const filtered = queue.filter((q: any) => q.status === QueueStatus.DONE);
+    console.log('🔍 StaffQueueContainer: Finished queue entries:', filtered.length, filtered);
+    return filtered;
+  }, [queue]);
   const cancelled = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.CANCELLED), [queue]);
 
   // Simple search filtering
@@ -128,20 +158,8 @@ export default function StaffQueueContainer() {
     try {
       console.log('Calling patient:', queueEntryId);
       
-      const response = await fetch(`${getApiUrl('')}/staff/queue/${queueEntryId}/call`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to call patient');
-      }
-
-      const result = await response.json();
+      // Use the queue service instead of direct fetch
+      const result = await queueService.callPatient(queueEntryId);
       console.log('Call patient result:', result);
       
       // Refresh queue to show updated status
@@ -158,34 +176,25 @@ export default function StaffQueueContainer() {
     try {
       console.log('Recalling patient:', queueEntryId);
       
-      const response = await fetch(`${getApiUrl('')}/staff/queue/${queueEntryId}/recall`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to recall patient');
-      }
-
-      const result = await response.json();
+      // Use the queue service instead of direct fetch
+      const result = await queueService.recallPatient(queueEntryId);
       console.log('Recall patient result:', result);
+      
+      // Refresh queue to show updated status
+      await refreshQueue();
       
     } catch (error: unknown) {
       console.error('Error recalling patient:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       Alert.alert('Error', `Failed to recall patient: ${errorMessage}`);
     }
-  }, []);
+  }, [refreshQueue]);
 
   const handleMarkAsDone = useCallback(async (queueEntryId: string) => {
     try {
       console.log('Marking patient as done:', queueEntryId);
       
-      const response = await fetch(`${getApiUrl('')}/staff/queue/${queueEntryId}/mark-done`, {
+      const response = await fetch(`${getApiUrl('')}/queue/staff/queue/${queueEntryId}/mark-done`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
@@ -215,7 +224,7 @@ export default function StaffQueueContainer() {
     try {
       console.log('Marking patient as no show:', queueEntryId);
       
-      const response = await fetch(`${getApiUrl('')}/staff/queue/${queueEntryId}/mark-no-show`, {
+      const response = await fetch(`${getApiUrl('')}/queue/staff/queue/${queueEntryId}/mark-no-show`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
@@ -245,20 +254,8 @@ export default function StaffQueueContainer() {
     try {
       console.log('Marking patient as arrived:', queueEntryId);
       
-      const response = await fetch(`${getApiUrl('')}/staff/queue/${queueEntryId}/mark-arrived`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to mark patient as arrived');
-      }
-
-      const result = await response.json();
+      // Use the queue service instead of direct fetch
+      const result = await queueService.markPatientAsArrived(queueEntryId);
       console.log('Mark as arrived result:', result);
       
       // Refresh queue to show updated status
@@ -271,12 +268,72 @@ export default function StaffQueueContainer() {
     }
   }, [refreshQueue]);
 
+  const handleSkipPatient = useCallback(async (queueEntryId: string) => {
+    try {
+      console.log('Skipping patient:', queueEntryId);
+      
+      const response = await fetch(`${getApiUrl('')}/queue/staff/queue/${queueEntryId}/skip`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to skip patient');
+      }
+
+      const result = await response.json();
+      console.log('Skip patient result:', result);
+      
+      // Refresh queue to show updated status
+      await refreshQueue();
+      
+    } catch (error: unknown) {
+      console.error('Error skipping patient:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      Alert.alert('Error', `Failed to skip patient: ${errorMessage}`);
+    }
+  }, [refreshQueue]);
+
+  const handleFinishConsultation = useCallback(async (queueEntryId: string) => {
+    try {
+      console.log('Finishing consultation:', queueEntryId);
+      
+      const response = await fetch(`${getApiUrl('')}/queue/staff/queue/${queueEntryId}/finish`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to finish consultation');
+      }
+
+      const result = await response.json();
+      console.log('Finish consultation result:', result);
+      
+      // Refresh queue to show updated status
+      await refreshQueue();
+      
+    } catch (error: unknown) {
+      console.error('Error finishing consultation:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      Alert.alert('Error', `Failed to finish consultation: ${errorMessage}`);
+    }
+  }, [refreshQueue]);
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case QueueStatus.WAITING: return '#f59e0b';
-      case QueueStatus.CALLED: return '#8b5cf6';
-      case QueueStatus.IN_CONSULTATION: return '#10b981';
-      case QueueStatus.FINISHED: return '#6b7280';
+      case QueueStatus.CALLING: return '#8b5cf6';
+      case QueueStatus.SERVING: return '#10b981';
+      case QueueStatus.DONE: return '#6b7280';
       case QueueStatus.CANCELLED: return '#ef4444';
       default: return '#6b7280';
     }
@@ -285,9 +342,9 @@ export default function StaffQueueContainer() {
   const getStatusText = (status: string) => {
     switch (status) {
       case QueueStatus.WAITING: return 'Waiting';
-      case QueueStatus.CALLED: return 'Called';
-      case QueueStatus.IN_CONSULTATION: return 'In Consultation';
-      case QueueStatus.FINISHED: return 'Finished';
+      case QueueStatus.CALLING: return 'Called';
+      case QueueStatus.SERVING: return 'In Consultation';
+      case QueueStatus.DONE: return 'Finished';
       case QueueStatus.CANCELLED: return 'Cancelled';
       default: return status;
     }
@@ -295,12 +352,12 @@ export default function StaffQueueContainer() {
 
   // Helper function to determine if patient has been called
   const hasBeenCalled = (entry: any) => {
-    return entry.consultationStartTime || entry.status === QueueStatus.IN_CONSULTATION;
+    return entry.consultationStartTime || entry.status === QueueStatus.SERVING;
   };
 
   // Helper function to determine if patient should show "No Show" option
   const shouldShowNoShow = (entry: any) => {
-    if (entry.status !== QueueStatus.IN_CONSULTATION) return false;
+    if (entry.status !== QueueStatus.SERVING) return false;
     
     // If consultation started more than 15 minutes ago, show no show option
     if (entry.consultationStartTime) {
@@ -468,7 +525,7 @@ export default function StaffQueueContainer() {
                         
                         <View style={styles.cardDetails}>
                           <Text style={styles.detailText}>
-                            Type: {entry.type === 'WALK_IN' ? 'Walk-in' : 'Scheduled'}
+                            Type: {entry.type === QueueType.WALK_IN ? 'Walk-in' : 'Scheduled'}
                         </Text>
                           <Text style={styles.detailText}>
                             Joined: {new Date(entry.createdAt).toLocaleTimeString()}
@@ -540,7 +597,7 @@ export default function StaffQueueContainer() {
                   <View style={styles.detailRow}>
                     <Text style={styles.detailLabel}>Type:</Text>
                     <Text style={styles.detailValue}>
-                      {selectedEntry.type === 'WALK_IN' ? 'Walk-in' : 'Scheduled'}
+                      {selectedEntry.type === QueueType.WALK_IN ? 'Walk-in' : 'Scheduled'}
                     </Text>
                   </View>
                   <View style={styles.detailRow}>
@@ -572,6 +629,18 @@ export default function StaffQueueContainer() {
                 <TouchableOpacity
                   style={[styles.modalButton, styles.callButton]}
                   onPress={() => {
+                    handleMarkAsArrived(selectedEntry.id);
+                    setShowEntryModal(false);
+                  }}
+                >
+                  <Text style={styles.modalButtonText}>✅ Mark as Arrived</Text>
+                </TouchableOpacity>
+              )}
+
+              {selectedEntry?.status === QueueStatus.ARRIVED && (
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.callButton]}
+                  onPress={() => {
                     handleCallPatient(selectedEntry.id);
                     setShowEntryModal(false);
                   }}
@@ -579,8 +648,44 @@ export default function StaffQueueContainer() {
                   <Text style={styles.modalButtonText}>📞 Call</Text>
                 </TouchableOpacity>
               )}
+
+              {selectedEntry?.status === QueueStatus.CALLING && (
+                <>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.callButton]}
+                    onPress={() => {
+                      handleRecallPatient(selectedEntry.id);
+                      setShowEntryModal(false);
+                    }}
+                  >
+                    <Text style={styles.modalButtonText}>🔄 Recall</Text>
+                  </TouchableOpacity>
+                  
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.skipButton]}
+                    onPress={() => {
+                      handleSkipPatient(selectedEntry.id);
+                      setShowEntryModal(false);
+                    }}
+                  >
+                    <Text style={styles.modalButtonText}>⏭️ Skip</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              {selectedEntry?.status === QueueStatus.SERVING && (
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.finishButton]}
+                  onPress={() => {
+                    handleFinishConsultation(selectedEntry.id);
+                    setShowEntryModal(false);
+                  }}
+                >
+                  <Text style={styles.modalButtonText}>✅ Finish Consultation</Text>
+                </TouchableOpacity>
+              )}
               
-              {selectedEntry?.status === QueueStatus.CALLED && (
+              {selectedEntry?.status === QueueStatus.CALLING && (
                 <>
                   <TouchableOpacity
                     style={[styles.modalButton, styles.arrivedButton]}
@@ -625,7 +730,7 @@ export default function StaffQueueContainer() {
                 </>
               )}
               
-              {selectedEntry?.status === QueueStatus.IN_CONSULTATION && (
+              {selectedEntry?.status === QueueStatus.SERVING && (
                 <TouchableOpacity
                   style={[styles.modalButton, styles.doneButton]}
                   onPress={() => {
@@ -1259,6 +1364,12 @@ const styles = StyleSheet.create({
   },
   noShowButton: {
     backgroundColor: '#ef4444',
+  },
+  skipButton: {
+    backgroundColor: '#f59e0b',
+  },
+  finishButton: {
+    backgroundColor: '#059669',
   },
 
   // Add Queue Modal Styles

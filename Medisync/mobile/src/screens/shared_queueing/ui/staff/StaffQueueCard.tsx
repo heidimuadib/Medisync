@@ -5,7 +5,7 @@ import { UserRole } from '../../../types/queue.types';
 
 interface StaffQueueCardProps {
   entry: QueueEntry;
-  onApprove: (entryId: string) => void;
+  onApprove: (entryId: string, status: string) => void;
   onReject: (entryId: string) => void;
   isMobile?: boolean;
   isTablet?: boolean;
@@ -23,8 +23,8 @@ export default function StaffQueueCard({
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'WAITING': return '#f59e0b';
-      case 'IN_CONSULTATION': return '#3b82f6';
-      case 'FINISHED': return '#10b981';
+      case 'SERVING': return '#3b82f6';
+      case 'DONE': return '#10b981';
       case 'CANCELLED': return '#ef4444';
       default: return '#6b7280';
     }
@@ -33,32 +33,51 @@ export default function StaffQueueCard({
   const getStatusText = (status: string) => {
     switch (status) {
       case 'WAITING': return 'Waiting';
-      case 'IN_CONSULTATION': return 'In Consultation';
-      case 'FINISHED': return 'Finished';
+      case 'SERVING': return 'In Consultation';
+      case 'DONE': return 'Finished';
       case 'CANCELLED': return 'Cancelled';
       default: return status;
     }
   };
 
-  const handleApprove = () => {
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm('Approve this queue entry?');
-      if (confirmed) {
-        onApprove(entry.id);
+  const handleApprove = async () => {
+    try {
+      if (Platform.OS === 'web') {
+        let confirmMessage = '';
+        if (entry.status === 'WAITING') {
+          confirmMessage = 'Mark this patient as arrived?';
+        } else if (entry.status === 'ARRIVED') {
+          confirmMessage = 'Call this patient?';
+        } else if (entry.status === 'CALLED') {
+          confirmMessage = 'Recall this patient?';
+        } else if (entry.status === 'SERVING') {
+          confirmMessage = 'Finish consultation?';
+        }
+        
+        const confirmed = window.confirm(confirmMessage);
+        if (confirmed) {
+          await onApprove(entry.id, entry.status);
+        }
+      } else {
+        await onApprove(entry.id, entry.status);
       }
-    } else {
-      onApprove(entry.id);
+    } catch (error) {
+      console.error('Error handling approve action:', error);
     }
   };
 
-  const handleReject = () => {
-    if (Platform.OS === 'web') {
-      const reason = window.prompt('Reason for rejection:');
-      if (reason) {
-        onReject(entry.id);
+  const handleReject = async () => {
+    try {
+      if (Platform.OS === 'web') {
+        const confirmed = window.confirm('Skip this patient? (They will be called again later)');
+        if (confirmed) {
+          await onReject(entry.id);
+        }
+      } else {
+        await onReject(entry.id);
       }
-    } else {
-      onReject(entry.id);
+    } catch (error) {
+      console.error('Error handling reject action:', error);
     }
   };
 
@@ -141,14 +160,62 @@ export default function StaffQueueCard({
             style={[styles.actionButton, styles.approveButton]}
             onPress={handleApprove}
           >
-            <Text style={styles.actionButtonText}>Approve</Text>
+            <Text style={styles.actionButtonText}>Mark as Arrived</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {entry.status === 'ARRIVED' && (
+        <View style={[
+          styles.actions,
+          isMobile && styles.actionsMobile,
+          isTablet && styles.actionsTablet,
+          isDesktop && styles.actionsDesktop
+        ]}>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.approveButton]}
+            onPress={handleApprove}
+          >
+            <Text style={styles.actionButtonText}>Call</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {entry.status === 'CALLED' && (
+        <View style={[
+          styles.actions,
+          isMobile && styles.actionsMobile,
+          isTablet && styles.actionsTablet,
+          isDesktop && styles.actionsDesktop
+        ]}>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.approveButton]}
+            onPress={handleApprove}
+          >
+            <Text style={styles.actionButtonText}>Recall</Text>
           </TouchableOpacity>
           
           <TouchableOpacity
             style={[styles.actionButton, styles.rejectButton]}
             onPress={handleReject}
           >
-            <Text style={styles.actionButtonText}>Reject</Text>
+            <Text style={styles.actionButtonText}>Skip</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {entry.status === 'SERVING' && (
+        <View style={[
+          styles.actions,
+          isMobile && styles.actionsMobile,
+          isTablet && styles.actionsTablet,
+          isDesktop && styles.actionsDesktop
+        ]}>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.approveButton]}
+            onPress={handleApprove}
+          >
+            <Text style={styles.actionButtonText}>Finish Consultation</Text>
           </TouchableOpacity>
         </View>
       )}

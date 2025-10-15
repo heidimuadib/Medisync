@@ -17,15 +17,48 @@ export const useAuthActions = () => {
 
     setLoading(true);
     setError('');
+    let debugInfo = undefined;
+    let networkDebug;
+    try {
+      networkDebug = require('../../../../utils/networkConfig');
+      debugInfo = networkDebug.getDebugInfo();
+      console.log('LOGIN DEBUG:', debugInfo);
+      const test = await networkDebug.testNetworkConnection();
+      console.log('LOGIN API CONNECTION TEST:', test);
+      // Auto-set manual backend IP if connection test fails and IP is obvious
+      if (!test.success && test.url) {
+        const urlParts = /http:\/\/(.+?):\d+/.exec(test.url);
+        if (urlParts && urlParts[1]) {
+          networkDebug.setManualBackendIP(urlParts[1]);
+          console.log('AUTO-SET MANUAL BACKEND IP to:', urlParts[1]);
+        }
+      }
+    } catch (e) {
+      console.warn('LOGIN DEBUG failed:', e);
+    }
     
     try {
       console.log('Attempting login with:', data.email);
       await login({ email: data.email, password: data.password });
       console.log('Login successful');
     } catch (error: any) {
-      console.error('Login error:', error);
+      // Deeply extract the best possible error message from Axios for the user and developers
+      let extractedError = error?.message;
+      if (error.response?.data?.message) {
+        extractedError = error.response.data.message;
+      } else if (error.response?.data) {
+        extractedError = JSON.stringify(error.response.data);
+      } else if (error.message) {
+        extractedError = error.message;
+      } else {
+        extractedError = 'Login failed, unknown error.';
+      }
+      setError(extractedError);
+      console.error('Login error:', extractedError, error);
       
-      if (error.message?.includes('verify your email')) {
+      if (error.response?.data?.message) {
+        setError(error.response.data.message);
+      } else if (error.message?.includes('verify your email')) {
         const message = 'Please verify your email before logging in.';
         setError(message);
       } else {

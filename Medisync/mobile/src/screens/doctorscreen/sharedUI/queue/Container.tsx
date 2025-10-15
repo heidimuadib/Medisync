@@ -15,7 +15,7 @@ export type QueueEntry = {
   patient_name: string;
   doctor_id: string;
   queue_number: number;
-  status: 'WAITING' | 'IN_CONSULTATION' | 'FINISHED' | string;
+  status: 'WAITING' | 'SERVING' | 'DONE' | string;
   reason_for_visit?: string;
   check_in_time: Date;
   consultation_start_time?: Date;
@@ -154,9 +154,9 @@ export default function Container() {
     };
   }, [socket, doctorId]);
 
-  const nowServing = useMemo(() => queue.find(q => q.status === 'IN_CONSULTATION'), [queue]);
+  const nowServing = useMemo(() => queue.find(q => q.status === 'SERVING'), [queue]);
   const waiting = useMemo(() => queue.filter(q => q.status === 'WAITING'), [queue]);
-  const finished = useMemo(() => queue.filter(q => q.status === 'FINISHED'), [queue]);
+  const finished = useMemo(() => queue.filter(q => q.status === 'DONE'), [queue]);
 
   // Debug logging
   console.log('Container - Queue data:', { 

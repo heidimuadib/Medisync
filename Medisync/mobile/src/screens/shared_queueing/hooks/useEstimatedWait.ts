@@ -29,7 +29,7 @@ export const useEstimatedWait = ({
   const [isUpdating, setIsUpdating] = useState(false);
 
   const calculateEstimatedWait = useCallback(() => {
-    const isInQueue = status === QueueStatus.WAITING || status === QueueStatus.CALLED || status === QueueStatus.IN_CONSULTATION;
+    const isInQueue = status === QueueStatus.WAITING || status === QueueStatus.CALLING || status === QueueStatus.SERVING;
     
     if (!isInQueue) return null;
     

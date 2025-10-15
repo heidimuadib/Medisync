@@ -18,7 +18,7 @@ type QueueEntry = {
   patient_name: string;
   doctor_id: string;
   queue_number: number;
-  status: 'WAITING' | 'IN_CONSULTATION' | 'FINISHED' | string;
+  status: 'WAITING' | 'SERVING' | 'DONE' | string;
   reason_for_visit?: string;
   check_in_time: Date;
   consultation_start_time?: Date;
@@ -88,9 +88,9 @@ export default function QueueModal({
     switch (status) {
       case 'WAITING':
         return '#f59e0b';
-      case 'IN_CONSULTATION':
+      case 'SERVING':
         return '#10b981';
-      case 'FINISHED':
+      case 'DONE':
         return '#6b7280';
       default:
         return '#6b7280';
@@ -101,9 +101,9 @@ export default function QueueModal({
     switch (status) {
       case 'WAITING':
         return 'Waiting';
-      case 'IN_CONSULTATION':
+      case 'SERVING':
         return 'In Consultation';
-      case 'FINISHED':
+      case 'DONE':
         return 'Finished';
       default:
         return status;

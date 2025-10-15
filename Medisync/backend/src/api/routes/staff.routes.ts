@@ -3,13 +3,11 @@ import {
   getAllAppointments,
   getAllQueueData,
   updateAppointmentStatus,
-  updateQueueStatus,
   addPatientToQueue,
+  markPatientAsArrived,
   callPatient,
   recallPatient,
-  markAsDone,
-  markAsNoShow,
-  markAsArrived
+  markPatientAsNoShow
 } from '../modules/staff/staff.controller';
 import { protect } from '../middleware/auth.middleware';
 
@@ -21,13 +19,11 @@ router.get('/queue', protect, getAllQueueData);
 router.post('/queue/add-patient', protect, addPatientToQueue);
 
 // Queue management actions
+router.post('/queue/:queueEntryId/mark-arrived', protect, markPatientAsArrived);
 router.post('/queue/:queueEntryId/call', protect, callPatient);
 router.post('/queue/:queueEntryId/recall', protect, recallPatient);
-router.post('/queue/:queueEntryId/mark-arrived', protect, markAsArrived);
-router.post('/queue/:queueEntryId/mark-done', protect, markAsDone);
-router.post('/queue/:queueEntryId/mark-no-show', protect, markAsNoShow);
+router.post('/queue/:queueEntryId/mark-no-show', protect, markPatientAsNoShow);
 
 router.patch('/appointments/:id', protect, updateAppointmentStatus);
-router.patch('/queue/:id', protect, updateQueueStatus);
 
 export default router;

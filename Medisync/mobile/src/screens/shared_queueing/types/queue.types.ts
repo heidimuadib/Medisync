@@ -2,9 +2,10 @@
 
 export enum QueueStatus {
   WAITING = 'WAITING',
-  CALLED = 'CALLED',
-  IN_CONSULTATION = 'IN_CONSULTATION',
-  FINISHED = 'FINISHED',
+  ARRIVED = 'ARRIVED',
+  CALLING = 'CALLING',
+  SERVING = 'SERVING',
+  DONE = 'DONE',
   CANCELLED = 'CANCELLED',
 }
 
@@ -20,53 +21,62 @@ export enum UserRole {
 }
 
 // Base interfaces
+export interface Patient {
+  id: string;
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber?: string;
+  profilePictureUrl?: string;
+}
+
+export interface Doctor {
+  id: string;
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  specialization?: string;
+  rating?: number;
+  consultationFee?: number;
+  profilePictureUrl?: string;
+}
+
 export interface BaseQueueEntry {
   id: string;
   queueNumber: string;
   status: QueueStatus;
   type: QueueType;
+  reasonForVisit?: string;
+  checkInTime?: string;
+  consultationStartTime?: string;
+  consultationEndTime?: string;
+  appointmentId?: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface DoctorQueueEntry extends BaseQueueEntry {
-  patient: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-  reasonForVisit?: string;
+  patient: Patient;
+  patientId: string;
   peopleAhead: number;
   etaMinutes?: number;
 }
 
 export interface PatientQueueEntry extends BaseQueueEntry {
-  doctor: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    specialization?: string;
-  };
-  reasonForVisit?: string;
+  doctor: Doctor;
+  patientId: string;
   peopleAhead: number;
   etaMinutes?: number;
+  isNext?: boolean;
 }
 
 export interface StaffQueueEntry extends BaseQueueEntry {
-  patient: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-  doctor: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    specialization?: string;
-  };
-  reasonForVisit?: string;
+  patient: Patient;
+  doctor: Doctor;
+  patientId: string;
+  doctorId: string;
   peopleAhead: number;
   etaMinutes?: number;
 }
@@ -75,8 +85,11 @@ export interface StaffQueueEntry extends BaseQueueEntry {
 export interface QueueStats {
   total: number;
   waiting: number;
-  inConsultation: number;
-  finished: number;
+  arrived: number;
+  calling: number;
+  serving: number;
+  done: number;
+  cancelled: number;
   walkInCount: number;
   scheduledCount: number;
 }
@@ -113,6 +126,7 @@ export interface QueueFilters {
 
 export interface DoctorQueueFilters extends QueueFilters {
   patientName?: string;
+  showOnlyWaiting?: boolean;
 }
 
 export interface PatientQueueFilters extends QueueFilters {
@@ -130,6 +144,8 @@ export interface QueueError {
   message: string;
   code?: string;
   status?: number;
+  field?: string;
+  details?: any;
 }
 
 export interface UseQueueReturn {
@@ -271,15 +287,17 @@ export interface QueueQuickActionConfig {
 export const getQueueStatusColor = (status: QueueStatus): string => {
   switch (status) {
     case QueueStatus.WAITING:
-      return '#f59e0b';
-    case QueueStatus.CALLED:
-      return '#8b5cf6';
-    case QueueStatus.IN_CONSULTATION:
-      return '#3b82f6';
-    case QueueStatus.FINISHED:
-      return '#10b981';
+      return '#f59e0b'; // amber
+    case QueueStatus.ARRIVED:
+      return '#8b5cf6'; // purple
+    case QueueStatus.CALLING:
+      return '#3b82f6'; // blue
+    case QueueStatus.SERVING:
+      return '#10b981'; // emerald
+    case QueueStatus.DONE:
+      return '#6b7280'; // gray
     case QueueStatus.CANCELLED:
-      return '#ef4444';
+      return '#ef4444'; // red
     default:
       return '#6b7280';
   }
@@ -289,12 +307,14 @@ export const getQueueStatusLabel = (status: QueueStatus): string => {
   switch (status) {
     case QueueStatus.WAITING:
       return 'Waiting';
-    case QueueStatus.CALLED:
-      return 'Called';
-    case QueueStatus.IN_CONSULTATION:
-      return 'In Consultation';
-    case QueueStatus.FINISHED:
-      return 'Finished';
+    case QueueStatus.ARRIVED:
+      return 'Arrived';
+    case QueueStatus.CALLING:
+      return 'Calling';
+    case QueueStatus.SERVING:
+      return 'Serving';
+    case QueueStatus.DONE:
+      return 'Done';
     case QueueStatus.CANCELLED:
       return 'Cancelled';
     default:

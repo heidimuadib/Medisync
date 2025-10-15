@@ -176,8 +176,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch (error: any) {
-        console.error('Login error:', error.response?.data || error.message);
-        throw new Error(error.response?.data?.message || 'Login failed.');
+        let errMsg = 'Login failed.';
+        if (error.response?.data?.message) {
+          errMsg = error.response.data.message;
+        } else if (error.message) {
+          errMsg = error.message;
+        }
+        console.error('Login error:', errMsg);
+        throw new Error(errMsg);
       }
     },
 

@@ -4,6 +4,20 @@ import axios from 'axios';
 
 export const getUserPushToken = async (userId: string): Promise<string | null> => {
   try {
+    // Check if notifications table exists first
+    const tableCheck = await pool.query(`
+      SELECT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_schema = 'public' 
+        AND table_name = 'notifications'
+      );
+    `);
+    
+    if (!tableCheck.rows[0].exists) {
+      console.log('Notifications table does not exist, returning null for push token');
+      return null;
+    }
+    
     const result = await pool.query(
       'SELECT push_token FROM notifications WHERE user_id = $1 AND push_token IS NOT NULL ORDER BY created_at DESC LIMIT 1',
       [userId]
@@ -19,6 +33,45 @@ export const getNotifications = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
     if (!userId) { return res.status(401).json({ message: 'User not authenticated' }); }
+    
+    // First check if notifications table exists
+    const tableCheck = await pool.query(`
+      SELECT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_schema = 'public' 
+        AND table_name = 'notifications'
+      );
+    `);
+    
+    if (!tableCheck.rows[0].exists) {
+      console.log('Notifications table does not exist, creating it...');
+      // Create the notifications table
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS notifications (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          notification_type VARCHAR(50) NOT NULL,
+          title VARCHAR(255) NOT NULL,
+          message TEXT NOT NULL,
+          is_read BOOLEAN DEFAULT false,
+          related_entity_id UUID,
+          push_token TEXT,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+          updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+        );
+      `);
+      
+      // Create indexes
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+        CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
+        CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at);
+        CREATE INDEX IF NOT EXISTS idx_notifications_push_token ON notifications(push_token);
+      `);
+      
+      console.log('Notifications table created successfully');
+    }
+    
     const result = await pool.query(
       `SELECT id, user_id, notification_type, title, message, is_read, related_entity_id, created_at
        FROM notifications 
@@ -69,6 +122,44 @@ export const registerPushToken = async (req: Request, res: Response) => {
     if (!push_token) { 
       console.log('❌ No push token provided');
       return res.status(400).json({ message: 'Push token is required' }); 
+    }
+    
+    // Check if notifications table exists first
+    const tableCheck = await pool.query(`
+      SELECT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_schema = 'public' 
+        AND table_name = 'notifications'
+      );
+    `);
+    
+    if (!tableCheck.rows[0].exists) {
+      console.log('Notifications table does not exist, creating it...');
+      // Create the notifications table
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS notifications (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          notification_type VARCHAR(50) NOT NULL,
+          title VARCHAR(255) NOT NULL,
+          message TEXT NOT NULL,
+          is_read BOOLEAN DEFAULT false,
+          related_entity_id UUID,
+          push_token TEXT,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+          updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+        );
+      `);
+      
+      // Create indexes
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+        CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
+        CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at);
+        CREATE INDEX IF NOT EXISTS idx_notifications_push_token ON notifications(push_token);
+      `);
+      
+      console.log('Notifications table created successfully');
     }
     
     const existingToken = await pool.query(

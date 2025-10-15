@@ -164,6 +164,17 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         console.log('SocketContext - Patient updated:', data);
       });
 
+      // Listen for the actual events we're broadcasting from backend
+      newSocket.on('queue:status_update', (data) => {
+        console.log('SocketContext - Queue status update received:', data);
+        // This will trigger a refresh of queue data
+      });
+
+      newSocket.on('queue:patient_joined', (data) => {
+        console.log('SocketContext - Patient joined queue (new event):', data);
+        // This will trigger a refresh of queue data
+      });
+
       return newSocket;
     } catch (error) {
       console.error('SocketContext - Failed to create socket connection:', error);

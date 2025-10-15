@@ -121,8 +121,18 @@ class QueueService {
       params.append('page', page.toString());
       params.append('limit', limit.toString());
 
+      // Get the current user's ID from the auth headers
+      const token = await secureStorage.getItem('access_token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+      
+      // Decode the JWT token to get the user ID
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      const doctorId = payload.id;
+
       const response = await axios.get(
-        `${this.baseUrl}/doctor/queue?${params.toString()}`,
+        `${this.baseUrl}/queue/doctor/${doctorId}?${params.toString()}`,
         headers
       );
 
@@ -136,12 +146,12 @@ class QueueService {
     }
   }
 
-  // Call next patient
-  async callNextPatient(): Promise<{ success: boolean; message?: string }> {
+  // Start serving patient (CALLING → SERVING)
+  async startServingPatient(queueEntryId: string): Promise<{ success: boolean; message?: string }> {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.post(
-        `${this.baseUrl}/doctor/queue/call-next`,
+        `${this.baseUrl}/doctor/queue/${queueEntryId}/start-serving`,
         {},
         headers
       );
@@ -152,28 +162,12 @@ class QueueService {
     }
   }
 
-  // Mark patient as finished
-  async markPatientAsFinished(queueEntryId: string): Promise<{ success: boolean; message?: string }> {
+  // Mark patient as done (SERVING → DONE)
+  async markPatientAsDone(queueEntryId: string): Promise<{ success: boolean; message?: string }> {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.post(
-        `${this.baseUrl}/doctor/queue/${queueEntryId}/mark-finished`,
-        {},
-        headers
-      );
-
-      return response.data;
-    } catch (error) {
-      throw handleApiError(error);
-    }
-  }
-
-  // Skip patient
-  async skipPatient(queueEntryId: string): Promise<{ success: boolean; message?: string }> {
-    try {
-      const headers = await getAuthHeaders();
-      const response = await axios.post(
-        `${this.baseUrl}/doctor/queue/${queueEntryId}/skip`,
+        `${this.baseUrl}/doctor/queue/${queueEntryId}/mark-done`,
         {},
         headers
       );
@@ -272,18 +266,25 @@ class QueueService {
 
 
   // ========================================
-  // STAFF ENDPOINTS
+  // STAFF ENDPOINTS (Updated for new flow)
   // ========================================
 
-  // Get staff queue (all queues for management)
+  // Get staff queue with filters and pagination
   async getStaffQueue(
     filters: StaffQueueFilters = {}, 
     page = 1, 
     limit = 20
   ): Promise<{ queue: StaffQueueEntry[]; stats: StaffQueueStats; pagination?: any }> {
     try {
+      console.log('🔍 getStaffQueue called with filters:', filters, 'page:', page, 'limit:', limit);
+      
       const headers = await getAuthHeaders();
+      console.log('🔍 getStaffQueue headers:', headers);
+      
+      // Build query parameters
       const params = new URLSearchParams();
+      params.append('page', page.toString());
+      params.append('limit', limit.toString());
       
       if (filters.status) params.append('status', filters.status);
       if (filters.type) params.append('type', filters.type);
@@ -292,33 +293,45 @@ class QueueService {
       if (filters.patientName) params.append('patientName', filters.patientName);
       if (filters.doctorName) params.append('doctorName', filters.doctorName);
       if (filters.searchQuery) params.append('search', filters.searchQuery);
-      if (filters.showPendingOnly) params.append('showPendingOnly', String(filters.showPendingOnly));
+      if (filters.showPendingOnly) params.append('showPendingOnly', filters.showPendingOnly.toString());
+
+      const url = `${this.baseUrl}/queue/staff/queue?${params.toString()}`;
+      console.log('🔍 getStaffQueue URL:', url);
+
+      const response = await axios.get(url, headers);
+      console.log('🔍 getStaffQueue response:', response.data);
+
+      // Transform the response data
+      const queue = response.data.queue?.map((raw: any) => {
+        const normalized = this.normalizeStaffQueueEntry(raw);
+        console.log('🔍 Queue entry normalized:', {
+          id: normalized.id,
+          originalType: raw.type || raw.queue_type,
+          normalizedType: normalized.type,
+          queueNumber: normalized.queueNumber
+        });
+        return normalized;
+      }) || [];
+      const stats = response.data.stats || {};
+      const pagination = response.data.pagination;
       
-      params.append('page', page.toString());
-      params.append('limit', limit.toString());
+      console.log('🔍 getStaffQueue transformed queue:', queue);
+      console.log('🔍 getStaffQueue stats:', stats);
 
-      const response = await axios.get(
-        `${this.baseUrl}/queue/staff/queue?${params.toString()}`,
-        headers
-      );
-
-      return {
-        queue: response.data.queue?.map(this.normalizeStaffQueueEntry) || [],
-        stats: this.normalizeStaffQueueStats(response.data.stats || {}),
-        pagination: response.data.pagination,
-      };
+      return { queue, stats, pagination };
     } catch (error) {
+      console.error('❌ getStaffQueue error:', error);
       throw handleApiError(error);
     }
   }
 
-  // Approve queue entry
-  async approveQueueEntry(queueEntryId: string, notes?: string): Promise<{ success: boolean; message?: string }> {
+  // Mark patient as arrived (WAITING → ARRIVED)
+  async markPatientAsArrived(queueEntryId: string): Promise<{ success: boolean; message?: string }> {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.post(
-        `${this.baseUrl}/staff/queue/${queueEntryId}/approve`,
-        { notes },
+        `${this.baseUrl}/queue/staff/queue/${queueEntryId}/mark-arrived`,
+        {},
         headers
       );
 
@@ -328,13 +341,45 @@ class QueueService {
     }
   }
 
-  // Reject queue entry
-  async rejectQueueEntry(queueEntryId: string, reason: string): Promise<{ success: boolean; message?: string }> {
+  // Call patient (ARRIVED → CALLING)
+  async callPatient(queueEntryId: string): Promise<{ success: boolean; message?: string }> {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.post(
-        `${this.baseUrl}/staff/queue/${queueEntryId}/reject`,
-        { reason },
+        `${this.baseUrl}/queue/staff/queue/${queueEntryId}/call`,
+        {},
+        headers
+      );
+
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
+  // Recall patient (CALLING → CALLING with notification)
+  async recallPatient(queueEntryId: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.post(
+        `${this.baseUrl}/queue/staff/queue/${queueEntryId}/recall`,
+        {},
+        headers
+      );
+
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
+  // Mark patient as no show (CALLING → CANCELLED)
+  async markPatientAsNoShow(queueEntryId: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.post(
+        `${this.baseUrl}/queue/staff/queue/${queueEntryId}/mark-no-show`,
+        {},
         headers
       );
 
@@ -422,7 +467,8 @@ class QueueService {
       updatedAt: raw.updatedAt || raw.updated_at,
       appointmentId: raw.appointmentId || raw.appointment_id,
       patient,
-      doctorId: raw.doctorId || raw.doctor_id,
+      patientId: raw.patientId || raw.patient_id,
+      peopleAhead: raw.peopleAhead || raw.people_ahead || 0,
     };
   };
 
@@ -470,8 +516,23 @@ class QueueService {
   };
 
   private normalizeStaffQueueEntry = (raw: any): StaffQueueEntry => {
+    console.log('🔍 normalizeStaffQueueEntry: Raw data:', raw);
+    console.log('🔍 normalizeStaffQueueEntry: queue_type:', raw.queue_type);
+    console.log('🔍 normalizeStaffQueueEntry: type:', raw.type);
+    
     const patientRaw = raw.patient || {};
-    const doctorRaw = raw.doctor || {};
+    const doctorRaw = raw.doctor || {
+      // Fallback: try to get doctor data from raw object if doctor object is missing
+      id: raw.doctor_id,
+      firstName: raw.doctor_first_name,
+      lastName: raw.doctor_last_name,
+      specialization: raw.doctor_specialization,
+      consultationFee: raw.doctor_consultation_fee
+    };
+    
+    console.log('🔍 normalizeStaffQueueEntry: doctorRaw:', doctorRaw);
+    console.log('🔍 normalizeStaffQueueEntry: doctorRaw.firstName:', doctorRaw.firstName);
+    console.log('🔍 normalizeStaffQueueEntry: doctorRaw.lastName:', doctorRaw.lastName);
 
     const patient: Patient = {
       id: patientRaw.id,
@@ -511,6 +572,7 @@ class QueueService {
       doctor,
       patientId: raw.patientId || raw.patient_id,
       doctorId: raw.doctorId || raw.doctor_id,
+      peopleAhead: raw.peopleAhead || raw.people_ahead || 0,
     };
   };
 
@@ -518,8 +580,11 @@ class QueueService {
     return {
       total: raw.total || 0,
       waiting: raw.waiting || 0,
-      inConsultation: raw.inConsultation || raw.in_consultation || 0,
-      finished: raw.finished || 0,
+      arrived: raw.arrived || 0,
+      calling: raw.calling || 0,
+      serving: raw.serving || 0,
+      done: raw.done || 0,
+      cancelled: raw.cancelled || 0,
       walkInCount: raw.walkInCount || raw.walk_in_count || 0,
       scheduledCount: raw.scheduledCount || raw.scheduled_count || 0,
       averageWaitTime: raw.averageWaitTime || raw.average_wait_time,
@@ -534,8 +599,11 @@ class QueueService {
     return {
       total: raw.total || 0,
       waiting: raw.waiting || 0,
-      inConsultation: raw.inConsultation || raw.in_consultation || 0,
-      finished: raw.finished || 0,
+      arrived: raw.arrived || 0,
+      calling: raw.calling || 0,
+      serving: raw.serving || 0,
+      done: raw.done || 0,
+      cancelled: raw.cancelled || 0,
       walkInCount: raw.walkInCount || raw.walk_in_count || 0,
       scheduledCount: raw.scheduledCount || raw.scheduled_count || 0,
       averageWaitTime: raw.averageWaitTime || raw.average_wait_time,
@@ -544,6 +612,55 @@ class QueueService {
       completedToday: raw.completedToday || raw.completed_today,
     };
   };
+
+  // ========================================
+  // STAFF QUEUE MANAGEMENT METHODS
+  // ========================================
+
+  // Skip patient
+  async skipPatient(queueId: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.post(
+        `${this.baseUrl}/queue/staff/queue/${queueId}/skip`,
+        {},
+        headers
+      );
+      return { success: true, message: response.data.message };
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
+  // Start consultation
+  async startConsultation(queueId: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.post(
+        `${this.baseUrl}/queue/staff/queue/${queueId}/start-consultation`,
+        {},
+        headers
+      );
+      return { success: true, message: response.data.message };
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
+  // Finish consultation
+  async finishConsultation(queueId: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.post(
+        `${this.baseUrl}/queue/staff/queue/${queueId}/finish`,
+        {},
+        headers
+      );
+      return { success: true, message: response.data.message };
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
 }
 
 // Export singleton instance
@@ -553,21 +670,24 @@ export const queueService = new QueueService();
 export const {
   // Doctor functions
   getDoctorQueue,
-  callNextPatient,
-  markPatientAsFinished,
-  skipPatient,
+  startServingPatient,
+  markPatientAsDone,
   
   // Patient functions
   getPatientQueueStatus,
   joinWalkInQueue,
   leaveQueue,
   confirmReady,
-  getPatientWalkInHistory,
   
   // Staff functions
   getStaffQueue,
-  approveQueueEntry,
-  rejectQueueEntry,
+  markPatientAsArrived,
+  callPatient,
+  recallPatient,
+  skipPatient,
+  startConsultation,
+  finishConsultation,
+  markPatientAsNoShow,
   
   // Shared functions
   getQueueDetails,

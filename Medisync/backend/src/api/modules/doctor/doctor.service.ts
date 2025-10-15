@@ -14,7 +14,7 @@ export const getDoctorAppointments = async (doctorUserId: string) => {
     JOIN patients p ON a.patient_id = p.id
     JOIN doctors d ON a.doctor_id = d.id
     WHERE d.user_id = $1 AND a.appointment_date = CURRENT_DATE
-    ORDER BY a.appointment_time ASC`,
+    ORDER BY a.appointment_date ASC`,
     [doctorUserId]
   );
   return result.rows.map((row: any) => ({
@@ -27,9 +27,16 @@ export const getDoctorAppointments = async (doctorUserId: string) => {
 };
 
 export const getDoctorQueue = async (doctorUserId: string) => {
+  console.log('🔍 getDoctorQueue called with doctorUserId:', doctorUserId);
+  
   const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
-  if (doctorResult.rowCount === 0) { return []; }
+  if (doctorResult.rowCount === 0) { 
+    console.log('❌ No doctor found for user_id:', doctorUserId);
+    return []; 
+  }
   const doctorId = doctorResult.rows[0].id;
+  console.log('✅ Found doctor with id:', doctorId);
+  
   const result = await pool.query(
     `SELECT 
       q.queue_type,
@@ -51,10 +58,22 @@ export const getDoctorQueue = async (doctorUserId: string) => {
       q.updated_at
     FROM queue q
     JOIN patients p ON q.patient_id = p.id
-    WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE
+    WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE 
+      AND q.status IN ('ARRIVED', 'CALLING', 'SERVING', 'DONE')
     ORDER BY q.queue_number ASC`,
     [doctorId]
   );
+  
+  console.log('📊 Query result:', {
+    totalRows: result.rowCount,
+    rows: result.rows.map(r => ({ 
+      id: r.id, 
+      status: r.status, 
+      queue_number: r.queue_number,
+      patient_name: `${r.patient_first_name} ${r.patient_last_name}`
+    }))
+  });
+  
   return result.rows.map((row: any) => ({
     id: row.id,
     queue_type: row.queue_type,
@@ -71,7 +90,19 @@ export const getDoctorQueue = async (doctorUserId: string) => {
     handled_by_staff_id: row.handled_by_staff_id,
     created_by_staff_id: row.created_by_staff_id,
     created_at: row.created_at,
-    updated_at: row.updated_at
+    updated_at: row.updated_at,
+    // Add the expected patient object structure for UI compatibility
+    patient: {
+      firstName: row.patient_first_name,
+      middleName: row.patient_middle_name,
+      lastName: row.patient_last_name,
+      id: row.patient_id
+    },
+    // Add other expected fields for UI compatibility
+    queueNumber: row.queue_number,
+    checkInTime: row.check_in_time,
+    reasonForVisit: row.reason_for_visit,
+    type: row.queue_type === 'walk-in' ? 'WALK_IN' : 'SCHEDULED'
   }));
 };
 
@@ -80,7 +111,6 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
     `SELECT 
       a.id,
       a.appointment_date,
-      a.appointment_time,
       a.status,
       a.reason_for_visit,
       a.notes,
@@ -101,7 +131,7 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
     JOIN users u ON p.user_id = u.id
     JOIN doctors d ON a.doctor_id = d.id
     WHERE d.user_id = $1 AND a.appointment_date = CURRENT_DATE
-    ORDER BY a.appointment_time ASC`,
+    ORDER BY a.appointment_date ASC`,
     [doctorUserId]
   );
   return result.rows.map((row: any) => ({
@@ -120,7 +150,6 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       profilePictureUrl: row.patient_profile_picture 
     },
     appointmentDate: row.appointment_date,
-    appointmentTime: row.appointment_time,
     status: row.status,
     reasonForVisit: row.reason_for_visit,
     notes: row.notes,
@@ -134,7 +163,6 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
     `SELECT 
       a.id,
       a.appointment_date,
-      a.appointment_time,
       a.status,
       a.reason_for_visit,
       a.notes,
@@ -158,7 +186,7 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       AND a.appointment_date >= CURRENT_DATE 
       AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days'
       AND a.status IN ('SCHEDULED', 'IN_PROGRESS')
-    ORDER BY a.appointment_date ASC, a.appointment_time ASC`,
+    ORDER BY a.appointment_date ASC`,
     [doctorUserId]
   );
   return result.rows.map((row: any) => ({
@@ -177,7 +205,6 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       profilePictureUrl: row.patient_profile_picture 
     },
     appointmentDate: row.appointment_date,
-    appointmentTime: row.appointment_time,
     status: row.status,
     reasonForVisit: row.reason_for_visit,
     notes: row.notes,

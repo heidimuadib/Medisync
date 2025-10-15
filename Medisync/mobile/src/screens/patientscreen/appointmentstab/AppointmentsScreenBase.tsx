@@ -36,6 +36,11 @@ export default function AppointmentsScreenBase() {
   // Use shared handlers hook
   const { handleAppointmentPress, handleAppointmentAction } = useAppointmentHandlers();
 
+  // Debug logging
+  useEffect(() => {
+    console.log('🔍 AppointmentsScreenBase: filters changed to:', filters);
+  }, [filters]);
+
   const {
     appointments,
     stats,
@@ -45,8 +50,8 @@ export default function AppointmentsScreenBase() {
     loadMoreAppointments,
     hasMore
   } = usePatientAppointments(filters, {
-    autoRefresh: false,
-    refreshInterval: 30000
+    autoRefresh: true,
+    refreshInterval: 10000
   });
 
   const handleRefresh = useCallback(async () => {

@@ -19,17 +19,17 @@ export const syncAppointmentStatusWithQueue = async (queueId: string, queueStatu
     
     // Map queue status to appointment status
     switch (queueStatus) {
-      case 'IN_CONSULTATION':
+      case 'SERVING':
         appointmentStatus = 'IN_PROGRESS';
         break;
-      case 'FINISHED':
+      case 'DONE':
         appointmentStatus = 'COMPLETED';
         break;
       case 'CANCELLED':
         appointmentStatus = 'CANCELLED';
         break;
       default:
-        // For WAITING, CALLED - keep appointment as APPROVED
+        // For WAITING, ARRIVED, CALLING - keep appointment as APPROVED
         appointmentStatus = 'APPROVED';
         break;
     }
@@ -85,7 +85,8 @@ const getDoctorQueueDirect = async (doctorUserId: string) => {
       q.updated_at
     FROM queue q
     JOIN patients p ON q.patient_id = p.id
-    WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE
+    WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE 
+      AND q.status IN ('ARRIVED', 'CALLING', 'SERVING', 'DONE')
     ORDER BY q.queue_number ASC`,
     [doctorId]
   );
@@ -134,8 +135,8 @@ export const getQueueStats = async (doctorId: string) => {
   return {
     total: combinedQueue.length,
     waiting: combinedQueue.filter(p => p.status === 'WAITING').length,
-    inConsultation: combinedQueue.filter(p => p.status === 'IN_CONSULTATION').length,
-    finished: combinedQueue.filter(p => p.status === 'FINISHED').length,
+      serving: combinedQueue.filter(p => p.status === 'SERVING').length,
+    finished: combinedQueue.filter(p => p.status === 'DONE').length,
     walkInCount: combinedQueue.filter(p => p.queue_type === 'walk-in').length,
     scheduledCount: combinedQueue.filter(p => p.queue_type === 'scheduled').length
   };

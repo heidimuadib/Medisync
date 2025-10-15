@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 export enum QueueAction {
   VIEW_QUEUE = 'VIEW_QUEUE',
   CALL_NEXT = 'CALL_NEXT',
-  MARK_FINISHED = 'MARK_FINISHED',
+  MARK_DONE = 'MARK_DONE',
   SKIP_PATIENT = 'SKIP_PATIENT',
   JOIN_QUEUE = 'JOIN_QUEUE',
   LEAVE_QUEUE = 'LEAVE_QUEUE',
@@ -27,7 +27,7 @@ export const rolePermissions = {
   [UserRole.DOCTOR]: [
     QueueAction.VIEW_QUEUE,
     QueueAction.CALL_NEXT,
-    QueueAction.MARK_FINISHED,
+    QueueAction.MARK_DONE,
     QueueAction.SKIP_PATIENT,
     QueueAction.VIEW_DETAILS,
     QueueAction.MANAGE_QUEUE,
@@ -73,7 +73,7 @@ export const canCallPatient = (userRole: UserRole): boolean => {
 };
 
 export const canMarkFinished = (userRole: UserRole): boolean => {
-  return canPerformAction(userRole, QueueAction.MARK_FINISHED);
+  return canPerformAction(userRole, QueueAction.MARK_DONE);
 };
 
 export const canJoinQueue = (userRole: UserRole): boolean => {
@@ -101,7 +101,7 @@ export const getAvailableActions = (userRole: UserRole): QueueAction[] => {
 export const actionDescriptions = {
   [QueueAction.VIEW_QUEUE]: 'View queue information',
   [QueueAction.CALL_NEXT]: 'Call next patient',
-  [QueueAction.MARK_FINISHED]: 'Mark consultation as finished',
+  [QueueAction.MARK_DONE]: 'Mark consultation as finished',
   [QueueAction.SKIP_PATIENT]: 'Skip current patient',
   [QueueAction.JOIN_QUEUE]: 'Join the queue',
   [QueueAction.LEAVE_QUEUE]: 'Leave the queue',

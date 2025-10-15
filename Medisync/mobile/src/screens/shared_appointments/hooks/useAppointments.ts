@@ -195,17 +195,27 @@ export const usePatientAppointments = (
   const [hasMore, setHasMore] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Sync internal filters with prop changes
+  useEffect(() => {
+    console.log('🔍 usePatientAppointments: initialFilters prop changed to:', initialFilters);
+    setFilters(initialFilters);
+  }, [initialFilters]);
+
   // Load appointments
   const loadAppointments = useCallback(async (page = 1, reset = false) => {
     try {
+      console.log('🔍 loadAppointments called with:', { page, reset, filters });
       setLoading(true);
       setError(null);
 
       const response = await appointmentService.getPatientAppointments(filters, page, 20);
+      console.log('🔍 loadAppointments response:', response);
       
       if (reset || page === 1) {
+        console.log('🔍 Resetting appointments to:', response.appointments);
         setAppointments(response.appointments);
       } else {
+        console.log('🔍 Appending appointments');
         setAppointments(prev => [...prev, ...response.appointments]);
       }
 
@@ -252,10 +262,10 @@ export const usePatientAppointments = (
 
   // Load appointments when filters change
   useEffect(() => {
-    if (initialLoad) {
-      loadAppointments(1, true);
-    }
-  }, [filters, loadAppointments, initialLoad]);
+    console.log('🔍 usePatientAppointments: useEffect triggered, filters:', filters);
+    console.log('🔍 usePatientAppointments: loadAppointments function:', loadAppointments);
+    loadAppointments(1, true);
+  }, [filters, loadAppointments]);
 
   // Auto-refresh setup
   useEffect(() => {

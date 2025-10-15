@@ -21,4 +21,5 @@ pool.on('connect', () => {
 pool.on('error', (err) => {
   console.error('Database connection error:', err);
   console.log('Continuing without database connection...');
+  console.log('The application will use mock data for development when database is unavailable.');
 });

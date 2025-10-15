@@ -4,7 +4,7 @@ import { useSocket } from '../../../../context/SocketContext';
 import { fetchDoctorQueue, advanceDoctorQueue } from '../../../../services/doctorService';
 
 export type QueueType = 'SCHEDULED' | 'WALK_IN';
-export type QueueStatus = 'WAITING' | 'IN_CONSULTATION' | 'FINISHED' | string;
+export type QueueStatus = 'WAITING' | 'ARRIVED' | 'CALLING' | 'SERVING' | 'DONE' | 'CANCELLED' | string;
 
 export interface DoctorQueueItem {
   id: string;

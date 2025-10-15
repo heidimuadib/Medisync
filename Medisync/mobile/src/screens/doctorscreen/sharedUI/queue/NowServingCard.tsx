@@ -9,7 +9,7 @@ export type QueueEntry = {
   patient_name: string;
   doctor_id: string;
   queue_number: number;
-  status: 'WAITING' | 'IN_CONSULTATION' | 'FINISHED' | string;
+  status: 'WAITING' | 'SERVING' | 'DONE' | string;
   reason_for_visit?: string;
   check_in_time: Date;
   consultation_start_time?: Date;

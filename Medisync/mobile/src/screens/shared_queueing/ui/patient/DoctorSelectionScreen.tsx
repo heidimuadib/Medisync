@@ -9,8 +9,12 @@ import DoctorGrid from '../shared/DoctorGrid';
 
 type Doctor = {
   id: string;
-  first_name: string;
-  last_name: string;
+  firstName?: string;
+  lastName?: string;
+  first_name?: string; // Keep for backward compatibility
+  last_name?: string;  // Keep for backward compatibility
+  firstname?: string;  // Handle lowercase from backend
+  lastname?: string;   // Handle lowercase from backend
   specialization?: string;
   roomNumber?: string;
   isAvailable?: boolean;
@@ -41,6 +45,11 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
       setError(null);
       const data = await fetchDoctors() as Doctor[];
       console.log('DoctorSelectionScreen: Loaded doctors:', data);
+      console.log('DoctorSelectionScreen: First doctor sample:', data[0]);
+      console.log('DoctorSelectionScreen: First doctor firstName:', data[0]?.firstName);
+      console.log('DoctorSelectionScreen: First doctor lastName:', data[0]?.lastName);
+      console.log('DoctorSelectionScreen: First doctor first_name:', data[0]?.first_name);
+      console.log('DoctorSelectionScreen: First doctor last_name:', data[0]?.last_name);
       
       if (!Array.isArray(data)) {
         console.error('DoctorSelectionScreen: Invalid data format:', data);
@@ -66,12 +75,16 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
   };
 
   const filteredDoctors = doctors.filter(doctor => {
-    const matchesSearch = doctor.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         doctor.last_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         doctor.specialization?.toLowerCase().includes(searchQuery.toLowerCase());
+    // Get name values with fallbacks - handle all possible formats
+    const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
+    const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
+    
+    const matchesSearch = (firstName?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+                         (lastName?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+                         (doctor.specialization?.toLowerCase() || '').includes(searchQuery.toLowerCase());
     
     const matchesCategory = selectedCategory === 'All' || 
-                           doctor.specialization?.toLowerCase().includes(selectedCategory.toLowerCase());
+                           (doctor.specialization?.toLowerCase() || '').includes(selectedCategory.toLowerCase());
     
     return matchesSearch && matchesCategory;
   });

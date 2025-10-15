@@ -1,9 +1,10 @@
-import React, { useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions, TouchableOpacity, Alert } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
-import { useDoctorQueue, useQueueActions } from '../../hooks/useQueue';
+import { useDoctorQueue } from '../../hooks/useQueue';
 import { UserRole } from '../../permissions';
+import { QueueType } from '../../types/queue.types';
 import NowServingCard from '../shared/NowServingCard';
 
 export default function DoctorQueueContainer() {
@@ -102,43 +103,26 @@ export default function DoctorQueueContainer() {
     refreshQueue,
   } = useDoctorQueue({}, { autoRefresh: true, refreshInterval: 10000 });
 
-  const {
-    callNextPatient,
-    markAsFinished,
-    loading: actionLoading,
-  } = useQueueActions(UserRole.DOCTOR);
-
-  const nowServing = useMemo(() => queue.find(q => q.status === 'IN_CONSULTATION'), [queue]);
-  const waiting = useMemo(() => queue.filter(q => q.status === 'WAITING'), [queue]);
-  const finished = useMemo(() => queue.filter(q => q.status === 'FINISHED'), [queue]);
+  const nowServing = useMemo(() => queue.find(q => q.status === 'SERVING'), [queue]);
+  const arrivedPatients = useMemo(() => queue.filter(q => q.status === 'ARRIVED'), [queue]);
+  const finished = useMemo(() => queue.filter(q => q.status === 'DONE'), [queue]);
 
   // Debug logging
   console.log('DoctorQueueContainer - Queue data:', { 
     total: queue.length, 
-    waiting: waiting.length, 
-    nowServing: nowServing?.patient?.firstName, 
-    finished: finished.length 
+    arrivedPatients: arrivedPatients.length, 
+    nowServing: nowServing?.patient?.firstName || nowServing?.patient_name, 
+    finished: finished.length,
+    loading,
+    error: error?.message,
+    queueEntries: queue.map(q => ({ 
+      id: q.id, 
+      status: q.status, 
+      patientName: q.patient?.firstName || q.patient_name,
+      queueNumber: q.queueNumber || q.queue_number,
+      queueType: q.queue_type || q.type
+    }))
   });
-
-  // Queue management actions
-  const handleCallNextPatient = useCallback(async () => {
-    try {
-      await callNextPatient();
-      await refreshQueue();
-    } catch (error) {
-      console.error('Error calling next patient:', error);
-    }
-  }, [callNextPatient, refreshQueue]);
-
-  const handleMarkAsFinished = useCallback(async (queueEntryId: string) => {
-    try {
-      await markAsFinished(queueEntryId);
-      await refreshQueue();
-    } catch (error) {
-      console.error('Error marking patient as finished:', error);
-    }
-  }, [markAsFinished, refreshQueue]);
-
 
   // Dynamic styles based on layout configuration
   const dynamicStyles = useMemo(() => ({
@@ -206,53 +190,47 @@ export default function DoctorQueueContainer() {
                 isTablet={isTablet} 
                 isDesktop={isDesktop} 
               />
-              
-              {/* Queue Management Actions */}
-              <View style={styles.actionsSection}>
-                <Text style={styles.sectionTitle}>Queue Actions</Text>
-                <View style={styles.actionButtons}>
-                  <TouchableOpacity 
-                    style={[styles.actionButton, styles.callButton, waiting.length === 0 && styles.disabledButton]}
-                    onPress={handleCallNextPatient}
-                    disabled={waiting.length === 0 || actionLoading}
-                  >
-                    <Text style={styles.actionButtonText}>
-                      📞 Call Next Patient
-                    </Text>
-                  </TouchableOpacity>
-                  
-                  {nowServing && (
-                    <TouchableOpacity 
-                      style={[styles.actionButton, styles.finishButton]}
-                      onPress={() => handleMarkAsFinished(nowServing.id)}
-                      disabled={actionLoading}
-                    >
-                      <Text style={styles.actionButtonText}>
-                        ✅ Mark as Finished
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
             </View>
             <View style={dynamicStyles.rightColumn}>
-              {/* Waiting patients list */}
-              <View style={styles.waitingSection}>
-                <Text style={styles.sectionTitle}>Waiting Patients ({waiting.length})</Text>
-                {waiting.length > 0 ? (
-                  waiting.map((patient, index) => (
-                    <View key={patient.id} style={styles.patientItem}>
-                      <Text style={styles.queueNumber}>#{patient.queueNumber}</Text>
-                      <Text style={styles.patientName}>
-                        {patient.patient.firstName} {patient.patient.lastName}
-                      </Text>
-                      <Text style={styles.patientType}>
-                        {patient.type === 'WALK_IN' ? 'Walk-in' : 'Scheduled'}
+              {/* Arrived Patients Card */}
+              <View style={styles.arrivedSection}>
+                <Text style={styles.sectionTitle}>Arrived Patients ({arrivedPatients.length})</Text>
+                {arrivedPatients.length > 0 ? (
+                  arrivedPatients.map((patient, index) => (
+                    <View key={patient.id} style={styles.arrivedPatientCard}>
+                      <View style={styles.cardHeader}>
+                        <Text style={styles.queueNumber}>#{patient.queueNumber || patient.queue_number}</Text>
+                        <View style={styles.statusBadge}>
+                          <Text style={styles.statusText}>✅ ARRIVED</Text>
+                        </View>
+                      </View>
+                      <View style={styles.patientInfo}>
+                        <Text style={styles.patientName}>
+                          {patient.patient?.firstName && patient.patient?.lastName 
+                            ? `${patient.patient.firstName} ${patient.patient.lastName}`
+                            : patient.patient_name || 'Unknown Patient'
+                          }
+                        </Text>
+                        <Text style={styles.patientType}>
+                          {patient.type === QueueType.WALK_IN || patient.queue_type === 'walk-in' ? 'Walk-in' : 'Scheduled'}
+                        </Text>
+                      </View>
+                      {(patient.reasonForVisit || patient.reason_for_visit) && (
+                        <Text style={styles.reasonText}>
+                          Reason: {patient.reasonForVisit || patient.reason_for_visit}
+                        </Text>
+                      )}
+                      <Text style={styles.arrivedTime}>
+                        Arrived: {new Date(patient.checkInTime || patient.check_in_time).toLocaleTimeString()}
                       </Text>
                     </View>
                   ))
                 ) : (
-                  <Text style={styles.noPatients}>No patients waiting</Text>
+                  <View style={styles.emptyState}>
+                    <Text style={styles.emptyStateIcon}>👥</Text>
+                    <Text style={styles.emptyStateText}>No patients arrived yet</Text>
+                    <Text style={styles.emptyStateSubtext}>Patients marked as arrived by staff will appear here</Text>
+                  </View>
                 )}
               </View>
             </View>
@@ -275,7 +253,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
   },
-  waitingSection: {
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1e293b',
+    marginBottom: 16,
+    letterSpacing: -0.5,
+  },
+  arrivedSection: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
     padding: 20,
@@ -288,36 +273,51 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#f1f5f9',
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: 16,
-    letterSpacing: -0.5,
-  },
-  patientItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    backgroundColor: '#f8fafc',
+  arrivedPatientCard: {
+    backgroundColor: '#f0fdf4',
     borderRadius: 12,
-    marginBottom: 8,
+    padding: 16,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#bbf7d0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
   },
   queueNumber: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
-    color: '#3b82f6',
-    marginRight: 12,
-    minWidth: 40,
+    color: '#059669',
+  },
+  statusBadge: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#166534',
+  },
+  patientInfo: {
+    marginBottom: 8,
   },
   patientName: {
     fontSize: 16,
     fontWeight: '600',
     color: '#1e293b',
-    flex: 1,
+    marginBottom: 4,
   },
   patientType: {
     fontSize: 12,
@@ -327,56 +327,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
+    alignSelf: 'flex-start',
   },
-  noPatients: {
-    fontSize: 16,
-    color: '#94a3b8',
+  reasonText: {
+    fontSize: 14,
+    color: '#64748b',
     fontStyle: 'italic',
-    textAlign: 'center',
-    paddingVertical: 20,
+    marginBottom: 8,
   },
-  actionsSection: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: '#f1f5f9',
+  arrivedTime: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '500',
   },
-  actionButtons: {
-    gap: 12,
-  },
-  actionButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+  emptyState: {
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingVertical: 40,
   },
-  callButton: {
-    backgroundColor: '#3b82f6',
+  emptyStateIcon: {
+    fontSize: 48,
+    marginBottom: 16,
   },
-  finishButton: {
-    backgroundColor: '#10b981',
-  },
-  disabledButton: {
-    backgroundColor: '#9ca3af',
-    opacity: 0.6,
-  },
-  actionButtonText: {
-    color: '#ffffff',
+  emptyStateText: {
     fontSize: 16,
     fontWeight: '600',
+    color: '#64748b',
+    marginBottom: 8,
+  },
+  emptyStateSubtext: {
+    fontSize: 14,
+    color: '#94a3b8',
+    textAlign: 'center',
+    lineHeight: 20,
   },
 });
 

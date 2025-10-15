@@ -52,9 +52,9 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   }, []);
   // Handle both object status (from PatientQueueContainer) and enum status
   const isStatusObject = typeof displayStatus === 'object' && displayStatus !== null && 'joined' in displayStatus;
-  const isInQueue = isStatusObject ? displayStatus.joined : (displayStatus === QueueStatus.WAITING || displayStatus === QueueStatus.IN_CONSULTATION);
-  const isCalled = isStatusObject ? displayStatus.status === QueueStatus.IN_CONSULTATION : displayStatus === QueueStatus.IN_CONSULTATION;
-  const isServing = isStatusObject ? displayStatus.status === QueueStatus.IN_CONSULTATION : displayStatus === QueueStatus.IN_CONSULTATION;
+  const isInQueue = isStatusObject ? displayStatus.joined : (displayStatus === QueueStatus.WAITING || displayStatus === QueueStatus.SERVING);
+  const isCalled = isStatusObject ? displayStatus.status === QueueStatus.SERVING : displayStatus === QueueStatus.SERVING;
+  const isServing = isStatusObject ? displayStatus.status === QueueStatus.SERVING : displayStatus === QueueStatus.SERVING;
 
   // Estimated wait time calculations
   const calculateEstimatedWait = () => {

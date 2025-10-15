@@ -16,6 +16,7 @@ import {
   getStaffQueue
 } from '../modules/queue/queue.controller';
 import { protect } from '../middleware/auth.middleware';
+import { socketService } from '../../services/socket.service';
 
 const router = Router();
 
@@ -32,6 +33,221 @@ router.post('/test-patient/walk-in', (req, res) => {
     body: req.body,
     timestamp: new Date().toISOString()
   });
+});
+
+// Simple endpoint to list all doctors
+router.get('/list-all-doctors', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    
+    const result = await pool.query(`
+      SELECT d.user_id, d.first_name, d.last_name, u.email 
+      FROM doctors d 
+      JOIN users u ON d.user_id = u.id 
+      WHERE u.role = 'DOCTOR'
+    `);
+    
+    res.json({
+      count: result.rowCount,
+      doctors: result.rows
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to list doctors', error: error.message });
+  }
+});
+
+// Debug endpoint to see all queue entries for today
+router.get('/debug-today-queue', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const result = await pool.query(`
+      SELECT 
+        qe.id,
+        qe.queue_number,
+        qe.status,
+        qe.queue_type,
+        qe.reason_for_visit,
+        qe.queue_date,
+        qe.created_at,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name
+      FROM queue qe
+      LEFT JOIN patients p ON qe.patient_id = p.id
+      LEFT JOIN doctors d ON qe.doctor_id = d.id
+      WHERE qe.queue_date = CURRENT_DATE
+      ORDER BY qe.created_at DESC
+    `);
+    res.json({ 
+      message: 'Today\'s queue entries',
+      count: result.rowCount,
+      queueEntries: result.rows 
+    });
+  } catch (error: any) {
+    console.error('Debug today queue error:', error);
+    res.status(500).json({ message: 'Failed to get today\'s queue', error: error.message });
+  }
+});
+
+// Debug endpoint to check specific doctor
+router.get('/debug-doctor/:doctorUserId', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const { doctorUserId } = req.params;
+    
+    console.log('Debugging doctor user ID:', doctorUserId);
+    
+    // Check if doctor exists
+    const doctorResult = await pool.query('SELECT * FROM doctors WHERE user_id = $1', [doctorUserId]);
+    console.log('Doctor query result:', doctorResult.rows);
+    
+    // Check if user exists
+    const userResult = await pool.query('SELECT * FROM users WHERE id = $1', [doctorUserId]);
+    console.log('User query result:', userResult.rows);
+    
+    // Get all doctors to see what exists
+    const allDoctorsResult = await pool.query('SELECT user_id, first_name, last_name FROM doctors');
+    console.log('All doctors:', allDoctorsResult.rows);
+    
+    // Get all users with DOCTOR role
+    const allDoctorUsersResult = await pool.query('SELECT id, email, role FROM users WHERE role = $1', ['DOCTOR']);
+    console.log('All doctor users:', allDoctorUsersResult.rows);
+    
+    res.json({
+      doctorUserId,
+      doctorExists: doctorResult.rowCount > 0,
+      doctorData: doctorResult.rows[0] || null,
+      userExists: userResult.rowCount > 0,
+      userData: userResult.rows[0] || null,
+      allDoctors: allDoctorsResult.rows,
+      allDoctorUsers: allDoctorUsersResult.rows
+    });
+  } catch (error: any) {
+    console.error('Debug doctor error:', error);
+    res.status(500).json({ message: 'Debug failed', error: error.message });
+  }
+});
+
+// Migration endpoint to create sample doctors for development
+router.post('/migrate-sample-doctors', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    
+    // Check if the specific doctor the frontend is using exists
+    const specificDoctorCheck = await pool.query('SELECT COUNT(*) as count FROM doctors WHERE user_id = $1', ['222f6f12-a07f-49d6-9ebb-fbff98e65074']);
+    if (specificDoctorCheck.rows[0].count > 0) {
+      return res.json({
+        message: 'Target doctor already exists in database',
+        count: specificDoctorCheck.rows[0].count
+      });
+    }
+    
+    // Create sample users first
+    const sampleUsers = [
+      {
+        id: '222f6f12-a07f-49d6-9ebb-fbff98e65074',
+        email: 'dr.john.smith@medisync.com',
+        role: 'DOCTOR',
+        profile_picture_url: null,
+        is_active: true,
+        is_email_verified: true,
+        profile_completed: true
+      },
+      {
+        id: '333f6f12-a07f-49d6-9ebb-fbff98e65075',
+        email: 'dr.sarah.johnson@medisync.com',
+        role: 'DOCTOR',
+        profile_picture_url: null,
+        is_active: true,
+        is_email_verified: true,
+        profile_completed: true
+      },
+      {
+        id: '444f6f12-a07f-49d6-9ebb-fbff98e65076',
+        email: 'dr.michael.brown@medisync.com',
+        role: 'DOCTOR',
+        profile_picture_url: null,
+        is_active: true,
+        is_email_verified: true,
+        profile_completed: true
+      }
+    ];
+    
+    // Create sample doctors
+    const sampleDoctors = [
+      {
+        user_id: '222f6f12-a07f-49d6-9ebb-fbff98e65074',
+        first_name: 'John',
+        last_name: 'Smith',
+        phone_number: '+1-555-0101',
+        specialization: 'General Medicine',
+        license_number: 'MD-001',
+        bio: 'Experienced general practitioner with 10+ years of experience.',
+        consultation_fee: 150.00
+      },
+      {
+        user_id: '333f6f12-a07f-49d6-9ebb-fbff98e65075',
+        first_name: 'Sarah',
+        last_name: 'Johnson',
+        phone_number: '+1-555-0102',
+        specialization: 'Cardiology',
+        license_number: 'MD-002',
+        bio: 'Cardiologist specializing in heart disease prevention and treatment.',
+        consultation_fee: 200.00
+      },
+      {
+        user_id: '444f6f12-a07f-49d6-9ebb-fbff98e65076',
+        first_name: 'Michael',
+        last_name: 'Brown',
+        phone_number: '+1-555-0103',
+        specialization: 'Pediatrics',
+        license_number: 'MD-003',
+        bio: 'Pediatrician dedicated to children\'s health and development.',
+        consultation_fee: 175.00
+      }
+    ];
+    
+    let createdUsers = 0;
+    let createdDoctors = 0;
+    
+    // Insert users
+    for (const user of sampleUsers) {
+      try {
+        await pool.query(
+          'INSERT INTO users (id, email, role, profile_picture_url, is_active, is_email_verified, profile_completed) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+          [user.id, user.email, user.role, user.profile_picture_url, user.is_active, user.is_email_verified, user.profile_completed]
+        );
+        createdUsers++;
+        console.log(`Created user: ${user.email}`);
+      } catch (error) {
+        console.error(`Failed to create user ${user.email}:`, error);
+      }
+    }
+    
+    // Insert doctors
+    for (const doctor of sampleDoctors) {
+      try {
+        await pool.query(
+          'INSERT INTO doctors (user_id, first_name, last_name, phone_number, specialization, license_number, bio, consultation_fee) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+          [doctor.user_id, doctor.first_name, doctor.last_name, doctor.phone_number, doctor.specialization, doctor.license_number, doctor.bio, doctor.consultation_fee]
+        );
+        createdDoctors++;
+        console.log(`Created doctor: ${doctor.first_name} ${doctor.last_name}`);
+      } catch (error) {
+        console.error(`Failed to create doctor ${doctor.first_name} ${doctor.last_name}:`, error);
+      }
+    }
+    
+    res.json({
+      message: `Migration completed. Created ${createdUsers} users and ${createdDoctors} doctors.`,
+      createdUsers,
+      createdDoctors
+    });
+  } catch (error: any) {
+    console.error('Migration error:', error);
+    res.status(500).json({ message: 'Migration failed', error: error.message });
+  }
 });
 
 // Migration endpoint to create patient profiles for existing users
@@ -110,7 +326,7 @@ router.get('/debug-all-users', async (req, res) => {
     const { pool } = await import('../../config/database');
     
     // Get all users
-    const usersResult = await pool.query('SELECT id, email, first_name, last_name, role, created_at FROM users ORDER BY created_at DESC LIMIT 10');
+    const usersResult = await pool.query('SELECT id, email, role, created_at FROM users ORDER BY created_at DESC LIMIT 10');
     
     // Get all patients
     const patientsResult = await pool.query('SELECT user_id, date_of_birth, gender FROM patients ORDER BY created_at DESC LIMIT 10');
@@ -142,5 +358,1068 @@ router.get('/patient/walk-in-history', protect, getPatientWalkInHistory);
 
 // Staff queue management
 router.get('/staff/queue', protect, getStaffQueue);
+
+// Queue management endpoints
+router.post('/staff/queue/:queueId/mark-arrived', protect, async (req, res) => {
+  try {
+    const { queueId } = req.params;
+    const { pool } = await import('../../config/database');
+    
+    // Update queue status to ARRIVED
+    const result = await pool.query(
+      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
+      ['ARRIVED', queueId]
+    );
+    
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    
+    const queueEntry = result.rows[0];
+    
+    // Get patient and doctor information for broadcasting
+    const patientResult = await pool.query(
+      `SELECT p.first_name, p.last_name, p.user_id as patient_user_id 
+       FROM patients p WHERE p.id = $1`,
+      [queueEntry.patient_id]
+    );
+    
+    const doctorResult = await pool.query(
+      `SELECT d.first_name, d.last_name, d.user_id as doctor_user_id 
+       FROM doctors d WHERE d.id = $1`,
+      [queueEntry.doctor_id]
+    );
+    
+    if (patientResult.rowCount > 0 && doctorResult.rowCount > 0) {
+      const patient = patientResult.rows[0];
+      const doctor = doctorResult.rows[0];
+      
+      // Broadcast queue status update
+      socketService.broadcastQueueStatusUpdate({
+        queueId: queueEntry.id,
+        patientId: patient.patient_user_id,
+        doctorId: doctor.doctor_user_id,
+        status: 'ARRIVED',
+        queueNumber: queueEntry.queue_number,
+        patientName: `${patient.first_name} ${patient.last_name}`,
+        doctorName: `${doctor.first_name} ${doctor.last_name}`,
+        queueType: queueEntry.queue_type,
+        timestamp: new Date().toISOString()
+      });
+    }
+    
+    res.json({ 
+      message: 'Patient marked as arrived', 
+      queueEntry: result.rows[0] 
+    });
+  } catch (error: any) {
+    console.error('Error marking patient as arrived:', error);
+    res.status(500).json({ message: 'Failed to mark patient as arrived', error: error.message });
+  }
+});
+
+// Staff queue management routes (matching frontend expectations)
+router.post('/staff/queue/:queueEntryId/mark-arrived', protect, async (req, res) => {
+  try {
+    const { markPatientAsArrived } = await import('../modules/staff/staff.controller');
+    return await markPatientAsArrived(req, res);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to mark patient as arrived', error: error.message });
+  }
+});
+
+router.post('/staff/queue/:queueEntryId/call', protect, async (req, res) => {
+  try {
+    const { callPatient } = await import('../modules/staff/staff.controller');
+    return await callPatient(req, res);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to call patient', error: error.message });
+  }
+});
+
+router.post('/staff/queue/:queueEntryId/recall', protect, async (req, res) => {
+  try {
+    const { recallPatient } = await import('../modules/staff/staff.controller');
+    return await recallPatient(req, res);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to recall patient', error: error.message });
+  }
+});
+
+router.post('/staff/queue/:queueEntryId/mark-no-show', protect, async (req, res) => {
+  try {
+    const { markPatientAsNoShow } = await import('../modules/staff/staff.controller');
+    return await markPatientAsNoShow(req, res);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to mark patient as no show', error: error.message });
+  }
+});
+
+router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
+  try {
+    const { queueId } = req.params;
+    const { pool } = await import('../../config/database');
+    
+    // Get current queue entry
+    const queueResult = await pool.query(
+      'SELECT * FROM queue WHERE id = $1',
+      [queueId]
+    );
+    
+    if (queueResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    
+    const queueEntry = queueResult.rows[0];
+    
+    // Mark as SKIPPED and move to next position (not back to end)
+    const result = await pool.query(
+      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
+      ['SKIPPED', queueId]
+    );
+    
+    res.json({ 
+      message: 'Patient skipped - will be called again later', 
+      queueEntry: result.rows[0] 
+    });
+  } catch (error: any) {
+    console.error('Error skipping patient:', error);
+    res.status(500).json({ message: 'Failed to skip patient', error: error.message });
+  }
+});
+
+router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res) => {
+  try {
+    const { queueId } = req.params;
+    const { pool } = await import('../../config/database');
+    
+    // Update queue status to SERVING and set consultation start time
+    const result = await pool.query(
+      'UPDATE queue SET status = $1, consultation_start_time = NOW(), updated_at = NOW() WHERE id = $2 RETURNING *',
+      ['SERVING', queueId]
+    );
+    
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    
+    res.json({ 
+      message: 'Consultation started', 
+      queueEntry: result.rows[0] 
+    });
+  } catch (error: any) {
+    console.error('Error starting consultation:', error);
+    res.status(500).json({ message: 'Failed to start consultation', error: error.message });
+  }
+});
+
+router.post('/staff/queue/:queueId/finish', protect, async (req, res) => {
+  try {
+    const { queueId } = req.params;
+    const { pool } = await import('../../config/database');
+    
+    // Update queue status to DONE and set consultation end time
+    const result = await pool.query(
+      'UPDATE queue SET status = $1, consultation_end_time = NOW(), updated_at = NOW() WHERE id = $2 RETURNING *',
+      ['DONE', queueId]
+    );
+    
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    
+    res.json({ 
+      message: 'Consultation finished', 
+      queueEntry: result.rows[0] 
+    });
+  } catch (error: any) {
+    console.error('Error finishing consultation:', error);
+    res.status(500).json({ message: 'Failed to finish consultation', error: error.message });
+  }
+});
+
+// Test endpoint for staff queue (no authentication required for debugging)
+router.get('/test-staff-queue', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    
+    // Check database current date
+    const dbDateResult = await pool.query('SELECT CURRENT_DATE as db_date, NOW() as db_now');
+    const dbDate = dbDateResult.rows[0].db_date;
+    const dbNow = dbDateResult.rows[0].db_now;
+    
+    // Get today's date in YYYY-MM-DD format (application timezone)
+    const today = new Date().toISOString().split('T')[0];
+    
+    const result = await pool.query(`
+      SELECT 
+        qe.id,
+        qe.queue_number,
+        qe.status,
+        qe.queue_type,
+        qe.reason_for_visit,
+        qe.queue_date,
+        qe.created_at,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name
+      FROM queue qe
+      LEFT JOIN patients p ON qe.patient_id = p.id
+      LEFT JOIN doctors d ON qe.doctor_id = d.id
+      WHERE qe.queue_date = $1
+      ORDER BY qe.created_at DESC
+    `, [today]);
+    
+    // Also get all queue entries to see what dates exist
+    const allEntriesResult = await pool.query(`
+      SELECT queue_date, COUNT(*) as count 
+      FROM queue 
+      GROUP BY queue_date 
+      ORDER BY queue_date DESC
+    `);
+    
+    // Update existing queue entry to today's date for testing
+    const todayFormatted = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+    console.log('Updating queue entry date from yesterday to:', todayFormatted);
+    
+    // Update the specific queue entry we found
+    const updateResult = await pool.query(
+      'UPDATE queue SET queue_date = $1 WHERE id = $2', 
+      [todayFormatted, result.rows[0]?.id]
+    );
+    console.log('Update result:', updateResult.rowCount, 'rows affected');
+    
+    // Query again after the update
+    const updatedResult = await pool.query(`
+      SELECT 
+        qe.id,
+        qe.queue_number,
+        qe.status,
+        qe.queue_type,
+        qe.reason_for_visit,
+        qe.queue_date,
+        qe.created_at,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name
+      FROM queue qe
+      LEFT JOIN patients p ON qe.patient_id = p.id
+      LEFT JOIN doctors d ON qe.doctor_id = d.id
+      WHERE qe.queue_date = $1
+      ORDER BY qe.created_at DESC
+    `, [today]);
+    
+    res.json({ 
+      message: 'Test staff queue (no auth) - UPDATED',
+      count: updatedResult.rowCount,
+      queueEntries: updatedResult.rows,
+      currentDate: new Date().toISOString().split('T')[0],
+      dbCurrentDate: dbDate,
+      dbNow: dbNow,
+      allQueueDates: allEntriesResult.rows,
+      updatedExistingEntry: true
+    });
+  } catch (error: any) {
+    console.error('Test staff queue error:', error);
+    res.status(500).json({ message: 'Failed to get test staff queue', error: error.message });
+  }
+});
+
+// Test endpoint to create a new queue entry with today's date
+router.post('/test-create-queue-entry', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    
+    // Get today's date in YYYY-MM-DD format (application timezone)
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Get a patient and doctor for testing
+    const patientResult = await pool.query('SELECT id FROM patients LIMIT 1');
+    const doctorResult = await pool.query('SELECT id FROM doctors LIMIT 1');
+    
+    if (patientResult.rows.length === 0 || doctorResult.rows.length === 0) {
+      return res.status(400).json({ message: 'No patients or doctors found for testing' });
+    }
+    
+    const patientId = patientResult.rows[0].id;
+    const doctorId = doctorResult.rows[0].id;
+    
+    // Get next queue number for today
+    const queueNumberResult = await pool.query('SELECT get_next_queue_number($1, $2) as next_number', [doctorId, today]);
+    const nextQueueNumber = queueNumberResult.rows[0].next_number;
+    
+    // Insert new queue entry with today's date
+    const insertResult = await pool.query(
+      `INSERT INTO queue (patient_id, doctor_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
+       VALUES ($1, $2, 'walk-in', $3, $4, 'WAITING', 'Test queue entry', NOW(), NOW())
+       RETURNING id, queue_date, queue_number`,
+      [patientId, doctorId, today, nextQueueNumber]
+    );
+    
+    res.json({
+      message: 'Test queue entry created',
+      queueEntry: insertResult.rows[0],
+      today: today,
+      success: true
+    });
+  } catch (error: any) {
+    console.error('Test create queue entry error:', error);
+    res.status(500).json({ message: 'Failed to create test queue entry', error: error.message });
+  }
+});
+
+// Auto-join appointments to queue for today
+router.post('/auto-join-appointments', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    
+    // Get today's date in YYYY-MM-DD format (application timezone)
+    const today = new Date().toISOString().split('T')[0];
+    
+    console.log('🔄 Auto-joining appointments for today:', today);
+    
+    // Find appointments scheduled for today that are not yet in queue
+    const appointmentsResult = await pool.query(`
+      SELECT 
+        a.id as appointment_id,
+        a.patient_id,
+        a.doctor_id,
+        a.appointment_date,
+        a.reason_for_visit,
+        a.status as appointment_status,
+        p.first_name,
+        p.last_name,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.appointment_date = $1
+        AND a.status = 'APPROVED'
+        AND NOT EXISTS (
+          SELECT 1 FROM queue q 
+          WHERE q.appointment_id = a.id 
+          AND q.queue_date = $1
+        )
+      ORDER BY a.appointment_date ASC
+    `, [today]);
+    
+    console.log(`📅 Found ${appointmentsResult.rowCount} appointments to auto-join for today`);
+    
+    const autoJoinedAppointments = [];
+    
+    for (const appointment of appointmentsResult.rows) {
+      try {
+        // Get next queue number for this doctor
+        const queueNumberResult = await pool.query(
+          'SELECT get_next_queue_number($1, $2) as next_number', 
+          [appointment.doctor_id, today]
+        );
+        const nextQueueNumber = queueNumberResult.rows[0].next_number;
+        
+        // Add to queue
+        const queueResult = await pool.query(`
+          INSERT INTO queue (
+            patient_id, doctor_id, appointment_id, queue_type, queue_date, 
+            queue_number, status, reason_for_visit, created_at, updated_at
+          )
+          VALUES ($1, $2, $3, 'appointment', $4, $5, 'WAITING', $6, NOW(), NOW())
+          RETURNING *
+        `, [
+          appointment.patient_id,
+          appointment.doctor_id,
+          appointment.appointment_id,
+          today,
+          nextQueueNumber,
+          appointment.reason_for_visit || 'Scheduled appointment'
+        ]);
+        
+        autoJoinedAppointments.push({
+          appointmentId: appointment.appointment_id,
+          patientName: `${appointment.first_name} ${appointment.last_name}`,
+          doctorName: `${appointment.doctor_first_name} ${appointment.doctor_last_name}`,
+          queueNumber: nextQueueNumber,
+          queueEntry: queueResult.rows[0]
+        });
+        
+        console.log(`✅ Auto-joined appointment ${appointment.appointment_id} to queue #${nextQueueNumber}`);
+        
+      } catch (error: any) {
+        console.error(`❌ Failed to auto-join appointment ${appointment.appointment_id}:`, error.message);
+      }
+    }
+    
+    res.json({
+      message: `Auto-joined ${autoJoinedAppointments.length} appointments to queue`,
+      today: today,
+      autoJoinedAppointments: autoJoinedAppointments,
+      totalFound: appointmentsResult.rowCount
+    });
+    
+  } catch (error: any) {
+    console.error('Auto-join appointments error:', error);
+    res.status(500).json({ message: 'Failed to auto-join appointments', error: error.message });
+  }
+});
+
+// Debug endpoint to test doctor name structure
+router.get('/debug-doctor-names', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    
+    // Get today's date in YYYY-MM-DD format (application timezone)
+    const today = new Date().toISOString().split('T')[0];
+    
+    const result = await pool.query(`
+      SELECT 
+        qe.id,
+        qe.queue_number,
+        qe.status,
+        qe.queue_type,
+        qe.reason_for_visit,
+        qe.created_at,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        d.specialization as doctor_specialization
+      FROM queue qe
+      LEFT JOIN doctors d ON qe.doctor_id = d.id
+      WHERE qe.queue_date = $1
+      ORDER BY qe.created_at DESC
+      LIMIT 1
+    `, [today]);
+    
+    if (result.rows.length > 0) {
+      const row = result.rows[0];
+      const structuredResponse = {
+        id: row.id,
+        queueNumber: row.queue_number,
+        status: row.status,
+        type: row.queue_type,
+        reasonForVisit: row.reason_for_visit,
+        createdAt: row.created_at,
+        doctor: {
+          id: 'test-doctor-id',
+          firstName: row.doctor_first_name,
+          lastName: row.doctor_last_name,
+          specialization: row.doctor_specialization
+        }
+      };
+      
+      res.json({
+        message: 'Debug doctor names structure',
+        rawRow: row,
+        structuredResponse: structuredResponse,
+        doctorNameTest: `${row.doctor_first_name} ${row.doctor_last_name}`
+      });
+    } else {
+      res.json({
+        message: 'No queue entries found for today',
+        today: today
+      });
+    }
+    
+  } catch (error: any) {
+    console.error('Debug doctor names error:', error);
+    res.status(500).json({ message: 'Failed to debug doctor names', error: error.message });
+  }
+});
+
+// Get all appointments (for staff)
+router.get('/staff-appointments', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const { date, status, doctorId } = req.query;
+    
+    let query = `
+      SELECT 
+        a.id,
+        TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
+        a.status,
+        a.reason_for_visit,
+        a.created_at,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        pu.email as patient_email,
+        p.phone_number as patient_phone,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        d.specialization
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN users pu ON p.user_id = pu.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE 1=1
+    `;
+    
+    const params = [];
+    let paramCount = 0;
+    
+    if (date) {
+      paramCount++;
+      query += ` AND a.appointment_date = $${paramCount}`;
+      params.push(date);
+    }
+    
+    if (status) {
+      paramCount++;
+      query += ` AND a.status = $${paramCount}`;
+      params.push(status);
+    }
+    
+    if (doctorId) {
+      paramCount++;
+      query += ` AND a.doctor_id = $${paramCount}`;
+      params.push(doctorId);
+    }
+    
+    query += ` ORDER BY a.appointment_date DESC`;
+    
+    const appointmentsResult = await pool.query(query, params);
+    
+    res.json({
+      message: `Found ${appointmentsResult.rowCount} appointments`,
+      appointments: appointmentsResult.rows
+    });
+    
+  } catch (error: any) {
+    console.error('Get staff appointments error:', error);
+    res.status(500).json({ message: 'Failed to get staff appointments', error: error.message });
+  }
+});
+
+// Staff can reschedule appointments
+router.post('/reschedule-appointment/:appointmentId', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const { appointmentId } = req.params;
+    const { newDate, reason } = req.body;
+    
+    const updateResult = await pool.query(`
+      UPDATE appointments 
+      SET appointment_date = $1, notes = $2, updated_at = NOW()
+      WHERE id = $3
+      RETURNING *
+    `, [newDate, reason, appointmentId]);
+    
+    if (updateResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+    
+    res.json({
+      message: 'Appointment rescheduled successfully',
+      appointment: updateResult.rows[0]
+    });
+    
+  } catch (error: any) {
+    console.error('Reschedule appointment error:', error);
+    res.status(500).json({ message: 'Failed to reschedule appointment', error: error.message });
+  }
+});
+
+// Get doctor's appointments
+router.get('/doctor-appointments/:doctorUserId', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const { doctorUserId } = req.params;
+    
+    const appointmentsResult = await pool.query(`
+      SELECT 
+        a.id,
+        TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
+        a.status,
+        a.reason_for_visit,
+        a.created_at,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        pu.email as patient_email,
+        p.phone_number as patient_phone
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN users pu ON p.user_id = pu.id
+      WHERE a.doctor_id = (
+        SELECT id FROM doctors WHERE user_id = $1
+      )
+      ORDER BY a.appointment_date DESC
+    `, [doctorUserId]);
+    
+    res.json({
+      message: `Found ${appointmentsResult.rowCount} appointments`,
+      appointments: appointmentsResult.rows
+    });
+    
+  } catch (error: any) {
+    console.error('Get doctor appointments error:', error);
+    res.status(500).json({ message: 'Failed to get doctor appointments', error: error.message });
+  }
+});
+
+// Update appointment status (for doctors)
+router.post('/update-appointment-status/:appointmentId', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const { appointmentId } = req.params;
+    const { status, notes } = req.body;
+    
+    const validStatuses = ['PENDING', 'APPROVED', 'IN_PROGRESS', 'REJECTED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW', 'COMPLETED'];
+    
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ message: 'Invalid status' });
+    }
+    
+    const updateResult = await pool.query(`
+      UPDATE appointments 
+      SET status = $1, notes = $2, updated_at = NOW()
+      WHERE id = $3
+      RETURNING *
+    `, [status, notes, appointmentId]);
+    
+    if (updateResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+    
+    res.json({
+      message: 'Appointment status updated successfully',
+      appointment: updateResult.rows[0]
+    });
+    
+  } catch (error: any) {
+    console.error('Update appointment status error:', error);
+    res.status(500).json({ message: 'Failed to update appointment status', error: error.message });
+  }
+});
+
+// Get patient's appointments with option to cancel
+router.get('/patient-appointments/:patientUserId', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const { patientUserId } = req.params;
+    
+    const appointmentsResult = await pool.query(`
+      SELECT 
+        a.id,
+        a.appointment_date,
+        a.status,
+        a.reason_for_visit,
+        a.created_at,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        d.specialization
+      FROM appointments a
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.patient_id = (
+        SELECT id FROM patients WHERE user_id = $1
+      )
+      ORDER BY a.appointment_date DESC
+    `, [patientUserId]);
+    
+    res.json({
+      message: `Found ${appointmentsResult.rowCount} appointments`,
+      appointments: appointmentsResult.rows
+    });
+    
+  } catch (error: any) {
+    console.error('Get patient appointments error:', error);
+    res.status(500).json({ message: 'Failed to get patient appointments', error: error.message });
+  }
+});
+
+// Cancel an appointment
+router.post('/cancel-appointment/:appointmentId', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const { appointmentId } = req.params;
+    
+    const updateResult = await pool.query(`
+      UPDATE appointments 
+      SET status = 'CANCELLED', updated_at = NOW()
+      WHERE id = $1 AND status NOT IN ('CANCELLED', 'COMPLETED')
+      RETURNING *
+    `, [appointmentId]);
+    
+    if (updateResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Appointment not found or cannot be cancelled' });
+    }
+    
+    res.json({
+      message: 'Appointment cancelled successfully',
+      appointment: updateResult.rows[0]
+    });
+    
+  } catch (error: any) {
+    console.error('Cancel appointment error:', error);
+    res.status(500).json({ message: 'Failed to cancel appointment', error: error.message });
+  }
+});
+
+// Check existing appointments for a patient
+router.get('/check-appointments/:patientUserId', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    const { patientUserId } = req.params;
+    
+    const appointmentsResult = await pool.query(`
+      SELECT 
+        a.id,
+        a.appointment_date,
+        a.appointment_time,
+        a.status,
+        a.reason_for_visit,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        d.specialization
+      FROM appointments a
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.patient_id = (
+        SELECT id FROM patients WHERE user_id = $1
+      )
+      ORDER BY a.appointment_date DESC
+    `, [patientUserId]);
+    
+    res.json({
+      message: `Found ${appointmentsResult.rowCount} appointments`,
+      appointments: appointmentsResult.rows
+    });
+    
+  } catch (error: any) {
+    console.error('Check appointments error:', error);
+    res.status(500).json({ message: 'Failed to check appointments', error: error.message });
+  }
+});
+
+// Test endpoint for actual staff queue (no authentication required for debugging)
+router.get('/test-actual-staff-queue', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    
+    // Get today's date in YYYY-MM-DD format (application timezone)
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Simulate the exact same query as the real staff queue endpoint
+    let query = `
+      SELECT 
+        qe.id,
+        qe.queue_number,
+        qe.status,
+        qe.queue_type,
+        qe.reason_for_visit,
+        qe.check_in_time,
+        qe.consultation_start_time,
+        qe.consultation_end_time,
+        qe.created_at,
+        qe.updated_at,
+        qe.appointment_id,
+        qe.patient_id,
+        qe.doctor_id,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
+        pu.email as patient_email,
+        p.phone_number as patient_phone,
+        d.first_name as doctor_first_name,
+        d.middle_name as doctor_middle_name,
+        d.last_name as doctor_last_name,
+        d.specialization as doctor_specialization,
+        d.consultation_fee as doctor_consultation_fee
+      FROM queue qe
+      LEFT JOIN patients p ON qe.patient_id = p.id
+      LEFT JOIN users pu ON p.user_id = pu.id
+      LEFT JOIN doctors d ON qe.doctor_id = d.id
+      LEFT JOIN users du ON d.user_id = du.id
+      WHERE qe.queue_date = $1
+      ORDER BY qe.created_at DESC
+    `;
+    
+    const result = await pool.query(query, [today]);
+    
+    res.json({
+      message: 'Actual staff queue test (no auth)',
+      count: result.rowCount,
+      queueEntries: result.rows,
+      today: today,
+      query: query
+    });
+  } catch (error: any) {
+    console.error('Test actual staff queue error:', error);
+    res.status(500).json({ message: 'Failed to get actual staff queue', error: error.message });
+  }
+});
+
+// Debug endpoint to update queue entry date to today
+router.post('/debug-update-queue-date/:queueId', async (req, res) => {
+  try {
+    const { queueId } = req.params;
+    const { pool } = await import('../../config/database');
+    
+    // Get today's date in YYYY-MM-DD format
+    const today = new Date().toISOString().split('T')[0];
+    
+    const result = await pool.query(
+      'UPDATE queue SET queue_date = $1 WHERE id = $2 RETURNING *',
+      [today, queueId]
+    );
+    
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    
+    res.json({ 
+      message: 'Queue entry date updated to today', 
+      queueEntry: result.rows[0],
+      newDate: today
+    });
+  } catch (error: any) {
+    console.error('Error updating queue entry date:', error);
+    res.status(500).json({ message: 'Failed to update queue entry date', error: error.message });
+  }
+});
+
+// Test doctor queue without authentication
+router.get('/test-doctor-queue/:doctorUserId', async (req, res) => {
+  try {
+    const { doctorUserId } = req.params;
+    const { pool } = await import('../../config/database');
+    
+    // Get today's date in YYYY-MM-DD format
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Get doctor ID
+    const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
+    if (doctorResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+    const doctorId = doctorResult.rows[0].id;
+    
+    // Get queue entries for today
+    const result = await pool.query(
+      `SELECT 
+        q.queue_type,
+        q.id,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
+        q.queue_number,
+        q.status,
+        q.check_in_time,
+        q.consultation_start_time,
+        q.consultation_end_time,
+        q.reason_for_visit,
+        q.patient_id,
+        q.appointment_id,
+        q.handled_by_staff_id,
+        q.created_by_staff_id,
+        q.created_at,
+        q.updated_at
+      FROM queue q
+      JOIN patients p ON q.patient_id = p.id
+      WHERE q.doctor_id = $1 AND q.queue_date = $2 
+        AND q.status IN ('ARRIVED', 'CALLING', 'SERVING', 'DONE')
+      ORDER BY q.queue_number ASC`,
+      [doctorId, today]
+    );
+    
+    res.json({ 
+      message: 'Doctor queue entries', 
+      doctorId,
+      doctorUserId,
+      today,
+      queueEntries: result.rows,
+      count: result.rowCount
+    });
+  } catch (error: any) {
+    console.error('Error getting doctor queue:', error);
+    res.status(500).json({ message: 'Failed to get doctor queue', error: error.message });
+  }
+});
+
+// Test mark as arrived without authentication
+router.post('/test-mark-arrived/:queueId', async (req, res) => {
+  try {
+    const { queueId } = req.params;
+    const { pool } = await import('../../config/database');
+    
+    // Update queue status to ARRIVED
+    const result = await pool.query(
+      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
+      ['ARRIVED', queueId]
+    );
+    
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    
+    const queueEntry = result.rows[0];
+    
+    // Get patient and doctor information for broadcasting
+    const patientResult = await pool.query(
+      `SELECT p.first_name, p.last_name, p.user_id as patient_user_id 
+       FROM patients p WHERE p.id = $1`,
+      [queueEntry.patient_id]
+    );
+    
+    const doctorResult = await pool.query(
+      `SELECT d.first_name, d.last_name, d.user_id as doctor_user_id 
+       FROM doctors d WHERE d.id = $1`,
+      [queueEntry.doctor_id]
+    );
+    
+    if (patientResult.rowCount > 0 && doctorResult.rowCount > 0) {
+      const patient = patientResult.rows[0];
+      const doctor = doctorResult.rows[0];
+      
+      // Broadcast queue status update
+      socketService.broadcastQueueStatusUpdate({
+        queueId: queueEntry.id,
+        patientId: patient.patient_user_id,
+        doctorId: doctor.doctor_user_id,
+        status: 'ARRIVED',
+        queueNumber: queueEntry.queue_number,
+        patientName: `${patient.first_name} ${patient.last_name}`,
+        doctorName: `${doctor.first_name} ${doctor.last_name}`,
+        queueType: queueEntry.queue_type,
+        timestamp: new Date().toISOString()
+      });
+    }
+    
+    res.json({ 
+      message: 'Patient marked as arrived and broadcasted', 
+      queueEntry: result.rows[0],
+      broadcasted: true
+    });
+  } catch (error: any) {
+    console.error('Error marking patient as arrived:', error);
+    res.status(500).json({ message: 'Failed to mark patient as arrived', error: error.message });
+  }
+});
+
+// Debug WebSocket connections
+router.get('/debug-websocket', async (req, res) => {
+  try {
+    const { socketService } = await import('../../services/socket.service');
+    
+    res.json({
+      message: 'WebSocket debug info',
+      connectedClients: socketService.getConnectedClientsCount(),
+      socketIds: socketService.getConnectedSocketIds(),
+      roomStats: socketService.getRoomStats()
+    });
+  } catch (error: any) {
+    console.error('Error getting WebSocket debug info:', error);
+    res.status(500).json({ message: 'Failed to get WebSocket debug info', error: error.message });
+  }
+});
+
+// Test WebSocket broadcasting
+router.post('/test-broadcast', async (req, res) => {
+  try {
+    const { socketService } = await import('../../services/socket.service');
+    
+    // Broadcast a test event
+    socketService.broadcastQueueStatusUpdate({
+      queueId: 'test-queue-id',
+      patientId: 'test-patient-id',
+      doctorId: 'test-doctor-id',
+      status: 'ARRIVED',
+      queueNumber: 1,
+      patientName: 'Test Patient',
+      doctorName: 'Test Doctor',
+      queueType: 'walk-in',
+      timestamp: new Date().toISOString()
+    });
+    
+    res.json({
+      message: 'Test broadcast sent',
+      connectedClients: socketService.getConnectedClientsCount(),
+      timestamp: new Date().toISOString()
+    });
+  } catch (error: any) {
+    console.error('Error testing broadcast:', error);
+    res.status(500).json({ message: 'Failed to test broadcast', error: error.message });
+  }
+});
+
+// Direct database test to update queue date
+router.post('/test-direct-update/:queueId', async (req, res) => {
+  try {
+    const { queueId } = req.params;
+    const { pool } = await import('../../config/database');
+    
+    // Get today's date in YYYY-MM-DD format
+    const today = new Date().toISOString().split('T')[0];
+    
+    console.log('Updating queue entry:', queueId, 'to date:', today);
+    
+    // First, check current date
+    const currentResult = await pool.query('SELECT queue_date FROM queue WHERE id = $1', [queueId]);
+    console.log('Current queue_date:', currentResult.rows[0]?.queue_date);
+    
+    // Update the date
+    const result = await pool.query(
+      'UPDATE queue SET queue_date = $1::date WHERE id = $2 RETURNING *',
+      [today, queueId]
+    );
+    
+    console.log('Update result:', result.rows[0]);
+    
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    
+    res.json({ 
+      message: 'Queue entry date updated to today', 
+      queueEntry: result.rows[0],
+      newDate: today,
+      oldDate: currentResult.rows[0]?.queue_date
+    });
+  } catch (error: any) {
+    console.error('Error updating queue entry date:', error);
+    res.status(500).json({ message: 'Failed to update queue entry date', error: error.message });
+  }
+});
+
+// Create a new test queue entry with today's date
+router.post('/test-create-today-queue', async (req, res) => {
+  try {
+    const { pool } = await import('../../config/database');
+    
+    // Get today's date in YYYY-MM-DD format
+    const today = new Date().toISOString().split('T')[0];
+    
+    console.log('Creating new queue entry for today:', today);
+    
+    // Get the existing patient and doctor IDs
+    const patientResult = await pool.query('SELECT id FROM patients WHERE first_name = $1 AND last_name = $2', ['Alice', 'Brown']);
+    const doctorResult = await pool.query('SELECT id FROM doctors WHERE first_name = $1 AND last_name = $2', ['John', 'Smith']);
+    
+    if (patientResult.rowCount === 0 || doctorResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Patient or doctor not found' });
+    }
+    
+    const patientId = patientResult.rows[0].id;
+    const doctorId = doctorResult.rows[0].id;
+    
+    // Get next queue number for today
+    const queueNumberResult = await pool.query('SELECT get_next_queue_number($1, $2) as next_number', [doctorId, today]);
+    const nextQueueNumber = queueNumberResult.rows[0].next_number;
+    
+    // Insert new queue entry with today's date
+    const result = await pool.query(
+      `INSERT INTO queue (patient_id, doctor_id, queue_type, queue_date, queue_number, status, reason_for_visit)
+       VALUES ($1, $2, 'walk-in', $3, $4, 'ARRIVED', 'Test queue entry for today')
+       RETURNING *`,
+      [patientId, doctorId, today, nextQueueNumber]
+    );
+    
+    res.json({ 
+      message: 'New queue entry created for today', 
+      queueEntry: result.rows[0],
+      today: today
+    });
+  } catch (error: any) {
+    console.error('Error creating today queue entry:', error);
+    res.status(500).json({ message: 'Failed to create today queue entry', error: error.message });
+  }
+});
 
 export default router;

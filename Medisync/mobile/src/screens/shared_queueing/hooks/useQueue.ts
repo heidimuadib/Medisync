@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Alert } from 'react-native';
+import { useSocket } from '../../../context/SocketContext';
 import {
   BaseQueueEntry,
   DoctorQueueEntry,
@@ -36,6 +37,7 @@ export const useDoctorQueue = (
   options: { autoRefresh?: boolean; refreshInterval?: number } = {}
 ): UseQueueReturn<DoctorQueueEntry> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
+  const { socket } = useSocket();
   
   const [queue, setQueue] = useState<DoctorQueueEntry[]>([]);
   const [stats, setStats] = useState<DoctorQueueStats>({
@@ -122,6 +124,32 @@ export const useDoctorQueue = (
 
     return () => clearInterval(interval);
   }, [autoRefresh, refreshInterval, refreshQueue]);
+
+  // Socket event listeners for real-time updates
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleQueueStatusUpdate = (data: any) => {
+      console.log('🔔 useDoctorQueue: Queue status update received:', data);
+      // Refresh the queue when status updates are received
+      refreshQueue();
+    };
+
+    const handlePatientJoined = (data: any) => {
+      console.log('🔔 useDoctorQueue: Patient joined queue received:', data);
+      // Refresh the queue when new patients join
+      refreshQueue();
+    };
+
+    // Listen for queue status updates
+    socket.on('queue:status_update', handleQueueStatusUpdate);
+    socket.on('queue:patient_joined', handlePatientJoined);
+
+    return () => {
+      socket.off('queue:status_update', handleQueueStatusUpdate);
+      socket.off('queue:patient_joined', handlePatientJoined);
+    };
+  }, [socket, refreshQueue]);
 
   // Memoized filtered queue
   const filteredQueue = useMemo(() => {
@@ -230,8 +258,8 @@ export const usePatientQueue = (
         setStats({
           total: 1,
           waiting: queueStatus.status === QueueStatus.WAITING ? 1 : 0,
-          inConsultation: queueStatus.status === QueueStatus.IN_CONSULTATION ? 1 : 0,
-          finished: queueStatus.status === QueueStatus.FINISHED ? 1 : 0,
+          inConsultation: queueStatus.status === QueueStatus.SERVING ? 1 : 0,
+          finished: queueStatus.status === QueueStatus.DONE ? 1 : 0,
           walkInCount: (queueStatus.queueType || queueStatus.type) === QueueType.WALK_IN ? 1 : 0,
           scheduledCount: (queueStatus.queueType || queueStatus.type) === QueueType.SCHEDULED ? 1 : 0,
           myPosition: queueStatus.peopleAhead ? queueStatus.peopleAhead + 1 : 1,
@@ -325,6 +353,7 @@ export const useStaffQueue = (
   options: { autoRefresh?: boolean; refreshInterval?: number } = {}
 ): UseQueueReturn<StaffQueueEntry> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
+  const { socket } = useSocket();
   
   const [queue, setQueue] = useState<StaffQueueEntry[]>([]);
   const [stats, setStats] = useState<StaffQueueStats>({
@@ -351,13 +380,25 @@ export const useStaffQueue = (
 
       setError(null);
 
+      console.log('🔍 useStaffQueue: Loading queue, page:', pageNum, 'reset:', reset);
+      console.log('🔍 useStaffQueue: Current filters:', filters);
+
       const response = await queueService.getStaffQueue(filters, pageNum, 20);
+      
+      console.log('🔍 useStaffQueue: Response received:', response);
+      console.log('🔍 useStaffQueue: Queue length:', response.queue?.length);
+      console.log('🔍 useStaffQueue: Stats:', response.stats);
       
       if (reset) {
         setQueue(response.queue);
         setStats(response.stats);
+        console.log('🔍 useStaffQueue: Reset queue, new length:', response.queue?.length);
       } else {
-        setQueue(prev => [...prev, ...response.queue]);
+        setQueue(prev => {
+          const newQueue = [...prev, ...response.queue];
+          console.log('🔍 useStaffQueue: Append to queue, new length:', newQueue.length);
+          return newQueue;
+        });
       }
 
       setHasMore(response.pagination ? pageNum < response.pagination.totalPages : false);
@@ -407,6 +448,32 @@ export const useStaffQueue = (
 
     return () => clearInterval(interval);
   }, [autoRefresh, refreshInterval, refreshQueue]);
+
+  // Socket event listeners for real-time updates
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleQueueStatusUpdate = (data: any) => {
+      console.log('🔔 useStaffQueue: Queue status update received:', data);
+      // Refresh the queue when status updates are received
+      refreshQueue();
+    };
+
+    const handlePatientJoined = (data: any) => {
+      console.log('🔔 useStaffQueue: Patient joined queue received:', data);
+      // Refresh the queue when new patients join
+      refreshQueue();
+    };
+
+    // Listen for queue status updates
+    socket.on('queue:status_update', handleQueueStatusUpdate);
+    socket.on('queue:patient_joined', handlePatientJoined);
+
+    return () => {
+      socket.off('queue:status_update', handleQueueStatusUpdate);
+      socket.off('queue:patient_joined', handlePatientJoined);
+    };
+  }, [socket, refreshQueue]);
 
   return {
     queue,

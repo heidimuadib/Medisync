@@ -94,8 +94,12 @@ export const cancelAppointment = async (appointmentId: string) => {
 export const fetchDoctors = async () => {
   try {
     const headers = await getAuthHeaders();
-    const response = await axios.get(getApiUrl('/users/doctors'), headers);
-    return response.data;
+    const response = await axios.get(getApiUrl('/patient/doctors'), headers);
+    console.log('fetchDoctors (web): Raw response:', response.data);
+    // Backend returns { doctors: [...] }, extract the doctors array
+    const doctors = response.data.doctors || [];
+    console.log('fetchDoctors (web): Extracted doctors:', doctors);
+    return doctors;
   } catch (error) {
     console.error('Error fetching doctors:', error);
     handleApiError(error);

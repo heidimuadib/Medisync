@@ -23,8 +23,8 @@ export default function PatientQueueCard({
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'WAITING': return '#f59e0b';
-      case 'IN_CONSULTATION': return '#3b82f6';
-      case 'FINISHED': return '#10b981';
+      case 'SERVING': return '#3b82f6';
+      case 'DONE': return '#10b981';
       case 'CANCELLED': return '#ef4444';
       default: return '#6b7280';
     }
@@ -33,8 +33,8 @@ export default function PatientQueueCard({
   const getStatusText = (status: string) => {
     switch (status) {
       case 'WAITING': return 'Waiting';
-      case 'IN_CONSULTATION': return 'In Consultation';
-      case 'FINISHED': return 'Finished';
+      case 'SERVING': return 'In Consultation';
+      case 'DONE': return 'Finished';
       case 'CANCELLED': return 'Cancelled';
       default: return status;
     }

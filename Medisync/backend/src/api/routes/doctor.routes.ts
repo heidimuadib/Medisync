@@ -18,7 +18,9 @@ import {
   getPatientMedicalRecords,
   addPatientMedicalRecord,
   updatePatientMedicalRecord,
-  getAllPatients
+  getAllPatients,
+  startServingPatient,
+  markPatientAsDone
 } from '../modules/doctor/doctor.controller';
 import { protect } from '../middleware/auth.middleware';
 import { medicalRecordUpload } from '../middleware/upload.middleware';
@@ -40,6 +42,8 @@ router.post('/appointments/:id/cancel', protect, cancelAppointment);
 
 // Queue routes
 router.get('/queue', protect, getDoctorQueue);
+router.post('/queue/:queueEntryId/start-serving', protect, startServingPatient);
+router.post('/queue/:queueEntryId/mark-done', protect, markPatientAsDone);
 
 // Availability routes
 router.get('/availability', protect, getDoctorAvailability);
