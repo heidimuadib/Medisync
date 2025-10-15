@@ -18,6 +18,9 @@ web-build/
 *.orig.*
 web-report/
 
+#firebase
+service-account.json
+
 # Native
 *.orig
 *.jks

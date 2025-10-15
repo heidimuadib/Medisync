@@ -1,8 +1,7 @@
 import { Request, Response } from 'express';
 import { pool } from '../../../config/database';
 import { socketService } from '../../../services/socket.service';
-import { sendPushNotification } from '../notifications/notifications.controller';
-import { getUserPushToken } from '../notifications/notifications.controller';
+import { sendPushNotification, getBestUserPushToken } from '../notifications/notifications.controller';
 import * as doctorService from '../doctor/doctor.service';
 
 export const getAllAppointments = async (req: Request, res: Response) => {
@@ -292,15 +291,16 @@ export const callPatient = async (req: Request, res: Response) => {
               message: `Recall: Please proceed to the consultation room immediately.`
             });
             
-            const pushToken = await getUserPushToken(patientUserId);
-            if (pushToken && (pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken'))) {
-              const { sendPushNotification: sendExpoNotification } = await import('../notifications/notifications.controller');
-              await sendExpoNotification(
+            const tokenMeta = await getBestUserPushToken(patientUserId);
+            if (tokenMeta) {
+              await sendPushNotification(
                 patientUserId,
                 'Recall: Please proceed to the consultation room',
                 `You are being urgently recalled to the consultation room (Queue: Q-${currentQueueEntry.queue_number})`,
                 { queueEntryId: currentQueueEntry.id, queueNumber: currentQueueEntry.queue_number + '', type: 'queue_recall' }
               );
+            } else {
+              console.log('No valid push token (Expo or FCM) found for user:', patientUserId);
             }
             
             io.emit('queue:global_update', {
@@ -362,15 +362,16 @@ export const callPatient = async (req: Request, res: Response) => {
             message: `You are being called! Please proceed to the consultation room.`
           });
           
-          const pushToken = await getUserPushToken(patientUserId);
-          if (pushToken && (pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken'))) {
-            const { sendPushNotification: sendExpoNotification } = await import('../notifications/notifications.controller');
-            await sendExpoNotification(
+          const tokenMeta = await getBestUserPushToken(patientUserId);
+          if (tokenMeta) {
+            await sendPushNotification(
               patientUserId,
               'You are being called!',
               `Proceed to the consultation room for your queue: Q-${queueEntry.queue_number}`,
               { queueEntryId: queueEntry.id, queueNumber: queueEntry.queue_number + '', type: 'queue_called' }
             );
+          } else {
+            console.log('No valid push token (Expo or FCM) found for user:', patientUserId);
           }
           
           const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [queueEntry.doctor_id]);
@@ -478,20 +479,19 @@ export const recallPatient = async (req: Request, res: Response) => {
         });
         
           console.log('==== [DEBUG] Getting push token for user:', patientUserId);
-          const pushToken = await getUserPushToken(patientUserId);
-          console.log('==== [DEBUG] Push token result:', pushToken ? 'Found' : 'Not found');
-          if (pushToken && (pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken'))) {
-            console.log('==== [DEBUG] Sending Expo notification');
-            const { sendPushNotification: sendExpoNotification } = await import('../notifications/notifications.controller');
-            const result = await sendExpoNotification(
+          const tokenMetaRecall = await getBestUserPushToken(patientUserId);
+          console.log('==== [DEBUG] Token meta result:', tokenMetaRecall ? tokenMetaRecall : 'Not found');
+          if (tokenMetaRecall) {
+            console.log('==== [DEBUG] Sending notification (Expo or FCM)');
+            const result = await sendPushNotification(
               patientUserId,
               'Recall: Please proceed to the consultation room',
               `You are being urgently recalled to the consultation room (Queue: Q-${queueEntry.queue_number})`,
               { queueEntryId: queueEntry.id, queueNumber: queueEntry.queue_number + '', type: 'queue_recall' }
             );
-            console.log('==== [DEBUG] Expo notification result:', result);
+            console.log('==== [DEBUG] Push notification result:', result);
           } else {
-            console.log('==== [DEBUG] No valid push token found');
+            console.log('==== [DEBUG] No valid push token (Expo or FCM) found');
           }
           
           console.log('==== [DEBUG] Emitting global update');

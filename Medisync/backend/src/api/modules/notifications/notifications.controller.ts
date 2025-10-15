@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { pool } from '../../../config/database';
 import axios from 'axios';
+import { JWT } from 'google-auth-library';
 
 export const getUserPushToken = async (userId: string): Promise<string | null> => {
   try {
@@ -11,14 +12,28 @@ export const getUserPushToken = async (userId: string): Promise<string | null> =
     );
     
     if (deviceTokenResult.rows.length > 0 && deviceTokenResult.rows[0].expo_push_token) {
-      console.log('Found push token in device_tokens table');
       return deviceTokenResult.rows[0].expo_push_token;
     }
     
-    console.log('No push token found in device_tokens table');
     return null;
   } catch (error) {
     console.error('Error getting user push token:', error);
+    return null;
+  }
+};
+
+const getUserFcmToken = async (userId: string): Promise<string | null> => {
+  try {
+    const result = await pool.query(
+      'SELECT fcm_token FROM device_tokens WHERE user_id = $1 AND fcm_token IS NOT NULL ORDER BY created_at DESC LIMIT 1',
+      [userId]
+    );
+    if (result.rows.length > 0 && result.rows[0].fcm_token) {
+      return result.rows[0].fcm_token as string;
+    }
+    return null;
+  } catch (error) {
+    console.error('Error getting user FCM token:', error);
     return null;
   }
 };
@@ -105,16 +120,12 @@ export const markNotificationAsRead = async (req: Request, res: Response) => {
 export const registerPushToken = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
-    const { push_token, platform = 'unknown' } = req.body;
-    
-    console.log('📱 Registering push token:', { userId, push_token: push_token?.substring(0, 20) + '...', platform });
+    const { push_token, platform = 'unknown', token_type = 'expo' } = req.body;
     
     if (!userId) { 
-      console.log('❌ No user ID found');
       return res.status(401).json({ message: 'User not authenticated' }); 
     }
     if (!push_token) { 
-      console.log('❌ No push token provided');
       return res.status(400).json({ message: 'Push token is required' }); 
     }
     
@@ -134,7 +145,7 @@ export const registerPushToken = async (req: Request, res: Response) => {
         CREATE TABLE IF NOT EXISTS device_tokens (
           id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
           user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          expo_push_token TEXT NOT NULL,
+          expo_push_token TEXT,
           platform VARCHAR(20) NOT NULL,
           created_at TIMESTAMPTZ DEFAULT NOW(),
           UNIQUE (user_id, expo_push_token)
@@ -148,27 +159,63 @@ export const registerPushToken = async (req: Request, res: Response) => {
       
       console.log('device_tokens table created successfully');
     }
+
+    // Ensure FCM column exists
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns 
+          WHERE table_name='device_tokens' AND column_name='fcm_token'
+        ) THEN
+          ALTER TABLE device_tokens ADD COLUMN fcm_token TEXT;
+        END IF;
+      END $$;
+    `);
+
+    // Ensure expo_push_token is nullable (drop NOT NULL if present)
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns 
+          WHERE table_name='device_tokens' AND column_name='expo_push_token' AND is_nullable = 'NO'
+        ) THEN
+          ALTER TABLE device_tokens ALTER COLUMN expo_push_token DROP NOT NULL;
+        END IF;
+      END $$;
+    `);
     
-    // Store/update token in device_tokens table (primary storage)
-    const existingToken = await pool.query(
-      'SELECT id FROM device_tokens WHERE user_id = $1 AND expo_push_token = $2',
-      [userId, push_token]
-    );
-    
-    if (existingToken.rows.length > 0) {
-      console.log('📱 Device token already exists for user:', userId);
-    } else {
-      console.log('📱 Creating new device token record for user:', userId);
-      await pool.query(
-        `INSERT INTO device_tokens (user_id, expo_push_token, platform, created_at) 
-         VALUES ($1, $2, $3, NOW())
-         ON CONFLICT (user_id, expo_push_token) DO NOTHING`,
-        [userId, push_token, platform]
+    // Store/update token
+    if (token_type === 'fcm') {
+      // Upsert FCM token row for user
+      const existing = await pool.query(
+        'SELECT id FROM device_tokens WHERE user_id = $1 AND fcm_token = $2',
+        [userId, push_token]
       );
+      if (existing.rows.length === 0) {
+        await pool.query(
+          `INSERT INTO device_tokens (user_id, expo_push_token, fcm_token, platform, created_at)
+           VALUES ($1, NULL, $2, $3, NOW())`,
+          [userId, push_token, platform]
+        );
+      }
+    } else {
+      // Expo token path (default)
+      const existingToken = await pool.query(
+        'SELECT id FROM device_tokens WHERE user_id = $1 AND expo_push_token = $2',
+        [userId, push_token]
+      );
+      if (existingToken.rows.length === 0) {
+        await pool.query(
+          `INSERT INTO device_tokens (user_id, expo_push_token, platform, created_at) 
+           VALUES ($1, $2, $3, NOW())
+           ON CONFLICT (user_id, expo_push_token) DO NOTHING`,
+          [userId, push_token, platform]
+        );
+      }
     }
     
-    
-    console.log('✅ Push token registered successfully for user:', userId);
     res.status(200).json({ message: 'Push token registered successfully' });
   } catch (error: any) {
     console.error('❌ Error registering push token:', error);
@@ -176,7 +223,33 @@ export const registerPushToken = async (req: Request, res: Response) => {
   }
 };
 
-// Send push notification via Expo Push Service
+// Smart lookup: fetch both tokens for user and decide which to use
+export const getBestUserPushToken = async (userId: string): Promise<
+  { type: 'fcm' | 'expo'; value: string } | null> => {
+  try {
+    // Prefer most recent FCM token, then Expo token
+    const result = await pool.query(
+      `SELECT fcm_token, expo_push_token, platform, created_at FROM device_tokens
+        WHERE user_id = $1
+        ORDER BY created_at DESC`, [userId]);
+    for (const row of result.rows) {
+      if (typeof row.fcm_token === 'string' && row.fcm_token.trim().length > 0) {
+        // Found FCM token
+        return { type: 'fcm', value: row.fcm_token };
+      }
+      if (typeof row.expo_push_token === 'string' && row.expo_push_token.trim().startsWith('ExponentPushToken[')) {
+        // Found Expo token
+        return { type: 'expo', value: row.expo_push_token };
+      }
+    }
+    return null;
+  } catch (error) {
+    console.error('Error getting user device tokens:', error);
+    return null;
+  }
+};
+
+// Unified send: prefer FCM v1, fallback Expo; logs and stores notification appropriately
 export const sendPushNotification = async (
   userId: string,
   title: string,
@@ -184,52 +257,94 @@ export const sendPushNotification = async (
   data?: any
 ): Promise<boolean> => {
   try {
-    // Get user's push token
-    const pushToken = await getUserPushToken(userId);
-    if (!pushToken) {
-      console.log(`No push token found for user ${userId}`);
+    const userToken = await getBestUserPushToken(userId);
+    if (!userToken) {
+      // No token found
       return false;
     }
-
-    // Prepare notification payload
-    const notification = {
-      to: pushToken,
-      title,
-      body: message,
-      data: data || {},
-      sound: 'default',
-      priority: 'high',
-      channelId: 'default'
-    };
-
-    console.log('📱 Sending push notification:', { userId, title, message, pushToken });
-
-    // Send via Expo Push API
-    const response = await axios.post('https://exp.host/--/api/v2/push/send', notification, {
-      headers: {
-        'Accept': 'application/json',
-        'Accept-encoding': 'gzip, deflate',
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (response.data.data && response.data.data.status === 'ok') {
-      console.log('✅ Push notification sent successfully');
-      
-      // Store notification in database
-      await pool.query(
-        `INSERT INTO notifications (user_id, notification_type, title, message, created_at, updated_at) 
-         VALUES ($1, 'QUEUE_UPDATE', $2, $3, NOW(), NOW())`,
-        [userId, title, message]
-      );
-      
-      return true;
-    } else {
-      console.error('❌ Push notification failed:', response.data);
-      return false;
+    // FCM v1
+    if (userToken.type === 'fcm') {
+      const fcmProjectId = process.env.FIREBASE_PROJECT_ID;
+      const fcmClientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+      let fcmPrivateKey = process.env.FIREBASE_PRIVATE_KEY;
+      if (fcmPrivateKey) fcmPrivateKey = fcmPrivateKey.replace(/\\n/g, '\n');
+      if (fcmProjectId && fcmClientEmail && fcmPrivateKey) {
+        try {
+          const { JWT } = await import('google-auth-library');
+          const jwtClient = new JWT({
+            email: fcmClientEmail,
+            key: fcmPrivateKey,
+            scopes: ['https://www.googleapis.com/auth/firebase.messaging'],
+          });
+          const { access_token } = await jwtClient.authorize();
+          const payload = {
+            message: {
+              token: userToken.value,
+              notification: { title, body: message },
+              data: data || {},
+              android: { priority: 'HIGH' },
+            },
+          };
+          const url = `https://fcm.googleapis.com/v1/projects/${fcmProjectId}/messages:send`;
+          const resp = await axios.post(url, payload, {
+            headers: {
+              Authorization: `Bearer ${access_token}`,
+              'Content-Type': 'application/json',
+            },
+          });
+          if (resp.status >= 200 && resp.status < 300) {
+            // Only keep success log
+            console.log(`[NOTIFY] FCM push sent for user ${userId}`);
+            await pool.query(
+              `INSERT INTO notifications (user_id, notification_type, title, message, created_at, updated_at) 
+               VALUES ($1, 'QUEUE_UPDATE', $2, $3, NOW(), NOW())`,
+              [userId, title, message]
+            );
+            return true;
+          }
+        } catch (err) {
+          console.error(`[NOTIFY] FCM send failed for user ${userId}:`, err);
+        }
+      }
     }
+    // Expo fallback
+    if (userToken.type === 'expo') {
+      const notification = {
+        to: userToken.value,
+        title,
+        body: message,
+        data: data || {},
+        sound: 'default',
+        priority: 'high',
+        channelId: 'default'
+      };
+      try {
+        const response = await axios.post('https://exp.host/--/api/v2/push/send', notification, {
+          headers: {
+            'Accept': 'application/json',
+            'Accept-encoding': 'gzip, deflate',
+            'Content-Type': 'application/json',
+          },
+        });
+        if (response.data.data && response.data.data.status === 'ok') {
+          console.log(`[NOTIFY] Expo push sent for user ${userId}`);
+          await pool.query(
+            `INSERT INTO notifications (user_id, notification_type, title, message, created_at, updated_at) 
+             VALUES ($1, 'QUEUE_UPDATE', $2, $3, NOW(), NOW())`,
+            [userId, title, message]
+          );
+          return true;
+        } else {
+          console.error(`[NOTIFY] Expo push failed:`, response.data);
+        }
+      } catch (error) {
+        console.error(`[NOTIFY] Expo push error:`, error);
+      }
+    }
+    // All fail
+    return false;
   } catch (error) {
-    console.error('❌ Error sending push notification:', error);
+    console.error('[NOTIFY] Error sending notification:', error);
     return false;
   }
 };

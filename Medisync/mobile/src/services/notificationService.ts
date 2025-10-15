@@ -19,6 +19,7 @@ Notifications.setNotificationHandler({
 export class NotificationService {
   private static instance: NotificationService;
   private expoPushToken: string | null = null;
+  private fcmToken: string | null = null;
 
   private constructor() {}
 
@@ -56,9 +57,9 @@ export class NotificationService {
 
       console.log('✅ [NOTIFICATION DEBUG] Permissions granted, proceeding with token generation...');
 
-      // Get push token (only works in development builds, not Expo Go)
+      // Get push token(s) (dev builds)
       if (Device.isDevice) {
-        console.log('🔔 [NOTIFICATION DEBUG] Physical device detected, getting Expo push token...');
+        console.log('🔔 [NOTIFICATION DEBUG] Physical device detected, getting Expo and FCM tokens...');
         try {
           const token = await Notifications.getExpoPushTokenAsync({
             projectId: 'cf0df5bc-ab33-41a0-970f-1a42583efecc', // Your actual Expo project ID
@@ -70,6 +71,18 @@ export class NotificationService {
           await secureStorage.setItem('expo_push_token', this.expoPushToken);
           console.log('✅ [NOTIFICATION DEBUG] Token stored in secure storage');
           
+          // Try to get native FCM token (Android)
+          try {
+            const fcm = await Notifications.getDevicePushTokenAsync();
+            this.fcmToken = (fcm as any)?.data || null;
+            if (this.fcmToken) {
+              await secureStorage.setItem('fcm_token', this.fcmToken);
+              console.log('✅ [NOTIFICATION DEBUG] FCM token received:', this.fcmToken);
+            }
+          } catch (fcmErr) {
+            console.log('ℹ️ [NOTIFICATION DEBUG] Could not get native FCM token (may be iOS/Expo Go):', fcmErr);
+          }
+
           // Send token to backend
           console.log('🔔 [NOTIFICATION DEBUG] Sending token to backend...');
           await this.sendTokenToBackend();
@@ -113,31 +126,38 @@ export class NotificationService {
       
       const token = await secureStorage.getItem('access_token');
       console.log('🔔 [TOKEN DEBUG] Access token exists:', !!token);
-      console.log('🔔 [TOKEN DEBUG] Push token exists:', !!this.expoPushToken);
+      console.log('🔔 [TOKEN DEBUG] Expo token exists:', !!this.expoPushToken);
+      console.log('🔔 [TOKEN DEBUG] FCM token exists:', !!this.fcmToken);
       
-      if (!token || !this.expoPushToken) {
+      if (!token || (!this.expoPushToken && !this.fcmToken)) {
         console.log('❌ [TOKEN DEBUG] No access token or push token available');
         console.log('❌ [TOKEN DEBUG] Access token:', token ? 'exists' : 'missing');
-        console.log('❌ [TOKEN DEBUG] Push token:', this.expoPushToken ? 'exists' : 'missing');
+        console.log('❌ [TOKEN DEBUG] Expo token:', this.expoPushToken ? 'exists' : 'missing');
+        console.log('❌ [TOKEN DEBUG] FCM token:', this.fcmToken ? 'exists' : 'missing');
         return;
       }
 
       const apiUrl = getApiUrl('/notifications/register-token');
       console.log('🔔 [TOKEN DEBUG] Sending to URL:', apiUrl);
-      console.log('🔔 [TOKEN DEBUG] Push token (first 20 chars):', this.expoPushToken.substring(0, 20) + '...');
+      if (this.expoPushToken) console.log('🔔 [TOKEN DEBUG] Expo token (first 20):', this.expoPushToken.substring(0, 20) + '...');
+      if (this.fcmToken) console.log('🔔 [TOKEN DEBUG] FCM token (first 20):', this.fcmToken.substring(0, 20) + '...');
       
-      const response = await axios.post(
-        apiUrl,
-        { 
-          push_token: this.expoPushToken,
-          platform: Platform.OS // Send platform information
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      // Prefer registering FCM token if available, else Expo token
+      let response;
+      if (this.fcmToken) {
+        response = await axios.post(
+          apiUrl,
+          { push_token: this.fcmToken, platform: Platform.OS, token_type: 'fcm' },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+      }
+      if (this.expoPushToken) {
+        response = await axios.post(
+          apiUrl,
+          { push_token: this.expoPushToken, platform: Platform.OS, token_type: 'expo' },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+      }
       
       console.log('✅ [TOKEN DEBUG] Push token sent to backend successfully');
       console.log('✅ [TOKEN DEBUG] Response status:', response.status);
