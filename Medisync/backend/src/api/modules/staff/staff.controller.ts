@@ -377,6 +377,8 @@ export const callPatient = async (req: Request, res: Response) => {
           const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [queueEntry.doctor_id]);
         if (doctorResult.rows.length > 0) {
           const doctorUserId = doctorResult.rows[0].user_id;
+          console.log('🔔 Emitting to doctor room:', `queue:doctor:${doctorUserId}`);
+          console.log('🔔 Full queue data:', await doctorService.getDoctorQueue(doctorUserId));
           io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_called', {
             queueEntry,
             message: `Now Calling: Q-${queueEntry.queue_number}`
@@ -507,7 +509,11 @@ export const recallPatient = async (req: Request, res: Response) => {
             const doctorUserId = doctorResult.rows[0].user_id;
             console.log('==== [DEBUG] Updating doctor queue for doctor:', doctorUserId);
             const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
+            console.log('==== [DEBUG] Emitting to room:', `queue:doctor:${doctorUserId}`);
+            console.log('==== [DEBUG] Full queue data:', fullQueue);
             io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+            // Also emit to all connected clients for debugging
+            io.emit('queue:updated', fullQueue);
           }
         } else {
           console.log('==== [DEBUG] No socket io object available');

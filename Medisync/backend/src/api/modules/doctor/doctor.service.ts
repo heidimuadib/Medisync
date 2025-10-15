@@ -58,8 +58,8 @@ export const getDoctorQueue = async (doctorUserId: string) => {
       q.updated_at
     FROM queue q
     JOIN patients p ON q.patient_id = p.id
-    WHERE q.doctor_id = $1 AND q.queue_date = CURRENT_DATE 
-      AND q.status IN ('ARRIVED', 'CALLING', 'SERVING', 'DONE')
+    WHERE q.doctor_id = $1 AND DATE(q.created_at) = CURRENT_DATE 
+      AND q.status IN ('WAITING', 'ARRIVED', 'CALLING')
     ORDER BY q.queue_number ASC`,
     [doctorId]
   );

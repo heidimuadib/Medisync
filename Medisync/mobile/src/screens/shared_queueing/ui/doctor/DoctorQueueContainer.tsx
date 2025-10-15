@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
@@ -6,12 +6,21 @@ import { useDoctorQueue } from '../../hooks/useQueue';
 import { UserRole } from '../../permissions';
 import { QueueType } from '../../types/queue.types';
 import NowServingCard from '../shared/NowServingCard';
+import PatientQueueCard from './PatientQueueCard';
+import PatientDetailsModal from './PatientDetailsModal';
 
 export default function DoctorQueueContainer() {
   const { user } = useAuth();
   const { socket } = useSocket();
   const { width, height } = useWindowDimensions();
   const doctorId = user?.id || '';
+  
+  // State for socket-based queue updates
+  const [socketQueue, setSocketQueue] = useState<any[]>([]);
+  
+  // State for patient details modal
+  const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
 
   // Enhanced responsive breakpoints with more granular control
   const isExtraSmall = width < 480;  // Small phones
@@ -95,6 +104,68 @@ export default function DoctorQueueContainer() {
     }
   }, [isExtraSmall, isSmall, isMedium, isLarge, isExtraLarge, is2XL, is3XL]);
 
+  // Socket connection for real-time updates
+  useEffect(() => {
+    console.log('🔍 Doctor Queue Container - useEffect triggered');
+    console.log('🔍 Socket available:', !!socket);
+    console.log('🔍 DoctorId available:', !!doctorId, doctorId);
+    console.log('🔍 Socket connected:', socket?.connected);
+    
+    if (!socket || !doctorId) {
+      console.log('❌ Socket or doctorId not available - socket:', !!socket, 'doctorId:', doctorId);
+      return;
+    }
+    
+    console.log('✅ Joining queue room for doctorId:', doctorId);
+    socket.emit('queue:join', { doctorId });
+    
+    const handleUpdated = (updatedQueue: any[]) => {
+      console.log('🔔 Doctor Queue Socket Update Received:', {
+        isArray: Array.isArray(updatedQueue),
+        length: updatedQueue?.length,
+        data: updatedQueue?.map(q => ({ id: q.id, name: q.patient_name, status: q.status, queueNumber: q.queue_number }))
+      });
+      setSocketQueue(Array.isArray(updatedQueue) ? updatedQueue : []);
+    };
+    
+    socket.on('queue:updated', handleUpdated);
+    
+    return () => {
+      console.log('Leaving queue room for doctorId:', doctorId);
+      socket.emit('queue:leave', { doctorId });
+      socket.off('queue:updated', handleUpdated);
+    };
+  }, [socket, doctorId]);
+
+  // Handler functions for patient actions
+  const handlePatientPress = (patient: any) => {
+    setSelectedPatient(patient);
+    setModalVisible(true);
+  };
+
+  const handleCloseModal = () => {
+    setModalVisible(false);
+    setSelectedPatient(null);
+  };
+
+  const handleStartConsultation = (patient: any) => {
+    console.log('Starting consultation for patient:', patient);
+    // TODO: Implement start consultation API call
+    // This should update patient status to SERVING
+  };
+
+  const handleMarkCompleted = (patient: any) => {
+    console.log('Marking patient as completed:', patient);
+    // TODO: Implement mark completed API call
+    // This should update patient status to DONE
+  };
+
+  const handleMarkArrived = (patient: any) => {
+    console.log('Marking patient as arrived:', patient);
+    // TODO: Implement mark arrived API call
+    // This should update patient status to ARRIVED
+  };
+
   const {
     queue,
     stats,
@@ -103,19 +174,31 @@ export default function DoctorQueueContainer() {
     refreshQueue,
   } = useDoctorQueue({}, { autoRefresh: true, refreshInterval: 10000 });
 
-  const nowServing = useMemo(() => queue.find(q => q.status === 'SERVING'), [queue]);
-  const arrivedPatients = useMemo(() => queue.filter(q => q.status === 'ARRIVED'), [queue]);
-  const finished = useMemo(() => queue.filter(q => q.status === 'DONE'), [queue]);
+  // Use socket queue if available, otherwise fall back to HTTP queue
+  const currentQueue = socketQueue.length > 0 ? socketQueue : queue;
+  // Only arrived or calling, sorted by queue number
+  const displayPatients = useMemo(() =>
+    currentQueue
+      .filter((q: any) => q.status === 'ARRIVED' || q.status === 'CALLING')
+      .sort((a: any, b: any) => (a.queueNumber || a.queue_number) - (b.queueNumber || b.queue_number)),
+    [currentQueue]);
+  
+  const nowServing = useMemo(() => currentQueue.find((q: any) => q.status === 'SERVING'), [currentQueue]);
+  const arrivedPatients = useMemo(() => currentQueue.filter((q: any) => q.status === 'ARRIVED'), [currentQueue]);
+  const calledPatients = useMemo(() => currentQueue.filter((q: any) => q.status === 'CALLING'), [currentQueue]);
+  const finished = useMemo(() => currentQueue.filter((q: any) => q.status === 'DONE'), [currentQueue]);
 
   // Debug logging
   console.log('DoctorQueueContainer - Queue data:', { 
-    total: queue.length, 
-    arrivedPatients: arrivedPatients.length, 
+    total: currentQueue.length, 
+    arrivedPatients: arrivedPatients.length,
+    calledPatients: calledPatients.length,
     nowServing: nowServing?.patient?.firstName || nowServing?.patient_name, 
     finished: finished.length,
     loading,
     error: error?.message,
-    queueEntries: queue.map(q => ({ 
+    usingSocketQueue: socketQueue.length > 0,
+    queueEntries: currentQueue.map((q: any) => ({ 
       id: q.id, 
       status: q.status, 
       patientName: q.patient?.firstName || q.patient_name,
@@ -167,7 +250,7 @@ export default function DoctorQueueContainer() {
   } as const), [layoutConfig]);
 
   return (
-    <View style={dynamicStyles.container}> 
+    <View style={dynamicStyles.container}>
       <ScrollView 
         contentContainerStyle={dynamicStyles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -184,59 +267,43 @@ export default function DoctorQueueContainer() {
           <View style={dynamicStyles.layout}>
             <View style={dynamicStyles.leftColumn}>
               <NowServingCard 
-                entry={nowServing} 
-                userRole={UserRole.DOCTOR}
-                isMobile={isMobile} 
-                isTablet={isTablet} 
-                isDesktop={isDesktop} 
+                nowServing={nowServing?.queueNumber || nowServing?.queue_number}
+                showMockup={false}
               />
             </View>
             <View style={dynamicStyles.rightColumn}>
-              {/* Arrived Patients Card */}
-              <View style={styles.arrivedSection}>
-                <Text style={styles.sectionTitle}>Arrived Patients ({arrivedPatients.length})</Text>
-                {arrivedPatients.length > 0 ? (
-                  arrivedPatients.map((patient, index) => (
-                    <View key={patient.id} style={styles.arrivedPatientCard}>
-                      <View style={styles.cardHeader}>
-                        <Text style={styles.queueNumber}>#{patient.queueNumber || patient.queue_number}</Text>
-                        <View style={styles.statusBadge}>
-                          <Text style={styles.statusText}>✅ ARRIVED</Text>
-                        </View>
-                      </View>
-                      <View style={styles.patientInfo}>
-                        <Text style={styles.patientName}>
-                          {patient.patient?.firstName && patient.patient?.lastName 
-                            ? `${patient.patient.firstName} ${patient.patient.lastName}`
-                            : patient.patient_name || 'Unknown Patient'
-                          }
-                        </Text>
-                        <Text style={styles.patientType}>
-                          {patient.type === QueueType.WALK_IN || patient.queue_type === 'walk-in' ? 'Walk-in' : 'Scheduled'}
-                        </Text>
-                      </View>
-                      {(patient.reasonForVisit || patient.reason_for_visit) && (
-                        <Text style={styles.reasonText}>
-                          Reason: {patient.reasonForVisit || patient.reason_for_visit}
-                        </Text>
-                      )}
-                      <Text style={styles.arrivedTime}>
-                        Arrived: {new Date(patient.checkInTime || patient.check_in_time).toLocaleTimeString()}
-                      </Text>
-                    </View>
-                  ))
-                ) : (
+              {/* Main Patient Container */}
+              <View style={styles.patientsMainContainer}>
+                {displayPatients.length === 0 ? (
                   <View style={styles.emptyState}>
                     <Text style={styles.emptyStateIcon}>👥</Text>
-                    <Text style={styles.emptyStateText}>No patients arrived yet</Text>
-                    <Text style={styles.emptyStateSubtext}>Patients marked as arrived by staff will appear here</Text>
+                    <Text style={styles.emptyStateText}>No patients yet</Text>
+                    <Text style={styles.emptyStateSubtext}>Patients marked as arrived or called by staff will appear here</Text>
                   </View>
+                ) : (
+                  displayPatients.map((patient: any) => (
+                    <PatientQueueCard
+                      key={patient.id}
+                      patient={patient}
+                      onPress={handlePatientPress}
+                    />
+                  ))
                 )}
               </View>
             </View>
           </View>
         )}
       </ScrollView>
+      
+      {/* Patient Details Modal */}
+      <PatientDetailsModal
+        visible={modalVisible}
+        patient={selectedPatient}
+        onClose={handleCloseModal}
+        onStartConsultation={handleStartConsultation}
+        onMarkCompleted={handleMarkCompleted}
+        onMarkArrived={handleMarkArrived}
+      />
     </View>
   );
 }
@@ -260,7 +327,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     letterSpacing: -0.5,
   },
-  arrivedSection: {
+  calledSection: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
     padding: 20,
@@ -273,72 +340,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#f1f5f9',
   },
-  arrivedPatientCard: {
-    backgroundColor: '#f0fdf4',
+  calledPatientCard: {
+    backgroundColor: '#fef3c7',
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#fbbf24',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
     elevation: 2,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  queueNumber: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#059669',
-  },
-  statusBadge: {
-    backgroundColor: '#dcfce7',
+  calledStatusBadge: {
+    backgroundColor: '#fef3c7',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#fbbf24',
   },
-  statusText: {
+  calledStatusText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#166534',
-  },
-  patientInfo: {
-    marginBottom: 8,
-  },
-  patientName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1e293b',
-    marginBottom: 4,
-  },
-  patientType: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#64748b',
-    backgroundColor: '#e2e8f0',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-  },
-  reasonText: {
-    fontSize: 14,
-    color: '#64748b',
-    fontStyle: 'italic',
-    marginBottom: 8,
-  },
-  arrivedTime: {
-    fontSize: 12,
-    color: '#64748b',
-    fontWeight: '500',
+    color: '#92400e',
   },
   emptyState: {
     alignItems: 'center',
@@ -359,6 +385,32 @@ const styles = StyleSheet.create({
     color: '#94a3b8',
     textAlign: 'center',
     lineHeight: 20,
+  },
+  patientCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  patientsMainContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
   },
 });
 

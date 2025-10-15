@@ -54,7 +54,9 @@ export default function registerSocketHandlers(io: Server) {
 
     socket.on('queue:join', ({ doctorId }) => {
       console.log('📋 User joining queue for doctor:', doctorId);
+      console.log('📋 Joining room:', `queue:doctor:${doctorId}`);
       socket.join(`queue:doctor:${doctorId}`);
+      console.log('📋 Socket rooms after join:', Array.from(socket.rooms));
     });
 
     socket.on('queue:leave', ({ doctorId }) => {
