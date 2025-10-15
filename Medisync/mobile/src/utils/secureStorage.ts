@@ -1,4 +1,6 @@
 import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Standard cross-platform secure storage implementation
 export class SecureStorage {
@@ -25,18 +27,15 @@ export class SecureStorage {
         deleteItemAsync: (key: string) => Promise.resolve(localStorage.removeItem(key)),
       };
     } else {
-      // Mobile platforms - try to load expo-secure-store
-      try {
-        const SecureStoreModule = await import('expo-secure-store');
-        this.secureStore = SecureStoreModule;
-      } catch (error) {
+      // Mobile platforms - prefer expo-secure-store, fallback to AsyncStorage
+      if (SecureStore && typeof (SecureStore as any).getItemAsync === 'function') {
+        this.secureStore = SecureStore as any;
+      } else {
         console.warn('expo-secure-store not available, using AsyncStorage fallback');
-        // Fallback to AsyncStorage for mobile
-        const AsyncStorage = await import('@react-native-async-storage/async-storage');
         this.secureStore = {
-          getItemAsync: AsyncStorage.default.getItem,
-          setItemAsync: AsyncStorage.default.setItem,
-          deleteItemAsync: AsyncStorage.default.removeItem,
+          getItemAsync: AsyncStorage.getItem,
+          setItemAsync: AsyncStorage.setItem,
+          deleteItemAsync: AsyncStorage.removeItem,
         };
       }
     }
