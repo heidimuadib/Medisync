@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -7,7 +7,10 @@ import {
   TouchableOpacity, 
   ScrollView, 
   Alert,
-  Platform 
+  Platform,
+  Animated,
+  Dimensions,
+  StatusBar
 } from 'react-native';
 import { QueueType } from '../../types/queue.types';
 
@@ -20,6 +23,8 @@ interface PatientDetailsModalProps {
   onMarkArrived: (patient: any) => void;
 }
 
+const { width, height } = Dimensions.get('window');
+
 export default function PatientDetailsModal({ 
   visible, 
   patient, 
@@ -28,6 +33,54 @@ export default function PatientDetailsModal({
   onMarkCompleted,
   onMarkArrived 
 }: PatientDetailsModalProps) {
+  const slideAnim = useRef(new Animated.Value(height)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(0.9)).current;
+
+  useEffect(() => {
+    if (visible) {
+      StatusBar.setBarStyle('light-content', true);
+      Animated.parallel([
+        Animated.timing(slideAnim, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          tension: 50,
+          friction: 7,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(slideAnim, {
+          toValue: height,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(fadeAnim, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 0.9,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        StatusBar.setBarStyle('dark-content', true);
+      });
+    }
+  }, [visible]);
+
   if (!patient) return null;
 
   const isCalling = patient.status === 'CALLING';
@@ -112,39 +165,95 @@ export default function PatientDetailsModal({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
+      transparent={true}
+      animationType="none"
       onRequestClose={onClose}
+      statusBarTranslucent={true}
     >
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Patient Details</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-            <Text style={styles.closeButtonText}>✕</Text>
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Patient Info Card */}
-          <View style={styles.infoCard}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>Patient Information</Text>
-              <View style={
-                isCalling ? styles.calledStatusBadge : 
-                isArrived ? styles.statusBadge : 
-                isServing ? styles.servingStatusBadge : styles.waitingStatusBadge
-              }>
-                <Text style={
-                  isCalling ? styles.calledStatusText : 
-                  isArrived ? styles.statusText : 
-                  isServing ? styles.servingStatusText : styles.waitingStatusText
-                }>
-                  {isCalling ? '📞 CALLING' : 
-                   isArrived ? '✅ ARRIVED' : 
-                   isServing ? '🩺 IN CONSULTATION' : '⏳ WAITING'}
-                </Text>
+      <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
+        <TouchableOpacity 
+          style={styles.backdropTouchable} 
+          activeOpacity={1} 
+          onPress={onClose}
+        />
+      </Animated.View>
+      
+      <Animated.View 
+        style={[
+          styles.modalContainer,
+          {
+            transform: [
+              { translateY: slideAnim },
+              { scale: scaleAnim }
+            ]
+          }
+        ]}
+      >
+        <View style={styles.container}>
+          {/* Enhanced Header with Gradient */}
+          <View style={styles.header}>
+            <View style={styles.headerGradient}>
+              <View style={styles.headerContent}>
+                <View style={styles.headerLeft}>
+                  <View style={styles.patientAvatar}>
+                    <Text style={styles.avatarText}>
+                      {patient.patient?.firstName?.[0] || patient.patient_name?.[0] || 'P'}
+                    </Text>
+                  </View>
+                  <View style={styles.headerTextContainer}>
+                    <Text style={styles.title}>Patient Details</Text>
+                    <Text style={styles.subtitle}>
+                      {patient.patient?.firstName && patient.patient?.lastName 
+                        ? `${patient.patient.firstName} ${patient.patient.lastName}`
+                        : patient.patient_name || 'Unknown Patient'
+                      }
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                  <Text style={styles.closeButtonText}>✕</Text>
+                </TouchableOpacity>
               </View>
             </View>
+          </View>
+
+          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+            {/* Status Banner */}
+            <View style={[
+              styles.statusBanner,
+              isCalling ? styles.callingBanner : 
+              isArrived ? styles.arrivedBanner : 
+              isServing ? styles.servingBanner : styles.waitingBanner
+            ]}>
+              <View style={styles.statusBannerContent}>
+                <Text style={styles.statusBannerIcon}>
+                  {isCalling ? '📞' : 
+                   isArrived ? '✅' : 
+                   isServing ? '🩺' : '⏳'}
+                </Text>
+                <View style={styles.statusBannerText}>
+                  <Text style={styles.statusBannerTitle}>
+                    {isCalling ? 'Patient Called' : 
+                     isArrived ? 'Patient Arrived' : 
+                     isServing ? 'In Consultation' : 'Waiting'}
+                  </Text>
+                  <Text style={styles.statusBannerSubtitle}>
+                    {isCalling ? 'Ready for consultation' : 
+                     isArrived ? 'Waiting to be called' : 
+                     isServing ? 'Currently being served' : 'In queue'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Patient Info Card */}
+            <View style={styles.infoCard}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>Patient Information</Text>
+                <View style={styles.cardIcon}>
+                  <Text style={styles.cardIconText}>👤</Text>
+                </View>
+              </View>
 
             <View style={styles.patientDetails}>
               <View style={styles.detailRow}>
@@ -202,79 +311,168 @@ export default function PatientDetailsModal({
             </View>
           </View>
 
-          {/* Action Buttons */}
-          <View style={styles.actionsCard}>
-            <Text style={styles.cardTitle}>Actions</Text>
-            
-            {!isServing && (
-              <TouchableOpacity 
-                style={[styles.actionButton, styles.primaryButton]} 
-                onPress={handleStartConsultation}
-              >
-                <Text style={styles.primaryButtonText}>🩺 Start Consultation</Text>
-              </TouchableOpacity>
-            )}
-            
-            {isServing && (
-              <TouchableOpacity 
-                style={[styles.actionButton, styles.completeButton]} 
-                onPress={handleMarkCompleted}
-              >
-                <Text style={styles.completeButtonText}>✅ Mark as Completed</Text>
-              </TouchableOpacity>
-            )}
-            
-            {!isArrived && !isServing && (
-              <TouchableOpacity 
-                style={[styles.actionButton, styles.secondaryButton]} 
-                onPress={handleMarkArrived}
-              >
-                <Text style={styles.secondaryButtonText}>📍 Mark as Arrived</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </ScrollView>
-      </View>
+            {/* Action Buttons */}
+            <View style={styles.actionsCard}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>Quick Actions</Text>
+                <View style={styles.cardIcon}>
+                  <Text style={styles.cardIconText}>⚡</Text>
+                </View>
+              </View>
+              
+              <View style={styles.actionButtonsContainer}>
+                {!isServing && (
+                  <TouchableOpacity 
+                    style={[styles.actionButton, styles.primaryButton]} 
+                    onPress={handleStartConsultation}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.actionButtonContent}>
+                      <Text style={styles.actionButtonIcon}>🩺</Text>
+                      <View style={styles.actionButtonText}>
+                        <Text style={styles.primaryButtonText}>Start Consultation</Text>
+                        <Text style={styles.actionButtonSubtext}>Begin patient consultation</Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                )}
+                
+                {isServing && (
+                  <TouchableOpacity 
+                    style={[styles.actionButton, styles.completeButton]} 
+                    onPress={handleMarkCompleted}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.actionButtonContent}>
+                      <Text style={styles.actionButtonIcon}>✅</Text>
+                      <View style={styles.actionButtonText}>
+                        <Text style={styles.completeButtonText}>Mark as Completed</Text>
+                        <Text style={styles.actionButtonSubtext}>Finish consultation</Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                )}
+                
+                {!isArrived && !isServing && (
+                  <TouchableOpacity 
+                    style={[styles.actionButton, styles.secondaryButton]} 
+                    onPress={handleMarkArrived}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.actionButtonContent}>
+                      <Text style={styles.actionButtonIcon}>📍</Text>
+                      <View style={styles.actionButtonText}>
+                        <Text style={styles.secondaryButtonText}>Mark as Arrived</Text>
+                        <Text style={styles.actionButtonSubtext}>Patient has arrived</Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </ScrollView>
+        </View>
+      </Animated.View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  backdropTouchable: {
+    flex: 1,
+  },
+  modalContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: height * 0.9,
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 16,
+  },
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
   },
   header: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  headerGradient: {
+    backgroundColor: '#1e293b',
+    paddingTop: 20,
+    paddingBottom: 20,
+  },
+  headerContent: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    paddingHorizontal: 24,
   },
-  title: {
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  patientAvatar: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  avatarText: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#1e293b',
+    color: '#ffffff',
+  },
+  headerTextContainer: {
+    flex: 1,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#ffffff',
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#cbd5e1',
   },
   closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#f1f5f9',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   closeButtonText: {
-    fontSize: 16,
-    color: '#64748b',
+    fontSize: 18,
+    color: '#ffffff',
     fontWeight: '600',
   },
   content: {
     flex: 1,
-    padding: 20,
+    padding: 24,
   },
   infoCard: {
     backgroundColor: '#ffffff',
@@ -297,6 +495,65 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     color: '#1e293b',
+  },
+  cardIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cardIconText: {
+    fontSize: 16,
+  },
+  statusBanner: {
+    borderRadius: 16,
+    marginBottom: 20,
+    overflow: 'hidden',
+  },
+  callingBanner: {
+    backgroundColor: '#fef3c7',
+    borderLeftWidth: 4,
+    borderLeftColor: '#f59e0b',
+  },
+  arrivedBanner: {
+    backgroundColor: '#dcfce7',
+    borderLeftWidth: 4,
+    borderLeftColor: '#22c55e',
+  },
+  servingBanner: {
+    backgroundColor: '#dbeafe',
+    borderLeftWidth: 4,
+    borderLeftColor: '#3b82f6',
+  },
+  waitingBanner: {
+    backgroundColor: '#e0e7ff',
+    borderLeftWidth: 4,
+    borderLeftColor: '#6366f1',
+  },
+  statusBannerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+  },
+  statusBannerIcon: {
+    fontSize: 24,
+    marginRight: 12,
+  },
+  statusBannerText: {
+    flex: 1,
+  },
+  statusBannerTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1e293b',
+    marginBottom: 2,
+  },
+  statusBannerSubtitle: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#64748b',
   },
   patientDetails: {
     gap: 12,
@@ -382,37 +639,59 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
+  actionButtonsContainer: {
+    gap: 12,
+  },
   actionButton: {
-    paddingVertical: 16,
-    paddingHorizontal: 24,
     borderRadius: 12,
-    marginBottom: 12,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  actionButtonContent: {
+    flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+  },
+  actionButtonIcon: {
+    fontSize: 20,
+    marginRight: 12,
+  },
+  actionButtonText: {
+    flex: 1,
+  },
+  actionButtonSubtext: {
+    fontSize: 12,
+    fontWeight: '500',
+    opacity: 0.8,
+    marginTop: 2,
   },
   primaryButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#22c55e',
   },
   primaryButtonText: {
     color: '#ffffff',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   completeButton: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#0ea5e9',
   },
   completeButtonText: {
     color: '#ffffff',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   secondaryButton: {
-    backgroundColor: '#f1f5f9',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    backgroundColor: '#f97316',
   },
   secondaryButtonText: {
-    color: '#475569',
+    color: '#ffffff',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

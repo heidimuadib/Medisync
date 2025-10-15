@@ -309,7 +309,7 @@ class SocketService {
   }
 
   // Broadcast queue status updates
-  broadcastQueueStatusUpdate(queueUpdate: {
+  async broadcastQueueStatusUpdate(queueUpdate: {
     queueId: string;
     patientId: string;
     doctorId: string;
@@ -339,7 +339,16 @@ class SocketService {
       // Broadcast to specific doctor room
       const doctorUserId = String(queueUpdate.doctorId);
       if (doctorUserId) {
-        this.io.to(`doctor:${doctorUserId}`).emit('queue:status_update', payload);
+        this.io.to(`queue:doctor:${doctorUserId}`).emit('queue:status_update', payload);
+        
+        // Also emit the full queue update for real-time UI refresh
+        try {
+          const doctorServiceModule = await import('../api/modules/doctor/doctor.service');
+          const fullQueue = await doctorServiceModule.getDoctorQueue(doctorUserId);
+          this.io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+        } catch (error) {
+          console.error('Error getting full queue for doctor:', error);
+        }
       }
 
       // Broadcast to patient room if available

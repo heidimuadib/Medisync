@@ -395,7 +395,7 @@ router.post('/staff/queue/:queueId/mark-arrived', protect, async (req, res) => {
       const doctor = doctorResult.rows[0];
       
       // Broadcast queue status update
-      socketService.broadcastQueueStatusUpdate({
+      await socketService.broadcastQueueStatusUpdate({
         queueId: queueEntry.id,
         patientId: patient.patient_user_id,
         doctorId: doctor.doctor_user_id,
@@ -1269,7 +1269,7 @@ router.post('/test-mark-arrived/:queueId', async (req, res) => {
       const doctor = doctorResult.rows[0];
       
       // Broadcast queue status update
-      socketService.broadcastQueueStatusUpdate({
+      await socketService.broadcastQueueStatusUpdate({
         queueId: queueEntry.id,
         patientId: patient.patient_user_id,
         doctorId: doctor.doctor_user_id,
@@ -1316,7 +1316,7 @@ router.post('/test-broadcast', async (req, res) => {
     const { socketService } = await import('../../services/socket.service');
     
     // Broadcast a test event
-    socketService.broadcastQueueStatusUpdate({
+    await socketService.broadcastQueueStatusUpdate({
       queueId: 'test-queue-id',
       patientId: 'test-patient-id',
       doctorId: 'test-doctor-id',
