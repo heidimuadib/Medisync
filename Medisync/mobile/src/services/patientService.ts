@@ -97,6 +97,18 @@ export const getPatientQueueStatus = async () => {
   return response.data;
 };
 
+export const getPatientQueueList = async () => {
+  const headers = await getAuthHeaders();
+  const response = await axios.get(getApiUrl(`/queue/patient/queue-list`), headers);
+  return response.data;
+};
+
+export const getDoctorQueueForPatients = async (doctorId: string) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.get(getApiUrl(`/queue/doctor/${doctorId}/queue-for-patients`), headers);
+  return response.data;
+};
+
 export const patientLeaveQueue = async () => {
   const headers = await getAuthHeaders();
   const response = await axios.post(getApiUrl(`/queue/patient/leave`), {}, headers);

@@ -1,7 +1,14 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { QueueEntry } from '../../../types/queue.types';
-import { UserRole } from '../../../types/queue.types';
+interface QueueEntry {
+  id: string;
+  queueNumber: number | string;
+  status: string;
+  reasonForVisit?: string;
+  createdAt: string;
+  patientName: string;
+  doctorName?: string;
+}
 
 interface StaffQueueCardProps {
   entry: QueueEntry;

@@ -92,7 +92,26 @@ export const getScheduledQueueByDoctorId = async (doctorId: string): Promise<Que
 };
 
 export const updateQueueStatus = async (queueId: string, status: string, queueType: 'walk-in' | 'appointment'): Promise<void> => {
-  await pool.query('UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2', [status, queueId]);
+  // Fetch current status to determine flag behavior when skipping
+  const currentResult = await pool.query(
+    'SELECT status FROM queue WHERE id = $1',
+    [queueId]
+  );
+  const currentStatus: string | null = currentResult.rows?.[0]?.status || null;
+
+  if (status === 'SKIPPED') {
+    const wasArrived = currentStatus === 'ARRIVED';
+    await pool.query(
+      'UPDATE queue SET status = $1, was_arrived_before_skip = $2, updated_at = NOW() WHERE id = $3',
+      [status, wasArrived, queueId]
+    );
+  } else {
+    // Any transition out of SKIPPED or other statuses resets the flag
+    await pool.query(
+      'UPDATE queue SET status = $1, was_arrived_before_skip = FALSE, updated_at = NOW() WHERE id = $2',
+      [status, queueId]
+    );
+  }
   
   // Import and call the sync function
   const { syncAppointmentStatusWithQueue } = await import('./queue.service');
@@ -116,22 +135,23 @@ export const addPatientToQueue = async (
 ): Promise<QueueEntry> => {
   let retryCount = 0;
   const maxRetries = 3;
-  
-  // Get today's date in YYYY-MM-DD format (application timezone)
-  const today = new Date().toISOString().split('T')[0];
-  
+
   while (retryCount < maxRetries) {
     try {
-      const queueNumberResult = await pool.query('SELECT get_next_queue_number($1, $2) as next_number', [doctorId, today]);
+      // Use database CURRENT_DATE to avoid timezone mismatches
+      const queueNumberResult = await pool.query('SELECT get_next_queue_number($1, CURRENT_DATE) as next_number', [doctorId]);
       const nextQueueNumber = queueNumberResult.rows[0].next_number;
-      await pool.query(
-        `INSERT INTO queue (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, 'WAITING', $7, NOW(), NOW())`,
-        [patientId, doctorId, appointmentId, queueType, today, nextQueueNumber, reasonForVisit]
+      const insertResult = await pool.query(
+        `INSERT INTO queue (
+           patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at
+         ) VALUES (
+           $1, $2, $3, $4, CURRENT_DATE, $5, 'WAITING', $6, NOW(), NOW()
+         ) RETURNING id, check_in_time, consultation_start_time, consultation_end_time, created_at, updated_at`,
+        [patientId, doctorId, appointmentId, queueType, nextQueueNumber, reasonForVisit]
       );
       const patientResult = await pool.query(`SELECT p.first_name, p.last_name FROM patients p WHERE p.id = $1`, [patientId]);
       return {
-        id: (await pool.query('SELECT currval(pg_get_serial_sequence(\'queue\', \'id\')) as id')).rows[0].id,
+        id: insertResult.rows[0].id,
         queue_type: queueType,
         patient_id: patientId,
         patient_name: `${patientResult.rows[0].first_name} ${patientResult.rows[0].last_name}`,
@@ -139,14 +159,14 @@ export const addPatientToQueue = async (
         queue_number: nextQueueNumber,
         status: 'WAITING',
         reason_for_visit: reasonForVisit,
-        check_in_time: new Date() as any,
-        consultation_start_time: undefined,
-        consultation_end_time: undefined,
+        check_in_time: insertResult.rows[0].check_in_time,
+        consultation_start_time: insertResult.rows[0].consultation_start_time,
+        consultation_end_time: insertResult.rows[0].consultation_end_time,
         appointment_id: appointmentId,
         handled_by_staff_id: undefined,
         created_by_staff_id: undefined,
-        created_at: new Date() as any,
-        updated_at: new Date() as any,
+        created_at: insertResult.rows[0].created_at,
+        updated_at: insertResult.rows[0].updated_at,
       } as any;
     } catch (error: any) {
       if (error.code === '23505' && retryCount < maxRetries - 1) { retryCount++; await new Promise(r => setTimeout(r, 100)); continue; }
@@ -157,7 +177,12 @@ export const addPatientToQueue = async (
 };
 
 export const removePatientFromWalkInQueue = async (patientId: string): Promise<void> => {
-  await pool.query('DELETE FROM queue WHERE patient_id = $1 AND queue_date = CURRENT_DATE AND queue_type = \'walk-in\'', [patientId]);
+  // Mark as CANCELLED so history/audit remains, and they must rejoin to get a new number
+  await pool.query(
+    `UPDATE queue SET status = 'CANCELLED', updated_at = NOW()
+     WHERE patient_id = $1 AND queue_date = CURRENT_DATE AND queue_type = 'walk-in'`,
+    [patientId]
+  );
 };
 
 export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'appointment'): Promise<QueueEntry[]> => {
@@ -180,6 +205,7 @@ export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'a
       q.consultation_end_time,
       q.handled_by_staff_id,
       q.created_by_staff_id,
+      q.was_arrived_before_skip,
       q.created_at,
       q.updated_at
      FROM queue q
@@ -216,8 +242,8 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
        FROM queue q
        JOIN patients p ON q.patient_id = p.id
        WHERE p.user_id = $1 
-         AND DATE(q.created_at) = CURRENT_DATE 
-         AND q.status <> 'DONE'
+         AND q.queue_date = CURRENT_DATE
+         AND q.status IN ('WAITING','ARRIVED','CALLING','SERVING')
        LIMIT 1`,
       [patientUserId]
     );

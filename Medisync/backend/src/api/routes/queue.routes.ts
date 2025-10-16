@@ -6,6 +6,8 @@ import {
   addPatientToWalkInQueue,
   removePatientFromQueue,
   getPatientQueueStatus,
+  getPatientQueueList,
+  getDoctorQueueForPatients,
   getQueueStats,
   debugQueueStatus,
   testQueueSystem,
@@ -354,7 +356,11 @@ router.get('/doctor/:doctorId/debug', protect, debugQueueStatus);
 router.post('/patient/walk-in', protect, addPatientToWalkInQueue);
 router.post('/patient/leave', protect, removePatientFromQueue);
 router.get('/patient/status', protect, getPatientQueueStatus);
+router.get('/patient/queue-list', protect, getPatientQueueList);
 router.get('/patient/walk-in-history', protect, getPatientWalkInHistory);
+
+// Public queue view for patients (to see queue before joining)
+router.get('/doctor/:doctorId/queue-for-patients', protect, getDoctorQueueForPatients);
 
 // Staff queue management
 router.get('/staff/queue', protect, getStaffQueue);
@@ -364,12 +370,11 @@ router.post('/staff/queue/:queueId/mark-arrived', protect, async (req, res) => {
   try {
     const { queueId } = req.params;
     const { pool } = await import('../../config/database');
+    const { updateQueueStatus } = await import('../modules/queue/queue.model');
     
-    // Update queue status to ARRIVED
-    const result = await pool.query(
-      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      ['ARRIVED', queueId]
-    );
+    // Update via model to ensure flags are correct
+    await updateQueueStatus(queueId, 'ARRIVED', 'walk-in');
+    const result = await pool.query('SELECT * FROM queue WHERE id = $1', [queueId]);
     
     if (result.rowCount === 0) {
       return res.status(404).json({ message: 'Queue entry not found' });
@@ -459,6 +464,8 @@ router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
   try {
     const { queueId } = req.params;
     const { pool } = await import('../../config/database');
+    const { socketService } = await import('../../services/socket.service');
+    const { updateQueueStatus } = await import('../modules/queue/queue.model');
     
     // Get current queue entry
     const queueResult = await pool.query(
@@ -472,15 +479,51 @@ router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
     
     const queueEntry = queueResult.rows[0];
     
-    // Mark as SKIPPED and move to next position (not back to end)
-    const result = await pool.query(
-      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      ['SKIPPED', queueId]
-    );
+    // Mark as SKIPPED (do not move to end) via model to set flag correctly
+    await updateQueueStatus(queueId, 'SKIPPED', queueEntry.queue_type || 'walk-in');
+    const result = await pool.query('SELECT * FROM queue WHERE id = $1', [queueId]);
     
-    res.json({ 
-      message: 'Patient skipped - will be called again later', 
-      queueEntry: result.rows[0] 
+    // Broadcast to doctor room and patient for real-time update
+    try {
+      const updated = result.rows[0];
+      // Fetch doctor and patient user ids
+      const patientResult = await pool.query(
+        `SELECT user_id FROM patients WHERE id = $1`,
+        [updated.patient_id]
+      );
+      const doctorResult = await pool.query(
+        `SELECT user_id FROM doctors WHERE id = $1`,
+        [updated.doctor_id]
+      );
+      const patientUserId = patientResult.rows[0]?.user_id;
+      const doctorUserId = doctorResult.rows[0]?.user_id;
+
+      if (doctorUserId) {
+        await socketService.broadcastQueueStatusUpdate({
+          queueId: updated.id,
+          patientId: patientUserId,
+          doctorId: doctorUserId,
+          status: 'SKIPPED',
+          queueNumber: updated.queue_number,
+          queueType: updated.queue_type,
+          timestamp: new Date().toISOString()
+        });
+      }
+      if (patientUserId) {
+        // Notify the specific patient their status changed
+        const { io } = await import('../../server');
+        io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
+          message: 'You were skipped. Please be ready for recall.',
+          status: 'SKIPPED',
+          queueNumber: updated.queue_number,
+          queueId: updated.id
+        });
+      }
+    } catch {}
+
+    res.json({
+      message: 'Patient skipped - will be called again later',
+      queueEntry: result.rows[0]
     });
   } catch (error: any) {
     console.error('Error skipping patient:', error);
@@ -1311,12 +1354,11 @@ router.post('/test-mark-arrived/:queueId', async (req, res) => {
   try {
     const { queueId } = req.params;
     const { pool } = await import('../../config/database');
+    const { updateQueueStatus } = await import('../modules/queue/queue.model');
     
-    // Update queue status to ARRIVED
-    const result = await pool.query(
-      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      ['ARRIVED', queueId]
-    );
+    // Update via model to ensure flags are correct
+    await updateQueueStatus(queueId, 'ARRIVED', 'walk-in');
+    const result = await pool.query('SELECT * FROM queue WHERE id = $1', [queueId]);
     
     if (result.rowCount === 0) {
       return res.status(404).json({ message: 'Queue entry not found' });

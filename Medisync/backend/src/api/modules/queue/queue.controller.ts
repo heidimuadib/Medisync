@@ -195,6 +195,7 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     
     try {
       io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
+      io.to(`queue:doctor:${doctorUserId}`).emit('queue:status_update', { doctorId: doctorUserId, queue: updatedQueue });
       io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
       io.emit('queue:patient:joined', { patientUserId, doctorUserId, queueEntry }); // Specific event
       console.log('Socket emission sent successfully');
@@ -374,8 +375,8 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       const peopleAheadResult = await pool.query(
         `SELECT COUNT(*) as count FROM queue 
          WHERE doctor_id = $1 
-           AND DATE(created_at) = CURRENT_DATE 
-           AND status = 'WAITING' 
+           AND queue_date = CURRENT_DATE 
+           AND status IN ('WAITING', 'ARRIVED', 'CALLING') 
            AND queue_number < $2`,
         [queueStatus.doctor_id, queueStatus.queue_number]
       );
@@ -386,18 +387,226 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       const nowServingResult = await pool.query(
         `SELECT queue_number FROM queue 
          WHERE doctor_id = $1 
-           AND DATE(created_at) = CURRENT_DATE 
+           AND queue_date = CURRENT_DATE 
            AND status = 'SERVING'
          ORDER BY queue_number ASC LIMIT 1`,
         [queueStatus.doctor_id]
       );
       if (nowServingResult.rows.length > 0) { nowServing = `MS-${nowServingResult.rows[0].queue_number}`; }
     } catch {}
-    const response = { joined: true, queueType: queueStatus.queue_type || 'walk-in', queueNumber: queuePosition, status: queueStatus.status || 'WAITING', reasonForVisit: queueStatus.reason_for_visit || null, checkInTime: queueStatus.check_in_time || new Date().toISOString(), doctorName, department, peopleAhead, nowServing, etaMinutes: peopleAhead * 15 };
+    const response = {
+      joined: true,
+      id: queueStatus.id, // ensure mobile receives the queue entry id
+      doctorId: queueStatus.doctor_id,
+      queueType: queueStatus.queue_type || 'walk-in',
+      queueNumber: queuePosition,
+      status: queueStatus.status || 'WAITING',
+      reasonForVisit: queueStatus.reason_for_visit || null,
+      checkInTime: queueStatus.check_in_time || new Date().toISOString(),
+      doctorName,
+      department,
+      peopleAhead,
+      nowServing,
+      etaMinutes: peopleAhead * 15
+    };
     res.status(200).json(response);
   } catch (error: any) {
     console.error('Error getting patient queue status:', error);
     res.status(500).json({ message: 'Failed to get queue status', error: error.message, details: process.env.NODE_ENV === 'development' ? error.stack : undefined });
+  }
+};
+
+// Get the full queue list for a patient's doctor
+export const getPatientQueueList = async (req: Request, res: Response) => {
+  try {
+    const patientUserId = (req as any).user?.id;
+    if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
+    
+    console.log('=== getPatientQueueList called ===');
+    console.log('Patient user ID:', patientUserId);
+    
+    // First get the patient's queue status to find their doctor
+    const queueStatus = await queueService.getPatientQueueStatus(patientUserId);
+    console.log('Queue status for patient:', queueStatus);
+    
+    if (!queueStatus) { 
+      console.log('No queue status found for patient');
+      return res.status(200).json({ queue: [], message: 'Patient not in any queue' }); 
+    }
+    
+    console.log('Getting queue for doctor ID:', queueStatus.doctor_id);
+    
+    // Resolve doctor identifier: accept either internal doctor.id or user_id
+    let actualDoctorId2: string | null = null;
+    try {
+      const byInternal2 = await pool.query('SELECT id FROM doctors WHERE id = $1', [queueStatus.doctor_id]);
+      if (byInternal2.rowCount > 0) {
+        actualDoctorId2 = byInternal2.rows[0].id;
+      } else {
+        const byUser2 = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [queueStatus.doctor_id]);
+        if (byUser2.rowCount > 0) {
+          actualDoctorId2 = byUser2.rows[0].id;
+        }
+      }
+    } catch {}
+    if (!actualDoctorId2) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+
+    // Get the full queue for this doctor
+    const queueResult = await pool.query(
+      `SELECT 
+        q.id,
+        q.queue_number,
+        q.status,
+        q.queue_type,
+        q.reason_for_visit,
+        q.check_in_time,
+        q.consultation_start_time,
+        q.consultation_end_time,
+        q.was_arrived_before_skip,
+        q.created_at,
+        q.updated_at,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        p.user_id as patient_user_id
+       FROM queue q
+       LEFT JOIN patients p ON q.patient_id = p.id
+       WHERE q.doctor_id = $1 
+         AND q.queue_date = CURRENT_DATE 
+         AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED')
+       ORDER BY q.queue_number ASC`,
+      [actualDoctorId2]
+    );
+    
+    // Also log a test query to see ALL patients for this doctor (for debugging)
+    const testResult = await pool.query(
+      `SELECT COUNT(*) as total_patients FROM queue 
+       WHERE doctor_id = $1 AND queue_date = CURRENT_DATE`,
+      [actualDoctorId2]
+    );
+    console.log('🔍 Total patients for this doctor today:', testResult.rows[0].total_patients);
+    
+    console.log('Raw queue result rows:', queueResult.rows.length);
+    console.log('Raw queue result:', queueResult.rows);
+    
+    const queue = queueResult.rows.map(row => ({
+      id: row.id,
+      queueNumber: row.queue_number,
+      status: row.status,
+      queueType: row.queue_type,
+      reasonForVisit: row.reason_for_visit,
+      checkInTime: row.check_in_time,
+      consultationStartTime: row.consultation_start_time,
+      consultationEndTime: row.consultation_end_time,
+      wasArrivedBeforeSkip: row.was_arrived_before_skip,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      patientName: row.patient_first_name ? `${row.patient_first_name} ${row.patient_last_name || ''}`.trim() : 'Unknown',
+      patientUserId: row.patient_user_id,
+      isCurrentPatient: row.patient_user_id === patientUserId
+    }));
+    
+    console.log('Processed queue:', queue);
+    
+    res.status(200).json({ queue });
+  } catch (error: any) {
+    console.error('Error getting patient queue list:', error);
+    res.status(500).json({ message: 'Failed to get queue list', error: error.message });
+  }
+};
+
+// Get queue list for a specific doctor (for patients to see before joining)
+export const getDoctorQueueForPatients = async (req: Request, res: Response) => {
+  try {
+    const patientUserId = (req as any).user?.id;
+    const { doctorId } = req.params;
+    
+    if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
+    if (!doctorId) { return res.status(400).json({ message: 'Doctor ID is required' }); }
+    
+    console.log('=== getDoctorQueueForPatients called ===');
+    console.log('Patient user ID:', patientUserId);
+    console.log('Doctor ID:', doctorId);
+    
+    // Resolve doctor identifier: accept either internal doctor.id or user_id
+    let actualDoctorId: string | null = null;
+    try {
+      const byInternal = await pool.query('SELECT id FROM doctors WHERE id = $1', [doctorId]);
+      if (byInternal.rowCount > 0) {
+        actualDoctorId = byInternal.rows[0].id;
+      } else {
+        const byUser = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorId]);
+        if (byUser.rowCount > 0) {
+          actualDoctorId = byUser.rows[0].id;
+        }
+      }
+    } catch {}
+    if (!actualDoctorId) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+
+    // Get the full queue for this doctor (today)
+    const queueResult = await pool.query(
+      `SELECT 
+        q.id,
+        q.queue_number,
+        q.status,
+        q.queue_type,
+        q.reason_for_visit,
+        q.check_in_time,
+        q.consultation_start_time,
+        q.consultation_end_time,
+        q.created_at,
+        q.updated_at,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        p.user_id as patient_user_id
+       FROM queue q
+       LEFT JOIN patients p ON q.patient_id = p.id
+       WHERE q.doctor_id = $1 
+         AND q.queue_date = CURRENT_DATE 
+         AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED')
+       ORDER BY q.queue_number ASC`,
+      [actualDoctorId]
+    );
+    
+    console.log('Raw queue result rows:', queueResult.rows.length);
+    console.log('Raw queue result:', queueResult.rows);
+    
+    const queue = queueResult.rows.map(row => ({
+      id: row.id,
+      queueNumber: row.queue_number,
+      status: row.status,
+      queueType: row.queue_type,
+      reasonForVisit: row.reason_for_visit,
+      checkInTime: row.check_in_time,
+      consultationStartTime: row.consultation_start_time,
+      consultationEndTime: row.consultation_end_time,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      patientName: row.patient_first_name ? `${row.patient_first_name} ${row.patient_last_name || ''}`.trim() : 'Unknown',
+      patientUserId: row.patient_user_id,
+      isCurrentPatient: row.patient_user_id === patientUserId
+    }));
+    
+    console.log('Processed queue for patients:', queue);
+
+    // Derive next and upcoming with SKIPPED de-prioritized
+    const nextCandidate = queue.find((p:any)=> p.status !== 'SERVING' && p.status !== 'SKIPPED')
+                       || queue.find((p:any)=> p.status === 'SKIPPED');
+    const upcoming = queue
+      .filter((p:any)=> p.id !== (nextCandidate && nextCandidate.id) && p.status !== 'SERVING')
+      .map((p:any)=> ({ queueNumber: p.queueNumber }));
+
+    res.status(200).json({ 
+      queue,
+      next: nextCandidate ? { queueNumber: nextCandidate.queueNumber, patientUserId: nextCandidate.patientUserId } : null,
+      upcoming
+    });
+  } catch (error: any) {
+    console.error('Error getting doctor queue for patients:', error);
+    res.status(500).json({ message: 'Failed to get queue list', error: error.message });
   }
 };
 
@@ -583,8 +792,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       limit = 20
     } = req.query;
 
-    // Get today's date in YYYY-MM-DD format (application timezone)
-    const today = new Date().toISOString().split('T')[0];
+    // Use database CURRENT_DATE for all queries (avoid timezone mismatches)
     
     // Build the query
     let query = `
@@ -602,6 +810,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         qe.appointment_id,
         qe.patient_id,
         qe.doctor_id,
+        qe.was_arrived_before_skip,
         p.first_name as patient_first_name,
         p.middle_name as patient_middle_name,
         p.last_name as patient_last_name,
@@ -617,11 +826,11 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON qe.doctor_id = d.id
       LEFT JOIN users du ON d.user_id = du.id
-      WHERE qe.queue_date = $1
+      WHERE qe.queue_date = CURRENT_DATE
     `;
 
-    const queryParams: any[] = [today];
-    let paramCount = 2;
+    const queryParams: any[] = [];
+    let paramCount = 1;
 
     // Add filters
     if (status) {
@@ -701,11 +910,11 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON qe.doctor_id = d.id
       LEFT JOIN users du ON d.user_id = du.id
-      WHERE qe.queue_date = $1
+      WHERE qe.queue_date = CURRENT_DATE
     `;
 
-    const countParams: any[] = [today];
-    let countParamCount = 2;
+    const countParams: any[] = [];
+    let countParamCount = 1;
 
     // Apply same filters for count
     if (status) {
@@ -784,11 +993,11 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN doctors d ON qe.doctor_id = d.id
       LEFT JOIN users du ON d.user_id = du.id
-      WHERE qe.queue_date = $1
+      WHERE qe.queue_date = CURRENT_DATE
     `;
 
-    const statsParams: any[] = [today];
-    let statsParamCount = 2;
+    const statsParams: any[] = [];
+    let statsParamCount = 1;
 
     // Apply same filters for stats
     if (dateFrom) {
@@ -816,6 +1025,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       checkInTime: row.check_in_time,
       consultationStartTime: row.consultation_start_time,
       consultationEndTime: row.consultation_end_time,
+      wasArrivedBeforeSkip: row.was_arrived_before_skip,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       appointmentId: row.appointment_id,

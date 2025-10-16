@@ -35,7 +35,7 @@ const getAuthHeaders = async () => {
   const token = await secureStorage.getItem('access_token');
   
   if (!token) {
-    console.warn('getAuthHeaders - No access token found! User may not be authenticated.');
+    // If user missing, allow component to handle it
   }
   
   return {
@@ -55,7 +55,6 @@ const handleApiError = (error: any): QueueError => {
     if (errorData?.code === 'USER_NOT_FOUND' || errorData?.message?.includes('User session invalid')) {
       // This means the user account was deleted but the JWT is still valid
       // The component will handle the logout - we just need to pass the error through
-      console.error('User session invalid - user account no longer exists');
     }
     
     return {
@@ -197,6 +196,39 @@ class QueueService {
     }
   }
 
+  // Get patient's queue list (full queue for their doctor)
+  async getPatientQueueList(): Promise<any> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.get(
+        `${this.baseUrl}/queue/patient/queue-list`,
+        headers
+      );
+
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
+  // Public view for patients: get full queue for a specific doctor (even if not joined)
+  async getDoctorQueueForPatients(doctorId: string): Promise<{ 
+    queue: Array<{ id: string; queueNumber: number; status: string; patientUserId?: string }>,
+    next?: { queueNumber: number | string; patientUserId?: string } | null,
+    upcoming?: Array<{ queueNumber: number | string }>
+  }> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.get(
+        `${this.baseUrl}/queue/doctor/${doctorId}/queue-for-patients`,
+        headers
+      );
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
   // Join walk-in queue
   async joinWalkInQueue(doctorId: string, reasonForVisit?: string): Promise<{ success: boolean; message?: string }> {
     try {
@@ -207,14 +239,8 @@ class QueueService {
         reasonForVisit,
       };
       
-      console.log('QueueService: joinWalkInQueue - URL:', url);
-      console.log('QueueService: joinWalkInQueue - Request data:', requestData);
-      console.log('QueueService: joinWalkInQueue - Headers:', headers);
-      
       const response = await axios.post(url, requestData, headers);
 
-      console.log('QueueService: joinWalkInQueue - Response:', response.data);
-      
       // Backend returns { message: 'Successfully joined walk-in queue', queueEntry }
       // Convert to expected format
       return {
@@ -222,7 +248,6 @@ class QueueService {
         message: response.data.message || 'Successfully joined queue'
       };
     } catch (error) {
-      console.error('QueueService: joinWalkInQueue - Error:', error);
       throw handleApiError(error);
     }
   }
@@ -276,10 +301,7 @@ class QueueService {
     limit = 20
   ): Promise<{ queue: StaffQueueEntry[]; stats: StaffQueueStats; pagination?: any }> {
     try {
-      console.log('🔍 getStaffQueue called with filters:', filters, 'page:', page, 'limit:', limit);
-      
       const headers = await getAuthHeaders();
-      console.log('🔍 getStaffQueue headers:', headers);
       
       // Build query parameters
       const params = new URLSearchParams();
@@ -296,31 +318,18 @@ class QueueService {
       if (filters.showPendingOnly) params.append('showPendingOnly', filters.showPendingOnly.toString());
 
       const url = `${this.baseUrl}/queue/staff/queue?${params.toString()}`;
-      console.log('🔍 getStaffQueue URL:', url);
 
       const response = await axios.get(url, headers);
-      console.log('🔍 getStaffQueue response:', response.data);
 
       // Transform the response data
       const queue = response.data.queue?.map((raw: any) => {
-        const normalized = this.normalizeStaffQueueEntry(raw);
-        console.log('🔍 Queue entry normalized:', {
-          id: normalized.id,
-          originalType: raw.type || raw.queue_type,
-          normalizedType: normalized.type,
-          queueNumber: normalized.queueNumber
-        });
-        return normalized;
+        return this.normalizeStaffQueueEntry(raw);
       }) || [];
       const stats = response.data.stats || {};
       const pagination = response.data.pagination;
       
-      console.log('🔍 getStaffQueue transformed queue:', queue);
-      console.log('🔍 getStaffQueue stats:', stats);
-
       return { queue, stats, pagination };
     } catch (error) {
-      console.error('❌ getStaffQueue error:', error);
       throw handleApiError(error);
     }
   }
@@ -516,10 +525,6 @@ class QueueService {
   };
 
   private normalizeStaffQueueEntry = (raw: any): StaffQueueEntry => {
-    console.log('🔍 normalizeStaffQueueEntry: Raw data:', raw);
-    console.log('🔍 normalizeStaffQueueEntry: queue_type:', raw.queue_type);
-    console.log('🔍 normalizeStaffQueueEntry: type:', raw.type);
-    
     const patientRaw = raw.patient || {};
     const doctorRaw = raw.doctor || {
       // Fallback: try to get doctor data from raw object if doctor object is missing
@@ -530,10 +535,6 @@ class QueueService {
       consultationFee: raw.doctor_consultation_fee
     };
     
-    console.log('🔍 normalizeStaffQueueEntry: doctorRaw:', doctorRaw);
-    console.log('🔍 normalizeStaffQueueEntry: doctorRaw.firstName:', doctorRaw.firstName);
-    console.log('🔍 normalizeStaffQueueEntry: doctorRaw.lastName:', doctorRaw.lastName);
-
     const patient: Patient = {
       id: patientRaw.id,
       userId: patientRaw.userId || patientRaw.id,
@@ -573,6 +574,7 @@ class QueueService {
       patientId: raw.patientId || raw.patient_id,
       doctorId: raw.doctorId || raw.doctor_id,
       peopleAhead: raw.peopleAhead || raw.people_ahead || 0,
+      wasArrivedBeforeSkip: raw.wasArrivedBeforeSkip ?? raw.was_arrived_before_skip ?? false,
     };
   };
 
@@ -675,6 +677,8 @@ export const {
   
   // Patient functions
   getPatientQueueStatus,
+  getPatientQueueList,
+  getDoctorQueueForPatients,
   joinWalkInQueue,
   leaveQueue,
   confirmReady,

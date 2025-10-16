@@ -8,7 +8,7 @@ export { default as JoinQueueModal } from './shared/JoinQueueModal';
 export { default as QueueToast } from './shared/QueueToast';
 
 // Individual status cards
-export { default as NextAndUpcomingCard } from './shared/NextAndUpcomingCard';
+export { default as NextAndUpcomingCard } from './shared/NextAndUpcomingPublicCard';
 
 // Role-specific containers
 export { default as DoctorQueueContainer } from './doctor/DoctorQueueContainer';

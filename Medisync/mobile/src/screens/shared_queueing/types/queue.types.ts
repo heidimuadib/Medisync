@@ -7,6 +7,7 @@ export enum QueueStatus {
   SERVING = 'SERVING',
   DONE = 'DONE',
   CANCELLED = 'CANCELLED',
+  SKIPPED = 'SKIPPED',
 }
 
 export enum QueueType {
@@ -298,6 +299,8 @@ export const getQueueStatusColor = (status: QueueStatus): string => {
       return '#6b7280'; // gray
     case QueueStatus.CANCELLED:
       return '#ef4444'; // red
+    case QueueStatus.SKIPPED:
+      return '#f59e0b'; // amber (same as waiting but distinct label)
     default:
       return '#6b7280';
   }
@@ -317,6 +320,8 @@ export const getQueueStatusLabel = (status: QueueStatus): string => {
       return 'Done';
     case QueueStatus.CANCELLED:
       return 'Cancelled';
+    case QueueStatus.SKIPPED:
+      return 'Skipped';
     default:
       return status;
   }

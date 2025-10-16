@@ -167,6 +167,28 @@ export const getPatientQueueStatus = async () => {
   }
 };
 
+export const getPatientQueueList = async () => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.get(getApiUrl(`/queue/patient/queue-list`), headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error getting queue list:', error);
+    handleApiError(error);
+  }
+};
+
+export const getDoctorQueueForPatients = async (doctorId: string) => {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await axios.get(getApiUrl(`/queue/doctor/${doctorId}/queue-for-patients`), headers);
+    return response.data;
+  } catch (error) {
+    console.error('Error getting doctor queue for patients:', error);
+    handleApiError(error);
+  }
+};
+
 export const patientLeaveQueue = async () => {
   try {
     const headers = await getAuthHeaders();

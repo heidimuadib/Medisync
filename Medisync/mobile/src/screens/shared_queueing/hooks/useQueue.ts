@@ -81,11 +81,7 @@ export const useDoctorQueue = (
     } catch (err) {
       const error = err as QueueError;
       setError(error);
-      console.error('Error loading doctor queue:', error);
-      
-      if (reset) {
-        Alert.alert('Error', `Failed to load queue: ${error.message}`);
-      }
+      // Error is handled below with setError
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -129,15 +125,11 @@ export const useDoctorQueue = (
   useEffect(() => {
     if (!socket) return;
 
-    const handleQueueStatusUpdate = (data: any) => {
-      console.log('🔔 useDoctorQueue: Queue status update received:', data);
-      // Refresh the queue when status updates are received
+    const handleQueueStatusUpdate = () => {
       refreshQueue();
     };
 
-    const handlePatientJoined = (data: any) => {
-      console.log('🔔 useDoctorQueue: Patient joined queue received:', data);
-      // Refresh the queue when new patients join
+    const handlePatientJoined = () => {
       refreshQueue();
     };
 
@@ -190,12 +182,15 @@ export const useDoctorQueue = (
   };
 };
 
+// Add a session monotonic ID to prevent race: resets each load
+let globalPatientQueueRequestToken = 0;
+
 // Patient queue hook
 export const usePatientQueue = (
   initialFilters: PatientQueueFilters = {},
-  options: { autoRefresh?: boolean; refreshInterval?: number; initialLoad?: boolean } = {}
+  options: { autoRefresh?: boolean; refreshInterval?: number; initialLoad?: boolean; pendingAction?: 'join' | 'leave' | null } = {}
 ): UseQueueReturn<PatientQueueEntry> => {
-  const { autoRefresh = false, refreshInterval = 30000, initialLoad = true } = options;
+  const { autoRefresh = false, refreshInterval = 30000, initialLoad = true, pendingAction } = options;
   
   const [queue, setQueue] = useState<PatientQueueEntry[]>([]);
   const [stats, setStats] = useState<PatientQueueStats>({
@@ -211,21 +206,44 @@ export const usePatientQueue = (
   const [filters, setFilters] = useState<PatientQueueFilters>(initialFilters);
   const [hasMore, setHasMore] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
+  // Store the last join/leave/poll request ID
+  const [lastActionId, setLastActionId] = useState(0);
+  // Track if a join/leave/queue request is in progress
+  const [actionPending, setActionPending] = useState(false);
 
-  // Load queue
+  // Unified loadQueue with race protection
   const loadQueue = useCallback(async (page = 1, reset = false) => {
+    const thisRequestId = ++globalPatientQueueRequestToken;
+    setLastActionId(thisRequestId);
+    setActionPending(true);
     try {
       setLoading(true);
       setError(null);
-
-      // For patients, we primarily get their own queue status
+      // Main fetch
       const queueStatus = await queueService.getPatientQueueStatus();
-      console.log('usePatientQueue: Received queue status:', queueStatus);
-      
+      // Also get the full queue list if patient is in queue
+      let queueListData = { queue: [] };
+      if (queueStatus && queueStatus.joined) {
+        try {
+          queueListData = await queueService.getPatientQueueList();
+        } catch (error) {}
+      }
+      // --- Race protect: only update state if this is the most recent call or is joined:true
+      if (thisRequestId < lastActionId && !queueStatus.joined) {
+        // Ignore this result, newer request already happened or joined:true exists
+        setLoading(false);
+        setActionPending(false);
+        return;
+      }
       if (queueStatus && queueStatus.joined) {
         // Map API response to expected format
+        const resolvedId = queueStatus.id || queueStatus.queueEntryId || queueStatus.queue_id;
+        // Defensive: resolvedId should always exist
+        if (!resolvedId) {
+          console.error('[Queue] No valid queueEntryId provided in status response:', queueStatus);
+        }
         const mappedQueueStatus = {
-          id: queueStatus.id || 'temp-id',
+          id: resolvedId,
           queueNumber: queueStatus.queueNumber || queueStatus.queue_number,
           status: queueStatus.status,
           type: queueStatus.queueType || queueStatus.type || QueueType.WALK_IN,
@@ -245,105 +263,84 @@ export const usePatientQueue = (
           etaMinutes: queueStatus.etaMinutes || 0,
           isNext: queueStatus.peopleAhead === 0,
           nowServing: queueStatus.nowServing ? parseInt(queueStatus.nowServing.replace('MS-', '')) : null,
-          nextPatient: queueStatus.peopleAhead === 0 ? {
-            queueNumber: parseInt(queueStatus.queueNumber?.replace('MS-', '') || '0'),
-            isYou: true
-          } : null,
-          upcoming: [], // This would need to be populated from a separate API call
-          // Add the joined property that the UI expects
-          joined: true,
+          // Next/upcoming from full list
+          nextPatient: (() => {
+            if (!queueListData.queue || queueListData.queue.length === 0) return null;
+            const next = queueListData.queue.find((p:any)=>p.status!=="SERVING");
+            return next ? {queueNumber: next.queueNumber, isYou: next.patientUserId===queueStatus.patientUserId} : null;
+          })(),
+          upcoming: (() => {
+            if (!queueListData.queue || queueListData.queue.length === 0) return [];
+            const next = queueListData.queue.find((p:any)=>p.status!=="SERVING");
+            return queueListData.queue.filter((p:any)=>p.status!=="SERVING"&&p.id!==next?.id).map((p:any)=>({queueNumber:p.queueNumber}));
+          })(),
+          joined:true,
+          queueList: queueListData.queue||[],
         };
-
         setQueue([mappedQueueStatus]);
         setStats({
           total: 1,
           waiting: queueStatus.status === QueueStatus.WAITING ? 1 : 0,
           inConsultation: queueStatus.status === QueueStatus.SERVING ? 1 : 0,
           finished: queueStatus.status === QueueStatus.DONE ? 1 : 0,
-          walkInCount: (queueStatus.queueType || queueStatus.type) === QueueType.WALK_IN ? 1 : 0,
-          scheduledCount: (queueStatus.queueType || queueStatus.type) === QueueType.SCHEDULED ? 1 : 0,
-          myPosition: queueStatus.peopleAhead ? queueStatus.peopleAhead + 1 : 1,
-          estimatedWaitTime: queueStatus.etaMinutes,
-          isNext: queueStatus.peopleAhead === 0,
+          walkInCount: (queueStatus.queueType||queueStatus.type)===QueueType.WALK_IN?1:0,
+          scheduledCount:(queueStatus.queueType||queueStatus.type)===QueueType.SCHEDULED?1:0,
+          myPosition:queueStatus.peopleAhead?queueStatus.peopleAhead+1:1,
+          estimatedWaitTime:queueStatus.etaMinutes,
+          isNext:queueStatus.peopleAhead===0,
         });
-        console.log('usePatientQueue: Patient is in queue, status:', queueStatus.status);
-        console.log('usePatientQueue: Mapped queue status:', mappedQueueStatus);
+        setLoading(false);
+        setActionPending(false);
+        return;
       } else {
-        // Set an empty status object with joined: false
-        const emptyStatus = {
-          joined: false,
-          message: 'Patient not in any queue'
-        };
-        setQueue([emptyStatus as any]);
-        setStats({
-          total: 0,
-          waiting: 0,
-          inConsultation: 0,
-          finished: 0,
-          walkInCount: 0,
-          scheduledCount: 0,
-        });
-        console.log('usePatientQueue: Patient is not in queue');
+        // Only allow status=left if newest AND no join/leave just happened AND no pending action
+        if (thisRequestId >= lastActionId && !actionPending && !pendingAction) {
+          const emptyStatus = {joined: false,message: 'Patient not in any queue'};
+          setQueue([emptyStatus as any]);
+          setStats({
+            total: 0,
+            waiting: 0,
+            inConsultation: 0,
+            finished: 0,
+            walkInCount: 0,
+            scheduledCount: 0,
+          });
+        } else if (pendingAction) {
+          // Skip as per ignore logic
+        }
+        setLoading(false);
+        setActionPending(false);
+        return;
       }
-
-      setHasMore(false);
-      setCurrentPage(page);
-    } catch (err) {
-      setError(err as QueueError);
-    } finally {
+    } catch (e:any) {
+      setError(e);
       setLoading(false);
+      setActionPending(false);
     }
-  }, []);
+  }, [filters, lastActionId, actionPending]);
 
-  // Refresh queue
+  // Always call latest loadQueue after join/leave
   const refreshQueue = useCallback(async () => {
-    await loadQueue(1, true);
-  }, [loadQueue]);
+    await loadQueue(1,true);
+  },[loadQueue]);
 
-  // Load more queue entries (not applicable for patients)
-  const loadMoreQueue = useCallback(async () => {
-    // Patients don't have pagination for their queue status
-  }, []);
+  // Socket/interval: always ignore old/stale changes
+  useEffect(()=>{refreshQueue();},[filters]);
 
-  // Update filters
-  const updateFilters = useCallback((newFilters: Partial<PatientQueueFilters>) => {
-    setFilters(prev => ({ ...prev, ...newFilters }));
-    setCurrentPage(1);
-    setHasMore(true);
-  }, []);
+  useEffect(()=>{
+    if(!autoRefresh) return;
+    const interval=setInterval(()=>{refreshQueue();},refreshInterval);
+    return()=>clearInterval(interval);
+  },[autoRefresh,refreshInterval,refreshQueue]);
 
-  // Load queue when filters change
-  useEffect(() => {
-    if (initialLoad) {
-      loadQueue(1, true);
-    }
-  }, [filters, loadQueue, initialLoad]);
-
-  // Auto-refresh setup
-  useEffect(() => {
-    if (!autoRefresh || refreshInterval <= 0) return;
-
-    const interval = setInterval(() => {
-      refreshQueue();
-    }, refreshInterval);
-
-    return () => clearInterval(interval);
-  }, [autoRefresh, refreshInterval, refreshQueue]);
-
-  // Get the current patient's queue status
-  const status = queue.length > 0 ? queue[0] : null;
-
+  // Return
   return {
-    queue,
-    stats,
-    status,
+    status: queue[0]||{},
     loading,
     error,
-    filters,
-    setFilters: updateFilters,
     refreshQueue,
-    loadMoreQueue,
-    hasMore,
+    setFilters,
+    filters,
   };
 };
 
@@ -380,23 +377,14 @@ export const useStaffQueue = (
 
       setError(null);
 
-      console.log('🔍 useStaffQueue: Loading queue, page:', pageNum, 'reset:', reset);
-      console.log('🔍 useStaffQueue: Current filters:', filters);
-
       const response = await queueService.getStaffQueue(filters, pageNum, 20);
-      
-      console.log('🔍 useStaffQueue: Response received:', response);
-      console.log('🔍 useStaffQueue: Queue length:', response.queue?.length);
-      console.log('🔍 useStaffQueue: Stats:', response.stats);
       
       if (reset) {
         setQueue(response.queue);
         setStats(response.stats);
-        console.log('🔍 useStaffQueue: Reset queue, new length:', response.queue?.length);
       } else {
         setQueue(prev => {
           const newQueue = [...prev, ...response.queue];
-          console.log('🔍 useStaffQueue: Append to queue, new length:', newQueue.length);
           return newQueue;
         });
       }
@@ -406,11 +394,7 @@ export const useStaffQueue = (
     } catch (err) {
       const error = err as QueueError;
       setError(error);
-      console.error('Error loading staff queue:', error);
-      
-      if (reset) {
-        Alert.alert('Error', `Failed to load queue: ${error.message}`);
-      }
+      // Error is handled below with setError
     } finally {
       setLoading(false);
     }
@@ -454,14 +438,10 @@ export const useStaffQueue = (
     if (!socket) return;
 
     const handleQueueStatusUpdate = (data: any) => {
-      console.log('🔔 useStaffQueue: Queue status update received:', data);
-      // Refresh the queue when status updates are received
       refreshQueue();
     };
 
     const handlePatientJoined = (data: any) => {
-      console.log('🔔 useStaffQueue: Patient joined queue received:', data);
-      // Refresh the queue when new patients join
       refreshQueue();
     };
 
@@ -495,7 +475,6 @@ export const useQueueActions = (userRole: UserRole) => {
 
   const callNextPatient = useCallback(async () => {
     if (userRole !== UserRole.DOCTOR) return;
-    
     try {
       setLoading(true);
       setError(null);
@@ -554,8 +533,6 @@ export const useQueueActions = (userRole: UserRole) => {
     } catch (err) {
       const error = err as QueueError;
       setError(error);
-      // Don't show alert here - let the caller handle the error
-      console.error('Leave queue error:', error);
       throw error; // Re-throw the error so the caller can handle it
     } finally {
       setLoading(false);

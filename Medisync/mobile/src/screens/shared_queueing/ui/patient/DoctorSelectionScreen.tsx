@@ -9,6 +9,9 @@ import DoctorGrid from '../shared/DoctorGrid';
 
 type Doctor = {
   id: string;
+  // Normalized identifiers for queue sockets and API
+  userid?: string; // doctor's user id for sockets
+  doctorId?: string; // queue foreign key id for API
   firstName?: string;
   lastName?: string;
   first_name?: string; // Keep for backward compatibility
@@ -43,7 +46,25 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
     try {
       setLoading(true);
       setError(null);
-      const data = await fetchDoctors() as Doctor[];
+      const raw = await fetchDoctors() as any[];
+      // Normalize identifiers so downstream queue components can use consistent ids
+      const data: Doctor[] = (raw || []).map((d: any) => ({
+        // prefer stable id but keep original
+        id: String(d.id ?? d.doctorId ?? d.doctor_id ?? d.userId ?? d.userid ?? ''),
+        userid: d.userId ? String(d.userId) : (d.userid ? String(d.userid) : undefined),
+        doctorId: d.doctorId ? String(d.doctorId) : (d.doctor_id ? String(d.doctor_id) : undefined),
+        firstName: d.firstName,
+        lastName: d.lastName,
+        first_name: d.first_name,
+        last_name: d.last_name,
+        firstname: d.firstname,
+        lastname: d.lastname,
+        specialization: d.specialization,
+        roomNumber: d.roomNumber,
+        isAvailable: d.isAvailable,
+        waitingCount: d.waitingCount,
+        status: d.status,
+      }));
       console.log('DoctorSelectionScreen: Loaded doctors:', data);
       console.log('DoctorSelectionScreen: First doctor sample:', data[0]);
       console.log('DoctorSelectionScreen: First doctor firstName:', data[0]?.firstName);

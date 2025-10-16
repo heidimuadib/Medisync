@@ -401,7 +401,8 @@ CREATE TABLE queue (
     consultation_end_time TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    CONSTRAINT unique_queue_doctor_date_number UNIQUE (doctor_id, queue_date, queue_number)
+    CONSTRAINT unique_queue_doctor_date_number UNIQUE (doctor_id, queue_date, queue_number),
+    was_arrived_before_skip BOOLEAN DEFAULT FALSE
 );
 -- Indexes for performance
 CREATE INDEX idx_queue_doctor_date ON queue(doctor_id, queue_date);
@@ -1464,3 +1465,19 @@ $$ LANGUAGE plpgsql;
 
 -- Run the sync function to fix existing data
 SELECT sync_existing_profile_completion();
+
+-- =============================
+-- QUEUE TABLE MODIFICATION: Add was_arrived_before_skip
+-- =============================
+-- If not present, add the column to track if patient was arrived before being skipped
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name='queue' AND column_name='was_arrived_before_skip') THEN
+    ALTER TABLE queue ADD COLUMN was_arrived_before_skip BOOLEAN DEFAULT FALSE;
+  END IF;
+END $$;
+
+-- The was_arrived_before_skip column should be set to TRUE when a patient is skipped while already ARRIVED.
+-- It should be set to FALSE on skip if they were WAITING, and reset to FALSE for all other status transitions.

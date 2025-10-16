@@ -26,10 +26,6 @@ export default function DoctorCard({ doctor, onSelect }: DoctorCardProps) {
   const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
   const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
   
-  console.log('DoctorCard: doctor object:', doctor);
-  console.log('DoctorCard: firstName:', firstName);
-  console.log('DoctorCard: lastName:', lastName);
-  
   const getStatusColor = (status?: string) => {
     switch (status) {
       case 'Accepting': return '#10b981';

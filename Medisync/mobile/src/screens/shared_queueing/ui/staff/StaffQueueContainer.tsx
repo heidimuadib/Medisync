@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Alert, useWindowDimensions, TouchableOpacity, RefreshControl, TextInput, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, useWindowDimensions, TouchableOpacity, RefreshControl, TextInput, Modal } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
 import { useStaffQueue, useQueueActions } from '../../hooks/useQueue';
 import { UserRole } from '../../permissions';
 import { QueueStatus, QueueType } from '../../types/queue.types';
-import { getApiUrl } from '../../../../utils/networkConfig';
-import { secureStorage } from '../../../../utils/secureStorage';
 import { queueService } from '../../services/queue.service';
 
 export default function StaffQueueContainer() {
@@ -26,6 +24,7 @@ export default function StaffQueueContainer() {
   
   // Advanced UI state
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusPickerOpen, setStatusPickerOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<any>(null);
   const [showEntryModal, setShowEntryModal] = useState(false);
   const [showAddQueueModal, setShowAddQueueModal] = useState(false);
@@ -40,15 +39,7 @@ export default function StaffQueueContainer() {
     refreshQueue,
   } = useStaffQueue({}, { autoRefresh: true, refreshInterval: 10000 });
 
-  // Debug queue state
-  useEffect(() => {
-    console.log('🔍 StaffQueueContainer: Queue state updated');
-    console.log('🔍 StaffQueueContainer: Queue length:', queue.length);
-    console.log('🔍 StaffQueueContainer: Queue data:', queue);
-    console.log('🔍 StaffQueueContainer: Stats:', stats);
-    console.log('🔍 StaffQueueContainer: Loading:', loading);
-    console.log('🔍 StaffQueueContainer: Error:', error);
-  }, [queue, stats, loading, error]);
+  // Removed verbose debug logs
 
   const {
     loading: actionLoading,
@@ -56,27 +47,18 @@ export default function StaffQueueContainer() {
 
   // Categorized queue entries
   const waiting = useMemo(() => {
-    const filtered = queue.filter((q: any) => q.status === QueueStatus.WAITING);
-    console.log('🔍 StaffQueueContainer: Waiting queue entries:', filtered.length, filtered);
-    return filtered;
+    return queue.filter((q: any) => q.status === QueueStatus.WAITING);
   }, [queue]);
   
   const called = useMemo(() => {
-    const filtered = queue.filter((q: any) => q.status === QueueStatus.CALLING);
-    console.log('🔍 StaffQueueContainer: Called queue entries:', filtered.length, filtered);
-    return filtered;
+    return queue.filter((q: any) => q.status === QueueStatus.CALLING);
   }, [queue]);
   
-  const inConsultation = useMemo(() => {
-    const filtered = queue.filter((q: any) => q.status === QueueStatus.SERVING);
-    console.log('🔍 StaffQueueContainer: In consultation queue entries:', filtered.length, filtered);
-    return filtered;
-  }, [queue]);
+  const skipped = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.SKIPPED), [queue]);
+  const inConsultation = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.SERVING), [queue]);
   
   const finished = useMemo(() => {
-    const filtered = queue.filter((q: any) => q.status === QueueStatus.DONE);
-    console.log('🔍 StaffQueueContainer: Finished queue entries:', filtered.length, filtered);
-    return filtered;
+    return queue.filter((q: any) => q.status === QueueStatus.DONE);
   }, [queue]);
   const cancelled = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.CANCELLED), [queue]);
 
@@ -98,25 +80,21 @@ export default function StaffQueueContainer() {
     if (!socket || !isConnected) return;
 
     const handleQueueUpdate = (data: any) => {
-      console.log('StaffQueue: Queue update received:', data);
       setLastUpdate(new Date());
       refreshQueue();
     };
 
     const handlePatientJoined = (data: any) => {
-      console.log('StaffQueue: Patient joined queue:', data);
       setLastUpdate(new Date());
       refreshQueue();
     };
 
     const handlePatientLeft = (data: any) => {
-      console.log('StaffQueue: Patient left queue:', data);
       setLastUpdate(new Date());
       refreshQueue();
     };
 
     const handleStatusChange = (data: any) => {
-      console.log('StaffQueue: Status change:', data);
       setLastUpdate(new Date());
       refreshQueue();
     };
@@ -156,13 +134,7 @@ export default function StaffQueueContainer() {
   // Queue Management Actions
   const handleCallPatient = useCallback(async (queueEntryId: string) => {
     try {
-      console.log('Calling patient:', queueEntryId);
-      
-      // Use the queue service instead of direct fetch
       const result = await queueService.callPatient(queueEntryId);
-      console.log('Call patient result:', result);
-      
-      // Refresh queue to show updated status
       await refreshQueue();
       
     } catch (error: unknown) {
@@ -174,13 +146,7 @@ export default function StaffQueueContainer() {
 
   const handleRecallPatient = useCallback(async (queueEntryId: string) => {
     try {
-      console.log('Recalling patient:', queueEntryId);
-      
-      // Use the queue service instead of direct fetch
       const result = await queueService.recallPatient(queueEntryId);
-      console.log('Recall patient result:', result);
-      
-      // Refresh queue to show updated status
       await refreshQueue();
       
     } catch (error: unknown) {
@@ -192,25 +158,7 @@ export default function StaffQueueContainer() {
 
   const handleMarkAsDone = useCallback(async (queueEntryId: string) => {
     try {
-      console.log('Marking patient as done:', queueEntryId);
-      
-      const response = await fetch(`${getApiUrl('')}/queue/staff/queue/${queueEntryId}/mark-done`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to mark patient as done');
-      }
-
-      const result = await response.json();
-      console.log('Mark as done result:', result);
-      
-      // Refresh queue to show updated status
+      await queueService.markPatientAsDone(queueEntryId);
       await refreshQueue();
       
     } catch (error: unknown) {
@@ -222,25 +170,7 @@ export default function StaffQueueContainer() {
 
   const handleMarkAsNoShow = useCallback(async (queueEntryId: string) => {
     try {
-      console.log('Marking patient as no show:', queueEntryId);
-      
-      const response = await fetch(`${getApiUrl('')}/queue/staff/queue/${queueEntryId}/mark-no-show`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to mark patient as no show');
-      }
-
-      const result = await response.json();
-      console.log('Mark as no show result:', result);
-      
-      // Refresh queue to show updated status
+      await queueService.markPatientAsNoShow(queueEntryId);
       await refreshQueue();
       
     } catch (error: unknown) {
@@ -252,13 +182,7 @@ export default function StaffQueueContainer() {
 
   const handleMarkAsArrived = useCallback(async (queueEntryId: string) => {
     try {
-      console.log('Marking patient as arrived:', queueEntryId);
-      
-      // Use the queue service instead of direct fetch
-      const result = await queueService.markPatientAsArrived(queueEntryId);
-      console.log('Mark as arrived result:', result);
-      
-      // Refresh queue to show updated status
+      await queueService.markPatientAsArrived(queueEntryId);
       await refreshQueue();
       
     } catch (error: unknown) {
@@ -270,25 +194,7 @@ export default function StaffQueueContainer() {
 
   const handleSkipPatient = useCallback(async (queueEntryId: string) => {
     try {
-      console.log('Skipping patient:', queueEntryId);
-      
-      const response = await fetch(`${getApiUrl('')}/queue/staff/queue/${queueEntryId}/skip`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to skip patient');
-      }
-
-      const result = await response.json();
-      console.log('Skip patient result:', result);
-      
-      // Refresh queue to show updated status
+      await queueService.skipPatient(queueEntryId);
       await refreshQueue();
       
     } catch (error: unknown) {
@@ -300,25 +206,7 @@ export default function StaffQueueContainer() {
 
   const handleFinishConsultation = useCallback(async (queueEntryId: string) => {
     try {
-      console.log('Finishing consultation:', queueEntryId);
-      
-      const response = await fetch(`${getApiUrl('')}/queue/staff/queue/${queueEntryId}/finish`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${await secureStorage.getItem('access_token')}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to finish consultation');
-      }
-
-      const result = await response.json();
-      console.log('Finish consultation result:', result);
-      
-      // Refresh queue to show updated status
+      await queueService.finishConsultation(queueEntryId);
       await refreshQueue();
       
     } catch (error: unknown) {
@@ -383,9 +271,9 @@ export default function StaffQueueContainer() {
             <Text style={[styles.statNumber, isMobile && styles.statNumberMobile]}>{called.length}</Text>
             <Text style={[styles.statLabel, isMobile && styles.statLabelMobile]}>Called</Text>
           </View>
-          <View style={[styles.statCard, isMobile && styles.statCardMobile, { backgroundColor: '#dbeafe', borderColor: '#3b82f6' }]}>
-            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile]}>{inConsultation.length}</Text>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile]}>In Consultation</Text>
+          <View style={[styles.statCard, isMobile && styles.statCardMobile, { backgroundColor: '#fff7ed', borderColor: '#f59e0b' }]}>
+            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile]}>{skipped.length}</Text>
+            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile]}>Skipped</Text>
           </View>
           <View style={[styles.statCard, isMobile && styles.statCardMobile, { backgroundColor: '#dcfce7', borderColor: '#10b981' }]}>
             <Text style={[styles.statNumber, isMobile && styles.statNumberMobile]}>{finished.length}</Text>
@@ -422,20 +310,55 @@ export default function StaffQueueContainer() {
 
         <View style={styles.searchRow}>
         <View style={styles.searchContainer}>
-          <Text style={styles.searchIcon}>🔍</Text>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search patients, queue numbers, or reasons..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholderTextColor="#9ca3af"
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearButton}>
-              <Text style={styles.clearButtonText}>✕</Text>
+          <Text style={styles.searchIcon}>⚙️</Text>
+          <TouchableOpacity
+            style={styles.dropdownTrigger}
+            onPress={() => setStatusPickerOpen(true)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.dropdownTriggerText}>
+              {(filters as any)?.status ? String((filters as any).status) : 'All Statuses'}
+            </Text>
+            <Text style={styles.dropdownCaret}>▾</Text>
+          </TouchableOpacity>
+          {(filters as any)?.status && (
+            <TouchableOpacity onPress={() => setFilters({ ...(filters || {}), status: undefined })} style={styles.clearButton}>
+              <Text style={styles.clearButtonText}>Clear</Text>
             </TouchableOpacity>
           )}
         </View>
+
+        <Modal visible={statusPickerOpen} transparent animationType="fade" onRequestClose={() => setStatusPickerOpen(false)}>
+          <View style={styles.dropdownOverlay}>
+            <View style={styles.dropdownMenu}>
+              <Text style={styles.dropdownTitle}>Select Status</Text>
+              {[
+                undefined,
+                QueueStatus.WAITING,
+                QueueStatus.ARRIVED,
+                QueueStatus.CALLING,
+                QueueStatus.SERVING,
+                QueueStatus.SKIPPED,
+                QueueStatus.DONE,
+                QueueStatus.CANCELLED,
+              ].map((s, idx) => (
+                <TouchableOpacity
+                  key={String(s) + idx}
+                  style={styles.dropdownItem}
+                  onPress={() => {
+                    setFilters({ ...(filters || {}), status: s as any });
+                    setStatusPickerOpen(false);
+                  }}
+                >
+                  <Text style={styles.dropdownItemText}>{s ? String(s) : 'All Statuses'}</Text>
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity style={[styles.modalButton, styles.modalCloseBtn]} onPress={() => setStatusPickerOpen(false)}>
+                <Text style={styles.modalButtonText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
         
         <TouchableOpacity 
             style={styles.addQueueButton} 
@@ -617,38 +540,80 @@ export default function StaffQueueContainer() {
             )}
 
             <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalCloseBtn]}
-                onPress={() => setShowEntryModal(false)}
-              >
-                <Text style={styles.modalButtonText}>Close</Text>
-              </TouchableOpacity>
-              
-              {/* Simplified Queue Management Actions */}
+              {/* WAITING -> allow Mark as Arrived; no Skip; no Close (header X exists) */}
               {selectedEntry?.status === QueueStatus.WAITING && (
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.callButton]}
-                  onPress={() => {
-                    handleMarkAsArrived(selectedEntry.id);
-                    setShowEntryModal(false);
-                  }}
-                >
-                  <Text style={styles.modalButtonText}>✅ Mark as Arrived</Text>
-                </TouchableOpacity>
+                <>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.arrivedButton]}
+                    onPress={() => {
+                      handleMarkAsArrived(selectedEntry.id);
+                      setShowEntryModal(false);
+                    }}
+                  >
+                    <Text style={styles.modalButtonText}>✅ Mark as Arrived</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.skipButton]}
+                    onPress={() => {
+                      handleSkipPatient(selectedEntry.id);
+                      setShowEntryModal(false);
+                    }}
+                  >
+                    <Text style={styles.modalButtonText}>⏭️ Skip</Text>
+                  </TouchableOpacity>
+                </>
               )}
 
+              {/* SKIPPED -> if previously ARRIVED then show Call, else Mark as Arrived */}
+              {selectedEntry?.status === QueueStatus.SKIPPED && (
+                selectedEntry?.wasArrivedBeforeSkip ? (
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.callButton]}
+                    onPress={() => {
+                      handleCallPatient(selectedEntry.id);
+                      setShowEntryModal(false);
+                    }}
+                  >
+                    <Text style={styles.modalButtonText}>📞 Call</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.arrivedButton]}
+                    onPress={() => {
+                      handleMarkAsArrived(selectedEntry.id);
+                      setShowEntryModal(false);
+                    }}
+                  >
+                    <Text style={styles.modalButtonText}>✅ Mark as Arrived</Text>
+                  </TouchableOpacity>
+                )
+              )}
+
+              {/* ARRIVED -> allow Call later */}
               {selectedEntry?.status === QueueStatus.ARRIVED && (
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.callButton]}
-                  onPress={() => {
-                    handleCallPatient(selectedEntry.id);
-                    setShowEntryModal(false);
-                  }}
-                >
-                  <Text style={styles.modalButtonText}>📞 Call</Text>
-                </TouchableOpacity>
+                <>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.callButton]}
+                    onPress={() => {
+                      handleCallPatient(selectedEntry.id);
+                      setShowEntryModal(false);
+                    }}
+                  >
+                    <Text style={styles.modalButtonText}>📞 Call</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.skipButton]}
+                    onPress={() => {
+                      handleSkipPatient(selectedEntry.id);
+                      setShowEntryModal(false);
+                    }}
+                  >
+                    <Text style={styles.modalButtonText}>⏭️ Skip</Text>
+                  </TouchableOpacity>
+                </>
               )}
 
+              {/* CALLING -> Recall or Skip */}
               {selectedEntry?.status === QueueStatus.CALLING && (
                 <>
                   <TouchableOpacity
@@ -673,6 +638,7 @@ export default function StaffQueueContainer() {
                 </>
               )}
 
+              {/* SERVING -> Finish or Done */}
               {selectedEntry?.status === QueueStatus.SERVING && (
                 <TouchableOpacity
                   style={[styles.modalButton, styles.finishButton]}
@@ -784,8 +750,6 @@ export default function StaffQueueContainer() {
               <TouchableOpacity
                 style={[styles.modalButton, styles.modalApproveBtn]}
                 onPress={() => {
-                  // TODO: Implement add queue functionality
-                  console.log('Adding patient to queue...');
                   setShowAddQueueModal(false);
                 }}
               >
@@ -1147,6 +1111,59 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
+  },
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginLeft: 8,
+    gap: 6,
+  },
+  dropdownTriggerText: {
+    fontSize: 14,
+    color: '#374151',
+    fontWeight: '600',
+  },
+  dropdownCaret: {
+    fontSize: 12,
+    color: '#6b7280',
+  },
+  dropdownOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  dropdownMenu: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  dropdownTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  dropdownItem: {
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f3f4f6',
+  },
+  dropdownItemText: {
+    fontSize: 14,
+    color: '#374151',
+    fontWeight: '600',
   },
   searchIcon: {
     fontSize: 16,

@@ -42,6 +42,23 @@ class SocketService {
         }
       });
 
+      // Generic room join/leave for queue updates
+      socket.on('join', (data: { room: string }) => {
+        if (data.room) {
+          socket.join(data.room);
+          this.trackRoomConnection(data.room, socket.id);
+          console.log(`📱 Client ${socket.id} joined room: ${data.room}`);
+        }
+      });
+
+      socket.on('leave', (data: { room: string }) => {
+        if (data.room) {
+          socket.leave(data.room);
+          this.untrackRoomConnection(data.room, socket.id);
+          console.log(`📱 Client ${socket.id} left room: ${data.room}`);
+        }
+      });
+
       // Handle disconnection
       socket.on('disconnect', () => {
         console.log(`🔌 Client disconnected: ${socket.id}`);
