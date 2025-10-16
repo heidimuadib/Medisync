@@ -328,15 +328,13 @@ export default function PatientDetailsModal({
                     activeOpacity={0.8}
                   >
                     <View style={styles.actionButtonContent}>
-                      <Text style={styles.actionButtonIcon}>🩺</Text>
                       <View style={styles.actionButtonText}>
                         <Text style={styles.primaryButtonText}>Start Consultation</Text>
-                        <Text style={styles.actionButtonSubtext}>Begin patient consultation</Text>
+                        <Text style={styles.actionButtonSubtext}>Patient will be set as "Now Serving"</Text>
                       </View>
                     </View>
                   </TouchableOpacity>
                 )}
-                
                 {isServing && (
                   <TouchableOpacity 
                     style={[styles.actionButton, styles.completeButton]} 
@@ -344,26 +342,24 @@ export default function PatientDetailsModal({
                     activeOpacity={0.8}
                   >
                     <View style={styles.actionButtonContent}>
-                      <Text style={styles.actionButtonIcon}>✅</Text>
                       <View style={styles.actionButtonText}>
                         <Text style={styles.completeButtonText}>Mark as Completed</Text>
-                        <Text style={styles.actionButtonSubtext}>Finish consultation</Text>
+                        <Text style={styles.actionButtonSubtext}>Finish Consultation</Text>
                       </View>
                     </View>
                   </TouchableOpacity>
                 )}
-                
-                {!isArrived && !isServing && (
+                {/* Show mark as arrived only for ARRIVED status */}
+                {isArrived && !isServing && (
                   <TouchableOpacity 
                     style={[styles.actionButton, styles.secondaryButton]} 
                     onPress={handleMarkArrived}
                     activeOpacity={0.8}
                   >
                     <View style={styles.actionButtonContent}>
-                      <Text style={styles.actionButtonIcon}>📍</Text>
                       <View style={styles.actionButtonText}>
                         <Text style={styles.secondaryButtonText}>Mark as Arrived</Text>
-                        <Text style={styles.actionButtonSubtext}>Patient has arrived</Text>
+                        <Text style={styles.actionButtonSubtext}>Patient has arrived at clinic</Text>
                       </View>
                     </View>
                   </TouchableOpacity>

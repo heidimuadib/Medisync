@@ -492,23 +492,28 @@ router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res
   try {
     const { queueId } = req.params;
     const { pool } = await import('../../config/database');
-    
+    console.log('[START CONSULTATION] queueId param:', queueId);
+    // Query and print existing entry before update
+    const existingQ = await pool.query('SELECT id, status FROM queue WHERE id = $1', [queueId]);
+    console.log('[START CONSULTATION] Before update - found:', existingQ.rows);
     // Update queue status to SERVING and set consultation start time
     const result = await pool.query(
       'UPDATE queue SET status = $1, consultation_start_time = NOW(), updated_at = NOW() WHERE id = $2 RETURNING *',
       ['SERVING', queueId]
     );
-    
+    console.log('[START CONSULTATION] Update rowCount:', result.rowCount, 'Updated rows:', result.rows);
     if (result.rowCount === 0) {
       return res.status(404).json({ message: 'Queue entry not found' });
     }
-    
+    // Query and print entry after update
+    const afterQ = await pool.query('SELECT id, status FROM queue WHERE id = $1', [queueId]);
+    console.log('[START CONSULTATION] After update - row:', afterQ.rows);
     res.json({ 
       message: 'Consultation started', 
       queueEntry: result.rows[0] 
     });
-  } catch (error: any) {
-    console.error('Error starting consultation:', error);
+  } catch (error) {
+    console.error('[START CONSULTATION] Error:', error);
     res.status(500).json({ message: 'Failed to start consultation', error: error.message });
   }
 });

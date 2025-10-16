@@ -1,16 +1,18 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 
 interface NowServingCardProps {
   nowServing?: number;
   showMockup?: boolean;
+  onPress?: () => void;
 }
 
-export default function NowServingCard({ nowServing, showMockup = false }: NowServingCardProps) {
+export default function NowServingCard({ nowServing, showMockup = false, onPress }: NowServingCardProps) {
   // Mock data for demonstration
   const mockData = showMockup ? 101 : null;
   const displayData = showMockup ? mockData : nowServing;
-  return (
+  
+  const CardContent = () => (
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.iconContainer}>
@@ -37,6 +39,11 @@ export default function NowServingCard({ nowServing, showMockup = false }: NowSe
               <Text style={styles.timeLabel}>Started</Text>
               <Text style={styles.timeValue}>2 min ago</Text>
             </View>
+            {onPress && (
+              <View style={styles.actionHint}>
+                <Text style={styles.actionHintText}>Tap to mark as finished</Text>
+              </View>
+            )}
           </View>
         ) : (
           <View style={styles.emptyStateContainer}>
@@ -52,6 +59,18 @@ export default function NowServingCard({ nowServing, showMockup = false }: NowSe
       </View>
     </View>
   );
+
+  // If there's a patient being served and onPress is provided, make it clickable
+  if (displayData && onPress) {
+    return (
+      <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
+        <CardContent />
+      </TouchableOpacity>
+    );
+  }
+
+  // Otherwise, render as non-clickable
+  return <CardContent />;
 }
 
 const styles = StyleSheet.create({
@@ -196,5 +215,18 @@ const styles = StyleSheet.create({
     color: '#10b981',
     textAlign: 'center',
     lineHeight: 16,
+  },
+  actionHint: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#d1fae5',
+  },
+  actionHintText: {
+    fontSize: 11,
+    color: '#059669',
+    textAlign: 'center',
+    fontWeight: '600',
+    fontStyle: 'italic',
   },
 });

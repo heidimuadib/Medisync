@@ -27,15 +27,11 @@ export const getDoctorAppointments = async (doctorUserId: string) => {
 };
 
 export const getDoctorQueue = async (doctorUserId: string) => {
-  console.log('🔍 getDoctorQueue called with doctorUserId:', doctorUserId);
-  
   const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
   if (doctorResult.rowCount === 0) { 
-    console.log('❌ No doctor found for user_id:', doctorUserId);
     return []; 
   }
   const doctorId = doctorResult.rows[0].id;
-  console.log('✅ Found doctor with id:', doctorId);
   
   const result = await pool.query(
     `SELECT 
@@ -59,20 +55,10 @@ export const getDoctorQueue = async (doctorUserId: string) => {
     FROM queue q
     JOIN patients p ON q.patient_id = p.id
     WHERE q.doctor_id = $1 AND DATE(q.created_at) = CURRENT_DATE 
-      AND q.status IN ('WAITING', 'ARRIVED', 'CALLING')
+      AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING')
     ORDER BY q.queue_number ASC`,
     [doctorId]
   );
-  
-  console.log('📊 Query result:', {
-    totalRows: result.rowCount,
-    rows: result.rows.map(r => ({ 
-      id: r.id, 
-      status: r.status, 
-      queue_number: r.queue_number,
-      patient_name: `${r.patient_first_name} ${r.patient_last_name}`
-    }))
-  });
   
   return result.rows.map((row: any) => ({
     id: row.id,

@@ -1,5 +1,5 @@
 import React, { useMemo, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions, Modal, TouchableOpacity } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
 import { useDoctorQueue } from '../../hooks/useQueue';
@@ -8,6 +8,9 @@ import { QueueType } from '../../types/queue.types';
 import NowServingCard from '../shared/NowServingCard';
 import PatientQueueCard from './PatientQueueCard';
 import PatientDetailsModal from './PatientDetailsModal';
+import axios from 'axios';
+import { getApiUrl } from '../../../../utils/networkConfig';
+import { secureStorage } from '../../../../utils/secureStorage';
 
 export default function DoctorQueueContainer() {
   const { user } = useAuth();
@@ -21,6 +24,10 @@ export default function DoctorQueueContainer() {
   // State for patient details modal
   const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  
+  // State for finish consultation modal
+  const [finishModalVisible, setFinishModalVisible] = useState(false);
+  const [patientToFinish, setPatientToFinish] = useState<any | null>(null);
 
   // Enhanced responsive breakpoints with more granular control
   const isExtraSmall = width < 480;  // Small phones
@@ -106,32 +113,19 @@ export default function DoctorQueueContainer() {
 
   // Socket connection for real-time updates
   useEffect(() => {
-    console.log('🔍 Doctor Queue Container - useEffect triggered');
-    console.log('🔍 Socket available:', !!socket);
-    console.log('🔍 DoctorId available:', !!doctorId, doctorId);
-    console.log('🔍 Socket connected:', socket?.connected);
-    
     if (!socket || !doctorId) {
-      console.log('❌ Socket or doctorId not available - socket:', !!socket, 'doctorId:', doctorId);
       return;
     }
     
-    console.log('✅ Joining queue room for doctorId:', doctorId);
     socket.emit('queue:join', { doctorId });
     
     const handleUpdated = (updatedQueue: any[]) => {
-      console.log('🔔 Doctor Queue Socket Update Received:', {
-        isArray: Array.isArray(updatedQueue),
-        length: updatedQueue?.length,
-        data: updatedQueue?.map(q => ({ id: q.id, name: q.patient_name, status: q.status, queueNumber: q.queue_number }))
-      });
       setSocketQueue(Array.isArray(updatedQueue) ? updatedQueue : []);
     };
     
     socket.on('queue:updated', handleUpdated);
     
     return () => {
-      console.log('Leaving queue room for doctorId:', doctorId);
       socket.emit('queue:leave', { doctorId });
       socket.off('queue:updated', handleUpdated);
     };
@@ -148,20 +142,86 @@ export default function DoctorQueueContainer() {
     setSelectedPatient(null);
   };
 
-  const handleStartConsultation = (patient: any) => {
-    console.log('Starting consultation for patient:', patient);
-    // TODO: Implement start consultation API call
-    // This should update patient status to SERVING
+  const handleStartConsultation = async (patient: any) => {
+    if (!patient.id) return;
+    try {
+      // Get authentication token
+      const token = Platform.OS === 'web' 
+        ? localStorage.getItem('access_token')
+        : await secureStorage.getItem('access_token');
+      
+      if (!token) {
+        alert('Authentication required. Please log in again.');
+        return;
+      }
+
+      await axios.post(
+        getApiUrl(`/queue/staff/queue/${patient.id}/start-consultation`),
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      setModalVisible(false);
+      await refreshQueue();
+    } catch (error) {
+      if (error.response) {
+        alert('Failed to start consultation: ' + (error.response.data.message || JSON.stringify(error.response.data)));
+      } else {
+        alert('Failed to start consultation (network): ' + error.message);
+      }
+    }
   };
 
-  const handleMarkCompleted = (patient: any) => {
-    console.log('Marking patient as completed:', patient);
-    // TODO: Implement mark completed API call
-    // This should update patient status to DONE
+  const handleFinishConsultationClick = (patient: any) => {
+    setPatientToFinish(patient);
+    setFinishModalVisible(true);
+  };
+
+  const handleFinishConsultationConfirm = async () => {
+    if (!patientToFinish?.id) return;
+    
+    try {
+      // Get authentication token
+      const token = Platform.OS === 'web' 
+        ? localStorage.getItem('access_token')
+        : await secureStorage.getItem('access_token');
+      
+      if (!token) {
+        alert('Authentication required. Please log in again.');
+        return;
+      }
+
+      await axios.post(
+        getApiUrl(`/queue/staff/queue/${patientToFinish.id}/finish`),
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      
+      setFinishModalVisible(false);
+      setPatientToFinish(null);
+      await refreshQueue();
+    } catch (error) {
+      if (error.response) {
+        alert('Failed to finish consultation: ' + (error.response.data.message || JSON.stringify(error.response.data)));
+      } else {
+        alert('Failed to finish consultation (network): ' + error.message);
+      }
+    }
+  };
+
+  const handleFinishConsultationCancel = () => {
+    setFinishModalVisible(false);
+    setPatientToFinish(null);
   };
 
   const handleMarkArrived = (patient: any) => {
-    console.log('Marking patient as arrived:', patient);
     // TODO: Implement mark arrived API call
     // This should update patient status to ARRIVED
   };
@@ -184,28 +244,6 @@ export default function DoctorQueueContainer() {
     [currentQueue]);
   
   const nowServing = useMemo(() => currentQueue.find((q: any) => q.status === 'SERVING'), [currentQueue]);
-  const arrivedPatients = useMemo(() => currentQueue.filter((q: any) => q.status === 'ARRIVED'), [currentQueue]);
-  const calledPatients = useMemo(() => currentQueue.filter((q: any) => q.status === 'CALLING'), [currentQueue]);
-  const finished = useMemo(() => currentQueue.filter((q: any) => q.status === 'DONE'), [currentQueue]);
-
-  // Debug logging
-  console.log('DoctorQueueContainer - Queue data:', { 
-    total: currentQueue.length, 
-    arrivedPatients: arrivedPatients.length,
-    calledPatients: calledPatients.length,
-    nowServing: nowServing?.patient?.firstName || nowServing?.patient_name, 
-    finished: finished.length,
-    loading,
-    error: error?.message,
-    usingSocketQueue: socketQueue.length > 0,
-    queueEntries: currentQueue.map((q: any) => ({ 
-      id: q.id, 
-      status: q.status, 
-      patientName: q.patient?.firstName || q.patient_name,
-      queueNumber: q.queueNumber || q.queue_number,
-      queueType: q.queue_type || q.type
-    }))
-  });
 
   // Dynamic styles based on layout configuration
   const dynamicStyles = useMemo(() => ({
@@ -269,6 +307,7 @@ export default function DoctorQueueContainer() {
               <NowServingCard 
                 nowServing={nowServing?.queueNumber || nowServing?.queue_number}
                 showMockup={false}
+                onPress={nowServing ? () => handleFinishConsultationClick(nowServing) : undefined}
               />
             </View>
             <View style={dynamicStyles.rightColumn}>
@@ -301,9 +340,57 @@ export default function DoctorQueueContainer() {
         patient={selectedPatient}
         onClose={handleCloseModal}
         onStartConsultation={handleStartConsultation}
-        onMarkCompleted={handleMarkCompleted}
+        onMarkCompleted={handleFinishConsultationClick}
         onMarkArrived={handleMarkArrived}
       />
+      
+      {/* Finish Consultation Confirmation Modal */}
+      <Modal
+        visible={finishModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={handleFinishConsultationCancel}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Finish Consultation</Text>
+            </View>
+            
+            <View style={styles.modalContent}>
+              <Text style={styles.modalMessage}>
+                Are you sure you want to mark this consultation as finished?
+              </Text>
+              {patientToFinish && (
+                <View style={styles.patientInfo}>
+                  <Text style={styles.patientName}>
+                    Patient: {patientToFinish.patient?.firstName || patientToFinish.patient_name} {patientToFinish.patient?.lastName || ''}
+                  </Text>
+                  <Text style={styles.queueInfo}>
+                    Queue #{patientToFinish.queueNumber || patientToFinish.queue_number}
+                  </Text>
+                </View>
+              )}
+            </View>
+            
+            <View style={styles.modalActions}>
+              <TouchableOpacity 
+                style={[styles.modalButton, styles.cancelButton]} 
+                onPress={handleFinishConsultationCancel}
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={[styles.modalButton, styles.confirmButton]} 
+                onPress={handleFinishConsultationConfirm}
+              >
+                <Text style={styles.confirmButtonText}>Finish Consultation</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -411,6 +498,97 @@ const styles = StyleSheet.create({
     elevation: 4,
     borderWidth: 1,
     borderColor: '#f1f5f9',
+  },
+  // Finish Consultation Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  modalHeader: {
+    padding: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1e293b',
+    textAlign: 'center',
+  },
+  modalContent: {
+    padding: 20,
+  },
+  modalMessage: {
+    fontSize: 16,
+    color: '#64748b',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 16,
+  },
+  patientInfo: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  patientName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1e293b',
+    marginBottom: 4,
+  },
+  queueInfo: {
+    fontSize: 14,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    padding: 20,
+    paddingTop: 0,
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelButton: {
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  confirmButton: {
+    backgroundColor: '#ef4444',
+  },
+  cancelButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  confirmButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#ffffff',
   },
 });
 
