@@ -321,6 +321,7 @@ export default function PatientDetailsModal({
               </View>
               
               <View style={styles.actionButtonsContainer}>
+                {/* Only show Start Consultation if not SERVING (i.e., ARRIVED or CALLING) */}
                 {!isServing && (
                   <TouchableOpacity 
                     style={[styles.actionButton, styles.primaryButton]} 
@@ -349,21 +350,7 @@ export default function PatientDetailsModal({
                     </View>
                   </TouchableOpacity>
                 )}
-                {/* Show mark as arrived only for ARRIVED status */}
-                {isArrived && !isServing && (
-                  <TouchableOpacity 
-                    style={[styles.actionButton, styles.secondaryButton]} 
-                    onPress={handleMarkArrived}
-                    activeOpacity={0.8}
-                  >
-                    <View style={styles.actionButtonContent}>
-                      <View style={styles.actionButtonText}>
-                        <Text style={styles.secondaryButtonText}>Mark as Arrived</Text>
-                        <Text style={styles.actionButtonSubtext}>Patient has arrived at clinic</Text>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                )}
+                {/* Removed Mark as Arrived action for ARRIVED status so there's no redundancy. */}
               </View>
             </View>
           </ScrollView>

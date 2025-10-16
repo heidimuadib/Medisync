@@ -492,28 +492,65 @@ router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res
   try {
     const { queueId } = req.params;
     const { pool } = await import('../../config/database');
-    console.log('[START CONSULTATION] queueId param:', queueId);
-    // Query and print existing entry before update
-    const existingQ = await pool.query('SELECT id, status FROM queue WHERE id = $1', [queueId]);
-    console.log('[START CONSULTATION] Before update - found:', existingQ.rows);
-    // Update queue status to SERVING and set consultation start time
+    const { socketService } = await import('../../services/socket.service');
+    
+    // Check current entry exists and status
+    const existingQ = await pool.query('SELECT id, status, doctor_id, patient_id, queue_number, queue_type FROM queue WHERE id = $1', [queueId]);
+    if (existingQ.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    const cur = existingQ.rows[0];
+
+    // Only allow if current status is ARRIVED or CALLING
+    if (cur.status !== 'ARRIVED' && cur.status !== 'CALLING') {
+      return res.status(400).json({ message: 'You can only start consultation if patient is ARRIVED or CALLED.' });
+    }
+
+    // Only allow if NO other SERVING for this doctor
+    const servingExists = await pool.query(
+      'SELECT id FROM queue WHERE doctor_id = $1 AND status = $2',
+      [cur.doctor_id, 'SERVING']
+    );
+    if (servingExists.rowCount > 0) {
+      return res.status(400).json({ message: 'Finish the current consultation before starting a new one.' });
+    }
+
+    // Update to SERVING
     const result = await pool.query(
       'UPDATE queue SET status = $1, consultation_start_time = NOW(), updated_at = NOW() WHERE id = $2 RETURNING *',
       ['SERVING', queueId]
     );
-    console.log('[START CONSULTATION] Update rowCount:', result.rowCount, 'Updated rows:', result.rows);
-    if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Queue entry not found' });
+    const updated = result.rows[0];
+    // Fetch doctor/patient names for the broadcast
+    const patientResult = await pool.query(
+      `SELECT p.first_name, p.last_name, p.user_id as patient_user_id FROM patients p WHERE p.id = $1`,
+      [updated.patient_id]
+    );
+    const doctorResult = await pool.query(
+      `SELECT d.first_name, d.last_name, d.user_id as doctor_user_id FROM doctors d WHERE d.id = $1`,
+      [updated.doctor_id]
+    );
+    if (patientResult.rowCount > 0 && doctorResult.rowCount > 0) {
+      const patient = patientResult.rows[0];
+      const doctor = doctorResult.rows[0];
+      // Broadcast queue status update
+      await socketService.broadcastQueueStatusUpdate({
+        queueId: updated.id,
+        patientId: patient.patient_user_id,
+        doctorId: doctor.doctor_user_id,
+        status: 'SERVING',
+        queueNumber: updated.queue_number,
+        patientName: `${patient.first_name} ${patient.last_name}`,
+        doctorName: `${doctor.first_name} ${doctor.last_name}`,
+        queueType: updated.queue_type,
+        timestamp: new Date().toISOString()
+      });
     }
-    // Query and print entry after update
-    const afterQ = await pool.query('SELECT id, status FROM queue WHERE id = $1', [queueId]);
-    console.log('[START CONSULTATION] After update - row:', afterQ.rows);
     res.json({ 
       message: 'Consultation started', 
-      queueEntry: result.rows[0] 
+      queueEntry: updated
     });
   } catch (error) {
-    console.error('[START CONSULTATION] Error:', error);
     res.status(500).json({ message: 'Failed to start consultation', error: error.message });
   }
 });
@@ -522,6 +559,7 @@ router.post('/staff/queue/:queueId/finish', protect, async (req, res) => {
   try {
     const { queueId } = req.params;
     const { pool } = await import('../../config/database');
+    const { socketService } = await import('../../services/socket.service');
     
     // Update queue status to DONE and set consultation end time
     const result = await pool.query(
@@ -533,9 +571,39 @@ router.post('/staff/queue/:queueId/finish', protect, async (req, res) => {
       return res.status(404).json({ message: 'Queue entry not found' });
     }
     
+    const updated = result.rows[0];
+    
+    // Fetch doctor/patient names for the broadcast
+    const patientResult = await pool.query(
+      `SELECT p.first_name, p.last_name, p.user_id as patient_user_id FROM patients p WHERE p.id = $1`,
+      [updated.patient_id]
+    );
+    const doctorResult = await pool.query(
+      `SELECT d.first_name, d.last_name, d.user_id as doctor_user_id FROM doctors d WHERE d.id = $1`,
+      [updated.doctor_id]
+    );
+    
+    if (patientResult.rowCount > 0 && doctorResult.rowCount > 0) {
+      const patient = patientResult.rows[0];
+      const doctor = doctorResult.rows[0];
+      
+      // Broadcast queue status update so NOW SERVING is removed in real-time
+      await socketService.broadcastQueueStatusUpdate({
+        queueId: updated.id,
+        patientId: patient.patient_user_id,
+        doctorId: doctor.doctor_user_id,
+        status: 'DONE',
+        queueNumber: updated.queue_number,
+        patientName: `${patient.first_name} ${patient.last_name}`,
+        doctorName: `${doctor.first_name} ${doctor.last_name}`,
+        queueType: updated.queue_type,
+        timestamp: new Date().toISOString()
+      });
+    }
+    
     res.json({ 
       message: 'Consultation finished', 
-      queueEntry: result.rows[0] 
+      queueEntry: updated
     });
   } catch (error: any) {
     console.error('Error finishing consultation:', error);
