@@ -1005,6 +1005,17 @@ router.get('/staff-appointments', async (req, res) => {
   }
 });
 
+// Mirror route to match mobile client expectation
+router.get('/staff/appointments', protect, async (req, res) => {
+  try {
+    const { getAllAppointments } = await import('../modules/staff/staff.controller');
+    return await getAllAppointments(req as any, res as any);
+  } catch (error: any) {
+    console.error('Get staff appointments (mirror) error:', error);
+    res.status(500).json({ message: 'Failed to get staff appointments', error: error.message });
+  }
+});
+
 // Staff can reschedule appointments
 router.post('/reschedule-appointment/:appointmentId', async (req, res) => {
   try {

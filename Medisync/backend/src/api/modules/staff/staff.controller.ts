@@ -22,13 +22,14 @@ export const getAllAppointments = async (req: Request, res: Response) => {
         p.middle_name as patient_middle_name,
         p.last_name as patient_last_name,
         p.phone_number as patient_phone,
-        p.email as patient_email,
+        pu.email as patient_email,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
         d.specialization as doctor_specialization
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
+      JOIN users pu ON p.user_id = pu.id
       JOIN doctors d ON a.doctor_id = d.id
       WHERE 1=1
     `;
