@@ -7,11 +7,18 @@ import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppoint
 import { StaffAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../shared_appointments/types/appointment.types';
 import { AppointmentList, AppointmentStats } from '../../shared_appointments/ui/shared';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
-import { StaffTheme, SectionHeader } from '../shared';
+import { StaffTheme } from '../shared';
+import { useSocket } from '../../../context/SocketContext';
 
 
 export default function StaffAppointmentScreen() {
   const insets = useSafeAreaInsets();
+  const { connectSocket, isConnected, socket } = useSocket();
+  // Ensure socket connection
+  React.useEffect(() => {
+    connectSocket();
+  }, [connectSocket]);
+
   const currentYear = new Date().getFullYear();
   const [filters, setFilters] = useState<AppointmentFilters>({
     status: AppointmentStatus.PENDING,
@@ -32,6 +39,26 @@ export default function StaffAppointmentScreen() {
     error,
     refreshAppointments
   } = useStaffAppointments(filters, {}); // remove autoRefresh and refreshInterval
+
+  // Direct socket event listeners to force refresh in real-time
+  React.useEffect(() => {
+    if (!socket || !isConnected) return;
+    const handler = () => {
+      refreshAppointments();
+    };
+    socket.on('appointment:created', handler);
+    socket.on('appointment:updated', handler);
+    socket.on('appointment:cancelled', handler);
+    socket.on('appointment:new_booking', handler);
+    socket.on('appointment:pending_approval', handler);
+    return () => {
+      socket.off('appointment:created', handler);
+      socket.off('appointment:updated', handler);
+      socket.off('appointment:cancelled', handler);
+      socket.off('appointment:new_booking', handler);
+      socket.off('appointment:pending_approval', handler);
+    };
+  }, [socket, isConnected, refreshAppointments]);
 
   const { updateStatus } = useAppointmentActions(UserRole.STAFF);
   
@@ -125,21 +152,6 @@ export default function StaffAppointmentScreen() {
     );
   }, []);
 
-  // Mock data for doctors and patients (in a real app, this would come from API)
-  const mockDoctors = [
-    { id: '1', firstName: 'Dr. John', lastName: 'Smith', specialization: 'Cardiology' },
-    { id: '2', firstName: 'Dr. Sarah', lastName: 'Johnson', specialization: 'Dermatology' },
-    { id: '3', firstName: 'Dr. Michael', lastName: 'Brown', specialization: 'Pediatrics' },
-    { id: '4', firstName: 'Dr. Emily', lastName: 'Davis', specialization: 'Neurology' },
-  ];
-
-  const mockPatients = [
-    { id: '1', firstName: 'Alice', lastName: 'Wilson' },
-    { id: '2', firstName: 'Bob', lastName: 'Miller' },
-    { id: '3', firstName: 'Carol', lastName: 'Taylor' },
-    { id: '4', firstName: 'David', lastName: 'Anderson' },
-  ];
-
   return (
     <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }] }>
       {/* Stats Overview */}
@@ -163,8 +175,6 @@ export default function StaffAppointmentScreen() {
         showFilters={true}
         filters={filters}
         onFiltersChange={handleFiltersChange}
-        doctors={mockDoctors}
-        patients={mockPatients}
         onCreateAppointment={handleCreateAppointment}
       />
 

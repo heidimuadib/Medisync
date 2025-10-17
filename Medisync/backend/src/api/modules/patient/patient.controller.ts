@@ -40,7 +40,7 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
       limit = 20
     } = req.query;
     
-    console.log('🔍 Controller: Received query params:', { status, dateFrom, dateTo, doctorName, search, showUpcoming, showPast });
+    // Removed verbose debug logging of query params
     
     // First, get the patient ID from the user ID
     const patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
@@ -49,7 +49,7 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
     }
     const patientId = patientResult.rows[0].id;
     
-    console.log('🔍 Controller: Patient ID:', patientId);
+    // Removed verbose debug logging of patient id
     
     const appointments = await patientService.getPatientAppointments(patientId, {
       status: status as string,
@@ -61,7 +61,7 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
       showPast: showPast === 'true'
     });
     
-    console.log('🔍 Controller: Service returned', appointments.length, 'appointments');
+    // Removed verbose debug logging of appointments count
     
     // Calculate basic stats
     const stats = {
@@ -106,7 +106,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
     // Emit real-time appointment creation event
     try {
       const io = (global as any).io;
-      console.log('🔌 Socket.IO instance available:', !!io);
+      // Removed verbose socket instance logging
       if (io) {
         // Get appointment details with patient and doctor info for the event
         const { pool } = await import('../../../config/database');
@@ -134,7 +134,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
           const appointment = appointmentDetails.rows[0];
           
           // Emit to all connected clients for real-time updates
-          console.log('📡 Emitting appointment:created event to all clients');
+          // Emitting appointment:created event to all clients
           io.emit('appointment:created', {
             appointment: {
               id: appointment.id,
@@ -165,7 +165,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
           });
           
           // Emit to staff room for approval workflow
-          console.log('📡 Emitting appointment:pending_approval to staff:all room');
+          // Emitting appointment:pending_approval to staff:all room
           io.to('staff:all').emit('appointment:pending_approval', {
             appointment: appointment,
             message: `New appointment pending approval: ${appointment.patient_first_name} ${appointment.patient_last_name} with Dr. ${appointment.doctor_first_name} ${appointment.doctor_last_name}`

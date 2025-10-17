@@ -331,7 +331,6 @@ export const useStaffAppointments = (
 
   // Load appointments
   const loadAppointments = useCallback(async (pageNum = 1, reset = false) => {
-    console.log('🔄 [useStaffAppointments] loadAppointments called with pageNum:', pageNum, 'reset:', reset);
     try {
       if (reset) {
         setLoading(true);

@@ -10,23 +10,19 @@ export default function registerSocketHandlers(io: Server) {
   io.use((socket, next) => {
     try {
       const token = socket.handshake.auth?.token;
-      console.log('🔐 Socket authentication attempt');
-      console.log('Token present:', !!token);
-      console.log('Socket ID:', socket.id);
       
       if (!token) {
-        console.log('⚠️ No token provided, continuing without authentication');
+        // No token provided, continuing without authentication
         return next(); // Continue without authentication
       }
 
       const payload = jwt.verify(token, config.jwtSecret) as any;
-      console.log('✅ JWT verification successful');
-      console.log('User payload:', { id: payload.id, email: payload.email, role: payload.role });
+      // JWT verification successful
       
       (socket as any).data = { user: payload };
       next();
     } catch (e) {
-      console.log('❌ JWT verification failed:', e);
+      // JWT verification failed
       // Don't emit an error, just don't authenticate
       next();
     }
@@ -34,7 +30,7 @@ export default function registerSocketHandlers(io: Server) {
 
   io.on('connection', (socket: Socket) => {
     const user = (socket as any).data?.user;
-    console.log('🔌 User connected:', socket.id, user ? `(User: ${user.id})` : '(Unauthenticated)');
+    // User connected
 
     // Track online user
     if (user) {
@@ -47,13 +43,13 @@ export default function registerSocketHandlers(io: Server) {
       // Join role-specific rooms for real-time updates
       if (user.role === 'DOCTOR') {
         socket.join(`doctor:${user.id}`);
-        console.log('👨‍⚕️ Doctor joined room:', `doctor:${user.id}`);
+        // Doctor joined room
       } else if (user.role === 'STAFF') {
         socket.join('staff:all');
-        console.log('👥 Staff joined room: staff:all');
+        // Staff joined room
       } else if (user.role === 'PATIENT') {
         socket.join(`patient:${user.id}`);
-        console.log('👤 Patient joined room:', `patient:${user.id}`);
+        // Patient joined room
       }
 
       // Broadcast online status to all connected clients
@@ -65,64 +61,52 @@ export default function registerSocketHandlers(io: Server) {
     }
 
     socket.on('queue:join', ({ doctorId }) => {
-      console.log('📋 User joining queue for doctor:', doctorId);
-      console.log('📋 Joining room:', `queue:doctor:${doctorId}`);
       socket.join(`queue:doctor:${doctorId}`);
-      console.log('📋 Socket rooms after join:', Array.from(socket.rooms));
     });
 
     socket.on('queue:leave', ({ doctorId }) => {
-      console.log('📋 User leaving queue for doctor:', doctorId);
       socket.leave(`queue:doctor:${doctorId}`);
     });
 
     socket.on('queue:patient:join', ({ patientUserId }) => {
-      console.log('📋 Patient joining personal queue room:', patientUserId);
       socket.join(`queue:patient:${patientUserId}`);
     });
 
     socket.on('queue:patient:leave', ({ patientUserId }) => {
-      console.log('📋 Patient leaving personal queue room:', patientUserId);
       socket.leave(`queue:patient:${patientUserId}`);
     });
 
     // Notification handlers
     socket.on('notifications:join', ({ userId }) => {
-      console.log('🔔 User joining notifications room:', userId);
       socket.join(`notifications:${userId}`);
     });
 
     socket.on('notifications:leave', ({ userId }) => {
-      console.log('🔔 User leaving notifications room:', userId);
       socket.leave(`notifications:${userId}`);
     });
 
     socket.on('chat:join', ({ roomId }) => {
-      console.log('💬 User joining chat room:', roomId);
       
       // Join both room formats for compatibility
       // chat:dm: prefix for web clients, no prefix for mobile clients
       socket.join(`chat:dm:${roomId}`);
       socket.join(roomId);
       
-      console.log('✅ User joined rooms:', [`chat:dm:${roomId}`, roomId]);
     });
 
     socket.on('chat:leave', ({ roomId }) => {
-      console.log('💬 User leaving chat room:', roomId);
       
       // Leave both room formats
       socket.leave(`chat:dm:${roomId}`);
       socket.leave(roomId);
       
-      console.log('✅ User left rooms:', [`chat:dm:${roomId}`, roomId]);
     });
 
     // Handle typing indicators
     socket.on('chat:typing', ({ roomId, isTyping }) => {
       if (!user) return;
       
-      console.log('⌨️ Typing indicator:', { userId: user.id, roomId, isTyping });
+      // Typing indicator
       
       // Update typing status for the user
       const userStatus = onlineUsers.get(user.id);
@@ -140,7 +124,6 @@ export default function registerSocketHandlers(io: Server) {
 
     // Legacy: Listen for new_message events from older clients (to be deprecated)
     socket.on('new_message', (data: any) => {
-      console.log('📱 Received new_message event from mobile app:', data);
       
       // Create standardized room ID that works for both sender and receiver
       // Always use the format: chat_${sortedIds} for UUID compatibility
@@ -149,7 +132,6 @@ export default function registerSocketHandlers(io: Server) {
       const sortedIds = [senderId, receiverId].sort();
       const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       
-      console.log('🔧 Standardized room ID:', roomId, 'from sender:', senderId, 'receiver:', receiverId);
       
       // Emit to the standardized room format for all clients
       io.to(`chat:dm:${roomId}`).emit('chat:message', {
@@ -171,13 +153,10 @@ export default function registerSocketHandlers(io: Server) {
         ts: Date.now()
       });
       
-      console.log('✅ Mobile message broadcasted to all clients');
-      console.log('📡 Emitted to rooms:', [`chat:dm:${roomId}`, roomId]);
     });
 
     // Legacy: Listen for mobile_message events (fallback, to be deprecated)
     socket.on('mobile_message', (data: any) => {
-      console.log('📱 Received mobile_message event (fallback):', data);
       
       // Create standardized room ID
       const senderId = data.senderId;
@@ -185,7 +164,6 @@ export default function registerSocketHandlers(io: Server) {
       const sortedIds = [senderId, receiverId].sort();
       const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       
-      console.log('🔧 Standardized room ID for mobile:', roomId);
       
       // Broadcast to all clients in the room
       io.to(`chat:dm:${roomId}`).emit('chat:message', {
@@ -206,20 +184,13 @@ export default function registerSocketHandlers(io: Server) {
         ts: Date.now()
       });
       
-      console.log('✅ Mobile message broadcasted via fallback event');
     });
 
     socket.on('chat:message', async ({ roomId, receiverId, messageText }) => {
       try {
-        console.log('=== SOCKET MESSAGE DEBUG ===');
-        console.log('Received chat:message event');
-        console.log('Room ID:', roomId);
-        console.log('Receiver ID:', receiverId);
-        console.log('Message Text:', messageText);
+        // chat:message event received
         
         let senderId = (socket as any).data?.user?.id;
-        console.log('Sender ID from socket data:', senderId);
-        console.log('Full socket data:', (socket as any).data);
         
         // If no sender ID from socket data, try to get from auth headers
         if (!senderId) {
@@ -229,20 +200,19 @@ export default function registerSocketHandlers(io: Server) {
               const token = authHeader.substring(7);
               const payload = jwt.verify(token, config.jwtSecret) as any;
               senderId = payload.id;
-              console.log('✅ Extracted sender ID from auth header:', senderId);
+              // Extracted sender ID from auth header
             } catch (e) {
-              console.log('❌ Failed to verify token from auth header:', e);
+              // Failed to verify token from auth header
             }
           }
         }
         
         if (!senderId) {
-          console.log('❌ Unauthenticated socket message attempt - no sender ID');
+          // Unauthenticated socket message attempt - no sender ID
           return;
         }
 
-        console.log('✅ Authenticated user, proceeding to save message');
-        console.log('Database pool status:', pool.totalCount, 'total,', pool.idleCount, 'idle,', pool.waitingCount, 'waiting');
+        // Authenticated user, proceeding to save message
 
         // Save message to database
         const query = `
@@ -251,15 +221,10 @@ export default function registerSocketHandlers(io: Server) {
           RETURNING id, sender_id, receiver_id, content, created_at, is_read
         `;
         
-        console.log('Executing query:', query);
-        console.log('Query parameters:', [senderId, receiverId, messageText]);
         
         const result = await pool.query(query, [senderId, receiverId, messageText]);
-        console.log('✅ Database query successful');
-        console.log('Query result:', result.rows);
         
         const savedMessage = result.rows[0];
-        console.log('Saved message:', savedMessage);
 
         // Emit the saved message with correct format that mobile app expects
         const messageToEmit = {
@@ -271,10 +236,7 @@ export default function registerSocketHandlers(io: Server) {
           ts: Date.now()
         };
         
-        console.log('Emitting message:', messageToEmit);
         io.to(`chat:dm:${roomId}`).emit('chat:message', messageToEmit);
-        console.log('✅ Message emitted successfully');
-        console.log('=== END SOCKET MESSAGE DEBUG ===');
         
         // Stop typing indicator after sending message
         const userStatus = onlineUsers.get(senderId);
@@ -288,7 +250,7 @@ export default function registerSocketHandlers(io: Server) {
         }
         
       } catch (error: any) {
-        console.error('❌ Error saving chat message:', error);
+        console.error('Error saving chat message:', error);
         console.error('Error details:', {
           message: error?.message || 'Unknown error',
           stack: error?.stack || 'No stack trace',
@@ -302,7 +264,7 @@ export default function registerSocketHandlers(io: Server) {
       if (!user) return;
       
       try {
-        console.log('📖 Marking message as read:', { messageId, roomId, userId: user.id });
+      // Marking message as read
         
         // Update message as read in database
         const query = `
@@ -320,9 +282,9 @@ export default function registerSocketHandlers(io: Server) {
           roomId
         });
         
-        console.log('✅ Message marked as read successfully');
+        // Message marked as read successfully
       } catch (error) {
-        console.error('❌ Error marking message as read:', error);
+        console.error('Error marking message as read:', error);
       }
     });
 
@@ -337,7 +299,6 @@ export default function registerSocketHandlers(io: Server) {
     });
 
     socket.on('disconnect', (reason) => {
-      console.log('🔌 User disconnected:', socket.id, reason);
       
       // Update offline status
       if (user) {
@@ -354,13 +315,13 @@ export default function registerSocketHandlers(io: Server) {
   });
 
   // Periodically clean up inactive users and broadcast online status
-  setInterval(() => {
+    setInterval(() => {
     const now = new Date();
     const inactiveThreshold = 5 * 60 * 1000; // 5 minutes
     
     for (const [userId, userStatus] of onlineUsers.entries()) {
       if (now.getTime() - userStatus.lastSeen.getTime() > inactiveThreshold) {
-        console.log('🕐 Marking user as inactive:', userId);
+        // Marking user as inactive
         onlineUsers.delete(userId);
         
         io.emit('user:online_status', {

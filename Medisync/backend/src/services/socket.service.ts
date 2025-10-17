@@ -8,8 +8,7 @@ class SocketService {
 
   setIO(io: Server) {
     this.io = io;
-    console.log('🔌 Socket.IO service initialized with server instance');
-    console.log('🔌 Connected clients:', io.engine.clientsCount);
+    // Socket.IO service initialized
     
     // Set up connection tracking
     this.setupConnectionTracking();
@@ -22,14 +21,13 @@ class SocketService {
     if (!this.io) return;
 
     this.io.on('connection', (socket) => {
-      console.log(`🔌 Client connected: ${socket.id}`);
+      // client connected
       
       // Track room joins
       socket.on('chat:join', (data: { roomId: string }) => {
         if (data.roomId) {
           socket.join(data.roomId);
           this.trackRoomConnection(data.roomId, socket.id);
-          console.log(`📱 Client ${socket.id} joined room: ${data.roomId}`);
         }
       });
 
@@ -38,7 +36,6 @@ class SocketService {
         if (data.roomId) {
           socket.leave(data.roomId);
           this.untrackRoomConnection(data.roomId, socket.id);
-          console.log(`📱 Client ${socket.id} left room: ${data.roomId}`);
         }
       });
 
@@ -47,7 +44,6 @@ class SocketService {
         if (data.room) {
           socket.join(data.room);
           this.trackRoomConnection(data.room, socket.id);
-          console.log(`📱 Client ${socket.id} joined room: ${data.room}`);
         }
       });
 
@@ -55,13 +51,12 @@ class SocketService {
         if (data.room) {
           socket.leave(data.room);
           this.untrackRoomConnection(data.room, socket.id);
-          console.log(`📱 Client ${socket.id} left room: ${data.room}`);
         }
       });
 
       // Handle disconnection
       socket.on('disconnect', () => {
-        console.log(`🔌 Client disconnected: ${socket.id}`);
+        // client disconnected
         this.cleanupSocketConnections(socket.id);
       });
     });
@@ -82,7 +77,6 @@ class SocketService {
       excessRooms.forEach(roomId => {
         this.roomConnections.delete(roomId);
       });
-      console.log(`🧹 Cleaned up ${excessRooms.length} excess rooms`);
     }
 
     // Limit members per room
@@ -93,7 +87,6 @@ class SocketService {
         excessMembers.forEach(socketId => {
           members.delete(socketId);
         });
-        console.log(`🧹 Cleaned up ${excessMembers.length} excess members from room ${roomId}`);
       }
     });
   }
@@ -149,7 +142,7 @@ class SocketService {
     is_read: boolean;
   }) {
     if (!this.io) {
-      console.log('Socket.IO not initialized, cannot broadcast message');
+      // Socket.IO not initialized
       return;
     }
 
@@ -169,8 +162,6 @@ class SocketService {
       const sortedIds = [String(message.sender_id), String(message.receiver_id)].sort();
       const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
       
-      console.log(`🔔 Broadcasting message to room: ${roomId}`, messageToEmit);
-      
       // Only emit to the specific chat room (not globally)
       this.io.to(roomId).emit('chat:message', {
         id: messageToEmit.id,
@@ -181,7 +172,6 @@ class SocketService {
         ts: messageToEmit.ts
       });
 
-      console.log(`✅ Message broadcasted to room: ${roomId}`);
     } catch (error) {
       console.error('❌ Error broadcasting message via Socket.IO:', error);
     }
@@ -190,7 +180,7 @@ class SocketService {
   // Broadcast when an appointment is created by a patient
   broadcastAppointmentCreated(appointment: any) {
     if (!this.io) {
-      console.log('Socket.IO not initialized, cannot broadcast appointment created');
+      // Socket.IO not initialized
       return;
     }
 
@@ -215,7 +205,6 @@ class SocketService {
         this.io.to(`user:${patientUserId}`).emit('appointment:created', payload);
       }
 
-      console.log('📅 Broadcasted appointment:created');
     } catch (error) {
       console.error('❌ Error broadcasting appointment created:', error);
     }
@@ -224,7 +213,7 @@ class SocketService {
   // Broadcast when an appointment is updated (approved/rejected/cancelled/etc)
   broadcastAppointmentUpdated(update: any) {
     if (!this.io) {
-      console.log('Socket.IO not initialized, cannot broadcast appointment updated');
+      // Socket.IO not initialized
       return;
     }
 
@@ -246,7 +235,6 @@ class SocketService {
         this.io.to(`user:${patientUserId}`).emit('appointment:updated', payload);
       }
 
-      console.log('📅 Broadcasted appointment:updated');
     } catch (error) {
       console.error('❌ Error broadcasting appointment updated:', error);
     }
@@ -255,7 +243,7 @@ class SocketService {
   // Broadcast profile picture update to all connected clients
   broadcastProfileUpdate(userId: string, profilePictureUrl: string) {
     if (!this.io) {
-      console.log('Socket.IO not initialized, cannot broadcast profile update');
+      // Socket.IO not initialized
       return;
     }
 
@@ -266,13 +254,10 @@ class SocketService {
         timestamp: new Date().toISOString(),
         ts: Date.now()
       };
-
-      console.log('🖼️ Broadcasting profile update via Socket.IO:', profileUpdate);
       
       // Broadcast to all connected clients
       this.io.emit('user:profile_update', profileUpdate);
       
-      console.log('✅ Profile update broadcasted successfully');
     } catch (error) {
       console.error('❌ Error broadcasting profile update via Socket.IO:', error);
     }
@@ -312,14 +297,12 @@ class SocketService {
   // Emit to a specific room
   emitToRoom(room: string, event: string, data: any) {
     if (!this.io) {
-      console.log('Socket.IO not initialized, cannot emit to room');
+      // Socket.IO not initialized
       return;
     }
 
     try {
-      console.log(`🔔 Emitting ${event} to room: ${room}`, data);
       this.io.to(room).emit(event, data);
-      console.log(`✅ Successfully emitted ${event} to room: ${room}`);
     } catch (error) {
       console.error(`❌ Error emitting ${event} to room ${room}:`, error);
     }
@@ -338,7 +321,7 @@ class SocketService {
     timestamp: string;
   }) {
     if (!this.io) {
-      console.log('Socket.IO not initialized, cannot broadcast queue status update');
+      // Socket.IO not initialized
       return;
     }
 
@@ -347,9 +330,7 @@ class SocketService {
         ...queueUpdate,
         ts: Date.now(),
       };
-
-      console.log('🔄 Broadcasting queue status update:', payload);
-
+ 
       // Broadcast to all staff dashboards
       this.io.emit('queue:status_update', payload);
 
@@ -374,7 +355,6 @@ class SocketService {
         this.io.to(`user:${patientUserId}`).emit('queue:status_update', payload);
       }
 
-      console.log('✅ Queue status update broadcasted successfully');
     } catch (error) {
       console.error('❌ Error broadcasting queue status update:', error);
     }
@@ -393,7 +373,7 @@ class SocketService {
     timestamp: string;
   }) {
     if (!this.io) {
-      console.log('Socket.IO not initialized, cannot broadcast patient joined queue');
+      // Socket.IO not initialized
       return;
     }
 
@@ -402,9 +382,7 @@ class SocketService {
         ...queueEntry,
         ts: Date.now(),
       };
-
-      console.log('👥 Broadcasting patient joined queue:', payload);
-
+ 
       // Broadcast to all staff dashboards
       this.io.emit('queue:patient_joined', payload);
 
@@ -414,7 +392,6 @@ class SocketService {
         this.io.to(`doctor:${doctorUserId}`).emit('queue:patient_joined', payload);
       }
 
-      console.log('✅ Patient joined queue broadcasted successfully');
     } catch (error) {
       console.error('❌ Error broadcasting patient joined queue:', error);
     }
@@ -423,14 +400,12 @@ class SocketService {
   // Emit globally
   emitGlobal(event: string, data: any) {
     if (!this.io) {
-      console.log('Socket.IO not initialized, cannot emit globally');
+      // Socket.IO not initialized
       return;
     }
 
     try {
-      console.log(`🔔 Emitting ${event} globally`, data);
       this.io.emit(event, data);
-      console.log(`✅ Successfully emitted ${event} globally`);
     } catch (error) {
       console.error(`❌ Error emitting ${event} globally:`, error);
     }

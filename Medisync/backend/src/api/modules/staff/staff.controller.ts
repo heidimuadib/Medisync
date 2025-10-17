@@ -253,9 +253,8 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
 
 // Call patient (ARRIVED → CALLING)
 export const callPatient = async (req: Request, res: Response) => {
-  console.log('\n==== [DEBUG] STAFF CALLPATIENT TRIGGERED ====', req.params, req.body, req.user?.id);
   try {
-    const { user } = req as any;
+    const { user } = (req as any);
     const { queueEntryId } = req.params;
     if (user.role !== 'STAFF') {
       return res.status(403).json({ message: 'Access denied. Staff role required.' });
@@ -271,19 +270,19 @@ export const callPatient = async (req: Request, res: Response) => {
     const currentQueueEntry = currentQueueResult.rows[0];
     if (currentQueueEntry.status === 'CALLING') {
       // Already being called, so perform recall logic
-      let patientUserId = null;
+      let patientUserId: string | null = null;
       try {
         const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [currentQueueEntry.patient_id]);
         if (patientResult.rows.length > 0 && patientResult.rows[0].user_id) {
           patientUserId = patientResult.rows[0].user_id;
         } else if (currentQueueEntry.user_id) {
           patientUserId = currentQueueEntry.user_id;
-          console.warn('[NOTIFICATION Fallback] No patients entry for id', currentQueueEntry.patient_id, ', using queueEntry.user_id:', patientUserId);
+          // Fallback when no patients entry found
         } else {
-          console.error('[NOTIFICATION FAILURE] No patient user_id found for patient_id', currentQueueEntry.patient_id, ', cannot notify!');
+          console.error('No patient user_id found for patient_id', currentQueueEntry.patient_id, ', cannot notify!');
         }
       } catch (err) {
-        console.error('[NOTIFICATION ERROR] While finding patient user_id for patient_id', currentQueueEntry.patient_id, err);
+        console.error('Error while finding patient user_id for patient_id', currentQueueEntry.patient_id, err);
       }
       
       if (patientUserId) {
@@ -303,8 +302,6 @@ export const callPatient = async (req: Request, res: Response) => {
                 `You are being urgently recalled to the consultation room (Queue: Q-${currentQueueEntry.queue_number})`,
                 { queueEntryId: currentQueueEntry.id, queueNumber: currentQueueEntry.queue_number + '', type: 'queue_recall' }
               );
-            } else {
-              console.log('No valid push token (Expo or FCM) found for user:', patientUserId);
             }
             
             io.emit('queue:global_update', {
@@ -342,25 +339,25 @@ export const callPatient = async (req: Request, res: Response) => {
     }
     const queueEntry = result.rows[0];
     
-    let patientUserId = null;
+    let patientUserId: string | null = null;
     try {
       const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [queueEntry.patient_id]);
       if (patientResult.rows.length > 0 && patientResult.rows[0].user_id) {
         patientUserId = patientResult.rows[0].user_id;
       } else if (queueEntry.user_id) {
         patientUserId = queueEntry.user_id;
-        console.warn('[NOTIFICATION Fallback] No patients entry for id', queueEntry.patient_id, ', using queueEntry.user_id:', patientUserId);
+        // Fallback when no patients entry found
       } else {
-        console.error('[NOTIFICATION FAILURE] No patient user_id found for patient_id', queueEntry.patient_id, ', cannot notify!');
+        console.error('No patient user_id found for patient_id', queueEntry.patient_id, ', cannot notify!');
       }
     } catch (err) {
-      console.error('[NOTIFICATION ERROR] While finding patient user_id for patient_id', queueEntry.patient_id, err);
+      console.error('Error while finding patient user_id for patient_id', queueEntry.patient_id, err);
     }
     
     if (patientUserId) {
-    try {
-      const io = (global as any).io;
-      if (io) {
+      try {
+        const io = (global as any).io;
+        if (io) {
           io.to(`queue:patient:${patientUserId}`).emit('queue:patient_called', {
             queueEntry,
             message: `You are being called! Please proceed to the consultation room.`
@@ -374,34 +371,30 @@ export const callPatient = async (req: Request, res: Response) => {
               `Proceed to the consultation room for your queue: Q-${queueEntry.queue_number}`,
               { queueEntryId: queueEntry.id, queueNumber: queueEntry.queue_number + '', type: 'queue_called' }
             );
-          } else {
-            console.log('No valid push token (Expo or FCM) found for user:', patientUserId);
           }
           
           const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [queueEntry.doctor_id]);
-        if (doctorResult.rows.length > 0) {
-          const doctorUserId = doctorResult.rows[0].user_id;
-          console.log('🔔 Emitting to doctor room:', `queue:doctor:${doctorUserId}`);
-          console.log('🔔 Full queue data:', await doctorService.getDoctorQueue(doctorUserId));
-          io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_called', {
-            queueEntry,
-            message: `Now Calling: Q-${queueEntry.queue_number}`
-          });
+          if (doctorResult.rows.length > 0) {
+            const doctorUserId = doctorResult.rows[0].user_id;
+            io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_called', {
+              queueEntry,
+              message: `Now Calling: Q-${queueEntry.queue_number}`
+            });
             const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
             io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+          }
+          
+          io.emit('queue:global_update', {
+            message: `Now Calling: Q-${queueEntry.queue_number}`,
+            queueEntry,
+            timestamp: new Date().toISOString()
+          });
         }
-        
-        io.emit('queue:global_update', {
-          message: `Now Calling: Q-${queueEntry.queue_number}`,
-          queueEntry,
-          timestamp: new Date().toISOString()
-        });
-      }
-    } catch (socketError) {
-      console.error('Socket emission failed:', socketError);
+      } catch (socketError) {
+        console.error('Socket emission failed:', socketError);
       }
     }
-
+ 
     res.status(200).json({
       success: true,
       message: `Now Calling: Q-${queueEntry.queue_number}`,
@@ -418,115 +411,83 @@ export const callPatient = async (req: Request, res: Response) => {
 
 // Recall patient (CALLING → CALLING with notification)
 export const recallPatient = async (req: Request, res: Response) => {
-  console.log('\n==== [DEBUG] STAFF RECALLPATIENT TRIGGERED ====', req.params, req.body, req.user?.id);
   try {
-    const { user } = req as any;
+    const { user } = (req as any);
     const { queueEntryId } = req.params;
     
-    console.log('==== [DEBUG] User role check:', user.role);
     if (user.role !== 'STAFF') {
-      console.log('==== [DEBUG] Access denied - not staff');
       return res.status(403).json({ message: 'Access denied. Staff role required.' });
     }
 
-    console.log('==== [DEBUG] Querying queue for ID:', queueEntryId);
     // Get current queue entry
     const result = await pool.query(
       'SELECT * FROM queue WHERE id = $1',
       [queueEntryId]
     );
 
-    console.log('==== [DEBUG] Queue query result:', result.rowCount, 'rows');
     if (result.rowCount === 0) {
-      console.log('==== [DEBUG] Queue entry not found');
       return res.status(404).json({ message: 'Queue entry not found' });
     }
 
     const queueEntry = result.rows[0];
-    console.log('==== [DEBUG] Queue entry status:', queueEntry.status);
     
     // Verify patient is in CALLING status
     if (queueEntry.status !== 'CALLING') {
-      console.log('==== [DEBUG] Patient not in CALLING status, current status:', queueEntry.status);
       return res.status(400).json({ 
         message: 'Patient must be in CALLING status to be recalled' 
       });
     }
     
-    console.log('==== [DEBUG] Looking for patient user_id for patient_id:', queueEntry.patient_id);
-    let patientUserId = null;
+    let patientUserId: string | null = null;
     try {
       const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [queueEntry.patient_id]);
-      console.log('==== [DEBUG] Patient query result:', patientResult.rows.length, 'rows');
       if (patientResult.rows.length > 0 && patientResult.rows[0].user_id) {
         patientUserId = patientResult.rows[0].user_id;
-        console.log('==== [DEBUG] Found patient user_id:', patientUserId);
       } else if (queueEntry.user_id) {
         patientUserId = queueEntry.user_id;
-        console.warn('[NOTIFICATION Fallback] No patients entry for id', queueEntry.patient_id, ', using queueEntry.user_id:', patientUserId);
+        // Fallback when no patients entry found
       } else {
-        console.error('[NOTIFICATION FAILURE] No patient user_id found for patient_id', queueEntry.patient_id, ', cannot notify!');
+        console.error('No patient user_id found for patient_id', queueEntry.patient_id, ', cannot notify!');
       }
     } catch (err) {
-      console.error('[NOTIFICATION ERROR] While finding patient user_id for patient_id', queueEntry.patient_id, err);
+      console.error('Error while finding patient user_id for patient_id', queueEntry.patient_id, err);
     }
     
-    console.log('==== [DEBUG] About to check if patientUserId exists:', patientUserId);
     if (patientUserId) {
-      console.log('==== [DEBUG] patientUserId exists, entering notification block');
-    try {
-      const io = (global as any).io;
-        console.log('==== [DEBUG] Socket io object:', io ? 'exists' : 'null');
+      try {
+        const io = (global as any).io;
         if (io) {
-          console.log('==== [DEBUG] Emitting socket event to patient');
-        io.to(`queue:patient:${patientUserId}`).emit('queue:patient_recalled', {
-          queueEntry,
-          message: `Recall: Please proceed to the consultation room immediately.`
-        });
-        
-          console.log('==== [DEBUG] Getting push token for user:', patientUserId);
+          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_recalled', {
+            queueEntry,
+            message: `Recall: Please proceed to the consultation room immediately.`
+          });
+          
           const tokenMetaRecall = await getBestUserPushToken(patientUserId);
-          console.log('==== [DEBUG] Token meta result:', tokenMetaRecall ? tokenMetaRecall : 'Not found');
           if (tokenMetaRecall) {
-            console.log('==== [DEBUG] Sending notification (Expo or FCM)');
-            const result = await sendPushNotification(
+            await sendPushNotification(
               patientUserId,
               'Recall: Please proceed to the consultation room',
               `You are being urgently recalled to the consultation room (Queue: Q-${queueEntry.queue_number})`,
               { queueEntryId: queueEntry.id, queueNumber: queueEntry.queue_number + '', type: 'queue_recall' }
             );
-            console.log('==== [DEBUG] Push notification result:', result);
-          } else {
-            console.log('==== [DEBUG] No valid push token (Expo or FCM) found');
           }
           
-          console.log('==== [DEBUG] Emitting global update');
-        io.emit('queue:global_update', {
-          message: `Recall: Q-${queueEntry.queue_number}`,
-          queueEntry,
-          timestamp: new Date().toISOString()
-        });
+          io.emit('queue:global_update', {
+            message: `Recall: Q-${queueEntry.queue_number}`,
+            queueEntry,
+            timestamp: new Date().toISOString()
+          });
           
-          console.log('==== [DEBUG] Getting doctor info');
           const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [queueEntry.doctor_id]);
           if (doctorResult.rows.length > 0) {
             const doctorUserId = doctorResult.rows[0].user_id;
-            console.log('==== [DEBUG] Updating doctor queue for doctor:', doctorUserId);
             const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
-            console.log('==== [DEBUG] Emitting to room:', `queue:doctor:${doctorUserId}`);
-            console.log('==== [DEBUG] Full queue data:', fullQueue);
             io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
-            // Also emit to all connected clients for debugging
-            io.emit('queue:updated', fullQueue);
           }
-        } else {
-          console.log('==== [DEBUG] No socket io object available');
         }
       } catch (socketError) {
-        console.error('==== [DEBUG] Socket emission failed:', socketError);
+        console.error('Socket emission failed:', socketError);
       }
-    } else {
-      console.log('==== [DEBUG] No patientUserId, skipping notification');
     }
 
     res.status(200).json({

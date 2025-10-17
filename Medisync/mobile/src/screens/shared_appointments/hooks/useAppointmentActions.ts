@@ -38,7 +38,6 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
     } catch (err) {
       const error = err as AppointmentError;
       setError(error);
-      console.error('Appointment action error:', error);
       
       const message = errorMessage || error.message || 'An error occurred';
       Alert.alert('Error', message);
