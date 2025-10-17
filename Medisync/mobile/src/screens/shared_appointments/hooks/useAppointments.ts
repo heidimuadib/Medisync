@@ -306,6 +306,9 @@ export const useStaffAppointments = (
 ): UseAppointmentsReturn<StaffAppointment> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
   
+  // Get context for refresh callback registration
+  const { setRefreshCallback } = useAppointmentContext();
+  
   const [appointments, setAppointments] = useState<StaffAppointment[]>([]);
   const [stats, setStats] = useState<AppointmentStats>({
     total: 0,
@@ -328,6 +331,7 @@ export const useStaffAppointments = (
 
   // Load appointments
   const loadAppointments = useCallback(async (pageNum = 1, reset = false) => {
+    console.log('🔄 [useStaffAppointments] loadAppointments called with pageNum:', pageNum, 'reset:', reset);
     try {
       if (reset) {
         setLoading(true);
@@ -338,13 +342,25 @@ export const useStaffAppointments = (
 
       const response = await appointmentService.getStaffAppointments(filters, pageNum, 20);
       
-      if (reset) {
+      if (reset || pageNum === 1) {
         setAppointments(response.appointments);
-        setStats(response.stats);
       } else {
         setAppointments(prev => [...prev, ...response.appointments]);
       }
 
+      setStats(response.stats ?? {
+        total: 0,
+        scheduled: 0,
+        completed: 0,
+        cancelled: 0,
+        noShow: 0,
+        inProgress: 0,
+        pending: 0,
+        approved: 0,
+        rejected: 0,
+        todayCount: 0,
+        thisWeekCount: 0,
+      });
       setHasMore(response.pagination ? pageNum < response.pagination.totalPages : false);
       setPage(pageNum);
     } catch (err) {
@@ -355,10 +371,20 @@ export const useStaffAppointments = (
     }
   }, [filters]);
 
+  // Sync internal filters when caller updates them
+  useEffect(() => {
+    setFilters(initialFilters);
+  }, [initialFilters]);
+
   // Refresh appointments
   const refreshAppointments = useCallback(async () => {
     await loadAppointments(1, true);
   }, [loadAppointments]);
+
+  // Register refresh callback with context for socket events
+  useEffect(() => {
+    setRefreshCallback(() => refreshAppointments);
+  }, [setRefreshCallback, refreshAppointments]);
 
   // Load more appointments
   const loadMoreAppointments = useCallback(async () => {

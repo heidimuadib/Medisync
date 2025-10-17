@@ -77,12 +77,46 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
                   <Text style={styles.patientNameModal}>
                     {appointment.patient.firstName} {appointment.patient.lastName}
                   </Text>
+                  
+                  {/* Age and Gender */}
+                  {(() => {
+                    const calculateAge = (dob: string | undefined): string | null => {
+                      if (!dob) return null;
+                      const birthDate = new Date(dob);
+                      const today = new Date();
+                      let age = today.getFullYear() - birthDate.getFullYear();
+                      const monthDiff = today.getMonth() - birthDate.getMonth();
+                      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+                        age--;
+                      }
+                      return age >= 0 ? `${age} years old` : null;
+                    };
+                    
+                    const age = calculateAge(appointment.patient.dateOfBirth);
+                    const genderDisplay = appointment.patient.gender ? 
+                      appointment.patient.gender.charAt(0).toUpperCase() + 
+                      appointment.patient.gender.slice(1).toLowerCase().replace('_', ' ') : null;
+                    
+                    return (age || genderDisplay) && (
+                      <View style={styles.patientMetaRow}>
+                        {age && <Text style={styles.patientMetaText}>{age}</Text>}
+                        {age && genderDisplay && <Text style={styles.patientMetaSeparator}> • </Text>}
+                        {genderDisplay && <Text style={styles.patientMetaText}>{genderDisplay}</Text>}
+                      </View>
+                    );
+                  })()}
+                  
                   <Text style={styles.patientEmailModal}>
                     {appointment.patient.email}
                   </Text>
                   {appointment.patient.phoneNumber && (
                     <Text style={styles.patientPhoneModal}>
                       {appointment.patient.phoneNumber}
+                    </Text>
+                  )}
+                  {appointment.patient.address && (
+                    <Text style={styles.patientAddressModal}>
+                      📍 {appointment.patient.address}
                     </Text>
                   )}
                 </View>
@@ -294,6 +328,30 @@ const styles = StyleSheet.create({
   patientPhoneModal: {
     ...StaffTheme.typography.bodySmall,
     color: StaffTheme.colors.textSecondary,
+  },
+  
+  patientAddressModal: {
+    ...StaffTheme.typography.bodySmall,
+    color: StaffTheme.colors.textSecondary,
+    marginTop: 4,
+  },
+  
+  patientMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  
+  patientMetaText: {
+    fontSize: 13,
+    color: StaffTheme.colors.textSecondary,
+    fontWeight: '500',
+  },
+  
+  patientMetaSeparator: {
+    fontSize: 13,
+    color: StaffTheme.colors.textSecondary,
+    marginHorizontal: 4,
   },
   
   detailRowModal: {

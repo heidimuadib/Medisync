@@ -707,29 +707,33 @@ class AppointmentService {
       raw.appointmentDate || raw.appointment_date || raw.date || raw.appointment_day
     );
 
+    // Backend returns flat data with patient_* and doctor_* prefixes
     const patientRaw = raw.patient || {};
     const doctorRaw = raw.doctor || {};
 
     const patient: Patient = {
-      id: patientRaw.id,
-      userId: patientRaw.userId || patientRaw.id,
-      firstName: patientRaw.firstName || patientRaw.first_name,
-      lastName: patientRaw.lastName || patientRaw.last_name,
-      email: patientRaw.email,
-      phoneNumber: patientRaw.phoneNumber || patientRaw.phone_number,
-      profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url,
+      id: patientRaw.id || raw.patient_id,
+      userId: patientRaw.userId || patientRaw.user_id || raw.patient_user_id,
+      firstName: patientRaw.firstName || patientRaw.first_name || raw.patient_first_name,
+      lastName: patientRaw.lastName || patientRaw.last_name || raw.patient_last_name,
+      email: patientRaw.email || raw.patient_email,
+      phoneNumber: patientRaw.phoneNumber || patientRaw.phone_number || raw.patient_phone,
+      dateOfBirth: patientRaw.dateOfBirth || patientRaw.date_of_birth || raw.patient_date_of_birth,
+      gender: patientRaw.gender || raw.patient_gender,
+      address: patientRaw.address || raw.patient_address,
+      profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url || raw.patient_profile_picture_url,
     };
 
     const doctor: Doctor = {
-      id: doctorRaw.id,
-      userId: doctorRaw.userId || doctorRaw.id,
-      firstName: doctorRaw.firstName || doctorRaw.first_name,
-      lastName: doctorRaw.lastName || doctorRaw.last_name,
-      email: doctorRaw.email,
-      specialization: doctorRaw.specialization,
-      rating: doctorRaw.rating,
-      consultationFee: doctorRaw.consultationFee || doctorRaw.consultation_fee,
-      profilePictureUrl: doctorRaw.profilePictureUrl || doctorRaw.profile_picture_url,
+      id: doctorRaw.id || raw.doctor_id,
+      userId: doctorRaw.userId || doctorRaw.user_id || raw.doctor_user_id,
+      firstName: doctorRaw.firstName || doctorRaw.first_name || raw.doctor_first_name,
+      lastName: doctorRaw.lastName || doctorRaw.last_name || raw.doctor_last_name,
+      email: doctorRaw.email || raw.doctor_email,
+      specialization: doctorRaw.specialization || raw.doctor_specialization,
+      rating: doctorRaw.rating || raw.doctor_rating,
+      consultationFee: doctorRaw.consultationFee || doctorRaw.consultation_fee || raw.doctor_consultation_fee,
+      profilePictureUrl: doctorRaw.profilePictureUrl || doctorRaw.profile_picture_url || raw.doctor_profile_picture_url,
     };
 
     return {

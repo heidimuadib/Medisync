@@ -146,14 +146,26 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       // Listen for appointment events
       newSocket.on('appointment:created', (data) => {
         // This will trigger a refresh of appointment data
+        console.log('📅 [SocketContext] Real-time appointment created:', data);
       });
 
       newSocket.on('appointment:updated', (data) => {
         // This will trigger a refresh of appointment data
+        console.log('📅 [SocketContext] Real-time appointment updated:', data);
       });
 
       newSocket.on('appointment:cancelled', (data) => {
         // This will trigger a refresh of appointment data
+        console.log('📅 [SocketContext] Real-time appointment cancelled:', data);
+      });
+
+      // Listen for new appointment bookings (for doctors and staff)
+      newSocket.on('appointment:new_booking', (data) => {
+        console.log('📅 [SocketContext] New appointment booking received:', data);
+      });
+
+      newSocket.on('appointment:pending_approval', (data) => {
+        console.log('📅 [SocketContext] New appointment pending approval:', data);
       });
 
       return newSocket;

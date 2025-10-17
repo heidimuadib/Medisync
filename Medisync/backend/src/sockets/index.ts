@@ -44,6 +44,18 @@ export default function registerSocketHandlers(io: Server) {
         isTyping: new Map()
       });
 
+      // Join role-specific rooms for real-time updates
+      if (user.role === 'DOCTOR') {
+        socket.join(`doctor:${user.id}`);
+        console.log('👨‍⚕️ Doctor joined room:', `doctor:${user.id}`);
+      } else if (user.role === 'STAFF') {
+        socket.join('staff:all');
+        console.log('👥 Staff joined room: staff:all');
+      } else if (user.role === 'PATIENT') {
+        socket.join(`patient:${user.id}`);
+        console.log('👤 Patient joined room:', `patient:${user.id}`);
+      }
+
       // Broadcast online status to all connected clients
       io.emit('user:online_status', {
         userId: user.id,

@@ -18,13 +18,18 @@ const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 // Inline booking component to replace BookingScreen
-const PatientBookingScreen = () => {
+const PatientBookingScreen = ({ route }) => {
   const navigation = useNavigation();
+  const onBookingSuccess = route?.params?.onBookingSuccess;
   return (
     <View style={{ flex: 1, backgroundColor: '#F9FAFB' }}>
       <BookingFlow
         onViewDoctor={(d) => navigation.navigate('DoctorDetails' as any, { doctorId: d.id, doctor: d } as any)}
         onSuccess={() => {
+          // If navigation param onBookingSuccess exists, call it
+          if (typeof onBookingSuccess === 'function') {
+            onBookingSuccess();
+          }
           // Close booking and return to appointments list; it will refresh on focus
           (navigation as any).goBack();
         }}

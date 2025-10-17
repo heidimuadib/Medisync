@@ -107,7 +107,10 @@ export default function AppointmentsScreenBaseWeb() {
       <View style={styles.container}>
         <BookingFlow
           onViewDoctor={handleViewDoctor}
-          onSuccess={handleCloseBooking}
+          onSuccess={() => {
+            handleCloseBooking();
+            refreshAppointments();
+          }}
         />
       </View>
     );

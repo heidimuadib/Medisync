@@ -462,41 +462,118 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     );
   }
 
-  // Staff-specific layout with modern design
-  if (userRole === UserRole.STAFF) {
-    const staffAppointment = appointment as StaffAppointment;
-    return (
-      <StaffCard
-        onPress={handlePress}
-        style={styles.staffAppointmentCard}
-        variant="elevated"
-      >
-        {renderAppointmentInfo()}
-        
-        <View style={styles.staffAppointmentDetails}>
-          <View style={styles.staffDetailRow}>
-            <Text style={styles.staffDetailIcon}>📅</Text>
-            <Text style={styles.staffDetailText}>
-              {staffDateStr}
-            </Text>
-            <Text style={styles.staffDetailIcon}>🏥</Text>
-            <Text style={styles.staffDetailText}>
-              {staffAppointment.doctor.specialization}
-            </Text>
-          </View>
+// STAFF CARD ENHANCEMENT
+if (userRole === UserRole.STAFF) {
+  const staffAppointment = appointment as StaffAppointment;
+  const fullName = `${staffAppointment.patient.firstName || ''} ${staffAppointment.patient.lastName || ''}`.trim() || 'Unknown Patient';
+  const doctorName = `Dr. ${staffAppointment.doctor.firstName || ''} ${staffAppointment.doctor.lastName || ''}`.trim() || 'Unknown Doctor';
+  const email = staffAppointment.patient.email;
+  const phone = staffAppointment.patient.phoneNumber;
+  const dateOfBirth = staffAppointment.patient.dateOfBirth;
+  const gender = staffAppointment.patient.gender;
+  const address = staffAppointment.patient.address;
+  const reason = staffAppointment.reasonForVisit;
+  const doctorSpecialization = staffAppointment.doctor.specialization;
+  const rejectionReason = staffAppointment.rejectionReason;
+  const approvalNotes = staffAppointment.approvalNotes;
+  
+  // Calculate age from date of birth
+  const calculateAge = (dob: string | undefined): string | null => {
+    if (!dob) return null;
+    const birthDate = new Date(dob);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age >= 0 ? `${age} years old` : null;
+  };
 
-          {staffAppointment.reasonForVisit && (
-            <View style={styles.staffDetailRow}>
-              <Text style={styles.staffDetailIcon}>📝</Text>
-              <Text style={styles.staffDetailText} numberOfLines={2}>
-                {staffAppointment.reasonForVisit}
-              </Text>
+  const age = calculateAge(dateOfBirth);
+  const genderDisplay = gender ? gender.charAt(0).toUpperCase() + gender.slice(1).toLowerCase().replace('_', ' ') : null;
+  
+  return (
+    <StaffCard
+      onPress={handlePress}
+      style={styles.staffAppointmentCard}
+      variant="elevated"
+    >
+      {/* Header: Patient Avatar, Name, Status Badge */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+          {/* Avatar */}
+          <ProfileImage user={staffAppointment.patient} size={40} style={styles.avatar} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.staffPatientName} numberOfLines={1}>{fullName}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+              {age && <Text style={styles.staffPatientMeta}>{age}</Text>}
+              {age && genderDisplay && <Text style={styles.staffPatientMeta}> • </Text>}
+              {genderDisplay && <Text style={styles.staffPatientMeta}>{genderDisplay}</Text>}
             </View>
-          )}
+          </View>
         </View>
-      </StaffCard>
-    );
-  }
+        <View>
+          <View style={[styles.staffStatusBadge, { backgroundColor: statusInfo.bgColor }]}>  
+            <Text style={[styles.statusBadgeText, { color: statusInfo.color }]}>{statusInfo.text}</Text>
+          </View>
+        </View>
+      </View>
+      
+      {/* Contact Information */}
+      {!!email && (
+        <View style={styles.metaRow}>
+          <Text style={styles.staffDetailIcon}>📧</Text>
+          <Text style={styles.staffDetailText} numberOfLines={1}>{email}</Text>
+        </View>
+      )}
+      {!!phone && (
+        <View style={styles.metaRow}>
+          <Text style={styles.staffDetailIcon}>📱</Text>
+          <Text style={styles.staffDetailText} numberOfLines={1}>{phone}</Text>
+        </View>
+      )}
+      {!!address && (
+        <View style={styles.metaRow}>
+          <Text style={styles.staffDetailIcon}>📍</Text>
+          <Text style={styles.staffDetailText} numberOfLines={2}>{address}</Text>
+        </View>
+      )}
+      
+      {/* Doctor info */}
+      <View style={[styles.metaRow, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#E5E7EB' }]}>
+        <Text style={styles.staffDetailIcon}>👨‍⚕️</Text>
+        <Text style={[styles.staffDetailText, { flex: 1 }]} numberOfLines={1}>{doctorName}</Text>
+        {doctorSpecialization && (
+          <Text style={[styles.staffDoctorSpec, { marginLeft: 8 }]} numberOfLines={1}>{doctorSpecialization}</Text>
+        )}
+      </View>
+      {/* Date row */}
+      <View style={styles.metaRow}>
+        <Text style={styles.staffDetailIcon}>📅</Text>
+        <Text style={styles.staffDetailText}>{staffDateStr}</Text>
+      </View>
+      {/* Reason for visit */}
+      {reason && (
+        <View style={styles.metaRow}>
+          <Text style={styles.staffDetailIcon}>📝</Text>
+          <Text style={styles.staffDetailText} numberOfLines={2}>{reason}</Text>
+        </View>
+      )}
+      {/* Approval notes, rejection reason (small, badge-like text) */}
+      {approvalNotes && (
+        <View style={styles.staffMetaBadgeRow}>
+          <Text style={[styles.staffMetaBadge, { backgroundColor: '#DEF7EC', color: '#0E9F6E' }]} numberOfLines={2}>Approved: {approvalNotes}</Text>
+        </View>
+      )}
+      {rejectionReason && (
+        <View style={styles.staffMetaBadgeRow}>
+          <Text style={[styles.staffMetaBadge, { backgroundColor: '#FDE8E8', color: '#F05252' }]} numberOfLines={2}>Rejected: {rejectionReason}</Text>
+        </View>
+      )}
+    </StaffCard>
+  );
+}
 
   // Modern doctor layout
   if (userRole === UserRole.DOCTOR) {
@@ -1113,30 +1190,76 @@ const styles = StyleSheet.create({
     color: '#1F2937',
     marginBottom: 4,
   },
+  staffPatientEmail: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  staffPatientPhone: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  staffPatientMeta: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    fontWeight: '500',
+  },
   staffDoctorName: {
     fontSize: 14,
     color: '#6B7280',
     fontWeight: '500',
   },
-  staffAppointmentDetails: {
-    marginTop: 8,
+  staffDoctorSpec: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontWeight: '500',
   },
-  staffDetailRow: {
+  staffStatusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  statusBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  staffMetaBadgeRow: {
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
-    flexWrap: 'nowrap',
-    gap: 8,
+  },
+  staffMetaBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
   staffDetailIcon: {
     fontSize: 16,
-    marginRight: 4,
+    marginRight: 8,
   },
   staffDetailText: {
-    fontSize: 15,
+    fontSize: 14,
     color: '#374151',
-    flex: 1,
-    lineHeight: 20,
+    fontWeight: '500',
   },
 
   // Modern Doctor Card Styles

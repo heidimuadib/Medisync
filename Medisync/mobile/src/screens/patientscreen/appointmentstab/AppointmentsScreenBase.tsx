@@ -69,8 +69,8 @@ export default function AppointmentsScreenBase() {
   }, [hasMore, loading, loadMoreAppointments]);
 
   const handleBookNewAppointment = useCallback(() => {
-    navigation.navigate('PatientBooking' as never);
-  }, [navigation]);
+    navigation.navigate('PatientBooking' as never, { onBookingSuccess: refreshAppointments });
+  }, [navigation, refreshAppointments]);
 
   // Tabs configuration
   const tabsData = useMemo(() => getTabsData(stats), [stats, getTabsData]);

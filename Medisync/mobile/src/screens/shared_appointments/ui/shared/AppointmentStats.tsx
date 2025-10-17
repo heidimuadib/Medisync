@@ -263,9 +263,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             style={[
               styles.statItem,
               { 
-                // Compact spacing for 3 stats in single row
-                width: statItems.length === 3 ? '32%' : '48%',
-                marginBottom: 4
+                // Denser layout for compact; keep balance for default
+                width: variant === 'compact' ? (statItems.length === 3 ? '31%' : '31%') : (statItems.length === 3 ? '32%' : '48%'),
+                marginBottom: variant === 'compact' ? 6 : 8
               }
             ]}
           >
@@ -277,7 +277,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 styles.statValue,
                 { 
                   color: item.color,
-                  fontSize: variant === 'compact' ? 24 : variant === 'detailed' ? 28 : 26
+                fontSize: variant === 'compact' ? 18 : variant === 'detailed' ? 28 : 24,
+                lineHeight: variant === 'compact' ? 22 : 28,
                 }
               ]}>
                 {item.value}
@@ -286,8 +287,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 styles.statLabel,
                 { 
                   color: item.color,
-                  fontSize: variant === 'compact' ? 12 : 13,
-                  textAlign: 'center' as const
+                fontSize: variant === 'compact' ? 10 : 12,
+                textAlign: 'center' as const,
                 }
               ]}>
                 {item.label}
@@ -315,11 +316,11 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
   },
   defaultContainer: {
-    padding: 16,
+    padding: 12,
   },
   compactContainer: {
-    padding: 12,
-    borderRadius: 8,
+    padding: 8,
+    borderRadius: 10,
   },
   detailedContainer: {
     padding: 20,
@@ -397,9 +398,9 @@ const styles = StyleSheet.create({
   },
   statCard: {
     padding: 8,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: 'center',
-    minHeight: 50,
+    minHeight: 42,
     justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -410,13 +411,13 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0,0,0,0.08)',
   },
   statValue: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '700',
     marginBottom: 3,
     letterSpacing: -0.5,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,

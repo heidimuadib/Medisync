@@ -103,6 +103,80 @@ export const bookAppointment = async (req: Request, res: Response) => {
       appointmentData.reasonForVisit
     );
     
+    // Emit real-time appointment creation event
+    try {
+      const io = (global as any).io;
+      console.log('🔌 Socket.IO instance available:', !!io);
+      if (io) {
+        // Get appointment details with patient and doctor info for the event
+        const { pool } = await import('../../../config/database');
+        const appointmentDetails = await pool.query(`
+          SELECT 
+            a.id,
+            a.appointment_date,
+            a.status,
+            a.reason_for_visit,
+            a.created_at,
+            p.first_name as patient_first_name,
+            p.last_name as patient_last_name,
+            p.user_id as patient_user_id,
+            d.first_name as doctor_first_name,
+            d.last_name as doctor_last_name,
+            d.user_id as doctor_user_id,
+            d.specialization as doctor_specialization
+          FROM appointments a
+          JOIN patients p ON a.patient_id = p.id
+          JOIN doctors d ON a.doctor_id = d.id
+          WHERE a.id = $1
+        `, [result.id]);
+        
+        if (appointmentDetails.rows.length > 0) {
+          const appointment = appointmentDetails.rows[0];
+          
+          // Emit to all connected clients for real-time updates
+          console.log('📡 Emitting appointment:created event to all clients');
+          io.emit('appointment:created', {
+            appointment: {
+              id: appointment.id,
+              appointmentDate: appointment.appointment_date,
+              status: appointment.status,
+              reasonForVisit: appointment.reason_for_visit,
+              createdAt: appointment.created_at,
+              patient: {
+                firstName: appointment.patient_first_name,
+                lastName: appointment.patient_last_name,
+                userId: appointment.patient_user_id
+              },
+              doctor: {
+                firstName: appointment.doctor_first_name,
+                lastName: appointment.doctor_last_name,
+                userId: appointment.doctor_user_id,
+                specialization: appointment.doctor_specialization
+              }
+            },
+            message: `New appointment booked for ${appointment.patient_first_name} ${appointment.patient_last_name}`,
+            timestamp: new Date().toISOString()
+          });
+          
+          // Emit to specific doctor's room for their dashboard
+          io.to(`doctor:${appointment.doctor_user_id}`).emit('appointment:new_booking', {
+            appointment: appointment,
+            message: `New appointment request from ${appointment.patient_first_name} ${appointment.patient_last_name}`
+          });
+          
+          // Emit to staff room for approval workflow
+          console.log('📡 Emitting appointment:pending_approval to staff:all room');
+          io.to('staff:all').emit('appointment:pending_approval', {
+            appointment: appointment,
+            message: `New appointment pending approval: ${appointment.patient_first_name} ${appointment.patient_last_name} with Dr. ${appointment.doctor_first_name} ${appointment.doctor_last_name}`
+          });
+        }
+      }
+    } catch (socketError) {
+      console.error('Socket emission failed for appointment creation:', socketError);
+      // Don't fail the appointment booking if socket emission fails
+    }
+    
     res.status(201).json({ 
       message: 'Appointment booked successfully', 
       appointment: result 

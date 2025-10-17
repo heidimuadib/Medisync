@@ -1,19 +1,29 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Alert, TouchableOpacity, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStaffAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentActions } from '../../shared_appointments/hooks/useAppointmentActions';
-import { StaffAppointment, UserRole, AppointmentFilters } from '../../shared_appointments/types/appointment.types';
+import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
+import { StaffAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../shared_appointments/types/appointment.types';
 import { AppointmentList, AppointmentStats } from '../../shared_appointments/ui/shared';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
 import { StaffTheme, SectionHeader } from '../shared';
 
 
 export default function StaffAppointmentScreen() {
-  const [refreshing, setRefreshing] = useState(false);
+  const insets = useSafeAreaInsets();
+  const currentYear = new Date().getFullYear();
+  const [filters, setFilters] = useState<AppointmentFilters>({
+    status: AppointmentStatus.PENDING,
+    dateFrom: `${currentYear}-01-01`,
+    dateTo: `${currentYear}-12-31`,
+  });
+  
+  // Modal and UI state
   const [selectedAppointment, setSelectedAppointment] = useState<StaffAppointment | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
-  const [filters, setFilters] = useState<AppointmentFilters>({});
+  const [refreshing, setRefreshing] = useState(false);
 
   const {
     appointments,
@@ -21,9 +31,12 @@ export default function StaffAppointmentScreen() {
     loading,
     error,
     refreshAppointments
-  } = useStaffAppointments({}, { autoRefresh: false });
+  } = useStaffAppointments(filters, {}); // remove autoRefresh and refreshInterval
 
   const { updateStatus } = useAppointmentActions(UserRole.STAFF);
+  
+  // Enable real-time socket updates for staff appointments
+  useAppointmentSocket();
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -128,13 +141,13 @@ export default function StaffAppointmentScreen() {
   ];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }] }>
       {/* Stats Overview */}
       <AppointmentStats 
         stats={stats}
         loading={loading}
         userRole={UserRole.STAFF}
-        variant="default"
+        variant="compact"
       />
 
       {/* Appointments List */}
