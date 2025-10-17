@@ -66,19 +66,19 @@ export default function StaffBottomTabNavigator() {
       }}
     >
       <Tab.Screen 
-        name="Appointments" 
-        component={StaffAppointmentScreen}
-        options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="📅" focused={focused} />,
-          tabBarLabel: 'Appointments',
-        }}
-      />
-      <Tab.Screen 
         name="Queue" 
         component={StaffQueueScreen}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🎫" focused={focused} />,
           tabBarLabel: 'Queue',
+        }}
+      />
+      <Tab.Screen 
+        name="Appointments" 
+        component={StaffAppointmentScreen}
+        options={{
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="📅" focused={focused} />,
+          tabBarLabel: 'Appointments',
         }}
       />
       <Tab.Screen 
