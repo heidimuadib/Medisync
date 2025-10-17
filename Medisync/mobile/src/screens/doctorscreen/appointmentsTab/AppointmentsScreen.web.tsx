@@ -1,22 +1,37 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Alert } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useDoctorAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
 import {
   DoctorAppointment,
   UserRole,
-  AppointmentFilters as AppointmentFiltersHook,
-  DoctorAppointmentFilters as AppointmentFiltersType
+  DoctorAppointmentFilters as AppointmentFiltersType,
+  BaseAppointment
 } from '../../shared_appointments/types/appointment.types';
-import {
-  AppointmentStats,
-  AppointmentFilters as AppointmentFiltersComponent,
-  DoctorAppointmentList as AppointmentList
-} from '../../shared_appointments/ui';
+import AppointmentList from '../../shared_appointments/ui/shared/AppointmentList';
+import AppointmentStats from '../../shared_appointments/ui/shared/AppointmentStats';
+import AppointmentFiltersComponent from '../../shared_appointments/ui/shared/AppointmentFilters';
+import { useAuth } from '../../../context/AuthContext.web';
+import Modal from '../../shared_chat_messages/ui/shared/Modal';
+import AppointmentCard from '../../shared_appointments/ui/shared/AppointmentCard';
+import AppointmentCalendar from '../../shared_appointments/ui/shared/AppointmentCalendar';
 
 export default function AppointmentsScreen() {
+  const { user } = useAuth();
+  const doctorDisplayName = React.useMemo(() => {
+    const first = user?.first_name?.trim() || '';
+    const last = user?.last_name?.trim() || '';
+    const full = `${first} ${last}`.trim();
+    // Avoid duplicating Dr. if already present
+    const alreadyHasPrefix = /^dr\.?\s/i.test(full);
+    return full ? (alreadyHasPrefix ? full : `Dr. ${full}`) : 'Doctor';
+  }, [user]);
   const [filters, setFilters] = useState<AppointmentFiltersType>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [viewing, setViewing] = useState<DoctorAppointment | null>(null);
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
+  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
+  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
 
   const {
     appointments,
@@ -46,33 +61,25 @@ export default function AppointmentsScreen() {
     }
   }, [refreshAppointments]);
 
-  const handleAppointmentPress = useCallback((appointment: DoctorAppointment) => {
-    Alert.alert(
-      'Appointment Details',
-      `Patient: ${appointment.patient.firstName} ${appointment.patient.lastName}\n` +
-      `Date: ${appointment.appointmentDate}\n` +
-      `Status: ${appointment.status}\n` +
-      `Reason: ${appointment.reasonForVisit || 'Not specified'}`,
-      [
-        { text: 'Close', style: 'cancel' },
-        { text: 'Add Notes', onPress: () => addNotesWithInput(appointment) }
-      ]
-    );
-  }, [addNotesWithInput]);
+  const handleAppointmentPress = useCallback((appointment: BaseAppointment) => {
+    const docAppt = appointment as DoctorAppointment;
+    setViewing(docAppt);
+  }, []);
 
-  const handleAppointmentAction = useCallback((action: string, appointment: DoctorAppointment) => {
+  const handleAppointmentAction = useCallback((action: string, appointment: BaseAppointment) => {
+    const docAppt = appointment as DoctorAppointment;
     switch (action) {
       case 'start':
-        updateStatusWithConfirmation(appointment, 'IN_PROGRESS' as any);
+        updateStatusWithConfirmation(docAppt, 'IN_PROGRESS' as any);
         break;
       case 'complete':
-        updateStatusWithConfirmation(appointment, 'COMPLETED' as any);
+        updateStatusWithConfirmation(docAppt, 'COMPLETED' as any);
         break;
       case 'cancel':
-        cancelWithReason(appointment);
+        cancelWithReason(docAppt);
         break;
       case 'notes':
-        addNotesWithInput(appointment);
+        addNotesWithInput(docAppt);
         break;
       default:
         break;
@@ -93,6 +100,36 @@ export default function AppointmentsScreen() {
     }
   }, [hasMore, loading, loadMoreAppointments]);
 
+  const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
+    setViewMode(mode);
+    if (mode === 'calendar') {
+      // Default to current month range
+      const y = new Date().getFullYear();
+      const m = new Date().getMonth(); // 0-based
+      const firstDay = `${y}-${String(m + 1).padStart(2, '0')}-01`;
+      const lastDay = new Date(y, m + 1, 0).toISOString().split('T')[0];
+      setCurrentMonth(m);
+      setCurrentYear(y);
+      setFilters((prev) => ({
+        ...prev,
+        dateFrom: firstDay,
+        dateTo: lastDay,
+      }));
+    } else {
+      // Card view → All Months (clear month range)
+      setFilters((prev) => ({
+        ...prev,
+        dateFrom: undefined,
+        dateTo: undefined,
+      }));
+    }
+  }, []);
+
+  const handleMonthYearChange = useCallback((month: number, year: number) => {
+    setCurrentMonth(month);
+    setCurrentYear(year);
+  }, []);
+
   
 
   if (error) {
@@ -105,51 +142,87 @@ export default function AppointmentsScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            colors={['#3B82F6']}
-            tintColor="#3B82F6"
-          />
-        }
-        onScroll={({ nativeEvent }) => {
-          const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
-          const paddingToBottom = 20;
-          if (layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom) {
-            handleLoadMore();
-          }
-        }}
-        scrollEventThrottle={400}
-      >
+      {/* Fixed Stats Section */}
+      <View style={styles.fixedHeader}>
         <AppointmentStats 
           stats={stats} 
           loading={loading}
-          variant="detailed"
+          variant="compact"
           userRole={UserRole.DOCTOR}
-          doctorName="Dr. Smith"
+          doctorName={doctorDisplayName}
         />
+      </View>
 
+      {/* Fixed Filters Section */}
+      <View style={styles.fixedFilters}>
         <AppointmentFiltersComponent
           filters={filters}
           onFiltersChange={handleFiltersChange}
           onReset={handleResetFilters}
           loading={loading}
+          userRole={UserRole.DOCTOR}
+          onViewModeChange={handleViewModeChange}
+          onMonthYearChange={handleMonthYearChange}
         />
+      </View>
 
-        <AppointmentList
-          appointments={appointments}
-          loading={loading}
-          onAppointmentPress={handleAppointmentPress}
-          onAppointmentAction={handleAppointmentAction}
-          showFilters={false}
-          filters={filters}
-          onFiltersChange={handleFiltersChange}
-          variant="list"
-        />
-      </ScrollView>
+      {/* Scrollable Content - only the list/calendar should scroll */}
+      <View style={styles.scrollableContent}>
+        {viewMode === 'card' ? (
+          <AppointmentList
+            appointments={appointments}
+            loading={loading}
+            onAppointmentPress={handleAppointmentPress}
+            onAppointmentAction={handleAppointmentAction}
+            showFilters={false}
+            filters={filters}
+            onFiltersChange={handleFiltersChange}
+            variant="list"
+            userRole={UserRole.DOCTOR}
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            onEndReached={handleLoadMore}
+          />
+        ) : (
+          AppointmentCalendar ? (
+            <AppointmentCalendar
+              appointments={appointments}
+              onAppointmentPress={handleAppointmentPress}
+              userRole={UserRole.DOCTOR}
+              loading={loading}
+              currentMonth={currentMonth}
+              currentYear={currentYear}
+            />
+          ) : (
+            <AppointmentList
+              appointments={appointments}
+              loading={loading}
+              onAppointmentPress={handleAppointmentPress}
+              onAppointmentAction={handleAppointmentAction}
+              showFilters={false}
+              filters={filters}
+              onFiltersChange={handleFiltersChange}
+              variant="list"
+              userRole={UserRole.DOCTOR}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              onEndReached={handleLoadMore}
+            />
+          )
+        )}
+      </View>
+
+      {/* Modal for rich appointment details */}
+      <Modal visible={!!viewing} onClose={() => setViewing(null)}>
+        {viewing && (
+          <AppointmentCard
+            appointment={viewing}
+            userRole={UserRole.DOCTOR}
+            showActions={false}
+            variant="detailed"
+          />
+        )}
+      </Modal>
     </View>
   );
 }
@@ -159,7 +232,20 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F9FAFB',
   },
-  scrollView: {
+  fixedHeader: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 2,
+    paddingTop: 1,
+    paddingBottom: 2,
+    zIndex: 10,
+  },
+  fixedFilters: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 2,
+    paddingBottom: 2,
+    zIndex: 10,
+  },
+  scrollableContent: {
     flex: 1,
   },
   errorContainer: {

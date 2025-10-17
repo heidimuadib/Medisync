@@ -9,6 +9,7 @@ import { AppointmentList, AppointmentStats } from '../../shared_appointments/ui/
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
 import { StaffTheme } from '../shared';
 import { useSocket } from '../../../context/SocketContext';
+import { appointmentService } from '../../shared_appointments/services/appointment.service';
 
 
 export default function StaffAppointmentScreen() {
@@ -37,14 +38,31 @@ export default function StaffAppointmentScreen() {
     stats,
     loading,
     error,
-    refreshAppointments
+    refreshAppointments,
+    setFilters: setStaffFilters
   } = useStaffAppointments(filters, {}); // remove autoRefresh and refreshInterval
+
+  // Separate overall stats (ignore status filter)
+  const [overallStats, setOverallStats] = useState(stats);
+  const loadOverallStats = useCallback(async () => {
+    try {
+      const resp = await appointmentService.getStaffAppointments({
+        // copy date filters but ignore status for overall stats
+        dateFrom: filters.dateFrom,
+        dateTo: filters.dateTo,
+      }, 1, 1);
+      if (resp?.stats) setOverallStats(resp.stats);
+    } catch (_) {
+      // ignore
+    }
+  }, [filters.dateFrom, filters.dateTo]);
 
   // Direct socket event listeners to force refresh in real-time
   React.useEffect(() => {
     if (!socket || !isConnected) return;
     const handler = () => {
       refreshAppointments();
+      loadOverallStats();
     };
     socket.on('appointment:created', handler);
     socket.on('appointment:updated', handler);
@@ -58,9 +76,14 @@ export default function StaffAppointmentScreen() {
       socket.off('appointment:new_booking', handler);
       socket.off('appointment:pending_approval', handler);
     };
-  }, [socket, isConnected, refreshAppointments]);
+  }, [socket, isConnected, refreshAppointments, loadOverallStats]);
 
-  const { updateStatus } = useAppointmentActions(UserRole.STAFF);
+  // Load overall stats on mount
+  React.useEffect(() => {
+    loadOverallStats();
+  }, [loadOverallStats]);
+
+  const { updateStatus, approveAppointment, rejectAppointment } = useAppointmentActions(UserRole.STAFF);
   
   // Enable real-time socket updates for staff appointments
   useAppointmentSocket();
@@ -101,22 +124,55 @@ export default function StaffAppointmentScreen() {
 
   const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string) => {
     setIsUpdatingStatus(appointmentId);
-    
     try {
-      // Optimistic update - update UI immediately
-      if (selectedAppointment) {
-        setSelectedAppointment(prev => prev ? { ...prev, status: newStatus as any } : null);
+      if (newStatus === 'APPROVED') {
+        if (selectedAppointment) {
+          setSelectedAppointment(prev => prev ? { ...prev, status: newStatus as any } : null);
+        }
+        await approveAppointment(appointmentId);
+        setTimeout(() => { handleCloseModal(); }, 300);
+      } else if (newStatus === 'REJECTED') {
+        // Prompt for rejection reason then call reject
+        const doReject = async (reason?: string) => {
+          if (!reason || !reason.trim()) {
+            Alert.alert('Error', 'Reason is required for rejection');
+            return;
+          }
+          await rejectAppointment(appointmentId, reason.trim());
+          setTimeout(() => { handleCloseModal(); }, 300);
+        };
+        // iOS Alert.prompt; for other platforms, provide minimal fallback
+        // @ts-ignore
+        if (Alert.prompt) {
+          // @ts-ignore
+          Alert.prompt(
+            'Reject Appointment',
+            'Enter reason for rejection:',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Reject', style: 'destructive', onPress: (text?: string) => { doReject(text); } }
+            ],
+            'plain-text'
+          );
+        } else {
+          Alert.alert(
+            'Reject Appointment',
+            'Rejection reason is required.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Reject', style: 'destructive', onPress: async () => { await doReject('Rejected by staff'); } }
+            ]
+          );
+        }
+      } else {
+        // Fallback for other statuses
+        if (selectedAppointment) {
+          setSelectedAppointment(prev => prev ? { ...prev, status: newStatus as any } : null);
+        }
+        await updateStatus(appointmentId, newStatus as any);
+        setTimeout(() => { handleCloseModal(); }, 300);
       }
-      
-      await updateStatus(appointmentId, newStatus as any);
-      
-      // Close modal after successful update
-      setTimeout(() => {
-        handleCloseModal();
-      }, 500);
-      
     } catch (error) {
-      // Revert optimistic update on error
       if (selectedAppointment) {
         setSelectedAppointment(prev => prev ? { ...prev, status: selectedAppointment.status } : null);
       }
@@ -124,7 +180,7 @@ export default function StaffAppointmentScreen() {
     } finally {
       setIsUpdatingStatus(null);
     }
-  }, [updateStatus, handleCloseModal, selectedAppointment]);
+  }, [approveAppointment, rejectAppointment, updateStatus, handleCloseModal, selectedAppointment]);
 
   const handleAppointmentPress = useCallback((appointment: StaffAppointment) => {
     setSelectedAppointment(appointment);
@@ -156,7 +212,7 @@ export default function StaffAppointmentScreen() {
     <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }] }>
       {/* Stats Overview */}
       <AppointmentStats 
-        stats={stats}
+        stats={overallStats || stats}
         loading={loading}
         userRole={UserRole.STAFF}
         variant="compact"

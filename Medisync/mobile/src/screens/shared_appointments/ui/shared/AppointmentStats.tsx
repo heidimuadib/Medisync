@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, Platform, useWindowDimensions, TouchableOpacity } from 'react-native';
 import { AppointmentStats as AppointmentStatsType, UserRole } from '../../types/appointment.types';
 import { appointmentTheme, getRoleTheme } from '../../theme';
 
@@ -9,6 +9,7 @@ interface AppointmentStatsProps {
   variant?: 'default' | 'compact' | 'detailed';
   userRole?: UserRole;
   doctorName?: string;
+  onStatPress?: (key: 'total' | 'today' | 'upcoming' | 'completed' | 'cancelled' | 'pending' | 'approved' | 'rejected') => void;
 }
 
 const AppointmentStats: React.FC<AppointmentStatsProps> = ({
@@ -17,10 +18,24 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   variant = 'default',
   userRole = UserRole.PATIENT,
   doctorName = 'Dr. Smith',
+  onStatPress,
 }) => {
   const { width: screenWidth } = useWindowDimensions();
   const isLargeScreen = screenWidth >= 1024;
   const isWeb = Platform.OS === 'web';
+
+  // Safe number accessor and derived counts
+  const num = (v: any) => (typeof v === 'number' && isFinite(v) ? v : 0);
+  const total = num(stats.total);
+  const today = num(stats.todayCount);
+  const scheduled = num(stats.scheduled);
+  const approved = num(stats.approved);
+  const completed = num(stats.completed);
+  const cancelled = num(stats.cancelled);
+  const rejected = num(stats.rejected);
+  const pending = num(stats.pending);
+  // Upcoming should include approved ones as they are future/ready
+  const upcoming = scheduled + approved;
 
   // Get motivational greeting based on time and appointments
   const getMotivationalGreeting = () => {
@@ -39,7 +54,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
     
     // Determine appointment message
     let appointmentMessage = '';
-    if (stats.todayCount > 0) {
+    if (today > 0) {
       appointmentMessage = `Ready for today's appointments?`;
     } else {
       appointmentMessage = 'You have no appointments today.';
@@ -71,88 +86,27 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   // Show different stats based on user role
   const getStatItems = () => {
     if (userRole === UserRole.PATIENT) {
-      // For patients: show only essential stats
       return [
-        {
-          label: 'Upcoming',
-          value: stats.scheduled,
-          color: '#3B82F6',
-          bgColor: '#EFF6FF',
-        },
-        {
-          label: 'Today',
-          value: stats.todayCount,
-          color: '#1D4ED8',
-          bgColor: '#DBEAFE',
-        },
-        {
-          label: 'Completed',
-          value: stats.completed,
-          color: '#10B981',
-          bgColor: '#ECFDF5',
-        },
+        { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#3B82F6', bgColor: '#EFF6FF' },
+        { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE' },
+        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5' },
       ];
     } else if (userRole === UserRole.STAFF) {
-      // For staff: show staff-specific stats with modern design
       return [
-        {
-          label: 'Total',
-          value: stats.total,
-          color: '#6B7280',
-          bgColor: '#F8FAFC',
-        },
-        {
-          label: 'Pending',
-          value: stats.pending,
-          color: '#F59E0B',
-          bgColor: '#FFFBEB',
-        },
-        {
-          label: 'Approved',
-          value: stats.approved,
-          color: '#10B981',
-          bgColor: '#ECFDF5',
-        },
-        {
-          label: 'Completed',
-          value: stats.completed,
-          color: '#3B82F6',
-          bgColor: '#EFF6FF',
-        },
-        {
-          label: 'Rejected',
-          value: stats.rejected,
-          color: '#EF4444',
-          bgColor: '#FEF2F2',
-        },
-        {
-          label: 'Today',
-          value: stats.todayCount,
-          color: '#1D4ED8',
-          bgColor: '#DBEAFE',
-        },
+        { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F8FAFC' },
+        { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB' },
+        { key: 'approved' as const, label: 'Approved', value: approved, color: '#10B981', bgColor: '#ECFDF5' },
+        { key: 'completed' as const, label: 'Completed', value: completed, color: '#3B82F6', bgColor: '#EFF6FF' },
+        { key: 'rejected' as const, label: 'Rejected', value: rejected, color: '#EF4444', bgColor: '#FEF2F2' },
+        { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE' },
       ];
     } else {
-      // For doctors: show only 3 essential stats
       return [
-        {
-          label: 'Total',
-          value: stats.total,
-          color: '#6B7280',
-          bgColor: '#F8FAFC',
-        },
-        {
-          label: 'Today',
-          value: stats.todayCount,
-          color: '#3B82F6',
-          bgColor: '#EFF6FF',
-        },
-        {
-          label: 'Upcoming',
-          value: stats.scheduled,
-          color: '#F59E0B',
-          bgColor: '#FFFBEB',
-        },
+        { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F8FAFC' },
+        { key: 'today' as const, label: 'Today', value: today, color: '#3B82F6', bgColor: '#EFF6FF' },
+        { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#F59E0B', bgColor: '#FFFBEB' },
+        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5' },
+        { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2' },
       ];
     }
   };
@@ -230,16 +184,19 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       {/* Motivational Greeting for Doctors */}
       {userRole === UserRole.DOCTOR && (
         <View style={styles.greetingSection}>
-          {/* First Row: Greeting + Date/Time */}
-          <View style={styles.greetingRow}>
-            <Text style={styles.greetingText}>{greeting.greeting}</Text>
+          {/* Single Row: Greeting + Message (left) and Date/Time (right) */}
+          <View style={[styles.greetingRow, variant === 'compact' && { marginBottom: 2 }] }>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={[styles.greetingText, variant === 'compact' && { fontSize: 14 }]}>
+                {greeting.greeting}
+                <Text style={{ color: '#64748B', fontWeight: '500' }}> — {greeting.message}</Text>
+              </Text>
+            </View>
             <View style={styles.greetingRight}>
-              <Text style={styles.dateText}>{currentDateTime.date}</Text>
-              <Text style={styles.timeText}>{currentDateTime.time}</Text>
+              <Text style={[styles.dateText, variant === 'compact' && { fontSize: 11 }]}>{currentDateTime.date}</Text>
+              <Text style={[styles.timeText, variant === 'compact' && { fontSize: 12 }]}>{currentDateTime.time}</Text>
             </View>
           </View>
-          {/* Second Row: Message */}
-          <Text style={styles.motivationalText}>{greeting.message}</Text>
         </View>
       )}
 
@@ -255,7 +212,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       {/* Modern Stats Grid */}
       <View style={[
         styles.statsGrid,
-        loading && styles.loadingStats
+        loading && styles.loadingStats,
+        variant === 'compact' && { marginTop: 4 }
       ]}>
         {statItems.map((item, index) => (
           <View
@@ -263,22 +221,29 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             style={[
               styles.statItem,
               { 
-                // Denser layout for compact; keep balance for default
-                width: variant === 'compact' ? (statItems.length === 3 ? '31%' : '31%') : (statItems.length === 3 ? '32%' : '48%'),
-                marginBottom: variant === 'compact' ? 6 : 8
+                width: userRole === UserRole.DOCTOR
+                  ? (index < 3 ? '32%' : '48%')
+                  : (variant === 'compact' ? (statItems.length === 3 ? '31%' : '31%') : (statItems.length === 3 ? '32%' : '48%')),
+                marginBottom: variant === 'compact' ? 4 : 8
               }
             ]}
           >
-            <View style={[
-              styles.statCard,
-              { backgroundColor: item.bgColor }
-            ]}>
+            <TouchableOpacity
+              activeOpacity={onStatPress ? 0.7 : 1}
+              onPress={() => onStatPress && onStatPress(item.key)}
+              style={[
+                styles.statCard,
+                { backgroundColor: item.bgColor },
+                variant === 'compact' && { padding: 6, minHeight: 36 }
+              ]}
+            >
               <Text style={[
                 styles.statValue,
                 { 
                   color: item.color,
-                fontSize: variant === 'compact' ? 18 : variant === 'detailed' ? 28 : 24,
-                lineHeight: variant === 'compact' ? 22 : 28,
+                fontSize: variant === 'compact' ? 16 : variant === 'detailed' ? 28 : 24,
+                lineHeight: variant === 'compact' ? 18 : 28,
+                marginBottom: variant === 'compact' ? 2 : 3,
                 }
               ]}>
                 {item.value}
@@ -287,13 +252,13 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 styles.statLabel,
                 { 
                   color: item.color,
-                fontSize: variant === 'compact' ? 10 : 12,
+                fontSize: variant === 'compact' ? 9 : 12,
                 textAlign: 'center' as const,
                 }
               ]}>
                 {item.label}
               </Text>
-            </View>
+            </TouchableOpacity>
           </View>
         ))}
       </View>

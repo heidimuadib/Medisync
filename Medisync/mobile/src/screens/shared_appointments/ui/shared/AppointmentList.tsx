@@ -83,7 +83,7 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
         [AppointmentStatus.APPROVED]: 7,
         [AppointmentStatus.REJECTED]: 8,
         [AppointmentStatus.RESCHEDULED]: 9,
-      };
+      } as any;
 
       const aPriority = statusPriority[a.status] || 6;
       const bPriority = statusPriority[b.status] || 6;
@@ -93,8 +93,8 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
       }
 
       // Then by date and time (normalize HH:mm to HH:mm:ss)
-      const aTime = /\d{2}:\d{2}:\d{2}/.test(a.appointmentTime) ? a.appointmentTime : `${a.appointmentTime}:00`;
-      const bTime = /\d{2}:\d{2}:\d{2}/.test(b.appointmentTime) ? b.appointmentTime : `${b.appointmentTime}:00`;
+      const aTime = /\d{2}:\d{2}:\d{2}/.test(a.appointmentTime as any) ? (a as any).appointmentTime : `${(a as any).appointmentTime || '00:00'}:00`;
+      const bTime = /\d{2}:\d{2}:\d{2}/.test(b.appointmentTime as any) ? (b as any).appointmentTime : `${(b as any).appointmentTime || '00:00'}:00`;
       const aDateTime = new Date(`${a.appointmentDate}T${aTime}`);
       const bDateTime = new Date(`${b.appointmentDate}T${bTime}`);
 
@@ -102,13 +102,19 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
     });
   }, [appointments]);
 
+  // Apply local date range filter (defensive) so UI month/year always respected
+  const dateFilteredAppointments = useMemo(() => {
+    if (!filters?.dateFrom || !filters?.dateTo) return sortedAppointments;
+    const from = filters.dateFrom;
+    const to = filters.dateTo;
+    return sortedAppointments.filter(a => a.appointmentDate >= from && a.appointmentDate <= to);
+  }, [sortedAppointments, filters]);
+
   // Group appointments by date for doctor view
   const groupedAppointments = useMemo((): GroupedAppointment[] | null => {
     if (userRole !== UserRole.DOCTOR) return null;
-    
     const groups: { [key: string]: BaseAppointment[] } = {};
-
-    sortedAppointments.forEach(appointment => {
+    dateFilteredAppointments.forEach(appointment => {
       const date = appointment.appointmentDate;
       if (!groups[date]) {
         groups[date] = [];
@@ -126,7 +132,7 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
         day: 'numeric'
       })
     }));
-  }, [sortedAppointments, userRole]);
+  }, [dateFilteredAppointments, userRole]);
 
   // Render appointment item
   const renderAppointmentItem = ({ item }: { item: BaseAppointment }) => (
@@ -143,17 +149,22 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
   // Render date group for doctor view
   const renderDateGroup = ({ item }: { item: { date: string; appointments: BaseAppointment[]; displayDate: string } }) => (
     <View style={styles.dateGroup}>
-      {item.appointments.map((appointment) => (
-        <AppointmentCard
-          key={appointment.id}
-          appointment={appointment}
-          onPress={onAppointmentPress}
-          onAction={onAppointmentAction}
-          variant={variant === 'grid' ? 'compact' : 'default'}
-          showActions={false}
-          userRole={userRole}
-        />
-      ))}
+      {item.appointments.map((appointment) => {
+        if (userRole === UserRole.DOCTOR && typeof window !== 'undefined' && window && window.console) {
+          console.log('[ALIST/GROUP/DOCTOR] appointment:', appointment);
+        }
+        return (
+          <AppointmentCard
+            key={appointment.id}
+            appointment={appointment}
+            onPress={onAppointmentPress}
+            onAction={onAppointmentAction}
+            variant={variant === 'grid' ? 'compact' : 'default'}
+            showActions={false}
+            userRole={userRole}
+          />
+        );
+      })}
     </View>
   );
 
@@ -227,7 +238,7 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
       
       {variant === 'grid' ? (
         <View style={platformStyles.gridContainer}>
-          {sortedAppointments.map((appointment) => (
+          {dateFilteredAppointments.map((appointment) => (
             <View key={appointment.id} style={platformStyles.gridItem}>
               <AppointmentCard
                 appointment={appointment}
@@ -244,7 +255,21 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
         <FlatList<GroupedAppointment>
           data={groupedAppointments}
           keyExtractor={(item) => item.date}
-          renderItem={renderDateGroup}
+          renderItem={({ item }) => (
+            <View style={styles.dateGroup}>
+              {item.appointments.map((appointment) => (
+                <AppointmentCard
+                  key={appointment.id}
+                  appointment={appointment}
+                  onPress={onAppointmentPress}
+                  onAction={onAppointmentAction}
+                  variant={userRole === UserRole.DOCTOR ? 'detailed' : 'default'}
+                  showActions={false}
+                  userRole={userRole}
+                />
+              ))}
+            </View>
+          )}
           contentContainerStyle={[styles.listContainer, platformStyles.listContainer]}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={headerComponent}
@@ -264,7 +289,7 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
         />
       ) : (
         <FlatList<BaseAppointment>
-          data={sortedAppointments}
+          data={dateFilteredAppointments}
           keyExtractor={keyExtractor}
           renderItem={renderAppointmentItem}
           contentContainerStyle={[styles.listContainer, platformStyles.listContainer]}

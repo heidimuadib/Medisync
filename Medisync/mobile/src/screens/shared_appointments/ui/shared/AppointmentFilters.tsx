@@ -172,6 +172,42 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
 
   const handleViewModeChange = (mode: 'card' | 'calendar') => {
     setViewMode(mode);
+
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth(); // 0-based
+
+    if (mode === 'calendar') {
+      // Default filters to current month, and sync local month/year pickers
+      const monthStr = String(m + 1).padStart(2, '0');
+      const firstDay = `${y}-${monthStr}-01`;
+      const lastDay = new Date(y, m + 1, 0).toISOString().split('T')[0];
+
+      setSelectedMonth(monthStr);
+      setSelectedYear(String(y));
+
+      onFiltersChange({
+        ...filters,
+        dateFrom: firstDay,
+        dateTo: lastDay,
+      });
+
+      if (onMonthYearChange) {
+        onMonthYearChange(m, y);
+      }
+    } else {
+      // Card View → All Months (clear month range) and keep current year in local UI
+      onFiltersChange({
+        ...filters,
+        dateFrom: undefined,
+        dateTo: undefined,
+      });
+
+      // Represent "All Months" in the local dropdown
+      setSelectedMonth('ALL');
+      setSelectedYear(String(y));
+    }
+
     if (onViewModeChange) {
       onViewModeChange(mode);
     }
@@ -197,29 +233,28 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
     const baseStyles = {
       container: {
         backgroundColor: '#FFFFFF',
-        paddingHorizontal: isWeb ? 20 : 16,
-        paddingVertical: 16,
-        // Match stats: reduce margins on small screens, none on large
-        marginHorizontal: isLargeScreen ? 0 : 8,
-        marginVertical: 8,
-        borderRadius: 12,
+        paddingHorizontal: isWeb ? 14 : 12,
+        paddingVertical: 10,
+        marginHorizontal: isLargeScreen ? 0 : 6,
+        marginVertical: 6,
+        borderRadius: 10,
         borderWidth: 1,
         borderColor: '#E5E7EB',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.06,
+        shadowRadius: 3,
+        elevation: 2,
       },
       headerRow: {
         flexDirection: 'row' as const,
         justifyContent: 'space-between' as const,
         alignItems: 'center' as const,
-        marginBottom: 16,
+        marginBottom: 10,
       },
       tabContainer: {
         flexDirection: 'row' as const,
-        gap: 8,
+        gap: 6,
         flex: 1,
       },
       filterDropdown: {
@@ -231,24 +266,24 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
         backgroundColor: '#F9FAFB',
         borderWidth: 1,
         borderColor: '#E5E7EB',
-        borderRadius: 6,
+        borderRadius: 8,
         paddingVertical: 6,
         paddingHorizontal: 10,
-        minWidth: 80,
+        minWidth: 88,
       },
       dropdownContent: {
         position: 'absolute' as const,
-        top: 35,
+        top: 34,
         right: 0,
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
         borderColor: '#E5E7EB',
-        borderRadius: 8,
+        borderRadius: 10,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
+        shadowRadius: 6,
+        elevation: 4,
         zIndex: 1000,
         minWidth: 120,
       }
@@ -602,24 +637,24 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginHorizontal: 8,
-    marginVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginHorizontal: 6,
+    marginVertical: 6,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 2,
   },
   firstRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 8,
+    gap: 8,
+    marginBottom: 6,
   },
   secondRow: {
     flexDirection: 'row',
@@ -634,17 +669,17 @@ const styles = StyleSheet.create({
   },
   dropdownContentRight: {
     position: 'absolute',
-    top: 45,
+    top: 40,
     right: 0,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
-    borderRadius: 8,
+    borderRadius: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 20,
+    shadowRadius: 6,
+    elevation: 10,
     zIndex: 99999,
     minWidth: 150,
   },
@@ -656,7 +691,7 @@ const styles = StyleSheet.create({
     bottom: -1000,
     backgroundColor: 'transparent',
     zIndex: 99998,
-    elevation: 19,
+    elevation: 9,
   },
   searchInput: {
     flex: 1,
@@ -664,9 +699,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14,
     color: '#111827',
   },
   dropdownButton: {
@@ -676,34 +711,34 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    minWidth: 100,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    minWidth: 96,
   },
   dropdownButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#111827',
     fontWeight: '500',
     flex: 1,
   },
   dropdownIcon: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#6B7280',
     marginLeft: 4,
   },
   dropdownContent: {
     position: 'absolute',
-    top: 45,
+    top: 40,
     left: 0,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
-    borderRadius: 8,
+    borderRadius: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 20,
+    shadowRadius: 6,
+    elevation: 10,
     zIndex: 99999,
     minWidth: 150,
   },
@@ -714,60 +749,60 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F3F4F6',
   },
   dropdownOptionText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#111827',
   },
   createButton: {
     backgroundColor: '#3B82F6',
     borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 40,
+    minWidth: 36,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.08,
     shadowRadius: 2,
     elevation: 2,
   },
   createButtonText: {
     color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   modalContent: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
-    paddingVertical: 8,
+    paddingVertical: 6,
     minWidth: 200,
     maxWidth: 300,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 8,
   },
   modalOption: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
   modalOptionText: {
-    fontSize: 16,
+    fontSize: 14,
     color: '#111827',
     textAlign: 'center',
   },
   viewOptionsContainer: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     alignItems: 'center',
     flex: 1,
   },
@@ -776,8 +811,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
     flex: 1,
@@ -787,7 +822,7 @@ const styles = StyleSheet.create({
     borderColor: '#3B82F6',
   },
   viewOptionText: {
-    fontSize: 16,
+    fontSize: 14,
     color: '#6B7280',
   },
   viewOptionTextActive: {
@@ -796,15 +831,15 @@ const styles = StyleSheet.create({
   showAllContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginLeft: 16,
+    marginLeft: 12,
   },
   checkbox: {
-    width: 18,
-    height: 18,
+    width: 16,
+    height: 16,
     borderWidth: 1,
     borderColor: '#666',
     borderRadius: 3,
-    marginRight: 8,
+    marginRight: 6,
     backgroundColor: '#fff',
     justifyContent: 'center',
     alignItems: 'center',
@@ -815,11 +850,11 @@ const styles = StyleSheet.create({
   },
   checkmark: {
     color: '#fff',
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: 'bold',
   },
   showAllText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#111827',
     fontWeight: '500',
   },

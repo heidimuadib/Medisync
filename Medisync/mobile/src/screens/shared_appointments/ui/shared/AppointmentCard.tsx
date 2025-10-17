@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { BaseAppointment, UserRole, AppointmentStatus, StaffAppointment } from '../../types/appointment.types';
+import { BaseAppointment, UserRole, AppointmentStatus, StaffAppointment, DoctorAppointment } from '../../types/appointment.types';
 import { appointmentTheme, getStatusColor, getRoleTheme, commonStyles } from '../../theme';
 import { canPerformAction, AppointmentAction } from '../../permissions/rolePermissions';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
@@ -577,7 +577,12 @@ if (userRole === UserRole.STAFF) {
 
   // Modern doctor layout
   if (userRole === UserRole.DOCTOR) {
-    const doctorAppointment = appointment as any;
+    // Type guard: treat as DoctorAppointment
+    const doctorAppointment = appointment as DoctorAppointment;
+    // DEBUG: Log data
+    if (typeof window !== 'undefined' && window && window.console) {
+      console.log('DOCTOR APPOINTMENT CARD:', appointment, doctorAppointment.patient);
+    }
     const getPatientAge = () => {
       if (!doctorAppointment.patient?.dateOfBirth) return null;
       const today = new Date();
@@ -643,26 +648,6 @@ if (userRole === UserRole.STAFF) {
                 </Text>
               </View>
             </View>
-            
-            {doctorAppointment.patient?.bloodType && (
-              <View style={styles.modernDetailItem}>
-                <Text style={styles.modernDetailIcon}>🩸</Text>
-                <View style={styles.modernDetailContent}>
-                  <Text style={styles.modernDetailLabel}>Blood Type</Text>
-                  <Text style={styles.modernDetailValue}>{doctorAppointment.patient.bloodType}</Text>
-                </View>
-              </View>
-            )}
-            
-            {doctorAppointment.patient?.allergies && (
-              <View style={styles.modernDetailItem}>
-                <Text style={styles.modernDetailIcon}>⚠️</Text>
-                <View style={styles.modernDetailContent}>
-                  <Text style={styles.modernDetailLabel}>Allergies</Text>
-                  <Text style={styles.modernDetailValue}>{doctorAppointment.patient.allergies}</Text>
-                </View>
-              </View>
-            )}
             
             <View style={styles.modernDetailItem}>
               <Text style={styles.modernDetailIcon}>📍</Text>
@@ -865,24 +850,24 @@ if (userRole === UserRole.STAFF) {
 const styles = StyleSheet.create({
   // Patient card styles (matches original PatientAppointmentCard)
   card: {
-    padding: 16,
+    padding: 12,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    marginBottom: 14,
+    borderRadius: 10,
+    marginBottom: 10,
     elevation: 2,
-    boxShadow: '0px 2px 16px rgba(0,0,0,0.08)',
+    boxShadow: '0px 2px 12px rgba(0,0,0,0.06)',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     overflow: 'hidden',
     position: 'relative',
-    width: '92%',
-    maxWidth: 320,
+    width: Platform.OS === 'web' ? '100%' : '94%',
+    maxWidth: Platform.OS === 'web' ? 420 : 300,
     alignSelf: 'center',
   },
   cardCompact: {
-    padding: 12,
+    padding: 10,
     borderRadius: 10,
-    maxWidth: 300,
+    maxWidth: 280,
   },
   accentBar: {
     position: 'absolute',
@@ -896,17 +881,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#EFF6FF',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 10,
     borderWidth: 1,
   },
   avatarText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
   },
@@ -915,13 +900,13 @@ const styles = StyleSheet.create({
   },
   title: { 
     fontWeight: '700', 
-    fontSize: 16, 
+    fontSize: 15, 
     color: '#0F172A' 
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
+    marginTop: 2,
   },
   dot: {
     width: 4,
@@ -932,82 +917,82 @@ const styles = StyleSheet.create({
   },
   metaText: { 
     color: '#6B7280', 
-    fontSize: 12 
+    fontSize: 11 
   },
   statusPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
-    marginLeft: 8,
+    marginLeft: 6,
   },
   statusText: { 
-    fontSize: 12, 
+    fontSize: 11, 
     fontWeight: '600' 
   },
   divider: { 
     height: 1, 
     backgroundColor: '#F1F5F9', 
-    marginVertical: 12 
+    marginVertical: 8 
   },
   reasonWrap: { 
     marginTop: 4 
   },
   reasonLabel: { 
-    fontSize: 12, 
+    fontSize: 11, 
     color: '#6B7280', 
     marginBottom: 2 
   },
   reasonText: { 
-    fontSize: 14, 
+    fontSize: 13, 
     color: '#374151', 
-    lineHeight: 20 
+    lineHeight: 18 
   },
   footerRow: {
-    marginTop: 12,
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
   },
   primaryButton: {
     backgroundColor: '#3B82F6',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 8,
   },
   primaryButtonText: { 
     color: '#FFFFFF', 
     fontWeight: '600',
-    fontSize: 14,
+    fontSize: 13,
   },
   secondaryButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#F3F4F6',
   },
   secondaryButtonText: { 
     color: '#374151', 
     fontWeight: '600',
-    fontSize: 14,
+    fontSize: 13,
   },
   ghostButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E5E7EB',
-    marginLeft: 8,
+    marginLeft: 6,
     backgroundColor: '#FFFFFF',
   },
   ghostButtonText: { 
     color: '#111827', 
     fontWeight: '600',
-    fontSize: 14,
+    fontSize: 13,
   },
   chevron: { 
     color: '#9CA3AF', 
-    fontSize: 28, 
-    lineHeight: 28 
+    fontSize: 24, 
+    lineHeight: 24 
   },
 
   // Doctor/Staff card styles (matches original AppointmentCard)
@@ -1266,26 +1251,26 @@ const styles = StyleSheet.create({
   modernCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    paddingTop: 16,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 12,
+    paddingHorizontal: 14,
     marginTop: 4,
-    marginBottom: 8,
-    marginHorizontal: 16,
+    marginBottom: 6,
+    marginHorizontal: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 6,
     borderWidth: 1,
     borderColor: '#F1F5F9',
   },
   modernHeader: {
     backgroundColor: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
     borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginBottom: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    marginBottom: 6,
   },
   modernHeaderContent: {
     flexDirection: 'row',
@@ -1330,36 +1315,36 @@ const styles = StyleSheet.create({
   modernInfoGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 16,
-    gap: 12,
+    marginBottom: 12,
+    gap: 10,
   },
   modernInfoItem: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 10,
+    padding: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   modernInfoIcon: {
-    fontSize: 18,
-    marginRight: 8,
+    fontSize: 16,
+    marginRight: 6,
   },
   modernInfoContent: {
     flex: 1,
   },
   modernInfoLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '600',
     color: '#64748B',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 2,
+    marginBottom: 1,
   },
   modernInfoValue: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: '#1E293B',
   },
@@ -1367,46 +1352,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     backgroundColor: '#F0F9FF',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#BAE6FD',
   },
   modernReasonIcon: {
-    fontSize: 18,
-    marginRight: 12,
-    marginTop: 2,
+    fontSize: 16,
+    marginRight: 10,
+    marginTop: 1,
   },
   modernReasonContent: {
     flex: 1,
   },
   modernReasonLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     color: '#0369A1',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 4,
+    marginBottom: 3,
   },
   modernReasonText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#0C4A6E',
     fontWeight: '500',
-    lineHeight: 20,
+    lineHeight: 18,
   },
   modernActionsContainer: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   modernActionButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderWidth: 1,
   },
   modernPrimaryButton: {
@@ -1422,12 +1407,12 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   modernPrimaryButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#FFFFFF',
   },
   modernSecondaryButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#64748B',
   },
@@ -1435,31 +1420,31 @@ const styles = StyleSheet.create({
   // Patient Profile Section Styles
   modernProfileSection: {
     backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    paddingTop: 8,
-    paddingBottom: 16,
-    paddingHorizontal: 16,
-    marginBottom: 12,
+    borderRadius: 10,
+    paddingTop: 6,
+    paddingBottom: 12,
+    paddingHorizontal: 12,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   modernProfileHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   modernProfileAvatar: {
-    marginRight: 16,
+    marginRight: 12,
   },
   modernAvatarImage: {
     borderRadius: 25,
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: '#FFFFFF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
   },
   modernProfileDetails: {
     flex: 1,
@@ -1471,17 +1456,17 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   modernProfileName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     color: '#1E293B',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
     flex: 1,
   },
   modernStatusBadgeSmall: {
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginLeft: 8,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    marginLeft: 6,
   },
   modernStatusTextSmall: {
     fontSize: 10,
@@ -1490,13 +1475,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   modernProfileEmail: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#64748B',
     fontWeight: '500',
-    marginBottom: 2,
+    marginBottom: 1,
   },
   modernProfilePhone: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#64748B',
     fontWeight: '500',
   },
@@ -1510,29 +1495,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 8,
-    padding: 10,
+    padding: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     minWidth: '45%',
     flex: 1,
   },
   modernDetailIcon: {
-    fontSize: 16,
-    marginRight: 8,
+    fontSize: 14,
+    marginRight: 6,
   },
   modernDetailContent: {
     flex: 1,
   },
   modernDetailLabel: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '600',
     color: '#64748B',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 2,
+    marginBottom: 1,
   },
   modernDetailValue: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1E293B',
   },

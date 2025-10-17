@@ -123,6 +123,15 @@ export const useDoctorAppointments = (
   const filteredAppointments = useMemo(() => {
     let filtered = [...appointments];
 
+    // Apply client-side date range if provided (ensure UI filter always respected)
+    const { dateFrom, dateTo } = filters as any;
+    if (dateFrom && dateTo) {
+      filtered = filtered.filter(appt => {
+        const d = appt.appointmentDate;
+        return d >= dateFrom && d <= dateTo;
+      });
+    }
+
     // Filter out pending appointments for doctors - only show approved ones
     filtered = filtered.filter(appointment => 
       appointment.status !== 'PENDING' && appointment.status !== 'REJECTED'

@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDoctorAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
 import {
@@ -10,19 +11,27 @@ import {
   DoctorAppointmentFilters as AppointmentFiltersType
 } from '../../shared_appointments/types/appointment.types';
 import { isMobile } from '../../shared_appointments/theme';
-import {
-  AppointmentList,
-  AppointmentStats,
-  AppointmentFilters as AppointmentFiltersComponent,
-  AppointmentCalendar
-} from '../../shared_appointments/ui';
+import AppointmentList from '../../shared_appointments/ui/shared/AppointmentList';
+import AppointmentStats from '../../shared_appointments/ui/shared/AppointmentStats';
+import AppointmentFiltersComponent from '../../shared_appointments/ui/shared/AppointmentFilters';
+import AppointmentCalendar from '../../shared_appointments/ui/shared/AppointmentCalendar';
+import { useAuth } from '../../../context/AuthContext';
 
 export default function AppointmentsScreen() {
+  const { user } = useAuth();
+  const doctorDisplayName = React.useMemo(() => {
+    const first = (user as any)?.first_name?.trim() || '';
+    const last = (user as any)?.last_name?.trim() || '';
+    const full = `${first} ${last}`.trim();
+    const alreadyHasPrefix = /^dr\.?\s/i.test(full);
+    return full ? (alreadyHasPrefix ? full : `Dr. ${full}`) : 'Doctor';
+  }, [user]);
   const [filters, setFilters] = useState<AppointmentFiltersType>({});
   const [refreshing, setRefreshing] = useState(false);
   const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
+  const insets = useSafeAreaInsets();
 
   const {
     appointments,
@@ -55,14 +64,34 @@ export default function AppointmentsScreen() {
 
   const handleAppointmentPress = useCallback((appointment: BaseAppointment) => {
     const doctorAppointment = appointment as DoctorAppointment;
-    // Navigate to appointment details or show modal
+    const dob = (doctorAppointment.patient as any)?.dateOfBirth;
+    const gender = (doctorAppointment.patient as any)?.gender;
+    const address = (doctorAppointment.patient as any)?.address;
+    const calcAge = (d?: string) => {
+      if (!d) return undefined;
+      const dt = new Date(d);
+      if (isNaN(dt.getTime())) return undefined;
+      const now = new Date();
+      let age = now.getFullYear() - dt.getFullYear();
+      const m = now.getMonth() - dt.getMonth();
+      if (m < 0 || (m === 0 && now.getDate() < dt.getDate())) age--;
+      return age;
+    };
+    const age = calcAge(dob);
+    const shortAddress = address && address.length > 40 ? `${address.slice(0, 37)}...` : address;
+    const metaParts: string[] = [];
+    if (typeof age === 'number') metaParts.push(`${age}y`);
+    if (gender) metaParts.push(String(gender));
+    if (shortAddress) metaParts.push(shortAddress);
+    const compactMeta = metaParts.length ? `\n${metaParts.join(' • ')}` : '';
+
     Alert.alert(
       'Appointment Details',
       `Patient: ${doctorAppointment.patient.firstName} ${doctorAppointment.patient.lastName}\n` +
       `Date: ${doctorAppointment.appointmentDate}\n` +
       `Status: ${doctorAppointment.status}\n` +
-      `Reason: ${doctorAppointment.reasonForVisit || 'Not specified'}\n` +
-      `Location: ${doctorAppointment.patient.address || 'Not specified'}`,
+      `Reason: ${doctorAppointment.reasonForVisit || 'Not specified'}` +
+      compactMeta,
       [
         { text: 'Close', style: 'cancel' },
         { text: 'Add Notes', onPress: () => addNotesWithInput(doctorAppointment) }
@@ -96,6 +125,27 @@ export default function AppointmentsScreen() {
 
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     setViewMode(mode);
+    if (mode === 'calendar') {
+      // Default to current month
+      const y = new Date().getFullYear();
+      const m = new Date().getMonth();
+      const firstDay = `${y}-${String(m + 1).padStart(2, '0')}-01`;
+      const lastDay = new Date(y, m + 1, 0).toISOString().split('T')[0];
+      setCurrentMonth(m);
+      setCurrentYear(y);
+      setFilters((prev) => ({
+        ...prev,
+        dateFrom: firstDay,
+        dateTo: lastDay,
+      }));
+    } else {
+      // Card view → All months
+      setFilters((prev) => ({
+        ...prev,
+        dateFrom: undefined,
+        dateTo: undefined,
+      }));
+    }
   }, []);
 
   const handleMonthYearChange = useCallback((month: number, year: number) => {
@@ -118,7 +168,7 @@ export default function AppointmentsScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 } ]}>
       {/* Fixed Stats Section */}
       <View style={styles.fixedHeader}>
         <AppointmentStats 
@@ -126,7 +176,7 @@ export default function AppointmentsScreen() {
           loading={loading}
           variant="compact"
           userRole={UserRole.DOCTOR}
-          doctorName="Dr. Smith"
+          doctorName={doctorDisplayName}
         />
       </View>
 
@@ -161,14 +211,31 @@ export default function AppointmentsScreen() {
             userRole={UserRole.DOCTOR}
           />
         ) : (
-          <AppointmentCalendar
-            appointments={appointments}
-            onAppointmentPress={handleAppointmentPress}
-            userRole={UserRole.DOCTOR}
-            loading={loading}
-            currentMonth={currentMonth}
-            currentYear={currentYear}
-          />
+          AppointmentCalendar ? (
+            <AppointmentCalendar
+              appointments={appointments}
+              onAppointmentPress={handleAppointmentPress}
+              userRole={UserRole.DOCTOR}
+              loading={loading}
+              currentMonth={currentMonth}
+              currentYear={currentYear}
+            />
+          ) : (
+            <AppointmentList
+              appointments={appointments}
+              loading={loading}
+              onAppointmentPress={handleAppointmentPress}
+              onAppointmentAction={handleAppointmentAction}
+              showFilters={false}
+              filters={filters}
+              onFiltersChange={handleFiltersChange}
+              variant="list"
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              onEndReached={handleLoadMore}
+              userRole={UserRole.DOCTOR}
+            />
+          )
         )}
       </View>
     </View>

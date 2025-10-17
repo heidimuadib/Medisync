@@ -522,8 +522,8 @@ class AppointmentService {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.patch<AppointmentUpdateResponse<StaffAppointment>>(
-        `${this.baseUrl}/staff/appointments/${appointmentId}/approve`,
-        { notes },
+        `${this.baseUrl}/staff/appointments/${appointmentId}`,
+        { status: 'APPROVED', notes },
         headers
       );
 
@@ -541,8 +541,8 @@ class AppointmentService {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.patch<AppointmentUpdateResponse<StaffAppointment>>(
-        `${this.baseUrl}/staff/appointments/${appointmentId}/reject`,
-        { reason },
+        `${this.baseUrl}/staff/appointments/${appointmentId}`,
+        { status: 'REJECTED', reason },
         headers
       );
 
@@ -560,8 +560,8 @@ class AppointmentService {
     try {
       const headers = await getAuthHeaders();
       const response = await axios.patch<AppointmentUpdateResponse<StaffAppointment>>(
-        `${this.baseUrl}/staff/appointments/${appointmentId}/cancel`,
-        { reason },
+        `${this.baseUrl}/staff/appointments/${appointmentId}`,
+        { status: 'CANCELLED', reason },
         headers
       );
 
@@ -628,6 +628,9 @@ class AppointmentService {
       email: raw.patient_email || raw.email,
       phoneNumber: raw.patient_phone || raw.phone_number || raw.phone,
       profilePictureUrl: raw.patient_picture || raw.profile_picture_url,
+      dateOfBirth: raw.patient_date_of_birth || raw.date_of_birth,
+      gender: raw.patient_gender || raw.gender,
+      address: raw.patient_address || raw.address,
     };
 
     const patient: Patient = {
@@ -638,6 +641,9 @@ class AppointmentService {
       email: patientRaw.email,
       phoneNumber: patientRaw.phoneNumber || patientRaw.phone_number,
       profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url,
+      dateOfBirth: patientRaw.dateOfBirth || patientRaw.date_of_birth,
+      gender: patientRaw.gender,
+      address: patientRaw.address,
     };
 
     return {
