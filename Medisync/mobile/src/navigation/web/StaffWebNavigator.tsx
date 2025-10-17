@@ -14,14 +14,14 @@ interface MenuItem {
 }
 
 const allMenuItems: MenuItem[] = [
-  { id: 'appointments', label: 'Appointments', icon: '📅', component: StaffAppointmentScreen },
   { id: 'queue', label: 'Queue', icon: '🎫', component: StaffQueueScreen },
+  { id: 'appointments', label: 'Appointments', icon: '📅', component: StaffAppointmentScreen },
   { id: 'messages', label: 'Messages', icon: '💬', component: StaffMessagesScreen },
   { id: 'profile', label: 'Profile', icon: '👤', component: StaffProfileScreen },
 ];
 
 function NavigatorInner() {
-  const [activeScreen, setActiveScreen] = useState<MenuItem['id']>('appointments');
+  const [activeScreen, setActiveScreen] = useState<MenuItem['id']>('queue');
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const { user, logout } = useAuth();
