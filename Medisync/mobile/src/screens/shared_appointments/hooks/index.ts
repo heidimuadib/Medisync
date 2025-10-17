@@ -17,3 +17,4 @@ export { useDoctorDetails } from './useDoctorDetails';
 export { useFloatingAppointmentAction } from './useFloatingAppointmentAction';
 export { useAppointmentScreenLogic } from './useAppointmentScreenLogic';
 export { useAppointmentHandlers } from './useAppointmentHandlers';
+export { useAppointmentSocket } from './useAppointmentSocket';

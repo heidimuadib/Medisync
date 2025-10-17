@@ -3,30 +3,39 @@ import 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { AuthProvider } from './src/context/AuthContext';
 import { SocketProvider } from './src/context/SocketContext';
+import { AppointmentProvider } from './src/screens/shared_appointments/context';
 import RootNavigator from './src/navigation';
 import { View, StyleSheet } from 'react-native';
 import Constants from 'expo-constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ToastProvider } from './src/context/ToastContext';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 export default function App() {
   useEffect(() => {
-    console.log('App component mounted');
+    // Removed debugging log
   }, []);
 
   return (
-    <PaperProvider>
-      <SocketProvider>
-        <AuthProvider>
-          {Constants.appOwnership === 'expo' ? (
-            <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-              <RootNavigator />
-            </SafeAreaView>
-          ) : (
-            <RootNavigator />
-          )}
-        </AuthProvider>
-      </SocketProvider>
-    </PaperProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <PaperProvider>
+        <SocketProvider>
+          <AuthProvider>
+            <AppointmentProvider>
+              <ToastProvider>
+                {Constants.appOwnership === 'expo' ? (
+                  <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+                    <RootNavigator />
+                  </SafeAreaView>
+                ) : (
+                  <RootNavigator />
+                )}
+              </ToastProvider>
+            </AppointmentProvider>
+          </AuthProvider>
+        </SocketProvider>
+      </PaperProvider>
+    </GestureHandlerRootView>
   );
 }
 

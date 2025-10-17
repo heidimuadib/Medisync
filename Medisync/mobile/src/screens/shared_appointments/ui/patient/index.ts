@@ -1,6 +1,5 @@
 // Export patient-specific UI components (default exports)
 export { default as BookingFlow } from './BookingFlow';
-export { default as BookingSuccessPopup } from './BookingSuccessPopup';
 export { default as ConfirmBooking } from './ConfirmBooking';
 export { default as DoctorDetails } from './DoctorDetails';
 export { default as StepConfirm } from './StepConfirm';

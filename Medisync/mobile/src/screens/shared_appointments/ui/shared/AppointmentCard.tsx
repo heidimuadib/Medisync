@@ -190,18 +190,12 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           // Check multiple possible field names for doctor name
           const doctor = patientAppointment?.doctor;
           if (!doctor) {
-            console.log('No doctor object found in appointment:', patientAppointment);
             return 'Doctor';
           }
-          
-          // Debug: Log the doctor object to see its structure
-          console.log('Doctor object:', doctor);
           
           // Try various field name variations
           const fn = doctor.firstName || doctor.first_name || '';
           const ln = doctor.lastName || doctor.last_name || '';
-          
-          console.log('Extracted names - firstName:', fn, 'lastName:', ln);
           
           // If we have both names, combine them
           if (fn && ln) {
@@ -214,7 +208,6 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           }
           
           // Fallback to 'Doctor' if no name found
-          console.log('No doctor name found, using fallback');
           return 'Doctor';
         })();
         

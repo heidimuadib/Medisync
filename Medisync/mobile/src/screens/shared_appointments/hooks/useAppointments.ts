@@ -15,6 +15,7 @@ import {
   UserRole
 } from '../types/appointment.types';
 import { appointmentService } from '../services/appointment.service';
+import { useAppointmentContext } from '../context';
 
 // Base hook interface
 interface UseAppointmentsProps {
@@ -79,11 +80,6 @@ export const useDoctorAppointments = (
     } catch (err) {
       const error = err as AppointmentError;
       setError(error);
-      console.error('Error loading doctor appointments:', error);
-      
-      if (reset) {
-        Alert.alert('Error', `Failed to load appointments: ${error.message}`);
-      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -175,7 +171,10 @@ export const usePatientAppointments = (
 ): UseAppointmentsReturn<PatientAppointment> => {
   const { autoRefresh = false, refreshInterval = 30000, initialLoad = true } = options;
   
-  const [appointments, setAppointments] = useState<PatientAppointment[]>([]);
+  // Get context for optimistic updates
+  const { appointments: contextAppointments, setRefreshCallback, clearAppointments } = useAppointmentContext();
+  
+  const [serverAppointments, setServerAppointments] = useState<PatientAppointment[]>([]);
   const [stats, setStats] = useState<AppointmentStats>({
     total: 0,
     scheduled: 0,
@@ -194,29 +193,35 @@ export const usePatientAppointments = (
   const [filters, setFilters] = useState<PatientAppointmentFilters>(initialFilters);
   const [hasMore, setHasMore] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
+  
+  // Use server appointments as primary source, context for optimistic updates only
+  const appointments = useMemo(() => {
+    // Only use context appointments if they're not already in server appointments
+    const serverIds = new Set(serverAppointments.map(apt => apt.id));
+    const optimisticOnly = contextAppointments.filter(apt => !serverIds.has(apt.id));
+    
+    return [...optimisticOnly, ...serverAppointments];
+  }, [contextAppointments, serverAppointments]);
 
   // Sync internal filters with prop changes
   useEffect(() => {
-    console.log('🔍 usePatientAppointments: initialFilters prop changed to:', initialFilters);
     setFilters(initialFilters);
   }, [initialFilters]);
 
   // Load appointments
   const loadAppointments = useCallback(async (page = 1, reset = false) => {
     try {
-      console.log('🔍 loadAppointments called with:', { page, reset, filters });
       setLoading(true);
       setError(null);
 
       const response = await appointmentService.getPatientAppointments(filters, page, 20);
-      console.log('🔍 loadAppointments response:', response);
       
       if (reset || page === 1) {
-        console.log('🔍 Resetting appointments to:', response.appointments);
-        setAppointments(response.appointments);
+        setServerAppointments(response.appointments);
+        // Clear optimistic updates when fresh data loads
+        clearAppointments();
       } else {
-        console.log('🔍 Appending appointments');
-        setAppointments(prev => [...prev, ...response.appointments]);
+        setServerAppointments(prev => [...prev, ...response.appointments]);
       }
 
       setStats(response.stats ?? {
@@ -246,6 +251,11 @@ export const usePatientAppointments = (
     await loadAppointments(1, true);
   }, [loadAppointments]);
 
+  // Register refresh callback with context for socket events
+  useEffect(() => {
+    setRefreshCallback(() => refreshAppointments);
+  }, [setRefreshCallback, refreshAppointments]);
+
   // Load more appointments
   const loadMoreAppointments = useCallback(async () => {
     if (hasMore && !loading) {
@@ -262,8 +272,6 @@ export const usePatientAppointments = (
 
   // Load appointments when filters change
   useEffect(() => {
-    console.log('🔍 usePatientAppointments: useEffect triggered, filters:', filters);
-    console.log('🔍 usePatientAppointments: loadAppointments function:', loadAppointments);
     loadAppointments(1, true);
   }, [filters, loadAppointments]);
 
@@ -342,11 +350,6 @@ export const useStaffAppointments = (
     } catch (err) {
       const error = err as AppointmentError;
       setError(error);
-      console.error('Error loading staff appointments:', error);
-      
-      if (reset) {
-        Alert.alert('Error', `Failed to load appointments: ${error.message}`);
-      }
     } finally {
       setLoading(false);
     }
@@ -437,7 +440,6 @@ export const useTodaysAppointments = (userRole: UserRole) => {
     } catch (err) {
       const error = err as AppointmentError;
       setError(error);
-      console.error('Error loading today\'s appointments:', error);
     } finally {
       setLoading(false);
     }
@@ -476,7 +478,6 @@ export const useNextAppointment = (userRole: UserRole) => {
     } catch (err) {
       const error = err as AppointmentError;
       setError(error);
-      console.error('Error loading next appointment:', error);
     } finally {
       setLoading(false);
     }
@@ -508,7 +509,6 @@ export const usePendingAppointments = () => {
     } catch (err) {
       const error = err as AppointmentError;
       setError(error);
-      console.error('Error loading pending appointments:', error);
     } finally {
       setLoading(false);
     }

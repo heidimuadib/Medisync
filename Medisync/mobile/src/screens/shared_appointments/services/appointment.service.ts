@@ -36,7 +36,7 @@ const getAuthHeaders = async () => {
   const token = await secureStorage.getItem('access_token');
   
   if (!token) {
-    console.warn('getAuthHeaders - No access token found! User may not be authenticated.');
+    // console.warn('getAuthHeaders - No access token found! User may not be authenticated.');
   }
   
   return {
@@ -265,7 +265,6 @@ class AppointmentService {
     limit = 20
   ): Promise<AppointmentListResponse<PatientAppointment>> {
     try {
-      console.log('🔍 Frontend: getPatientAppointments called with filters:', filters);
       const headers = await getAuthHeaders();
       const params = new URLSearchParams();
       
@@ -281,20 +280,17 @@ class AppointmentService {
       params.append('limit', limit.toString());
 
       const fullUrl = `${this.baseUrl}/patient/appointments?${params.toString()}`;
-      console.log('🔍 Frontend: Making request to:', fullUrl);
 
       const response = await axios.get<AppointmentListResponse<PatientAppointment>>(
         fullUrl,
         headers
       );
 
-      console.log('🔍 Frontend: Response received:', response.data);
       return {
         ...response.data,
         appointments: response.data.appointments.map(this.normalizePatientAppointment),
       };
     } catch (error) {
-      console.error('getPatientAppointments - Error:', (error as any)?.response?.data || (error as any)?.message);
       throw handleApiError(error);
     }
   }

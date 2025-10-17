@@ -31,30 +31,22 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     try {
       const token = await secureStorage.getItem('access_token');
       if (!token) {
-        console.log('SocketContext - No token available, skipping socket initialization');
         return null;
       }
 
       const SOCKET_URL = getSocketUrl();
-      console.log('SocketContext - Initializing socket connection to:', SOCKET_URL);
-      console.log('SocketContext - Platform:', Platform.OS);
-      console.log('SocketContext - Debug info:', getDebugInfo());
       
       // Test the URL before attempting connection
       try {
         const testUrl = `${SOCKET_URL}/api/health`;
-        console.log('SocketContext - Testing backend connectivity to:', testUrl);
         const response = await fetch(testUrl, { 
           method: 'GET',
           timeout: 5000 
         });
-        console.log('SocketContext - Backend test response:', response.status, response.ok);
       } catch (testError) {
-        console.warn('SocketContext - Backend connectivity test failed:', testError);
       }
       
       if (!SOCKET_URL || SOCKET_URL === 'http://localhost:3001') {
-        console.warn('SocketContext - Using localhost fallback, this may not work on mobile');
       }
 
       const newSocket = io(SOCKET_URL, { 
@@ -74,7 +66,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
       // Add connection event listeners
       newSocket.on('connect', () => {
-        console.log('SocketContext - Socket connected successfully');
         setIsConnected(true);
         setConnectionError(null);
         
@@ -86,14 +77,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       });
 
       newSocket.on('connect_error', (error) => {
-        console.error('SocketContext - Socket connection error:', error);
-        console.error('SocketContext - Error details:', {
-          message: error.message,
-          description: error.description,
-          context: error.context,
-          type: error.type,
-          transport: error.transport
-        });
         setIsConnected(false);
         setConnectionError(`Connection failed: ${error.message}`);
         
@@ -101,83 +84,80 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       });
 
       newSocket.on('disconnect', (reason) => {
-        console.log('SocketContext - Socket disconnected:', reason);
         setIsConnected(false);
         setConnectionError(`Disconnected: ${reason}`);
         
         // Only attempt manual reconnection for certain disconnect reasons
         if (reason === 'io server disconnect' || reason === 'io client disconnect') {
-          console.log('SocketContext - Disconnect initiated, not auto-reconnecting');
         }
       });
 
       newSocket.on('reconnect', (attemptNumber) => {
-        console.log('SocketContext - Socket reconnected after', attemptNumber, 'attempts');
         setIsConnected(true);
         setConnectionError(null);
       });
 
       newSocket.on('reconnect_attempt', (attemptNumber) => {
-        console.log('SocketContext - Attempting reconnection:', attemptNumber);
         setConnectionError(`Reconnecting... Attempt ${attemptNumber}`);
       });
 
       newSocket.on('reconnect_error', (error) => {
-        console.error('SocketContext - Reconnection error:', error);
         setConnectionError(`Reconnection failed: ${error.message}`);
       });
 
       newSocket.on('reconnect_failed', () => {
-        console.error('SocketContext - Reconnection failed after all attempts');
         setIsConnected(false);
         setConnectionError('Reconnection failed after all attempts');
       });
 
       // Listen for profile updates
       newSocket.on('user:profile_update', (data) => {
-        console.log('SocketContext - Profile update received:', data);
         // This will be handled by the useProfileUpdate hook
       });
 
       // Listen for queue events
       newSocket.on('queue:update', (data) => {
-        console.log('SocketContext - Queue update received:', data);
       });
 
       newSocket.on('queue:patient:joined', (data) => {
-        console.log('SocketContext - Patient joined queue:', data);
       });
 
       newSocket.on('queue:patient:left', (data) => {
-        console.log('SocketContext - Patient left queue:', data);
       });
 
       newSocket.on('queue:status:changed', (data) => {
-        console.log('SocketContext - Queue status changed:', data);
       });
 
       newSocket.on('queue:patient:called', (data) => {
-        console.log('SocketContext - Patient called:', data);
       });
 
       newSocket.on('queue:patient_updated', (data) => {
-        console.log('SocketContext - Patient updated:', data);
       });
 
       // Listen for the actual events we're broadcasting from backend
       newSocket.on('queue:status_update', (data) => {
-        console.log('SocketContext - Queue status update received:', data);
         // This will trigger a refresh of queue data
       });
 
       newSocket.on('queue:patient_joined', (data) => {
-        console.log('SocketContext - Patient joined queue (new event):', data);
         // This will trigger a refresh of queue data
+      });
+
+      // Listen for appointment events
+      newSocket.on('appointment:created', (data) => {
+        // This will trigger a refresh of appointment data
+      });
+
+      newSocket.on('appointment:updated', (data) => {
+        // This will trigger a refresh of appointment data
+      });
+
+      newSocket.on('appointment:cancelled', (data) => {
+        // This will trigger a refresh of appointment data
       });
 
       return newSocket;
     } catch (error) {
-      console.error('SocketContext - Failed to create socket connection:', error);
       setConnectionError(`Failed to create connection: ${error instanceof Error ? error.message : 'Unknown error'}`);
       return null;
     }
@@ -192,7 +172,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setSocket(newSocket);
         }
       } catch (error) {
-        console.error('SocketContext - Failed to initialize socket:', error);
         setConnectionError(`Initialization failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
       }
     };
@@ -201,7 +180,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     return () => {
       if (socketRef.current) {
-        console.log('SocketContext - Cleaning up socket connection');
         socketRef.current.disconnect();
       }
       if (reconnectTimeoutRef.current) {
@@ -214,14 +192,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     try {
       const token = await secureStorage.getItem('access_token');
       if (!token) {
-        console.log('SocketContext - No token available for manual connection');
         return;
       }
 
       // If a socket already exists, ensure it's connected
       if (socketRef.current) {
         if (!socketRef.current.connected) {
-          console.log('SocketContext - Reconnecting existing socket');
           socketRef.current.connect();
         }
         return;
@@ -229,7 +205,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
       // Otherwise create a new socket
       const SOCKET_URL = getSocketUrl();
-      console.log('SocketContext - Manually connecting socket to:', SOCKET_URL);
       
       const newSocket = await createSocketConnection();
       if (newSocket) {
@@ -237,13 +212,11 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         setSocket(newSocket);
       }
     } catch (error) {
-      console.error('SocketContext - Failed to manually connect socket:', error);
       setConnectionError(`Manual connection failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };
 
   const retryConnection = async () => {
-    console.log('SocketContext - Retrying connection...');
     setConnectionError('Retrying connection...');
     
     // Clean up existing socket

@@ -17,6 +17,6 @@ export { default as AppointmentTabs } from './AppointmentTabs';
 
 // Export generic UI components
 export * from './Stepper';
-export { BookingSuccessPopup } from './SuccessPopup';
+export { Toast } from './Toast';
 export * from './DateTimePicker';
 export * from './DoctorPicker';

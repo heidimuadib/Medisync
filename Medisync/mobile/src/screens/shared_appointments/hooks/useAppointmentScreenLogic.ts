@@ -8,14 +8,10 @@ export const useAppointmentScreenLogic = () => {
   const [activeTab, setActiveTab] = useState<string>('pending');
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // Debug filters state changes
-  useEffect(() => {
-    console.log('🔍 Filters state changed to:', filters);
-  }, [filters]);
+  // Track filters state changes
 
   // Handle tab change
   const handleTabChange = useCallback((tabId: string) => {
-    console.log('🔍 Tab changed to:', tabId);
     setActiveTab(tabId);
     
     // Convert tab to backend filters
@@ -23,30 +19,24 @@ export const useAppointmentScreenLogic = () => {
     
     if (tabId === 'pending') {
       newFilters.status = 'PENDING';
-      console.log('🔍 Setting filters for pending:', newFilters);
     } else if (tabId === 'approved') {
       newFilters.status = 'APPROVED';
-      console.log('🔍 Setting filters for approved:', newFilters);
     } else if (tabId === 'today') {
       const today = new Date().toISOString().split('T')[0];
       newFilters.dateFrom = today;
       newFilters.dateTo = today;
-      console.log('🔍 Setting filters for today:', newFilters);
     } else if (tabId === 'past') {
       const today = new Date().toISOString().split('T')[0];
       newFilters.dateTo = today;
       newFilters.showPast = true;
       newFilters.status = 'COMPLETED';
-      console.log('🔍 Setting filters for past:', newFilters);
     }
     
-    console.log('🔍 Final filters to be set:', newFilters);
     setFilters(newFilters);
   }, []);
 
   // Handle filters change
   const handleFiltersChange = useCallback((newFilters: PatientAppointmentFilters) => {
-    console.log('🔍 handleFiltersChange called with:', newFilters);
     setFilters(newFilters);
   }, []);
 

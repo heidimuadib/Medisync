@@ -6,7 +6,6 @@ import { BaseAppointment } from '../types/appointment.types';
 export const useAppointmentHandlers = () => {
   const {
     cancelWithReason,
-    addNotesWithInput,
     showAppointmentDetails,
     confirmAction
   } = usePatientAppointmentActions();
@@ -30,13 +29,11 @@ export const useAppointmentHandlers = () => {
       case 'checkin':
         confirmAction('checkin', appointment as any);
         break;
-      case 'notes':
-        addNotesWithInput(appointment as any);
-        break;
       default:
-        console.log('Unknown action:', action);
+        // No action taken for unknown actions
+        break;
     }
-  }, [cancelWithReason, confirmAction, addNotesWithInput]);
+  }, [cancelWithReason, confirmAction]);
 
   return {
     handleAppointmentPress,

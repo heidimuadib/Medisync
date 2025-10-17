@@ -6,7 +6,8 @@ import {
   PatientAppointment,
   UserRole,
   useAppointmentScreenLogic,
-  useAppointmentHandlers
+  useAppointmentHandlers,
+  useAppointmentSocket
 } from '../../shared_appointments';
 import {
   AppointmentList,
@@ -36,10 +37,8 @@ export default function AppointmentsScreenBase() {
   // Use shared handlers hook
   const { handleAppointmentPress, handleAppointmentAction } = useAppointmentHandlers();
 
-  // Debug logging
-  useEffect(() => {
-    console.log('🔍 AppointmentsScreenBase: filters changed to:', filters);
-  }, [filters]);
+  // Enable real-time socket updates
+  useAppointmentSocket();
 
   const {
     appointments,
@@ -70,7 +69,6 @@ export default function AppointmentsScreenBase() {
   }, [hasMore, loading, loadMoreAppointments]);
 
   const handleBookNewAppointment = useCallback(() => {
-    console.log('Book appointment button clicked!');
     navigation.navigate('PatientBooking' as never);
   }, [navigation]);
 

@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { View, TextInput, Text } from 'react-native';
-import { Stepper, DoctorPicker, DateTimePicker, BookingSuccessPopup } from '../shared';
+import { Stepper, DoctorPicker, DateTimePicker } from '../shared';
 import { ConfirmBooking } from './ConfirmBooking';
 import { useBookingStepper, useConfirmBooking, useSelectDoctor } from '../../hooks';
+import { useAppointmentContext } from '../../context';
 import { appointmentTheme, commonStyles } from '../../theme';
+import { useToast } from '../../../../context/ToastContext';
 
 type Props = { 
   onViewDoctor?: (doctor: any) => void; 
@@ -22,14 +24,20 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
     canProceed 
   } = useBookingStepper();
   
-  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+  const { addAppointment } = useAppointmentContext();
+  const { showToast } = useToast();
+  
+  // Booking logic
   const { submitting, error: bookingError, submit } = useConfirmBooking(
     () => state,
     () => {
-      setShowSuccessPopup(true);
+      showToast('Appointment booked successfully!', 'success');
       if (onSuccess) {
         onSuccess();
       }
+    },
+    (optimisticAppointment) => {
+      addAppointment(optimisticAppointment);
     }
   );
 
@@ -130,11 +138,6 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
           />
         )}
       </View>
-
-      <BookingSuccessPopup 
-        visible={showSuccessPopup}
-        onClose={() => setShowSuccessPopup(false)}
-      />
     </View>
   );
 };

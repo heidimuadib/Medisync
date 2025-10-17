@@ -248,7 +248,6 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         <View style={styles.header}>
           <Text style={styles.subtitle}>
             Today's appointment statistics
-            {loading && <Text style={styles.loadingIndicator}> • Updating...</Text>}
           </Text>
         </View>
       )}
@@ -383,10 +382,6 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     color: '#6B7280',
-  },
-  loadingIndicator: {
-    color: '#3B82F6',
-    fontWeight: '500',
   },
   loadingStats: {
     opacity: 0.7,

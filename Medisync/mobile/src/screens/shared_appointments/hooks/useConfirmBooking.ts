@@ -10,7 +10,8 @@ export interface UseConfirmBookingReturn {
 
 export const useConfirmBooking = (
   getState: () => BookingState,
-  onSuccess?: (appointment?: any) => void
+  onSuccess?: (appointment?: any) => void,
+  onOptimisticUpdate?: (appointment: any) => void
 ): UseConfirmBookingReturn => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -32,19 +33,28 @@ export const useConfirmBooking = (
         reasonForVisit: state.reasonForVisit || undefined,
       };
 
-      console.log('Booking appointment with data:', bookingData);
-      console.log('Selected doctor:', state.selectedDoctor);
-      console.log('Doctor userId being sent:', bookingData.doctorUserId);
-      console.log('Doctor id being sent:', state.selectedDoctor.id);
+      // Optimistic update - immediately add to UI
+      const optimisticAppointment = {
+        id: `temp-${Date.now()}`,
+        doctor: state.selectedDoctor,
+        appointmentDate: state.selectedDate,
+        status: 'PENDING',
+        reasonForVisit: state.reasonForVisit,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        canCancel: true,
+        canReschedule: false,
+        canCheckIn: false,
+      };
+      
+      onOptimisticUpdate && onOptimisticUpdate(optimisticAppointment);
 
       const result = await appointmentService.bookAppointment(bookingData as any);
-      
       if ((result as any)?.success === false) {
         throw new Error((result as any)?.message || 'Booking failed');
       }
       onSuccess && onSuccess((result as any)?.appointment);
     } catch (err: any) {
-      console.error('Booking error:', err);
       setError(err?.message || 'Failed to book appointment');
     } finally {
       setSubmitting(false);

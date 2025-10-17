@@ -4,17 +4,26 @@ import { PaperProvider } from 'react-native-paper';
 import { AuthProvider } from './src/context/AuthContext.web';
 import { SocketProvider } from './src/context/SocketContext.web';
 import RootNavigator from './src/navigation/index.web';
+import { AppointmentProvider } from './src/screens/shared_appointments/context/AppointmentContext';
+import { ToastProvider } from './src/context/ToastContext';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 export default function App() {
   return (
     <Router>
-      <PaperProvider>
-        <SocketProvider>
-          <AuthProvider>
-            <RootNavigator />
-          </AuthProvider>
-        </SocketProvider>
-      </PaperProvider>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <PaperProvider>
+          <SocketProvider>
+            <AuthProvider>
+              <AppointmentProvider>
+                <ToastProvider>
+                  <RootNavigator />
+                </ToastProvider>
+              </AppointmentProvider>
+            </AuthProvider>
+          </SocketProvider>
+        </PaperProvider>
+      </GestureHandlerRootView>
     </Router>
   );
 }

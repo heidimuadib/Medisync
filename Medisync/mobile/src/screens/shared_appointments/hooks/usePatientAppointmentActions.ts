@@ -5,7 +5,6 @@ import { appointmentService } from '../services/appointment.service';
 
 interface UsePatientAppointmentActionsReturn {
   cancelWithReason: (appointment: PatientAppointment) => void;
-  addNotesWithInput: (appointment: PatientAppointment) => void;
   showAppointmentDetails: (appointment: PatientAppointment) => void;
   confirmAction: (action: string, appointment: PatientAppointment) => void;
   loading: boolean;
@@ -36,7 +35,6 @@ export const usePatientAppointmentActions = (): UsePatientAppointmentActionsRetu
     } catch (err) {
       const error = err as AppointmentError;
       setError(error);
-      console.error('Patient appointment action error:', error);
       
       const message = errorMessage || error.message || 'An error occurred';
       Alert.alert('Error', message);
@@ -71,7 +69,7 @@ export const usePatientAppointmentActions = (): UsePatientAppointmentActionsRetu
                 'Failed to cancel appointment'
               );
             } catch (error) {
-              console.error('Error cancelling appointment:', error);
+              // console.error('Error cancelling appointment:', error); // Removed
             }
           }
         }
@@ -80,40 +78,6 @@ export const usePatientAppointmentActions = (): UsePatientAppointmentActionsRetu
     );
   }, [handleAction]);
 
-  // Add notes with input
-  const addNotesWithInput = useCallback((appointment: PatientAppointment) => {
-    Alert.prompt(
-      'Add Notes',
-      'Add notes to this appointment:',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Add',
-          onPress: async (notes?: string) => {
-            if (!notes || !notes.trim()) {
-              Alert.alert('Error', 'Please enter some notes');
-              return;
-            }
-
-            try {
-              await handleAction(
-                async () => {
-                  // For now, we'll use a generic approach since addPatientNotes might not exist
-                  // This could be implemented as a generic update or through a specific endpoint
-                  throw new Error('Adding patient notes is not yet implemented');
-                },
-                'Notes added successfully',
-                'Failed to add notes'
-              );
-            } catch (error) {
-              console.error('Error adding notes:', error);
-            }
-          }
-        }
-      ],
-      'plain-text'
-    );
-  }, [handleAction]);
 
   // Show appointment details
   const showAppointmentDetails = useCallback((appointment: PatientAppointment) => {
@@ -174,7 +138,7 @@ Notes: ${appointment.notes || 'None'}
                 `Failed to ${action.toLowerCase()}`
               );
             } catch (error) {
-              console.error(`Error performing ${action}:`, error);
+              // console.error(`Error performing ${action}:`, error); // Removed
             }
           }
         }
@@ -184,7 +148,6 @@ Notes: ${appointment.notes || 'None'}
 
   return {
     cancelWithReason,
-    addNotesWithInput,
     showAppointmentDetails,
     confirmAction,
     loading,
