@@ -8,6 +8,7 @@ import FastMovingPanel from '../UI/FastMovingPanel';
 import SlowMovingPanel from '../UI/SlowMovingPanel';
 import TopBar from '../UI/TopBar';
 import AIInsights from '../UI/AIInsights';
+import { DashboardSkeleton } from '../UI/SkeletonLoader';
 
 export default function InventoryDashboard() {
   const { lowStock, expiringSoon, totalValue, stockoutCount, totalUnits, categoryBreakdown, loading, error, refetch } = useInventoryDashboard();
@@ -24,6 +25,11 @@ export default function InventoryDashboard() {
     // TODO: navigate to Add New Product screen
     alert('Go to Add New Product');
   };
+
+  // Show skeleton loader while loading
+  if (loading) {
+    return <DashboardSkeleton />;
+  }
 
   return (
     <Box sx={{ bgcolor: 'linear-gradient(180deg, #eff6ff, #ffffff)', minHeight: '100vh' }}>
@@ -48,7 +54,7 @@ export default function InventoryDashboard() {
             totalUnits={totalUnits}
             stockoutCount={stockoutCount}
             expiringSoon={expiringSoon}
-            loading={loading}
+            loading={false}
           />
         </Box>
         {/* Right: Column with (Top row) Total Inventory Value + Quick Actions, (Below) Fast/Slow panels */}

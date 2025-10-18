@@ -3,16 +3,36 @@ import api from '../../../src/services/api';
 
 export interface LowStockItem {
   product_id: string;
-  product_name: string;
+  brand_name: string;
+  generic_name: string;
+  category: string;
+  subcategory: string;
+  qty_on_hand: number;
   reorder_point: number;
-  quantity_on_hand: number;
 }
+
 export interface ExpiringBatch {
   product_id: string;
-  product_name: string;
+  brand_name: string;
+  generic_name: string;
+  category: string;
+  subcategory: string;
   batch_number: string;
   expiry_date: string;
   quantity: number;
+}
+
+export interface StockoutItem {
+  product_id: string;
+  brand_name: string;
+  generic_name: string;
+  category: string;
+  subcategory: string;
+}
+
+export interface CategoryBreakdown {
+  category: string;
+  value: number;
 }
 
 export function useInventoryDashboard() {
@@ -20,29 +40,36 @@ export function useInventoryDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [lowStock, setLowStock] = useState<LowStockItem[]>([]);
   const [expiringSoon, setExpiringSoon] = useState<ExpiringBatch[]>([]);
+  const [stockout, setStockout] = useState<StockoutItem[]>([]);
   const [totalValue, setTotalValue] = useState<number>(0);
   const [stockoutCount, setStockoutCount] = useState<number>(0);
   const [totalUnits, setTotalUnits] = useState<number>(0);
-  const [categoryBreakdown, setCategoryBreakdown] = useState<{ category: string; value: number }[]>([]);
+  const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryBreakdown[]>([]);
+  const [lastFetchTime, setLastFetchTime] = useState<number>(0);
 
-  const fetchAll = async () => {
+  const fetchDashboardData = async (forceRefresh = false) => {
+    // Implement simple caching - refresh only if data is older than 5 minutes or forced
+    const now = Date.now();
+    const fiveMinutes = 5 * 60 * 1000;
+    
+    if (!forceRefresh && (now - lastFetchTime) < fiveMinutes && !loading) {
+      return;
+    }
+
     setLoading(true);
     try {
-      const [lowStockRes, expiringRes, valueRes, stockoutRes, breakdownRes, unitsRes] = await Promise.all([
-        api.get('/inventory/low-stock'),
-        api.get('/inventory/expiring-soon'),
-        api.get('/inventory/total-value'),
-        api.get('/inventory/stockout'),
-        api.get('/inventory/category-breakdown'),
-        api.get('/inventory/total-units'),
-      ]);
-      setLowStock(lowStockRes.data || []);
-      setExpiringSoon(expiringRes.data || []);
-      setTotalValue(valueRes.data?.total_value || 0);
-      setStockoutCount((stockoutRes.data || []).length);
-      setCategoryBreakdown(breakdownRes.data || []);
-      setTotalUnits(unitsRes.data?.total_units || 0);
+      const response = await api.get('/inventory/dashboard');
+      const data = response.data;
+      
+      setLowStock(data.lowStock || []);
+      setExpiringSoon(data.expiringSoon || []);
+      setStockout(data.stockout || []);
+      setTotalValue(data.totalValue || 0);
+      setStockoutCount(data.stockoutCount || 0);
+      setTotalUnits(data.totalUnits || 0);
+      setCategoryBreakdown(data.categoryBreakdown || []);
       setError(null);
+      setLastFetchTime(now);
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Failed to load inventory dashboard');
     } finally {
@@ -50,7 +77,20 @@ export function useInventoryDashboard() {
     }
   };
 
-  useEffect(() => { fetchAll(); }, []);
+  useEffect(() => { 
+    fetchDashboardData(); 
+  }, []);
 
-  return { loading, error, lowStock, expiringSoon, totalValue, stockoutCount, totalUnits, categoryBreakdown, refetch: fetchAll };
+  return { 
+    loading, 
+    error, 
+    lowStock, 
+    expiringSoon, 
+    stockout,
+    totalValue, 
+    stockoutCount, 
+    totalUnits, 
+    categoryBreakdown, 
+    refetch: () => fetchDashboardData(true) 
+  };
 }

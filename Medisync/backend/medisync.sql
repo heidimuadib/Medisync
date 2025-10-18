@@ -767,8 +767,15 @@ CREATE TABLE inventory_stock_movements (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX idx_inventory_stock_movements_product_id ON inventory_stock_movements(product_id);
-CREATE INDEX idx_inventory_stock_movements_batch_id ON inventory_stock_movements(batch_id);
-CREATE INDEX idx_inventory_stock_movements_type ON inventory_stock_movements(movement_type);
+-- Performance indexes for inventory dashboard
+CREATE INDEX IF NOT EXISTS idx_inventory_products_active_qty ON inventory_products(is_active, qty_on_hand) WHERE is_active = true;
+CREATE INDEX IF NOT EXISTS idx_inventory_products_reorder ON inventory_products(qty_on_hand, reorder_point) WHERE is_active = true;
+CREATE INDEX IF NOT EXISTS idx_inventory_products_category ON inventory_products(category) WHERE is_active = true;
+CREATE INDEX IF NOT EXISTS idx_inventory_batches_expiry ON inventory_product_batches(expiry_date);
+CREATE INDEX IF NOT EXISTS idx_inventory_batches_product_expiry ON inventory_product_batches(product_id, expiry_date);
+
+-- Composite index for dashboard queries
+CREATE INDEX IF NOT EXISTS idx_inventory_dashboard_stats ON inventory_products(is_active, qty_on_hand, reorder_point, cost_price) WHERE is_active = true;
 
 -- View: inventory_low_stock (products below reorder point)
 CREATE OR REPLACE VIEW inventory_low_stock AS

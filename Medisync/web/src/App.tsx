@@ -18,12 +18,16 @@ import SupplierList from '../INVENTORY/Suppliers/director/SupplierList';
 import Reports from '../INVENTORY/Reports/director/Reports';
 // POS screens
 import POS from '../POS/pos/UI/POS';
+// POS Admin screens
+import POSDashboard from './pages/posadmin/dashboard/director/POSDashboard';
+import POSSales from './pages/posadmin/sales/POSSales';
+import POSReports from './pages/posadmin/reports/POSReports';
 
 function AppRoutes() {
   const { user } = useAuth();
   const location = useLocation();
-  // Hide sidebar for POS route or POS_ADMIN role
-  const isPOS = location.pathname.startsWith('/pos') || user?.role === 'POS_ADMIN';
+  // Hide sidebar only for the actual POS checkout screen
+  const isPOS = location.pathname === '/pos' || location.pathname.startsWith('/pos/checkout');
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
       {/* Sidebar - only show for authenticated users and not POS */}
@@ -86,10 +90,26 @@ function AppRoutes() {
               <Reports />
             </ProtectedRoute>
           } />
-          {/* POS Routes */}
+          {/* POS Checkout (actual POS UI) */}
           <Route path="/pos" element={
             <ProtectedRoute roles={['ADMIN','POS_ADMIN']}>
               <POS />
+            </ProtectedRoute>
+          } />
+          {/* POS Admin routes (back office) */}
+          <Route path="/pos-admin/dashboard" element={
+            <ProtectedRoute roles={['ADMIN','POS_ADMIN']}>
+              <POSDashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="/pos-admin/sales" element={
+            <ProtectedRoute roles={['ADMIN','POS_ADMIN']}>
+              <POSSales />
+            </ProtectedRoute>
+          } />
+          <Route path="/pos-admin/reports" element={
+            <ProtectedRoute roles={['ADMIN','POS_ADMIN']}>
+              <POSReports />
             </ProtectedRoute>
           } />
         </Routes>
