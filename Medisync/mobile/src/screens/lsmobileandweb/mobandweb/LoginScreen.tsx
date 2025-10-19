@@ -101,66 +101,56 @@ export default function LoginScreen() {
 
   const handleGoogleSignIn = async () => {
     try {
-      // Force sign-out first to ensure picker appears
-      await GoogleSignin.signOut();
-      
-      // Get Google account info
-      const userInfo = await GoogleSignin.signIn();
-      const idToken = (userInfo as any).data?.idToken;
-      
-      if (!idToken) {
-        // User canceled the sign-in process
-        console.log('ℹ️ User canceled Google Sign-In');
-        return;
-      }
-
-      // Get user email for display
-      const email = (userInfo as any).data?.user?.email;
-      
-      // Call backend to check if account exists (without creating new account)
-      try {
-        const response = await axios.post(getApiUrl('/auth/google'), { idToken });
-        const { user: loggedInUser, token, isNewUser } = response.data;
-
-        if (isNewUser) {
-          // Account doesn't exist - show modal instead of creating account
+      if (isWeb) {
+        // Use web-specific Google auth
+        const result = await googleSignIn();
+        if (result?.isNewUser) {
+          // Account doesn't exist - show modal
           console.log('⚠️ Account does not exist, showing warning modal');
-          setUserEmail(email || 'this email address');
+          setUserEmail('this email address');
           setShowAccountNotExistsModal(true);
-          
-          // Sign out the user since we don't want them logged in
-          await GoogleSignin.signOut();
-        } else {
-          // Existing user - proceed with login
-          console.log('✅ Google Sign-In completed successfully');
-          
-          // Store token and update auth context
-          if (Platform.OS === 'web') {
-            localStorage.setItem('access_token', token);
-            localStorage.setItem('user', JSON.stringify(loggedInUser));
+        }
+        // If existing user, the googleSignIn already handled login
+      } else {
+        // Use mobile Google Sign-In
+        await GoogleSignin.signOut();
+        
+        const userInfo = await GoogleSignin.signIn();
+        const idToken = (userInfo as any).data?.idToken;
+        
+        if (!idToken) {
+          console.log('ℹ️ User canceled Google Sign-In');
+          return;
+        }
+
+        const email = (userInfo as any).data?.user?.email;
+        
+        try {
+          const response = await axios.post(getApiUrl('/auth/google'), { idToken });
+          const { user: loggedInUser, token, isNewUser } = response.data;
+
+          if (isNewUser) {
+            console.log('⚠️ Account does not exist, showing warning modal');
+            setUserEmail(email || 'this email address');
+            setShowAccountNotExistsModal(true);
+            await GoogleSignin.signOut();
           } else {
+            console.log('✅ Google Sign-In completed successfully');
+            
             const { secureStorage } = require('../../../utils/secureStorage');
             await secureStorage.setItem('access_token', token);
-          }
-          
-          // Update auth context
-          setUserState(loggedInUser);
-          
-          if (!isWeb) {
+            setUserState(loggedInUser);
             Alert.alert('Success', 'Welcome back to MediSync!');
           }
-        }
-      } catch (backendError: any) {
-        // If backend returns 400/404, it might mean account doesn't exist
-        if (backendError.response?.status === 400 || backendError.response?.status === 404) {
-          console.log('⚠️ Account does not exist, showing warning modal');
-          setUserEmail(email || 'this email address');
-          setShowAccountNotExistsModal(true);
-          
-          // Sign out the user
-          await GoogleSignin.signOut();
-        } else {
-          throw backendError;
+        } catch (backendError: any) {
+          if (backendError.response?.status === 400 || backendError.response?.status === 404) {
+            console.log('⚠️ Account does not exist, showing warning modal');
+            setUserEmail(email || 'this email address');
+            setShowAccountNotExistsModal(true);
+            await GoogleSignin.signOut();
+          } else {
+            throw backendError;
+          }
         }
       }
     } catch (error: any) {

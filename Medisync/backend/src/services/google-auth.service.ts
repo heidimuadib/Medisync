@@ -60,6 +60,14 @@ export const verifyGoogleToken = async (idToken: string): Promise<GoogleUserInfo
 
 export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientInfo?: any) => {
   try {
+    console.log('🔍 Google auth received:', {
+      googleUserInfo: {
+        email: googleUserInfo.email,
+        given_name: googleUserInfo.given_name,
+        family_name: googleUserInfo.family_name
+      },
+      patientInfo
+    });
 
     // Check if user exists by email
     const existingUser = await findUserByEmail(googleUserInfo.email);
@@ -83,15 +91,17 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
             await pool.query(
               `UPDATE patients 
                SET user_id = $1, 
-                   first_name = COALESCE(first_name, $2),
-                   last_name = COALESCE(last_name, $3),
-                   phone_number = COALESCE(phone_number, $4),
-                   address = COALESCE(address, $5)
-               WHERE id = $6`,
+                   first_name = COALESCE(first_name, $2, $3),
+                   last_name = COALESCE(last_name, $4, $5),
+                   phone_number = COALESCE(phone_number, $6),
+                   address = COALESCE(address, $7)
+               WHERE id = $8`,
               [
                 existingUser.id,
                 partial.first_name,
+                googleUserInfo.given_name || 'First Name',
                 partial.last_name,
+                googleUserInfo.family_name || 'Last Name',
                 partial.phone_number,
                 partial.address,
                 partial.id

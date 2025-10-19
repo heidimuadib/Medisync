@@ -194,6 +194,24 @@ export default function RegisterScreen() {
     setError('');
 
     try {
+      if (isWeb) {
+        // Use web-specific Google auth
+        const result = await googleSignIn();
+        if (result?.isNewUser) {
+          // New user - navigate to profile completion or dashboard
+          console.log('✅ Google Sign-Up completed successfully');
+          if (navigate) {
+            navigate('/profile-completion');
+          }
+        } else {
+          // Existing user - show modal
+          console.log('⚠️ Account already exists, showing warning modal');
+          setExistingUserEmail('this email address');
+          setShowAccountExistsModal(true);
+        }
+        return;
+      }
+
       // 🔥 FORCE SIGN-OUT FIRST - This ensures the Google picker always appears!
       console.log('🔄 Forcing Google Sign-Out to show account picker...');
       await GoogleSignin.signOut();
@@ -232,6 +250,9 @@ export default function RegisterScreen() {
               phone: patientInfo.phone || patientInfo.phone_number || '',
               address: patientInfo.address || ''
             };
+            
+            console.log('🔍 Patient data from API:', patientInfo);
+            console.log('🔍 Existing patient data being sent to Google auth:', existingPatientData);
             
             // Store in a way that ProfileCompletionScreen can access
             if (Platform.OS === 'web') {
