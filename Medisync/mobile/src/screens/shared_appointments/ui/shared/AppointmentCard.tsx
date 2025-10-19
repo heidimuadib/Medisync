@@ -1,10 +1,13 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Alert } from 'react-native';
 import { BaseAppointment, UserRole, AppointmentStatus, StaffAppointment, DoctorAppointment } from '../../types/appointment.types';
 import { appointmentTheme, getStatusColor, getRoleTheme, commonStyles } from '../../theme';
 import { canPerformAction, AppointmentAction } from '../../permissions/rolePermissions';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import { StaffTheme, StaffCard, StatusBadge } from '../../../STAFF/shared';
+import { appointmentService } from '../../services/appointment.service';
+import ReasonPromptModal from './ReasonPromptModal';
+import { useState } from 'react';
 
 interface AppointmentCardProps {
   appointment: BaseAppointment;
@@ -24,6 +27,9 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
   variant = 'default',
   userRole = UserRole.PATIENT,
 }) => {
+  const [showReasonModal, setShowReasonModal] = useState(false);
+  const [cancelLoading, setCancelLoading] = useState(false);
+  
   const roleTheme = getRoleTheme(userRole.toLowerCase() as 'doctor' | 'patient' | 'staff');
   
   const handlePress = () => {
@@ -801,6 +807,38 @@ if (userRole === UserRole.STAFF) {
       )}
 
       {/* Actions */}
+      {showActions && variant === 'detailed' && userRole === UserRole.PATIENT && appointment.status === AppointmentStatus.APPROVED && (
+        <>
+          <View style={styles.actionsContainer}>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.primaryButton]}
+              onPress={() => setShowReasonModal(true)}
+            >
+              <Text style={styles.primaryButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+          <ReasonPromptModal
+            visible={showReasonModal}
+            title="Cancel appointment"
+            placeholder="Reason for cancellation"
+            loading={cancelLoading}
+            onCancel={() => { if (!cancelLoading) setShowReasonModal(false); }}
+            onSubmit={async (reason) => {
+              setCancelLoading(true);
+              try {
+                await appointmentService.cancelPatientAppointment(appointment.id, reason);
+                setShowReasonModal(false);
+                Alert.alert('Cancelled', 'Your appointment has been cancelled.');
+                // Real-time updates will be handled by socket events
+              } catch (err) {
+                Alert.alert('Error', 'Failed to cancel appointment.');
+              } finally {
+                setCancelLoading(false);
+              }
+            }}
+          />
+        </>
+      )}
       {showActions && variant !== 'compact' && (
         <View style={styles.actionsContainer}>
           {appointment.status === AppointmentStatus.SCHEDULED && (

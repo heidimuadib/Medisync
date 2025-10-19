@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Alert } from 'react-native';
+import { useAppointmentContext } from '../context';
 import {
   BaseAppointment,
   DoctorAppointment,
@@ -15,7 +16,6 @@ import {
   UserRole
 } from '../types/appointment.types';
 import { appointmentService } from '../services/appointment.service';
-import { useAppointmentContext } from '../context';
 
 // Base hook interface
 interface UseAppointmentsProps {
@@ -30,8 +30,9 @@ interface UseAppointmentsProps {
 export const useDoctorAppointments = (
   initialFilters: DoctorAppointmentFilters = {},
   options: { autoRefresh?: boolean; refreshInterval?: number } = {}
-): UseAppointmentsReturn<DoctorAppointment> => {
+): UseAppointmentsReturn<DoctorAppointment, DoctorAppointmentFilters> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
+  const { setRefreshCallback } = useAppointmentContext();
   
   const [appointments, setAppointments] = useState<DoctorAppointment[]>([]);
   const [stats, setStats] = useState<AppointmentStats>({
@@ -90,6 +91,11 @@ export const useDoctorAppointments = (
   const refreshAppointments = useCallback(async () => {
     await loadAppointments(1, true);
   }, [loadAppointments]);
+
+  // Register refresh callback with context for socket events
+  useEffect(() => {
+    setRefreshCallback(refreshAppointments);
+  }, [setRefreshCallback, refreshAppointments]);
 
   // Load more appointments
   const loadMoreAppointments = useCallback(async () => {
@@ -177,7 +183,7 @@ export const useDoctorAppointments = (
 export const usePatientAppointments = (
   initialFilters: PatientAppointmentFilters = {},
   options: { autoRefresh?: boolean; refreshInterval?: number; initialLoad?: boolean } = {}
-): UseAppointmentsReturn<PatientAppointment> => {
+): UseAppointmentsReturn<PatientAppointment, PatientAppointmentFilters> => {
   const { autoRefresh = false, refreshInterval = 30000, initialLoad = true } = options;
   
   // Get context for optimistic updates
@@ -312,7 +318,7 @@ export const usePatientAppointments = (
 export const useStaffAppointments = (
   initialFilters: StaffAppointmentFilters = {},
   options: { autoRefresh?: boolean; refreshInterval?: number } = {}
-): UseAppointmentsReturn<StaffAppointment> => {
+): UseAppointmentsReturn<StaffAppointment, StaffAppointmentFilters> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
   
   // Get context for refresh callback registration

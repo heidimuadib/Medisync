@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Alert, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDoctorAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
+import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
 import {
   DoctorAppointment,
   BaseAppointment,
@@ -53,6 +54,9 @@ export default function AppointmentsScreen() {
     getAvailableActions
   } = useAppointmentManagement(UserRole.DOCTOR);
 
+  // Enable real-time socket updates
+  useAppointmentSocket();
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -64,6 +68,43 @@ export default function AppointmentsScreen() {
 
   const handleAppointmentPress = useCallback((appointment: BaseAppointment) => {
     const doctorAppointment = appointment as DoctorAppointment;
+    
+    // Check if this is multiple appointments from calendar
+    if ((appointment as any)._isMultipleAppointments && (appointment as any)._allAppointments) {
+      const allAppointments = (appointment as any)._allAppointments as DoctorAppointment[];
+      const appointmentCount = allAppointments.length;
+      
+      if (appointmentCount === 1) {
+        // Single appointment - show details
+        showSingleAppointmentDetails(allAppointments[0]);
+      } else {
+        // Multiple appointments - show list
+        const appointmentList = allAppointments.map((apt, index) => {
+          const time = apt.appointmentDate || 'No date';
+          const status = apt.status;
+          const patientName = `${apt.patient.firstName} ${apt.patient.lastName}`;
+          return `${index + 1}. ${patientName} - ${time} (${status})`;
+        }).join('\n');
+        
+        Alert.alert(
+          `Appointments for ${doctorAppointment.appointmentDate}`,
+          `Found ${appointmentCount} appointment(s):\n\n${appointmentList}`,
+          [
+            { text: 'Close', style: 'cancel' },
+            { text: 'View All', onPress: () => {
+              // Switch to card view to show all appointments
+              setViewMode('card');
+            }}
+          ]
+        );
+      }
+    } else {
+      // Single appointment from list
+      showSingleAppointmentDetails(doctorAppointment);
+    }
+  }, [addNotesWithInput]);
+
+  const showSingleAppointmentDetails = useCallback((doctorAppointment: DoctorAppointment) => {
     const dob = (doctorAppointment.patient as any)?.dateOfBirth;
     const gender = (doctorAppointment.patient as any)?.gender;
     const address = (doctorAppointment.patient as any)?.address;
@@ -85,12 +126,23 @@ export default function AppointmentsScreen() {
     if (shortAddress) metaParts.push(shortAddress);
     const compactMeta = metaParts.length ? `\n${metaParts.join(' • ')}` : '';
 
+    let detailReason;
+    if (doctorAppointment.status === 'CANCELLED') {
+      let reasonText = doctorAppointment.notes || 'No reason specified';
+      let cancelledBy = '';
+      if (reasonText.match(/by staff/i)) cancelledBy = '(Cancelled by STAFF)';
+      else if (reasonText.match(/by patient/i)) cancelledBy = '(Cancelled by PATIENT)';
+      detailReason = `Cancellation Reason: ${reasonText} ${cancelledBy}`;
+    } else {
+      detailReason = `Reason: ${doctorAppointment.reasonForVisit || 'Not specified'}`;
+    }
+
     Alert.alert(
       'Appointment Details',
       `Patient: ${doctorAppointment.patient.firstName} ${doctorAppointment.patient.lastName}\n` +
       `Date: ${doctorAppointment.appointmentDate}\n` +
       `Status: ${doctorAppointment.status}\n` +
-      `Reason: ${doctorAppointment.reasonForVisit || 'Not specified'}` +
+      `${detailReason}` +
       compactMeta,
       [
         { text: 'Close', style: 'cancel' },

@@ -1,14 +1,15 @@
-import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ActivityIndicator } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ActivityIndicator, Alert, Platform, ScrollView, Dimensions } from 'react-native';
 import { StaffAppointment } from '../../types/appointment.types';
 import { StaffTheme } from '../../../STAFF/shared';
 import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
+import ReasonPromptModal from '../shared/ReasonPromptModal';
 
 interface AppointmentDetailsModalProps {
   appointment: StaffAppointment | null;
   visible: boolean;
   onClose: () => void;
-  onStatusUpdate: (id: string, status: string) => void;
+  onStatusUpdate: (id: string, status: string, reason?: string) => void;
   isUpdatingStatus: string | null;
 }
 
@@ -19,6 +20,9 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
   onStatusUpdate, 
   isUpdatingStatus
 }) => {
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelLoading, setCancelLoading] = useState(false);
+  
   if (!appointment) return null;
 
   const getStatusVariant = (status: string) => {
@@ -45,6 +49,8 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
     });
   };
 
+  const maxModalHeight = Math.min(Dimensions.get('window').height * 0.9, 600);
+
   return (
     <Modal
       visible={visible}
@@ -54,117 +60,128 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
       statusBarTranslucent={true}
     >
       <View style={styles.modalOverlay}>
-        <View style={styles.modalContainer}>
+        <View style={[styles.modalContainer, {maxHeight: maxModalHeight, minHeight: undefined, width: '94%', maxWidth: 500}]}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Appointment Details</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <TouchableOpacity 
+              onPress={onClose} 
+              style={styles.closeButton} 
+              accessibilityLabel="Close details" 
+              testID="close-modal-button"
+              hitSlop={{top: 12, left: 12, right: 12, bottom: 12}}
+            >
               <Text style={styles.closeButtonText}>✕</Text>
             </TouchableOpacity>
           </View>
-          
-          <View style={styles.modalContent}>
-            <View style={styles.modalSection}>
-              <Text style={styles.sectionTitle}>Patient Information</Text>
-              <View style={styles.patientInfoModal}>
-                <ProfileImage
-                  user={appointment.patient}
-                  size={60}
-                  backgroundColor={StaffTheme.colors.primary}
-                  textColor="#FFFFFF"
-                  showBorder={false}
-                  style={styles.patientAvatarModal}
-                />
-                <View style={styles.patientDetailsModal}>
-                  <Text style={styles.patientNameModal}>
-                    {appointment.patient.firstName} {appointment.patient.lastName}
-                  </Text>
-                  
-                  {/* Age and Gender */}
-                  {(() => {
-                    const calculateAge = (dob: string | undefined): string | null => {
-                      if (!dob) return null;
-                      const birthDate = new Date(dob);
-                      const today = new Date();
-                      let age = today.getFullYear() - birthDate.getFullYear();
-                      const monthDiff = today.getMonth() - birthDate.getMonth();
-                      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-                        age--;
-                      }
-                      return age >= 0 ? `${age} years old` : null;
-                    };
-                    
-                    const age = calculateAge(appointment.patient.dateOfBirth);
-                    const genderDisplay = appointment.patient.gender ? 
-                      appointment.patient.gender.charAt(0).toUpperCase() + 
-                      appointment.patient.gender.slice(1).toLowerCase().replace('_', ' ') : null;
-                    
-                    return (age || genderDisplay) && (
-                      <View style={styles.patientMetaRow}>
-                        {age && <Text style={styles.patientMetaText}>{age}</Text>}
-                        {age && genderDisplay && <Text style={styles.patientMetaSeparator}> • </Text>}
-                        {genderDisplay && <Text style={styles.patientMetaText}>{genderDisplay}</Text>}
-                      </View>
-                    );
-                  })()}
-                  
-                  <Text style={styles.patientEmailModal}>
-                    {appointment.patient.email}
-                  </Text>
-                  {appointment.patient.phoneNumber && (
-                    <Text style={styles.patientPhoneModal}>
-                      {appointment.patient.phoneNumber}
+          <ScrollView style={{flexGrow: 1}} contentContainerStyle={{flexGrow: 1, paddingBottom: 20}}>
+            <View style={styles.modalContent}>
+              <View style={styles.modalSection}>
+                <Text style={styles.sectionTitle}>Patient Information</Text>
+                <View style={styles.patientInfoModal}>
+                  <ProfileImage
+                    user={appointment.patient}
+                    size={60}
+                    backgroundColor={StaffTheme.colors.primary}
+                    textColor="#FFFFFF"
+                    showBorder={false}
+                    style={styles.patientAvatarModal}
+                  />
+                  <View style={styles.patientDetailsModal}>
+                    <Text style={styles.patientNameModal}>
+                      {appointment.patient.firstName} {appointment.patient.lastName}
                     </Text>
-                  )}
-                  {appointment.patient.address && (
-                    <Text style={styles.patientAddressModal}>
-                      📍 {appointment.patient.address}
+                    
+                    {/* Age and Gender */}
+                    {(() => {
+                      const calculateAge = (dob: string | undefined): string | null => {
+                        if (!dob) return null;
+                        const birthDate = new Date(dob);
+                        const today = new Date();
+                        let age = today.getFullYear() - birthDate.getFullYear();
+                        const monthDiff = today.getMonth() - birthDate.getMonth();
+                        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+                          age--;
+                        }
+                        return age >= 0 ? `${age} years old` : null;
+                      };
+                      
+                      const age = calculateAge(appointment.patient.dateOfBirth);
+                      const genderDisplay = appointment.patient.gender ? 
+                        appointment.patient.gender.charAt(0).toUpperCase() + 
+                        appointment.patient.gender.slice(1).toLowerCase().replace('_', ' ') : null;
+                      
+                      return (age || genderDisplay) && (
+                        <View style={styles.patientMetaRow}>
+                          {age && <Text style={styles.patientMetaText}>{age}</Text>}
+                          {age && genderDisplay && <Text style={styles.patientMetaSeparator}> • </Text>}
+                          {genderDisplay && <Text style={styles.patientMetaText}>{genderDisplay}</Text>}
+                        </View>
+                      );
+                    })()}
+                    
+                    <Text style={styles.patientEmailModal}>
+                      {appointment.patient.email}
                     </Text>
-                  )}
+                    {appointment.patient.phoneNumber && (
+                      <Text style={styles.patientPhoneModal}>
+                        {appointment.patient.phoneNumber}
+                      </Text>
+                    )}
+                    {appointment.patient.address && (
+                      <Text style={styles.patientAddressModal}>
+                        📍 {appointment.patient.address}
+                      </Text>
+                    )}
+                  </View>
                 </View>
               </View>
-            </View>
 
-            <View style={styles.modalSection}>
-              <Text style={styles.sectionTitle}>Appointment Details</Text>
-              <View style={styles.detailRowModal}>
-                <Text style={styles.detailIconModal}>📅</Text>
-                <Text style={styles.detailTextModal}>
-                  {formatDate(appointment.appointmentDate)}
-                </Text>
-              </View>
-              <View style={styles.detailRowModal}>
-                <Text style={styles.detailIconModal}>👨‍⚕️</Text>
-                <Text style={styles.detailTextModal}>
-                  Dr. {appointment.doctor.firstName} {appointment.doctor.lastName}
-                </Text>
-              </View>
-              <View style={styles.detailRowModal}>
-                <Text style={styles.detailIconModal}>🏥</Text>
-                <Text style={styles.detailTextModal}>
-                  {appointment.doctor.specialization}
-                </Text>
-              </View>
-              <View style={styles.detailRowModal}>
-                <Text style={styles.detailIconModal}>📊</Text>
-                <Text style={styles.detailTextModal}>
-                  Status: <Text style={[styles.statusText, { color: StaffTheme.colors[getStatusVariant(appointment.status)] }]}>
-                    {appointment.status}
-                  </Text>
-                </Text>
-              </View>
-              {appointment.reasonForVisit && (
+              <View style={styles.modalSection}>
+                <Text style={styles.sectionTitle}>Appointment Details</Text>
                 <View style={styles.detailRowModal}>
-                  <Text style={styles.detailIconModal}>📝</Text>
+                  <Text style={styles.detailIconModal}>📅</Text>
                   <Text style={styles.detailTextModal}>
-                    {appointment.reasonForVisit}
+                    {formatDate(appointment.appointmentDate)}
                   </Text>
                 </View>
-              )}
-            </View>
+                <View style={styles.detailRowModal}>
+                  <Text style={styles.detailIconModal}>👨‍⚕️</Text>
+                  <Text style={styles.detailTextModal}>
+                    Dr. {appointment.doctor.firstName} {appointment.doctor.lastName}
+                  </Text>
+                </View>
+                <View style={styles.detailRowModal}>
+                  <Text style={styles.detailIconModal}>🏥</Text>
+                  <Text style={styles.detailTextModal}>
+                    {appointment.doctor.specialization}
+                  </Text>
+                </View>
+                <View style={styles.detailRowModal}>
+                  <Text style={styles.detailIconModal}>📊</Text>
+                  <Text style={styles.detailTextModal}>
+                    Status: <Text style={[styles.statusText, { color: StaffTheme.colors[getStatusVariant(appointment.status)] }]}>
+                      {appointment.status}
+                    </Text>
+                  </Text>
+                </View>
+                {appointment.reasonForVisit && (
+                  <View style={styles.detailRowModal}>
+                    <Text style={styles.detailIconModal}>📝</Text>
+                    <Text style={styles.detailTextModal}>
+                      {appointment.reasonForVisit}
+                    </Text>
+                  </View>
+                )}
+                {appointment.status === 'CANCELLED' && appointment.cancellationReason && (
+                  <View style={styles.detailRowModal}>
+                    <Text style={styles.detailIconModal}>⨉</Text>
+                    <Text style={styles.detailTextModal}>Cancel Reason: {appointment.cancellationReason}</Text>
+                  </View>
+                )}
+              </View>
 
-            <View style={styles.modalSection}>
-              <Text style={styles.sectionTitle}>Actions</Text>
-              <View style={styles.actionButtons}>
+              <View style={styles.modalSection}>
+                <Text style={styles.sectionTitle}>Actions</Text>
                 {appointment.status === 'PENDING' && (
                   <>
                     <TouchableOpacity 
@@ -200,27 +217,54 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
                   </>
                 )}
                 {appointment.status === 'APPROVED' && (
-                  <TouchableOpacity 
-                    style={[
-                      styles.actionButton, 
-                      styles.completeButton,
-                      isUpdatingStatus === appointment.id && styles.actionButtonDisabled
-                    ]}
-                    onPress={() => onStatusUpdate(appointment.id, 'COMPLETED')}
-                    disabled={isUpdatingStatus === appointment.id}
-                  >
-                    {isUpdatingStatus === appointment.id ? (
-                      <ActivityIndicator size="small" color="#ffffff" />
-                    ) : (
-                      <Text style={styles.actionButtonText}>✓ Mark Complete</Text>
-                    )}
-                  </TouchableOpacity>
+                  <View style={styles.actionButtons}>
+                    <TouchableOpacity 
+                      style={[styles.actionButton, styles.completeButton, isUpdatingStatus === appointment.id && styles.actionButtonDisabled]}
+                      onPress={() => onStatusUpdate(appointment.id, 'COMPLETED')}
+                      disabled={isUpdatingStatus === appointment.id}
+                    >
+                      {isUpdatingStatus === appointment.id ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Text style={styles.actionButtonText}>✓ Mark Complete</Text>
+                      )}
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionButton, styles.rejectButton, isUpdatingStatus === appointment.id && styles.actionButtonDisabled]}
+                      onPress={() => setShowCancelModal(true)}
+                      disabled={isUpdatingStatus === appointment.id}
+                    >
+                      {isUpdatingStatus === appointment.id ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Text style={styles.actionButtonText}>⨉ Cancel</Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
                 )}
               </View>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </View>
+      <ReasonPromptModal
+        visible={showCancelModal}
+        title="Cancel Appointment"
+        placeholder="Reason for cancellation"
+        loading={cancelLoading}
+        onCancel={() => { if (!cancelLoading) setShowCancelModal(false); }}
+        onSubmit={async (reason) => {
+          setCancelLoading(true);
+          try {
+            onStatusUpdate(appointment.id, 'CANCELLED', reason);
+            setShowCancelModal(false);
+          } catch (err) {
+            Alert.alert('Error', 'Failed to cancel appointment.');
+          } finally {
+            setCancelLoading(false);
+          }
+        }}
+      />
     </Modal>
   );
 };
@@ -237,10 +281,6 @@ const styles = StyleSheet.create({
   modalContainer: {
     backgroundColor: StaffTheme.colors.cardBackground,
     borderRadius: StaffTheme.borderRadius.xl,
-    maxHeight: '85%',
-    minHeight: 400,
-    width: '100%',
-    maxWidth: 500,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.25,

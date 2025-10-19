@@ -67,21 +67,22 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
       showPast: showPast === 'true'
     });
     
-    // Removed verbose debug logging of appointments count
+    // Get ALL appointments for accurate statistics (without ANY filters)
+    const allAppointments = await patientService.getPatientAppointments(patientId, {});
     
-    // Calculate basic stats
+    // Calculate basic stats from ALL appointments
     const stats = {
-      total: appointments.length,
-      scheduled: appointments.filter((apt: any) => apt.status === 'SCHEDULED' || apt.status === 'PENDING').length,
-      completed: appointments.filter((apt: any) => apt.status === 'COMPLETED').length,
-      cancelled: appointments.filter((apt: any) => apt.status === 'CANCELLED').length,
-      noShow: appointments.filter((apt: any) => apt.status === 'NO_SHOW').length,
-      inProgress: appointments.filter((apt: any) => apt.status === 'IN_PROGRESS').length,
-      pending: appointments.filter((apt: any) => apt.status === 'PENDING').length,
-      approved: appointments.filter((apt: any) => apt.status === 'APPROVED').length,
-      rejected: appointments.filter((apt: any) => apt.status === 'REJECTED').length,
-      todayCount: appointments.filter((apt: any) => apt.appointment_date === new Date().toISOString().split('T')[0]).length,
-      thisWeekCount: appointments.filter((apt: any) => {
+      total: allAppointments.length,
+      scheduled: allAppointments.filter((apt: any) => apt.status === 'SCHEDULED' || apt.status === 'PENDING').length,
+      completed: allAppointments.filter((apt: any) => apt.status === 'COMPLETED').length,
+      cancelled: allAppointments.filter((apt: any) => apt.status === 'CANCELLED').length,
+      noShow: allAppointments.filter((apt: any) => apt.status === 'NO_SHOW').length,
+      inProgress: allAppointments.filter((apt: any) => apt.status === 'IN_PROGRESS').length,
+      pending: allAppointments.filter((apt: any) => apt.status === 'PENDING').length,
+      approved: allAppointments.filter((apt: any) => apt.status === 'APPROVED').length,
+      rejected: allAppointments.filter((apt: any) => apt.status === 'REJECTED').length,
+      todayCount: allAppointments.filter((apt: any) => apt.appointment_date === new Date().toISOString().split('T')[0]).length,
+      thisWeekCount: allAppointments.filter((apt: any) => {
         const aptDate = new Date(apt.appointment_date);
         const today = new Date();
         const weekStart = new Date(today.setDate(today.getDate() - today.getDay()));
@@ -213,8 +214,55 @@ export const cancelAppointment = async (req: Request, res: Response) => {
   try {
     const patientUserId = (req as any).user.id;
     const { id } = req.params;
+    const { reason } = req.body || {};
     
-    await patientService.cancelPatientAppointment(patientUserId, id);
+    await patientService.cancelPatientAppointment(patientUserId, id, reason);
+    
+    // Get appointment details with patient and doctor info for socket notifications
+    const { pool } = await import('../../../config/database');
+    const appointmentDetails = await pool.query(`
+      SELECT 
+        a.id,
+        a.appointment_date,
+        a.status,
+        a.reason_for_visit,
+        a.created_at,
+        a.updated_at,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        p.user_id as patient_user_id,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        d.user_id as doctor_user_id,
+        d.specialization as doctor_specialization
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.id = $1
+    `, [id]);
+    
+    // Emit socket events for real-time updates
+    try {
+      const io = (global as any).io;
+      if (io && appointmentDetails.rows.length > 0) {
+        const appointment = appointmentDetails.rows[0];
+        
+        // Notify patient
+        if (appointment.patient_user_id) {
+          io.to(`appointment:patient:${appointment.patient_user_id}`).emit('appointment:updated', { appointment });
+        }
+        // Notify doctor
+        if (appointment.doctor_user_id) {
+          io.to(`appointment:doctor:${appointment.doctor_user_id}`).emit('appointment:updated', { appointment });
+        }
+        // Notify staff
+        io.to('staff:all').emit('appointment:updated', { appointment });
+        // Global broadcast
+        io.emit('appointment:updated', { appointment });
+      }
+    } catch (socketError) {
+      console.error('Socket emission failed:', socketError);
+    }
     
     res.status(200).json({ message: 'Appointment cancelled successfully' });
   } catch (error: any) {

@@ -3,7 +3,7 @@ import { PatientAppointment, AppointmentStatus } from '../types/appointment.type
 import type { PatientAppointmentFilters } from '../types/appointment.types';
 
 export const useAppointmentScreenLogic = () => {
-  const [filters, setFilters] = useState<PatientAppointmentFilters>({ status: 'PENDING' }); // Start with pending filter
+  const [filters, setFilters] = useState<PatientAppointmentFilters>({ status: AppointmentStatus.PENDING }); // Start with pending filter
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('pending');
   const [isInitialized, setIsInitialized] = useState(false);
@@ -18,16 +18,16 @@ export const useAppointmentScreenLogic = () => {
     let newFilters: PatientAppointmentFilters = {};
     
     if (tabId === 'pending') {
-      newFilters.status = 'PENDING';
+      newFilters.status = AppointmentStatus.PENDING;
     } else if (tabId === 'approved') {
-      newFilters.status = 'APPROVED';
+      newFilters.status = AppointmentStatus.APPROVED;
     } else if (tabId === 'today') {
       const today = new Date().toISOString().split('T')[0];
       newFilters.dateFrom = today;
       newFilters.dateTo = today;
     } else if (tabId === 'past') {
       newFilters.showPast = true;
-      newFilters.status = 'COMPLETED,REJECTED';
+      newFilters.status = 'COMPLETED,REJECTED,CANCELLED'; // Include cancelled appointments in past tab
     }
     
     setFilters(newFilters);
@@ -43,7 +43,7 @@ export const useAppointmentScreenLogic = () => {
     { id: 'pending', label: 'Pending', count: stats?.pending || 0 },
     { id: 'approved', label: 'Approved', count: stats?.approved || 0 },
     { id: 'today', label: 'Today', count: stats?.todayCount || 0 },
-    { id: 'past', label: 'Past', count: (stats?.completed || 0) + (stats?.rejected || 0) }
+    { id: 'past', label: 'Past', count: (stats?.completed || 0) + (stats?.rejected || 0) + (stats?.cancelled || 0) }
   ], []);
 
   // Filter appointments based on active tab (now handled by backend)

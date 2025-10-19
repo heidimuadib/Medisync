@@ -15,10 +15,17 @@ import {
 } from '../../shared_appointments';
 import { FloatingAppointmentAction } from '../../shared_appointments';
 import { BookingFlow, DoctorDetails } from '../../shared_appointments';
+import AppointmentDetailsModal from '../../shared_appointments/ui/patient/AppointmentDetailsModal';
+import { appointmentService } from '../../shared_appointments/services/appointment.service';
 
 export default function AppointmentsScreenBaseWeb() {
   const [showBooking, setShowBooking] = useState(false);
   const [viewDoctor, setViewDoctor] = useState<any | null>(null);
+  
+  // Modal state
+  const [selectedAppointment, setSelectedAppointment] = useState<PatientAppointment | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
   
   // Use shared logic hook
   const {
@@ -84,6 +91,36 @@ export default function AppointmentsScreenBaseWeb() {
   const handleCloseDoctorDetails = useCallback(() => {
     setViewDoctor(null);
   }, []);
+
+  // Modal handlers
+  const handleAppointmentModalPress = useCallback((appointment: PatientAppointment) => {
+    setSelectedAppointment(appointment);
+    setModalVisible(true);
+  }, []);
+
+  const handleCloseModal = useCallback(() => {
+    setModalVisible(false);
+    setSelectedAppointment(null);
+  }, []);
+
+  const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string, reason?: string) => {
+    setIsUpdatingStatus(appointmentId);
+    try {
+      if (newStatus === 'CANCELLED') {
+        if (!reason || !reason.trim()) {
+          setIsUpdatingStatus(null);
+          return;
+        }
+        await appointmentService.cancelPatientAppointment(appointmentId, reason);
+        await refreshAppointments();
+        handleCloseModal();
+      }
+    } catch (error) {
+      console.error('Error updating appointment status:', error);
+    } finally {
+      setIsUpdatingStatus(null);
+    }
+  }, [refreshAppointments, handleCloseModal]);
 
   // Tabs configuration
   const tabsData = useMemo(() => getTabsData(stats), [stats, getTabsData]);
@@ -151,7 +188,7 @@ export default function AppointmentsScreenBaseWeb() {
       <AppointmentList
         appointments={filteredAppointments}
         loading={loading}
-        onAppointmentPress={handleAppointmentPress}
+        onAppointmentPress={handleAppointmentModalPress}
         onAppointmentAction={handleAppointmentAction}
         showFilters={false}
         filters={filters}
@@ -162,6 +199,14 @@ export default function AppointmentsScreenBaseWeb() {
         onEndReached={handleLoadMore}
       />
       <FloatingAppointmentAction onPress={handleBookNewAppointment} />
+      
+      <AppointmentDetailsModal
+        appointment={selectedAppointment}
+        visible={modalVisible}
+        onClose={handleCloseModal}
+        onStatusUpdate={handleStatusUpdate}
+        isUpdatingStatus={isUpdatingStatus}
+      />
     </View>
   );
 }

@@ -121,7 +121,8 @@ export interface DoctorAppointmentFilters extends AppointmentFilters {
 }
 
 // Patient-specific filters
-export interface PatientAppointmentFilters extends AppointmentFilters {
+export interface PatientAppointmentFilters extends Omit<AppointmentFilters, 'status'> {
+  status?: AppointmentStatus | string; // Allow comma-separated strings for multiple statuses
   doctorName?: string;
   showUpcoming?: boolean;
   showPast?: boolean;
@@ -229,13 +230,13 @@ export interface AppointmentError {
 }
 
 // Hook return types
-export interface UseAppointmentsReturn<T = BaseAppointment> {
+export interface UseAppointmentsReturn<T = BaseAppointment, F = AppointmentFilters> {
   appointments: T[];
   stats: AppointmentStats;
   loading: boolean;
   error: AppointmentError | null;
-  filters: AppointmentFilters;
-  setFilters: (filters: Partial<AppointmentFilters>) => void;
+  filters: F;
+  setFilters: (filters: Partial<F>) => void;
   refreshAppointments: () => Promise<void>;
   loadMoreAppointments: () => Promise<void>;
   hasMore: boolean;

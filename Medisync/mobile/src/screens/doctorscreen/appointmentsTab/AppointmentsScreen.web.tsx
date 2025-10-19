@@ -1,7 +1,8 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useDoctorAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
+import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
 import {
   DoctorAppointment,
   UserRole,
@@ -52,6 +53,9 @@ export default function AppointmentsScreen() {
     cancelWithReason
   } = useAppointmentManagement(UserRole.DOCTOR);
 
+  // Enable real-time socket updates
+  useAppointmentSocket();
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -63,7 +67,27 @@ export default function AppointmentsScreen() {
 
   const handleAppointmentPress = useCallback((appointment: BaseAppointment) => {
     const docAppt = appointment as DoctorAppointment;
-    setViewing(docAppt);
+    
+    // Check if this is multiple appointments from calendar
+    if ((appointment as any)._isMultipleAppointments && (appointment as any)._allAppointments) {
+      const allAppointments = (appointment as any)._allAppointments as DoctorAppointment[];
+      const appointmentCount = allAppointments.length;
+      
+      if (appointmentCount === 1) {
+        // Single appointment - show details
+        setViewing(allAppointments[0]);
+      } else {
+        // Multiple appointments - show first one but indicate there are more
+        setViewing({
+          ...allAppointments[0],
+          _isMultipleAppointments: true,
+          _allAppointments: allAppointments
+        } as any);
+      }
+    } else {
+      // Single appointment from list
+      setViewing(docAppt);
+    }
   }, []);
 
   const handleAppointmentAction = useCallback((action: string, appointment: BaseAppointment) => {
@@ -215,12 +239,68 @@ export default function AppointmentsScreen() {
       {/* Modal for rich appointment details */}
       <Modal visible={!!viewing} onClose={() => setViewing(null)}>
         {viewing && (
-          <AppointmentCard
-            appointment={viewing}
-            userRole={UserRole.DOCTOR}
-            showActions={false}
-            variant="detailed"
-          />
+          <View style={styles.modalContent}>
+            {(viewing as any)._isMultipleAppointments && (viewing as any)._allAppointments ? (
+              <View>
+                <Text style={styles.modalTitle}>
+                  Appointments for {(viewing as any).appointmentDate}
+                </Text>
+                <Text style={styles.modalSubtitle}>
+                  Found {(viewing as any)._allAppointments.length} appointment(s)
+                </Text>
+                <ScrollView style={styles.appointmentList}>
+                  {(viewing as any)._allAppointments.map((apt: DoctorAppointment, index: number) => (
+                    <TouchableOpacity
+                      key={apt.id}
+                      style={styles.appointmentItem}
+                      onPress={() => setViewing(apt)}
+                    >
+                      <Text style={styles.appointmentNumber}>{index + 1}.</Text>
+                      <View style={styles.appointmentDetails}>
+                        <Text style={styles.patientName}>
+                          {apt.patient.firstName} {apt.patient.lastName}
+                        </Text>
+                        <Text style={styles.appointmentTime}>
+                          {apt.appointmentDate || 'No date'} - {apt.status}
+                        </Text>
+                        <Text style={styles.reasonText}>
+                          {apt.reasonForVisit || 'No reason specified'}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <TouchableOpacity
+                  style={styles.viewAllButton}
+                  onPress={() => {
+                    setViewing(null);
+                    setViewMode('card');
+                  }}
+                >
+                  <Text style={styles.viewAllButtonText}>View All in List</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View>
+                <AppointmentCard
+                  appointment={viewing}
+                  userRole={UserRole.DOCTOR}
+                  showActions={false}
+                  variant="detailed"
+                />
+                {/* Cancellation Reason */}
+                {viewing.status === 'CANCELLED' && (
+                  <View style={{ marginTop: 16, padding: 12, backgroundColor: '#FEF2F2', borderColor: '#F87171', borderWidth: 1, borderRadius: 8 }}>
+                    <Text style={{ color: '#B91C1C', fontSize: 16, fontWeight: 'bold', marginBottom: 4 }}>Cancellation Reason</Text>
+                    <Text style={{ color: '#B91C1C', fontSize: 14 }}>
+                      {viewing.notes || 'No reason specified'}
+                      {viewing.notes && (viewing.notes.match(/by staff/i) ? ' (by STAFF)' : viewing.notes.match(/by patient/i) ? ' (by PATIENT)' : '')}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+          </View>
         )}
       </Modal>
     </View>
@@ -258,6 +338,75 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#EF4444',
     textAlign: 'center',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 20,
+    maxWidth: 600,
+    maxHeight: '80vh',
+    width: '90%',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 8,
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 16,
+  },
+  appointmentList: {
+    maxHeight: 300,
+    marginBottom: 16,
+  },
+  appointmentItem: {
+    flexDirection: 'row',
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    backgroundColor: '#F9FAFB',
+    marginBottom: 8,
+    borderRadius: 8,
+  },
+  appointmentNumber: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#3B82F6',
+    marginRight: 12,
+    minWidth: 24,
+  },
+  appointmentDetails: {
+    flex: 1,
+  },
+  patientName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  appointmentTime: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 2,
+  },
+  reasonText: {
+    fontSize: 12,
+    color: '#9CA3AF',
+  },
+  viewAllButton: {
+    backgroundColor: '#3B82F6',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  viewAllButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

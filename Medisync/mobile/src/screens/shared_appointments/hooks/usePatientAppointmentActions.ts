@@ -79,17 +79,11 @@ export const usePatientAppointmentActions = (): UsePatientAppointmentActionsRetu
   }, [handleAction]);
 
 
-  // Show appointment details
+  // Show appointment details - this will be handled by the parent component
   const showAppointmentDetails = useCallback((appointment: PatientAppointment) => {
-    const details = `
-Doctor: ${appointment.doctor.firstName} ${appointment.doctor.lastName}
-Date: ${appointment.appointmentDate}
-Status: ${appointment.status}
-Reason: ${appointment.reasonForVisit || 'Not specified'}
-Notes: ${appointment.notes || 'None'}
-    `.trim();
-
-    Alert.alert('Appointment Details', details, [{ text: 'OK' }]);
+    // This function is now just a placeholder - the actual modal will be shown by the parent component
+    // The parent component should handle showing the AppointmentDetailsModal
+    console.log('showAppointmentDetails called for appointment:', appointment.id);
   }, []);
 
   // Confirm action

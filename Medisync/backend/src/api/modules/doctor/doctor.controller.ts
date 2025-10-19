@@ -250,7 +250,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       query += ` AND a.status = $${++paramCount}`; 
       queryParams.push(status); 
     } else {
-      query += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED')`;
+      query += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')`;
     }
     if (dateFrom) { query += ` AND a.appointment_date >= $${++paramCount}`; queryParams.push(dateFrom); }
     if (dateTo) { query += ` AND a.appointment_date <= $${++paramCount}`; queryParams.push(dateTo); }

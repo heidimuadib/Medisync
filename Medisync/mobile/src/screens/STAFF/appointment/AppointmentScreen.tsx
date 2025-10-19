@@ -106,12 +106,11 @@ export default function StaffAppointmentScreen() {
     setSelectedAppointment(null);
   }, []);
 
-  const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string) => {
+  const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string, reason?: string) => {
     setIsUpdatingStatus(appointmentId);
     try {
       if (newStatus === 'APPROVED') {
         await approveAppointment(appointmentId);
-        // Refresh in parallel for faster UI update
         await Promise.all([
           refreshAppointments(),
           loadOverallStats()
@@ -120,33 +119,35 @@ export default function StaffAppointmentScreen() {
       } else if (newStatus === 'REJECTED') {
         const doReject = async (reason: string) => {
           await rejectAppointment(appointmentId, reason);
-          // Refresh in parallel for faster UI update
           await Promise.all([
             refreshAppointments(),
             loadOverallStats()
           ]);
           handleCloseModal();
         };
-        
         Alert.alert(
           'Reject Appointment',
           'Are you sure you want to reject this appointment?',
           [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-              onPress: () => setIsUpdatingStatus(null)
-            },
-            {
-              text: 'Reject',
-              style: 'destructive',
-              onPress: () => doReject('Rejected by staff')
-            }
+            { text: 'Cancel', style: 'cancel', onPress: () => setIsUpdatingStatus(null) },
+            { text: 'Reject', style: 'destructive', onPress: () => doReject('Rejected by staff') }
           ]
         );
+      } else if (newStatus === 'CANCELLED') {
+        if (!reason || !reason.trim()) {
+          setIsUpdatingStatus(null);
+          Alert.alert('Error', 'Cancellation reason is required.');
+          return;
+        }
+        if (!appointmentService.cancelStaffAppointment) throw new Error('No cancelStaffAppointment method');
+        await appointmentService.cancelStaffAppointment(appointmentId, reason);
+        await Promise.all([
+          refreshAppointments(),
+          loadOverallStats()
+        ]);
+        handleCloseModal();
       } else {
         await updateStatus(appointmentId, newStatus as any);
-        // Refresh in parallel for faster UI update
         await Promise.all([
           refreshAppointments(),
           loadOverallStats()

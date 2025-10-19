@@ -228,17 +228,28 @@ export const bookPatientAppointment = async (
 
 export const cancelPatientAppointment = async (
   patientUserId: string,
-  appointmentId: string
+  appointmentId: string,
+  reason?: string
 ) => {
   const verify = await pool.query(
     `SELECT a.id
      FROM appointments a
      JOIN patients p ON a.patient_id = p.id
-     WHERE a.id = $1 AND p.user_id = $2 AND a.status = 'PENDING'`,
+     WHERE a.id = $1 AND p.user_id = $2 AND a.status IN ('PENDING', 'APPROVED')`,
     [appointmentId, patientUserId]
   );
   if (verify.rowCount === 0) { throw new Error('Appointment not cancellable or not owned by patient'); }
-  await pool.query(`UPDATE appointments SET status = 'CANCELLED', updated_at = NOW() WHERE id = $1`, [appointmentId]);
+  
+  // Update appointment with cancellation reason
+  await pool.query(
+    `UPDATE appointments 
+     SET status = 'CANCELLED', 
+         notes = COALESCE(notes, '') || CASE WHEN notes IS NOT NULL AND notes != '' THEN '\n' ELSE '' END || 'Cancelled by patient: ' || $1, 
+         updated_at = NOW() 
+     WHERE id = $2`, 
+    [reason || 'No reason provided', appointmentId]
+  );
+  
   return { id: appointmentId, status: 'CANCELLED' };
 };
 

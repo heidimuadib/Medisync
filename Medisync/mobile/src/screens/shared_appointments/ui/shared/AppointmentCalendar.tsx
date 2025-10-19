@@ -29,14 +29,15 @@ const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
   // Use props for current month/year instead of local state
   const currentDate = useMemo(() => new Date(currentYear, currentMonth), [currentMonth, currentYear]);
 
-  // Filter appointments to only show approved ones for doctors
+  // Filter appointments to only show relevant ones for doctors
   const filteredAppointments = useMemo(() => {
     if (userRole === UserRole.DOCTOR) {
       return appointments.filter(appointment => 
         appointment.status === AppointmentStatus.APPROVED || 
         appointment.status === AppointmentStatus.SCHEDULED ||
         appointment.status === AppointmentStatus.IN_PROGRESS ||
-        appointment.status === AppointmentStatus.COMPLETED
+        appointment.status === AppointmentStatus.COMPLETED ||
+        appointment.status === AppointmentStatus.CANCELLED
       );
     }
     return appointments;
@@ -90,11 +91,13 @@ const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
     switch (status) {
       case AppointmentStatus.APPROVED:
       case AppointmentStatus.SCHEDULED:
-        return '#10B981'; // Green
-      case AppointmentStatus.IN_PROGRESS:
-        return '#F59E0B'; // Orange
+        return '#10B981'; // Green - Scheduled
+      case AppointmentStatus.CANCELLED:
+        return '#F59E0B'; // Orange - Cancelled
       case AppointmentStatus.COMPLETED:
-        return '#3B82F6'; // Blue
+        return '#3B82F6'; // Blue - Completed
+      case AppointmentStatus.IN_PROGRESS:
+        return '#3B82F6'; // Blue - In Progress (if any exist)
       default:
         return '#6B7280'; // Gray
     }
@@ -104,11 +107,13 @@ const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
     switch (status) {
       case AppointmentStatus.APPROVED:
       case AppointmentStatus.SCHEDULED:
-        return '✓';
-      case AppointmentStatus.IN_PROGRESS:
-        return '▶';
+        return '✓'; // Scheduled
+      case AppointmentStatus.CANCELLED:
+        return '✕'; // Cancelled
       case AppointmentStatus.COMPLETED:
-        return '✓';
+        return '✓'; // Completed
+      case AppointmentStatus.IN_PROGRESS:
+        return '▶'; // In Progress (if any exist)
       default:
         return '●';
     }
@@ -146,8 +151,12 @@ const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
               ]}
               onPress={() => {
                 if (day.appointments.length > 0 && onAppointmentPress) {
-                  // Show first appointment for now, could be enhanced to show list
-                  onAppointmentPress(day.appointments[0]);
+                  // Pass all appointments for this day as a special object
+                  onAppointmentPress({
+                    ...day.appointments[0],
+                    _isMultipleAppointments: true,
+                    _allAppointments: day.appointments
+                  } as any);
                 }
               }}
             >
@@ -193,11 +202,11 @@ const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-          <Text style={styles.legendText}>Approved/Scheduled</Text>
+          <Text style={styles.legendText}>Scheduled</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-          <Text style={styles.legendText}>In Progress</Text>
+          <Text style={styles.legendText}>Cancelled</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />

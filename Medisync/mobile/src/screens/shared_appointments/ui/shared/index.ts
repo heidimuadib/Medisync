@@ -20,3 +20,5 @@ export * from './Stepper';
 export { Toast } from './Toast';
 export * from './DateTimePicker';
 export * from './DoctorPicker';
+// @ts-ignore - TS resolver sometimes fails on .tsx in some setups
+export { default as ReasonPromptModal } from './ReasonPromptModal';
