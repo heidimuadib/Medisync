@@ -47,7 +47,11 @@ export const AppointmentProvider: React.FC<{ children: ReactNode }> = ({ childre
   const refreshAppointments = useCallback(() => {
     // Call the refresh callback if it exists
     if (refreshCallback) {
-      refreshCallback();
+      try {
+        refreshCallback();
+      } catch (error) {
+        console.error('CONTEXT refreshCallback failed:', error);
+      }
     }
   }, [refreshCallback]);
 

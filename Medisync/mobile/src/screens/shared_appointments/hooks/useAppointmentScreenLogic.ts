@@ -26,10 +26,8 @@ export const useAppointmentScreenLogic = () => {
       newFilters.dateFrom = today;
       newFilters.dateTo = today;
     } else if (tabId === 'past') {
-      const today = new Date().toISOString().split('T')[0];
-      newFilters.dateTo = today;
       newFilters.showPast = true;
-      newFilters.status = 'COMPLETED';
+      newFilters.status = 'COMPLETED,REJECTED';
     }
     
     setFilters(newFilters);
@@ -45,7 +43,7 @@ export const useAppointmentScreenLogic = () => {
     { id: 'pending', label: 'Pending', count: stats?.pending || 0 },
     { id: 'approved', label: 'Approved', count: stats?.approved || 0 },
     { id: 'today', label: 'Today', count: stats?.todayCount || 0 },
-    { id: 'past', label: 'Past', count: stats?.completed || 0 }
+    { id: 'past', label: 'Past', count: (stats?.completed || 0) + (stats?.rejected || 0) }
   ], []);
 
   // Filter appointments based on active tab (now handled by backend)

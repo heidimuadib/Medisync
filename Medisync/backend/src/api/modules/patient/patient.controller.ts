@@ -51,8 +51,14 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
     
     // Removed verbose debug logging of patient id
     
+    // Handle multiple statuses (comma-separated)
+    let statusFilter: string | string[] = status as string;
+    if (status && typeof status === 'string' && status.includes(',')) {
+      statusFilter = status.split(',').map(s => s.trim());
+    }
+    
     const appointments = await patientService.getPatientAppointments(patientId, {
-      status: status as string,
+      status: statusFilter,
       dateFrom: dateFrom as string,
       dateTo: dateTo as string,
       doctorName: doctorName as string,
@@ -133,8 +139,15 @@ export const bookAppointment = async (req: Request, res: Response) => {
         if (appointmentDetails.rows.length > 0) {
           const appointment = appointmentDetails.rows[0];
           
+          // Debug log before emitting (pending_approval)
           // Emit to all connected clients for real-time updates
-          // Emitting appointment:created event to all clients
+          io.to('staff:all').emit('appointment:pending_approval', {
+            appointment: appointment,
+            message: `New appointment pending approval: ${appointment.patient_first_name} ${appointment.patient_last_name} with Dr. ${appointment.doctor_first_name} ${appointment.doctor_last_name}`,
+            timestamp: new Date().toISOString()
+          });
+
+          // Debug log before emitting (created)
           io.emit('appointment:created', {
             appointment: {
               id: appointment.id,

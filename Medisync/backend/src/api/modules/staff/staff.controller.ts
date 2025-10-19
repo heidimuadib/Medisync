@@ -146,6 +146,33 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'Appointment not found' });
     }
 
+    // Get patient and doctor user_ids for socket notifications
+    const fullQuery = await pool.query(`
+      SELECT a.*, 
+        p.user_id as patient_user_id,
+        d.user_id as doctor_user_id
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.id = $1
+    `, [id]);
+
+    if (fullQuery.rows.length > 0 && (global as any).io) {
+      const full = fullQuery.rows[0];
+      const io = (global as any).io;
+      
+      // Notify patient
+      if (full.patient_user_id) {
+        io.to(`appointment:patient:${full.patient_user_id}`).emit('appointment:updated', { appointment: full });
+      }
+      // Notify doctor
+      if (full.doctor_user_id) {
+        io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:updated', { appointment: full });
+      }
+      // Global broadcast
+      io.emit('appointment:updated', { appointment: full });
+    }
+
     res.json(result.rows[0]);
   } catch (error: any) {
     console.error('Error updating appointment status:', error);

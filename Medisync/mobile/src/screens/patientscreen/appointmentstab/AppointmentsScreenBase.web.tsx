@@ -5,7 +5,8 @@ import {
   PatientAppointment,
   UserRole,
   useAppointmentScreenLogic,
-  useAppointmentHandlers
+  useAppointmentHandlers,
+  useAppointmentSocket
 } from '../../shared_appointments';
 import {
   AppointmentList,
@@ -36,6 +37,9 @@ export default function AppointmentsScreenBaseWeb() {
 
   // Use shared handlers hook
   const { handleAppointmentPress, handleAppointmentAction } = useAppointmentHandlers();
+
+  // Enable real-time socket updates
+  useAppointmentSocket();
 
   const {
     appointments,

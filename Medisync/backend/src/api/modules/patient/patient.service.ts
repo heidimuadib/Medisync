@@ -26,7 +26,6 @@ export const getPatientHealthTips = async () => {
 };
 
 export const getPatientAppointments = async (patientId: string, filters: any = {}) => {
-  console.log('🔍 getPatientAppointments called with:', { patientId, filters });
   
   let query = `
     SELECT 
@@ -51,10 +50,17 @@ export const getPatientAppointments = async (patientId: string, filters: any = {
   
   // Add status filter
   if (filters.status) {
-    paramCount++;
-    query += ` AND a.status = $${paramCount}`;
-    params.push(filters.status);
-    console.log('🔍 Added status filter:', filters.status);
+    if (Array.isArray(filters.status)) {
+      // Handle multiple statuses
+      const statusPlaceholders = filters.status.map(() => `$${++paramCount}`).join(', ');
+      query += ` AND a.status IN (${statusPlaceholders})`;
+      params.push(...filters.status);
+    } else {
+      // Handle single status
+      paramCount++;
+      query += ` AND a.status = $${paramCount}`;
+      params.push(filters.status);
+    }
   }
   
   // Add date range filters
@@ -62,14 +68,12 @@ export const getPatientAppointments = async (patientId: string, filters: any = {
     paramCount++;
     query += ` AND a.appointment_date >= $${paramCount}`;
     params.push(filters.dateFrom);
-    console.log('🔍 Added dateFrom filter:', filters.dateFrom);
   }
   
   if (filters.dateTo) {
     paramCount++;
     query += ` AND a.appointment_date <= $${paramCount}`;
     params.push(filters.dateTo);
-    console.log('🔍 Added dateTo filter:', filters.dateTo);
   }
   
   // Add doctor name filter
@@ -77,7 +81,6 @@ export const getPatientAppointments = async (patientId: string, filters: any = {
     paramCount++;
     query += ` AND (d.first_name ILIKE $${paramCount} OR d.last_name ILIKE $${paramCount})`;
     params.push(`%${filters.doctorName}%`);
-    console.log('🔍 Added doctorName filter:', filters.doctorName);
   }
   
   // Add search filter
@@ -85,39 +88,29 @@ export const getPatientAppointments = async (patientId: string, filters: any = {
     paramCount++;
     query += ` AND (d.first_name ILIKE $${paramCount} OR d.last_name ILIKE $${paramCount} OR a.reason_for_visit ILIKE $${paramCount})`;
     params.push(`%${filters.searchQuery}%`);
-    console.log('🔍 Added searchQuery filter:', filters.searchQuery);
   }
   
   // Add upcoming/past filters
   if (filters.showUpcoming === true) {
     query += ` AND a.appointment_date >= CURRENT_DATE`;
-    console.log('🔍 Added showUpcoming filter');
   } else if (filters.showPast === true) {
-    query += ` AND a.appointment_date < CURRENT_DATE`;
-    console.log('🔍 Added showPast filter');
+    // For "Past" filter, show all completed/rejected appointments regardless of date
+    // The date filter is handled by dateTo parameter if provided
   } else if (filters.showUpcoming === false && filters.showPast === false) {
     // Show all (no date filter)
-    console.log('🔍 No date filter applied');
   } else if (filters.dateFrom && filters.dateTo) {
     // Specific date range (like "today" tab)
     // Don't add additional date filters since dateFrom and dateTo are already handled
-    console.log('🔍 Using specific date range filter');
   } else if (filters.status) {
     // If filtering by status only, don't add date filter
-    console.log('🔍 Status-only filter, no date filter added');
   } else {
     // Default: show upcoming appointments (only when no other filters)
     query += ` AND a.appointment_date >= CURRENT_DATE`;
-    console.log('🔍 Added default upcoming filter');
   }
   
   query += ` ORDER BY a.appointment_date ASC`;
   
-  console.log('🔍 Final query:', query);
-  console.log('🔍 Final params:', params);
-  
   const result = await pool.query(query, params);
-  console.log('🔍 Query result:', result.rows.length, 'appointments found');
   
   return result.rows.map((row: any) => ({
     id: row.id,

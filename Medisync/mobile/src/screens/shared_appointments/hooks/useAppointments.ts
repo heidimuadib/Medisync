@@ -262,7 +262,7 @@ export const usePatientAppointments = (
 
   // Register refresh callback with context for socket events
   useEffect(() => {
-    setRefreshCallback(() => refreshAppointments);
+    setRefreshCallback(refreshAppointments);
   }, [setRefreshCallback, refreshAppointments]);
 
   // Load more appointments
@@ -391,7 +391,7 @@ export const useStaffAppointments = (
 
   // Register refresh callback with context for socket events
   useEffect(() => {
-    setRefreshCallback(() => refreshAppointments);
+    setRefreshCallback(refreshAppointments);
   }, [setRefreshCallback, refreshAppointments]);
 
   // Load more appointments

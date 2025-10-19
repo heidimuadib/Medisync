@@ -85,6 +85,29 @@ export default function registerSocketHandlers(io: Server) {
       socket.leave(`notifications:${userId}`);
     });
 
+    // Appointment handlers
+    socket.on('appointment:join', ({ userId }) => {
+      socket.join(`appointment:patient:${userId}`);
+      socket.join(`appointment:doctor:${userId}`);
+    });
+
+    socket.on('appointment:leave', ({ userId }) => {
+      socket.leave(`appointment:patient:${userId}`);
+      socket.leave(`appointment:doctor:${userId}`);
+    });
+
+    // Staff join/leave global staff room for real-time notifications
+    socket.on('staff:join', () => {
+      if (user && user.role === 'STAFF') {
+        socket.join('staff:all');
+      }
+    });
+    socket.on('staff:leave', () => {
+      if (user && user.role === 'STAFF') {
+        socket.leave('staff:all');
+      }
+    });
+
     socket.on('chat:join', ({ roomId }) => {
       
       // Join both room formats for compatibility

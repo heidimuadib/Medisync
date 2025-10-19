@@ -1,38 +1,48 @@
 import { useEffect, useCallback } from 'react';
 import { useSocket } from '../../../context/SocketContext';
 import { useAppointmentContext } from '../context';
+import { useAuth } from '../../../context/AuthContext';
+import { UserRole } from '../types/appointment.types';
 
-export const useAppointmentSocket = () => {
+export const useAppointmentSocket = (onRefresh?: () => void) => {
   const { socket, isConnected } = useSocket();
-  const { refreshAppointments } = useAppointmentContext();
+  const { user } = useAuth();
+  const { refreshAppointments: contextRefreshAppointments } = useAppointmentContext();
 
   const handleAppointmentCreated = useCallback((data: any) => {
-    // Trigger refresh of appointments list
-    refreshAppointments();
-  }, [refreshAppointments]);
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
 
   const handleAppointmentUpdated = useCallback((data: any) => {
-    // Trigger refresh of appointments list
-    refreshAppointments();
-  }, [refreshAppointments]);
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
 
   const handleAppointmentCancelled = useCallback((data: any) => {
-    // Trigger refresh of appointments list
-    refreshAppointments();
-  }, [refreshAppointments]);
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
 
   const handleNewBooking = useCallback((data: any) => {
-    // Trigger refresh for doctors when they receive new bookings
-    refreshAppointments();
-  }, [refreshAppointments]);
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
 
   const handlePendingApproval = useCallback((data: any) => {
-    // Trigger refresh for staff when new appointments need approval
-    refreshAppointments();
-  }, [refreshAppointments]);
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
 
   useEffect(() => {
-    if (!socket || !isConnected) return;
+    if (!socket || !isConnected || !user?.id) return;
+
+    // Join user-specific appointment room for targeted updates
+    socket.emit('appointment:join', { userId: user.id });
+    // Join staff:all room for staff role
+    if (user.role === UserRole.STAFF) {
+      socket.emit('staff:join');
+    }
 
     // Set up appointment event listeners
     socket.on('appointment:created', handleAppointmentCreated);
@@ -42,6 +52,12 @@ export const useAppointmentSocket = () => {
     socket.on('appointment:pending_approval', handlePendingApproval);
 
     return () => {
+      // Leave user-specific appointment room
+      socket.emit('appointment:leave', { userId: user.id });
+      // Leave staff:all room for staff role
+      if (user.role === UserRole.STAFF) {
+        socket.emit('staff:leave');
+      }
       // Clean up listeners
       socket.off('appointment:created', handleAppointmentCreated);
       socket.off('appointment:updated', handleAppointmentUpdated);
@@ -49,7 +65,7 @@ export const useAppointmentSocket = () => {
       socket.off('appointment:new_booking', handleNewBooking);
       socket.off('appointment:pending_approval', handlePendingApproval);
     };
-  }, [socket, isConnected, handleAppointmentCreated, handleAppointmentUpdated, handleAppointmentCancelled, handleNewBooking, handlePendingApproval]);
+  }, [socket, isConnected, user?.id, user?.role, handleAppointmentCreated, handleAppointmentUpdated, handleAppointmentCancelled, handleNewBooking, handlePendingApproval]);
 
   return {
     isConnected,
