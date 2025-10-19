@@ -1126,7 +1126,7 @@ router.get('/patient-appointments/:patientUserId', async (req, res) => {
     const appointmentsResult = await pool.query(`
       SELECT 
         a.id,
-        a.appointment_date,
+        TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
         a.status,
         a.reason_for_visit,
         a.created_at,
@@ -1189,7 +1189,7 @@ router.get('/check-appointments/:patientUserId', async (req, res) => {
     const appointmentsResult = await pool.query(`
       SELECT 
         a.id,
-        a.appointment_date,
+        TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
         a.appointment_time,
         a.status,
         a.reason_for_visit,

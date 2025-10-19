@@ -40,7 +40,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
 
   // Format date only (no time for date-only bookings)
   const formatDate = (date: string) => {
-    const appointmentDate = new Date(date);
+    const [year, month, day] = date.split('-');
+    const appointmentDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
     const dateStr = appointmentDate.toLocaleDateString('en-US', {
       weekday: 'short',
       month: 'short',
@@ -51,7 +52,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
 
   // Staff-specific date formatting (Dec 13, 2025)
   const formatStaffDate = (date: string) => {
-    const appointmentDate = new Date(date);
+    const [year, month, day] = date.split('-');
+    const appointmentDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
     return appointmentDate.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',

@@ -109,7 +109,8 @@ export default function StaffAppointmentScreen() {
   };
 
   const formatDate = (dateString: string): string => {
-    const appointmentDate = new Date(dateString);
+    const [year, month, day] = dateString.split('-');
+    const appointmentDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
     return appointmentDate.toLocaleDateString('en-US', { 
       month: 'short', 
       day: 'numeric',

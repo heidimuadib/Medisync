@@ -36,7 +36,8 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
   };
 
   const formatDate = (date: string) => {
-    const appointmentDate = new Date(date);
+    const [year, month, day] = date.split('-');
+    const appointmentDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
     return appointmentDate.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',

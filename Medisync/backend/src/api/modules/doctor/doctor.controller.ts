@@ -221,7 +221,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     let query = `
       SELECT 
         a.id,
-        a.appointment_date,
+        TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
         a.status,
         a.reason_for_visit,
         a.notes,

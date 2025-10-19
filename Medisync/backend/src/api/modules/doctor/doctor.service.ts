@@ -96,7 +96,7 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
   const result = await pool.query(
     `SELECT 
       a.id,
-      a.appointment_date,
+      TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
       a.status,
       a.reason_for_visit,
       a.notes,
@@ -148,7 +148,7 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
   const result = await pool.query(
     `SELECT 
       a.id,
-      a.appointment_date,
+      TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
       a.status,
       a.reason_for_visit,
       a.notes,

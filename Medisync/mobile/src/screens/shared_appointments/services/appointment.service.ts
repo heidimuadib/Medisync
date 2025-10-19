@@ -88,18 +88,8 @@ const normalizeTimeToHms = (t?: string): string => {
 
 const normalizeDateToYmd = (d?: string): string => {
   if (!d) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  // Backend always returns dates as "YYYY-MM-DD"
   if (d.includes('T')) return d.split('T')[0];
-  
-  // Handle timezone issues by parsing the date in UTC
-  const nd = new Date(d);
-  if (!isNaN(nd.getTime())) {
-    // Use UTC methods to avoid timezone conversion
-    const yyyy = nd.getUTCFullYear();
-    const mm = String(nd.getUTCMonth() + 1).padStart(2, '0');
-    const dd = String(nd.getUTCDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
-  }
   return d;
 };
 
