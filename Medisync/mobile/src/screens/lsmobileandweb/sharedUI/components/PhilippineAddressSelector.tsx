@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { View, TouchableOpacity, ScrollView, Modal } from 'react-native';
 import axios from 'axios';
 import Typography from './Typography';
@@ -42,6 +42,9 @@ export default function PhilippineAddressSelector({
   onAddressChange, 
   initialAddress 
 }: PhilippineAddressSelectorProps) {
+  const onAddressChangeRef = useRef(onAddressChange);
+  onAddressChangeRef.current = onAddressChange;
+
   const [regions, setRegions] = useState<Region[]>([]);
   const [provinces, setProvinces] = useState<Province[]>([]);
   const [cities, setCities] = useState<City[]>([]);
@@ -60,38 +63,14 @@ export default function PhilippineAddressSelector({
   });
 
   const [showModal, setShowModal] = useState(false);
-  const [modalType, setModalType] = useState<'region' | 'province' | 'city' | 'barangay'>('region');
+  const [modalType, setModalType] = useState<'province' | 'city' | 'barangay'>('province');
 
-  // Load all regions on mount
+  // Load all provinces on mount (skip regions)
   useEffect(() => {
-    const fetchRegions = async () => {
-      try {
-        setLoading(prev => ({ ...prev, regions: true }));
-        const response = await axios.get(`${PSGC_API}/regions/`);
-        setRegions(response.data);
-      } catch (error) {
-        console.error('Error fetching regions:', error);
-      } finally {
-        setLoading(prev => ({ ...prev, regions: false }));
-      }
-    };
-
-    fetchRegions();
-  }, []);
-
-  // Load provinces when region is selected
-  useEffect(() => {
-    if (!selectedRegion) {
-      setProvinces([]);
-      setCities([]);
-      setBarangays([]);
-      return;
-    }
-
     const fetchProvinces = async () => {
       try {
         setLoading(prev => ({ ...prev, provinces: true }));
-        const response = await axios.get(`${PSGC_API}/regions/${selectedRegion}/provinces/`);
+        const response = await axios.get(`${PSGC_API}/provinces/`);
         setProvinces(response.data);
       } catch (error) {
         console.error('Error fetching provinces:', error);
@@ -101,7 +80,8 @@ export default function PhilippineAddressSelector({
     };
 
     fetchProvinces();
-  }, [selectedRegion]);
+  }, []);
+
 
   // Load cities when province is selected
   useEffect(() => {
@@ -150,22 +130,18 @@ export default function PhilippineAddressSelector({
 
   // Notify parent component when address changes
   useEffect(() => {
-    if (selectedRegion && selectedProvince && selectedCity && selectedBarangay) {
-      onAddressChange({
-        region: selectedRegion,
+    if (selectedProvince && selectedCity && selectedBarangay) {
+      onAddressChangeRef.current({
         province: selectedProvince,
+        provinceName: provinces.find(p => p.code === selectedProvince)?.name || '',
         city: selectedCity,
-        barangay: selectedBarangay
+        cityName: cities.find(c => c.code === selectedCity)?.name || '',
+        barangay: selectedBarangay,
+        barangayName: barangays.find(b => b.code === selectedBarangay)?.name || ''
       });
     }
-  }, [selectedRegion, selectedProvince, selectedCity, selectedBarangay, onAddressChange]);
+  }, [selectedProvince, selectedCity, selectedBarangay, provinces, cities, barangays]);
 
-  const handleRegionSelect = (regionCode: string) => {
-    setSelectedRegion(regionCode);
-    setSelectedProvince('');
-    setSelectedCity('');
-    setSelectedBarangay('');
-  };
 
   const handleProvinceSelect = (provinceCode: string) => {
     setSelectedProvince(provinceCode);
@@ -182,14 +158,13 @@ export default function PhilippineAddressSelector({
     setSelectedBarangay(barangayCode);
   };
 
-  const openModal = (type: 'region' | 'province' | 'city' | 'barangay') => {
+  const openModal = (type: 'province' | 'city' | 'barangay') => {
     setModalType(type);
     setShowModal(true);
   };
 
   const getCurrentItems = () => {
     switch (modalType) {
-      case 'region': return regions;
       case 'province': return provinces;
       case 'city': return cities;
       case 'barangay': return barangays;
@@ -199,7 +174,6 @@ export default function PhilippineAddressSelector({
 
   const getCurrentValue = () => {
     switch (modalType) {
-      case 'region': return selectedRegion;
       case 'province': return selectedProvince;
       case 'city': return selectedCity;
       case 'barangay': return selectedBarangay;
@@ -209,7 +183,6 @@ export default function PhilippineAddressSelector({
 
   const handleModalSelect = (value: string) => {
     switch (modalType) {
-      case 'region': handleRegionSelect(value); break;
       case 'province': handleProvinceSelect(value); break;
       case 'city': handleCitySelect(value); break;
       case 'barangay': handleBarangaySelect(value); break;
@@ -264,19 +237,11 @@ export default function PhilippineAddressSelector({
   return (
     <View>
       <AddressSelector
-        title="Region"
-        items={regions}
-        selectedValue={selectedRegion}
-        loading={loading.regions}
-        onPress={() => openModal('region')}
-      />
-
-      <AddressSelector
         title="Province"
         items={provinces}
         selectedValue={selectedProvince}
         loading={loading.provinces}
-        disabled={!selectedRegion}
+        disabled={false}
         onPress={() => openModal('province')}
       />
 

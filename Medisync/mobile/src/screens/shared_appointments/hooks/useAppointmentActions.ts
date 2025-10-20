@@ -161,6 +161,8 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
 
   // Reject appointment (Staff only)
   const rejectAppointment = useCallback(async (appointmentId: string, reason: string) => {
+    console.log('🔍 useAppointmentActions.rejectAppointment called:', { appointmentId, reason, userRole });
+    
     if (!canPerformAction(userRole, AppointmentAction.REJECT)) {
       throw new Error('Insufficient permissions');
     }
@@ -170,6 +172,7 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
         if (userRole !== UserRole.STAFF) {
           throw new Error('Only staff can reject appointments');
         }
+        console.log('🔍 Calling appointmentService.rejectAppointment...');
         return await appointmentService.rejectAppointment(appointmentId, reason);
       },
       'Appointment rejected',

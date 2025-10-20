@@ -92,21 +92,61 @@ export const updateUserProfile = async (id: string, profileData: {
     await updateUser(id, userUpdates);
   }
   
-  // Update patient table with all personal information
+  // Update patient table with personal information
+  // Only update fields that are currently NULL (preserve existing staff-entered data)
   const { first_name, middle_name, last_name, phone_number, date_of_birth, gender, address } = profileData;
-  if (first_name || middle_name || last_name || phone_number || date_of_birth || gender || address) {
+  
+  // First, check what's currently in the database
+  const currentPatient = await pool.query('SELECT first_name, last_name, phone_number, address FROM patients WHERE user_id = $1', [id]);
+  console.log('🔍 Current patient data in DB:', currentPatient.rows[0]);
+  
+  // Build dynamic query to only update NULL fields
+  const updates = [];
+  const values = [];
+  let paramCount = 0;
+  
+  if (first_name) {
+    updates.push(`first_name = COALESCE(first_name, $${++paramCount})`);
+    values.push(first_name);
+  }
+  if (middle_name) {
+    updates.push(`middle_name = COALESCE(middle_name, $${++paramCount})`);
+    values.push(middle_name);
+  }
+  if (last_name) {
+    updates.push(`last_name = COALESCE(last_name, $${++paramCount})`);
+    values.push(last_name);
+  }
+  if (phone_number) {
+    updates.push(`phone_number = COALESCE(phone_number, $${++paramCount})`);
+    values.push(phone_number);
+  }
+  if (date_of_birth) {
+    updates.push(`date_of_birth = COALESCE(date_of_birth, $${++paramCount})`);
+    values.push(date_of_birth);
+  }
+  if (gender) {
+    updates.push(`gender = COALESCE(gender, $${++paramCount})`);
+    values.push(gender);
+  }
+  if (address) {
+    updates.push(`address = COALESCE(address, $${++paramCount})`);
+    values.push(address);
+  }
+  
+  if (updates.length > 0) {
+    updates.push('updated_at = NOW()');
+    values.push(id); // user_id parameter
+    
+    console.log('🔍 Updating patient with COALESCE:', {
+      query: `UPDATE patients SET ${updates.join(', ')} WHERE user_id = $${values.length}`,
+      values,
+      user_id: id
+    });
+    
     await pool.query(
-      `UPDATE patients SET 
-       first_name = COALESCE($1, first_name),
-       middle_name = COALESCE($2, middle_name),
-       last_name = COALESCE($3, last_name),
-       phone_number = COALESCE($4, phone_number),
-       date_of_birth = COALESCE($5, date_of_birth),
-       gender = COALESCE($6, gender),
-       address = COALESCE($7, address),
-       updated_at = NOW()
-       WHERE user_id = $8`,
-      [first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, id]
+      `UPDATE patients SET ${updates.join(', ')} WHERE user_id = $${values.length}`,
+      values
     );
   }
   

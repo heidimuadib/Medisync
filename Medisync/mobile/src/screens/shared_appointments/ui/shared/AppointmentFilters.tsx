@@ -393,10 +393,10 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
           </View>
         </View>
 
-        {/* Second Row: Status */}
+        {/* Second Row: Status + Create Button */}
         <View style={styles.secondRow}>
           {/* Status Dropdown */}
-          <View style={styles.dropdownContainerFlex}>
+          <View style={[styles.dropdownContainerFlex, { flex: 3 }]}>
             <TouchableOpacity
               style={styles.dropdownButton}
               onPress={() => setShowStatusDropdown(!showStatusDropdown)}
@@ -440,6 +440,16 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
               </Modal>
             )}
           </View>
+          {/* Create Button */}
+          <TouchableOpacity
+            style={styles.createButton}
+            onPress={onCreateAppointment}
+            accessibilityRole="button"
+            accessible={true}
+            {...(isWeb ? { 'aria-label': 'Add Appointment' } : {})}
+          >
+            <Text style={styles.createButtonText}>+</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );

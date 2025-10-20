@@ -49,7 +49,24 @@ export const useConfirmBooking = (
       
       onOptimisticUpdate && onOptimisticUpdate(optimisticAppointment);
 
-      const result = await appointmentService.bookAppointment(bookingData as any);
+      // If this flow is triggered from staff (state.initialPatientInfo present implies staff modal),
+      // call the staff API to auto-approve; else use patient booking API.
+      let result: any;
+      if (state.initialPatientInfo) {
+        result = await appointmentService.staffCreateAppointment({
+          patientEmail: state.initialPatientInfo.email as string,
+          firstName: state.initialPatientInfo.firstName,
+          lastName: state.initialPatientInfo.lastName,
+          phone: state.initialPatientInfo.phone,
+          address: state.initialPatientInfo.address,
+          doctorUserId: bookingData.doctorUserId,
+          doctorId: bookingData.doctorId,
+          appointmentDate: bookingData.appointmentDate,
+          reasonForVisit: bookingData.reasonForVisit,
+        } as any);
+      } else {
+        result = await appointmentService.bookAppointment(bookingData as any);
+      }
       if ((result as any)?.success === false) {
         throw new Error((result as any)?.message || 'Booking failed');
       }

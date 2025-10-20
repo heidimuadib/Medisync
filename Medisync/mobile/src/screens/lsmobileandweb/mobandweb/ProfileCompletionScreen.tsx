@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Platform, Alert, View, Text, ScrollView, TouchableOpacity, Modal } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -33,10 +33,12 @@ interface ProfileData {
   gender: 'MALE' | 'FEMALE' | 'OTHER' | 'NON_BINARY' | 'PREFER_NOT_TO_SAY';
   date_of_birth: string;
   phone_number: string;
-  region: string;
   province: string;
   city: string;
   barangay: string;
+  barangayName: string;
+  cityName: string;
+  provinceName: string;
 }
 
 // Custom Date Picker Component
@@ -173,39 +175,84 @@ export default function ProfileCompletionScreen() {
     gender: 'MALE',
     date_of_birth: '',
     phone_number: '',
-    region: '',
     province: '',
     city: '',
-    barangay: ''
+    barangay: '',
+    barangayName: '',
+    cityName: '',
+    provinceName: ''
   });
   
   const { user, setUserState, logout } = useAuth();
   
+  const didPrefill = useRef(false);
+
   // Platform-specific navigation
   const navigation = isWeb ? null : useNavigation();
   const navigate = isWeb ? useNavigate() : null;
 
   useEffect(() => {
-    // Pre-fill data from user profile if available
-    if (user) {
-      // For Google users, we might have some name data, but we'll let them fill it properly
-      // The user object no longer contains first_name/last_name since we moved them to patients table
-      console.log('User data:', user);
-    }
+    if (!user || didPrefill.current) return;
+
+    const loadPendingPatientData = async () => {
+      try {
+        let pendingData = null;
+        if (Platform.OS === 'web') {
+          const stored = localStorage.getItem('pendingPatientData');
+          if (stored) {
+            pendingData = JSON.parse(stored);
+            localStorage.removeItem('pendingPatientData'); // Clean up
+          }
+        } else {
+          const { secureStorage } = require('../../../utils/secureStorage');
+          const stored = await secureStorage.getItem('pendingPatientData');
+          if (stored) {
+            pendingData = JSON.parse(stored);
+            await secureStorage.removeItem('pendingPatientData'); // Clean up
+          }
+        }
+        if (pendingData) {
+          setProfileData(prev => ({
+            ...prev,
+            first_name: pendingData.firstName || '',
+            last_name: pendingData.lastName || '',
+            phone_number: pendingData.phone || '',
+            ...(pendingData.address ? parseAddress(pendingData.address) : {})
+          }));
+          didPrefill.current = true;
+        }
+      } catch (error) {
+        console.error('Error loading pending patient data:', error);
+      }
+    };
+    loadPendingPatientData();
   }, [user]);
+  
+  // Helper function to parse address string into components
+  const parseAddress = (address: string) => {
+    // Simple parsing - you might want to improve this based on your address format
+    const parts = address.split(',').map(part => part.trim());
+    return {
+      province: parts[2] || '',
+      city: parts[1] || '',
+      barangay: parts[0] || ''
+    };
+  };
 
   const updateField = (field: keyof ProfileData, value: string) => {
     setProfileData(prev => ({ ...prev, [field]: value }));
   };
 
   // Handle address changes from cascading dropdown
-  const handleAddressChange = (address: { region: string; province: string; city: string; barangay: string }) => {
+  const handleAddressChange = (addressObj: any) => {
     setProfileData(prev => ({
       ...prev,
-      region: address.region,
-      province: address.province,
-      city: address.city,
-      barangay: address.barangay
+      province: addressObj.province,
+      city: addressObj.city,
+      barangay: addressObj.barangay,
+      barangayName: addressObj.barangayName,
+      cityName: addressObj.cityName,
+      provinceName: addressObj.provinceName,
     }));
   };
 
@@ -220,7 +267,6 @@ export default function ProfileCompletionScreen() {
     if (!profileData.last_name.trim()) return 'Last name is required';
     if (!profileData.date_of_birth) return 'Birthdate is required';
     if (!profileData.phone_number.trim()) return 'Contact number is required';
-    if (!profileData.region) return 'Region is required';
     if (!profileData.province) return 'Province is required';
     if (!profileData.city) return 'City/Municipality is required';
     if (!profileData.barangay) return 'Barangay is required';
@@ -248,6 +294,14 @@ export default function ProfileCompletionScreen() {
     setError('');
 
     try {
+      console.log('🔍 Profile completion - Current profileData:', {
+        first_name: profileData.first_name,
+        last_name: profileData.last_name,
+        phone_number: profileData.phone_number
+      });
+      
+      // Save: "Barangay Name, City Name, Province Name"
+      const formattedAddress = `${profileData.barangayName || ''}, ${profileData.cityName || ''}, ${profileData.provinceName || ''}`.replace(/^, |, ,/g, '').replace(/, $/, '');
       // Update user profile
       const response = await axios.post(getApiUrl('/auth/complete-profile'), {
         first_name: profileData.first_name,
@@ -256,7 +310,7 @@ export default function ProfileCompletionScreen() {
         phone_number: profileData.phone_number,
         date_of_birth: profileData.date_of_birth,
         gender: profileData.gender,
-        address: `${profileData.barangay}, ${profileData.city}, ${profileData.province}, ${profileData.region}`
+        address: formattedAddress
       }, {
         headers: {
           Authorization: `Bearer ${await getStoredToken()}`,
@@ -273,7 +327,6 @@ export default function ProfileCompletionScreen() {
       }
 
       // Navigation will happen automatically when auth context updates
-      console.log('✅ Profile completion successful');
       
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Failed to update profile';
@@ -503,7 +556,6 @@ export default function ProfileCompletionScreen() {
             <PhilippineAddressSelector 
               onAddressChange={handleAddressChange}
               initialAddress={{
-                region: profileData.region,
                 province: profileData.province,
                 city: profileData.city,
                 barangay: profileData.barangay

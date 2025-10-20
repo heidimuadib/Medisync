@@ -8,7 +8,7 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     const { doctorId, month, year, gender } = req.query as { doctorId?: string, month?: string, year?: string, gender?: string };
     console.log('Dashboard stats request params:', { doctorId, month, year, gender });
     
-    let parsedMonth = null;
+    let parsedMonth: number | null = null;
     if (month) {
       let m = parseInt(month);
       if (m >= 0 && m <= 11) m += 1; // if frontend accidentally sent 0-based, shift to 1-based
@@ -238,7 +238,7 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     }
 
     // Trend: Appointments per day in filter month
-    let trend = [];
+    let trend: Array<{ date: string; count: number }> = [];
     if (parsedMonth && parsedYear) {
       const dailies = await pool.query(
         `SELECT appointment_date::date as date, COUNT(*) as count FROM appointments WHERE ${appWhere} GROUP BY appointment_date ORDER BY date`,
@@ -475,8 +475,9 @@ export const updateUser = async (req: Request, res: Response) => {
           [first_name, last_name, id]
         );
       } else if (role === 'PATIENT') {
+        // For patients, only update if the fields are currently NULL (preserve existing data)
         await client.query(
-          'UPDATE patients SET first_name = $1, last_name = $2 WHERE user_id = $3',
+          'UPDATE patients SET first_name = COALESCE(first_name, $1), last_name = COALESCE(last_name, $2) WHERE user_id = $3',
           [first_name, last_name, id]
         );
       } else if (role === 'STAFF') {

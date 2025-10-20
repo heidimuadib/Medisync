@@ -3,6 +3,7 @@ import {
   getAllAppointments,
   getAllQueueData,
   updateAppointmentStatus,
+  createAppointmentByStaff,
   addPatientToQueue,
   markPatientAsArrived,
   callPatient,
@@ -16,6 +17,7 @@ const router = Router();
 // Staff routes - staff can see all appointments and queues
 router.get('/appointments', protect, getAllAppointments);
 router.get('/queue', protect, getAllQueueData);
+router.post('/appointments', protect, createAppointmentByStaff);
 router.post('/queue/add-patient', protect, addPatientToQueue);
 
 // Queue management actions

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { pool } from '../../../config/database';
 import * as patientService from './patient.service';
+import { getPatientByEmail } from './patient.service';
 
 export const getPatientActivity = async (req: Request, res: Response) => {
   try {
@@ -351,5 +352,27 @@ export const getDoctorExceptionDates = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Error fetching doctor exception dates:', error);
     res.status(500).json({ message: 'Failed to fetch doctor exception dates', error: error.message });
+  }
+};
+
+export const checkPatientEmail = async (req: Request, res: Response) => {
+  const { email } = req.query;
+  if (!email) return res.status(400).json({ error: 'Email is required' });
+  try {
+    const patient = await getPatientByEmail(email as string);
+    if (patient) {
+      // Remap keys to camelCase for frontend
+      const camelPatient = {
+        ...patient,
+        firstName: patient.first_name || patient.firstName || '',
+        lastName: patient.last_name || patient.lastName || '',
+        phone: patient.phone_number || patient.phone || '',
+        address: patient.address || '',
+      };
+      return res.json({ exists: true, patient: camelPatient });
+    }
+    return res.json({ exists: false });
+  } catch (e: any) {
+    return res.status(500).json({ error: e.message });
   }
 };

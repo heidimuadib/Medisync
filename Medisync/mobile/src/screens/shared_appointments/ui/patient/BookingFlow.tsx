@@ -10,9 +10,19 @@ import { useToast } from '../../../../context/ToastContext';
 type Props = { 
   onViewDoctor?: (doctor: any) => void; 
   onSuccess?: (appointment?: any) => void;
+  initialPatientInfo?: { email?: string; firstName?: string; lastName?: string; phone?: string; address?: string; };
+  mode?: 'staff' | 'patient';
 };
 
-export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
+export const BookingFlow: React.FC<Props> = ({
+  onViewDoctor,
+  onSuccess,
+  initialPatientInfo,
+  mode = 'patient',
+}) => {
+  const initialState = initialPatientInfo
+    ? { initialPatientInfo }
+    : undefined;
   const { 
     state, 
     goTo, 
@@ -22,14 +32,14 @@ export const BookingFlow: React.FC<Props> = ({ onViewDoctor, onSuccess }) => {
     setDate, 
     setReason, 
     canProceed 
-  } = useBookingStepper();
+  } = useBookingStepper(initialState);
   
   const { addAppointment } = useAppointmentContext();
   const { showToast } = useToast();
   
   // Booking logic
   const { submitting, error: bookingError, submit } = useConfirmBooking(
-    () => state,
+    () => ({ ...state, ...initialPatientInfo }),
     () => {
       showToast('Appointment booked successfully!', 'success');
       if (onSuccess) {

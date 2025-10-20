@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { pool } from '../../config/database';
-import { getPatientActivity, getPatientHealthTips, getPatientAppointments, bookAppointment, cancelAppointment, getDoctorTimeSlotsForDate, getDoctorAvailability, getDoctorExceptionDates } from '../modules/patient/patient.controller';
+import { getPatientActivity, getPatientHealthTips, getPatientAppointments, bookAppointment, cancelAppointment, getDoctorTimeSlotsForDate, getDoctorAvailability, getDoctorExceptionDates, checkPatientEmail } from '../modules/patient/patient.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -10,6 +10,7 @@ router.get('/health-tips', protect, getPatientHealthTips);
 router.get('/appointments', protect, getPatientAppointments);
 router.post('/appointments', protect, bookAppointment);
 router.delete('/appointments/:id', protect, cancelAppointment);
+router.get('/check-email', checkPatientEmail);
 
 // Patient-facing alias for doctor time slots
 // Get available doctors for patients

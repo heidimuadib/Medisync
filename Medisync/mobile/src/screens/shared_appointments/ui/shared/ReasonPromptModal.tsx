@@ -4,24 +4,22 @@ import { Modal, View, Text, TouchableOpacity, StyleSheet, TextInput, KeyboardAvo
 interface ReasonPromptModalProps {
   visible: boolean;
   title?: string;
+  description?: string; // new prop
   placeholder?: string;
   loading?: boolean;
   onCancel: () => void;
   onSubmit: (reason: string) => void;
+  confirmLabel?: string; // new prop
 }
 
-const ReasonPromptModal: React.FC<ReasonPromptModalProps> = ({ visible, title = 'Enter reason', placeholder = 'Reason...', loading = false, onCancel, onSubmit }) => {
+const ReasonPromptModal: React.FC<ReasonPromptModalProps> = ({ visible, title = 'Enter reason', description, placeholder = 'Reason...', loading = false, onCancel, onSubmit, confirmLabel = 'Confirm' }) => {
   const [reason, setReason] = useState('');
-  const [touched, setTouched] = useState(false);
   const inputRef = useRef<TextInput>(null);
   useEffect(() => { if (visible) setReason(''); }, [visible]);
 
-  const isValid = reason.trim().length > 0;
-  const showError = touched && !isValid;
-
   useEffect(() => {
     if (visible && inputRef.current) {
-      setTimeout(() => inputRef.current?.focus(), 250); // wait for modal animation
+      setTimeout(() => inputRef.current?.focus(), 250);
     }
   }, [visible]);
 
@@ -39,14 +37,14 @@ const ReasonPromptModal: React.FC<ReasonPromptModalProps> = ({ visible, title = 
           style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
         >
           <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-            {/* DO NOT close modal on overlay tap. Only dismiss keyboard. */}
             <View style={styles.backdrop} />
           </TouchableWithoutFeedback>
           <View style={styles.modal}>
             <Text style={styles.title}>{title}</Text>
+            {description && <Text style={{ color: '#374151', marginBottom: 10, textAlign: 'center' }}>{description}</Text>}
             <TextInput
               ref={inputRef}
-              style={[styles.input, showError && styles.inputError]}
+              style={styles.input}
               value={reason}
               onChangeText={setReason}
               placeholder={placeholder}
@@ -55,24 +53,22 @@ const ReasonPromptModal: React.FC<ReasonPromptModalProps> = ({ visible, title = 
               numberOfLines={3}
               autoFocus={true}
               editable={!loading}
-              onBlur={() => setTouched(true)}
               returnKeyType="done"
-              onSubmitEditing={() => { setTouched(true); if (isValid && !loading) onSubmit(reason.trim()); }}
+              onSubmitEditing={() => { if (!loading) onSubmit(reason.trim()); }}
               maxLength={500}
             />
-            {showError && <Text style={styles.errorText}>Reason is required</Text>}
             <View style={styles.buttonRow}>
               <TouchableOpacity onPress={onCancel} style={styles.cancelButton} disabled={loading}>
                 <Text style={styles.cancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => { setTouched(true); if (isValid && !loading) onSubmit(reason.trim()); }}
-                style={[styles.confirmButton, (!isValid || loading) && styles.confirmButtonDisabled]}
-                disabled={!isValid || loading}
+                onPress={() => { if (!loading) onSubmit(reason.trim()); }}
+                style={[styles.confirmButton, loading && styles.confirmButtonDisabled]}
+                disabled={loading}
               >
                 {loading
                   ? <ActivityIndicator color="#FFF" />
-                  : <Text style={styles.confirmText}>Confirm</Text>}
+                  : <Text style={styles.confirmText}>{confirmLabel}</Text>}
               </TouchableOpacity>
             </View>
           </View>

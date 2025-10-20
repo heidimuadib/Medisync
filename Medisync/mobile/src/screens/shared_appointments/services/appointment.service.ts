@@ -316,6 +316,31 @@ class AppointmentService {
     }
   }
 
+  // Staff: Create appointment (auto-approved)
+  async staffCreateAppointment(payload: {
+    patientEmail: string;
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    address?: string;
+    doctorUserId?: string;
+    doctorId?: string;
+    appointmentDate: string;
+    reasonForVisit?: string;
+  }): Promise<AppointmentUpdateResponse<any>> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.post<AppointmentUpdateResponse<any>>(
+        `${this.baseUrl}/staff/appointments`,
+        payload,
+        headers
+      );
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
   // Cancel appointment
   async cancelPatientAppointment(
     appointmentId: string, 
@@ -529,15 +554,21 @@ class AppointmentService {
     reason: string
   ): Promise<AppointmentUpdateResponse<StaffAppointment>> {
     try {
+      console.log('🔍 appointmentService.rejectAppointment called:', { appointmentId, reason, baseUrl: this.baseUrl });
       const headers = await getAuthHeaders();
+      console.log('🔍 Making PATCH request to:', `${this.baseUrl}/staff/appointments/${appointmentId}`);
+      console.log('🔍 Request body:', { status: 'REJECTED', reason });
+      
       const response = await axios.patch<AppointmentUpdateResponse<StaffAppointment>>(
         `${this.baseUrl}/staff/appointments/${appointmentId}`,
         { status: 'REJECTED', reason },
         headers
       );
 
+      console.log('🔍 Response received:', response.data);
       return response.data;
     } catch (error) {
+      console.error('🔍 Error in rejectAppointment:', error);
       throw handleApiError(error);
     }
   }

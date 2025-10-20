@@ -196,17 +196,48 @@ CREATE INDEX idx_doctors_specialization ON doctors(specialization);
 -- Extends the 'users' table with patient-specific information.
 CREATE TABLE patients (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id UUID UNIQUE REFERENCES users(id) ON DELETE CASCADE,
     first_name VARCHAR(100) NOT NULL,
     middle_name VARCHAR(100),
     last_name VARCHAR(100) NOT NULL,
     phone_number VARCHAR(20) UNIQUE,
-    date_of_birth DATE NOT NULL,
+    date_of_birth DATE,
     gender gender_type,
     address TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Migration: Allow standalone patients and add email for merge-by-email
+DO $$
+BEGIN
+  -- Ensure patients.user_id is nullable to support staff-created patients without accounts yet
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'patients' AND column_name = 'user_id'
+  ) THEN
+    BEGIN
+      ALTER TABLE patients ALTER COLUMN user_id DROP NOT NULL;
+    EXCEPTION WHEN others THEN
+      -- ignore if already nullable
+      NULL;
+    END;
+  END IF;
+
+  -- Ensure citext extension exists for case-insensitive email
+  PERFORM 1 FROM pg_extension WHERE extname = 'citext';
+  IF NOT FOUND THEN
+    CREATE EXTENSION IF NOT EXISTS citext;
+  END IF;
+
+  -- Add patients.email CITEXT UNIQUE if missing
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'patients' AND column_name = 'email'
+  ) THEN
+    ALTER TABLE patients ADD COLUMN email CITEXT UNIQUE;
+  END IF;
+END $$;
 
 
 -- Table: staff

@@ -32,7 +32,7 @@ export const getAllAppointments = async (req: Request, res: Response) => {
         d.specialization as doctor_specialization
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
-      JOIN users pu ON p.user_id = pu.id
+      LEFT JOIN users pu ON p.user_id = pu.id
       JOIN doctors d ON a.doctor_id = d.id
       WHERE 1=1
     `;
@@ -135,12 +135,30 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
     }
 
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, reason } = req.body;
+    
+    console.log('🔍 Staff updating appointment status:', {
+      appointmentId: id,
+      status,
+      reason,
+      user_id: user.id
+    });
 
-    const result = await pool.query(
-      'UPDATE appointments SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      [status, id]
-    );
+    // Build the update query dynamically
+    let updateQuery = 'UPDATE appointments SET status = $1, updated_at = NOW()';
+    const queryParams = [status, id];
+    let paramCount = 1;
+
+    // Add reason to notes if provided
+    if (reason && reason.trim()) {
+      paramCount++;
+      updateQuery += `, notes = COALESCE(notes, '') || $${paramCount}`;
+      queryParams.splice(1, 0, `Rejection reason: ${reason.trim()}`);
+    }
+
+    updateQuery += ' WHERE id = $' + (paramCount + 1) + ' RETURNING *';
+
+    const result = await pool.query(updateQuery, queryParams);
 
     if (result.rowCount === 0) {
       return res.status(404).json({ message: 'Appointment not found' });
@@ -177,6 +195,133 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Error updating appointment status:', error);
     res.status(500).json({ message: 'Failed to update appointment status', error: error.message });
+  }
+};
+
+// Create appointment by staff (auto-approve + realtime emit)
+export const createAppointmentByStaff = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    if (!user || user.role !== 'STAFF') {
+      return res.status(403).json({ message: 'Access denied. Staff role required.' });
+    }
+
+    const {
+      patientEmail,
+      firstName,
+      lastName,
+      phone,
+      address,
+      doctorUserId,
+      doctorId,
+      appointmentDate,
+      reasonForVisit
+    } = req.body || {};
+
+    if (!patientEmail || !appointmentDate || (!doctorUserId && !doctorId)) {
+      return res.status(400).json({ message: 'Missing required fields' });
+    }
+
+    // Resolve patient
+    let patientId: string | null = null;
+    let patientUserId: string | null = null;
+
+    const userRes = await pool.query(`SELECT id FROM users WHERE email ILIKE $1 LIMIT 1`, [patientEmail]);
+    if (userRes.rowCount > 0) {
+      patientUserId = userRes.rows[0].id;
+      const patRes = await pool.query(`SELECT id FROM patients WHERE user_id = $1 LIMIT 1`, [patientUserId]);
+      if (patRes.rowCount > 0) {
+        patientId = patRes.rows[0].id;
+      } else {
+        // Create patient linked to user
+        const insertPat = await pool.query(
+          `INSERT INTO patients (user_id, first_name, last_name, phone_number, address, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, NOW(), NOW()) RETURNING id`,
+          [patientUserId, firstName || null, lastName || null, phone || null, address || null]
+        );
+        patientId = insertPat.rows[0].id;
+      }
+    } else {
+      // Create standalone patient (no user yet). If patients.email exists, store it.
+      let insertQuery = `INSERT INTO patients (first_name, last_name, phone_number, address, created_at, updated_at`;
+      let valuesQuery = `VALUES ($1, $2, $3, $4, NOW(), NOW()`;
+      const params: any[] = [firstName || null, lastName || null, phone || null, address || null];
+      try {
+        const emailColCheck = await pool.query(`SELECT 1 FROM information_schema.columns WHERE table_name='patients' AND column_name='email' LIMIT 1`);
+        if (emailColCheck.rowCount > 0) {
+          insertQuery = `INSERT INTO patients (first_name, last_name, phone_number, address, email, created_at, updated_at`;
+          valuesQuery = `VALUES ($1, $2, $3, $4, $5, NOW(), NOW()`;
+          params.push(patientEmail);
+        }
+      } catch {}
+      const insertPat = await pool.query(
+        `${insertQuery}) ${valuesQuery}) RETURNING id`,
+        params
+      );
+      patientId = insertPat.rows[0].id;
+    }
+
+    // Resolve doctor
+    let doctorIdDb: string | null = null;
+    if (doctorId) {
+      doctorIdDb = doctorId;
+    } else if (doctorUserId) {
+      const docRes = await pool.query(`SELECT id FROM doctors WHERE user_id = $1 LIMIT 1`, [doctorUserId]);
+      if (docRes.rowCount === 0) {
+        return res.status(404).json({ message: 'Doctor not found' });
+      }
+      doctorIdDb = docRes.rows[0].id;
+    }
+
+    if (!doctorIdDb || !patientId) {
+      return res.status(400).json({ message: 'Unable to resolve patient/doctor' });
+    }
+
+    // Create appointment as APPROVED
+    const apptInsert = await pool.query(
+      `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit, created_at, updated_at)
+       VALUES ($1, $2, $3, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
+      [patientId, doctorIdDb, appointmentDate, reasonForVisit || null]
+    );
+    const appointment = apptInsert.rows[0];
+
+    // Fetch user ids for sockets
+    const fullQuery = await pool.query(`
+      SELECT a.*, p.user_id as patient_user_id, d.user_id as doctor_user_id
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.id = $1
+    `, [appointment.id]);
+
+    // Emit realtime
+    try {
+      const io = (global as any).io;
+      if (io && fullQuery.rows.length > 0) {
+        const full = fullQuery.rows[0];
+        console.log('[STAFF CREATE] Emitting realtime for new appointment:', full.id, 'date:', full.appointment_date, 'status:', full.status);
+        if (full.patient_user_id) {
+          console.log('[STAFF CREATE] emit → appointment:patient:' + full.patient_user_id, 'appointment:created + updated');
+          io.to(`appointment:patient:${full.patient_user_id}`).emit('appointment:created', { appointment: full });
+          io.to(`appointment:patient:${full.patient_user_id}`).emit('appointment:updated', { appointment: full });
+        }
+        if (full.doctor_user_id) {
+          console.log('[STAFF CREATE] emit → appointment:doctor:' + full.doctor_user_id, 'appointment:created + updated');
+          io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:created', { appointment: full });
+          io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:updated', { appointment: full });
+        }
+        console.log('[STAFF CREATE] emit → staff:all appointment:created + updated');
+        io.to('staff:all').emit('appointment:created', { appointment: full });
+        io.to('staff:all').emit('appointment:updated', { appointment: full });
+        console.log('[STAFF CREATE] emit → io (global) appointment:created');
+        io.emit('appointment:created', { appointment: full });
+      }
+    } catch {}
+
+    return res.status(201).json({ success: true, appointment });
+  } catch (error: any) {
+    console.error('Error creating appointment by staff:', error);
+    return res.status(500).json({ message: 'Failed to create appointment', error: error.message });
   }
 };
 

@@ -58,15 +58,51 @@ export const verifyGoogleToken = async (idToken: string): Promise<GoogleUserInfo
   }
 };
 
-export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo) => {
+export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientInfo?: any) => {
   try {
-    console.log('Google auth started for:', googleUserInfo.email);
 
     // Check if user exists by email
     const existingUser = await findUserByEmail(googleUserInfo.email);
 
     if (existingUser) {
-      console.log('Existing user found:', existingUser.email);
+
+      // For existing users, also check if there are any partial patient records to merge
+      if (existingUser.role === 'PATIENT') {
+        const { pool } = await import('../config/database');
+        try {
+          // Check if there's an existing partial patient record with this email
+          const partialPatient = await pool.query(
+            'SELECT * FROM patients WHERE email = $1 AND user_id IS NULL',
+            [existingUser.email]
+          );
+
+          if (partialPatient.rows.length > 0) {
+            // Merge existing partial patient record with existing user
+            const partial = partialPatient.rows[0];
+            
+            await pool.query(
+              `UPDATE patients 
+               SET user_id = $1, 
+                   first_name = COALESCE(first_name, $2),
+                   last_name = COALESCE(last_name, $3),
+                   phone_number = COALESCE(phone_number, $4),
+                   address = COALESCE(address, $5)
+               WHERE id = $6`,
+              [
+                existingUser.id,
+                partial.first_name,
+                partial.last_name,
+                partial.phone_number,
+                partial.address,
+                partial.id
+              ]
+            );
+          }
+        } catch (error) {
+          console.error('Error merging patient profile for existing user:', error);
+          // Don't throw error, just log it - user can still login
+        }
+      }
 
       // Generate JWT token for existing user
       const token = jwt.sign(
@@ -89,7 +125,6 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo) => {
         isNewUser: false,
       };
     } else {
-      console.log('Creating new user for:', googleUserInfo.email);
 
       // Create new user (simplified - without Google OAuth fields)
       const newUser: Omit<User, 'id' | 'created_at' | 'updated_at'> = {
@@ -107,19 +142,59 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo) => {
       };
 
       const user = await createUserInDb(newUser);
-      console.log('New user created:', user.email, 'with ID:', user.id);
 
-      // Create patient profile for PATIENT role users
+      // Handle patient merging for PATIENT role users
       if (user.role === 'PATIENT') {
         const { pool } = await import('../config/database');
         try {
-          await pool.query(
-            'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-            [user.id, googleUserInfo.given_name || 'First Name', null, googleUserInfo.family_name || 'Last Name', null, '1990-01-01', 'OTHER', 'Address not provided']
+          // Check if there's an existing partial patient record with this email
+          const partialPatient = await pool.query(
+            'SELECT * FROM patients WHERE email = $1 AND user_id IS NULL',
+            [user.email]
           );
-          console.log('Patient profile created for:', user.email);
+
+          if (partialPatient.rows.length > 0) {
+            // Merge existing partial patient record
+            const partial = partialPatient.rows[0];
+            
+            await pool.query(
+              `UPDATE patients 
+               SET user_id = $1, 
+                   first_name = COALESCE(first_name, $2, $3),
+                   last_name = COALESCE(last_name, $4, $5),
+                   phone_number = COALESCE(phone_number, $6),
+                   address = COALESCE(address, $7)
+               WHERE id = $8`,
+              [
+                user.id,
+                partial.first_name,
+                patientInfo?.firstName || googleUserInfo.given_name || 'First Name',
+                partial.last_name,
+                patientInfo?.lastName || googleUserInfo.family_name || 'Last Name',
+                patientInfo?.phone || partial.phone_number,
+                patientInfo?.address || partial.address,
+                partial.id
+              ]
+            );
+          } else {
+            // Create new patient profile
+            await pool.query(
+              'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+              [
+                user.id, 
+                patientInfo?.firstName || googleUserInfo.given_name || 'First Name', 
+                null, 
+                patientInfo?.lastName || googleUserInfo.family_name || 'Last Name', 
+                patientInfo?.phone || null, 
+                '1990-01-01', 
+                'OTHER', 
+                patientInfo?.address || 'Address not provided',
+                user.email
+              ]
+            );
+          }
         } catch (error) {
-          console.error('Error creating patient profile:', error);
+          console.error('Error handling patient profile:', error);
           throw error;
         }
       }

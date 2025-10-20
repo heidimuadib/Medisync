@@ -323,4 +323,29 @@ export const getDoctorExceptionDatesForMonth = async (
   return result.rows;
 };
 
+/**
+ * Returns patient info object if email is attached to user/patient, else null. 
+ * (You may want to join users, patients for richer info.)
+ */
+export async function getPatientByEmail(email: string) {
+  // Try matching user by email (if user linked to patient)
+  const userRes = await pool.query(`SELECT id FROM users WHERE email = $1 LIMIT 1`, [email]);
+  if (userRes.rowCount > 0) {
+    const userId = userRes.rows[0].id as string;
+    // Now get patient info for this user, if exists:
+    const patRes = await pool.query(`SELECT * FROM patients WHERE user_id = $1 LIMIT 1`, [userId]);
+    if (patRes.rowCount > 0) {
+      return patRes.rows[0];
+    }
+    // Maybe their user exists but no patient record yet
+    return { user_id: userId };
+  }
+  // Fallback: see if a patient record is present directly by patient.email
+  const patByEmail = await pool.query(`SELECT * FROM patients WHERE email = $1 LIMIT 1`, [email]);
+  if (patByEmail.rowCount > 0) {
+    return patByEmail.rows[0];
+  }
+  return null;
+}
+
 

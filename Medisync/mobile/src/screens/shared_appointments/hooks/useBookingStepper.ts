@@ -7,7 +7,14 @@ export interface BookingState {
   currentStep: BookingStep;
   selectedDoctor: Doctor | null;
   selectedDate: string | null;
-  reasonForVisit?: string;
+  reasonForVisit: string;
+  initialPatientInfo?: {
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    address?: string;
+  };
 }
 
 export interface UseBookingStepperReturn {

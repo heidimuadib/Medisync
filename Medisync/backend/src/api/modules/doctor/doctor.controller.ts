@@ -239,7 +239,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         u.profile_picture_url as patient_profile_picture
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
-      JOIN users u ON p.user_id = u.id
+      LEFT JOIN users u ON p.user_id = u.id
       WHERE a.doctor_id = $1
     `;
     const queryParams: any[] = [doctorId];
@@ -278,7 +278,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       SELECT COUNT(*) as total
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
-      JOIN users u ON p.user_id = u.id
+      LEFT JOIN users u ON p.user_id = u.id
       WHERE a.doctor_id = $1
     `;
     const countParams: any[] = [doctorId];
@@ -345,7 +345,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         COUNT(CASE WHEN a.appointment_date >= CURRENT_DATE AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
-      JOIN users u ON p.user_id = u.id
+      LEFT JOIN users u ON p.user_id = u.id
       WHERE a.doctor_id = $1
     `;
     const statsParams: any[] = [doctorId];
@@ -356,7 +356,8 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       statsQuery += ` AND a.status = $${++statsParamCount}`; 
       statsParams.push(status); 
     } else {
-      statsQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED')`;
+      // Include cancelled and rejected so stats always match real appointment statuses
+      statsQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REJECTED')`;
     }
     if (dateFrom) { statsQuery += ` AND a.appointment_date >= $${++statsParamCount}`; statsParams.push(dateFrom); }
     if (dateTo) { statsQuery += ` AND a.appointment_date <= $${++statsParamCount}`; statsParams.push(dateTo); }

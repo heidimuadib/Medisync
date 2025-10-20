@@ -135,7 +135,7 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
 
 export const googleAuthController = async (req: Request, res: Response) => {
   try {
-    const { idToken } = req.body;
+    const { idToken, patientInfo } = req.body;
     
     if (!idToken) {
       return res.status(400).json({ message: 'Google ID token is required' });
@@ -144,8 +144,8 @@ export const googleAuthController = async (req: Request, res: Response) => {
     // Verify Google token
     const googleUserInfo = await verifyGoogleToken(idToken);
     
-    // Handle Google authentication
-    const result = await handleGoogleAuth(googleUserInfo);
+    // Handle Google authentication with patient info
+    const result = await handleGoogleAuth(googleUserInfo, patientInfo);
     
     res.json(result);
   } catch (error: any) {
@@ -161,6 +161,13 @@ export const completeProfileController = async (req: Request, res: Response) => 
     }
 
     const { first_name, middle_name, last_name, phone_number, date_of_birth, gender, address } = req.body;
+    
+    console.log('🔍 Profile completion received:', {
+      first_name,
+      last_name,
+      phone_number,
+      user_id: userId
+    });
     
     // Validate required fields
     if (!first_name || !last_name || !phone_number || !date_of_birth || !gender || !address) {
@@ -185,15 +192,33 @@ export const completeProfileController = async (req: Request, res: Response) => 
       return res.status(404).json({ message: 'User not found' });
     }
 
+    // Get the complete user data including patient information
+    const { pool } = await import('../../../config/database');
+    const completeUserData = await pool.query(`
+      SELECT u.*, p.first_name, p.middle_name, p.last_name, p.phone_number, p.date_of_birth, p.gender, p.address
+      FROM users u 
+      LEFT JOIN patients p ON u.id = p.user_id 
+      WHERE u.id = $1
+    `, [userId]);
+
+    const userWithPatientData = completeUserData.rows[0];
+
     res.json({
       message: 'Profile completed successfully',
       user: {
-        id: updatedUser.id,
-        email: updatedUser.email,
-        role: updatedUser.role,
-        profile_picture_url: updatedUser.profile_picture_url,
-        auth_provider: updatedUser.auth_provider,
-        profile_completed: updatedUser.profile_completed,
+        id: userWithPatientData.id,
+        email: userWithPatientData.email,
+        role: userWithPatientData.role,
+        profile_picture_url: userWithPatientData.profile_picture_url,
+        auth_provider: userWithPatientData.auth_provider,
+        profile_completed: userWithPatientData.profile_completed,
+        first_name: userWithPatientData.first_name,
+        middle_name: userWithPatientData.middle_name,
+        last_name: userWithPatientData.last_name,
+        phone_number: userWithPatientData.phone_number,
+        date_of_birth: userWithPatientData.date_of_birth,
+        gender: userWithPatientData.gender,
+        address: userWithPatientData.address,
       }
     });
   } catch (error: any) {
