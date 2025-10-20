@@ -246,8 +246,11 @@ export default function RegisterScreen() {
             // We'll pass this data to the profile completion screen
             const existingPatientData = {
               firstName: patientInfo.firstName || patientInfo.first_name || '',
+              middleName: patientInfo.middleName || patientInfo.middle_name || '',
               lastName: patientInfo.lastName || patientInfo.last_name || '',
               phone: patientInfo.phone || patientInfo.phone_number || '',
+              gender: patientInfo.gender || '',
+              dateOfBirth: patientInfo.dateOfBirth || patientInfo.date_of_birth || '',
               address: patientInfo.address || ''
             };
             

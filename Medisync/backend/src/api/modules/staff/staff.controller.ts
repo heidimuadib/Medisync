@@ -209,9 +209,12 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
     const {
       patientEmail,
       firstName,
+      middleName,
       lastName,
       phone,
       address,
+      gender,
+      dateOfBirth,
       doctorUserId,
       doctorId,
       appointmentDate,
@@ -232,25 +235,43 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       const patRes = await pool.query(`SELECT id FROM patients WHERE user_id = $1 LIMIT 1`, [patientUserId]);
       if (patRes.rowCount > 0) {
         patientId = patRes.rows[0].id;
+        // Merge optional demographics without overwriting existing non-null values
+        if (patientId) {
+          try {
+            await pool.query(
+              `UPDATE patients SET 
+                 first_name = COALESCE(first_name, $1),
+                 middle_name = COALESCE(middle_name, $2),
+                 last_name = COALESCE(last_name, $3),
+                 phone_number = COALESCE(phone_number, $4),
+                 address = COALESCE(address, $5),
+                 gender = COALESCE(gender, $6),
+                 date_of_birth = COALESCE(date_of_birth, $7),
+                 updated_at = NOW()
+               WHERE id = $8`,
+              [firstName || null, middleName || null, lastName || null, phone || null, address || null, gender || null, dateOfBirth || null, patientId]
+            );
+          } catch {}
+        }
       } else {
         // Create patient linked to user
         const insertPat = await pool.query(
-          `INSERT INTO patients (user_id, first_name, last_name, phone_number, address, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, NOW(), NOW()) RETURNING id`,
-          [patientUserId, firstName || null, lastName || null, phone || null, address || null]
+          `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, address, gender, date_of_birth, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW()) RETURNING id`,
+          [patientUserId, firstName || null, middleName || null, lastName || null, phone || null, address || null, gender || null, dateOfBirth || null]
         );
         patientId = insertPat.rows[0].id;
       }
     } else {
       // Create standalone patient (no user yet). If patients.email exists, store it.
-      let insertQuery = `INSERT INTO patients (first_name, last_name, phone_number, address, created_at, updated_at`;
-      let valuesQuery = `VALUES ($1, $2, $3, $4, NOW(), NOW()`;
-      const params: any[] = [firstName || null, lastName || null, phone || null, address || null];
+      let insertQuery = `INSERT INTO patients (first_name, middle_name, last_name, phone_number, address, gender, date_of_birth, created_at, updated_at`;
+      let valuesQuery = `VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW()`;
+      const params: any[] = [firstName || null, middleName || null, lastName || null, phone || null, address || null, gender || null, dateOfBirth || null];
       try {
         const emailColCheck = await pool.query(`SELECT 1 FROM information_schema.columns WHERE table_name='patients' AND column_name='email' LIMIT 1`);
         if (emailColCheck.rowCount > 0) {
-          insertQuery = `INSERT INTO patients (first_name, last_name, phone_number, address, email, created_at, updated_at`;
-          valuesQuery = `VALUES ($1, $2, $3, $4, $5, NOW(), NOW()`;
+          insertQuery = `INSERT INTO patients (first_name, middle_name, last_name, phone_number, address, gender, date_of_birth, email, created_at, updated_at`;
+          valuesQuery = `VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW()`;
           params.push(patientEmail);
         }
       } catch {}

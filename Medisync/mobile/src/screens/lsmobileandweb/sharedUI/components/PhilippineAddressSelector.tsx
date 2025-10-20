@@ -31,16 +31,28 @@ interface AddressData {
   province: string;
   city: string;
   barangay: string;
+  // Optional human-readable names for convenience
+  provinceName?: string;
+  cityName?: string;
+  barangayName?: string;
+}
+
+interface NameAddressData {
+  provinceName?: string;
+  cityName?: string;
+  barangayName?: string;
 }
 
 interface PhilippineAddressSelectorProps {
   onAddressChange: (address: AddressData) => void;
-  initialAddress?: AddressData;
+  initialAddress?: AddressData; // codes
+  initialAddressNames?: NameAddressData; // names (fallback when codes not available)
 }
 
 export default function PhilippineAddressSelector({ 
   onAddressChange, 
-  initialAddress 
+  initialAddress,
+  initialAddressNames
 }: PhilippineAddressSelectorProps) {
   const onAddressChangeRef = useRef(onAddressChange);
   onAddressChangeRef.current = onAddressChange;
@@ -54,6 +66,11 @@ export default function PhilippineAddressSelector({
   const [selectedProvince, setSelectedProvince] = useState(initialAddress?.province || '');
   const [selectedCity, setSelectedCity] = useState(initialAddress?.city || '');
   const [selectedBarangay, setSelectedBarangay] = useState(initialAddress?.barangay || '');
+
+  // Flags to avoid multiple auto-select attempts by name
+  const triedSelectProvinceByName = useRef(false);
+  const triedSelectCityByName = useRef(false);
+  const triedSelectBarangayByName = useRef(false);
 
   const [loading, setLoading] = useState({
     regions: true,
@@ -71,7 +88,16 @@ export default function PhilippineAddressSelector({
       try {
         setLoading(prev => ({ ...prev, provinces: true }));
         const response = await axios.get(`${PSGC_API}/provinces/`);
-        setProvinces(response.data);
+        const sorted = [...response.data].sort((a: any, b: any) => a.name.localeCompare(b.name));
+        setProvinces(sorted);
+        // If no codes but we have names, try to auto-select province by name
+        if (!selectedProvince && initialAddressNames?.provinceName && !triedSelectProvinceByName.current) {
+          const match = sorted.find(p => p.name.toLowerCase() === initialAddressNames.provinceName!.toLowerCase());
+          if (match) {
+            setSelectedProvince(match.code);
+          }
+          triedSelectProvinceByName.current = true;
+        }
       } catch (error) {
         console.error('Error fetching provinces:', error);
       } finally {
@@ -81,6 +107,17 @@ export default function PhilippineAddressSelector({
 
     fetchProvinces();
   }, []);
+
+  // If names arrive after provinces are loaded, try selecting province by name
+  useEffect(() => {
+    if (!selectedProvince && provinces.length > 0 && initialAddressNames?.provinceName && !triedSelectProvinceByName.current) {
+      const match = provinces.find(p => p.name.toLowerCase() === initialAddressNames.provinceName!.toLowerCase());
+      if (match) {
+        setSelectedProvince(match.code);
+      }
+      triedSelectProvinceByName.current = true;
+    }
+  }, [provinces, initialAddressNames, selectedProvince]);
 
 
   // Load cities when province is selected
@@ -95,9 +132,19 @@ export default function PhilippineAddressSelector({
       try {
         setLoading(prev => ({ ...prev, cities: true }));
         const response = await axios.get(`${PSGC_API}/provinces/${selectedProvince}/cities-municipalities/`);
-        setCities(response.data);
+        const sorted = [...response.data].sort((a: any, b: any) => a.name.localeCompare(b.name));
+        setCities(sorted);
+        // If no city code but name given, try select by name once
+        if (!selectedCity && initialAddressNames?.cityName && !triedSelectCityByName.current) {
+          const match = sorted.find(c => c.name.toLowerCase() === initialAddressNames.cityName!.toLowerCase());
+          if (match) {
+            setSelectedCity(match.code);
+          }
+          triedSelectCityByName.current = true;
+        }
       } catch (error) {
         console.error('Error fetching cities:', error);
+        setCities([]);
       } finally {
         setLoading(prev => ({ ...prev, cities: false }));
       }
@@ -105,6 +152,17 @@ export default function PhilippineAddressSelector({
 
     fetchCities();
   }, [selectedProvince]);
+
+  // If names arrive after cities are loaded, try selecting city by name
+  useEffect(() => {
+    if (selectedProvince && !selectedCity && cities.length > 0 && initialAddressNames?.cityName && !triedSelectCityByName.current) {
+      const match = cities.find(c => c.name.toLowerCase() === initialAddressNames.cityName!.toLowerCase());
+      if (match) {
+        setSelectedCity(match.code);
+      }
+      triedSelectCityByName.current = true;
+    }
+  }, [cities, initialAddressNames, selectedProvince, selectedCity]);
 
   // Load barangays when city is selected
   useEffect(() => {
@@ -117,9 +175,19 @@ export default function PhilippineAddressSelector({
       try {
         setLoading(prev => ({ ...prev, barangays: true }));
         const response = await axios.get(`${PSGC_API}/cities-municipalities/${selectedCity}/barangays/`);
-        setBarangays(response.data);
+        const sorted = [...response.data].sort((a: any, b: any) => a.name.localeCompare(b.name));
+        setBarangays(sorted);
+        // If no barangay code but name given, try select by name once
+        if (!selectedBarangay && initialAddressNames?.barangayName && !triedSelectBarangayByName.current) {
+          const match = sorted.find(b => b.name.toLowerCase() === initialAddressNames.barangayName!.toLowerCase());
+          if (match) {
+            setSelectedBarangay(match.code);
+          }
+          triedSelectBarangayByName.current = true;
+        }
       } catch (error) {
         console.error('Error fetching barangays:', error);
+        setBarangays([]);
       } finally {
         setLoading(prev => ({ ...prev, barangays: false }));
       }
@@ -128,10 +196,22 @@ export default function PhilippineAddressSelector({
     fetchBarangays();
   }, [selectedCity]);
 
+  // If names arrive after barangays are loaded, try selecting barangay by name
+  useEffect(() => {
+    if (selectedCity && !selectedBarangay && barangays.length > 0 && initialAddressNames?.barangayName && !triedSelectBarangayByName.current) {
+      const match = barangays.find(b => b.name.toLowerCase() === initialAddressNames.barangayName!.toLowerCase());
+      if (match) {
+        setSelectedBarangay(match.code);
+      }
+      triedSelectBarangayByName.current = true;
+    }
+  }, [barangays, initialAddressNames, selectedCity, selectedBarangay]);
+
   // Notify parent component when address changes
   useEffect(() => {
     if (selectedProvince && selectedCity && selectedBarangay) {
       onAddressChangeRef.current({
+        region: selectedRegion || '',
         province: selectedProvince,
         provinceName: provinces.find(p => p.code === selectedProvince)?.name || '',
         city: selectedCity,
@@ -140,7 +220,7 @@ export default function PhilippineAddressSelector({
         barangayName: barangays.find(b => b.code === selectedBarangay)?.name || ''
       });
     }
-  }, [selectedProvince, selectedCity, selectedBarangay, provinces, cities, barangays]);
+  }, [selectedProvince, selectedCity, selectedBarangay, provinces, cities, barangays, selectedRegion]);
 
 
   const handleProvinceSelect = (provinceCode: string) => {
@@ -227,7 +307,7 @@ export default function PhilippineAddressSelector({
           disabled={disabled || isLoading}
         >
           <Typography variant="body" color={selectedItem ? 'primary' : 'secondary'}>
-            {isLoading ? 'Loading...' : selectedItem ? selectedItem.name : `Select ${title}`}
+            {isLoading ? 'Loading…' : selectedItem ? selectedItem.name : `Select ${title}`}
           </Typography>
         </TouchableOpacity>
       </View>

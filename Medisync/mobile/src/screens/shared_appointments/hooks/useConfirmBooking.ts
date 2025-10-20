@@ -56,9 +56,12 @@ export const useConfirmBooking = (
         result = await appointmentService.staffCreateAppointment({
           patientEmail: state.initialPatientInfo.email as string,
           firstName: state.initialPatientInfo.firstName,
+          middleName: (state.initialPatientInfo as any).middleName,
           lastName: state.initialPatientInfo.lastName,
           phone: state.initialPatientInfo.phone,
           address: state.initialPatientInfo.address,
+          gender: (state.initialPatientInfo as any).gender,
+          dateOfBirth: (state.initialPatientInfo as any).dateOfBirth,
           doctorUserId: bookingData.doctorUserId,
           doctorId: bookingData.doctorId,
           appointmentDate: bookingData.appointmentDate,

@@ -12,6 +12,7 @@ import { useSocket } from '../../../context/SocketContext';
 import { useAuth } from '../../../context/AuthContext';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
 import { BookingFlow } from '../../shared_appointments/ui/patient/BookingFlow';
+import PhilippineAddressSelector from '../../lsmobileandweb/sharedUI/components/PhilippineAddressSelector';
 import { getApiUrl } from '../../../utils/networkConfig';
 import ReasonPromptModal from '../../shared_appointments/ui/shared/ReasonPromptModal';
 
@@ -41,9 +42,17 @@ export default function StaffAppointmentScreen() {
   const [createStep, setCreateStep] = useState<'email' | 'stepper'>('email');
   const [patientEmail, setPatientEmail] = useState('');
   const [patientFirstName, setPatientFirstName] = useState('');
+  const [patientMiddleName, setPatientMiddleName] = useState('');
   const [patientLastName, setPatientLastName] = useState('');
   const [patientPhone, setPatientPhone] = useState('');
   const [patientAddress, setPatientAddress] = useState('');
+  const [patientGender, setPatientGender] = useState('');
+  const [patientBirthdate, setPatientBirthdate] = useState(''); // YYYY-MM-DD
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const now = new Date();
+  const [pickerYear, setPickerYear] = useState<number>(now.getFullYear());
+  const [pickerMonth, setPickerMonth] = useState<number>(now.getMonth() + 1);
+  const [pickerDay, setPickerDay] = useState<number>(now.getDate());
   const [emailSuggestions, setEmailSuggestions] = useState<string[]>([]);
   const [isCheckingEmail, setIsCheckingEmail] = useState(false);
   const [emailExists, setEmailExists] = useState(false);
@@ -183,9 +192,12 @@ export default function StaffAppointmentScreen() {
     setCreateStep('email');
     setPatientEmail('');
     setPatientFirstName('');
+    setPatientMiddleName('');
     setPatientLastName('');
     setPatientPhone('');
     setPatientAddress('');
+    setPatientGender('');
+    setPatientBirthdate('');
     setEmailSuggestions([]);
     setCreateModalVisible(true);
   };
@@ -344,6 +356,13 @@ export default function StaffAppointmentScreen() {
                       editable={true}
                     />
                     <TextInput
+                      placeholder="Middle Name (optional)"
+                      value={patientMiddleName}
+                      onChangeText={setPatientMiddleName}
+                      style={styles.createModalInput}
+                      editable={true}
+                    />
+                    <TextInput
                       placeholder="Last Name"
                       value={patientLastName}
                       onChangeText={setPatientLastName}
@@ -358,13 +377,151 @@ export default function StaffAppointmentScreen() {
                       keyboardType="phone-pad"
                       editable={true}
                     />
-                    <TextInput
-                      placeholder="Address (optional)"
-                      value={patientAddress}
-                      onChangeText={setPatientAddress}
-                      style={styles.createModalInput}
-                      editable={true}
-                    />
+                    <View style={{ marginTop: 6, marginBottom: 6 }}>
+                      <Text style={{ color: '#6B7280', marginBottom: 6 }}>Address (optional)</Text>
+                      <PhilippineAddressSelector
+                        onAddressChange={(addr: any) => {
+                          const formatted = [addr.barangayName, addr.cityName, addr.provinceName]
+                            .filter(Boolean)
+                            .join(', ');
+                          setPatientAddress(formatted);
+                        }}
+                      />
+                      {!!patientAddress && (
+                        <Text style={{ color: '#374151', marginTop: 4, fontSize: 12 }}>Selected: {patientAddress}</Text>
+                      )}
+                    </View>
+                    <View style={{ marginTop: 6, marginBottom: 6 }}>
+                      <Text style={{ color: '#6B7280', marginBottom: 6 }}>Gender (optional)</Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                        {['MALE', 'FEMALE', 'OTHER', 'NON_BINARY', 'PREFER_NOT_TO_SAY'].map((g) => (
+                          <TouchableOpacity
+                            key={g}
+                            onPress={() => setPatientGender(g)}
+                            style={{
+                              paddingVertical: 8,
+                              paddingHorizontal: 12,
+                              borderWidth: 1,
+                              borderColor: patientGender === g ? '#3B82F6' : '#E5E7EB',
+                              backgroundColor: patientGender === g ? '#EFF6FF' : '#FFFFFF',
+                              borderRadius: 8,
+                              marginRight: 8,
+                              marginBottom: 8,
+                            }}
+                          >
+                            <Text style={{ color: patientGender === g ? '#1D4ED8' : '#374151', fontWeight: patientGender === g ? '600' : '500' }}>
+                              {g === 'MALE' ? 'Male' : g === 'FEMALE' ? 'Female' : g === 'OTHER' ? 'Other' : g === 'NON_BINARY' ? 'Non-binary' : 'Prefer not to say'}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                    <View style={{ marginTop: 6, marginBottom: 6 }}>
+                      <Text style={{ color: '#6B7280', marginBottom: 6 }}>Birthdate (optional)</Text>
+                      <TouchableOpacity
+                        style={{
+                          borderWidth: 1,
+                          borderColor: '#e0e0e0',
+                          borderRadius: 8,
+                          padding: 12,
+                          backgroundColor: '#ffffff',
+                          minHeight: 48,
+                          justifyContent: 'center',
+                        }}
+                        onPress={() => {
+                          // Initialize picker from current value if present
+                          if (patientBirthdate) {
+                            const [y, m, d] = patientBirthdate.split('-').map((v) => parseInt(v, 10));
+                            if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+                              setPickerYear(y);
+                              setPickerMonth(m);
+                              setPickerDay(d);
+                            }
+                          } else {
+                            const nowDate = new Date();
+                            setPickerYear(nowDate.getFullYear());
+                            setPickerMonth(nowDate.getMonth() + 1);
+                            setPickerDay(nowDate.getDate());
+                          }
+                          setShowDatePicker(true);
+                        }}
+                      >
+                        <Text style={{ color: patientBirthdate ? '#111827' : '#6B7280' }}>
+                          {patientBirthdate || 'Select Birthdate'}
+                        </Text>
+                      </TouchableOpacity>
+                      <Modal
+                        visible={showDatePicker}
+                        transparent
+                        animationType="fade"
+                        onRequestClose={() => setShowDatePicker(false)}
+                      >
+                        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+                          <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 16, width: '100%', maxWidth: 560 }}>
+                            <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 12, color: '#111827' }}>Select Birthdate</Text>
+                            <View style={{ flexDirection: 'row', gap: 8 }}>
+                              {(() => {
+                                const currentYear = new Date().getFullYear();
+                                const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
+                                const months = Array.from({ length: 12 }, (_, i) => i + 1);
+                                const daysInMonth = new Date(pickerYear, pickerMonth, 0).getDate();
+                                const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+                                return (
+                                  <>
+                                    <View style={{ flex: 1 }}>
+                                      <Text style={{ color: '#1F2937', marginBottom: 6 }}>Year</Text>
+                                      <ScrollView style={{ maxHeight: 140, borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 6 }}>
+                                        {years.map((y) => (
+                                          <TouchableOpacity key={y} style={{ padding: 8, backgroundColor: pickerYear === y ? '#eff6ff' : '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e0e0e0' }} onPress={() => setPickerYear(y)}>
+                                            <Text style={{ textAlign: 'center', color: pickerYear === y ? '#1D4ED8' : '#6B7280' }}>{y}</Text>
+                                          </TouchableOpacity>
+                                        ))}
+                                      </ScrollView>
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                      <Text style={{ color: '#1F2937', marginBottom: 6 }}>Month</Text>
+                                      <ScrollView style={{ maxHeight: 140, borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 6 }}>
+                                        {months.map((m) => (
+                                          <TouchableOpacity key={m} style={{ padding: 8, backgroundColor: pickerMonth === m ? '#eff6ff' : '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e0e0e0' }} onPress={() => setPickerMonth(m)}>
+                                            <Text style={{ textAlign: 'center', color: pickerMonth === m ? '#1D4ED8' : '#6B7280' }}>{String(m).padStart(2, '0')}</Text>
+                                          </TouchableOpacity>
+                                        ))}
+                                      </ScrollView>
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                      <Text style={{ color: '#1F2937', marginBottom: 6 }}>Day</Text>
+                                      <ScrollView style={{ maxHeight: 140, borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 6 }}>
+                                        {days.map((d) => (
+                                          <TouchableOpacity key={d} style={{ padding: 8, backgroundColor: pickerDay === d ? '#eff6ff' : '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e0e0e0' }} onPress={() => setPickerDay(d)}>
+                                            <Text style={{ textAlign: 'center', color: pickerDay === d ? '#1D4ED8' : '#6B7280' }}>{String(d).padStart(2, '0')}</Text>
+                                          </TouchableOpacity>
+                                        ))}
+                                      </ScrollView>
+                                    </View>
+                                    <View style={{ marginTop: 12, flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                                      <TouchableOpacity onPress={() => setShowDatePicker(false)} style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
+                                        <Text style={{ color: '#6B7280' }}>Cancel</Text>
+                                      </TouchableOpacity>
+                                      <TouchableOpacity
+                                        onPress={() => {
+                                          const mm = String(pickerMonth).padStart(2, '0');
+                                          const dd = String(pickerDay).padStart(2, '0');
+                                          setPatientBirthdate(`${pickerYear}-${mm}-${dd}`);
+                                          setShowDatePicker(false);
+                                        }}
+                                        style={{ backgroundColor: '#3B82F6', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8 }}
+                                      >
+                                        <Text style={{ color: '#fff', fontWeight: '600' }}>Confirm</Text>
+                                      </TouchableOpacity>
+                                    </View>
+                                  </>
+                                );
+                              })()}
+                            </View>
+                          </View>
+                        </View>
+                      </Modal>
+                    </View>
                     <TouchableOpacity
                       style={styles.createModalButton}
                       disabled={!patientFirstName || !patientLastName}
@@ -383,10 +540,13 @@ export default function StaffAppointmentScreen() {
                 initialPatientInfo={{
                   email: patientEmail,
                   firstName: patientFirstName,
+                  middleName: patientMiddleName || undefined,
                   lastName: patientLastName,
                   phone: patientPhone || undefined,
                   address: patientAddress || undefined,
-                }}
+                  gender: patientGender || undefined,
+                  dateOfBirth: patientBirthdate || undefined,
+                } as any}
                 onSuccess={() => {
                   setCreateModalVisible(false);
                   setTimeout(() => {

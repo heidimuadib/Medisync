@@ -320,9 +320,12 @@ class AppointmentService {
   async staffCreateAppointment(payload: {
     patientEmail: string;
     firstName?: string;
+    middleName?: string;
     lastName?: string;
     phone?: string;
     address?: string;
+    gender?: string;
+    dateOfBirth?: string; // YYYY-MM-DD
     doctorUserId?: string;
     doctorId?: string;
     appointmentDate: string;

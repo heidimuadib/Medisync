@@ -10,7 +10,16 @@ import { useToast } from '../../../../context/ToastContext';
 type Props = { 
   onViewDoctor?: (doctor: any) => void; 
   onSuccess?: (appointment?: any) => void;
-  initialPatientInfo?: { email?: string; firstName?: string; lastName?: string; phone?: string; address?: string; };
+  initialPatientInfo?: { 
+    email?: string; 
+    firstName?: string; 
+    middleName?: string;
+    lastName?: string; 
+    phone?: string; 
+    address?: string; 
+    gender?: string;
+    dateOfBirth?: string;
+  };
   mode?: 'staff' | 'patient';
 };
 
