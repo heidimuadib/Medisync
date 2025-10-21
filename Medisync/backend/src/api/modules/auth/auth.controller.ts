@@ -109,7 +109,7 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
       patientData = rows[0] || null;
     }
 
-    res.json({
+    const responseData = {
       id: user.id,
       email: user.email,
       role: user.role,
@@ -127,7 +127,10 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
         gender: patientData.gender,
         address: patientData.address,
       })
-    });
+    };
+    
+    
+    res.json(responseData);
   } catch (error: any) {
     res.status(500).json({ message: error.message });
   }

@@ -95,8 +95,113 @@ const GenderPicker: React.FC<{ selectedValue: ProfileData['gender'], onValueChan
 
 
 // Custom Date Picker Component
-const DatePickerInputs = ({ /* ...props */ }) => {
-  // ... existing DatePickerInputs component code ...
+const DatePickerInputs = ({ 
+  selectedDate, 
+  onDateChange, 
+  onClose 
+}: { 
+  selectedDate: string; 
+  onDateChange: (date: string) => void; 
+  onClose: () => void; 
+}) => {
+  const [year, setYear] = useState(new Date().getFullYear());
+  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [day, setDay] = useState(new Date().getDate());
+
+  useEffect(() => {
+    if (selectedDate) {
+      const date = new Date(selectedDate);
+      setYear(date.getFullYear());
+      setMonth(date.getMonth() + 1);
+      setDay(date.getDate());
+    }
+  }, [selectedDate]);
+
+  const handleConfirm = () => {
+    const formattedDate = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+    onDateChange(formattedDate);
+    onClose();
+  };
+
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const days = Array.from({ length: 31 }, (_, i) => i + 1);
+
+  return (
+    <View style={styles.datePickerModal}>
+      <View style={styles.datePickerContent}>
+        <View style={styles.datePickerHeader}>
+          <Typography variant="h3" style={styles.datePickerTitle}>Select Birthdate</Typography>
+          <TouchableOpacity onPress={onClose} style={styles.datePickerClose}>
+            <Text style={styles.datePickerCloseText}>✕</Text>
+          </TouchableOpacity>
+        </View>
+        
+        <View style={styles.datePickerBody}>
+          <View style={styles.datePickerColumn}>
+            <Typography variant="caption" style={styles.datePickerLabel}>Year</Typography>
+            <ScrollView style={styles.datePickerScroll} showsVerticalScrollIndicator={false}>
+              {years.map((y) => (
+                <TouchableOpacity
+                  key={y}
+                  style={[styles.datePickerOption, year === y && styles.datePickerOptionSelected]}
+                  onPress={() => setYear(y)}
+                >
+                  <Typography variant="body" color={year === y ? 'primary' : 'secondary'}>
+                    {y}
+                  </Typography>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+          
+          <View style={styles.datePickerColumn}>
+            <Typography variant="caption" style={styles.datePickerLabel}>Month</Typography>
+            <ScrollView style={styles.datePickerScroll} showsVerticalScrollIndicator={false}>
+              {months.map((m) => (
+                <TouchableOpacity
+                  key={m}
+                  style={[styles.datePickerOption, month === m && styles.datePickerOptionSelected]}
+                  onPress={() => setMonth(m)}
+                >
+                  <Typography variant="body" color={month === m ? 'primary' : 'secondary'}>
+                    {m}
+                  </Typography>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+          
+          <View style={styles.datePickerColumn}>
+            <Typography variant="caption" style={styles.datePickerLabel}>Day</Typography>
+            <ScrollView style={styles.datePickerScroll} showsVerticalScrollIndicator={false}>
+              {days.map((d) => (
+                <TouchableOpacity
+                  key={d}
+                  style={[styles.datePickerOption, day === d && styles.datePickerOptionSelected]}
+                  onPress={() => setDay(d)}
+                >
+                  <Typography variant="body" color={day === d ? 'primary' : 'secondary'}>
+                    {d}
+                  </Typography>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+        
+        <View style={styles.datePickerFooter}>
+          <TouchableOpacity style={styles.datePickerCancel} onPress={onClose}>
+            <Typography variant="body" color="secondary">Cancel</Typography>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.datePickerConfirm} onPress={handleConfirm}>
+            <Typography variant="body" color="primary">Confirm</Typography>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
 };
 
 
@@ -354,7 +459,11 @@ export default function ProfileCompletionScreen() {
               animationType="fade"
               onRequestClose={() => setShowDatePicker(false)}
             >
-                {/* ... Modal content for Date Picker ... */}
+              <DatePickerInputs
+                selectedDate={profileData.date_of_birth}
+                onDateChange={(date) => updateField('date_of_birth', date)}
+                onClose={() => setShowDatePicker(false)}
+              />
             </Modal>
           </View>
 
@@ -477,5 +586,102 @@ const styles = StyleSheet.create({
   errorText: {
     marginTop: 16,
     paddingHorizontal: 20,
+  },
+  // Date Picker Styles
+  datePickerModal: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  datePickerContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    width: '90%',
+    maxWidth: 400,
+    maxHeight: '80%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  datePickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  datePickerTitle: {
+    color: '#004AAD',
+    fontWeight: '600',
+  },
+  datePickerClose: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  datePickerCloseText: {
+    fontSize: 16,
+    color: '#6B7280',
+  },
+  datePickerBody: {
+    flexDirection: 'row',
+    padding: 20,
+    maxHeight: 300,
+  },
+  datePickerColumn: {
+    flex: 1,
+    marginHorizontal: 8,
+  },
+  datePickerLabel: {
+    textAlign: 'center',
+    marginBottom: 10,
+    color: '#004AAD',
+    fontWeight: '600',
+  },
+  datePickerScroll: {
+    maxHeight: 200,
+  },
+  datePickerOption: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    marginVertical: 2,
+    alignItems: 'center',
+  },
+  datePickerOptionSelected: {
+    backgroundColor: '#E0F2FE',
+  },
+  datePickerFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    padding: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  datePickerCancel: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  datePickerConfirm: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    backgroundColor: '#004AAD',
+    alignItems: 'center',
+    marginLeft: 10,
   },
 });

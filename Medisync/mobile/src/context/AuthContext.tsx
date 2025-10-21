@@ -66,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             id: 'temp', 
             email: 'loading...', 
             role: 'PATIENT', // Default role, will be updated
-            profile_completed: true // Assume completed to avoid profile completion screen
+            profile_completed: false // Will be updated with real data from server
           } as User);
           setIsInitializing(false);
           

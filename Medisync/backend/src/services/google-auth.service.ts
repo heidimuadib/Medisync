@@ -149,6 +149,7 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
         reset_password_expires: undefined,
         profile_picture_url: googleUserInfo.picture,
         auth_provider: 'google', // Set auth provider
+        profile_completed: false, // Explicitly set to false for new users
       };
 
       const user = await createUserInDb(newUser);

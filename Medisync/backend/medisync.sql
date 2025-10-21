@@ -1461,10 +1461,24 @@ CREATE OR REPLACE FUNCTION update_profile_completed_status()
 RETURNS TRIGGER AS $$
 BEGIN
   -- Only update profile_completed for PATIENT role users
+  -- AND only if the patient data is meaningful (not dummy data from signup)
   UPDATE users 
   SET profile_completed = true, updated_at = NOW()
   WHERE id = NEW.user_id 
-  AND role = 'PATIENT';
+  AND role = 'PATIENT'
+  AND (
+    NEW.first_name IS NOT NULL 
+    AND NEW.first_name != 'First Name'
+    AND NEW.last_name IS NOT NULL 
+    AND NEW.last_name != 'Last Name'
+    AND NEW.phone_number IS NOT NULL
+    AND NEW.date_of_birth IS NOT NULL
+    AND NEW.date_of_birth != '1990-01-01'
+    AND NEW.gender IS NOT NULL
+    AND NEW.gender != 'OTHER'
+    AND NEW.address IS NOT NULL
+    AND NEW.address != 'Address not provided'
+  );
   
   RETURN NEW;
 END;

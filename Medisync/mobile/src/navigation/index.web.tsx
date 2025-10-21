@@ -7,6 +7,7 @@ import ForgotPasswordScreen from '../screens/lsmobileandweb/mobandweb/ForgotPass
 import ResendPasswordScreen from '../screens/lsmobileandweb/mobandweb/ResendPasswordScreen';
 import EmailVerificationScreen from '../screens/lsmobileandweb/mobandweb/EmailVerificationScreen';
 import ResendVerificationScreen from '../screens/lsmobileandweb/mobandweb/ResendVerificationScreen';
+import ProfileCompletionScreen from '../screens/lsmobileandweb/mobandweb/ProfileCompletionScreen';
 import DoctorWebNavigator from './web/DoctorWebNavigator';
 import PatientWebNavigator from './web/PatientWebNavigator';
 import StaffWebNavigator from './web/StaffWebNavigator';
@@ -70,9 +71,13 @@ export default function RootNavigator() {
       {/* Protected routes */}
       <Route path="/" element={
         <ProtectedRoute>
-          {user?.role === 'DOCTOR' ? <DoctorWebNavigator /> : 
-           user?.role === 'STAFF' ? <StaffWebNavigator /> : 
-           <PatientWebNavigator />}
+          {!user?.profile_completed ? (
+            <ProfileCompletionScreen />
+          ) : (
+            user?.role === 'DOCTOR' ? <DoctorWebNavigator /> : 
+            user?.role === 'STAFF' ? <StaffWebNavigator /> : 
+            <PatientWebNavigator />
+          )}
         </ProtectedRoute>
       } />
       

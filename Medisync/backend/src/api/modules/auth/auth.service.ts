@@ -70,8 +70,10 @@ export const completeSignup = async (token: string, password: string) => {
     reset_password_token: undefined,
     reset_password_expires: undefined,
     profile_picture_url: undefined,
+    profile_completed: false, // Explicitly set to false for new users
   };
   const user = await createUserInDb(newUser);
+  
   
   // When merging partial or creating new patient, also use explicit firstName, lastName, phone, address from the registration payload/tempUserData if available, in both completeSignup and register.
   // In the merge/UPDATE, only update fields if they are NULL (using COALESCE as before). In the INSERT for new records, fill the provided info.
@@ -104,7 +106,8 @@ export const completeSignup = async (token: string, password: string) => {
   }
   
   global.tempUsers.delete(userEmail);
-  return { message: 'Account created successfully. You can now log in.', user: { id: user.id, email: user.email, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url } };
+  
+  return { message: 'Account created successfully. You can now log in.', user: { id: user.id, email: user.email, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url, profile_completed: user.profile_completed } };
 };
 
 export const register = async (userData: any) => {

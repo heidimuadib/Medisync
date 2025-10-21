@@ -78,10 +78,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 // );
 
 // Update step flow logic
-type SignupStep = 'email' | 'verification' | 'info' | 'password';
-// make sure after successful code verification, call setCurrentStep('info')
-// Render info step after verification
-// top-level JSX: {currentStep === 'info' && renderInfoStep()} // Moved inside
+type SignupStep = 'email' | 'verification' | 'password';
 
 export default function RegisterScreen() {
   const [currentStep, setCurrentStep] = useState<SignupStep>('email');
@@ -91,61 +88,15 @@ export default function RegisterScreen() {
   const [verificationCode, setVerificationCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
-  const [infoStepLocked, setInfoStepLocked] = useState(false);
   const [showAccountExistsModal, setShowAccountExistsModal] = useState(false);
   const [existingUserEmail, setExistingUserEmail] = useState('');
   const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
 
-  const { initiateSignup, verifyEmail, completeSignup, googleSignIn, logout, user, setUserState } = useAuth();
+  const { initiateSignup, verifyEmail, completeSignup, googleSignIn, logout, user, setUserState, login } = useAuth();
   const navigation = isWeb ? null : useNavigation();
   const navigate = isWeb ? useNavigate() : null;
 
 
-  useEffect(() => {
-    const shouldFetch = (currentStep === 'email' || currentStep === 'info');
-    if (shouldFetch && email && email.includes('@')) {
-      fetch(getApiUrl(`/patient/check-email?email=${encodeURIComponent(email)}`))
-        .then(resp => resp.json())
-        .then(data => {
-          if (data.exists && data.patient) {
-            const p = data.patient;
-            setFirstName(p.firstName || p.first_name || '');
-            setLastName(p.lastName || p.last_name || '');
-            setPhone(p.phone || p.phone_number || '');
-            setAddress(p.address || '');
-            setInfoStepLocked(!!p && (p.user_id == null || p.userId == null));
-          } else {
-            setFirstName(''); setLastName(''); setPhone(''); setAddress(''); setInfoStepLocked(false);
-          }
-        })
-        .catch((err) => {
-          console.error('Patient check error:', err);
-        });
-    }
-  }, [currentStep, email]);
-
-  // Also trigger fetch when moving to info step if we have email but no firstName yet
-  useEffect(() => {
-    if (currentStep === 'info' && email && !firstName) {
-      fetch(getApiUrl(`/patient/check-email?email=${encodeURIComponent(email)}`))
-        .then(resp => resp.json())
-        .then(data => {
-          if (data.exists && data.patient) {
-            const p = data.patient;
-            setFirstName(p.firstName || p.first_name || '');
-            setLastName(p.lastName || p.last_name || '');
-            setPhone(p.phone || p.phone_number || '');
-            setAddress(p.address || '');
-            setInfoStepLocked(!!p && (p.user_id == null || p.userId == null));
-          }
-        })
-        .catch(console.error);
-    }
-  }, [currentStep, email, firstName]);
 
   // Modal handlers
   const handleCloseModal = () => {
@@ -383,51 +334,13 @@ export default function RegisterScreen() {
           throw new Error('Verification code is required');
         }
         await verifyEmail(data.verificationCode);
-        setCurrentStep('info'); // Changed from 'password' to 'info'
+        setCurrentStep('password');
         const successMsg = 'Email verified! Now create your password';
         if (isWeb) {
           setError('');
         } else {
           Alert.alert('Success', successMsg);
         }
-      } else if (currentStep === 'info') {
-        // If we have a Google token, complete Google signup with patient data
-        if (googleIdToken) {
-          console.log('🔍 Completing Google signup with patient data...');
-          const response = await axios.post(getApiUrl('/auth/google'), { 
-            idToken: googleIdToken,
-            patientInfo: {
-              firstName: firstName,
-              lastName: lastName,
-              phone: phone,
-              address: address
-            }
-          });
-          const { user: loggedInUser, token, isNewUser } = response.data;
-          
-          // Store token and update auth context
-          if (Platform.OS === 'web') {
-            localStorage.setItem('access_token', token);
-            localStorage.setItem('user', JSON.stringify(loggedInUser));
-          } else {
-            const { secureStorage } = require('../../../utils/secureStorage');
-            await secureStorage.setItem('access_token', token);
-          }
-          
-          setUserState(loggedInUser);
-          setGoogleIdToken(null); // Clear the token
-          
-          // Navigate based on platform
-          if (isWeb && navigate) {
-            navigate('/patient-dashboard');
-          } else if (navigation) {
-            navigation.navigate('PatientDashboard' as never);
-          }
-          return;
-        }
-        
-        // No specific validation needed here, just proceed to password
-        setCurrentStep('password');
       } else if (currentStep === 'password') {
         if (!data.password || !data.confirmPassword) {
           throw new Error('Please fill in all password fields');
@@ -443,19 +356,31 @@ export default function RegisterScreen() {
         }
         
         await completeSignup(data.verificationCode, data.password);
-        const successMsg = 'Your account has been created successfully. You can now log in.';
         
-        if (isWeb) {
-          setError('');
-          // Navigate to login
-          navigate?.('/login');
-        } else {
-          Alert.alert('Account Created!', successMsg, [
-            {
-              text: 'OK',
-              onPress: () => navigation?.navigate('Login')
-            }
-          ]);
+        // After successful signup, automatically log in the user
+        // This will redirect them to ProfileCompletionScreen (same as Google signup)
+        try {
+          await login({ email: data.email, password: data.password });
+          
+          const successMsg = 'Account created successfully! Please complete your profile.';
+          
+          if (isWeb) {
+            setError('');
+            // The auth context will handle the redirect to profile completion
+            // The RootNavigator will detect isAuthenticated=true and show ProfileCompletionScreen
+          } else {
+            Alert.alert('Account Created!', successMsg);
+            // Navigation will happen automatically when auth context updates
+            // The RootNavigator will detect isAuthenticated=true and show the appropriate screens
+          }
+        } catch (loginError: any) {
+          // If auto-login fails, show error but account was created
+          console.error('Auto-login failed after signup:', loginError);
+          const errorMessage = 'Account created but failed to log in automatically. Please try logging in manually.';
+          setError(errorMessage);
+          if (!isWeb) {
+            Alert.alert('Account Created!', errorMessage);
+          }
         }
       }
     } catch (err: any) {
@@ -473,7 +398,6 @@ export default function RegisterScreen() {
     switch (currentStep) {
       case 'email': return 'Join MediSync';
       case 'verification': return 'Verify Your Email';
-      case 'info': return 'Complete Your Profile';
       case 'password': return 'Set Your Password';
       default: return 'Sign Up';
     }
@@ -483,7 +407,6 @@ export default function RegisterScreen() {
     switch (currentStep) {
       case 'email': return 'Sign up with Google for quick access, or use your email';
       case 'verification': return `We've sent a 6-digit verification code to ${email}`;
-      case 'info': return 'Please complete your profile to access your medical records.';
       case 'password': return 'Create a strong password to secure your account';
       default: return '';
     }
@@ -553,26 +476,6 @@ export default function RegisterScreen() {
     </ContentSection>
   );
 
-  const renderInfoStep = () => (
-    <ContentSection variant="form" spacing="large">
-      <Input placeholder="First Name" value={firstName} onChangeText={setFirstName} editable={!infoStepLocked} />
-      <Input placeholder="Last Name" value={lastName} onChangeText={setLastName} editable={!infoStepLocked} />
-      <Input placeholder="Phone (optional)" value={phone} onChangeText={setPhone} editable={!infoStepLocked} />
-      <Input placeholder="Address (optional)" value={address} onChangeText={setAddress} editable={!infoStepLocked} />
-      {infoStepLocked ? <Text style={{ color: '#888', marginVertical: 6 }}>Info entered by staff—complete sign up to access your records.</Text> : null}
-      <Button
-        title={googleIdToken ? "Continue with Google" : "Continue"}
-        onPress={() => handleRegister({ email })}
-        disabled={loading || !firstName || !lastName}
-      />
-      <LinkButton
-        title="← Back to Email"
-        variant="secondary"
-        onPress={() => setCurrentStep('email')}
-        disabled={loading}
-      />
-    </ContentSection>
-  );
 
   const renderPasswordStep = () => (
     <ContentSection variant="form" spacing="large">
@@ -620,7 +523,6 @@ export default function RegisterScreen() {
       
       {currentStep === 'email' && renderEmailStep()}
       {currentStep === 'verification' && renderVerificationStep()}
-      {currentStep === 'info' && renderInfoStep()}
       {currentStep === 'password' && renderPasswordStep()}
       
       {error && (

@@ -15,7 +15,8 @@ export const createUser = async (user: Omit<User, 'id' | 'created_at' | 'updated
   const { 
     email, password_hash, role,
     profile_picture_url, is_active, is_email_verified,
-    email_verification_token, email_verification_expires
+    email_verification_token, email_verification_expires,
+    auth_provider, profile_completed
   } = user;
   
   // Only insert columns that exist in the current database schema
@@ -23,9 +24,10 @@ export const createUser = async (user: Omit<User, 'id' | 'created_at' | 'updated
     `INSERT INTO users (
       email, password_hash, role,
       profile_picture_url, is_active, is_email_verified,
-      email_verification_token, email_verification_expires
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-    [email, password_hash, role, profile_picture_url, is_active, is_email_verified, email_verification_token, email_verification_expires]
+      email_verification_token, email_verification_expires,
+      auth_provider, profile_completed
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+    [email, password_hash, role, profile_picture_url, is_active, is_email_verified, email_verification_token, email_verification_expires, auth_provider, profile_completed]
   );
   return rows[0];
 };
@@ -106,7 +108,7 @@ export const updateUserProfile = async (id: string, profileData: {
   let paramCount = 0;
   
   if (first_name) {
-    updates.push(`first_name = COALESCE(first_name, $${++paramCount})`);
+    updates.push(`first_name = CASE WHEN first_name IS NULL OR first_name = 'First Name' THEN $${++paramCount} ELSE first_name END`);
     values.push(first_name);
   }
   if (middle_name) {
@@ -114,7 +116,7 @@ export const updateUserProfile = async (id: string, profileData: {
     values.push(middle_name);
   }
   if (last_name) {
-    updates.push(`last_name = COALESCE(last_name, $${++paramCount})`);
+    updates.push(`last_name = CASE WHEN last_name IS NULL OR last_name = 'Last Name' THEN $${++paramCount} ELSE last_name END`);
     values.push(last_name);
   }
   if (phone_number) {
@@ -130,7 +132,7 @@ export const updateUserProfile = async (id: string, profileData: {
     values.push(gender);
   }
   if (address) {
-    updates.push(`address = COALESCE(address, $${++paramCount})`);
+    updates.push(`address = CASE WHEN address IS NULL OR address = 'Address not provided' THEN $${++paramCount} ELSE address END`);
     values.push(address);
   }
   
