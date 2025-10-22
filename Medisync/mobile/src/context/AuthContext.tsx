@@ -120,9 +120,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!socket) return;
 
-    const handleProfileUpdate = (data: { userId: string; profilePictureUrl: string }) => {
+    // Accepts any user field! (profile_completed, profile_picture_url, etc)
+    const handleProfileUpdate = (data: { userId: string; [key: string]: any }) => {
       if (user?.id === data.userId) {
-        setUser(prev => prev ? { ...prev, profile_picture_url: data.profilePictureUrl } : null);
+        // Update all fields sent (but never overwrite ID)
+        setUser(prev => prev ? { ...prev, ...data, id: prev.id } : null);
       }
     };
 
@@ -240,7 +242,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserState: (u: NonNullable<User>) => setUser(u),
 
     refreshUser: async () => {
-      const response = await axios.get(getApiUrl('/auth/me'));
+      const token = await secureStorage.getItem('access_token');
+      const response = await axios.get(getApiUrl('/auth/me'), {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       setUser(response.data as User);
     },
 

@@ -13,7 +13,11 @@ import FloatingActionButton from '../shared/FloatingActionButton';
 import JoinQueueModal from '../shared/JoinQueueModal';
 import QueueToast from '../shared/QueueToast';
 import DoctorSelectionScreen from './DoctorSelectionScreen';
+import ProfileCompletionModal from '../../../patientscreen/sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 import notificationService from '../../../../services/notificationService';
+import axios from 'axios';
+import { getApiUrl } from '../../../../utils/networkConfig';
+import { secureStorage } from '../../../../utils/secureStorage';
 
 interface Doctor {
   id: string;
@@ -51,6 +55,10 @@ export default function PatientQueueContainer() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
   const [pendingAction, setPendingAction] = useState<'join' | 'leave' | null>(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [forceRefresh, setForceRefresh] = useState(0);
+  const [localQueueStatus, setLocalQueueStatus] = useState<any>(null);
+  const [hasLeftQueue, setHasLeftQueue] = useState(false);
   
   const {
     status,
@@ -58,6 +66,10 @@ export default function PatientQueueContainer() {
     error,
     refreshQueue,
   } = usePatientQueue({}, { autoRefresh: false, initialLoad: true, pendingAction });
+
+  // Use local status override if available, otherwise use hook status
+  // But if we've left the queue, always show as not joined until server confirms
+  const effectiveStatus = hasLeftQueue ? { joined: false, message: 'Left queue successfully' } : (localQueueStatus || status);
 
   // Safe ref to always call the latest refreshQueue without re-subscribing listeners
   const refreshQueueRef = useRef<any>(() => Promise.resolve());
@@ -273,7 +285,20 @@ export default function PatientQueueContainer() {
 
   const handleJoin = async (reasonForVisit?: string) => {
     if (!selectedDoctor) return;
-    
+    // Real-time profile_completed check (the only place for queue join gating!)
+    try {
+      const token = await secureStorage.getItem('access_token');
+      const { data } = await axios.get(getApiUrl('/auth/me'), {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!data?.profile_completed) {
+        setShowProfileModal(true);
+        return;
+      }
+    } catch (err) {
+      setShowProfileModal(true);
+      return;
+    }
     setPendingAction('join');
     
     try {
@@ -300,6 +325,8 @@ export default function PatientQueueContainer() {
           type: 'success',
           visible: true,
         });
+        // Reset the left queue flag since we've joined again
+        setHasLeftQueue(false);
       } else {
         setToast({
           message: 'Joined queue but status confirmation failed. Please refresh to see current status.',
@@ -372,12 +399,24 @@ export default function PatientQueueContainer() {
                   type: 'info',
                   visible: true,
                 });
+                // Set persistent flag that we've left the queue
+                setHasLeftQueue(true);
+                // Force multiple refreshes to ensure UI updates
+                await refreshQueue();
+                await refreshQueue();
+                setLastUpdate(new Date());
+                setForceRefresh(prev => prev + 1);
               } else {
                 setToast({
                   message: 'Left queue but status confirmation failed. Please refresh to see current status.',
                   type: 'warning',
                   visible: true,
                 });
+                // Still try to refresh to get the latest state
+                await refreshQueue();
+                await refreshQueue();
+                setLastUpdate(new Date());
+                setForceRefresh(prev => prev + 1);
               }
             } catch (error) {
               setPendingAction(null);
@@ -467,12 +506,12 @@ export default function PatientQueueContainer() {
             {/* My Queue Status Card - Always show */}
             <View style={styles.cardsSection}>
               <MyQueueCard
-                status={status}
-                queueNumber={status?.queueNumber}
-                position={status?.position}
+                status={effectiveStatus}
+                queueNumber={effectiveStatus?.queueNumber}
+                position={effectiveStatus?.position}
                 doctorName={selectedDoctor ? `${selectedDoctor.first_name ?? ''} ${selectedDoctor.last_name ?? ''}` : undefined}
-                etaMinutes={status?.etaMinutes}
-                peopleAhead={status?.peopleAhead}
+                etaMinutes={effectiveStatus?.etaMinutes}
+                peopleAhead={effectiveStatus?.peopleAhead}
                 onJoinQueue={handleJoinPress}
                 onLeaveQueue={handleLeave}
               />
@@ -492,6 +531,12 @@ export default function PatientQueueContainer() {
           doctorSpecialization={selectedDoctor?.specialization || ''}
         />
 
+        {/* Profile Completion Modal */}
+        <ProfileCompletionModal
+          visible={showProfileModal}
+          onClose={() => setShowProfileModal(false)}
+          actionType="queue"
+        />
       
       <QueueToast toast={toast} hideToast={hideToast} />
     </View>

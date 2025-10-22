@@ -23,6 +23,8 @@ import LifestyleVitals from './component/patient/LifestyleVitals';
 import ProfessionalInformation from './component/doctor/ProfessionalInformation';
 import PracticeManagement from './component/doctor/PracticeManagement';
 import Financials from './component/doctor/Financials';
+import Button from '../lsmobileandweb/sharedUI/components/Button';
+import { useNavigation } from '@react-navigation/native';
 
 function SettingItem({ setting, compact }: { setting: ProfileSetting; compact: boolean }) {
   return (
@@ -56,6 +58,7 @@ function SettingItem({ setting, compact }: { setting: ProfileSetting; compact: b
 }
 
 export default function ProfileScreen() {
+  const navigation = useNavigation();
   const {
     user,
     initials,
@@ -113,7 +116,14 @@ export default function ProfileScreen() {
   return (
     <View style={styles.container}>
       <ProfileHeader title="Profile" subtitle="Manage your account settings" />
-
+      {isPatient && (
+        <Button
+          title="Profile Information"
+          variant="primary"
+          style={{ margin: 20, marginBottom: 5, borderRadius: 10 }}
+          onPress={() => navigation.navigate('PatientProfileSettingsScreen')}
+        />
+      )}
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.contentInner, isWeb ? styles.webCentered : null, wide ? styles.webMax : null]}>
           <View style={[styles.profileSection, compact ? styles.profileSectionWide : null]}>

@@ -1,6 +1,8 @@
 import React, { useCallback, useMemo, useEffect, useState } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useAuth } from '../../../context/AuthContext';
+import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 import {
   usePatientAppointments,
   PatientAppointment,
@@ -17,14 +19,19 @@ import { FloatingAppointmentAction } from '../../shared_appointments';
 import { AppointmentTabs } from '../../shared_appointments';
 import AppointmentDetailsModal from '../../shared_appointments/ui/patient/AppointmentDetailsModal';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
+import axios from 'axios';
+import { getApiUrl } from '../../../utils/networkConfig';
+import { secureStorage } from '../../../utils/secureStorage';
 
 export default function AppointmentsScreenBase() {
   const navigation = useNavigation();
+  const { user } = useAuth();
   
   // Modal state
   const [selectedAppointment, setSelectedAppointment] = useState<PatientAppointment | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   
   // Use shared logic hook
   const {
@@ -75,8 +82,20 @@ export default function AppointmentsScreenBase() {
     }
   }, [hasMore, loading, loadMoreAppointments]);
 
-  const handleBookNewAppointment = useCallback(() => {
-    navigation.navigate('PatientBooking' as never, { onBookingSuccess: refreshAppointments });
+  const handleBookNewAppointment = useCallback(async () => {
+    try {
+      const token = await secureStorage.getItem('access_token');
+      const { data } = await axios.get(getApiUrl('/auth/me'), {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!data?.profile_completed) {
+        setShowProfileModal(true);
+        return;
+      }
+      navigation.navigate('PatientBooking' as never, { onBookingSuccess: refreshAppointments });
+    } catch (err) {
+      setShowProfileModal(true);
+    }
   }, [navigation, refreshAppointments]);
 
   // Modal handlers
@@ -169,6 +188,13 @@ export default function AppointmentsScreenBase() {
         onClose={handleCloseModal}
         onStatusUpdate={handleStatusUpdate}
         isUpdatingStatus={isUpdatingStatus}
+      />
+      
+      {/* Profile Completion Modal */}
+      <ProfileCompletionModal
+        visible={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        actionType="booking"
       />
     </View>
   );

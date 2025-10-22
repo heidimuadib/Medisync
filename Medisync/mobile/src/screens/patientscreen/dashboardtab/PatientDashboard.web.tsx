@@ -8,12 +8,15 @@ import TodayMedications from '../sharedUI/dashboard/mobileUI/TodayMedications';
 import QueueStatus from '../sharedUI/dashboard/mobileUI/QueueStatus';
 import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
 import ProfileScreen from '../../sharedprofile/ProfileScreen';
+import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 
 export default function PatientDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
   const [showProfile, setShowProfile] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [modalActionType, setModalActionType] = useState<'queue' | 'booking'>('queue');
 
   const handleProfilePress = () => {
     setShowProfile((prev) => !prev);
@@ -24,24 +27,42 @@ export default function PatientDashboard() {
     console.log('Notifications pressed');
   };
 
+  const checkProfileCompletion = (actionType: 'queue' | 'booking') => {
+    // Check if profile is completed
+    if (!user?.profile_completed) {
+      setModalActionType(actionType);
+      setShowProfileModal(true);
+      return false;
+    }
+    return true;
+  };
+
   const handleJoinQueue = () => {
-    // TODO: Navigate to queue or show queue modal
-    console.log('Join queue pressed');
+    if (checkProfileCompletion('queue')) {
+      // TODO: Navigate to queue or show queue modal
+      console.log('Join queue pressed');
+    }
   };
 
   const handleViewQueue = () => {
-    // TODO: Navigate to queue or show queue modal
-    console.log('View queue pressed');
+    if (checkProfileCompletion('queue')) {
+      // TODO: Navigate to queue or show queue modal
+      console.log('View queue pressed');
+    }
   };
 
   const handleReschedule = () => {
-    // TODO: Navigate to appointments
-    console.log('Reschedule pressed');
+    if (checkProfileCompletion('booking')) {
+      // TODO: Navigate to appointments
+      console.log('Reschedule pressed');
+    }
   };
 
   const handleViewAppointment = () => {
-    // TODO: Navigate to appointments
-    console.log('View appointment pressed');
+    if (checkProfileCompletion('booking')) {
+      // TODO: Navigate to appointments
+      console.log('View appointment pressed');
+    }
   };
 
   const handleLogMedicine = () => {
@@ -82,6 +103,13 @@ export default function PatientDashboard() {
           />
         </ScrollView>
       )}
+      
+      {/* Profile Completion Modal */}
+      <ProfileCompletionModal
+        visible={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        actionType={modalActionType}
+      />
     </View>
   );
 }

@@ -8,12 +8,18 @@ import TodayMedications from '../sharedUI/dashboard/mobileUI/TodayMedications';
 import QueueStatus from '../sharedUI/dashboard/mobileUI/QueueStatus';
 import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
 import ProfileScreen from '../../sharedprofile/ProfileScreen';
+import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
+import axios from 'axios';
+import { getApiUrl } from '../../../utils/networkConfig';
+import { secureStorage } from '../../../utils/secureStorage';
 
 export default function PatientDashboard() {
   const navigation = useNavigation();
   const { user } = useAuth();
 
   const [showProfile, setShowProfile] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [modalActionType, setModalActionType] = useState<'queue' | 'booking'>('queue');
 
   const handleProfilePress = () => {
     setShowProfile((prev) => !prev);
@@ -24,20 +30,62 @@ export default function PatientDashboard() {
     console.log('Notifications pressed');
   };
 
-  const handleJoinQueue = () => {
-    (navigation as any).navigate('Queue');
+  const checkProfileCompletion = (actionType: 'queue' | 'booking') => {
+    // Check if profile is completed
+    if (!user?.profile_completed) {
+      setModalActionType(actionType);
+      setShowProfileModal(true);
+      return false;
+    }
+    return true;
   };
 
-  const handleViewQueue = () => {
-    (navigation as any).navigate('Queue');
+  const handleJoinQueue = async () => {
+    try {
+      const token = await secureStorage.getItem('access_token');
+      const { data } = await axios.get(getApiUrl('/auth/me'), {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!data?.profile_completed) {
+        setModalActionType('queue');
+        setShowProfileModal(true);
+        return;
+      }
+      (navigation as any).navigate('Queue');
+    } catch (err) {
+      setModalActionType('queue');
+      setShowProfileModal(true);
+    }
+  };
+
+  const handleViewQueue = async () => {
+    try {
+      const token = await secureStorage.getItem('access_token');
+      const { data } = await axios.get(getApiUrl('/auth/me'), {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!data?.profile_completed) {
+        setModalActionType('queue');
+        setShowProfileModal(true);
+        return;
+      }
+      (navigation as any).navigate('Queue');
+    } catch (err) {
+      setModalActionType('queue');
+      setShowProfileModal(true);
+    }
   };
 
   const handleReschedule = () => {
-    (navigation as any).navigate('Appointments');
+    if (checkProfileCompletion('booking')) {
+      (navigation as any).navigate('Appointments');
+    }
   };
 
   const handleViewAppointment = () => {
-    (navigation as any).navigate('Appointments');
+    if (checkProfileCompletion('booking')) {
+      (navigation as any).navigate('Appointments');
+    }
   };
 
   const handleLogMedicine = () => {
@@ -78,6 +126,13 @@ export default function PatientDashboard() {
           />
         </ScrollView>
       )}
+      
+      {/* Profile Completion Modal */}
+      <ProfileCompletionModal
+        visible={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        actionType={modalActionType}
+      />
     </View>
   );
 }

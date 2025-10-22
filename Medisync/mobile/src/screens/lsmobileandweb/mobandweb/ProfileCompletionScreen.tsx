@@ -13,6 +13,7 @@ import PhilippineAddressSelector from '../sharedUI/components/PhilippineAddressS
 import { useAuth } from '../../../context/AuthContext';
 import axios from 'axios';
 import { getApiUrl } from '../../../utils/networkConfig';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type RootStackParamList = {
   ProfileCompletion: undefined;
@@ -205,7 +206,9 @@ const DatePickerInputs = ({
 };
 
 
-export default function ProfileCompletionScreen() {
+type ProfileCompletionScreenProps = { initialPrompt?: boolean } & any;
+
+export default function ProfileCompletionScreen({ initialPrompt = false }: ProfileCompletionScreenProps) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [showDatePicker, setShowDatePicker] = useState(false);
@@ -271,6 +274,21 @@ export default function ProfileCompletionScreen() {
         loadPendingPatientData();
     }, [user]);
     
+    // ========== MARK PROFILE COMPLETION PROMPT AS SEEN IF FIRST SHOWN ========== //
+    useEffect(() => {
+      async function markSeen() {
+        if (initialPrompt && user?.id) {
+          const key = `profile_completion_seen_${user.id}`;
+          const seen = await AsyncStorage.getItem(key);
+          if (seen !== 'true') {
+            await AsyncStorage.setItem(key, 'true');
+            console.log('🚩 Marked profile completion as seen (first prompt) for user:', user.id);
+          }
+        }
+      }
+      markSeen();
+    }, [initialPrompt, user?.id]);
+
     // --- ALL HELPER FUNCTIONS RESTORED ---
     const parseAddress = (address: string) => {
         const parts = address.split(',').map(part => part.trim());
@@ -359,6 +377,13 @@ export default function ProfileCompletionScreen() {
 
             const updatedUser = response.data.user;
             setUserState(updatedUser);
+
+            // Mark that user has seen profile completion screen (since they completed it)
+            if (user?.id) {
+                const key = `profile_completion_seen_${user.id}`;
+                await AsyncStorage.setItem(key, 'true');
+                console.log('✅ Marked profile completion as seen for user:', user.id);
+            }
 
             if (!isWeb) {
                 Alert.alert('Success', 'Profile completed successfully! Welcome to MediSync!');
@@ -495,6 +520,7 @@ export default function ProfileCompletionScreen() {
             onPress={handleSubmit}
             disabled={loading}
           />
+
         </View>
 
         {error && (

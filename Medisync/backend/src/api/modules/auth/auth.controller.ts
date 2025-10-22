@@ -11,6 +11,7 @@ import {
 } from './auth.service';
 import { updateUserProfile } from '../users/user.model';
 import { verifyGoogleToken, handleGoogleAuth } from '../../../services/google-auth.service';
+import { socketService } from '../../../services/socket.service';
 
 export const loginController = async (req: Request, res: Response) => {
   try {
@@ -190,6 +191,14 @@ export const completeProfileController = async (req: Request, res: Response) => 
       address,
       profile_completed: true,
     });
+
+    // Emit real-time update when profile_completed changes
+    if (socketService && socketService.io && updatedUser) {
+      socketService.io.to(userId).emit('user:profile_update', {
+        userId,
+        profile_completed: updatedUser.profile_completed
+      });
+    }
 
     if (!updatedUser) {
       return res.status(404).json({ message: 'User not found' });
