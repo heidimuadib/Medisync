@@ -62,7 +62,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
       <View style={styles.modalOverlay}>
         <View style={[styles.modalContainer, {maxHeight: maxModalHeight, minHeight: undefined, width: '94%', maxWidth: 500}]}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Appointment Details</Text>
+            <Text style={styles.modalTitle}>🎯 ENHANCED Appointment Details</Text>
             <TouchableOpacity 
               onPress={onClose} 
               style={styles.closeButton} 
@@ -77,6 +77,46 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
             <View style={styles.modalContent}>
               <View style={styles.modalSection}>
                 <Text style={styles.sectionTitle}>Patient Information</Text>
+                
+                {/* Enhanced Header for Dependents */}
+                {(() => {
+                  const relationship = appointment.patient.relationshipToUser || (appointment.patient as any).relationship_to_user || '';
+                  const isSelf = relationship === '' || relationship.toUpperCase() === 'SELF';
+                  const relationshipLabel = isSelf ? 'Self' : relationship.charAt(0).toUpperCase() + relationship.slice(1).toLowerCase();
+                  
+                  
+                  if (!isSelf) {
+                    return (
+                      <View style={styles.dependentHeaderModal}>
+                        <View style={styles.dependentInfoRowModal}>
+                          <Text style={styles.dependentLabelModal}>👶 For:</Text>
+                          <Text style={styles.dependentValueModal}>
+                            {appointment.patient.firstName} {appointment.patient.lastName} ({relationshipLabel})
+                          </Text>
+                        </View>
+                        <View style={styles.dependentInfoRowModal}>
+                          <Text style={styles.dependentLabelModal}>👤 Managed by:</Text>
+                          <Text style={styles.dependentValueModal}>
+                            {(() => {
+                              const primaryFirstName = appointment.patient.primaryUserFirstName;
+                              const primaryLastName = appointment.patient.primaryUserLastName;
+                              console.log('PRIMARY USER DEBUG:', {
+                                primaryFirstName,
+                                primaryLastName,
+                                patient: appointment.patient
+                              });
+                              return primaryFirstName && primaryLastName 
+                                ? `${primaryFirstName} ${primaryLastName}`
+                                : 'Primary Account Holder';
+                            })()}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  }
+                  return null;
+                })()}
+                
                 <View style={styles.patientInfoModal}>
                   <ProfileImage
                     user={appointment.patient}
@@ -134,6 +174,62 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
                     )}
                   </View>
                 </View>
+                
+                {/* Enhanced Patient Information Section for Dependents */}
+                {(() => {
+                  const relationship = appointment.patient.relationshipToUser || (appointment.patient as any).relationship_to_user || '';
+                  const isSelf = relationship === '' || relationship.toUpperCase() === 'SELF';
+                  
+                  if (!isSelf) {
+                    const relationshipLabel = relationship.charAt(0).toUpperCase() + relationship.slice(1).toLowerCase();
+                    const calculateAge = (dob: string | undefined): string | null => {
+                      if (!dob) return null;
+                      const birthDate = new Date(dob);
+                      const today = new Date();
+                      let age = today.getFullYear() - birthDate.getFullYear();
+                      const monthDiff = today.getMonth() - birthDate.getMonth();
+                      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+                        age--;
+                      }
+                      return age >= 0 ? `${age} years old` : null;
+                    };
+                    const age = calculateAge(appointment.patient.dateOfBirth);
+                    const genderDisplay = appointment.patient.gender ? 
+                      appointment.patient.gender.charAt(0).toUpperCase() + 
+                      appointment.patient.gender.slice(1).toLowerCase().replace('_', ' ') : null;
+                    
+                    return (
+                      <View style={styles.enhancedPatientInfoModal}>
+                        <Text style={styles.enhancedSectionTitleModal}>👤 Patient Information</Text>
+                        <View style={styles.enhancedInfoGridModal}>
+                          <View style={styles.enhancedInfoItemModal}>
+                            <Text style={styles.enhancedInfoLabelModal}>Name:</Text>
+                            <Text style={styles.enhancedInfoValueModal}>
+                              {appointment.patient.firstName} {appointment.patient.lastName}
+                            </Text>
+                          </View>
+                          {genderDisplay && (
+                            <View style={styles.enhancedInfoItemModal}>
+                              <Text style={styles.enhancedInfoLabelModal}>Gender:</Text>
+                              <Text style={styles.enhancedInfoValueModal}>{genderDisplay}</Text>
+                            </View>
+                          )}
+                          {age && (
+                            <View style={styles.enhancedInfoItemModal}>
+                              <Text style={styles.enhancedInfoLabelModal}>Age:</Text>
+                              <Text style={styles.enhancedInfoValueModal}>{age}</Text>
+                            </View>
+                          )}
+                          <View style={styles.enhancedInfoItemModal}>
+                            <Text style={styles.enhancedInfoLabelModal}>Relationship:</Text>
+                            <Text style={styles.enhancedInfoValueModal}>{relationshipLabel}</Text>
+                          </View>
+                        </View>
+                      </View>
+                    );
+                  }
+                  return null;
+                })()}
               </View>
 
               <View style={styles.modalSection}>
@@ -172,10 +268,10 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
                     </Text>
                   </View>
                 )}
-                {appointment.status === 'CANCELLED' && appointment.cancellationReason && (
+                {appointment.status === 'CANCELLED' && appointment.notes && (
                   <View style={styles.detailRowModal}>
                     <Text style={styles.detailIconModal}>⨉</Text>
-                    <Text style={styles.detailTextModal}>Cancel Reason: {appointment.cancellationReason}</Text>
+                    <Text style={styles.detailTextModal}>Cancel Reason: {appointment.notes}</Text>
                   </View>
                 )}
               </View>
@@ -458,6 +554,76 @@ const styles = StyleSheet.create({
 
   actionButtonDisabled: {
     opacity: 0.6,
+  },
+  
+  // Enhanced Dependent Modal Styles
+  dependentHeaderModal: {
+    backgroundColor: '#FEF3C7',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  dependentInfoRowModal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  dependentLabelModal: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#92400E',
+    marginRight: 8,
+    minWidth: 100,
+  },
+  dependentValueModal: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#B45309',
+    flex: 1,
+  },
+  enhancedPatientInfoModal: {
+    backgroundColor: '#F8FAFC',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  enhancedSectionTitleModal: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  enhancedInfoGridModal: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  enhancedInfoItemModal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    padding: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    minWidth: '45%',
+    flex: 1,
+  },
+  enhancedInfoLabelModal: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginRight: 6,
+  },
+  enhancedInfoValueModal: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#374151',
+    flex: 1,
   },
 });
 

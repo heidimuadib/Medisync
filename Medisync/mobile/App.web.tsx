@@ -7,6 +7,7 @@ import RootNavigator from './src/navigation/index.web';
 import { AppointmentProvider } from './src/screens/shared_appointments/context/AppointmentContext';
 import { ToastProvider } from './src/context/ToastContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { PatientProvider } from './src/context/PatientContext';
 
 export default function App() {
   return (
@@ -15,11 +16,13 @@ export default function App() {
         <PaperProvider>
           <SocketProvider>
             <AuthProvider>
-              <AppointmentProvider>
-                <ToastProvider>
-                  <RootNavigator />
-                </ToastProvider>
-              </AppointmentProvider>
+              <PatientProvider>
+                <AppointmentProvider>
+                  <ToastProvider>
+                    <RootNavigator />
+                  </ToastProvider>
+                </AppointmentProvider>
+              </PatientProvider>
             </AuthProvider>
           </SocketProvider>
         </PaperProvider>

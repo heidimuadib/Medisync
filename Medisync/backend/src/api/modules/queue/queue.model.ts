@@ -220,7 +220,6 @@ export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'a
 
 export const getPatientQueueStatus = async (patientUserId: string): Promise<QueueEntry | null> => {
   try {
-    console.log('getPatientQueueStatus: Querying for patient user ID:', patientUserId);
     
     const result = await pool.query(
       `SELECT 
@@ -238,28 +237,40 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
         q.handled_by_staff_id,
         q.created_by_staff_id,
         q.created_at,
-        q.updated_at
+        q.updated_at,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        p.relationship_to_user,
+        p.date_of_birth,
+        p.gender,
+        primary_patient.first_name as primary_user_first_name,
+        primary_patient.last_name as primary_user_last_name
        FROM queue q
        JOIN patients p ON q.patient_id = p.id
+       LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
        WHERE p.user_id = $1 
          AND q.queue_date = CURRENT_DATE
          AND q.status IN ('WAITING','ARRIVED','CALLING','SERVING')
+       ORDER BY q.created_at DESC
        LIMIT 1`,
       [patientUserId]
     );
     
-    console.log('getPatientQueueStatus: Query result rows:', result.rows.length);
-    console.log('getPatientQueueStatus: Query result:', result.rows);
-    
     if (result.rows.length > 0) {
       const row = result.rows[0];
-      console.log('getPatientQueueStatus: Found queue entry:', row);
       return { 
         id: row.id, 
         queue_type: row.queue_type, 
         appointment_id: row.appointment_id,
         patient_id: row.patient_id, 
-        patient_name: '', 
+        patient_name: `${row.patient_first_name || ''} ${row.patient_last_name || ''}`.trim(), 
+        patient_first_name: row.patient_first_name,
+        patient_last_name: row.patient_last_name,
+        relationship_to_user: row.relationship_to_user,
+        date_of_birth: row.date_of_birth,
+        gender: row.gender,
+        primary_user_first_name: row.primary_user_first_name,
+        primary_user_last_name: row.primary_user_last_name,
         doctor_id: row.doctor_id, 
         queue_number: row.queue_number, 
         status: row.status, 
@@ -274,7 +285,6 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
       } as any;
     }
     
-    console.log('getPatientQueueStatus: No queue entry found');
     return null;
   } catch (error) {
     console.error('getPatientQueueStatus: Error:', error);

@@ -87,6 +87,37 @@ export default function PatientDetailsModal({
   const isArrived = patient.status === 'ARRIVED';
   const isServing = patient.status === 'SERVING';
 
+  // Helper functions
+  const getRelationshipLabel = (relationship: string): string => {
+    switch (relationship?.toUpperCase()) {
+      case 'SELF': return 'Self';
+      case 'SON': return 'Son';
+      case 'DAUGHTER': return 'Daughter';
+      case 'SPOUSE': return 'Spouse';
+      case 'PARENT': return 'Parent';
+      case 'SIBLING': return 'Sibling';
+      case 'OTHER': return 'Other';
+      default: return 'Self';
+    }
+  };
+
+  const calculateAge = (dateOfBirth: string): number => {
+    const today = new Date();
+    const birthDate = new Date(dateOfBirth);
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    
+    return age;
+  };
+
+  // Check if this is a dependent patient
+  const isDependentPatient = patient.patient?.relationshipToUser && 
+    patient.patient.relationshipToUser.toUpperCase() !== 'SELF';
+
   const handleStartConsultation = () => {
     const message = `Start consultation with ${patient.patient_name || 'Patient'}?`;
     if (Platform.OS === 'web') {
@@ -218,6 +249,39 @@ export default function PatientDetailsModal({
           </View>
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+            {/* User Type Indicator */}
+            <View style={[styles.userTypeIndicator, isDependentPatient ? styles.dependentIndicator : styles.primaryIndicator]}>
+              <Text style={[styles.userTypeText, isDependentPatient ? styles.dependentIndicatorText : styles.primaryIndicatorText]}>
+                {isDependentPatient ? '👶 DEPENDENT PATIENT' : '👤 PRIMARY USER'}
+              </Text>
+            </View>
+
+            {/* Enhanced Patient Information for Dependent Patients */}
+            {isDependentPatient && (
+              <View style={styles.dependentSection}>
+                <View style={styles.dependentHeader}>
+                  <Text style={styles.dependentTitle}>👶 Dependent Patient Information</Text>
+                </View>
+                <View style={styles.dependentInfoRow}>
+                  <Text style={styles.dependentLabel}>For:</Text>
+                  <Text style={styles.dependentValue}>
+                    {patient.patient?.firstName} {patient.patient?.lastName} ({getRelationshipLabel(patient.patient?.relationshipToUser || 'SELF')}, {patient.patient?.dateOfBirth ? calculateAge(patient.patient.dateOfBirth) : 'N/A'} years old)
+                  </Text>
+                </View>
+                <View style={styles.dependentInfoRow}>
+                  <Text style={styles.dependentLabel}>👤 Managed by:</Text>
+                  <Text style={styles.dependentValue}>
+                    {patient.patient?.primaryUserFirstName} {patient.patient?.primaryUserLastName}
+                  </Text>
+                </View>
+                {patient.patient?.gender && (
+                  <View style={styles.dependentInfoRow}>
+                    <Text style={styles.dependentLabel}>⚥ Gender:</Text>
+                    <Text style={styles.dependentValue}>{patient.patient.gender}</Text>
+                  </View>
+                )}
+              </View>
+            )}
             {/* Status Banner */}
             <View style={[
               styles.statusBanner,
@@ -249,7 +313,7 @@ export default function PatientDetailsModal({
             {/* Patient Info Card */}
             <View style={styles.infoCard}>
               <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>Patient Information</Text>
+                <Text style={styles.cardTitle}>📋 Patient Information</Text>
                 <View style={styles.cardIcon}>
                   <Text style={styles.cardIconText}>👤</Text>
                 </View>
@@ -257,12 +321,12 @@ export default function PatientDetailsModal({
 
             <View style={styles.patientDetails}>
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Queue Number:</Text>
+                <Text style={styles.detailLabel}>🔢 Queue Number:</Text>
                 <Text style={styles.detailValue}>#{patient.queueNumber || patient.queue_number}</Text>
               </View>
               
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Patient Name:</Text>
+                <Text style={styles.detailLabel}>👤 Patient Name:</Text>
                 <Text style={styles.detailValue}>
                   {patient.patient?.firstName && patient.patient?.lastName 
                     ? `${patient.patient.firstName} ${patient.patient.lastName}`
@@ -270,9 +334,55 @@ export default function PatientDetailsModal({
                   }
                 </Text>
               </View>
+
+              {patient.patient?.email && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>📧 Email:</Text>
+                  <Text style={styles.detailValue}>{patient.patient.email}</Text>
+                </View>
+              )}
+
+              {patient.patient?.phoneNumber && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>📞 Phone:</Text>
+                  <Text style={styles.detailValue}>{patient.patient.phoneNumber}</Text>
+                </View>
+              )}
+
+              {patient.patient?.address && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>📍 Address:</Text>
+                  <Text style={styles.detailValue}>{patient.patient.address}</Text>
+                </View>
+              )}
+
+              {patient.patient?.dateOfBirth && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>🎂 Date of Birth:</Text>
+                  <Text style={styles.detailValue}>
+                    {new Date(patient.patient.dateOfBirth).toLocaleDateString()} ({calculateAge(patient.patient.dateOfBirth)} years old)
+                  </Text>
+                </View>
+              )}
+
+              {patient.patient?.gender && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>⚥ Gender:</Text>
+                  <Text style={styles.detailValue}>{patient.patient.gender}</Text>
+                </View>
+              )}
+
+              {isDependentPatient && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>👨‍👩‍👧‍👦 Relationship:</Text>
+                  <Text style={styles.detailValue}>
+                    {getRelationshipLabel(patient.patient?.relationshipToUser || 'SELF')}
+                  </Text>
+                </View>
+              )}
               
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Visit Type:</Text>
+                <Text style={styles.detailLabel}>📝 Visit Type:</Text>
                 <Text style={styles.detailValue}>
                   {(() => {
                     // Check if it's a walk-in (no appointment_id) or has walk-in queue_type
@@ -288,13 +398,13 @@ export default function PatientDetailsModal({
               
               {(patient.reasonForVisit || patient.reason_for_visit) && (
                 <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Reason for Visit:</Text>
+                  <Text style={styles.detailLabel}>💭 Reason for Visit:</Text>
                   <Text style={styles.detailValue}>{patient.reasonForVisit || patient.reason_for_visit}</Text>
                 </View>
               )}
               
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Check-in Time:</Text>
+                <Text style={styles.detailLabel}>⏰ Check-in Time:</Text>
                 <Text style={styles.detailValue}>
                   {new Date(patient.checkInTime || patient.check_in_time).toLocaleString()}
                 </Text>
@@ -302,7 +412,7 @@ export default function PatientDetailsModal({
               
               {patient.consultation_start_time && (
                 <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Consultation Started:</Text>
+                  <Text style={styles.detailLabel}>🩺 Consultation Started:</Text>
                   <Text style={styles.detailValue}>
                     {new Date(patient.consultation_start_time).toLocaleString()}
                   </Text>
@@ -314,9 +424,9 @@ export default function PatientDetailsModal({
             {/* Action Buttons */}
             <View style={styles.actionsCard}>
               <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>Quick Actions</Text>
+                <Text style={styles.cardTitle}>⚡ Quick Actions</Text>
                 <View style={styles.cardIcon}>
-                  <Text style={styles.cardIconText}>⚡</Text>
+                  <Text style={styles.cardIconText}>🎯</Text>
                 </View>
               </View>
               
@@ -676,5 +786,69 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '700',
+  },
+  // Enhanced dependent section styles
+  dependentSection: {
+    backgroundColor: '#fef3c7',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#f59e0b',
+  },
+  dependentHeader: {
+    marginBottom: 12,
+  },
+  dependentTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#92400e',
+  },
+  dependentInfoRow: {
+    flexDirection: 'row',
+    marginBottom: 8,
+    alignItems: 'flex-start',
+  },
+  dependentLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#92400e',
+    width: 100,
+    marginRight: 8,
+  },
+  dependentValue: {
+    fontSize: 14,
+    color: '#92400e',
+    flex: 1,
+    fontWeight: '500',
+  },
+  // User type indicator styles
+  userTypeIndicator: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginBottom: 16,
+    alignSelf: 'center',
+  },
+  primaryIndicator: {
+    backgroundColor: '#dbeafe',
+    borderWidth: 1,
+    borderColor: '#3b82f6',
+  },
+  dependentIndicator: {
+    backgroundColor: '#fef3c7',
+    borderWidth: 1,
+    borderColor: '#f59e0b',
+  },
+  userTypeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  primaryIndicatorText: {
+    color: '#1e40af',
+  },
+  dependentIndicatorText: {
+    color: '#92400e',
   },
 });

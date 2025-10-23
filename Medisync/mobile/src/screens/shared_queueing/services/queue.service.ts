@@ -230,13 +230,14 @@ class QueueService {
   }
 
   // Join walk-in queue
-  async joinWalkInQueue(doctorId: string, reasonForVisit?: string): Promise<{ success: boolean; message?: string }> {
+  async joinWalkInQueue(doctorId: string, reasonForVisit?: string, patientId?: string): Promise<{ success: boolean; message?: string }> {
     try {
       const headers = await getAuthHeaders();
       const url = `${this.baseUrl}/queue/patient/walk-in`;
       const requestData = {
         doctorUserId: doctorId,
         reasonForVisit,
+        patientId,
       };
       
       const response = await axios.post(url, requestData, headers);
@@ -451,6 +452,12 @@ class QueueService {
       email: raw.patient_email || raw.email,
       phoneNumber: raw.patient_phone || raw.phone_number,
       profilePictureUrl: raw.patient_picture || raw.profile_picture_url,
+      relationshipToUser: raw.relationship_to_user,
+      dateOfBirth: raw.date_of_birth,
+      gender: raw.gender,
+      address: raw.address,
+      primaryUserFirstName: raw.primary_user_first_name,
+      primaryUserLastName: raw.primary_user_last_name,
     };
 
     const patient: Patient = {
@@ -461,6 +468,12 @@ class QueueService {
       email: patientRaw.email,
       phoneNumber: patientRaw.phoneNumber || patientRaw.phone_number,
       profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url,
+      relationshipToUser: patientRaw.relationshipToUser || patientRaw.relationship_to_user,
+      dateOfBirth: patientRaw.dateOfBirth || patientRaw.date_of_birth,
+      gender: patientRaw.gender,
+      address: patientRaw.address,
+      primaryUserFirstName: patientRaw.primaryUserFirstName || patientRaw.primary_user_first_name,
+      primaryUserLastName: patientRaw.primaryUserLastName || patientRaw.primary_user_last_name,
     };
 
     return {
@@ -543,6 +556,12 @@ class QueueService {
       email: patientRaw.email,
       phoneNumber: patientRaw.phoneNumber || patientRaw.phone_number,
       profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url,
+      relationshipToUser: patientRaw.relationshipToUser || patientRaw.relationship_to_user,
+      dateOfBirth: patientRaw.dateOfBirth || patientRaw.date_of_birth,
+      gender: patientRaw.gender,
+      address: patientRaw.address,
+      primaryUserFirstName: patientRaw.primaryUserFirstName || patientRaw.primary_user_first_name,
+      primaryUserLastName: patientRaw.primaryUserLastName || patientRaw.primary_user_last_name,
     };
 
     const doctor: Doctor = {

@@ -49,14 +49,64 @@ const NextAppointmentCard: React.FC<NextAppointmentCardProps> = ({
   };
 
   const { dateStr } = formatDate(appointment.appointmentDate);
+  
+  // Check if this is a dependent patient
+  const isDependentPatient = appointment.patient?.relationshipToUser && appointment.patient.relationshipToUser !== 'SELF';
+  
+  const calculateAge = (dateOfBirth: string): string => {
+    if (!dateOfBirth) return '';
+    const today = new Date();
+    const birthDate = new Date(dateOfBirth);
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age.toString();
+  };
+
+  const getRelationshipLabel = (relationship: string): string => {
+    if (!relationship || relationship === 'SELF') return 'Self';
+    return relationship.charAt(0).toUpperCase() + relationship.slice(1).toLowerCase();
+  };
 
   return (
     <TouchableOpacity 
-      style={styles.card} 
+      style={[styles.card, isDependentPatient && styles.dependentCard]} 
       onPress={() => onPress?.(appointment)}
       activeOpacity={0.7}
     >
       <Text style={styles.title}>Next Appointment</Text>
+      
+      {/* Enhanced Patient Information for Dependent Patients */}
+      {isDependentPatient && (
+        <View style={styles.dependentHeader}>
+          <View style={styles.dependentInfoRow}>
+            <Text style={styles.dependentLabel}>👶 For:</Text>
+            <Text style={styles.dependentValue}>
+              {appointment.patient.firstName} {appointment.patient.lastName} ({getRelationshipLabel(appointment.patient.relationshipToUser)}, {calculateAge(appointment.patient.dateOfBirth || '')})
+            </Text>
+          </View>
+          <View style={styles.dependentInfoRow}>
+            <Text style={styles.dependentLabel}>👤 Managed by:</Text>
+            <Text style={styles.dependentValue}>
+              {appointment.patient.primaryUserFirstName && appointment.patient.primaryUserLastName
+                ? `${appointment.patient.primaryUserFirstName} ${appointment.patient.primaryUserLastName}`
+                : 'Primary Account Holder'
+              }
+            </Text>
+          </View>
+          {appointment.patient.gender && (
+            <View style={styles.dependentInfoRow}>
+              <Text style={styles.dependentLabel}>⚥ Gender:</Text>
+              <Text style={styles.dependentValue}>
+                {appointment.patient.gender.charAt(0).toUpperCase() + appointment.patient.gender.slice(1).toLowerCase()}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+      
       <View style={styles.content}>
         <Text style={styles.line}>
           Patient: <Text style={styles.value}>
@@ -156,6 +206,38 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: appointmentTheme.typography.button.fontSize,
     fontWeight: appointmentTheme.typography.button.fontWeight,
+  },
+  // Enhanced Dependent Card Styles
+  dependentCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#F59E0B', // amber accent for dependents
+    backgroundColor: '#FFFBEB', // light amber background
+  },
+  dependentHeader: {
+    backgroundColor: '#FEF3C7',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  dependentInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  dependentLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#92400E',
+    marginRight: 8,
+    minWidth: 100,
+  },
+  dependentValue: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#B45309',
+    flex: 1,
   },
 });
 

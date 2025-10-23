@@ -112,45 +112,64 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     console.log('=== addPatientToWalkInQueue called ===');
     console.log('Request body:', req.body);
     console.log('User from JWT:', (req as any).user);
-    const { doctorUserId, reasonForVisit } = req.body;
+    const { doctorUserId, reasonForVisit, patientId } = req.body;
     const patientUserId = (req as any).user?.id;
     if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
     if (!doctorUserId) { return res.status(400).json({ message: 'Doctor ID is required' }); }
     
-    // Check if patient profile exists, if not create one
-    let patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
-    if (patientResult.rowCount === 0) {
-      // First verify the user exists in the users table
-      const userCheck = await pool.query('SELECT id, email, role FROM users WHERE id = $1', [patientUserId]);
-      if (userCheck.rowCount === 0) {
-        console.error('User not found in users table:', patientUserId);
-        console.error('This usually means the user was deleted but the JWT token is still valid');
-        console.error('Please check the debug endpoint: GET /api/queue/debug-all-users');
-        return res.status(401).json({ 
-          message: 'User session invalid - please log in again',
-          code: 'USER_NOT_FOUND',
-          details: 'The user account no longer exists. Please log out and log in again.'
-        });
+    let targetPatientId: string;
+    
+    // If patientId is provided, use that specific patient (for dependents)
+    if (patientId) {
+      // Verify that the patientId belongs to the authenticated user
+      const patientCheck = await pool.query(
+        'SELECT id FROM patients WHERE id = $1 AND user_id = $2', 
+        [patientId, patientUserId]
+      );
+      if (patientCheck.rowCount === 0) {
+        return res.status(400).json({ message: 'Invalid patient ID or patient does not belong to user' });
       }
-      
-      console.log('Creating patient profile for user:', patientUserId);
-      console.log('User details:', userCheck.rows[0]);
-      
-      try {
-        await pool.query(
-          'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-          [patientUserId, 'First Name', null, 'Last Name', null, '1990-01-01', 'OTHER', 'Address not provided']
-        );
-        // Re-query to get the patient ID
+      targetPatientId = patientId;
+    } else {
+      // Use primary patient (SELF relationship)
+      let patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = \'SELF\'', [patientUserId]);
+      if (patientResult.rowCount === 0) {
+        // Fallback: use any patient for this user if no SELF relationship found
         patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
-        console.log('Patient profile created successfully');
-      } catch (error: any) {
-        console.error('Failed to create patient profile:', error);
-        return res.status(500).json({ message: 'Failed to create patient profile', error: error.message });
+        if (patientResult.rowCount === 0) {
+          // First verify the user exists in the users table
+          const userCheck = await pool.query('SELECT id, email, role FROM users WHERE id = $1', [patientUserId]);
+          if (userCheck.rowCount === 0) {
+            console.error('User not found in users table:', patientUserId);
+            console.error('This usually means the user was deleted but the JWT token is still valid');
+            console.error('Please check the debug endpoint: GET /api/queue/debug-all-users');
+            return res.status(401).json({ 
+              message: 'User session invalid - please log in again',
+              code: 'USER_NOT_FOUND',
+              details: 'The user account no longer exists. Please log out and log in again.'
+            });
+          }
+          
+          console.log('Creating patient profile for user:', patientUserId);
+          console.log('User details:', userCheck.rows[0]);
+          
+          try {
+            await pool.query(
+              'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, relationship_to_user) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+              [patientUserId, 'First Name', null, 'Last Name', null, '1990-01-01', 'OTHER', 'Address not provided', 'SELF']
+            );
+            // Re-query to get the patient ID
+            patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
+            console.log('Patient profile created successfully');
+          } catch (error: any) {
+            console.error('Failed to create patient profile:', error);
+            return res.status(500).json({ message: 'Failed to create patient profile', error: error.message });
+          }
+        }
+        targetPatientId = patientResult.rows[0].id;
       }
     }
-    const patientId = patientResult.rows[0].id;
-    console.log('Patient ID found:', patientId);
+    console.log('Target Patient ID:', targetPatientId);
     
     console.log('Looking for doctor with user_id:', doctorUserId);
     const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
@@ -164,10 +183,10 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     const doctorId = doctorResult.rows[0].id;
     console.log('Doctor ID found:', doctorId);
     try { const existingQueue = await queueService.getPatientQueueStatus(patientUserId); if (existingQueue) { return res.status(400).json({ message: 'Patient is already in a queue', currentQueue: existingQueue }); } } catch {}
-    console.log('About to create queue entry with:', { patientId, doctorId, queueType: 'walk-in', reasonForVisit });
+    console.log('About to create queue entry with:', { patientId: targetPatientId, doctorId, queueType: 'walk-in', reasonForVisit });
     let queueEntry;
     try {
-      queueEntry = await queueService.addPatientToQueue(patientId, doctorId, 'walk-in', reasonForVisit);
+      queueEntry = await queueService.addPatientToQueue(targetPatientId, doctorId, 'walk-in', reasonForVisit);
       console.log('Queue entry created successfully:', queueEntry);
     } catch (queueError: any) {
       console.error('Error creating queue entry:', queueError);
@@ -260,12 +279,11 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
     
     if (queueStatus.queue_type === 'walk-in') {
       console.log('Removing from walk-in queue...');
-      const patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
-      if (patientResult.rowCount && patientResult.rowCount > 0) {
-        console.log('Patient ID found:', patientResult.rows[0].id);
-        await queueService.removePatientFromWalkInQueue(patientResult.rows[0].id);
-        console.log('Successfully removed from walk-in queue');
-      }
+      // Use the specific patient_id from the queue status (the one who actually joined)
+      const patientId = queueStatus.patient_id;
+      console.log('Patient ID from queue status:', patientId);
+      await queueService.removePatientFromWalkInQueue(patientId);
+      console.log('Successfully removed from walk-in queue');
     }
     // Update doctor queue and send notifications
     try {
@@ -343,14 +361,9 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
     const patientUserId = (req as any).user?.id;
     if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
     
-    console.log('=== getPatientQueueStatus called ===');
-    console.log('Patient user ID:', patientUserId);
-    
     const queueStatus = await queueService.getPatientQueueStatus(patientUserId);
-    console.log('Queue status from service:', queueStatus);
     
     if (!queueStatus) { 
-      console.log('No queue status found for patient');
       return res.status(200).json({ joined: false, message: 'Patient not in any queue' }); 
     }
     let doctorName = 'Unknown'; let department = 'General Medicine';
@@ -407,7 +420,16 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       department,
       peopleAhead,
       nowServing,
-      etaMinutes: peopleAhead * 15
+      etaMinutes: peopleAhead * 15,
+      patient: {
+        firstName: queueStatus.patient_first_name,
+        lastName: queueStatus.patient_last_name,
+        relationshipToUser: queueStatus.relationship_to_user,
+        dateOfBirth: queueStatus.date_of_birth,
+        gender: queueStatus.gender,
+        primaryUserFirstName: queueStatus.primary_user_first_name,
+        primaryUserLastName: queueStatus.primary_user_last_name
+      }
     };
     res.status(200).json(response);
   } catch (error: any) {
@@ -814,8 +836,14 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         p.first_name as patient_first_name,
         p.middle_name as patient_middle_name,
         p.last_name as patient_last_name,
+        p.relationship_to_user,
+        p.date_of_birth,
+        p.gender,
+        p.address,
         pu.email as patient_email,
         p.phone_number as patient_phone,
+        primary_patient.first_name as primary_user_first_name,
+        primary_patient.last_name as primary_user_last_name,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
@@ -824,6 +852,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       FROM queue qe
       LEFT JOIN patients p ON qe.patient_id = p.id
       LEFT JOIN users pu ON p.user_id = pu.id
+      LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
       LEFT JOIN doctors d ON qe.doctor_id = d.id
       LEFT JOIN users du ON d.user_id = du.id
       WHERE qe.queue_date = CURRENT_DATE
@@ -1034,7 +1063,13 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         firstName: row.patient_first_name,
         lastName: row.patient_last_name,
         email: row.patient_email,
-        phone: row.patient_phone
+        phone: row.patient_phone,
+        relationshipToUser: row.relationship_to_user,
+        dateOfBirth: row.date_of_birth,
+        gender: row.gender,
+        address: row.address,
+        primaryUserFirstName: row.primary_user_first_name,
+        primaryUserLastName: row.primary_user_last_name
       },
       doctor: {
         id: row.doctor_id,

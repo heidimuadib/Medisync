@@ -655,6 +655,9 @@ class AppointmentService {
       dateOfBirth: raw.patient_date_of_birth || raw.date_of_birth,
       gender: raw.patient_gender || raw.gender,
       address: raw.patient_address || raw.address,
+      relationshipToUser: raw.patient_relationship_to_user || raw.relationship_to_user,
+      primaryUserFirstName: raw.primary_user_first_name,
+      primaryUserLastName: raw.primary_user_last_name,
     };
 
     const patient: Patient = {
@@ -668,6 +671,9 @@ class AppointmentService {
       dateOfBirth: patientRaw.dateOfBirth || patientRaw.date_of_birth,
       gender: patientRaw.gender,
       address: patientRaw.address,
+      relationshipToUser: patientRaw.relationshipToUser,
+      primaryUserFirstName: patientRaw.primaryUserFirstName,
+      primaryUserLastName: patientRaw.primaryUserLastName,
     };
 
     return {
@@ -729,6 +735,16 @@ class AppointmentService {
       canCancel: raw.canCancel ?? raw.can_cancel,
       canReschedule: raw.canReschedule ?? raw.can_reschedule,
       canCheckIn: raw.canCheckIn ?? raw.can_check_in,
+      patient: raw.patient ? {
+        first_name: raw.patient.first_name,
+        middle_name: raw.patient.middle_name,
+        last_name: raw.patient.last_name,
+        relationship_to_user: raw.patient.relationship_to_user,
+        date_of_birth: raw.patient.date_of_birth,
+        gender: raw.patient.gender,
+        primaryUserFirstName: raw.patient.primary_user_first_name,
+        primaryUserLastName: raw.patient.primary_user_last_name
+      } : undefined,
     };
   };
 
@@ -752,6 +768,9 @@ class AppointmentService {
       gender: patientRaw.gender || raw.patient_gender,
       address: patientRaw.address || raw.patient_address,
       profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url || raw.patient_profile_picture_url,
+      relationshipToUser: patientRaw.relationshipToUser || patientRaw.relationship_to_user || raw.patient_relationship_to_user,
+      primaryUserFirstName: raw.primary_user_first_name,
+      primaryUserLastName: raw.primary_user_last_name,
     };
 
     const doctor: Doctor = {

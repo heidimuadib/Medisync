@@ -2,7 +2,9 @@ import React, { useCallback, useMemo, useEffect, useState } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
+import { usePatient } from '../../../context/PatientContext';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
+import PatientSelectorModal from '../../sharedprofile/PatientSelectorModal';
 import {
   usePatientAppointments,
   PatientAppointment,
@@ -26,12 +28,15 @@ import { secureStorage } from '../../../utils/secureStorage';
 export default function AppointmentsScreenBase() {
   const navigation = useNavigation();
   const { user } = useAuth();
+  const { patients, hasMultiplePatients } = usePatient();
   
   // Modal state
   const [selectedAppointment, setSelectedAppointment] = useState<PatientAppointment | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showPatientSelector, setShowPatientSelector] = useState(false);
+  const [selectedPatientForBooking, setSelectedPatientForBooking] = useState<any>(null);
   
   // Use shared logic hook
   const {
@@ -92,10 +97,25 @@ export default function AppointmentsScreenBase() {
         setShowProfileModal(true);
         return;
       }
-      navigation.navigate('PatientBooking' as never, { onBookingSuccess: refreshAppointments });
+      
+      // Check if user has multiple patients (including dependents)
+      if (hasMultiplePatients()) {
+        setShowPatientSelector(true);
+      } else {
+        navigation.navigate('PatientBooking' as never, { onBookingSuccess: refreshAppointments });
+      }
     } catch (err) {
       setShowProfileModal(true);
     }
+  }, [navigation, refreshAppointments, hasMultiplePatients]);
+
+  const handlePatientSelect = useCallback((patient: any) => {
+    setSelectedPatientForBooking(patient);
+    setShowPatientSelector(false);
+    navigation.navigate('PatientBooking' as never, { 
+      onBookingSuccess: refreshAppointments,
+      selectedPatient: patient 
+    });
   }, [navigation, refreshAppointments]);
 
   // Modal handlers
@@ -195,6 +215,15 @@ export default function AppointmentsScreenBase() {
         visible={showProfileModal}
         onClose={() => setShowProfileModal(false)}
         actionType="booking"
+      />
+
+      {/* Patient Selector Modal */}
+      <PatientSelectorModal
+        visible={showPatientSelector}
+        onClose={() => setShowPatientSelector(false)}
+        onSelectPatient={handlePatientSelect}
+        title="Book Appointment"
+        subtitle="Choose which patient to book the appointment for"
       />
     </View>
   );

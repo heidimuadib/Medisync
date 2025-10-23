@@ -40,6 +40,14 @@ export const getDoctorQueue = async (doctorUserId: string) => {
       p.first_name as patient_first_name,
       p.middle_name as patient_middle_name,
       p.last_name as patient_last_name,
+      p.relationship_to_user,
+      p.date_of_birth,
+      p.gender,
+      p.address,
+      p.email as patient_email,
+      p.phone_number as patient_phone,
+      primary_patient.first_name as primary_user_first_name,
+      primary_patient.last_name as primary_user_last_name,
       q.queue_number,
       q.status,
       q.check_in_time,
@@ -54,6 +62,7 @@ export const getDoctorQueue = async (doctorUserId: string) => {
       q.updated_at
     FROM queue q
     JOIN patients p ON q.patient_id = p.id
+    LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
     WHERE q.doctor_id = $1 AND DATE(q.created_at) = CURRENT_DATE 
       AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING')
     ORDER BY q.queue_number ASC`,
@@ -79,10 +88,17 @@ export const getDoctorQueue = async (doctorUserId: string) => {
     updated_at: row.updated_at,
     // Add the expected patient object structure for UI compatibility
     patient: {
+      id: row.patient_id,
       firstName: row.patient_first_name,
-      middleName: row.patient_middle_name,
       lastName: row.patient_last_name,
-      id: row.patient_id
+      email: row.patient_email,
+      phoneNumber: row.patient_phone,
+      relationshipToUser: row.relationship_to_user,
+      dateOfBirth: row.date_of_birth,
+      gender: row.gender,
+      address: row.address,
+      primaryUserFirstName: row.primary_user_first_name,
+      primaryUserLastName: row.primary_user_last_name,
     },
     // Add other expected fields for UI compatibility
     queueNumber: row.queue_number,
@@ -111,11 +127,15 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       p.date_of_birth,
       p.gender,
       p.address,
-      u.profile_picture_url as patient_profile_picture
+      p.relationship_to_user,
+      u.profile_picture_url as patient_profile_picture,
+      primary_patient.first_name as primary_user_first_name,
+      primary_patient.last_name as primary_user_last_name
     FROM appointments a
     JOIN patients p ON a.patient_id = p.id
     JOIN users u ON p.user_id = u.id
     JOIN doctors d ON a.doctor_id = d.id
+    LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
     WHERE d.user_id = $1 AND a.appointment_date = CURRENT_DATE
     ORDER BY a.appointment_date ASC`,
     [doctorUserId]
@@ -133,7 +153,10 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       dateOfBirth: row.date_of_birth, 
       gender: row.gender, 
       address: row.address, 
-      profilePictureUrl: row.patient_profile_picture 
+      relationshipToUser: row.relationship_to_user,
+      profilePictureUrl: row.patient_profile_picture,
+      primaryUserFirstName: row.primary_user_first_name,
+      primaryUserLastName: row.primary_user_last_name
     },
     appointmentDate: row.appointment_date,
     status: row.status,
@@ -163,11 +186,15 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       p.date_of_birth,
       p.gender,
       p.address,
-      u.profile_picture_url as patient_profile_picture
+      p.relationship_to_user,
+      u.profile_picture_url as patient_profile_picture,
+      primary_patient.first_name as primary_user_first_name,
+      primary_patient.last_name as primary_user_last_name
     FROM appointments a
     JOIN patients p ON a.patient_id = p.id
     JOIN users u ON p.user_id = u.id
     JOIN doctors d ON a.doctor_id = d.id
+    LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
     WHERE d.user_id = $1 
       AND a.appointment_date >= CURRENT_DATE 
       AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days'
@@ -188,7 +215,10 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       dateOfBirth: row.date_of_birth, 
       gender: row.gender, 
       address: row.address, 
-      profilePictureUrl: row.patient_profile_picture 
+      relationshipToUser: row.relationship_to_user,
+      profilePictureUrl: row.patient_profile_picture,
+      primaryUserFirstName: row.primary_user_first_name,
+      primaryUserLastName: row.primary_user_last_name
     },
     appointmentDate: row.appointment_date,
     status: row.status,

@@ -119,6 +119,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TYPE user_role AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN', 'STAFF');
 CREATE TYPE gender_type AS ENUM ('MALE', 'FEMALE', 'OTHER', 'NON_BINARY', 'PREFER_NOT_TO_SAY');
+CREATE TYPE relationship_type AS ENUM ('SELF', 'SON', 'DAUGHTER', 'SPOUSE', 'FATHER', 'MOTHER', 'BROTHER', 'SISTER', 'GRANDFATHER', 'GRANDMOTHER', 'UNCLE', 'AUNT', 'COUSIN', 'OTHER');
 -- Use IF NOT EXISTS to avoid conflicts and prefer final canonical values
 DO $$
 BEGIN
@@ -193,22 +194,24 @@ CREATE INDEX idx_doctors_specialization ON doctors(specialization);
 
 
 -- Table: patients
--- Extends the 'users' table with patient-specific information.
+-- Stores patient information - can be self or dependents managed by a guardian
 CREATE TABLE patients (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE, -- Guardian who manages this patient
     first_name VARCHAR(100) NOT NULL,
     middle_name VARCHAR(100),
     last_name VARCHAR(100) NOT NULL,
-    phone_number VARCHAR(20) UNIQUE,
+    phone_number VARCHAR(20),
     date_of_birth DATE,
     gender gender_type,
     address TEXT,
+    relationship_to_user relationship_type DEFAULT 'SELF',
+    profile_completed BOOLEAN DEFAULT false,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Migration: Allow standalone patients and add email for merge-by-email
+-- Migration: Update patients table for dependent patient support
 DO $$
 BEGIN
   -- Ensure patients.user_id is nullable to support staff-created patients without accounts yet
@@ -236,6 +239,32 @@ BEGIN
     WHERE table_name = 'patients' AND column_name = 'email'
   ) THEN
     ALTER TABLE patients ADD COLUMN email CITEXT UNIQUE;
+  END IF;
+
+  -- Add relationship_to_user column if missing
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'patients' AND column_name = 'relationship_to_user'
+  ) THEN
+    ALTER TABLE patients ADD COLUMN relationship_to_user relationship_type DEFAULT 'SELF';
+  END IF;
+
+  -- Add profile_completed column if missing
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'patients' AND column_name = 'profile_completed'
+  ) THEN
+    ALTER TABLE patients ADD COLUMN profile_completed BOOLEAN DEFAULT false;
+  END IF;
+
+  -- Remove UNIQUE constraint from phone_number to allow multiple patients per guardian
+  IF EXISTS (
+    SELECT 1 FROM information_schema.table_constraints 
+    WHERE table_name = 'patients' 
+    AND constraint_name LIKE '%phone_number%'
+    AND constraint_type = 'UNIQUE'
+  ) THEN
+    ALTER TABLE patients DROP CONSTRAINT IF EXISTS patients_phone_number_key;
   END IF;
 END $$;
 
@@ -435,10 +464,10 @@ CREATE TABLE queue (
     CONSTRAINT unique_queue_doctor_date_number UNIQUE (doctor_id, queue_date, queue_number),
     was_arrived_before_skip BOOLEAN DEFAULT FALSE
 );
--- Indexes for performance
-CREATE INDEX idx_queue_doctor_date ON queue(doctor_id, queue_date);
-CREATE INDEX idx_queue_patient_id ON queue(patient_id);
-CREATE INDEX idx_queue_status ON queue(status);
+-- Add indexes for dependent patient queries
+CREATE INDEX idx_patients_user_id ON patients(user_id);
+CREATE INDEX idx_patients_relationship ON patients(relationship_to_user);
+CREATE INDEX idx_patients_profile_completed ON patients(profile_completed);
 CREATE INDEX idx_queue_type ON queue(queue_type);
 CREATE INDEX idx_queue_appointment_id ON queue(appointment_id);
 

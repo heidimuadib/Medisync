@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { AuthProvider } from './src/context/AuthContext';
+import { PatientProvider } from './src/context/PatientContext';
 import { SocketProvider } from './src/context/SocketContext';
 import { AppointmentProvider } from './src/screens/shared_appointments/context';
 import RootNavigator from './src/navigation';
@@ -21,8 +22,9 @@ export default function App() {
       <PaperProvider>
         <SocketProvider>
           <AuthProvider>
-            <AppointmentProvider>
-              <ToastProvider>
+            <PatientProvider>
+              <AppointmentProvider>
+                <ToastProvider>
                 {Constants.appOwnership === 'expo' ? (
                   <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
                     <RootNavigator />
@@ -32,6 +34,7 @@ export default function App() {
                 )}
               </ToastProvider>
             </AppointmentProvider>
+            </PatientProvider>
           </AuthProvider>
         </SocketProvider>
       </PaperProvider>

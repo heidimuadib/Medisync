@@ -79,6 +79,122 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
               </TouchableOpacity>
             </View>
             
+            {/* Enhanced Dependent Header and Patient Info Section */}
+            {(() => {
+              // Patient info
+              const patientDetails = appointment.patient || {};
+              const rel = patientDetails.relationshipToUser || patientDetails.relationship_to_user;
+              const isSelf = !rel || rel.toUpperCase() === 'SELF';
+              const fullName = (
+                patientDetails.first_name || patientDetails.firstName || ''
+              ) + ' ' + (
+                patientDetails.last_name || patientDetails.lastName || ''
+              );
+
+              // Age calculation
+              function calculateAge(dob) {
+                if (!dob) return null;
+                const birth = new Date(dob);
+                const today = new Date();
+                let age = today.getFullYear() - birth.getFullYear();
+                const m = today.getMonth() - birth.getMonth();
+                if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+                return age >= 0 ? `${age} years old` : null;
+              }
+              const dob = patientDetails.date_of_birth || patientDetails.dateOfBirth;
+              const age = calculateAge(dob);
+              const gender = (patientDetails.gender || '').replace('_', ' ');
+              const email = patientDetails.email || '';
+              const phone = patientDetails.phone_number || patientDetails.phoneNumber;
+              const address = patientDetails.address;
+              const relationship = rel ? rel.charAt(0).toUpperCase() + rel.slice(1).toLowerCase() : undefined;
+              const managedBy = patientDetails.primaryUserFirstName && patientDetails.primaryUserLastName
+                ? `${patientDetails.primaryUserFirstName} ${patientDetails.primaryUserLastName}`
+                : undefined;
+
+              if (!isSelf) {
+                return (
+                  <View style={{ backgroundColor: '#FEF3C7', borderRadius: 8, marginBottom: 14, borderColor: '#FCD34D', borderWidth: 1, padding: 12 }}>
+                    <View style={{ flexDirection: 'row', marginBottom: 4 }}>
+                      <Text style={{ fontWeight: '700', color: '#92400E', minWidth: 70 }}>👶 For:</Text>
+                      <Text style={{ color: '#B45309', fontWeight: '500' }}>{fullName.trim()} ({relationship || 'Dependent'}{age ? `, ${age}` : ''})</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', marginBottom: 4 }}>
+                      <Text style={{ fontWeight: '700', color: '#92400E', minWidth: 70 }}>👤 Managed by:</Text>
+                      <Text style={{ color: '#B45309', fontWeight: '500' }}>{managedBy || 'Primary Account Holder'}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                      <View style={{ minWidth: '40%', flexDirection: 'row', marginBottom: 2 }}>
+                        <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Name:</Text>
+                        <Text style={{ color: '#374151', fontWeight: '500' }}>{fullName.trim()}</Text>
+                      </View>
+                      {gender && (
+                        <View style={{ minWidth: '40%', flexDirection: 'row', marginBottom: 2 }}>
+                          <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Gender:</Text>
+                          <Text style={{ color: '#374151', fontWeight: '500' }}>{gender}</Text>
+                        </View>
+                      )}
+                      {age && (
+                        <View style={{ minWidth: '40%', flexDirection: 'row', marginBottom: 2 }}>
+                          <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Age:</Text>
+                          <Text style={{ color: '#374151', fontWeight: '500' }}>{age}</Text>
+                        </View>
+                      )}
+                      <View style={{ minWidth: '40%', flexDirection: 'row', marginBottom: 2 }}>
+                        <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Relationship:</Text>
+                        <Text style={{ color: '#374151', fontWeight: '500' }}>{relationship}</Text>
+                      </View>
+                      {email && (
+                        <View style={{ minWidth: '60%', flexDirection: 'row', marginBottom: 2 }}>
+                          <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Email:</Text>
+                          <Text style={{ color: '#374151', fontWeight: '500' }}>{email}</Text>
+                        </View>
+                      )}
+                      {phone && (
+                        <View style={{ minWidth: '60%', flexDirection: 'row', marginBottom: 2 }}>
+                          <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Contact:</Text>
+                          <Text style={{ color: '#374151', fontWeight: '500' }}>{phone}</Text>
+                        </View>
+                      )}
+                      {address && (
+                        <View style={{ minWidth: '60%', flexDirection: 'row', marginBottom: 2 }}>
+                          <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Address:</Text>
+                          <Text style={{ color: '#374151', fontWeight: '500' }}>{address}</Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                );
+              } else {
+                // Self
+                return (
+                  <View style={{ backgroundColor: '#DBEAFE', borderRadius: 8, marginBottom: 10, borderColor: '#93C5FD', borderWidth: 1, padding: 10 }}>
+                    <View style={{ flexDirection: 'row' }}>
+                      <Text style={{ fontWeight: '700', color: '#1D4ED8', minWidth: 80 }}>👤 You (Primary Patient):</Text>
+                      <Text style={{ color: '#1E3A8A', fontWeight: '500' }}>{fullName.trim()}</Text>
+                    </View>
+                    {email ? (
+                      <View style={{ flexDirection: 'row' }}>
+                        <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Email:</Text>
+                        <Text style={{ color: '#374151', fontWeight: '500' }}>{email}</Text>
+                      </View>
+                    ) : null}
+                    {phone ? (
+                      <View style={{ flexDirection: 'row' }}>
+                        <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Contact:</Text>
+                        <Text style={{ color: '#374151', fontWeight: '500' }}>{phone}</Text>
+                      </View>
+                    ) : null}
+                    {address ? (
+                      <View style={{ flexDirection: 'row' }}>
+                        <Text style={{ fontWeight: '600', color: '#6B7280', minWidth: 50 }}>Address:</Text>
+                        <Text style={{ color: '#374151', fontWeight: '500' }}>{address}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              }
+            })()}
 
             {/* Doctor Information */}
             <View style={styles.doctorSection}>
@@ -143,7 +259,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
             </View>
 
             {/* Actions */}
-            {appointment.status === 'APPROVED' && (
+            {((!!appointment.canCancel) || (['APPROVED', 'PENDING', 'SCHEDULED'].includes(appointment.status))) && (
               <View style={styles.actionsSection}>
                 <TouchableOpacity
                   style={[styles.cancelButton, isUpdatingStatus === appointment.id && styles.actionButtonDisabled]}

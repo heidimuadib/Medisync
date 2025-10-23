@@ -32,6 +32,9 @@ export interface Patient {
   gender?: 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY';
   address?: string;
   profilePictureUrl?: string;
+  relationshipToUser?: string;
+  primaryUserFirstName?: string;
+  primaryUserLastName?: string;
   emergencyContact?: {
     name: string;
     phone: string;
@@ -85,6 +88,16 @@ export interface DoctorAppointment extends BaseAppointment {
 // Patient appointment interface (from patient's perspective)
 export interface PatientAppointment extends BaseAppointment {
   doctor: Doctor;
+  patient?: {
+    first_name: string;
+    middle_name?: string;
+    last_name: string;
+    relationship_to_user: string;
+    date_of_birth?: string;
+    gender?: string;
+    primaryUserFirstName?: string;
+    primaryUserLastName?: string;
+  };
   canCancel?: boolean;
   canReschedule?: boolean;
   canCheckIn?: boolean;

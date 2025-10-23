@@ -1,14 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { QueueStatus } from '../../types/queue.types';
 
 interface MyQueueCardProps {
-  status: QueueStatus | { joined: boolean; status?: QueueStatus; queueNumber?: string; position?: number; etaMinutes?: number; peopleAhead?: number };
+  status: QueueStatus | { joined: boolean; status?: QueueStatus; queueNumber?: string; position?: number; etaMinutes?: number; peopleAhead?: number; patient?: any };
   queueNumber?: string;
   position?: number;
   doctorName?: string;
   etaMinutes?: number;
   peopleAhead?: number;
+  patient?: {
+    firstName?: string;
+    lastName?: string;
+    relationshipToUser?: string;
+    dateOfBirth?: string;
+    gender?: string;
+    primaryUserFirstName?: string;
+    primaryUserLastName?: string;
+  };
   onJoinQueue: () => void;
   onLeaveQueue: () => void;
   showMockup?: boolean;
@@ -21,6 +30,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   doctorName,
   etaMinutes,
   peopleAhead,
+  patient,
   onJoinQueue,
   onLeaveQueue,
   showMockup = false,
@@ -41,6 +51,18 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   const displayPeopleAhead = showMockup ? mockPeopleAhead : peopleAhead;
   
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [showLeaveWarning, setShowLeaveWarning] = useState(false);
+
+  // Compute position fallback from peopleAhead when missing
+  const computedPosition = (() => {
+    if (!displayStatus) return undefined as number | undefined;
+    const isObj = typeof displayStatus === 'object' && displayStatus !== null && 'joined' in displayStatus;
+    const joined = isObj ? (displayStatus as any).joined : (displayStatus === QueueStatus.WAITING || displayStatus === QueueStatus.SERVING);
+    if (!joined) return undefined;
+    if (displayPosition && typeof displayPosition === 'number') return displayPosition;
+    if (typeof displayPeopleAhead === 'number') return displayPeopleAhead + 1;
+    return undefined;
+  })();
 
   // Update time every minute for real-time display
   useEffect(() => {
@@ -102,6 +124,26 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
     return 'Extended wait time';
   };
 
+  // Helper functions for patient relationship display
+  const getRelationshipLabel = (relationship: string): string => {
+    if (!relationship || relationship === 'SELF') return 'Self';
+    return relationship.charAt(0).toUpperCase() + relationship.slice(1).toLowerCase();
+  };
+
+  const calculateAge = (dateOfBirth: string): string => {
+    if (!dateOfBirth) return '';
+    const today = new Date();
+    const birthDate = new Date(dateOfBirth);
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age.toString();
+  };
+
+  const isDependentPatient = patient?.relationshipToUser && patient.relationshipToUser !== 'SELF';
+
   const estimatedWait = calculateEstimatedWait();
 
   const getStatusInfo = () => {
@@ -129,7 +171,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
       return {
         icon: '⏳',
         title: 'In Queue',
-        subtitle: `Position ${position || 'N/A'} in line`,
+        subtitle: `Position ${computedPosition ?? 'N/A'} in line`,
         color: '#3b82f6',
         bgColor: '#eff6ff',
         borderColor: '#bfdbfe',
@@ -146,6 +188,15 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   };
 
   const statusInfo = getStatusInfo();
+
+  // Leave button logic
+  const handlePressLeave = () => {
+    if (isServing) {
+      setShowLeaveWarning(true);
+      return;
+    }
+    onLeaveQueue();
+  };
 
   return (
     <View style={styles.container}>
@@ -176,6 +227,35 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
             <View style={styles.doctorInfo}>
               <Text style={styles.doctorLabel}>Doctor:</Text>
               <Text style={styles.doctorName}>Dr. {displayDoctorName}</Text>
+            </View>
+          )}
+
+          {/* Enhanced Patient Information for Dependent Patients */}
+          {isInQueue && isDependentPatient && patient && (
+            <View style={styles.patientInfoSection}>
+              <View style={styles.patientInfoHeader}>
+                <Text style={styles.patientInfoTitle}>👶 For:</Text>
+                <Text style={styles.patientInfoValue}>
+                  {patient.firstName} {patient.lastName} ({getRelationshipLabel(patient.relationshipToUser)}, {calculateAge(patient.dateOfBirth || '')} years old)
+                </Text>
+              </View>
+              <View style={styles.patientInfoRow}>
+                <Text style={styles.patientInfoLabel}>👤 Managed by:</Text>
+                <Text style={styles.patientInfoValue}>
+                  {patient.primaryUserFirstName && patient.primaryUserLastName
+                    ? `${patient.primaryUserFirstName} ${patient.primaryUserLastName}`
+                    : 'Primary Account Holder'
+                  }
+                </Text>
+              </View>
+              {patient.gender && (
+                <View style={styles.patientInfoRow}>
+                  <Text style={styles.patientInfoLabel}>⚥ Gender:</Text>
+                  <Text style={styles.patientInfoValue}>
+                    {patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase()}
+                  </Text>
+                </View>
+              )}
             </View>
           )}
 
@@ -212,7 +292,12 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
         
         <View style={styles.actionContainer}>
           {isInQueue ? (
-            <TouchableOpacity style={styles.leaveButton} onPress={onLeaveQueue}>
+            <TouchableOpacity
+              style={[styles.leaveButton, isServing && styles.leaveButtonDisabled]}
+              onPress={handlePressLeave}
+              disabled={false}
+              activeOpacity={0.7}
+            >
               <Text style={styles.leaveButtonText}>Leave Queue</Text>
             </TouchableOpacity>
           ) : (
@@ -222,6 +307,20 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
           )}
         </View>
       </View>
+      {/* Modal for leave warning if serving */}
+      <Modal transparent visible={showLeaveWarning} animationType="fade" onRequestClose={() => setShowLeaveWarning(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContentWarning}>
+            <Text style={styles.modalWarningTitle}>Consultation in progress</Text>
+            <Text style={styles.modalWarningText}>
+              You can’t leave the queue while being attended by your doctor.
+            </Text>
+            <TouchableOpacity style={styles.modalWarningButton} onPress={() => setShowLeaveWarning(false)}>
+              <Text style={styles.modalWarningButtonText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -437,6 +536,89 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: '#94a3b8',
     fontWeight: '400',
+  },
+  // Enhanced Patient Information Styles
+  patientInfoSection: {
+    marginTop: 12,
+    padding: 12,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  patientInfoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  patientInfoTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#92400E',
+    marginRight: 8,
+    minWidth: 40,
+  },
+  patientInfoValue: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#B45309',
+    flex: 1,
+  },
+  patientInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  patientInfoLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#92400E',
+    marginRight: 8,
+    minWidth: 100,
+  },
+  leaveButtonDisabled: {
+    opacity: 0.4,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalContentWarning: {
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    padding: 28,
+    maxWidth: 320,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  modalWarningTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#b91c1c',
+    marginBottom: 8
+  },
+  modalWarningText: {
+    fontSize: 15,
+    color: '#5a5a5a',
+    marginBottom: 18,
+    textAlign: 'center',
+  },
+  modalWarningButton: {
+    backgroundColor: '#3b82f6',
+    paddingVertical: 10,
+    paddingHorizontal: 22,
+    borderRadius: 6,
+  },
+  modalWarningButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 15,
   },
 });
 

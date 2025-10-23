@@ -10,6 +10,7 @@ import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDa
 import QueueScreen from '../../screens/patientscreen/queuetab/QueueScreen';
 import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScreen';
 import AppointmentsScreenBase from '../../screens/patientscreen/appointmentstab/AppointmentsScreenBase';
+import PatientManagementScreen from '../../screens/patientscreen/PatientManagementScreen';
 import { BookingFlow } from '../../screens/shared_appointments';
 import { DoctorDetails } from '../../screens/shared_appointments';
 import PaymentsScreen from '../../screens/patientscreen/paymentstab/PaymentsScreen';
@@ -21,6 +22,7 @@ const Stack = createNativeStackNavigator();
 const PatientBookingScreen = ({ route }) => {
   const navigation = useNavigation();
   const onBookingSuccess = route?.params?.onBookingSuccess;
+  const selectedPatient = route?.params?.selectedPatient;
   return (
     <View style={{ flex: 1, backgroundColor: '#F9FAFB' }}>
       <BookingFlow
@@ -33,6 +35,7 @@ const PatientBookingScreen = ({ route }) => {
           // Close booking and return to appointments list; it will refresh on focus
           (navigation as any).goBack();
         }}
+        selectedPatient={selectedPatient}
       />
     </View>
   );

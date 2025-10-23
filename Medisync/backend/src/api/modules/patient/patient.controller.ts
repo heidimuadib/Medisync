@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { pool } from '../../../config/database';
 import * as patientService from './patient.service';
 import { getPatientByEmail } from './patient.service';
+import { CreatePatientData, UpdatePatientData, RelationshipType } from '../users/user.interface';
 
 export const getPatientActivity = async (req: Request, res: Response) => {
   try {
@@ -43,12 +44,12 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
     
     // Removed verbose debug logging of query params
     
-    // First, get the patient ID from the user ID
+    // Get ALL patient IDs for this user (including dependents)
     const patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
     if (patientResult.rowCount === 0) {
       return res.status(404).json({ message: 'Patient profile not found' });
     }
-    const patientId = patientResult.rows[0].id;
+    const patientIds = patientResult.rows.map(row => row.id);
     
     // Removed verbose debug logging of patient id
     
@@ -58,7 +59,7 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
       statusFilter = status.split(',').map(s => s.trim());
     }
     
-    const appointments = await patientService.getPatientAppointments(patientId, {
+    const appointments = await patientService.getPatientAppointments(patientIds, {
       status: statusFilter,
       dateFrom: dateFrom as string,
       dateTo: dateTo as string,
@@ -69,7 +70,7 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
     });
     
     // Get ALL appointments for accurate statistics (without ANY filters)
-    const allAppointments = await patientService.getPatientAppointments(patientId, {});
+    const allAppointments = await patientService.getPatientAppointments(patientIds, {});
     
     // Calculate basic stats from ALL appointments
     const stats = {
@@ -104,8 +105,34 @@ export const bookAppointment = async (req: Request, res: Response) => {
     const patientUserId = (req as any).user.id;
     const appointmentData = req.body;
     
+    // If patientId is provided, use it; otherwise use the authenticated user's primary patient
+    let targetPatientId;
+    if (appointmentData.patientId) {
+      // Verify that the user owns this patient
+      const { pool } = await import('../../../config/database');
+      const patientCheck = await pool.query(
+        'SELECT id FROM patients WHERE id = $1 AND user_id = $2',
+        [appointmentData.patientId, patientUserId]
+      );
+      if (patientCheck.rows.length === 0) {
+        return res.status(403).json({ message: 'Access denied to this patient' });
+      }
+      targetPatientId = appointmentData.patientId;
+    } else {
+      // Get the user's primary patient (SELF relationship)
+      const { pool } = await import('../../../config/database');
+      const primaryPatient = await pool.query(
+        'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2',
+        [patientUserId, 'SELF']
+      );
+      if (primaryPatient.rows.length === 0) {
+        return res.status(404).json({ message: 'Primary patient profile not found' });
+      }
+      targetPatientId = primaryPatient.rows[0].id;
+    }
+    
     const result = await patientService.bookPatientAppointment(
-      patientUserId,
+      targetPatientId,
       appointmentData.doctorUserId,
       appointmentData.appointmentDate,
       appointmentData.reasonForVisit
@@ -374,5 +401,304 @@ export const checkPatientEmail = async (req: Request, res: Response) => {
     return res.json({ exists: false });
   } catch (e: any) {
     return res.status(500).json({ error: e.message });
+  }
+};
+
+// ========== DEPENDENT PATIENT MANAGEMENT ==========
+
+/**
+ * Get all patients managed by the authenticated user (including self and dependents)
+ */
+export const getMyPatients = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const query = `
+      SELECT 
+        id, user_id, first_name, middle_name, last_name, phone_number,
+        date_of_birth, gender, address, relationship_to_user, profile_completed,
+        created_at, updated_at
+      FROM patients 
+      WHERE user_id = $1 
+      ORDER BY relationship_to_user = 'SELF' DESC, created_at ASC
+    `;
+    
+    const result = await pool.query(query, [userId]);
+    res.json({ patients: result.rows });
+  } catch (error) {
+    console.error('Error fetching patients:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+/**
+ * Get a specific patient by ID
+ */
+export const getPatientById = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    const { patientId } = req.params;
+    
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const query = `
+      SELECT 
+        id, user_id, first_name, middle_name, last_name, phone_number,
+        date_of_birth, gender, address, relationship_to_user, profile_completed,
+        created_at, updated_at
+      FROM patients 
+      WHERE id = $1 AND user_id = $2
+    `;
+    
+    const result = await pool.query(query, [patientId, userId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Patient not found or access denied' });
+    }
+
+    res.json({ patient: result.rows[0] });
+  } catch (error) {
+    console.error('Error fetching patient:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+/**
+ * Create a new dependent patient
+ */
+export const createDependentPatient = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const patientData: CreatePatientData = req.body;
+    
+    // Validate required fields
+    if (!patientData.first_name || !patientData.last_name) {
+      return res.status(400).json({ 
+        message: 'First name and last name are required' 
+      });
+    }
+
+    // Validate relationship
+    if (!patientData.relationship_to_user) {
+      return res.status(400).json({ 
+        message: 'Relationship to user is required' 
+      });
+    }
+
+    // Prevent creating another SELF patient if one already exists
+    if (patientData.relationship_to_user === 'SELF') {
+      const existingSelf = await pool.query(
+        'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2',
+        [userId, 'SELF']
+      );
+      if (existingSelf.rows.length > 0) {
+        return res.status(400).json({ 
+          message: 'You already have a primary patient profile' 
+        });
+      }
+    }
+
+    const query = `
+      INSERT INTO patients (
+        user_id, first_name, middle_name, last_name, phone_number,
+        date_of_birth, gender, address, relationship_to_user, profile_completed
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      RETURNING 
+        id, user_id, first_name, middle_name, last_name, phone_number,
+        date_of_birth, gender, address, relationship_to_user, profile_completed,
+        created_at, updated_at
+    `;
+    
+    const values = [
+      userId,
+      patientData.first_name,
+      patientData.middle_name || null,
+      patientData.last_name,
+      patientData.phone_number || null,
+      patientData.date_of_birth || null,
+      patientData.gender || null,
+      patientData.address || null,
+      patientData.relationship_to_user,
+      false // profile_completed starts as false
+    ];
+    
+    const result = await pool.query(query, values);
+    res.status(201).json({ patient: result.rows[0] });
+  } catch (error) {
+    console.error('Error creating patient:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+/**
+ * Update an existing patient
+ */
+export const updatePatient = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    const { patientId } = req.params;
+    const updateData: UpdatePatientData = req.body;
+    
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const fields = [];
+    const values = [];
+    let paramCount = 1;
+
+    // Build dynamic query based on provided fields
+    Object.entries(updateData).forEach(([key, value]) => {
+      if (value !== undefined) {
+        fields.push(`${key} = $${paramCount}`);
+        values.push(value);
+        paramCount++;
+      }
+    });
+
+    if (fields.length === 0) {
+      throw new Error('No fields to update');
+    }
+
+    // Add updated_at
+    fields.push(`updated_at = NOW()`);
+    
+    // Add WHERE clause with patient ID and user ID (for security)
+    values.push(patientId, userId);
+    
+    const query = `
+      UPDATE patients 
+      SET ${fields.join(', ')}
+      WHERE id = $${paramCount} AND user_id = $${paramCount + 1}
+      RETURNING 
+        id, user_id, first_name, middle_name, last_name, phone_number,
+        date_of_birth, gender, address, relationship_to_user, profile_completed,
+        created_at, updated_at
+    `;
+    
+    const result = await pool.query(query, values);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ 
+        message: 'Patient not found or access denied' 
+      });
+    }
+
+    res.json({ patient: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating patient:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+/**
+ * Delete a patient (only dependents, not SELF)
+ */
+export const deletePatient = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    const { patientId } = req.params;
+    
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const query = `
+      DELETE FROM patients 
+      WHERE id = $1 AND user_id = $2 AND relationship_to_user != 'SELF'
+      RETURNING id
+    `;
+    
+    const result = await pool.query(query, [patientId, userId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ 
+        message: 'Patient not found, access denied, or cannot delete primary patient' 
+      });
+    }
+
+    res.json({ message: 'Patient deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting patient:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+/**
+ * Check if a patient's profile is complete
+ */
+export const checkPatientProfileCompletion = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    const { patientId } = req.params;
+    
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    // Verify user owns this patient
+    const query = `
+      SELECT profile_completed, first_name, last_name, relationship_to_user
+      FROM patients 
+      WHERE id = $1 AND user_id = $2
+    `;
+    
+    const result = await pool.query(query, [patientId, userId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    const patient = result.rows[0];
+    res.json({ 
+      patientId, 
+      profile_completed: patient.profile_completed,
+      patient: patient
+    });
+  } catch (error) {
+    console.error('Error checking profile completion:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+/**
+ * Get the primary patient (SELF relationship) for a user
+ */
+export const getPrimaryPatient = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const query = `
+      SELECT 
+        id, user_id, first_name, middle_name, last_name, phone_number,
+        date_of_birth, gender, address, relationship_to_user, profile_completed,
+        created_at, updated_at
+      FROM patients 
+      WHERE user_id = $1 AND relationship_to_user = 'SELF'
+      LIMIT 1
+    `;
+    
+    const result = await pool.query(query, [userId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Primary patient not found' });
+    }
+
+    res.json({ patient: result.rows[0] });
+  } catch (error) {
+    console.error('Error fetching primary patient:', error);
+    res.status(500).json({ message: 'Internal server error' });
   }
 };

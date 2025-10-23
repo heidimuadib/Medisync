@@ -1,116 +1,213 @@
 import axios from 'axios';
-import { secureStorage } from '../utils/secureStorage';
-import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 import { getApiUrl } from '../utils/networkConfig';
+import { secureStorage } from '../utils/secureStorage';
 
-const expoHost = Constants?.expoConfig?.hostUri?.split(':')[0];
+export interface Patient {
+  id: string;
+  user_id?: string;
+  first_name: string;
+  middle_name?: string;
+  last_name: string;
+  phone_number?: string;
+  date_of_birth?: string;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER' | 'NON_BINARY' | 'PREFER_NOT_TO_SAY';
+  address?: string;
+  relationship_to_user: RelationshipType;
+  profile_completed: boolean;
+  created_at: string;
+  updated_at: string;
+}
 
-const getAuthHeaders = async () => {
-  const token = await secureStorage.getItem('access_token');
-  return {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  };
-};
+export type RelationshipType = 'SELF' | 'SON' | 'DAUGHTER' | 'SPOUSE' | 'FATHER' | 'MOTHER' | 'BROTHER' | 'SISTER' | 'GRANDFATHER' | 'GRANDMOTHER' | 'UNCLE' | 'AUNT' | 'COUSIN' | 'OTHER';
 
-export const fetchPatientActivity = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl('/patient/activity'), headers);
-  return response.data;
-};
+export interface CreatePatientData {
+  first_name: string;
+  middle_name?: string;
+  last_name: string;
+  phone_number?: string;
+  date_of_birth?: string;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER' | 'NON_BINARY' | 'PREFER_NOT_TO_SAY';
+  address?: string;
+  relationship_to_user: RelationshipType;
+}
 
-export const fetchPatientHealthTips = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl('/patient/health-tips'), headers);
-  return response.data;
-};
+export interface UpdatePatientData extends Partial<CreatePatientData> {
+  profile_completed?: boolean;
+}
 
-export const fetchPatientAppointments = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl('/patient/appointments'), headers);
-  return response.data;
-};
+class PatientService {
+  private async getAuthHeaders() {
+    const token = await secureStorage.getItem('access_token');
+    return {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    };
+  }
 
-export const bookAppointment = async (params: {
-  doctorUserId: string;
-  appointmentDate: string; // YYYY-MM-DD
-  appointmentTime: string; // HH:mm
-  reasonForVisit?: string;
-}) => {
-  const headers = await getAuthHeaders();
-  const response = await axios.post(getApiUrl('/patient/appointments'), params, headers);
-  return response.data;
-};
+  /**
+   * Get all patients managed by the authenticated user
+   */
+  async getMyPatients(): Promise<Patient[]> {
+    try {
+      const response = await axios.get(
+        getApiUrl('/patient/my-patients'),
+        { headers: await this.getAuthHeaders() }
+      );
+      return response.data.patients;
+    } catch (error) {
+      console.error('Error fetching patients:', error);
+      throw error;
+    }
+  }
 
-export const cancelAppointment = async (appointmentId: string) => {
-  const headers = await getAuthHeaders();
-  const response = await axios.delete(getApiUrl(`/patient/appointments/${appointmentId}`), headers);
-  return response.data;
-};
+  /**
+   * Get a specific patient by ID
+   */
+  async getPatientById(patientId: string): Promise<Patient> {
+    try {
+      const response = await axios.get(
+        getApiUrl(`/patient/${patientId}`),
+        { headers: await this.getAuthHeaders() }
+      );
+      return response.data.patient;
+    } catch (error) {
+      console.error('Error fetching patient:', error);
+      throw error;
+    }
+  }
 
+  /**
+   * Create a new dependent patient
+   */
+  async createDependentPatient(patientData: CreatePatientData): Promise<Patient> {
+    try {
+      const response = await axios.post(
+        getApiUrl('/patient/dependents'),
+        patientData,
+        { headers: await this.getAuthHeaders() }
+      );
+      return response.data.patient;
+    } catch (error) {
+      console.error('Error creating patient:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Update an existing patient
+   */
+  async updatePatient(patientId: string, updateData: UpdatePatientData): Promise<Patient> {
+    try {
+      const response = await axios.put(
+        getApiUrl(`/patient/${patientId}`),
+        updateData,
+        { headers: await this.getAuthHeaders() }
+      );
+      return response.data.patient;
+    } catch (error) {
+      console.error('Error updating patient:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Delete a patient (only dependents, not SELF)
+   */
+  async deletePatient(patientId: string): Promise<void> {
+    try {
+      await axios.delete(
+        getApiUrl(`/patient/${patientId}`),
+        { headers: await this.getAuthHeaders() }
+      );
+    } catch (error) {
+      console.error('Error deleting patient:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Check if a patient's profile is complete
+   */
+  async checkProfileCompletion(patientId: string): Promise<{ profile_completed: boolean; patient: Patient }> {
+    try {
+      const response = await axios.get(
+        getApiUrl(`/patient/${patientId}/profile-completion`),
+        { headers: await this.getAuthHeaders() }
+      );
+      return response.data;
+    } catch (error) {
+      console.error('Error checking profile completion:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get the primary patient (SELF relationship) for a user
+   */
+  async getPrimaryPatient(): Promise<Patient> {
+    try {
+      const response = await axios.get(
+        getApiUrl('/patient/primary'),
+        { headers: await this.getAuthHeaders() }
+      );
+      return response.data.patient;
+    } catch (error) {
+      console.error('Error fetching primary patient:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Complete a patient's profile
+   */
+  async completeProfile(patientId: string, profileData: {
+    first_name: string;
+    middle_name?: string;
+    last_name: string;
+    phone_number: string;
+    date_of_birth: string;
+    gender: 'MALE' | 'FEMALE' | 'OTHER' | 'NON_BINARY' | 'PREFER_NOT_TO_SAY';
+    address: string;
+  }): Promise<Patient> {
+    try {
+      const response = await axios.put(
+        getApiUrl(`/patient/${patientId}`),
+        {
+          ...profileData,
+          profile_completed: true
+        },
+        { headers: await this.getAuthHeaders() }
+      );
+      return response.data.patient;
+    } catch (error) {
+      console.error('Error completing profile:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Fetch all doctors available for patients
+   */
+  async fetchDoctors(): Promise<any[]> {
+    try {
+      const response = await axios.get(
+        getApiUrl('/patient/doctors'),
+        { headers: await this.getAuthHeaders() }
+      );
+      // Backend returns { doctors: [...] }, extract the doctors array
+      const doctors = response.data.doctors || [];
+      return doctors;
+    } catch (error) {
+      console.error('Error fetching doctors:', error);
+      throw error;
+    }
+  }
+}
+
+export default new PatientService();
+export const patientService = new PatientService();
+
+// Add non-class (legacy) export for fetchDoctors for import style parity with .web
 export const fetchDoctors = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl('/patient/doctors'), headers);
-  console.log('fetchDoctors: Raw response:', response.data);
-  // Backend returns { doctors: [...] }, extract the doctors array
-  const doctors = response.data.doctors || [];
-  console.log('fetchDoctors: Extracted doctors:', doctors);
-  return doctors;
-};
-
-// Fetch a doctor's appointments for a specific date (YYYY-MM-DD)
-// Used to derive availability/time slots client-side when a dedicated availability API is not present
-export const fetchDoctorAppointmentsForDate = async (
-  doctorUserId: string,
-  date: string
-) => {
-  const headers = await getAuthHeaders();
-  const params = { doctorUserId, date } as any;
-  const response = await axios.get(getApiUrl('/doctor/appointments'), { ...headers, params });
-  return response.data;
-};
-
-export const fetchPatientWalkInHistory = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl('/queue/patient/walk-in-history'), headers);
-  return response.data;
-};
-
-// --- Queue (Patient) ---
-export const patientCheckInToAppointment = async (appointmentId: string) => {
-  const headers = await getAuthHeaders();
-  const response = await axios.post(getApiUrl(`/queue/patient/check-in`), { appointmentId }, headers);
-  return response.data;
-};
-
-export const patientJoinWalkInQueue = async (doctorUserId: string, reasonForVisit?: string) => {
-  const headers = await getAuthHeaders();
-  const response = await axios.post(getApiUrl(`/queue/patient/walk-in`), { doctorUserId, reasonForVisit }, headers);
-  return response.data;
-};
-
-export const getPatientQueueStatus = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl(`/queue/patient/status`), headers);
-  return response.data;
-};
-
-export const getPatientQueueList = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl(`/queue/patient/queue-list`), headers);
-  return response.data;
-};
-
-export const getDoctorQueueForPatients = async (doctorId: string) => {
-  const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl(`/queue/doctor/${doctorId}/queue-for-patients`), headers);
-  return response.data;
-};
-
-export const patientLeaveQueue = async () => {
-  const headers = await getAuthHeaders();
-  const response = await axios.post(getApiUrl(`/queue/patient/leave`), {}, headers);
-  return response.data;
+  return patientService.fetchDoctors();
 };

@@ -20,6 +20,15 @@ type Props = {
     gender?: string;
     dateOfBirth?: string;
   };
+  selectedPatient?: {
+    id: string;
+    first_name: string;
+    middle_name?: string;
+    last_name: string;
+    relationship_to_user: string;
+    date_of_birth?: string;
+    gender?: string;
+  };
   mode?: 'staff' | 'patient';
 };
 
@@ -27,6 +36,7 @@ export const BookingFlow: React.FC<Props> = ({
   onViewDoctor,
   onSuccess,
   initialPatientInfo,
+  selectedPatient,
   mode = 'patient',
 }) => {
   const initialState = initialPatientInfo
@@ -40,8 +50,16 @@ export const BookingFlow: React.FC<Props> = ({
     setDoctor, 
     setDate, 
     setReason, 
+    setSelectedPatientId,
     canProceed 
   } = useBookingStepper(initialState);
+
+  // Set the selected patient ID when component mounts
+  React.useEffect(() => {
+    if (selectedPatient?.id) {
+      setSelectedPatientId(selectedPatient.id);
+    }
+  }, [selectedPatient, setSelectedPatientId]);
   
   const { addAppointment } = useAppointmentContext();
   const { showToast } = useToast();

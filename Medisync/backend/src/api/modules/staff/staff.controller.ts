@@ -25,7 +25,10 @@ export const getAllAppointments = async (req: Request, res: Response) => {
         p.date_of_birth as patient_date_of_birth,
         p.gender as patient_gender,
         p.address as patient_address,
+        p.relationship_to_user as patient_relationship_to_user,
         pu.email as patient_email,
+        primary_patient.first_name as primary_user_first_name,
+        primary_patient.last_name as primary_user_last_name,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
@@ -33,6 +36,7 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
       LEFT JOIN users pu ON p.user_id = pu.id
+      LEFT JOIN patients primary_patient ON pu.id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
       JOIN doctors d ON a.doctor_id = d.id
       WHERE 1=1
     `;

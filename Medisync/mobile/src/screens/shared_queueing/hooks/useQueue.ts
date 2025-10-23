@@ -263,6 +263,7 @@ export const usePatientQueue = (
           etaMinutes: queueStatus.etaMinutes || 0,
           isNext: queueStatus.peopleAhead === 0,
           nowServing: queueStatus.nowServing ? parseInt(queueStatus.nowServing.replace('MS-', '')) : null,
+          patient: queueStatus.patient || null,
           // Next/upcoming from full list
           nextPatient: (() => {
             if (!queueListData.queue || queueListData.queue.length === 0) return null;
@@ -504,13 +505,13 @@ export const useQueueActions = (userRole: UserRole) => {
     }
   }, [userRole]);
 
-  const joinQueue = useCallback(async (doctorId: string, reasonForVisit?: string) => {
+  const joinQueue = useCallback(async (doctorId: string, reasonForVisit?: string, patientId?: string) => {
     if (userRole !== UserRole.PATIENT) return;
     
     try {
       setLoading(true);
       setError(null);
-      const result = await queueService.joinWalkInQueue(doctorId, reasonForVisit);
+      const result = await queueService.joinWalkInQueue(doctorId, reasonForVisit, patientId);
       return result;
     } catch (err) {
       const error = err as QueueError;

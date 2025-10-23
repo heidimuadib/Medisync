@@ -75,14 +75,14 @@ export const completeSignup = async (token: string, password: string) => {
   const user = await createUserInDb(newUser);
   
   
-  // When merging partial or creating new patient, also use explicit firstName, lastName, phone, address from the registration payload/tempUserData if available, in both completeSignup and register.
-  // In the merge/UPDATE, only update fields if they are NULL (using COALESCE as before). In the INSERT for new records, fill the provided info.
-  // After user is created, merge with partial patient row if exists
+  // After user is created, create primary patient record
   if (user.role === 'PATIENT') {
+    // Check if there's an existing patient record to merge with
     const { pool } = await import('../../../config/database');
     const existingPatientRows = await pool.query('SELECT id, user_id FROM patients WHERE email = $1', [user.email]);
+    
     if ((existingPatientRows.rowCount || 0) > 0) {
-      // Merge!
+      // Merge with existing patient record
       const patient = existingPatientRows.rows[0];
       if (!patient.user_id) {
         await pool.query(
@@ -90,17 +90,18 @@ export const completeSignup = async (token: string, password: string) => {
            first_name = COALESCE(first_name, $2),
            last_name = COALESCE(last_name, $3),
            phone_number = COALESCE(phone_number, $4),
-           address = COALESCE(address, $5)
+           address = COALESCE(address, $5),
+           relationship_to_user = 'SELF'
            WHERE id = $6`,
           [user.id, tempUserData?.firstName || null, tempUserData?.lastName || null, tempUserData?.phone || null, tempUserData?.address || null, patient.id]
         );
       }
-      // Already merged or full, do nothing
     } else {
-      // Only insert if did not find any patient for the email at all
+      // Create new primary patient record
       await pool.query(
-        'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-        [user.id, tempUserData?.firstName || 'First Name', null, tempUserData?.lastName || 'Last Name', tempUserData?.phone || null, '1990-01-01', 'OTHER', tempUserData?.address || 'Address not provided', user.email]
+        `INSERT INTO patients (user_id, first_name, last_name, phone_number, address, relationship_to_user, profile_completed, email) 
+         VALUES ($1, $2, $3, $4, $5, 'SELF', false, $6)`,
+        [user.id, tempUserData?.firstName || '', tempUserData?.lastName || '', tempUserData?.phone || null, tempUserData?.address || null, user.email]
       );
     }
   }
@@ -142,7 +143,8 @@ export const register = async (userData: any) => {
            first_name = COALESCE(first_name, $2),
            last_name = COALESCE(last_name, $3),
            phone_number = COALESCE(phone_number, $4),
-           address = COALESCE(address, $5)
+           address = COALESCE(address, $5),
+           relationship_to_user = 'SELF'
            WHERE id = $6`,
           [user.id, userData.firstName || null, userData.lastName || null, userData.phone || null, userData.address || null, patient.id]
         );
@@ -151,8 +153,8 @@ export const register = async (userData: any) => {
     } else {
       // Only insert if did not find any patient for the email at all
       await pool.query(
-        'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-        [user.id, userData.firstName || 'First Name', null, userData.lastName || 'Last Name', userData.phone || null, '1990-01-01', 'OTHER', userData.address || 'Address not provided', user.email]
+        'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, email, relationship_to_user, profile_completed) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+        [user.id, userData.firstName || 'First Name', null, userData.lastName || 'Last Name', userData.phone || null, '1990-01-01', 'OTHER', userData.address || 'Address not provided', user.email, 'SELF', false]
       );
     }
   }

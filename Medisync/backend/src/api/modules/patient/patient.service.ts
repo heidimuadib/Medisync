@@ -25,7 +25,11 @@ export const getPatientHealthTips = async () => {
   ];
 };
 
-export const getPatientAppointments = async (patientId: string, filters: any = {}) => {
+export const getPatientAppointments = async (patientIds: string | string[], filters: any = {}) => {
+  
+  // Handle both single patient ID and array of patient IDs
+  const patientIdArray = Array.isArray(patientIds) ? patientIds : [patientIds];
+  const patientIdPlaceholders = patientIdArray.map((_, index) => `$${index + 1}`).join(',');
   
   let query = `
     SELECT 
@@ -37,16 +41,25 @@ export const getPatientAppointments = async (patientId: string, filters: any = {
       d.last_name as doctor_last_name,
       du.profile_picture_url as doctor_profile_picture_url,
       d.specialization as doctor_specialization,
-      a.reason_for_visit
+      a.reason_for_visit,
+      p.first_name as patient_first_name,
+      p.middle_name as patient_middle_name,
+      p.last_name as patient_last_name,
+      p.relationship_to_user,
+      p.date_of_birth as patient_date_of_birth,
+      p.gender as patient_gender,
+      primary_patient.first_name as primary_user_first_name,
+      primary_patient.last_name as primary_user_last_name
     FROM appointments a
     JOIN patients p ON a.patient_id = p.id
     JOIN doctors d ON a.doctor_id = d.id
     JOIN users du ON d.user_id = du.id
-    WHERE p.id = $1
+    LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
+    WHERE p.id IN (${patientIdPlaceholders})
   `;
   
-  const params = [patientId];
-  let paramCount = 1;
+  const params = [...patientIdArray];
+  let paramCount = patientIdArray.length;
   
   // Add status filter
   if (filters.status) {
@@ -129,6 +142,16 @@ export const getPatientAppointments = async (patientId: string, filters: any = {
       specialization: row.doctor_specialization,
       profile_picture_url: row.doctor_profile_picture_url
     },
+    patient: {
+      first_name: row.patient_first_name,
+      middle_name: row.patient_middle_name,
+      last_name: row.patient_last_name,
+      relationship_to_user: row.relationship_to_user,
+      date_of_birth: row.patient_date_of_birth,
+      gender: row.patient_gender,
+      primary_user_first_name: row.primary_user_first_name,
+      primary_user_last_name: row.primary_user_last_name
+    }
   }));
 };
 
@@ -147,27 +170,38 @@ function normalizeTimeToHms(t?: string): string {
 }
 
 export const bookPatientAppointment = async (
-  patientUserId: string,
+  patientIdOrUserId: string,
   doctorUserId: string | undefined,
   appointmentDate: string,
   reasonForVisit?: string,
   doctorIdDirect?: string
 ) => {
   console.log('bookPatientAppointment called with:', {
-    patientUserId,
+    patientIdOrUserId,
     doctorUserId,
     appointmentDate,
     reasonForVisit,
     doctorIdDirect
   });
 
-  const patientRes = await pool.query(`SELECT id FROM patients WHERE user_id = $1`, [patientUserId]);
-  if (patientRes.rowCount === 0) { 
-    console.log('Patient not found for user:', patientUserId);
-    throw new Error('Patient profile not found for current user'); 
+  // Check if the input is a patient ID (UUID format) or user ID
+  let patientIdDb: string;
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patientIdOrUserId);
+  
+  if (isUUID) {
+    // Direct patient ID provided
+    patientIdDb = patientIdOrUserId;
+    console.log('Using direct patient ID:', patientIdDb);
+  } else {
+    // User ID provided, look up patient
+    const patientRes = await pool.query(`SELECT id FROM patients WHERE user_id = $1`, [patientIdOrUserId]);
+    if (patientRes.rowCount === 0) { 
+      console.log('Patient not found for user:', patientIdOrUserId);
+      throw new Error('Patient profile not found for current user'); 
+    }
+    patientIdDb = patientRes.rows[0].id as string;
+    console.log('Found patient ID:', patientIdDb);
   }
-  const patientIdDb = patientRes.rows[0].id as string;
-  console.log('Found patient ID:', patientIdDb);
   
   let doctorIdDb: string | undefined = undefined;
   if (doctorIdDirect) { 

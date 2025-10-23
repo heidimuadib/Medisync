@@ -8,6 +8,7 @@ export interface BookingState {
   selectedDoctor: Doctor | null;
   selectedDate: string | null;
   reasonForVisit: string;
+  selectedPatientId?: string;
   initialPatientInfo?: {
     email?: string;
     firstName?: string;
@@ -25,6 +26,7 @@ export interface UseBookingStepperReturn {
   setDoctor: (doctor: Doctor | null) => void;
   setDate: (date: string | null) => void;
   setReason: (reason: string) => void;
+  setSelectedPatientId: (patientId: string | undefined) => void;
   canProceed: boolean;
   reset: () => void;
 }
@@ -70,12 +72,17 @@ export const useBookingStepper = (initial?: Partial<BookingState>): UseBookingSt
     setState(prev => ({ ...prev, reasonForVisit: reason }));
   }, []);
 
+  const setSelectedPatientId = useCallback((patientId: string | undefined) => {
+    setState(prev => ({ ...prev, selectedPatientId: patientId }));
+  }, []);
+
   const reset = useCallback(() => {
     setState({
       currentStep: 'doctor',
       selectedDoctor: null,
       selectedDate: null,
       reasonForVisit: '',
+      selectedPatientId: undefined,
     });
   }, []);
 
@@ -100,6 +107,7 @@ export const useBookingStepper = (initial?: Partial<BookingState>): UseBookingSt
     setDoctor,
     setDate,
     setReason,
+    setSelectedPatientId,
     canProceed,
     reset,
   };

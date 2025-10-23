@@ -236,10 +236,14 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         p.date_of_birth,
         p.gender,
         p.address,
-        u.profile_picture_url as patient_profile_picture
+        p.relationship_to_user,
+        u.profile_picture_url as patient_profile_picture,
+        primary_patient.first_name as primary_user_first_name,
+        primary_patient.last_name as primary_user_last_name
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
       LEFT JOIN users u ON p.user_id = u.id
+      LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
       WHERE a.doctor_id = $1
     `;
     const queryParams: any[] = [doctorId];
@@ -323,7 +327,10 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         dateOfBirth: row.date_of_birth,
         gender: row.gender,
         address: row.address,
+        relationshipToUser: row.relationship_to_user,
         profilePictureUrl: row.patient_profile_picture,
+        primaryUserFirstName: row.primary_user_first_name,
+        primaryUserLastName: row.primary_user_last_name,
       },
       appointmentDate: row.appointment_date,
       appointmentTime: row.appointment_time,

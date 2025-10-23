@@ -31,6 +31,7 @@ export const useConfirmBooking = (
         doctorId: state.selectedDoctor.id,
         appointmentDate: state.selectedDate,
         reasonForVisit: state.reasonForVisit || undefined,
+        patientId: state.selectedPatientId,
       };
 
       // Optimistic update - immediately add to UI

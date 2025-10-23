@@ -121,7 +121,7 @@ export default function ProfileScreen() {
           title="Profile Information"
           variant="primary"
           style={{ margin: 20, marginBottom: 5, borderRadius: 10 }}
-          onPress={() => navigation.navigate('PatientProfileSettingsScreen')}
+          onPress={() => navigation.navigate('ProfileInformation')}
         />
       )}
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>

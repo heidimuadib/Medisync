@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity, RefreshControl, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePatientQueue, useQueueActions } from '../../hooks/useQueue';
+import { usePatient } from '../../../../context/PatientContext';
 import { useQueueSocket } from '../../hooks/useQueueSocket';
 import { UserRole } from '../../permissions';
 import { useSocket } from '../../../../context/SocketContext';
@@ -14,6 +16,7 @@ import JoinQueueModal from '../shared/JoinQueueModal';
 import QueueToast from '../shared/QueueToast';
 import DoctorSelectionScreen from './DoctorSelectionScreen';
 import ProfileCompletionModal from '../../../patientscreen/sharedUI/dashboard/mobileUI/ProfileCompletionModal';
+import PatientSelectorModal from '../../../sharedprofile/PatientSelectorModal';
 import notificationService from '../../../../services/notificationService';
 import axios from 'axios';
 import { getApiUrl } from '../../../../utils/networkConfig';
@@ -35,6 +38,7 @@ interface Doctor {
 export default function PatientQueueContainer() {
   const { socket, isConnected } = useQueueSocket(UserRole.PATIENT);
   const { logout } = useAuth();
+  const { patients, hasMultiplePatients } = usePatient();
   
   // Initial notification service
   useEffect(() => {
@@ -56,6 +60,8 @@ export default function PatientQueueContainer() {
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
   const [pendingAction, setPendingAction] = useState<'join' | 'leave' | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showPatientSelector, setShowPatientSelector] = useState(false);
+  const [selectedPatientForQueue, setSelectedPatientForQueue] = useState<any>(null);
   const [forceRefresh, setForceRefresh] = useState(0);
   const [localQueueStatus, setLocalQueueStatus] = useState<any>(null);
   const [hasLeftQueue, setHasLeftQueue] = useState(false);
@@ -278,13 +284,28 @@ export default function PatientQueueContainer() {
   };
 
   const handleJoinPress = () => {
+    // Check if user has multiple patients (including dependents)
+    if (hasMultiplePatients()) {
+      setShowPatientSelector(true);
+    } else {
+      setShowJoinModal(true);
+    }
+  };
+
+  const handlePatientSelect = (patient: any) => {
+    setSelectedPatientForQueue(patient);
+    setShowPatientSelector(false);
     setShowJoinModal(true);
   };
 
   const joinedDoctorIdRef = useRef<string|null>(null);
 
-  const handleJoin = async (reasonForVisit?: string) => {
+  const handleJoin = async (reasonForVisit?: string, patientId?: string) => {
     if (!selectedDoctor) return;
+    
+    // Use selected patient ID if provided, otherwise use primary patient
+    const targetPatientId = patientId || patients.find(p => p.relationship_to_user === 'SELF')?.id;
+    
     // Real-time profile_completed check (the only place for queue join gating!)
     try {
       const token = await secureStorage.getItem('access_token');
@@ -302,7 +323,7 @@ export default function PatientQueueContainer() {
     setPendingAction('join');
     
     try {
-      const res = await joinQueue(selectedDoctor.userid || selectedDoctor.id, reasonForVisit);
+      const res = await joinQueue(selectedDoctor.userid || selectedDoctor.id, reasonForVisit, targetPatientId);
       
       // Prefer doctor id from selectedDoctor or status.
       const docId = String((selectedDoctor as any).userid || selectedDoctor.doctorId || selectedDoctor.id);
@@ -470,7 +491,7 @@ export default function PatientQueueContainer() {
   }
 
   return (
-    <View style={containerStyle}>
+    <SafeAreaView style={containerStyle}>
       <View style={styles.header}>
         <TouchableOpacity onPress={handleBackToDoctorSelection} style={styles.backButton}>
           <Text style={styles.backButtonText}>← Back</Text>
@@ -509,9 +530,14 @@ export default function PatientQueueContainer() {
                 status={effectiveStatus}
                 queueNumber={effectiveStatus?.queueNumber}
                 position={effectiveStatus?.position}
-                doctorName={selectedDoctor ? `${selectedDoctor.first_name ?? ''} ${selectedDoctor.last_name ?? ''}` : undefined}
+                doctorName={selectedDoctor ? (() => {
+                  const firstName = selectedDoctor.first_name || '';
+                  const lastName = selectedDoctor.last_name || '';
+                  return `${firstName} ${lastName}`.trim() || 'Unknown Doctor';
+                })() : undefined}
                 etaMinutes={effectiveStatus?.etaMinutes}
                 peopleAhead={effectiveStatus?.peopleAhead}
+                patient={effectiveStatus?.patient}
                 onJoinQueue={handleJoinPress}
                 onLeaveQueue={handleLeave}
               />
@@ -524,11 +550,23 @@ export default function PatientQueueContainer() {
         <JoinQueueModal
           visible={showJoinModal}
           onClose={() => setShowJoinModal(false)}
-          onJoin={handleJoin}
+          onJoin={(reason) => handleJoin(reason, selectedPatientForQueue?.id)}
           loading={actionLoading}
           userRole={UserRole.PATIENT}
-          doctorName={selectedDoctor ? `Dr. ${selectedDoctor.first_name ?? ''} ${selectedDoctor.last_name ?? ''}` : ''}
+          doctorName={selectedDoctor ? (() => {
+            const firstName = selectedDoctor.first_name || '';
+            const lastName = selectedDoctor.last_name || '';
+            return `Dr. ${firstName} ${lastName}`.trim() || 'Dr. Unknown';
+          })() : ''}
           doctorSpecialization={selectedDoctor?.specialization || ''}
+        />
+
+        <PatientSelectorModal
+          visible={showPatientSelector}
+          onClose={() => setShowPatientSelector(false)}
+          onSelectPatient={handlePatientSelect}
+          title="Join Queue"
+          subtitle="Choose which patient to join the queue"
         />
 
         {/* Profile Completion Modal */}
@@ -536,10 +574,11 @@ export default function PatientQueueContainer() {
           visible={showProfileModal}
           onClose={() => setShowProfileModal(false)}
           actionType="queue"
+          onCompleteProfile={() => {}} 
         />
       
       <QueueToast toast={toast} hideToast={hideToast} />
-    </View>
+    </SafeAreaView>
   );
 }
 

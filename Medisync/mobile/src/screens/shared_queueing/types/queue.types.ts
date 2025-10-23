@@ -30,6 +30,12 @@ export interface Patient {
   email: string;
   phoneNumber?: string;
   profilePictureUrl?: string;
+  relationshipToUser?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  address?: string;
+  primaryUserFirstName?: string;
+  primaryUserLastName?: string;
 }
 
 export interface Doctor {

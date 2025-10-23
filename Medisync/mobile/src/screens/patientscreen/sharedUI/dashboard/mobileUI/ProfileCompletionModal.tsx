@@ -1,22 +1,22 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Alert } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../../../context/AuthContext';
+import { usePatient } from '../../../../../context/PatientContext';
 
 interface ProfileCompletionModalProps {
   visible: boolean;
   onClose: () => void;
   actionType: 'queue' | 'booking';
+  onCompleteProfile: () => void;
 }
 
-export default function ProfileCompletionModal({ visible, onClose, actionType }: ProfileCompletionModalProps) {
-  const navigation = useNavigation();
+export default function ProfileCompletionModal({ visible, onClose, actionType, onCompleteProfile }: ProfileCompletionModalProps) {
   const { user } = useAuth();
+  const { selectedPatient } = usePatient();
 
   const handleCompleteProfile = () => {
     onClose();
-    // Navigate to PatientProfileSettingsScreen
-    navigation.navigate('PatientProfileSettingsScreen' as never);
+    onCompleteProfile();
   };
 
   const handleCancel = () => {
@@ -48,11 +48,11 @@ export default function ProfileCompletionModal({ visible, onClose, actionType }:
               <Text style={styles.icon}>👤</Text>
             </View>
             
-            <Text style={styles.title}>Complete Your Profile</Text>
+            <Text style={styles.title}>Complete Profile</Text>
             
             <Text style={styles.message}>
-              To {getActionText()}, please complete your profile information first. 
-              This helps us provide you with better healthcare services.
+              To {getActionText()}, please complete {selectedPatient ? `${selectedPatient.first_name}'s` : 'the'} profile information first. 
+              This helps us provide better healthcare services.
             </Text>
             
             <View style={styles.buttonContainer}>

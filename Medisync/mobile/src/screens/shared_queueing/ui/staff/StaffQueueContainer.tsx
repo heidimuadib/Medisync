@@ -6,6 +6,7 @@ import { useStaffQueue, useQueueActions } from '../../hooks/useQueue';
 import { UserRole } from '../../permissions';
 import { QueueStatus, QueueType } from '../../types/queue.types';
 import { queueService } from '../../services/queue.service';
+import StaffQueueuingDetails from './staffQueueuingDetails';
 
 export default function StaffQueueContainer() {
   const { user } = useAuth();
@@ -136,7 +137,6 @@ export default function StaffQueueContainer() {
     try {
       const result = await queueService.callPatient(queueEntryId);
       await refreshQueue();
-      
     } catch (error: unknown) {
       console.error('Error calling patient:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -148,7 +148,6 @@ export default function StaffQueueContainer() {
     try {
       const result = await queueService.recallPatient(queueEntryId);
       await refreshQueue();
-      
     } catch (error: unknown) {
       console.error('Error recalling patient:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -160,7 +159,6 @@ export default function StaffQueueContainer() {
     try {
       await queueService.markPatientAsDone(queueEntryId);
       await refreshQueue();
-      
     } catch (error: unknown) {
       console.error('Error marking patient as done:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -172,7 +170,6 @@ export default function StaffQueueContainer() {
     try {
       await queueService.markPatientAsNoShow(queueEntryId);
       await refreshQueue();
-      
     } catch (error: unknown) {
       console.error('Error marking patient as no show:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -184,7 +181,6 @@ export default function StaffQueueContainer() {
     try {
       await queueService.markPatientAsArrived(queueEntryId);
       await refreshQueue();
-      
     } catch (error: unknown) {
       console.error('Error marking patient as arrived:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -196,7 +192,6 @@ export default function StaffQueueContainer() {
     try {
       await queueService.skipPatient(queueEntryId);
       await refreshQueue();
-      
     } catch (error: unknown) {
       console.error('Error skipping patient:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -208,7 +203,6 @@ export default function StaffQueueContainer() {
     try {
       await queueService.finishConsultation(queueEntryId);
       await refreshQueue();
-      
     } catch (error: unknown) {
       console.error('Error finishing consultation:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -236,26 +230,6 @@ export default function StaffQueueContainer() {
       case QueueStatus.CANCELLED: return 'Cancelled';
       default: return status;
     }
-  };
-
-  // Helper function to determine if patient has been called
-  const hasBeenCalled = (entry: any) => {
-    return entry.consultationStartTime || entry.status === QueueStatus.SERVING;
-  };
-
-  // Helper function to determine if patient should show "No Show" option
-  const shouldShowNoShow = (entry: any) => {
-    if (entry.status !== QueueStatus.SERVING) return false;
-    
-    // If consultation started more than 15 minutes ago, show no show option
-    if (entry.consultationStartTime) {
-      const startTime = new Date(entry.consultationStartTime);
-      const now = new Date();
-      const diffMinutes = (now.getTime() - startTime.getTime()) / (1000 * 60);
-      return diffMinutes > 15; // 15 minutes timeout
-    }
-    
-    return false;
   };
 
   return (
@@ -470,202 +444,18 @@ export default function StaffQueueContainer() {
       </ScrollView>
 
       {/* Entry Detail Modal */}
-      <Modal
+      <StaffQueueuingDetails
         visible={showEntryModal}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowEntryModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Queue Entry Details</Text>
-              <TouchableOpacity onPress={() => setShowEntryModal(false)}>
-                <Text style={styles.modalCloseButton}>✕</Text>
-                        </TouchableOpacity>
-                      </View>
-            
-            {selectedEntry && (
-              <ScrollView style={styles.modalBody}>
-                <View style={styles.detailSection}>
-                  <Text style={styles.detailSectionTitle}>Patient Information</Text>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Name:</Text>
-                    <Text style={styles.detailValue}>
-                      {selectedEntry.patient.firstName} {selectedEntry.patient.lastName}
-                    </Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Email:</Text>
-                    <Text style={styles.detailValue}>{selectedEntry.patient.email}</Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Phone:</Text>
-                    <Text style={styles.detailValue}>{selectedEntry.patient.phone || 'N/A'}</Text>
-                  </View>
-                </View>
-
-                <View style={styles.detailSection}>
-                  <Text style={styles.detailSectionTitle}>Queue Information</Text>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Queue Number:</Text>
-                    <Text style={styles.detailValue}>#{selectedEntry.queueNumber}</Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Status:</Text>
-                    <View style={[styles.statusBadge, { backgroundColor: getStatusColor(selectedEntry.status) }]}>
-                      <Text style={styles.statusText}>{getStatusText(selectedEntry.status)}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Type:</Text>
-                    <Text style={styles.detailValue}>
-                      {selectedEntry.type === QueueType.WALK_IN ? 'Walk-in' : 'Scheduled'}
-                    </Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Joined:</Text>
-                    <Text style={styles.detailValue}>
-                      {new Date(selectedEntry.createdAt).toLocaleString()}
-                    </Text>
-                  </View>
-                  {selectedEntry.reasonForVisit && (
-                    <View style={styles.detailRow}>
-                      <Text style={styles.detailLabel}>Reason:</Text>
-                      <Text style={styles.detailValue}>{selectedEntry.reasonForVisit}</Text>
-                    </View>
-                )}
-              </View>
-              </ScrollView>
-            )}
-
-            <View style={styles.modalFooter}>
-              {/* WAITING -> allow Mark as Arrived; no Skip; no Close (header X exists) */}
-              {selectedEntry?.status === QueueStatus.WAITING && (
-                <>
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.arrivedButton]}
-                    onPress={() => {
-                      handleMarkAsArrived(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>✅ Mark as Arrived</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.skipButton]}
-                    onPress={() => {
-                      handleSkipPatient(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>⏭️ Skip</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-
-              {/* SKIPPED -> if previously ARRIVED then show Call, else Mark as Arrived */}
-              {selectedEntry?.status === QueueStatus.SKIPPED && (
-                selectedEntry?.wasArrivedBeforeSkip ? (
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.callButton]}
-                    onPress={() => {
-                      handleCallPatient(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>📞 Call</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.arrivedButton]}
-                    onPress={() => {
-                      handleMarkAsArrived(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>✅ Mark as Arrived</Text>
-                  </TouchableOpacity>
-                )
-              )}
-
-              {/* ARRIVED -> allow Call later */}
-              {selectedEntry?.status === QueueStatus.ARRIVED && (
-                <>
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.callButton]}
-                    onPress={() => {
-                      handleCallPatient(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>📞 Call</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.skipButton]}
-                    onPress={() => {
-                      handleSkipPatient(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>⏭️ Skip</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-
-              {/* CALLING -> Recall or Skip */}
-              {selectedEntry?.status === QueueStatus.CALLING && (
-                <>
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.callButton]}
-                    onPress={() => {
-                      handleRecallPatient(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>🔄 Recall</Text>
-                  </TouchableOpacity>
-                  
-                  <TouchableOpacity
-                    style={[styles.modalButton, styles.skipButton]}
-                    onPress={() => {
-                      handleSkipPatient(selectedEntry.id);
-                      setShowEntryModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalButtonText}>⏭️ Skip</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-
-              {/* SERVING -> Finish or Done */}
-              {selectedEntry?.status === QueueStatus.SERVING && (
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.finishButton]}
-                  onPress={() => {
-                    handleFinishConsultation(selectedEntry.id);
-                    setShowEntryModal(false);
-                  }}
-                >
-                  <Text style={styles.modalButtonText}>✅ Finish Consultation</Text>
-                </TouchableOpacity>
-              )}
-              
-              {selectedEntry?.status === QueueStatus.SERVING && (
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.doneButton]}
-                  onPress={() => {
-                    handleMarkAsDone(selectedEntry.id);
-                    setShowEntryModal(false);
-                  }}
-                >
-                  <Text style={styles.modalButtonText}>✅ Mark as Done</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setShowEntryModal(false)}
+        selectedEntry={selectedEntry}
+        onMarkAsArrived={handleMarkAsArrived}
+        onSkipPatient={handleSkipPatient}
+        onCallPatient={handleCallPatient}
+        onRecallPatient={handleRecallPatient}
+        onFinishConsultation={handleFinishConsultation}
+        onMarkAsDone={handleMarkAsDone}
+        onMarkAsNoShow={handleMarkAsNoShow}
+      />
 
       {/* Add Queue Modal */}
       <Modal

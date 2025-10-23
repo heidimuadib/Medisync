@@ -12,13 +12,14 @@ import ResendPasswordScreen from '../screens/lsmobileandweb/mobandweb/ResendPass
 import EmailVerificationScreen from '../screens/lsmobileandweb/mobandweb/EmailVerificationScreen';
 import ResendVerificationScreen from '../screens/lsmobileandweb/mobandweb/ResendVerificationScreen';
 import ProfileCompletionScreen from '../screens/lsmobileandweb/mobandweb/ProfileCompletionScreen';
-import PatientProfileSettingsScreen from '../screens/lsmobileandweb/mobandweb/PatientProfileSettingsScreen';
+import PatientProfileSettingsScreen from '../screens/sharedprofile/PatientProfileSettingsScreen';
 import DoctorBottomTabNavigator from './native/DoctorBottomTabNavigator';
 import PatientBottomTabNavigator from './native/PatientBottomTabNavigator';
 import StaffBottomTabNavigator from './native/StaffBottomTabNavigator';
 import DoctorChatScreen from '../screens/doctorscreen/messagesTab/ChatScreen';
 import ChatScreen from '../screens/patientscreen/messagestab/ChatScreen';
 import { StaffChatScreen } from '../screens/STAFF/messages';
+import ProfileInformationScreen from '../screens/sharedprofile/profileInformation';
 
 const Stack = createNativeStackNavigator();
 
@@ -96,6 +97,7 @@ const Stack = createNativeStackNavigator();
                          // Fallback for any other roles
                          <Stack.Screen name="Login" component={LoginScreen} />
                        )}
+                       <Stack.Screen name="ProfileInformation" component={ProfileInformationScreen} />
                      </>
                    )}
                  </>

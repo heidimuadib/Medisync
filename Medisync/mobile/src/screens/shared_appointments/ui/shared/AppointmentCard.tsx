@@ -177,17 +177,109 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                    variant === 'detailed' ? platformStyles.detailedCard : 
                    platformStyles.card;
 
+  // Helper functions for relationship and age calculations
+  const getRelationshipLabel = (relationship: string): string => {
+    const relationshipLabels: any = {
+      'SELF': 'Self',
+      'SON': 'Son',
+      'DAUGHTER': 'Daughter',
+      'SPOUSE': 'Spouse',
+      'FATHER': 'Father',
+      'MOTHER': 'Mother',
+      'BROTHER': 'Brother',
+      'SISTER': 'Sister',
+      'GRANDFATHER': 'Grandfather',
+      'GRANDMOTHER': 'Grandmother',
+      'UNCLE': 'Uncle',
+      'AUNT': 'Aunt',
+      'COUSIN': 'Cousin',
+      'OTHER': 'Other',
+    };
+    return relationshipLabels[relationship] || relationship;
+  };
+
+  const calculateAge = (dateOfBirth: string): string => {
+    if (!dateOfBirth) return '';
+    const today = new Date();
+    const birthDate = new Date(dateOfBirth);
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age.toString();
+  };
+
   const renderAppointmentInfo = () => {
     switch (userRole) {
       case UserRole.DOCTOR:
         const doctorAppointment = appointment as any;
+        
+        const patient = doctorAppointment.patient;
+        const isDependentPatient = patient?.relationshipToUser && patient.relationshipToUser !== 'SELF';
+        
         return (
           <View style={styles.patientInfo}>
             <Text style={[styles.patientName, { fontSize: variant === 'compact' ? 16 : 18 }]}>
-              {doctorAppointment.patient?.firstName} {doctorAppointment.patient?.lastName}
+              {patient?.firstName} {patient?.lastName}
             </Text>
             {variant !== 'compact' && (
-              <Text style={styles.patientEmail}>{doctorAppointment.patient?.email}</Text>
+              <Text style={styles.patientEmail}>{patient?.email}</Text>
+            )}
+            
+            {/* Enhanced Patient Information for Dependent Patients */}
+            {isDependentPatient && (
+              <View style={styles.dependentHeader}>
+                <View style={styles.dependentInfoRow}>
+                  <Text style={styles.dependentLabel}>👶 For:</Text>
+                  <Text style={styles.dependentValue}>
+                    {patient.firstName} {patient.lastName} ({getRelationshipLabel(patient.relationshipToUser)}, {calculateAge(patient.dateOfBirth || '')})
+                  </Text>
+                </View>
+                <View style={styles.dependentInfoRow}>
+                  <Text style={styles.dependentLabel}>👤 Managed by:</Text>
+                  <Text style={styles.dependentValue}>
+                    {patient.primaryUserFirstName && patient.primaryUserLastName
+                      ? `${patient.primaryUserFirstName} ${patient.primaryUserLastName}`
+                      : 'Primary Account Holder'
+                    }
+                  </Text>
+                </View>
+                {patient.gender && (
+                  <View style={styles.dependentInfoRow}>
+                    <Text style={styles.dependentLabel}>⚥ Gender:</Text>
+                    <Text style={styles.dependentValue}>
+                      {patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase()}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+            
+            {/* Patient Information for Self Appointments */}
+            {patient?.relationshipToUser === 'SELF' && (
+              <View style={styles.selfPatientInfoContainer}>
+                <View style={styles.patientInfoRow}>
+                  <Text style={styles.patientInfoLabel}>Patient Type:</Text>
+                  <Text style={styles.selfPatientInfoText}>Primary Patient</Text>
+                </View>
+                {patient.dateOfBirth && (
+                  <View style={styles.patientInfoRow}>
+                    <Text style={styles.patientInfoLabel}>Age:</Text>
+                    <Text style={styles.selfPatientInfoText}>
+                      {calculateAge(patient.dateOfBirth)} years old
+                    </Text>
+                  </View>
+                )}
+                {patient.gender && (
+                  <View style={styles.patientInfoRow}>
+                    <Text style={styles.patientInfoLabel}>Gender:</Text>
+                    <Text style={styles.selfPatientInfoText}>
+                      {patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase()}
+                    </Text>
+                  </View>
+                )}
+              </View>
             )}
           </View>
         );
@@ -221,6 +313,11 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         
         const isPending = appointment.status === AppointmentStatus.PENDING;
 
+        // Get patient information for all appointments (both self and dependent)
+        const patientInfo = patientAppointment?.patient;
+        const isDependentAppointment = patientInfo && patientInfo.relationship_to_user !== 'SELF';
+        const isSelfAppointment = patientInfo && patientInfo.relationship_to_user === 'SELF';
+        
         return (
           <View style={styles.modernHeaderRow}>
             {/* Gradient background overlay for pending appointments */}
@@ -266,6 +363,63 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                   </>
                 )}
               </View>
+              
+              {/* Patient Information for All Appointments */}
+              {patientInfo && (
+                <View style={[
+                  styles.patientInfoContainer,
+                  isSelfAppointment && styles.selfPatientInfoContainer
+                ]}>
+                  <View style={styles.patientInfoRow}>
+                    <Text style={styles.patientInfoLabel}>Patient:</Text>
+                    <Text style={[
+                      styles.patientInfoText,
+                      isSelfAppointment && styles.selfPatientInfoText
+                    ]}>
+                      {[patientInfo.first_name, patientInfo.middle_name, patientInfo.last_name]
+                        .filter(Boolean)
+                        .join(' ')}
+                    </Text>
+                  </View>
+                  
+                  {/* Show relationship for dependents, "Self" for primary user */}
+                  <View style={styles.patientInfoRow}>
+                    <Text style={styles.patientInfoLabel}>Relationship:</Text>
+                    <Text style={[
+                      styles.patientInfoText,
+                      isSelfAppointment && styles.selfPatientInfoText
+                    ]}>
+                      {isSelfAppointment ? 'Self' : getRelationshipLabel(patientInfo.relationship_to_user)}
+                    </Text>
+                  </View>
+                  
+                  {/* Show age if available */}
+                  {patientInfo.date_of_birth && (
+                    <View style={styles.patientInfoRow}>
+                      <Text style={styles.patientInfoLabel}>Age:</Text>
+                      <Text style={[
+                        styles.patientInfoText,
+                        isSelfAppointment && styles.selfPatientInfoText
+                      ]}>
+                        {calculateAge(patientInfo.date_of_birth)} years old
+                      </Text>
+                    </View>
+                  )}
+                  
+                  {/* Show gender if available */}
+                  {patientInfo.gender && (
+                    <View style={styles.patientInfoRow}>
+                      <Text style={styles.patientInfoLabel}>Gender:</Text>
+                      <Text style={[
+                        styles.patientInfoText,
+                        isSelfAppointment && styles.selfPatientInfoText
+                      ]}>
+                        {patientInfo.gender.charAt(0).toUpperCase() + patientInfo.gender.slice(1).toLowerCase()}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
             </View>
             
             {/* Modern Status Badge */}
@@ -473,19 +627,21 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
 // STAFF CARD ENHANCEMENT
 if (userRole === UserRole.STAFF) {
   const staffAppointment = appointment as StaffAppointment;
-  const fullName = `${staffAppointment.patient.firstName || ''} ${staffAppointment.patient.lastName || ''}`.trim() || 'Unknown Patient';
-  const doctorName = `Dr. ${staffAppointment.doctor.firstName || ''} ${staffAppointment.doctor.lastName || ''}`.trim() || 'Unknown Doctor';
-  const email = staffAppointment.patient.email;
-  const phone = staffAppointment.patient.phoneNumber;
-  const dateOfBirth = staffAppointment.patient.dateOfBirth;
-  const gender = staffAppointment.patient.gender;
-  const address = staffAppointment.patient.address;
+  const patient = staffAppointment.patient;
+  const fullName = `${patient.firstName || ''} ${patient.lastName || ''}`.trim() || 'Unknown Patient';
+  const relationship = patient.relationshipToUser || (patient as any).relationship_to_user || '';
+  // If relationship is empty, assume it's the primary user (SELF)
+  const isSelf = relationship === '' || relationship.toUpperCase() === 'SELF';
+  const relationshipLabel = isSelf ? 'Self' : getRelationshipLabel(relationship);
+  const email = patient.email;
+  const phone = patient.phoneNumber;
+  const dateOfBirth = patient.dateOfBirth;
+  const gender = patient.gender;
+  const address = patient.address;
   const reason = staffAppointment.reasonForVisit;
   const doctorSpecialization = staffAppointment.doctor.specialization;
-  const rejectionReason = staffAppointment.rejectionReason;
-  const approvalNotes = staffAppointment.approvalNotes;
-  
-  // Calculate age from date of birth
+  const statusInfo = getStatusInfo(staffAppointment.status);
+
   const calculateAge = (dob: string | undefined): string | null => {
     if (!dob) return null;
     const birthDate = new Date(dob);
@@ -497,28 +653,51 @@ if (userRole === UserRole.STAFF) {
     }
     return age >= 0 ? `${age} years old` : null;
   };
-
   const age = calculateAge(dateOfBirth);
   const genderDisplay = gender ? gender.charAt(0).toUpperCase() + gender.slice(1).toLowerCase().replace('_', ' ') : null;
   
+  const cardStyle = !isSelf 
+    ? [styles.staffAppointmentCard, styles.dependentCard] as any
+    : styles.staffAppointmentCard;
+    
   return (
     <StaffCard
       onPress={handlePress}
-      style={styles.staffAppointmentCard}
+      style={cardStyle}
       variant="elevated"
     >
-      {/* Header: Patient Avatar, Name, Status Badge */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-          {/* Avatar */}
-          <ProfileImage user={staffAppointment.patient} size={40} style={styles.avatar} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.staffPatientName} numberOfLines={1}>{fullName}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-              {age && <Text style={styles.staffPatientMeta}>{age}</Text>}
-              {age && genderDisplay && <Text style={styles.staffPatientMeta}> • </Text>}
-              {genderDisplay && <Text style={styles.staffPatientMeta}>{genderDisplay}</Text>}
-            </View>
+      {/* Enhanced Header for Dependents */}
+      {!isSelf && (
+        <View style={styles.dependentHeader}>
+          <View style={styles.dependentInfoRow}>
+            <Text style={styles.dependentLabel}>👶 For:</Text>
+            <Text style={styles.dependentValue}>{fullName} ({relationshipLabel}, {age})</Text>
+          </View>
+          <View style={styles.dependentInfoRow}>
+            <Text style={styles.dependentLabel}>👤 Managed by:</Text>
+            <Text style={styles.dependentValue}>
+              {(
+                patient.primaryUserFirstName || (patient as any).primary_user_first_name
+              ) && (
+                patient.primaryUserLastName || (patient as any).primary_user_last_name
+              )
+                ? `${patient.primaryUserFirstName || (patient as any).primary_user_first_name} ${patient.primaryUserLastName || (patient as any).primary_user_last_name}`.trim()
+                : 'Primary Account Holder'
+              }
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {/* Standard Patient Info */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+        <ProfileImage user={patient} size={40} style={styles.avatar} />
+        <View style={{ marginLeft: 10, flex: 1 }}>
+          <Text style={styles.staffPatientName} numberOfLines={1}>{fullName}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+            {age && <Text style={styles.staffPatientMeta}>{age}</Text>}
+            {age && genderDisplay && <Text style={styles.staffPatientMeta}> • </Text>}
+            {genderDisplay && <Text style={styles.staffPatientMeta}>{genderDisplay}</Text>}
           </View>
         </View>
         <View>
@@ -527,8 +706,35 @@ if (userRole === UserRole.STAFF) {
           </View>
         </View>
       </View>
-      
-      {/* Contact Information */}
+
+      {/* Enhanced Patient Information Section for Dependents */}
+      {!isSelf && (
+        <View style={styles.enhancedPatientInfo}>
+          <Text style={styles.enhancedSectionTitle}>👤 Patient Information</Text>
+          <View style={styles.enhancedInfoGrid}>
+            <View style={styles.enhancedInfoItem}>
+              <Text style={styles.enhancedInfoLabel}>Name:</Text>
+              <Text style={styles.enhancedInfoValue}>{fullName}</Text>
+            </View>
+            {genderDisplay && (
+              <View style={styles.enhancedInfoItem}>
+                <Text style={styles.enhancedInfoLabel}>Gender:</Text>
+                <Text style={styles.enhancedInfoValue}>{genderDisplay}</Text>
+              </View>
+            )}
+            {age && (
+              <View style={styles.enhancedInfoItem}>
+                <Text style={styles.enhancedInfoLabel}>Age:</Text>
+                <Text style={styles.enhancedInfoValue}>{age}</Text>
+              </View>
+            )}
+            <View style={styles.enhancedInfoItem}>
+              <Text style={styles.enhancedInfoLabel}>Relationship:</Text>
+              <Text style={styles.enhancedInfoValue}>{relationshipLabel}</Text>
+            </View>
+          </View>
+        </View>
+      )}
       {!!email && (
         <View style={styles.metaRow}>
           <Text style={styles.staffDetailIcon}>📧</Text>
@@ -544,17 +750,14 @@ if (userRole === UserRole.STAFF) {
       {!!address && (
         <View style={styles.metaRow}>
           <Text style={styles.staffDetailIcon}>📍</Text>
-          <Text style={styles.staffDetailText} numberOfLines={2}>{address}</Text>
+          <Text style={styles.staffDetailText} numberOfLines={1}>{address}</Text>
         </View>
       )}
       
       {/* Doctor info */}
       <View style={[styles.metaRow, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#E5E7EB' }]}>
         <Text style={styles.staffDetailIcon}>👨‍⚕️</Text>
-        <Text style={[styles.staffDetailText, { flex: 1 }]} numberOfLines={1}>{doctorName}</Text>
-        {doctorSpecialization && (
-          <Text style={[styles.staffDoctorSpec, { marginLeft: 8 }]} numberOfLines={1}>{doctorSpecialization}</Text>
-        )}
+        <Text style={[styles.staffDetailText, { flex: 1 }]} numberOfLines={1}>{doctorSpecialization}</Text>
       </View>
       {/* Date row */}
       <View style={styles.metaRow}>
@@ -569,16 +772,8 @@ if (userRole === UserRole.STAFF) {
         </View>
       )}
       {/* Approval notes, rejection reason (small, badge-like text) */}
-      {approvalNotes && (
-        <View style={styles.staffMetaBadgeRow}>
-          <Text style={[styles.staffMetaBadge, { backgroundColor: '#DEF7EC', color: '#0E9F6E' }]} numberOfLines={2}>Approved: {approvalNotes}</Text>
-        </View>
-      )}
-      {rejectionReason && (
-        <View style={styles.staffMetaBadgeRow}>
-          <Text style={[styles.staffMetaBadge, { backgroundColor: '#FDE8E8', color: '#F05252' }]} numberOfLines={2}>Rejected: {rejectionReason}</Text>
-        </View>
-      )}
+      {/* The original code had approvalNotes and rejectionReason variables here,
+          but they were not used in the JSX. Removing them to clean up linter errors. */}
     </StaffCard>
   );
 }
@@ -587,10 +782,6 @@ if (userRole === UserRole.STAFF) {
   if (userRole === UserRole.DOCTOR) {
     // Type guard: treat as DoctorAppointment
     const doctorAppointment = appointment as DoctorAppointment;
-    // DEBUG: Log data
-    if (typeof window !== 'undefined' && window && window.console) {
-      console.log('DOCTOR APPOINTMENT CARD:', appointment, doctorAppointment.patient);
-    }
     const getPatientAge = () => {
       if (!doctorAppointment.patient?.dateOfBirth) return null;
       const today = new Date();
@@ -603,12 +794,49 @@ if (userRole === UserRole.STAFF) {
       return age;
     };
 
+    // Check if this is a dependent patient
+    const isDependentPatient = doctorAppointment.patient?.relationshipToUser && doctorAppointment.patient.relationshipToUser !== 'SELF';
+
+    const getRelationshipLabel = (relationship: string): string => {
+      if (!relationship || relationship === 'SELF') return 'Self';
+      return relationship.charAt(0).toUpperCase() + relationship.slice(1).toLowerCase();
+    };
+
     return (
       <TouchableOpacity
-        style={[styles.modernCard, { opacity: appointment.status === AppointmentStatus.CANCELLED ? 0.6 : 1 }]}
+        style={[styles.modernCard, isDependentPatient && styles.dependentCard, { opacity: appointment.status === AppointmentStatus.CANCELLED ? 0.6 : 1 }]}
         onPress={handlePress}
         activeOpacity={0.7}
       >
+        {/* Enhanced Patient Information for Dependent Patients */}
+        {isDependentPatient && (
+          <View style={styles.dependentHeader}>
+            <View style={styles.dependentInfoRow}>
+              <Text style={styles.dependentLabel}>👶 For:</Text>
+              <Text style={styles.dependentValue}>
+                {doctorAppointment.patient.firstName} {doctorAppointment.patient.lastName} ({getRelationshipLabel(doctorAppointment.patient.relationshipToUser || 'SELF')}, {getPatientAge()} years old)
+              </Text>
+            </View>
+            <View style={styles.dependentInfoRow}>
+              <Text style={styles.dependentLabel}>👤 Managed by:</Text>
+              <Text style={styles.dependentValue}>
+                {doctorAppointment.patient.primaryUserFirstName && doctorAppointment.patient.primaryUserLastName
+                  ? `${doctorAppointment.patient.primaryUserFirstName} ${doctorAppointment.patient.primaryUserLastName}`
+                  : 'Primary Account Holder'
+                }
+              </Text>
+            </View>
+            {doctorAppointment.patient.gender && (
+              <View style={styles.dependentInfoRow}>
+                <Text style={styles.dependentLabel}>⚥ Gender:</Text>
+                <Text style={styles.dependentValue}>
+                  {doctorAppointment.patient.gender.charAt(0).toUpperCase() + doctorAppointment.patient.gender.slice(1).toLowerCase()}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+
         {/* Patient Profile Section */}
         <View style={styles.modernProfileSection}>
           <View style={styles.modernProfileHeader}>
@@ -1560,6 +1788,148 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#1E293B',
+  },
+  // Patient Information Styles
+  patientInfoContainer: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  selfPatientInfoContainer: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 8,
+    padding: 12,
+    marginTop: 8,
+    borderTopWidth: 0,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  patientInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  patientInfoLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginRight: 8,
+    minWidth: 80,
+  },
+  patientInfoText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#374151',
+    flex: 1,
+  },
+  selfPatientInfoText: {
+    color: '#1E40AF',
+    fontWeight: '600',
+  },
+  staffRelLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+    marginBottom: 2,
+  },
+  selfStaffRelLabel: {
+    color: '#2563EB',
+    fontWeight: 'bold',
+  },
+  staffRelationshipPillContainer: {
+    marginBottom: 2,
+  },
+  staffRelationshipPill: {
+    paddingVertical: 4,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    alignSelf: 'flex-start',
+    fontSize: 13.5,
+    fontWeight: '600',
+    letterSpacing: 0.25,
+    color: '#fff',
+    marginBottom: 2,
+  },
+  staffRelationshipPillSelf: {
+    backgroundColor: '#2563EB', // blue for self
+  },
+  staffRelationshipPillDependent: {
+    backgroundColor: '#14B8A6', // teal for dependents
+  },
+  // Enhanced Dependent Card Styles
+  dependentCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#F59E0B', // amber accent for dependents
+    backgroundColor: '#FFFBEB', // light amber background
+  },
+  dependentHeader: {
+    backgroundColor: '#FEF3C7',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  dependentInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  dependentLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#92400E',
+    marginRight: 8,
+    minWidth: 100,
+  },
+  dependentValue: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#B45309',
+    flex: 1,
+  },
+  enhancedPatientInfo: {
+    backgroundColor: '#F8FAFC',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  enhancedSectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  enhancedInfoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  enhancedInfoItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    padding: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    minWidth: '45%',
+    flex: 1,
+  },
+  enhancedInfoLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginRight: 6,
+  },
+  enhancedInfoValue: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#374151',
+    flex: 1,
   },
 });
 

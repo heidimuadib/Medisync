@@ -1,6 +1,24 @@
 import { Router } from 'express';
 import { pool } from '../../config/database';
-import { getPatientActivity, getPatientHealthTips, getPatientAppointments, bookAppointment, cancelAppointment, getDoctorTimeSlotsForDate, getDoctorAvailability, getDoctorExceptionDates, checkPatientEmail } from '../modules/patient/patient.controller';
+import { 
+  getPatientActivity, 
+  getPatientHealthTips, 
+  getPatientAppointments, 
+  bookAppointment, 
+  cancelAppointment, 
+  getDoctorTimeSlotsForDate, 
+  getDoctorAvailability, 
+  getDoctorExceptionDates, 
+  checkPatientEmail,
+  // New dependent patient management functions
+  getMyPatients,
+  getPatientById,
+  createDependentPatient,
+  updatePatient,
+  deletePatient,
+  checkPatientProfileCompletion,
+  getPrimaryPatient
+} from '../modules/patient/patient.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -117,5 +135,14 @@ router.get('/doctors', protect, async (req, res) => {
 router.get('/doctors/:doctorId/time-slots', protect, getDoctorTimeSlotsForDate);
 router.get('/doctors/:doctorId/availability', protect, getDoctorAvailability);
 router.get('/doctors/:doctorId/exceptions', getDoctorExceptionDates);
+
+// ========== DEPENDENT PATIENT MANAGEMENT ROUTES ==========
+router.get('/my-patients', protect, getMyPatients);
+router.get('/primary', protect, getPrimaryPatient);
+router.get('/:patientId', protect, getPatientById);
+router.post('/dependents', protect, createDependentPatient);
+router.put('/:patientId', protect, updatePatient);
+router.delete('/:patientId', protect, deletePatient);
+router.get('/:patientId/profile-completion', protect, checkPatientProfileCompletion);
 
 export default router;
