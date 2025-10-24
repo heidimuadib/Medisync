@@ -107,6 +107,29 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
                 partial.id
               ]
             );
+
+            // 🔥 FIX: Also merge any dependent patient records for existing users
+            const dependentPatients = await pool.query(
+              `SELECT * FROM patients 
+               WHERE user_id IS NULL 
+               AND relationship_to_user != 'SELF' 
+               AND (email = $1 OR email IS NULL)`,
+              [existingUser.email]
+            );
+
+            if (dependentPatients.rows.length > 0) {
+              console.log(`🔄 Merging ${dependentPatients.rows.length} dependent patient records for existing user ${existingUser.email}`);
+              
+              for (const dependent of dependentPatients.rows) {
+                await pool.query(
+                  `UPDATE patients 
+                   SET user_id = $1 
+                   WHERE id = $2`,
+                  [existingUser.id, dependent.id]
+                );
+                console.log(`✅ Merged dependent patient: ${dependent.first_name} ${dependent.last_name}`);
+              }
+            }
           }
         } catch (error) {
           console.error('Error merging patient profile for existing user:', error);
@@ -187,6 +210,30 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
                 partial.id
               ]
             );
+
+            // 🔥 FIX: Also merge any dependent patient records that were created by staff
+            // These dependents have user_id = NULL and no email (or same email)
+            const dependentPatients = await pool.query(
+              `SELECT * FROM patients 
+               WHERE user_id IS NULL 
+               AND relationship_to_user != 'SELF' 
+               AND (email = $1 OR email IS NULL)`,
+              [user.email]
+            );
+
+            if (dependentPatients.rows.length > 0) {
+              console.log(`🔄 Merging ${dependentPatients.rows.length} dependent patient records for user ${user.email}`);
+              
+              for (const dependent of dependentPatients.rows) {
+                await pool.query(
+                  `UPDATE patients 
+                   SET user_id = $1 
+                   WHERE id = $2`,
+                  [user.id, dependent.id]
+                );
+                console.log(`✅ Merged dependent patient: ${dependent.first_name} ${dependent.last_name}`);
+              }
+            }
           } else {
             // Create new patient profile
             await pool.query(

@@ -317,7 +317,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         const patientInfo = patientAppointment?.patient;
         const isDependentAppointment = patientInfo && patientInfo.relationship_to_user !== 'SELF';
         const isSelfAppointment = patientInfo && patientInfo.relationship_to_user === 'SELF';
-        
+
         return (
           <View style={styles.modernHeaderRow}>
             {/* Gradient background overlay for pending appointments */}
@@ -641,7 +641,7 @@ if (userRole === UserRole.STAFF) {
   const reason = staffAppointment.reasonForVisit;
   const doctorSpecialization = staffAppointment.doctor.specialization;
   const statusInfo = getStatusInfo(staffAppointment.status);
-
+  
   const calculateAge = (dob: string | undefined): string | null => {
     if (!dob) return null;
     const birthDate = new Date(dob);
@@ -659,7 +659,7 @@ if (userRole === UserRole.STAFF) {
   const cardStyle = !isSelf 
     ? [styles.staffAppointmentCard, styles.dependentCard] as any
     : styles.staffAppointmentCard;
-    
+  
   return (
     <StaffCard
       onPress={handlePress}
@@ -693,11 +693,11 @@ if (userRole === UserRole.STAFF) {
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
         <ProfileImage user={patient} size={40} style={styles.avatar} />
         <View style={{ marginLeft: 10, flex: 1 }}>
-          <Text style={styles.staffPatientName} numberOfLines={1}>{fullName}</Text>
+            <Text style={styles.staffPatientName} numberOfLines={1}>{fullName}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-            {age && <Text style={styles.staffPatientMeta}>{age}</Text>}
-            {age && genderDisplay && <Text style={styles.staffPatientMeta}> • </Text>}
-            {genderDisplay && <Text style={styles.staffPatientMeta}>{genderDisplay}</Text>}
+              {age && <Text style={styles.staffPatientMeta}>{age}</Text>}
+              {age && genderDisplay && <Text style={styles.staffPatientMeta}> • </Text>}
+              {genderDisplay && <Text style={styles.staffPatientMeta}>{genderDisplay}</Text>}
           </View>
         </View>
         <View>
@@ -706,7 +706,7 @@ if (userRole === UserRole.STAFF) {
           </View>
         </View>
       </View>
-
+      
       {/* Enhanced Patient Information Section for Dependents */}
       {!isSelf && (
         <View style={styles.enhancedPatientInfo}>

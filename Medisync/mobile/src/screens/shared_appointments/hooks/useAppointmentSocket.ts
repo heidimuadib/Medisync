@@ -34,6 +34,12 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     onRefresh?.();
   }, [contextRefreshAppointments, onRefresh]);
 
+  const handleStaffAppointmentCreated = useCallback((data: any) => {
+    console.log('🔥 Staff created appointment:', data);
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
+
   useEffect(() => {
     if (!socket || !isConnected || !user?.id) return;
 
@@ -50,6 +56,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     socket.on('appointment:cancelled', handleAppointmentCancelled);
     socket.on('appointment:new_booking', handleNewBooking);
     socket.on('appointment:pending_approval', handlePendingApproval);
+    socket.on('appointment:staff_created', handleStaffAppointmentCreated);
 
     return () => {
       // Leave user-specific appointment room
@@ -64,8 +71,9 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
       socket.off('appointment:cancelled', handleAppointmentCancelled);
       socket.off('appointment:new_booking', handleNewBooking);
       socket.off('appointment:pending_approval', handlePendingApproval);
+      socket.off('appointment:staff_created', handleStaffAppointmentCreated);
     };
-  }, [socket, isConnected, user?.id, user?.role, handleAppointmentCreated, handleAppointmentUpdated, handleAppointmentCancelled, handleNewBooking, handlePendingApproval]);
+  }, [socket, isConnected, user?.id, user?.role, handleAppointmentCreated, handleAppointmentUpdated, handleAppointmentCancelled, handleNewBooking, handlePendingApproval, handleStaffAppointmentCreated]);
 
   return {
     isConnected,

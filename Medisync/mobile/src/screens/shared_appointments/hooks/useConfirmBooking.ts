@@ -11,7 +11,17 @@ export interface UseConfirmBookingReturn {
 export const useConfirmBooking = (
   getState: () => BookingState,
   onSuccess?: (appointment?: any) => void,
-  onOptimisticUpdate?: (appointment: any) => void
+  onOptimisticUpdate?: (appointment: any) => void,
+  appointmentTarget?: 'SELF' | 'DEPENDENT',
+  primaryPatientInfo?: {
+    firstName?: string;
+    middleName?: string;
+    lastName?: string;
+    phone?: string;
+    gender?: string;
+    dateOfBirth?: string;
+    address?: string;
+  }
 ): UseConfirmBookingReturn => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -54,20 +64,50 @@ export const useConfirmBooking = (
       // call the staff API to auto-approve; else use patient booking API.
       let result: any;
       if (state.initialPatientInfo) {
-        result = await appointmentService.staffCreateAppointment({
+        const staffPayload: any = {
           patientEmail: state.initialPatientInfo.email as string,
-          firstName: state.initialPatientInfo.firstName,
-          middleName: (state.initialPatientInfo as any).middleName,
-          lastName: state.initialPatientInfo.lastName,
-          phone: state.initialPatientInfo.phone,
-          address: state.initialPatientInfo.address,
-          gender: (state.initialPatientInfo as any).gender,
-          dateOfBirth: (state.initialPatientInfo as any).dateOfBirth,
+          target: appointmentTarget || 'SELF',
           doctorUserId: bookingData.doctorUserId,
           doctorId: bookingData.doctorId,
           appointmentDate: bookingData.appointmentDate,
           reasonForVisit: bookingData.reasonForVisit,
-        } as any);
+        };
+
+        // Add primary patient info
+        if (appointmentTarget === 'SELF') {
+          staffPayload.primary_first_name = state.initialPatientInfo.firstName;
+          staffPayload.primary_middle_name = (state.initialPatientInfo as any).middleName;
+          staffPayload.primary_last_name = state.initialPatientInfo.lastName;
+          staffPayload.primary_phone = state.initialPatientInfo.phone;
+          staffPayload.primary_gender = (state.initialPatientInfo as any).gender;
+          staffPayload.primary_dob = (state.initialPatientInfo as any).dateOfBirth;
+          staffPayload.primary_address = state.initialPatientInfo.address;
+        } else if (appointmentTarget === 'DEPENDENT') {
+          // Add primary patient info (guardian)
+          console.log('DEBUG: useConfirmBooking primaryPatientInfo:', primaryPatientInfo);
+          if (primaryPatientInfo) {
+            staffPayload.primary_first_name = primaryPatientInfo.firstName;
+            staffPayload.primary_middle_name = (primaryPatientInfo as any).middleName;
+            staffPayload.primary_last_name = primaryPatientInfo.lastName;
+            staffPayload.primary_phone = primaryPatientInfo.phone;
+            staffPayload.primary_gender = primaryPatientInfo.gender;
+            staffPayload.primary_dob = primaryPatientInfo.dateOfBirth;
+            staffPayload.primary_address = primaryPatientInfo.address;
+          }
+          
+          // Add dependent patient info
+          staffPayload.dependent_first_name = state.initialPatientInfo.firstName;
+          staffPayload.dependent_middle_name = (state.initialPatientInfo as any).middleName;
+          staffPayload.dependent_last_name = state.initialPatientInfo.lastName;
+          staffPayload.dependent_phone = state.initialPatientInfo.phone;
+          staffPayload.dependent_gender = (state.initialPatientInfo as any).gender;
+          staffPayload.dependent_dob = (state.initialPatientInfo as any).dateOfBirth;
+          staffPayload.dependent_address = state.initialPatientInfo.address;
+          staffPayload.dependent_relationship = (state.initialPatientInfo as any).relationship || 'SON';
+        }
+
+        console.log('DEBUG: useConfirmBooking staffPayload:', staffPayload);
+        result = await appointmentService.staffCreateAppointment(staffPayload);
       } else {
         result = await appointmentService.bookAppointment(bookingData as any);
       }

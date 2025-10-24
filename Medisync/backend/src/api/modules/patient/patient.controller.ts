@@ -114,7 +114,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
         'SELECT id FROM patients WHERE id = $1 AND user_id = $2',
         [appointmentData.patientId, patientUserId]
       );
-      if (patientCheck.rows.length === 0) {
+      if (patientCheck.rowCount === 0) {
         return res.status(403).json({ message: 'Access denied to this patient' });
       }
       targetPatientId = appointmentData.patientId;
@@ -125,7 +125,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
         'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2',
         [patientUserId, 'SELF']
       );
-      if (primaryPatient.rows.length === 0) {
+      if (primaryPatient.rowCount === 0) {
         return res.status(404).json({ message: 'Primary patient profile not found' });
       }
       targetPatientId = primaryPatient.rows[0].id;
@@ -165,7 +165,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
           WHERE a.id = $1
         `, [result.id]);
         
-        if (appointmentDetails.rows.length > 0) {
+        if (appointmentDetails.rowCount && appointmentDetails.rowCount > 0) {
           const appointment = appointmentDetails.rows[0];
           
           // Debug log before emitting (pending_approval)
@@ -272,7 +272,7 @@ export const cancelAppointment = async (req: Request, res: Response) => {
     // Emit socket events for real-time updates
     try {
       const io = (global as any).io;
-      if (io && appointmentDetails.rows.length > 0) {
+      if (io && appointmentDetails.rowCount && appointmentDetails.rowCount > 0) {
         const appointment = appointmentDetails.rows[0];
         
         // Notify patient
@@ -386,21 +386,62 @@ export const checkPatientEmail = async (req: Request, res: Response) => {
   const { email } = req.query;
   if (!email) return res.status(400).json({ error: 'Email is required' });
   try {
-    const patient = await getPatientByEmail(email as string);
+    // Updated: Always check for both user (real account) and partial patient (user_id = null)
+    let patient = null;
+    let userLinked = null;
+    let partial = null;
+    
+    // 1. See if a user exists for this email
+    const userRes = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    
+    if (userRes && userRes.rowCount && userRes.rowCount > 0) {
+      const userId = userRes.rows[0].id;
+      // Get user-linked patient
+      const mainRes = await pool.query('SELECT * FROM patients WHERE user_id = $1 LIMIT 1', [userId]);
+      if (mainRes && mainRes.rowCount && mainRes.rowCount > 0) {
+        userLinked = mainRes.rows[0];
+      }
+    }
+    
+    // 2. Check for a partial patient (user_id IS NULL, email match exactly)
+    const partialRes = await pool.query('SELECT * FROM patients WHERE user_id IS NULL AND email = $1 LIMIT 1', [email]);
+    
+    if (partialRes && partialRes.rowCount && partialRes.rowCount > 0) {
+      partial = partialRes.rows[0];
+    }
+    
+    // Prefer user-linked patient if any; else partial
+    patient = userLinked || partial;
+    
     if (patient) {
+      let dependents = [];
+      if (patient.user_id) {
+        // Real user and dependents
+        const depRes = await pool.query('SELECT * FROM patients WHERE user_id = $1 AND relationship_to_user != $2', [patient.user_id, 'SELF']);
+        dependents = depRes.rows;
+      } else {
+        // Partial user - list all with user_id IS NULL, is dependent, and either same email OR no email
+        const depRes = await pool.query('SELECT * FROM patients WHERE user_id IS NULL AND id != $1 AND relationship_to_user != $2 AND (email = $3 OR email IS NULL)', [patient.id, 'SELF', email]);
+        dependents = depRes.rows;
+      }
+      
       // Remap keys to camelCase for frontend
       const camelPatient = {
         ...patient,
         firstName: patient.first_name || patient.firstName || '',
+        middleName: patient.middle_name || '',
         lastName: patient.last_name || patient.lastName || '',
         phone: patient.phone_number || patient.phone || '',
         address: patient.address || '',
       };
-      return res.json({ exists: true, patient: camelPatient });
+      
+      return res.json({ exists: true, patient: camelPatient, dependents });
     }
+    
+    // If neither found, return exists false
     return res.json({ exists: false });
-  } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+  } catch (e) {
+    return res.status(500).json({ error: (e as any).message });
   }
 };
 
@@ -500,7 +541,7 @@ export const createDependentPatient = async (req: Request, res: Response) => {
         'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2',
         [userId, 'SELF']
       );
-      if (existingSelf.rows.length > 0) {
+      if (existingSelf.rowCount && existingSelf.rowCount > 0) {
         return res.status(400).json({ 
           message: 'You already have a primary patient profile' 
         });
@@ -593,7 +634,17 @@ export const updatePatient = async (req: Request, res: Response) => {
       });
     }
 
-    res.json({ patient: result.rows[0] });
+    const updatedPatient = result.rows[0];
+
+    // 🔥 REAL-TIME: Emit patient updated event
+    const { socketService } = await import('../../../services/socket.service');
+    socketService.emitToRoom(`patient:${userId}`, 'patient:updated', {
+      patient: updatedPatient,
+      userId: userId,
+      ts: Date.now()
+    });
+
+    res.json({ patient: updatedPatient });
   } catch (error) {
     console.error('Error updating patient:', error);
     res.status(500).json({ message: 'Internal server error' });

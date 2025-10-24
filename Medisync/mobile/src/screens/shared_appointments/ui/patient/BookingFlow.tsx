@@ -30,6 +30,16 @@ type Props = {
     gender?: string;
   };
   mode?: 'staff' | 'patient';
+  appointmentTarget?: 'SELF' | 'DEPENDENT';
+  primaryPatientInfo?: {
+    firstName?: string;
+    middleName?: string;
+    lastName?: string;
+    phone?: string;
+    gender?: string;
+    dateOfBirth?: string;
+    address?: string;
+  };
 };
 
 export const BookingFlow: React.FC<Props> = ({
@@ -38,6 +48,8 @@ export const BookingFlow: React.FC<Props> = ({
   initialPatientInfo,
   selectedPatient,
   mode = 'patient',
+  appointmentTarget,
+  primaryPatientInfo,
 }) => {
   const initialState = initialPatientInfo
     ? { initialPatientInfo }
@@ -75,7 +87,9 @@ export const BookingFlow: React.FC<Props> = ({
     },
     (optimisticAppointment) => {
       addAppointment(optimisticAppointment);
-    }
+    },
+    appointmentTarget,
+    primaryPatientInfo
   );
 
   // Doctor search functionality

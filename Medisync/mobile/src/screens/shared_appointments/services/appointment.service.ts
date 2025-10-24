@@ -319,23 +319,65 @@ class AppointmentService {
   // Staff: Create appointment (auto-approved)
   async staffCreateAppointment(payload: {
     patientEmail: string;
+    target: 'SELF' | 'DEPENDENT';
+    // Primary info (for both SELF and DEPENDENT flows)
+    primary_first_name?: string;
+    primary_last_name?: string;
+    primary_phone?: string;
+    primary_gender?: string;
+    primary_dob?: string;
+    primary_address?: string;
+    // Dependent info (only for DEPENDENT flow)
+    dependent_first_name?: string;
+    dependent_last_name?: string;
+    dependent_gender?: string;
+    dependent_dob?: string;
+    dependent_relationship?: string;
+    dependent_phone?: string;
+    dependent_address?: string;
+    // Appointment info
+    doctorUserId?: string;
+    doctorId?: string;
+    appointmentDate: string;
+    reasonForVisit?: string;
+    // Legacy fields for backward compatibility
     firstName?: string;
     middleName?: string;
     lastName?: string;
     phone?: string;
     address?: string;
     gender?: string;
-    dateOfBirth?: string; // YYYY-MM-DD
-    doctorUserId?: string;
-    doctorId?: string;
-    appointmentDate: string;
-    reasonForVisit?: string;
+    dateOfBirth?: string;
   }): Promise<AppointmentUpdateResponse<any>> {
     try {
       const headers = await getAuthHeaders();
+      
+      // Transform legacy fields to new format if needed
+      const transformedPayload = {
+        ...payload,
+        // If target is SELF and we have legacy fields, map them to primary fields
+        ...(payload.target === 'SELF' && payload.firstName && {
+          primary_first_name: payload.firstName,
+          primary_last_name: payload.lastName,
+          primary_phone: payload.phone,
+          primary_gender: payload.gender,
+          primary_dob: payload.dateOfBirth,
+          primary_address: payload.address,
+        }),
+        // If target is DEPENDENT and we have legacy fields, map them to dependent fields
+        ...(payload.target === 'DEPENDENT' && payload.firstName && {
+          dependent_first_name: payload.firstName,
+          dependent_last_name: payload.lastName,
+          dependent_phone: payload.phone,
+          dependent_gender: payload.gender,
+          dependent_dob: payload.dateOfBirth,
+          dependent_address: payload.address,
+        }),
+      };
+      
       const response = await axios.post<AppointmentUpdateResponse<any>>(
         `${this.baseUrl}/staff/appointments`,
-        payload,
+        transformedPayload,
         headers
       );
       return response.data;

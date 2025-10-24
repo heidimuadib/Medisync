@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { usePatient } from '../../context/PatientContext';
+import { useAppointmentSocket } from '../shared_appointments/hooks';
 import Input from '../lsmobileandweb/sharedUI/components/Input';
 import Button from '../lsmobileandweb/sharedUI/components/Button';
 import PhilippineAddressSelector from '../lsmobileandweb/sharedUI/components/PhilippineAddressSelector';
@@ -114,7 +115,7 @@ export default function PatientProfileSettingsScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const { user, setUserState, refreshUser } = useAuth();
-  const { addPatient, loadPatients } = usePatient();
+  const { addPatient, loadPatients, updatePatient } = usePatient();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -149,6 +150,20 @@ export default function PatientProfileSettingsScreen() {
   });
   // Detect if we're adding a new dependent or editing
   const { addNew, relationship_to_user, patientId } = (route.params ?? {}) as { addNew?: boolean, relationship_to_user?: string, patientId?: string };
+  const { patients } = usePatient();
+  
+  // 🔥 REAL-TIME: Set up socket listeners for patient updates
+  useAppointmentSocket(() => {
+    // Refresh patients when appointments/patients are updated
+    console.log('🔥 Real-time event - refreshing patient list');
+    loadPatients();
+  });
+
+  // Load patients when component mounts
+  useEffect(() => {
+    loadPatients();
+  }, [loadPatients]);
+
   // Set up initial profile
   useEffect(() => {
     if (addNew) {
@@ -179,6 +194,27 @@ export default function PatientProfileSettingsScreen() {
         region: '',
         formatted: '',
       });
+    } else if (patientId && patients.length > 0) {
+      // 🔥 FIX: Load specific patient data when patientId is provided
+      const selectedPatient = patients.find(p => p.id === patientId);
+      if (selectedPatient) {
+        const addressData = parseAddress(selectedPatient.address || '');
+        setProfile({
+          first_name: selectedPatient.first_name || '',
+          middle_name: selectedPatient.middle_name || '',
+          last_name: selectedPatient.last_name || '',
+          phone_number: selectedPatient.phone_number || '',
+          date_of_birth: selectedPatient.date_of_birth || '',
+          gender: (selectedPatient.gender as ProfileData['gender']) || 'MALE',
+          address: selectedPatient.address || '',
+          relationship_to_user: selectedPatient.relationship_to_user || 'SON',
+          ...addressData
+        });
+        setLocalAddress({
+          ...addressData,
+          formatted: selectedPatient.address || ''
+        });
+      }
     } else if (user) {
       // Existing logic for editing self
       const addressData = parseAddress(user.address || '');
@@ -197,7 +233,7 @@ export default function PatientProfileSettingsScreen() {
         formatted: user.address || ''
       });
     }
-  }, [user, addNew, relationship_to_user]);
+  }, [user, addNew, relationship_to_user, patientId, patients]);
 
   const getStoredToken = async (): Promise<string> => {
     if (Platform.OS === 'web') {
@@ -250,6 +286,22 @@ export default function PatientProfileSettingsScreen() {
 
         await addPatient(patientData);
         Alert.alert('Success', 'Dependent patient added successfully!');
+        navigation.goBack();
+      } else if (patientId) {
+        // 🔥 FIX: Updating existing patient (dependent)
+        const patientData = {
+          first_name: profile.first_name,
+          middle_name: profile.middle_name,
+          last_name: profile.last_name,
+          phone_number: profile.phone_number,
+          date_of_birth: profile.date_of_birth,
+          gender: profile.gender,
+          address: formattedAddress,
+          relationship_to_user: profile.relationship_to_user as any
+        };
+
+        await updatePatient(patientId, patientData);
+        Alert.alert('Success', 'Patient information updated successfully!');
         navigation.goBack();
       } else {
         // Updating existing user profile

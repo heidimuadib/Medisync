@@ -156,6 +156,19 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         // This will trigger a refresh of appointment data
       });
 
+      // 🔥 REAL-TIME: Listen for staff-created appointments
+      newSocket.on('appointment:staff_created', (data) => {
+        console.log('🔥 Staff created appointment:', data);
+        // This will trigger a refresh for all connected clients
+        // The appointment data will be automatically updated in real-time
+      });
+
+      // 🔥 REAL-TIME: Listen for patient updates
+      newSocket.on('patient:updated', (data) => {
+        console.log('🔥 Patient updated:', data);
+        // This will trigger a refresh of patient data
+      });
+
       // Listen for new appointment bookings (for doctors and staff)
       newSocket.on('appointment:new_booking', (data) => {
         // This will trigger a refresh for staff

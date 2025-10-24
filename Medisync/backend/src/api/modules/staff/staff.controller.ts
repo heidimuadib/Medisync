@@ -210,140 +210,215 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Staff role required.' });
     }
 
+    // New multi-form support: accept both primary and dependent blocks
     const {
       patientEmail,
-      firstName,
-      middleName,
-      lastName,
-      phone,
-      address,
-      gender,
-      dateOfBirth,
+      target, // 'SELF' or 'DEPENDENT'
+      // Primary info (minimum for both flows)
+      primary_first_name,
+      primary_middle_name,
+      primary_last_name,
+      primary_phone,
+      primary_gender,
+      primary_dob,
+      primary_address,
+      // Dependent info (only for DEPENDENT flow)
+      dependent_first_name,
+      dependent_middle_name,
+      dependent_last_name,
+      dependent_gender,
+      dependent_dob,
+      dependent_relationship,
+      dependent_phone,
+      dependent_address,
+      // Appointment info
       doctorUserId,
       doctorId,
       appointmentDate,
       reasonForVisit
     } = req.body || {};
 
-    if (!patientEmail || !appointmentDate || (!doctorUserId && !doctorId)) {
+    console.log('DEBUG: Received appointment data:', {
+      target,
+      primary_first_name,
+      primary_last_name,
+      primary_phone,
+      primary_gender,
+      primary_dob,
+      primary_address,
+      dependent_first_name,
+      dependent_last_name,
+      dependent_relationship,
+      dependent_gender,
+      dependent_dob,
+      dependent_phone,
+      dependent_address,
+    });
+
+    if (!patientEmail || !appointmentDate || (!doctorUserId && !doctorId) || !target) {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
-    // Resolve patient
-    let patientId: string | null = null;
+    // Make sure we always have a user and primary patient (SELF)
     let patientUserId: string | null = null;
+    let primaryPatientId: string | null = null;
 
+    // 1. Check if user exists first
     const userRes = await pool.query(`SELECT id FROM users WHERE email ILIKE $1 LIMIT 1`, [patientEmail]);
     if (userRes.rowCount > 0) {
       patientUserId = userRes.rows[0].id;
-      const patRes = await pool.query(`SELECT id FROM patients WHERE user_id = $1 LIMIT 1`, [patientUserId]);
-      if (patRes.rowCount > 0) {
-        patientId = patRes.rows[0].id;
-        // Merge optional demographics without overwriting existing non-null values
-        if (patientId) {
-          try {
+    } else {
+      // For partial emails, don't create user account - create patient records with user_id = NULL
+      // This allows for future merging when the user actually signs up
+      patientUserId = null;
+    }
+
+    // 2. Check or create the primary (SELF) patient for this user
+    if (patientUserId) {
+      // User exists - check for existing primary patient
+      const selfRes = await pool.query(
+        `SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = 'SELF' LIMIT 1`,
+        [patientUserId]
+      );
+      if (selfRes.rowCount > 0) {
+        primaryPatientId = selfRes.rows[0].id;
+        // Optionally update guardian/primary info (merge/patch)
             await pool.query(
-              `UPDATE patients SET 
-                 first_name = COALESCE(first_name, $1),
-                 middle_name = COALESCE(middle_name, $2),
-                 last_name = COALESCE(last_name, $3),
-                 phone_number = COALESCE(phone_number, $4),
-                 address = COALESCE(address, $5),
-                 gender = COALESCE(gender, $6),
-                 date_of_birth = COALESCE(date_of_birth, $7),
-                 updated_at = NOW()
-               WHERE id = $8`,
-              [firstName || null, middleName || null, lastName || null, phone || null, address || null, gender || null, dateOfBirth || null, patientId]
-            );
-          } catch {}
-        }
-      } else {
-        // Create patient linked to user
-        const insertPat = await pool.query(
-          `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, address, gender, date_of_birth, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW()) RETURNING id`,
-          [patientUserId, firstName || null, middleName || null, lastName || null, phone || null, address || null, gender || null, dateOfBirth || null]
+          `UPDATE patients SET first_name = COALESCE(first_name, $1), middle_name = COALESCE(middle_name, $2), last_name = COALESCE(last_name, $3), phone_number = COALESCE(phone_number, $4), gender = COALESCE(gender, $5), date_of_birth = COALESCE(date_of_birth, $6), address = COALESCE(address, $7), updated_at = NOW() WHERE id = $8`,
+          [primary_first_name || null, primary_middle_name || null, primary_last_name || null, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null, primaryPatientId]
         );
-        patientId = insertPat.rows[0].id;
+      } else {
+        // Create primary patient record for existing user
+        if (!primary_first_name || !primary_last_name) {
+          return res.status(400).json({ message: 'Primary patient first name and last name are required.' });
+        }
+        
+        const insPrimary = await pool.query(
+          `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'SELF', false, NOW(), NOW()) RETURNING id`,
+          [patientUserId, primary_first_name, primary_middle_name || null, primary_last_name, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null]
+        );
+        primaryPatientId = insPrimary.rows[0].id;
       }
     } else {
-      // Create standalone patient (no user yet). If patients.email exists, store it.
-      let insertQuery = `INSERT INTO patients (first_name, middle_name, last_name, phone_number, address, gender, date_of_birth, created_at, updated_at`;
-      let valuesQuery = `VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW()`;
-      const params: any[] = [firstName || null, middleName || null, lastName || null, phone || null, address || null, gender || null, dateOfBirth || null];
-      try {
-        const emailColCheck = await pool.query(`SELECT 1 FROM information_schema.columns WHERE table_name='patients' AND column_name='email' LIMIT 1`);
-        if (emailColCheck.rowCount > 0) {
-          insertQuery = `INSERT INTO patients (first_name, middle_name, last_name, phone_number, address, gender, date_of_birth, email, created_at, updated_at`;
-          valuesQuery = `VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW()`;
-          params.push(patientEmail);
-        }
-      } catch {}
-      const insertPat = await pool.query(
-        `${insertQuery}) ${valuesQuery}) RETURNING id`,
-        params
+      // No user exists - check if there's already a patient record with this email
+      const existingPatientRes = await pool.query(
+        `SELECT id FROM patients WHERE email = $1 LIMIT 1`,
+        [patientEmail]
       );
-      patientId = insertPat.rows[0].id;
-    }
-
-    // Resolve doctor
-    let doctorIdDb: string | null = null;
-    if (doctorId) {
-      doctorIdDb = doctorId;
-    } else if (doctorUserId) {
-      const docRes = await pool.query(`SELECT id FROM doctors WHERE user_id = $1 LIMIT 1`, [doctorUserId]);
-      if (docRes.rowCount === 0) {
-        return res.status(404).json({ message: 'Doctor not found' });
+      
+      if (existingPatientRes.rowCount > 0) {
+        // Patient record already exists - use it
+        primaryPatientId = existingPatientRes.rows[0].id;
+        console.log('DEBUG: Using existing patient record:', primaryPatientId);
+      } else {
+        // No patient record exists - create partial patient record with user_id = NULL for future merging
+        if (!primary_first_name || !primary_last_name) {
+          return res.status(400).json({ message: 'Primary patient first name and last name are required.' });
+        }
+        
+        console.log('DEBUG: Creating primary patient with params:', {
+          user_id: null,
+          first_name: primary_first_name,
+          last_name: primary_last_name,
+          phone_number: primary_phone || null,
+          gender: primary_gender || null,
+          date_of_birth: primary_dob || null,
+          address: primary_address || null,
+          email: patientEmail
+        });
+        
+        const insPrimary = await pool.query(
+          `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, email, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'SELF', false, $9, NOW(), NOW()) RETURNING id`,
+          [null, primary_first_name, primary_middle_name || null, primary_last_name, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null, patientEmail]
+        );
+        primaryPatientId = insPrimary.rows[0].id;
       }
-      doctorIdDb = docRes.rows[0].id;
     }
 
-    if (!doctorIdDb || !patientId) {
-      return res.status(400).json({ message: 'Unable to resolve patient/doctor' });
+    // If appointment is for primary/self
+    if (target === 'SELF') {
+      // Create the appointment for primary patient
+      const doctorIdDb = doctorId ? doctorId : (doctorUserId
+        ? (await pool.query('SELECT id FROM doctors WHERE user_id = $1 LIMIT 1', [doctorUserId])).rows[0]?.id : null);
+      if (!doctorIdDb || !primaryPatientId) {
+        return res.status(400).json({ message: 'Unable to resolve doctor or patient (self).' });
+      }
+      const apptInsert = await pool.query(
+        `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit, created_at, updated_at)
+         VALUES ($1, $2, $3, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
+        [primaryPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
+      );
+
+      // 🔥 REAL-TIME: Emit appointment created event for primary patient
+      const { socketService } = await import('../../../services/socket.service');
+      socketService.broadcastAppointmentCreated(apptInsert.rows[0]);
+      
+      // 🔥 REAL-TIME: Emit to staff room for real-time dashboard updates
+      socketService.emitToRoom('staff:all', 'appointment:staff_created', {
+        ...apptInsert.rows[0],
+        createdBy: 'staff',
+        patientType: 'SELF',
+        patientName: `${primary_first_name} ${primary_last_name}`,
+        ts: Date.now()
+      });
+
+      return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'SELF' });
     }
 
-    // Create appointment as APPROVED
+    // If appointment is for a dependent
+    if (target === 'DEPENDENT') {
+      // Validate required dependent fields
+      if (!dependent_first_name || !dependent_last_name || !dependent_gender || !dependent_dob || !dependent_relationship) {
+        return res.status(400).json({ message: 'Missing required dependent information.' });
+      }
+      
+      console.log('DEBUG: Creating dependent patient with params:', {
+        user_id: patientUserId,
+        first_name: dependent_first_name,
+        last_name: dependent_last_name,
+        phone_number: dependent_phone || null,
+        gender: dependent_gender,
+        date_of_birth: dependent_dob,
+        address: dependent_address || null,
+        relationship_to_user: dependent_relationship,
+        email: null // Dependents don't have their own email
+      });
+      
+      // Create dependent patient record (no email - dependents don't have their own email)
+      const insDep = await pool.query(
+        `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, NOW(), NOW()) RETURNING id`,
+        [patientUserId, dependent_first_name, dependent_middle_name || null, dependent_last_name, dependent_phone || null, dependent_gender, dependent_dob, dependent_address || null, dependent_relationship]
+      );
+      const dependentPatientId = insDep.rows[0].id;
+      const doctorIdDb = doctorId ? doctorId : (doctorUserId
+        ? (await pool.query('SELECT id FROM doctors WHERE user_id = $1 LIMIT 1', [doctorUserId])).rows[0]?.id : null);
+      if (!doctorIdDb || !dependentPatientId) {
+        return res.status(400).json({ message: 'Unable to resolve doctor or dependent patient.' });
+      }
     const apptInsert = await pool.query(
       `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit, created_at, updated_at)
        VALUES ($1, $2, $3, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
-      [patientId, doctorIdDb, appointmentDate, reasonForVisit || null]
-    );
-    const appointment = apptInsert.rows[0];
+        [dependentPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
+      );
 
-    // Fetch user ids for sockets
-    const fullQuery = await pool.query(`
-      SELECT a.*, p.user_id as patient_user_id, d.user_id as doctor_user_id
-      FROM appointments a
-      JOIN patients p ON a.patient_id = p.id
-      JOIN doctors d ON a.doctor_id = d.id
-      WHERE a.id = $1
-    `, [appointment.id]);
+      // 🔥 REAL-TIME: Emit appointment created event for dependent patient
+      const { socketService } = await import('../../../services/socket.service');
+      socketService.broadcastAppointmentCreated(apptInsert.rows[0]);
+      
+      // 🔥 REAL-TIME: Emit to staff room for real-time dashboard updates
+      socketService.emitToRoom('staff:all', 'appointment:staff_created', {
+        ...apptInsert.rows[0],
+        createdBy: 'staff',
+        patientType: 'DEPENDENT',
+        patientName: `${dependent_first_name} ${dependent_last_name}`,
+        relationship: dependent_relationship,
+        ts: Date.now()
+      });
 
-    // Emit realtime
-    try {
-      const io = (global as any).io;
-      if (io && fullQuery.rows.length > 0) {
-        const full = fullQuery.rows[0];
-        console.log('[STAFF CREATE] Emitting realtime for new appointment:', full.id, 'date:', full.appointment_date, 'status:', full.status);
-        if (full.patient_user_id) {
-          console.log('[STAFF CREATE] emit → appointment:patient:' + full.patient_user_id, 'appointment:created + updated');
-          io.to(`appointment:patient:${full.patient_user_id}`).emit('appointment:created', { appointment: full });
-          io.to(`appointment:patient:${full.patient_user_id}`).emit('appointment:updated', { appointment: full });
-        }
-        if (full.doctor_user_id) {
-          console.log('[STAFF CREATE] emit → appointment:doctor:' + full.doctor_user_id, 'appointment:created + updated');
-          io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:created', { appointment: full });
-          io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:updated', { appointment: full });
-        }
-        console.log('[STAFF CREATE] emit → staff:all appointment:created + updated');
-        io.to('staff:all').emit('appointment:created', { appointment: full });
-        io.to('staff:all').emit('appointment:updated', { appointment: full });
-        console.log('[STAFF CREATE] emit → io (global) appointment:created');
-        io.emit('appointment:created', { appointment: full });
-      }
-    } catch {}
+      return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'DEPENDENT' });
+    }
 
-    return res.status(201).json({ success: true, appointment });
+    return res.status(400).json({ message: 'Unknown appointment target.' });
   } catch (error: any) {
     console.error('Error creating appointment by staff:', error);
     return res.status(500).json({ message: 'Failed to create appointment', error: error.message });

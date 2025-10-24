@@ -3,6 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { usePatient } from '../../context/PatientContext';
+import { useAppointmentSocket } from '../shared_appointments/hooks';
 
 const relationshipLabels: any = {
   'SELF': 'Self',
@@ -37,6 +38,13 @@ const ProfileInformationScreen = () => {
   const navigation = useNavigation();
   const { patients, loadPatients } = usePatient();
 
+  // 🔥 REAL-TIME: Set up socket listeners for patient updates
+  useAppointmentSocket(() => {
+    // Refresh patients when appointments/patients are updated
+    console.log('🔥 Real-time event - refreshing patient list');
+    loadPatients();
+  });
+
   // Refresh patients list when component mounts
   useEffect(() => {
     loadPatients();
@@ -62,7 +70,11 @@ const ProfileInformationScreen = () => {
             <View style={styles.cardRow}>
               <Text style={styles.cardIcon}>{patient.relationship_to_user === 'SELF' ? '🩺' : '👶'}</Text>
               <View style={styles.cardInfo}>
-                <Text style={styles.cardName}>{patient.first_name} {patient.last_name} {patient.relationship_to_user === 'SELF' && '(Self)'}</Text>
+                <Text style={styles.cardName}>
+                  {[patient.first_name, patient.middle_name, patient.last_name]
+                    .filter(Boolean)
+                    .join(' ')} {patient.relationship_to_user === 'SELF' && '(Self)'}
+                </Text>
                 <Text style={styles.cardMeta}>Age: {getAge(patient.date_of_birth)} | Gender: {patient.gender || 'N/A'}</Text>
                 <Text style={styles.cardMeta}>Relation: {relationshipLabels[patient.relationship_to_user]}</Text>
               </View>
