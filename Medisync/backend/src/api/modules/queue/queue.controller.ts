@@ -6,6 +6,53 @@ import { io } from '../../../server';
 import { pool } from '../../../config/database';
 import { getUserPushToken } from '../notifications/notifications.controller';
 
+// Helper functions to reduce redundancy
+const resolveDoctorId = async (doctorId: string): Promise<string | null> => {
+  try {
+    // Try direct ID first
+    const byInternal = await pool.query('SELECT id FROM doctors WHERE id = $1', [doctorId]);
+    if (byInternal.rowCount && byInternal.rowCount > 0) {
+      return byInternal.rows[0].id;
+    }
+    
+    // Try user_id lookup
+    const byUser = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorId]);
+    if (byUser.rowCount && byUser.rowCount > 0) {
+      return byUser.rows[0].id;
+    }
+    
+    return null;
+  } catch (error) {
+    console.error('Error resolving doctor ID:', error);
+    return null;
+  }
+};
+
+const broadcastQueueUpdate = async (doctorUserId: string) => {
+  try {
+    const io = (global as any).io;
+    if (io) {
+      const updatedQueue = await doctorService.getDoctorQueue(doctorUserId);
+      io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
+    }
+  } catch (error) {
+    console.error('Error broadcasting queue update:', error);
+  }
+};
+
+const calculateQueueStats = (queue: any[]) => {
+  return {
+    total: queue.length,
+    waiting: queue.filter(q => q.status === 'WAITING').length,
+    arrived: queue.filter(q => q.status === 'ARRIVED').length,
+    calling: queue.filter(q => q.status === 'CALLING').length,
+    serving: queue.filter(q => q.status === 'SERVING').length,
+    done: queue.filter(q => q.status === 'DONE').length,
+    walkInCount: queue.filter(q => q.queue_type === 'walk-in').length,
+    scheduledCount: queue.filter(q => q.queue_type === 'appointment').length,
+  };
+};
+
 export const getDoctorQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
@@ -22,16 +69,7 @@ export const getDoctorQueue = async (req: Request, res: Response) => {
     // Return in the format expected by the mobile app
     const response = {
       queue: queue,
-      stats: {
-        total: queue.length,
-        waiting: queue.filter(q => q.status === 'WAITING').length,
-        arrived: queue.filter(q => q.status === 'ARRIVED').length,
-        calling: queue.filter(q => q.status === 'CALLING').length,
-        serving: queue.filter(q => q.status === 'SERVING').length,
-        done: queue.filter(q => q.status === 'DONE').length,
-        walkInCount: queue.filter(q => q.queue_type === 'walk-in').length,
-        scheduledCount: queue.filter(q => q.queue_type === 'appointment').length,
-      }
+      stats: calculateQueueStats(queue)
     };
     
     console.log('📤 Queue Controller - Sending response:', {
@@ -49,9 +87,10 @@ export const getDoctorQueue = async (req: Request, res: Response) => {
 export const getWalkInQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
-    const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorId]);
-    if (doctorResult.rowCount === 0) { return res.status(404).json({ message: 'Doctor not found' }); }
-    const actualDoctorId = doctorResult.rows[0].id;
+    const actualDoctorId = await resolveDoctorId(doctorId);
+    if (!actualDoctorId) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
     const queue = await queueService.getQueueByType(actualDoctorId, 'walk-in');
     res.status(200).json(queue);
   } catch (error: any) {
@@ -62,9 +101,10 @@ export const getWalkInQueue = async (req: Request, res: Response) => {
 export const getScheduledQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
-    const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorId]);
-    if (doctorResult.rowCount === 0) { return res.status(404).json({ message: 'Doctor not found' }); }
-    const actualDoctorId = doctorResult.rows[0].id;
+    const actualDoctorId = await resolveDoctorId(doctorId);
+    if (!actualDoctorId) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
     const queue = await queueService.getQueueByType(actualDoctorId, 'appointment');
     res.status(200).json(queue);
   } catch (error: any) {
@@ -126,20 +166,20 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
         'SELECT id FROM patients WHERE id = $1 AND user_id = $2', 
         [patientId, patientUserId]
       );
-      if (patientCheck.rowCount === 0) {
+      if (!patientCheck.rowCount || patientCheck.rowCount === 0) {
         return res.status(400).json({ message: 'Invalid patient ID or patient does not belong to user' });
       }
       targetPatientId = patientId;
     } else {
       // Use primary patient (SELF relationship)
       let patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = \'SELF\'', [patientUserId]);
-      if (patientResult.rowCount === 0) {
+      if (!patientResult.rowCount || patientResult.rowCount === 0) {
         // Fallback: use any patient for this user if no SELF relationship found
         patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
-        if (patientResult.rowCount === 0) {
+        if (!patientResult.rowCount || patientResult.rowCount === 0) {
           // First verify the user exists in the users table
           const userCheck = await pool.query('SELECT id, email, role FROM users WHERE id = $1', [patientUserId]);
-          if (userCheck.rowCount === 0) {
+          if (!userCheck.rowCount || userCheck.rowCount === 0) {
             console.error('User not found in users table:', patientUserId);
             console.error('This usually means the user was deleted but the JWT token is still valid');
             console.error('Please check the debug endpoint: GET /api/queue/debug-all-users');
@@ -166,8 +206,8 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
             return res.status(500).json({ message: 'Failed to create patient profile', error: error.message });
           }
         }
-        targetPatientId = patientResult.rows[0].id;
       }
+      targetPatientId = patientResult.rows[0].id;
     }
     console.log('Target Patient ID:', targetPatientId);
     
@@ -176,7 +216,7 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     console.log('Doctor query result:', doctorResult.rows);
     console.log('Doctor query row count:', doctorResult.rowCount);
     
-    if (doctorResult.rowCount === 0) { 
+    if (!doctorResult.rowCount || doctorResult.rowCount === 0) { 
       console.log('❌ Doctor not found in database!');
       return res.status(404).json({ message: 'Doctor not found' }); 
     }
@@ -213,10 +253,13 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     }
     
     try {
-      io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
-      io.to(`queue:doctor:${doctorUserId}`).emit('queue:status_update', { doctorId: doctorUserId, queue: updatedQueue });
-      io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
-      io.emit('queue:patient:joined', { patientUserId, doctorUserId, queueEntry }); // Specific event
+      await broadcastQueueUpdate(doctorUserId);
+      const io = (global as any).io;
+      if (io) {
+        io.to(`queue:doctor:${doctorUserId}`).emit('queue:status_update', { doctorId: doctorUserId, queue: updatedQueue });
+        io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
+        io.emit('queue:patient:joined', { patientUserId, doctorUserId, queueEntry }); // Specific event
+      }
       console.log('Socket emission sent successfully');
     } catch (error) {
       console.error('Error sending socket emission:', error);
@@ -282,8 +325,10 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
       // Use the specific patient_id from the queue status (the one who actually joined)
       const patientId = queueStatus.patient_id;
       console.log('Patient ID from queue status:', patientId);
-      await queueService.removePatientFromWalkInQueue(patientId);
-      console.log('Successfully removed from walk-in queue');
+      if (patientId) {
+        await queueService.removePatientFromWalkInQueue(patientId);
+        console.log('Successfully removed from walk-in queue');
+      }
     }
     // Update doctor queue and send notifications
     try {
@@ -298,9 +343,12 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
           
           // Send socket updates
           try {
-            io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
-            io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
-            io.emit('queue:patient:left', { patientUserId, doctorUserId }); // Specific event
+            await broadcastQueueUpdate(doctorUserId);
+            const io = (global as any).io;
+            if (io) {
+              io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
+              io.emit('queue:patient:left', { patientUserId, doctorUserId }); // Specific event
+            }
             console.log('Doctor socket update sent');
           } catch (socketError) {
             console.error('Error sending doctor socket update:', socketError);
@@ -389,7 +437,7 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
         `SELECT COUNT(*) as count FROM queue 
          WHERE doctor_id = $1 
            AND queue_date = CURRENT_DATE 
-           AND status IN ('WAITING', 'ARRIVED', 'CALLING') 
+           AND status IN ('WAITING', 'ARRIVED', 'CALLING', 'SKIPPED') 
            AND queue_number < $2`,
         [queueStatus.doctor_id, queueStatus.queue_number]
       );
@@ -459,18 +507,7 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
     console.log('Getting queue for doctor ID:', queueStatus.doctor_id);
     
     // Resolve doctor identifier: accept either internal doctor.id or user_id
-    let actualDoctorId2: string | null = null;
-    try {
-      const byInternal2 = await pool.query('SELECT id FROM doctors WHERE id = $1', [queueStatus.doctor_id]);
-      if (byInternal2.rowCount > 0) {
-        actualDoctorId2 = byInternal2.rows[0].id;
-      } else {
-        const byUser2 = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [queueStatus.doctor_id]);
-        if (byUser2.rowCount > 0) {
-          actualDoctorId2 = byUser2.rows[0].id;
-        }
-      }
-    } catch {}
+    const actualDoctorId2 = await resolveDoctorId(queueStatus.doctor_id);
     if (!actualDoctorId2) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
@@ -552,18 +589,7 @@ export const getDoctorQueueForPatients = async (req: Request, res: Response) => 
     console.log('Doctor ID:', doctorId);
     
     // Resolve doctor identifier: accept either internal doctor.id or user_id
-    let actualDoctorId: string | null = null;
-    try {
-      const byInternal = await pool.query('SELECT id FROM doctors WHERE id = $1', [doctorId]);
-      if (byInternal.rowCount > 0) {
-        actualDoctorId = byInternal.rows[0].id;
-      } else {
-        const byUser = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorId]);
-        if (byUser.rowCount > 0) {
-          actualDoctorId = byUser.rows[0].id;
-        }
-      }
-    } catch {}
+    const actualDoctorId = await resolveDoctorId(doctorId);
     if (!actualDoctorId) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
@@ -684,7 +710,7 @@ export const patientConfirmAttendance = async (req: Request, res: Response) => {
     const { queueType } = req.body as { queueType: 'scheduled' | 'walk_in' };
     const userId = (req as any).user?.id;
     if (!queueId || !queueType) { return res.status(400).json({ message: 'queueId and queueType are required' }); }
-    await queueService.confirmPatientAttendance(queueId, queueType);
+    await queueService.confirmPatientAttendance(queueId);
     let doctorUserId: string | null = null;
     if (queueType === 'walk_in') {
       const r = await pool.query('SELECT d.user_id FROM walk_in_queue w JOIN doctors d ON w.doctor_id = d.id WHERE w.id = $1', [queueId]);
@@ -694,8 +720,7 @@ export const patientConfirmAttendance = async (req: Request, res: Response) => {
       if (r.rows.length > 0) doctorUserId = r.rows[0].user_id;
     }
     if (doctorUserId) {
-      const updatedQueue = await (queueService as any)["getDoctorQueue"].call(queueService, doctorUserId);
-      io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
+      await broadcastQueueUpdate(doctorUserId);
     }
     if (userId) { io.to(`queue:patient:${userId}`).emit('queue:patient_updated', { message: 'Confirmed attendance' }); }
     return res.status(200).json({ message: 'Attendance confirmed' });
@@ -793,6 +818,170 @@ export const testGlobalQueueUpdate = async (req: Request, res: Response) => {
 };
 
 // Staff queue management
+// Staff queue creation with email-first approach
+export const createStaffQueue = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'User not authenticated' });
+    }
+
+    const {
+      patientEmail,
+      reasonForVisit,
+      doctorId,
+      target, // 'SELF' or 'DEPENDENT'
+      // Primary patient data
+      primary_first_name,
+      primary_middle_name,
+      primary_last_name,
+      primary_phone,
+      primary_gender,
+      primary_dob,
+      primary_address,
+      // Dependent patient data (if target is 'DEPENDENT')
+      dependent_first_name,
+      dependent_middle_name,
+      dependent_last_name,
+      dependent_relationship,
+      dependent_gender,
+      dependent_dob,
+      dependent_phone,
+      dependent_address,
+    } = req.body;
+
+    if (!patientEmail || !reasonForVisit || !doctorId || !target) {
+      return res.status(400).json({ 
+        message: 'Missing required fields: patientEmail, reasonForVisit, doctorId, target' 
+      });
+    }
+
+    // Check if email exists
+    let patientUserId: string | null = null;
+    let patientId: string | null = null;
+    
+    // First check if user exists for this email
+    const userRes = await pool.query('SELECT id FROM users WHERE email = $1', [patientEmail]);
+    if (userRes.rowCount && userRes.rowCount > 0) {
+      patientUserId = userRes.rows[0].id;
+      
+      // Get primary patient for this user
+      const patientRes = await pool.query(
+        'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2', 
+        [patientUserId, 'SELF']
+      );
+      if (patientRes.rowCount && patientRes.rowCount > 0) {
+        patientId = patientRes.rows[0].id;
+      }
+    }
+
+    // If no existing account, create user and patient
+    if (!patientUserId) {
+      // Create user account
+      const newUserRes = await pool.query(
+        'INSERT INTO users (email, role, created_at) VALUES ($1, $2, NOW()) RETURNING id',
+        [patientEmail, 'PATIENT']
+      );
+      patientUserId = newUserRes.rows[0].id;
+
+      // Create primary patient
+      const newPatientRes = await pool.query(
+        `INSERT INTO patients (
+          user_id, first_name, middle_name, last_name, phone_number, 
+          date_of_birth, gender, address, relationship_to_user, profile_completed
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        [
+          patientUserId,
+          primary_first_name,
+          primary_middle_name || null,
+          primary_last_name,
+          primary_phone || null,
+          primary_dob || null,
+          primary_gender || null,
+          primary_address || null,
+          'SELF',
+          false
+        ]
+      );
+      patientId = newPatientRes.rows[0].id;
+    }
+
+    // Handle dependent patient creation if target is 'DEPENDENT'
+    if (target === 'DEPENDENT') {
+      if (!dependent_first_name || !dependent_last_name || !dependent_relationship) {
+        return res.status(400).json({ 
+          message: 'Missing required dependent fields: dependent_first_name, dependent_last_name, dependent_relationship' 
+        });
+      }
+
+      // Create dependent patient
+      const dependentRes = await pool.query(
+        `INSERT INTO patients (
+          user_id, first_name, middle_name, last_name, phone_number, 
+          date_of_birth, gender, address, relationship_to_user, profile_completed
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        [
+          patientUserId,
+          dependent_first_name,
+          dependent_middle_name || null,
+          dependent_last_name,
+          dependent_phone || null,
+          dependent_dob || null,
+          dependent_gender || null,
+          dependent_address || null,
+          dependent_relationship,
+          false
+        ]
+      );
+      patientId = dependentRes.rows[0].id;
+    }
+
+    // Get doctor ID from user ID
+    const doctorRes = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorId]);
+    if (doctorRes.rowCount === 0) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+    const actualDoctorId = doctorRes.rows[0].id;
+    if (!actualDoctorId) {
+      return res.status(400).json({ message: 'Doctor ID not found' });
+    }
+
+    if (!patientId) {
+      return res.status(400).json({ message: 'Patient ID not found' });
+    }
+
+    // Create queue entry
+    const queueEntry = await queueService.addPatientToQueue(patientId, actualDoctorId, 'walk-in', reasonForVisit);
+
+    // Emit real-time updates
+    try {
+      await broadcastQueueUpdate(doctorId);
+      const io = (global as any).io;
+      if (io) {
+        const updatedQueue = await queueService.getDoctorQueue(doctorId);
+        io.emit('queue:update', { doctorId, queue: updatedQueue });
+        io.emit('queue:patient:joined', { patientUserId, doctorId, queueEntry });
+      }
+    } catch (socketError) {
+      console.error('Socket emission failed for queue creation:', socketError);
+    }
+
+    res.status(201).json({ 
+      message: 'Patient successfully added to queue', 
+      queueEntry,
+      patientId,
+      patientUserId
+    });
+
+  } catch (error: any) {
+    console.error('Error creating staff queue:', error);
+    res.status(500).json({ 
+      message: 'Failed to add patient to queue', 
+      error: error.message 
+    });
+  }
+};
+
 export const getStaffQueue = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;

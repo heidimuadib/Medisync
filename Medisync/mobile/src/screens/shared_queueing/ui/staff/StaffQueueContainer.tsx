@@ -7,6 +7,7 @@ import { UserRole } from '../../permissions';
 import { QueueStatus, QueueType } from '../../types/queue.types';
 import { queueService } from '../../services/queue.service';
 import StaffQueueuingDetails from './staffQueueuingDetails';
+import { PatientInfoStepper } from '../../../sharedqueueingandappointment';
 
 export default function StaffQueueContainer() {
   const { user } = useAuth();
@@ -397,45 +398,45 @@ export default function StaffQueueContainer() {
                 </View>
               ) : (
                 <View style={styles.queueList}>
-                  {filteredQueue.map((entry: any) => (
-                    <TouchableOpacity 
-                      key={entry.id} 
-                      style={styles.queueCard}
-                      onPress={() => handleEntryPress(entry)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={styles.cardHeader}>
-                        <View style={styles.queueNumberContainer}>
-                          <Text style={styles.queueNumberLabel}>#</Text>
-                          <Text style={styles.queueNumber}>{entry.queueNumber}</Text>
+                  {(() => {
+                    const QueueStatus = {
+                      SKIPPED: 'SKIPPED',
+                    };
+                    const notSkipped = [...filteredQueue].filter(e => e.status !== QueueStatus.SKIPPED).sort((a, b) => a.queueNumber - b.queueNumber);
+                    const skipped = [...filteredQueue].filter(e => e.status === QueueStatus.SKIPPED).sort((a, b) => a.queueNumber - b.queueNumber);
+                    return notSkipped.concat(skipped).map((entry) => (
+                      <TouchableOpacity 
+                        key={entry.id} 
+                        style={styles.queueCard}
+                        onPress={() => handleEntryPress(entry)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.cardHeader}>
+                          <View style={styles.queueNumberContainer}>
+                            <Text style={styles.queueNumberLabel}>#</Text>
+                            <Text style={styles.queueNumber}>{entry.queueNumber}</Text>
+                          </View>
+                          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(entry.status) }]}> 
+                            <Text style={styles.statusText}>{getStatusText(entry.status)}</Text>
+                          </View>
                         </View>
-                        <View style={[styles.statusBadge, { backgroundColor: getStatusColor(entry.status) }]}>
-                          <Text style={styles.statusText}>{getStatusText(entry.status)}</Text>
-                        </View>
-                      </View>
-                      
-                      <View style={styles.cardContent}>
-                        <Text style={styles.patientName}>
-                          {entry.patient.firstName} {entry.patient.lastName}
-                        </Text>
-                        <Text style={styles.patientEmail}>{entry.patient.email}</Text>
-                        
-                        <View style={styles.cardDetails}>
-                          <Text style={styles.detailText}>
-                            Type: {entry.type === QueueType.WALK_IN ? 'Walk-in' : 'Scheduled'}
-                        </Text>
-                          <Text style={styles.detailText}>
-                            Joined: {new Date(entry.createdAt).toLocaleTimeString()}
-                        </Text>
-                        {entry.reasonForVisit && (
-                            <Text style={styles.reasonText}>
-                              Reason: {entry.reasonForVisit}
+                        <View style={styles.cardContent}>
+                          <Text style={styles.patientName}>
+                            {entry.patient.firstName} {entry.patient.lastName}
+                          </Text>
+                          <Text style={styles.patientEmail}>{entry.patient.email}</Text>
+                          <View style={styles.cardDetails}>
+                            <Text style={styles.detailText}>
+                              Type: {entry.type === QueueType.WALK_IN ? 'Walk-in' : 'Scheduled'}
                             </Text>
-                        )}
+                            <Text style={styles.detailText}>
+                              Joined: {new Date(entry.createdAt).toLocaleTimeString()}
+                            </Text>
+                          </View>
                         </View>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
+                      </TouchableOpacity>
+                    ));
+                  })()}
                 </View>
               )}
             </View>
@@ -457,98 +458,16 @@ export default function StaffQueueContainer() {
         onMarkAsNoShow={handleMarkAsNoShow}
       />
 
-      {/* Add Queue Modal */}
-      <Modal
-        visible={showAddQueueModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowAddQueueModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add Patient to Queue</Text>
-              <TouchableOpacity
-                onPress={() => setShowAddQueueModal(false)}
-              >
-                <Text style={styles.modalCloseButton}>✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.modalBody}>
-              <View style={styles.addQueueForm}>
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Patient Name *</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="Enter patient name"
-                    placeholderTextColor="#9ca3af"
-                  />
-                </View>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Patient Email *</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="Enter patient email"
-                    placeholderTextColor="#9ca3af"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                  />
-                </View>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Phone Number</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="Enter phone number"
-                    placeholderTextColor="#9ca3af"
-                    keyboardType="phone-pad"
-                  />
-                </View>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Reason for Visit *</Text>
-                  <TextInput
-                    style={[styles.formInput, styles.textArea]}
-                    placeholder="Enter reason for visit"
-                    placeholderTextColor="#9ca3af"
-                    multiline
-                    numberOfLines={3}
-                  />
-                </View>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Doctor</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="Select doctor"
-                    placeholderTextColor="#9ca3af"
-                    editable={false}
-                  />
-                </View>
-              </View>
-            </ScrollView>
-
-            <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalCloseBtn]}
-                onPress={() => setShowAddQueueModal(false)}
-              >
-                <Text style={styles.modalButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalApproveBtn]}
-                onPress={() => {
-                  setShowAddQueueModal(false);
-                }}
-              >
-                <Text style={styles.modalButtonText}>Add to Queue</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {/* Enhanced Queue Creation Modal with Email-First Approach */}
+    <PatientInfoStepper 
+      mode="queue"
+      visible={showAddQueueModal}
+      onSuccess={() => {
+        refreshQueue();
+        setShowAddQueueModal(false);
+      }}
+      onClose={() => setShowAddQueueModal(false)}
+    />
     </View>
   );
 }

@@ -74,7 +74,12 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   }, []);
   // Handle both object status (from PatientQueueContainer) and enum status
   const isStatusObject = typeof displayStatus === 'object' && displayStatus !== null && 'joined' in displayStatus;
-  const isInQueue = isStatusObject ? displayStatus.joined : (displayStatus === QueueStatus.WAITING || displayStatus === QueueStatus.SERVING);
+  // Fix isInQueue logic: treat SKIPPED as still 'in queue' for display purposes
+  const isSkipped = isStatusObject ? displayStatus.status === QueueStatus.SKIPPED : displayStatus === QueueStatus.SKIPPED;
+  const isInQueue = isStatusObject
+    ? displayStatus.joined || displayStatus.status === QueueStatus.SKIPPED
+    : (displayStatus === QueueStatus.WAITING || displayStatus === QueueStatus.SERVING || displayStatus === QueueStatus.SKIPPED);
+
   const isCalled = isStatusObject ? displayStatus.status === QueueStatus.SERVING : displayStatus === QueueStatus.SERVING;
   const isServing = isStatusObject ? displayStatus.status === QueueStatus.SERVING : displayStatus === QueueStatus.SERVING;
 
@@ -147,17 +152,20 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   const estimatedWait = calculateEstimatedWait();
 
   const getStatusInfo = () => {
-    if (isServing) {
+    // PRIORITY 1: If SKIPPED, ALWAYS show skip status (regardless of joined state)
+    if (isSkipped) {
       return {
-        icon: '🟢',
-        title: 'Now Being Served',
-        subtitle: 'You are currently with the doctor',
-        color: '#10b981',
-        bgColor: '#ecfdf5',
-        borderColor: '#a7f3d0',
+        icon: '⏭️',
+        title: 'You have been skipped',
+        subtitle: 'Please wait to be called again',
+        color: '#f59e0b',
+        bgColor: '#fffbeb',
+        borderColor: '#fed7aa',
       };
     }
-    if (isCalled) {
+    
+    // PRIORITY 2: If SERVING/CALLED, show serving status
+    if (isCalled || isServing) {
       return {
         icon: '🔔',
         title: 'You\'re Up Next!',
@@ -167,7 +175,9 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
         borderColor: '#fed7aa',
       };
     }
-    if (isInQueue) {
+    
+    // PRIORITY 3: If in queue (WAITING), show queue status
+    if (isInQueue && !isSkipped) {
       return {
         icon: '⏳',
         title: 'In Queue',
@@ -177,6 +187,8 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
         borderColor: '#bfdbfe',
       };
     }
+    
+    // PRIORITY 4: Not in queue
     return {
       icon: '➕',
       title: 'Not in Queue',
@@ -236,7 +248,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
               <View style={styles.patientInfoHeader}>
                 <Text style={styles.patientInfoTitle}>👶 For:</Text>
                 <Text style={styles.patientInfoValue}>
-                  {patient.firstName} {patient.lastName} ({getRelationshipLabel(patient.relationshipToUser)}, {calculateAge(patient.dateOfBirth || '')} years old)
+                  {patient.firstName} {patient.lastName} ({getRelationshipLabel(patient.relationshipToUser || 'SELF')}, {patient.dateOfBirth ? calculateAge(patient.dateOfBirth) : 'N/A'} years old)
                 </Text>
               </View>
               <View style={styles.patientInfoRow}>
@@ -280,7 +292,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
             </View>
           )}
           
-          {!isInQueue && (
+          {!isInQueue && !isSkipped && (
             <View style={styles.emptyStateContainer}>
               <View style={styles.emptyState}>
                 <Text style={styles.emptyText}>You are not currently in a queue.</Text>
@@ -291,20 +303,26 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
         </View>
         
         <View style={styles.actionContainer}>
-          {isInQueue ? (
-            <TouchableOpacity
-              style={[styles.leaveButton, isServing && styles.leaveButtonDisabled]}
-              onPress={handlePressLeave}
-              disabled={false}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.leaveButtonText}>Leave Queue</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity style={styles.joinButton} onPress={onJoinQueue}>
-              <Text style={styles.joinButtonText}>Join Queue</Text>
-            </TouchableOpacity>
-          )}
+          {(() => {
+            // FIXED: Show "Leave Queue" button for skipped patients (they're still in queue)
+            if (isInQueue || isSkipped) {
+              return (
+                <TouchableOpacity
+                  style={[styles.leaveButton, isServing && styles.leaveButtonDisabled]}
+                  onPress={handlePressLeave}
+                  disabled={false}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.leaveButtonText}>Leave Queue</Text>
+                </TouchableOpacity>
+              );
+            }
+            return (
+              <TouchableOpacity style={styles.joinButton} onPress={onJoinQueue}>
+                <Text style={styles.joinButtonText}>Join Queue</Text>
+              </TouchableOpacity>
+            );
+          })()}
         </View>
       </View>
       {/* Modal for leave warning if serving */}

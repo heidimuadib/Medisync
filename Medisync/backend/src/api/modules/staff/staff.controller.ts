@@ -464,10 +464,13 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Staff role required.' });
     }
 
-    // Update queue status from WAITING to ARRIVED
+    // Update queue status from WAITING to ARRIVED using proper function to handle was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../queue/queue.model');
+    await updateQueueStatus(queueEntryId, 'ARRIVED', 'walk-in');
+    
     const result = await pool.query(
-      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      ['ARRIVED', queueEntryId]
+      'SELECT * FROM queue WHERE id = $1',
+      [queueEntryId]
     );
 
     if (result.rowCount === 0) {
@@ -601,10 +604,13 @@ export const callPatient = async (req: Request, res: Response) => {
       });
     }
     
-    // Proceed with normal call operation if not already calling
+    // Proceed with normal call operation if not already calling using proper function to preserve was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../queue/queue.model');
+    await updateQueueStatus(queueEntryId, 'CALLING', 'walk-in');
+    
     const result = await pool.query(
-      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      ['CALLING', queueEntryId]
+      'SELECT * FROM queue WHERE id = $1',
+      [queueEntryId]
     );
     if (result.rowCount === 0) {
       return res.status(404).json({ message: 'Queue entry not found' });
@@ -786,10 +792,13 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Staff role required.' });
     }
 
-    // Update queue status from CALLING to CANCELLED
+    // Update queue status from CALLING to CANCELLED using proper function to preserve was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../queue/queue.model');
+    await updateQueueStatus(queueEntryId, 'CANCELLED', 'walk-in');
+    
     const result = await pool.query(
-      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      ['CANCELLED', queueEntryId]
+      'SELECT * FROM queue WHERE id = $1',
+      [queueEntryId]
     );
 
     if (result.rowCount === 0) {

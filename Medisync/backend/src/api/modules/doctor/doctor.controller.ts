@@ -35,10 +35,14 @@ export const startServingPatient = async (req: Request, res: Response) => {
     
     const doctorId = doctorResult.rows[0].id;
     
-    // Update queue status from CALLING to SERVING
+    // Update queue status from CALLING to SERVING using proper function to preserve was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../queue/queue.model');
+    await updateQueueStatus(queueEntryId, 'SERVING', 'walk-in');
+    
+    // Update consultation start time separately
     const result = await pool.query(
-      'UPDATE queue SET status = $1, consultation_start_time = NOW(), updated_at = NOW() WHERE id = $2 AND doctor_id = $3 RETURNING *',
-      ['SERVING', queueEntryId, doctorId]
+      'UPDATE queue SET consultation_start_time = NOW(), updated_at = NOW() WHERE id = $1 AND doctor_id = $2 RETURNING *',
+      [queueEntryId, doctorId]
     );
 
     if (result.rowCount === 0) {
@@ -115,10 +119,14 @@ export const markPatientAsDone = async (req: Request, res: Response) => {
     
     const doctorId = doctorResult.rows[0].id;
     
-    // Update queue status from SERVING to DONE
+    // Update queue status from SERVING to DONE using proper function to preserve was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../queue/queue.model');
+    await updateQueueStatus(queueEntryId, 'DONE', 'walk-in');
+    
+    // Update consultation end time separately
     const result = await pool.query(
-      'UPDATE queue SET status = $1, consultation_end_time = NOW(), updated_at = NOW() WHERE id = $2 AND doctor_id = $3 RETURNING *',
-      ['DONE', queueEntryId, doctorId]
+      'UPDATE queue SET consultation_end_time = NOW(), updated_at = NOW() WHERE id = $1 AND doctor_id = $2 RETURNING *',
+      [queueEntryId, doctorId]
     );
 
     if (result.rowCount === 0) {

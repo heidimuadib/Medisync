@@ -6,6 +6,13 @@ export interface QueueEntry {
   appointment_id?: string;
   patient_id?: string;
   patient_name: string;
+  patient_first_name?: string;
+  patient_last_name?: string;
+  relationship_to_user?: string;
+  date_of_birth?: string;
+  gender?: string;
+  primary_user_first_name?: string;
+  primary_user_last_name?: string;
   doctor_id: string;
   queue_number: number;
   status: string;
@@ -92,23 +99,32 @@ export const getScheduledQueueByDoctorId = async (doctorId: string): Promise<Que
 };
 
 export const updateQueueStatus = async (queueId: string, status: string, queueType: 'walk-in' | 'appointment'): Promise<void> => {
-  // Fetch current status to determine flag behavior when skipping
+  // Fetch current status and was_arrived_before_skip flag to determine flag behavior when skipping
   const currentResult = await pool.query(
-    'SELECT status FROM queue WHERE id = $1',
+    'SELECT status, was_arrived_before_skip FROM queue WHERE id = $1',
     [queueId]
   );
   const currentStatus: string | null = currentResult.rows?.[0]?.status || null;
+  const currentWasArrivedBeforeSkip: boolean = currentResult.rows?.[0]?.was_arrived_before_skip || false;
 
   if (status === 'SKIPPED') {
-    const wasArrived = currentStatus === 'ARRIVED';
+    // CRITICAL FIX: Preserve was_arrived_before_skip flag if it was already true
+    // OR set it to true if current status is ARRIVED
+    const shouldSetFlag = currentWasArrivedBeforeSkip || currentStatus === 'ARRIVED';
     await pool.query(
       'UPDATE queue SET status = $1, was_arrived_before_skip = $2, updated_at = NOW() WHERE id = $3',
-      [status, wasArrived, queueId]
+      [status, shouldSetFlag, queueId]
+    );
+  } else if (status === 'ARRIVED') {
+    // When marking as arrived, set the flag to true
+    await pool.query(
+      'UPDATE queue SET status = $1, was_arrived_before_skip = TRUE, updated_at = NOW() WHERE id = $2',
+      [status, queueId]
     );
   } else {
-    // Any transition out of SKIPPED or other statuses resets the flag
+    // For other status transitions, preserve the flag (don't reset it)
     await pool.query(
-      'UPDATE queue SET status = $1, was_arrived_before_skip = FALSE, updated_at = NOW() WHERE id = $2',
+      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2',
       [status, queueId]
     );
   }
@@ -250,7 +266,7 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
        LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
        WHERE p.user_id = $1 
          AND q.queue_date = CURRENT_DATE
-         AND q.status IN ('WAITING','ARRIVED','CALLING','SERVING')
+         AND q.status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')
        ORDER BY q.created_at DESC
        LIMIT 1`,
       [patientUserId]

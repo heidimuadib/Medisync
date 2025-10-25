@@ -313,7 +313,7 @@ export default function StaffQueueuingDetails({
               </>
             )}
 
-            {/* CALLING -> Recall or Skip */}
+            {/* CALLING -> Always show Recall and Skip buttons */}
             {selectedEntry.status === QueueStatus.CALLING && (
               <>
                 <TouchableOpacity

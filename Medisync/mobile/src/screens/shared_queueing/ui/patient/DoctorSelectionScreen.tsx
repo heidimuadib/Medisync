@@ -65,12 +65,6 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
         waitingCount: d.waitingCount,
         status: d.status,
       }));
-      console.log('DoctorSelectionScreen: Loaded doctors:', data);
-      console.log('DoctorSelectionScreen: First doctor sample:', data[0]);
-      console.log('DoctorSelectionScreen: First doctor firstName:', data[0]?.firstName);
-      console.log('DoctorSelectionScreen: First doctor lastName:', data[0]?.lastName);
-      console.log('DoctorSelectionScreen: First doctor first_name:', data[0]?.first_name);
-      console.log('DoctorSelectionScreen: First doctor last_name:', data[0]?.last_name);
       
       if (!Array.isArray(data)) {
         console.error('DoctorSelectionScreen: Invalid data format:', data);

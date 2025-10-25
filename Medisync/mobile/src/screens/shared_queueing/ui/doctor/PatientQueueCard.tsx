@@ -42,14 +42,6 @@ export default function PatientQueueCard({ patient, onPress }: PatientQueueCardP
         </Text>
         <Text style={styles.patientType}>
           {(() => {
-            // Debug: log the patient data to see what we're getting
-            console.log('PatientQueueCard - Patient data:', {
-              id: patient.id,
-              type: patient.type,
-              queue_type: patient.queue_type,
-              appointment_id: patient.appointment_id
-            });
-            
             // Check if it's a walk-in (no appointment_id) or has walk-in queue_type
             const isWalkIn = !patient.appointment_id || 
                             patient.type === QueueType.WALK_IN || 

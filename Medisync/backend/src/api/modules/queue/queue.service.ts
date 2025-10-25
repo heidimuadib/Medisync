@@ -142,5 +142,22 @@ export const getQueueStats = async (doctorId: string) => {
   };
 };
 
+export const confirmPatientAttendance = async (queueId: string) => {
+  try {
+    // Use the proper updateQueueStatus function to handle was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('./queue.model');
+    await updateQueueStatus(queueId, 'ARRIVED', 'walk-in');
+    
+    const result = await pool.query(
+      'SELECT * FROM queue WHERE id = $1',
+      [queueId]
+    );
+    return result;
+  } catch (error) {
+    console.error('Error confirming patient attendance:', error);
+    throw error;
+  }
+};
+
 
 

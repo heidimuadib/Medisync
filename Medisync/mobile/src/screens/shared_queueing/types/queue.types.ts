@@ -86,6 +86,7 @@ export interface StaffQueueEntry extends BaseQueueEntry {
   doctorId: string;
   peopleAhead: number;
   etaMinutes?: number;
+  wasArrivedBeforeSkip?: boolean; // CRITICAL: Track if patient was ARRIVED before being skipped
 }
 
 // Stats interfaces

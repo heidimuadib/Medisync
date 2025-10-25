@@ -10,14 +10,11 @@ export const useQueueSocket = (userRole: UserRole) => {
   useEffect(() => {
     if (!socket || !user?.id) return;
 
-    console.log('useQueueSocket: Joining socket room for user:', user.id, 'role:', userRole);
 
     // Join appropriate socket room based on user role
     if (userRole === UserRole.DOCTOR) {
-      console.log('useQueueSocket: Joining doctor room:', user.id);
       socket.emit('queue:join', { doctorId: user.id });
     } else if (userRole === UserRole.PATIENT) {
-      console.log('useQueueSocket: Joining patient room:', user.id);
       socket.emit('queue:patient:join', { patientUserId: user.id });
       socket.emit('notifications:join', { userId: user.id });
     }

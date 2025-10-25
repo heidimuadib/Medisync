@@ -345,6 +345,7 @@ class QueueService {
         headers
       );
 
+
       return response.data;
     } catch (error) {
       throw handleApiError(error);
@@ -360,6 +361,7 @@ class QueueService {
         {},
         headers
       );
+
 
       return response.data;
     } catch (error) {
@@ -576,7 +578,7 @@ class QueueService {
       profilePictureUrl: doctorRaw.profilePictureUrl || doctorRaw.profile_picture_url,
     };
 
-    return {
+    const normalizedEntry = {
       id: raw.id,
       queueNumber: raw.queueNumber ?? raw.queue_number,
       status: raw.status || QueueStatus.WAITING,
@@ -593,8 +595,10 @@ class QueueService {
       patientId: raw.patientId || raw.patient_id,
       doctorId: raw.doctorId || raw.doctor_id,
       peopleAhead: raw.peopleAhead || raw.people_ahead || 0,
-      wasArrivedBeforeSkip: raw.wasArrivedBeforeSkip ?? raw.was_arrived_before_skip ?? false,
+      wasArrivedBeforeSkip: raw.wasArrivedBeforeSkip || raw.was_arrived_before_skip || false,
     };
+
+    return normalizedEntry;
   };
 
   private normalizeDoctorQueueStats = (raw: any): DoctorQueueStats => {
@@ -647,6 +651,8 @@ class QueueService {
         {},
         headers
       );
+      
+      
       return { success: true, message: response.data.message };
     } catch (error) {
       throw handleApiError(error);
@@ -716,4 +722,24 @@ export const {
   getQueueDetails,
   searchQueueEntries,
 } = queueService;
+
+export async function joinWalkInQueueAsStaff(
+  doctorUserId: string,
+  patientEmail: string,
+  reasonForVisit?: string,
+  target: string = 'SELF',
+  extraFields: Record<string, any> = {}
+) {
+  const headers = await getAuthHeaders();
+  const url = `${queueService['baseUrl']}/queue/staff`;
+  const requestData = {
+    doctorId: doctorUserId,
+    patientEmail: patientEmail,
+    reasonForVisit: reasonForVisit || '',
+    target: target,
+    ...extraFields
+  };
+  const response = await axios.post(url, requestData, headers);
+  return response.data;
+}
 

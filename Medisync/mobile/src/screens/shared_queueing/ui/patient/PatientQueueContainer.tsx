@@ -26,8 +26,12 @@ interface Doctor {
   id: string;
   userid?: string;
   doctorId?: string;
+  firstName?: string;
+  lastName?: string;
   first_name?: string;
   last_name?: string;
+  firstname?: string;
+  lastname?: string;
   specialization?: string;
   roomNumber?: string;
   isAvailable?: boolean;
@@ -342,7 +346,7 @@ export default function PatientQueueContainer() {
       
       if (joinConfirmed) {
         setToast({
-          message: `Successfully joined Dr. ${selectedDoctor.first_name || selectedDoctor.first_name || selectedDoctor.first_name || ''} ${selectedDoctor.last_name || selectedDoctor.last_name || selectedDoctor.last_name || ''}'s queue!`,
+          message: `Successfully joined Dr. ${selectedDoctor.firstName || selectedDoctor.first_name || selectedDoctor.firstname || ''} ${selectedDoctor.lastName || selectedDoctor.last_name || selectedDoctor.lastname || ''}'s queue!`,
           type: 'success',
           visible: true,
         });
@@ -496,7 +500,7 @@ export default function PatientQueueContainer() {
         <TouchableOpacity onPress={handleBackToDoctorSelection} style={styles.backButton}>
           <Text style={styles.backButtonText}>← Back</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>Queue - Dr. {selectedDoctor?.first_name ?? ''} {selectedDoctor?.last_name ?? ''}</Text>
+        <Text style={styles.title}>Queue - Dr. {(selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || '')} {(selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || '')}</Text>
       </View>
       
       <ScrollView 
@@ -531,8 +535,8 @@ export default function PatientQueueContainer() {
                 queueNumber={effectiveStatus?.queueNumber}
                 position={effectiveStatus?.position}
                 doctorName={selectedDoctor ? (() => {
-                  const firstName = selectedDoctor.first_name || '';
-                  const lastName = selectedDoctor.last_name || '';
+                  const firstName = selectedDoctor.firstName || selectedDoctor.first_name || selectedDoctor.firstname || '';
+                  const lastName = selectedDoctor.lastName || selectedDoctor.last_name || selectedDoctor.lastname || '';
                   return `${firstName} ${lastName}`.trim() || 'Unknown Doctor';
                 })() : undefined}
                 etaMinutes={effectiveStatus?.etaMinutes}
@@ -554,9 +558,9 @@ export default function PatientQueueContainer() {
           loading={actionLoading}
           userRole={UserRole.PATIENT}
           doctorName={selectedDoctor ? (() => {
-            const firstName = selectedDoctor.first_name || '';
-            const lastName = selectedDoctor.last_name || '';
-            return `Dr. ${firstName} ${lastName}`.trim() || 'Dr. Unknown';
+            const firstName = selectedDoctor.firstName || selectedDoctor.first_name || selectedDoctor.firstname || '';
+            const lastName = selectedDoctor.lastName || selectedDoctor.last_name || selectedDoctor.lastname || '';
+            return `${firstName} ${lastName}`.trim() || 'Unknown Doctor';
           })() : ''}
           doctorSpecialization={selectedDoctor?.specialization || ''}
         />

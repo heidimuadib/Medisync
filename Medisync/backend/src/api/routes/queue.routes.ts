@@ -15,7 +15,8 @@ import {
   testQueueStatusUpdate,
   testGlobalQueueUpdate,
   getPatientWalkInHistory,
-  getStaffQueue
+  getStaffQueue,
+  createStaffQueue
 } from '../modules/queue/queue.controller';
 import { protect } from '../middleware/auth.middleware';
 import { socketService } from '../../services/socket.service';
@@ -118,9 +119,9 @@ router.get('/debug-doctor/:doctorUserId', async (req, res) => {
     
     res.json({
       doctorUserId,
-      doctorExists: doctorResult.rowCount > 0,
+      doctorExists: doctorResult.rowCount && doctorResult.rowCount > 0,
       doctorData: doctorResult.rows[0] || null,
-      userExists: userResult.rowCount > 0,
+      userExists: userResult.rowCount && userResult.rowCount > 0,
       userData: userResult.rows[0] || null,
       allDoctors: allDoctorsResult.rows,
       allDoctorUsers: allDoctorUsersResult.rows
@@ -311,9 +312,9 @@ router.get('/debug-user/:userId', async (req, res) => {
     
     res.json({
       userId,
-      userExists: userResult.rowCount > 0,
+      userExists: userResult.rowCount && userResult.rowCount > 0,
       userData: userResult.rows[0] || null,
-      patientExists: patientResult.rowCount > 0,
+      patientExists: patientResult.rowCount && patientResult.rowCount > 0,
       patientData: patientResult.rows[0] || null
     });
   } catch (error: any) {
@@ -364,6 +365,7 @@ router.get('/doctor/:doctorId/queue-for-patients', protect, getDoctorQueueForPat
 
 // Staff queue management
 router.get('/staff/queue', protect, getStaffQueue);
+router.post('/staff', protect, createStaffQueue);
 
 // Queue management endpoints
 router.post('/staff/queue/:queueId/mark-arrived', protect, async (req, res) => {
@@ -395,7 +397,7 @@ router.post('/staff/queue/:queueId/mark-arrived', protect, async (req, res) => {
       [queueEntry.doctor_id]
     );
     
-    if (patientResult.rowCount > 0 && doctorResult.rowCount > 0) {
+    if (patientResult.rowCount && patientResult.rowCount > 0 && doctorResult.rowCount && doctorResult.rowCount > 0) {
       const patient = patientResult.rows[0];
       const doctor = doctorResult.rows[0];
       
@@ -505,6 +507,8 @@ router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
           doctorId: doctorUserId,
           status: 'SKIPPED',
           queueNumber: updated.queue_number,
+          patientName: updated.patient_name || 'Unknown',
+          doctorName: doctorResult.rows[0]?.first_name + ' ' + doctorResult.rows[0]?.last_name || 'Unknown',
           queueType: updated.queue_type,
           timestamp: new Date().toISOString()
         });
@@ -554,14 +558,18 @@ router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res
       'SELECT id FROM queue WHERE doctor_id = $1 AND status = $2',
       [cur.doctor_id, 'SERVING']
     );
-    if (servingExists.rowCount > 0) {
+    if (servingExists.rowCount && servingExists.rowCount > 0) {
       return res.status(400).json({ message: 'Finish the current consultation before starting a new one.' });
     }
 
-    // Update to SERVING
+    // Update to SERVING using proper function to preserve was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../modules/queue/queue.model');
+    await updateQueueStatus(queueId, 'SERVING', 'walk-in');
+    
+    // Update consultation start time separately
     const result = await pool.query(
-      'UPDATE queue SET status = $1, consultation_start_time = NOW(), updated_at = NOW() WHERE id = $2 RETURNING *',
-      ['SERVING', queueId]
+      'UPDATE queue SET consultation_start_time = NOW(), updated_at = NOW() WHERE id = $1 RETURNING *',
+      [queueId]
     );
     const updated = result.rows[0];
     // Fetch doctor/patient names for the broadcast
@@ -573,7 +581,7 @@ router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res
       `SELECT d.first_name, d.last_name, d.user_id as doctor_user_id FROM doctors d WHERE d.id = $1`,
       [updated.doctor_id]
     );
-    if (patientResult.rowCount > 0 && doctorResult.rowCount > 0) {
+    if (patientResult.rowCount && patientResult.rowCount > 0 && doctorResult.rowCount && doctorResult.rowCount > 0) {
       const patient = patientResult.rows[0];
       const doctor = doctorResult.rows[0];
       // Broadcast queue status update
@@ -593,7 +601,7 @@ router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res
       message: 'Consultation started', 
       queueEntry: updated
     });
-  } catch (error) {
+  } catch (error: any) {
     res.status(500).json({ message: 'Failed to start consultation', error: error.message });
   }
 });
@@ -604,10 +612,14 @@ router.post('/staff/queue/:queueId/finish', protect, async (req, res) => {
     const { pool } = await import('../../config/database');
     const { socketService } = await import('../../services/socket.service');
     
-    // Update queue status to DONE and set consultation end time
+    // Update queue status to DONE using proper function to preserve was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../modules/queue/queue.model');
+    await updateQueueStatus(queueId, 'DONE', 'walk-in');
+    
+    // Update consultation end time separately
     const result = await pool.query(
-      'UPDATE queue SET status = $1, consultation_end_time = NOW(), updated_at = NOW() WHERE id = $2 RETURNING *',
-      ['DONE', queueId]
+      'UPDATE queue SET consultation_end_time = NOW(), updated_at = NOW() WHERE id = $1 RETURNING *',
+      [queueId]
     );
     
     if (result.rowCount === 0) {
@@ -626,7 +638,7 @@ router.post('/staff/queue/:queueId/finish', protect, async (req, res) => {
       [updated.doctor_id]
     );
     
-    if (patientResult.rowCount > 0 && doctorResult.rowCount > 0) {
+    if (patientResult.rowCount && patientResult.rowCount > 0 && doctorResult.rowCount && doctorResult.rowCount > 0) {
       const patient = patientResult.rows[0];
       const doctor = doctorResult.rows[0];
       
@@ -1390,7 +1402,7 @@ router.post('/test-mark-arrived/:queueId', async (req, res) => {
       [queueEntry.doctor_id]
     );
     
-    if (patientResult.rowCount > 0 && doctorResult.rowCount > 0) {
+    if (patientResult.rowCount && patientResult.rowCount > 0 && doctorResult.rowCount && doctorResult.rowCount > 0) {
       const patient = patientResult.rows[0];
       const doctor = doctorResult.rows[0];
       
