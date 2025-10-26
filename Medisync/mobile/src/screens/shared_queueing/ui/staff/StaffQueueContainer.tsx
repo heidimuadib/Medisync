@@ -39,7 +39,7 @@ export default function StaffQueueContainer() {
     filters,
     setFilters,
     refreshQueue,
-  } = useStaffQueue({}, { autoRefresh: true, refreshInterval: 10000 });
+  } = useStaffQueue({}, { autoRefresh: false, refreshInterval: 30000 });
 
   // Removed verbose debug logs
 
@@ -77,40 +77,47 @@ export default function StaffQueueContainer() {
       );
   }, [queue, searchQuery]);
 
-  // Real-time socket listeners
+  // Real-time socket listeners with debouncing
   useEffect(() => {
     if (!socket || !isConnected) return;
 
+    let refreshTimeout: NodeJS.Timeout;
+
+    const debouncedRefresh = () => {
+      clearTimeout(refreshTimeout);
+      refreshTimeout = setTimeout(() => {
+        setLastUpdate(new Date());
+        refreshQueue();
+      }, 500); // 500ms debounce
+    };
+
     const handleQueueUpdate = (data: any) => {
-      setLastUpdate(new Date());
-      refreshQueue();
+      debouncedRefresh();
     };
 
     const handlePatientJoined = (data: any) => {
-      setLastUpdate(new Date());
-      refreshQueue();
+      debouncedRefresh();
     };
 
     const handlePatientLeft = (data: any) => {
-      setLastUpdate(new Date());
-      refreshQueue();
+      debouncedRefresh();
     };
 
     const handleStatusChange = (data: any) => {
-      setLastUpdate(new Date());
-      refreshQueue();
+      debouncedRefresh();
     };
 
     // Listen for queue events
     socket.on('queue:update', handleQueueUpdate);
-    socket.on('queue:patient:joined', handlePatientJoined);
-    socket.on('queue:patient:left', handlePatientLeft);
+    socket.on('queue:patient_joined', handlePatientJoined);
+    socket.on('queue:patient_left', handlePatientLeft);
     socket.on('queue:status:changed', handleStatusChange);
 
     return () => {
+      clearTimeout(refreshTimeout);
       socket.off('queue:update', handleQueueUpdate);
-      socket.off('queue:patient:joined', handlePatientJoined);
-      socket.off('queue:patient:left', handlePatientLeft);
+      socket.off('queue:patient_joined', handlePatientJoined);
+      socket.off('queue:patient_left', handlePatientLeft);
       socket.off('queue:status:changed', handleStatusChange);
     };
   }, [socket, isConnected, refreshQueue]);
@@ -416,7 +423,7 @@ export default function StaffQueueContainer() {
                             <Text style={styles.queueNumberLabel}>#</Text>
                             <Text style={styles.queueNumber}>{entry.queueNumber}</Text>
                           </View>
-                          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(entry.status) }]}> 
+                          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(entry.status) }]}>
                             <Text style={styles.statusText}>{getStatusText(entry.status)}</Text>
                           </View>
                         </View>

@@ -138,6 +138,10 @@ export const bookAppointment = async (req: Request, res: Response) => {
       appointmentData.reasonForVisit
     );
     
+    // Auto-join logic (idempotent)
+    const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+    await autoJoinQueueIfToday(result.id);
+    
     // Emit real-time appointment creation event
     try {
       const io = (global as any).io;

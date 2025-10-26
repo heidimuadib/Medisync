@@ -195,6 +195,14 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
       io.emit('appointment:updated', { appointment: full });
     }
 
+    // After updating appointment status
+    if (status === 'APPROVED') {
+      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+      await autoJoinQueueIfToday(id);
+    } else if (status === 'CANCELLED') {
+      const { removeFromQueueIfCancelled } = await import('../queue/queue.service');
+      await removeFromQueueIfCancelled(id);
+    }
     res.json(result.rows[0]);
   } catch (error: any) {
     console.error('Error updating appointment status:', error);
@@ -265,7 +273,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
 
     // 1. Check if user exists first
     const userRes = await pool.query(`SELECT id FROM users WHERE email ILIKE $1 LIMIT 1`, [patientEmail]);
-    if (userRes.rowCount > 0) {
+    if ((userRes?.rowCount || 0) > 0) {
       patientUserId = userRes.rows[0].id;
     } else {
       // For partial emails, don't create user account - create patient records with user_id = NULL
@@ -280,7 +288,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         `SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = 'SELF' LIMIT 1`,
         [patientUserId]
       );
-      if (selfRes.rowCount > 0) {
+      if ((selfRes?.rowCount || 0) > 0) {
         primaryPatientId = selfRes.rows[0].id;
         // Optionally update guardian/primary info (merge/patch)
             await pool.query(
@@ -306,7 +314,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         [patientEmail]
       );
       
-      if (existingPatientRes.rowCount > 0) {
+      if ((existingPatientRes?.rowCount || 0) > 0) {
         // Patient record already exists - use it
         primaryPatientId = existingPatientRes.rows[0].id;
         console.log('DEBUG: Using existing patient record:', primaryPatientId);
@@ -343,9 +351,10 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       if (!doctorIdDb || !primaryPatientId) {
         return res.status(400).json({ message: 'Unable to resolve doctor or patient (self).' });
       }
+      // Use string with ::date cast to avoid timezone issues
       const apptInsert = await pool.query(
         `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit, created_at, updated_at)
-         VALUES ($1, $2, $3, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
+         VALUES ($1, $2, $3::date, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
         [primaryPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
       );
 
@@ -361,6 +370,9 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         patientName: `${primary_first_name} ${primary_last_name}`,
         ts: Date.now()
       });
+      // Auto-join logic
+      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+      await autoJoinQueueIfToday(apptInsert.rows[0].id);
 
       return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'SELF' });
     }
@@ -395,9 +407,10 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       if (!doctorIdDb || !dependentPatientId) {
         return res.status(400).json({ message: 'Unable to resolve doctor or dependent patient.' });
       }
+    // Use string with ::date cast to avoid timezone issues
     const apptInsert = await pool.query(
       `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit, created_at, updated_at)
-       VALUES ($1, $2, $3, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
+       VALUES ($1, $2, $3::date, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
         [dependentPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
       );
 
@@ -414,6 +427,8 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         relationship: dependent_relationship,
         ts: Date.now()
       });
+      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+      await autoJoinQueueIfToday(apptInsert.rows[0].id);
 
       return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'DEPENDENT' });
     }

@@ -253,7 +253,7 @@ export const bookPatientAppointment = async (
   // Insert appointment with date only (no time)
   const insertRes = await pool.query(
     `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit)
-     VALUES ($1, $2, $3, 'PENDING', $4)
+     VALUES ($1, $2, $3::date, 'PENDING', $4)
      RETURNING id, appointment_date`,
     [patientIdDb, doctorIdDb, appointmentDate, reasonForVisit || null]
   );
@@ -283,6 +283,10 @@ export const cancelPatientAppointment = async (
      WHERE id = $2`, 
     [reason || 'No reason provided', appointmentId]
   );
+  
+  // Remove from queue if appointment was cancelled
+  const { removeFromQueueIfCancelled } = await import('../queue/queue.service');
+  await removeFromQueueIfCancelled(appointmentId);
   
   return { id: appointmentId, status: 'CANCELLED' };
 };

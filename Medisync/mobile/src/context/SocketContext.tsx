@@ -74,6 +74,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           clearTimeout(reconnectTimeoutRef.current);
           reconnectTimeoutRef.current = null;
         }
+        
+        // Join staff room for real-time updates
+        newSocket.emit('join', { room: 'staff:all' });
       });
 
       newSocket.on('connect_error', (error) => {

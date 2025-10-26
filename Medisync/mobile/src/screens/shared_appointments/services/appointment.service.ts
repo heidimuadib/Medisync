@@ -587,6 +587,47 @@ class AppointmentService {
         headers
       );
 
+      // Auto-join to queue if appointment is for today
+      const appointment = response.data.appointment;
+      if (appointment && appointment.appointmentDate) {
+        const appointmentDate = new Date(appointment.appointmentDate);
+        const today = new Date();
+        const isToday = appointmentDate.toDateString() === today.toDateString();
+        
+        if (isToday && appointment.doctor && appointment.doctor.userId) {
+          try {
+            // Import joinWalkInQueueAsStaff dynamically to avoid circular imports
+            const { joinWalkInQueueAsStaff } = await import('../../shared_queueing/services/queue.service');
+            
+            // Determine the target type based on appointment data
+            const target = appointment.patientType || (appointment.dependent_first_name ? 'DEPENDENT' : 'SELF');
+            
+            // Prepare extra fields for dependent appointments
+            let extraFields = {};
+            if (target === 'DEPENDENT' && appointment.dependent_first_name) {
+              extraFields = {
+                dependent_first_name: appointment.dependent_first_name,
+                dependent_last_name: appointment.dependent_last_name,
+                dependent_relationship: appointment.dependent_relationship || 'SON',
+              };
+            }
+            
+            await joinWalkInQueueAsStaff(
+              appointment.doctor.userId,
+              appointment.patientEmail || appointment.patient?.email,
+              appointment.reasonForVisit || 'Auto-joined from appointment approval',
+              target,
+              extraFields
+            );
+            
+            console.log('Patient auto-joined to queue for today\'s approved appointment');
+          } catch (error) {
+            // Don't show error to user, just log it
+            console.log('Auto-join failed during appointment approval:', error);
+          }
+        }
+      }
+
       return response.data;
     } catch (error) {
       throw handleApiError(error);

@@ -114,6 +114,48 @@ export const useConfirmBooking = (
       if ((result as any)?.success === false) {
         throw new Error((result as any)?.message || 'Booking failed');
       }
+      
+      // Auto-join to queue if appointment is for today
+      const appointment = (result as any)?.appointment;
+      if (appointment && appointment.appointmentDate) {
+        const appointmentDate = new Date(appointment.appointmentDate);
+        const today = new Date();
+        const isToday = appointmentDate.toDateString() === today.toDateString();
+        
+        if (isToday && appointment.doctor && appointment.doctor.userId) {
+          // Import joinWalkInQueueAsStaff dynamically to avoid circular imports
+          const { joinWalkInQueueAsStaff } = await import('../../shared_queueing/services/queue.service');
+          
+          try {
+            // Determine the target type based on appointment data
+            const target = appointment.patientType || (appointment.dependent_first_name ? 'DEPENDENT' : 'SELF');
+            
+            // Prepare extra fields for dependent appointments
+            let extraFields = {};
+            if (target === 'DEPENDENT' && appointment.dependent_first_name) {
+              extraFields = {
+                dependent_first_name: appointment.dependent_first_name,
+                dependent_last_name: appointment.dependent_last_name,
+                dependent_relationship: appointment.dependent_relationship || 'SON',
+              };
+            }
+            
+            await joinWalkInQueueAsStaff(
+              appointment.doctor.userId,
+              appointment.patientEmail || appointment.patient?.email,
+              appointment.reasonForVisit || 'Auto-joined from appointment',
+              target,
+              extraFields
+            );
+            // Show success message
+            console.log('Patient auto-joined to queue for today\'s appointment');
+          } catch (error) {
+            // Don't show error to user, just log it
+            console.log('Auto-join failed:', error);
+          }
+        }
+      }
+      
       onSuccess && onSuccess((result as any)?.appointment);
     } catch (err: any) {
       setError(err?.message || 'Failed to book appointment');

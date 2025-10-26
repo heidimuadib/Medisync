@@ -159,5 +159,118 @@ export const confirmPatientAttendance = async (queueId: string) => {
   }
 };
 
+export const removeFromQueueIfCancelled = async (appointmentId: string) => {
+  try {
+    // Get queue entry before deletion for real-time updates
+    const queueEntry = await pool.query(
+      `SELECT q.*, p.first_name, p.last_name, d.user_id as doctor_user_id 
+       FROM queue q 
+       JOIN patients p ON q.patient_id = p.id 
+       JOIN doctors d ON q.doctor_id = d.id 
+       WHERE q.appointment_id = $1`,
+      [appointmentId]
+    );
+
+    // Remove from queue if appointment is cancelled
+    await pool.query(
+      `DELETE FROM queue WHERE appointment_id = $1`,
+      [appointmentId]
+    );
+
+    // Emit real-time queue removal event
+    if (queueEntry.rows.length > 0) {
+      try {
+        const { socketService } = await import('../../../services/socket.service');
+        const emitData = {
+          queueId: queueEntry.rows[0].id,
+          doctorUserId: queueEntry.rows[0].doctor_user_id,
+          patientName: `${queueEntry.rows[0].first_name} ${queueEntry.rows[0].last_name}`,
+          reason: 'appointment_cancelled',
+          ts: Date.now()
+        };
+        
+        socketService.emitToRoom('staff:all', 'queue:patient_left', emitData);
+        socketService.emitGlobal('queue:patient_left', emitData);
+      } catch (socketError) {
+        console.error('[Queue] Socket emission failed for queue removal:', socketError);
+      }
+    }
+  } catch (error) {
+    console.error('Error removing from queue:', error);
+  }
+};
+
+export const autoJoinQueueIfToday = async (appointmentId: string) => {
+  const { rows } = await pool.query(
+    `SELECT id, appointment_date, status, patient_id, doctor_id, reason_for_visit FROM appointments WHERE id = $1`,
+    [appointmentId]
+  );
+  if (!rows.length) {
+    return;
+  }
+  const a = rows[0];
+  
+  // Get today's date in YYYY-MM-DD format
+  const today = new Date().toISOString().split('T')[0];
+  
+  // Get appointment date in YYYY-MM-DD format (handle timezone issues)
+  // Since PostgreSQL is in Asia/Kuala_Lumpur, we need to adjust for the timezone
+  const appointmentDate = new Date(a.appointment_date);
+  // Add 8 hours to compensate for UTC+8 timezone
+  const adjustedDate = new Date(appointmentDate.getTime() + (8 * 60 * 60 * 1000));
+  const appointmentDateStr = adjustedDate.toISOString().split('T')[0];
+  
+  // Check if appointment is for today (regardless of timezone issues)
+  const isToday = appointmentDateStr === today;
+  const shouldInsert = a.status === 'APPROVED' && isToday;
+  
+  if (!shouldInsert) {
+    return;
+  }
+
+  // Check if already in queue for this appointment & date
+  const exists = await pool.query(
+    `SELECT 1 FROM queue WHERE appointment_id = $1 AND queue_date = $2`,
+    [appointmentId, today]
+  );
+  if ((exists?.rowCount || 0) > 0) {
+    return; // already in queue
+  }
+
+  // Insert into queue
+  const getQueueNum = await pool.query(
+    `SELECT get_next_queue_number($1, $2) as n`, [a.doctor_id, today]
+  );
+  const num = getQueueNum.rows[0].n;
+  
+  const queueInsert = await pool.query(
+    `INSERT INTO queue
+      (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
+      VALUES ($1, $2, $3, 'appointment', $4, $5, 'WAITING', $6, NOW(), NOW())
+      RETURNING id`,
+    [a.patient_id, a.doctor_id, appointmentId, today, num, a.reason_for_visit || 'Appointment today']
+  );
+
+  // Emit real-time queue addition event
+  const { socketService } = await import('../../../services/socket.service');
+  const doctorUser = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [a.doctor_id]);
+  
+  if (doctorUser.rows.length > 0) {
+    const patientInfo = await pool.query('SELECT first_name, last_name FROM patients WHERE id = $1', [a.patient_id]);
+    const patientName = patientInfo.rows.length > 0 
+      ? `${patientInfo.rows[0].first_name} ${patientInfo.rows[0].last_name}`
+      : 'Unknown Patient';
+
+    socketService.emitToRoom('staff:all', 'queue:patient_joined', {
+      queueId: queueInsert.rows[0].id,
+      doctorUserId: doctorUser.rows[0].user_id,
+      patientName,
+      queueNumber: num,
+      reason: 'auto_join_appointment',
+      ts: Date.now()
+    });
+  }
+};
+
 
 

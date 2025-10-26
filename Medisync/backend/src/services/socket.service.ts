@@ -297,7 +297,6 @@ class SocketService {
   // Emit to a specific room
   emitToRoom(room: string, event: string, data: any) {
     if (!this.io) {
-      // Socket.IO not initialized
       return;
     }
 

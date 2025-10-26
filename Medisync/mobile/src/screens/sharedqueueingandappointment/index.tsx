@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, Alert, TouchableOpacity, Platform, Modal, ScrollView, KeyboardAvoidingView, TextInput } from 'react-native';
 import { RadioButton } from 'react-native-paper';
 import { getApiUrl } from '../../utils/networkConfig';
@@ -14,6 +14,77 @@ import { BookingFlow } from '../shared_appointments/ui/patient/BookingFlow';
 import DoctorSelectionScreen from '../shared_queueing/ui/patient/DoctorSelectionScreen';
 import JoinQueueModal from '../shared_queueing/ui/shared/JoinQueueModal';
 import { queueService, joinWalkInQueueAsStaff } from '../shared_queueing/services/queue.service';
+import { UserRole } from '../shared_queueing/types/queue.types';
+import { useTodaysAppointments } from '../shared_appointments/hooks/useAppointments';
+import type { PatientAppointment } from '../shared_appointments/types/appointment.types';
+
+// Add after imports
+const genderOptions = [
+  { label: 'Male', value: 'MALE' },
+  { label: 'Female', value: 'FEMALE' },
+  { label: 'Other', value: 'OTHER' },
+  { label: 'Non-binary', value: 'NON_BINARY' },
+  { label: 'Prefer not to say', value: 'PREFER_NOT_TO_SAY' },
+];
+
+const relationshipOptions = [
+  { label: 'Son', value: 'SON' },
+  { label: 'Daughter', value: 'DAUGHTER' },
+  { label: 'Spouse', value: 'SPOUSE' },
+  { label: 'Father', value: 'FATHER' },
+  { label: 'Mother', value: 'MOTHER' },
+  { label: 'Brother', value: 'BROTHER' },
+  { label: 'Sister', value: 'SISTER' },
+  { label: 'Grandfather', value: 'GRANDFATHER' },
+  { label: 'Grandmother', value: 'GRANDMOTHER' },
+  { label: 'Uncle', value: 'UNCLE' },
+  { label: 'Aunt', value: 'AUNT' },
+  { label: 'Cousin', value: 'COUSIN' },
+  { label: 'Other', value: 'OTHER' },
+];
+
+const getPatientIcon = (relationship: string) => {
+  switch (relationship) {
+    case 'SELF': return '👤';
+    case 'SON': return '👦';
+    case 'DAUGHTER': return '👧';
+    case 'SPOUSE': return '💑';
+    case 'FATHER': return '👨';
+    case 'MOTHER': return '👩';
+    case 'BROTHER': return '👨‍💼';
+    case 'SISTER': return '👩‍💼';
+    case 'GRANDFATHER': return '👴';
+    case 'GRANDMOTHER': return '👵';
+    default: return '👤';
+  }
+};
+const relationshipLabels: Record<string, string> = {
+  'SELF': 'Self',
+  'SON': 'Son',
+  'DAUGHTER': 'Daughter',
+  'SPOUSE': 'Spouse',
+  'FATHER': 'Father',
+  'MOTHER': 'Mother',
+  'BROTHER': 'Brother',
+  'SISTER': 'Sister',
+  'GRANDFATHER': 'Grandfather',
+  'GRANDMOTHER': 'Grandmother',
+  'UNCLE': 'Uncle',
+  'AUNT': 'Aunt',
+  'COUSIN': 'Cousin',
+  'OTHER': 'Other',
+};
+const calculateAge = (dateOfBirth: string): string => {
+  if (!dateOfBirth) return 'Age not set';
+  const today = new Date();
+  const birthDate = new Date(dateOfBirth);
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+    age--;
+  }
+  return age.toString();
+};
 
 export interface PatientInfoStepperProps {
   mode: 'queue' | 'appointment';
@@ -246,91 +317,6 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
   // Ref for storing last fetched patient data
   const lastFetchedPatientRef = useRef<any>(null);
   
-  // Options
-  const genderOptions = [
-    { label: 'Male', value: 'MALE' },
-    { label: 'Female', value: 'FEMALE' },
-    { label: 'Other', value: 'OTHER' },
-    { label: 'Non-binary', value: 'NON_BINARY' },
-    { label: 'Prefer not to say', value: 'PREFER_NOT_TO_SAY' },
-  ];
-
-  const relationshipOptions = [
-    { label: 'Son', value: 'SON' },
-    { label: 'Daughter', value: 'DAUGHTER' },
-    { label: 'Spouse', value: 'SPOUSE' },
-    { label: 'Father', value: 'FATHER' },
-    { label: 'Mother', value: 'MOTHER' },
-    { label: 'Brother', value: 'BROTHER' },
-    { label: 'Sister', value: 'SISTER' },
-    { label: 'Grandfather', value: 'GRANDFATHER' },
-    { label: 'Grandmother', value: 'GRANDMOTHER' },
-    { label: 'Uncle', value: 'UNCLE' },
-    { label: 'Aunt', value: 'AUNT' },
-    { label: 'Cousin', value: 'COUSIN' },
-    { label: 'Other', value: 'OTHER' },
-  ];
-
-  // Helper functions
-  const formatDateForDisplay = (dateString: string): string => {
-    if (!dateString) return '';
-    try {
-      const date = new Date(dateString);
-      return date.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-      });
-    } catch {
-      return dateString;
-    }
-  };
-
-  const calculateAge = (dateOfBirth: string): string => {
-    if (!dateOfBirth) return 'Age not set';
-    const today = new Date();
-    const birthDate = new Date(dateOfBirth);
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const monthDiff = today.getMonth() - birthDate.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-      age--;
-    }
-    return age.toString();
-  };
-
-  const getPatientIcon = (relationship: string) => {
-    switch (relationship) {
-      case 'SELF': return '👤';
-      case 'SON': return '👦';
-      case 'DAUGHTER': return '👧';
-      case 'SPOUSE': return '💑';
-      case 'FATHER': return '👨';
-      case 'MOTHER': return '👩';
-      case 'BROTHER': return '👨‍💼';
-      case 'SISTER': return '👩‍💼';
-      case 'GRANDFATHER': return '👴';
-      case 'GRANDMOTHER': return '👵';
-      default: return '👤';
-    }
-  };
-
-  const relationshipLabels: any = {
-    'SELF': 'Self',
-    'SON': 'Son',
-    'DAUGHTER': 'Daughter',
-    'SPOUSE': 'Spouse',
-    'FATHER': 'Father',
-    'MOTHER': 'Mother',
-    'BROTHER': 'Brother',
-    'SISTER': 'Sister',
-    'GRANDFATHER': 'Grandfather',
-    'GRANDMOTHER': 'Grandmother',
-    'UNCLE': 'Uncle',
-    'AUNT': 'Aunt',
-    'COUSIN': 'Cousin',
-    'OTHER': 'Other',
-  };
-
   // Real API integration
   const handleCheckEmailAndAdvance = async () => {
     if (!validateEmail(patientEmail)) {
@@ -546,7 +532,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                           .join(' ')}
                       </Text>
                       <Text style={styles.dependentRelationship}>
-                        {relationshipLabels[dependent.relationship_to_user] || dependent.relationship_to_user}
+                        {relationshipLabels[dependent.relationship_to_user as string] || dependent.relationship_to_user}
                       </Text>
                       {dependent.date_of_birth && (
                         <Text style={styles.dependentAge}>
