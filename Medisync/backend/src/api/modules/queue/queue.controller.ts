@@ -856,15 +856,12 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       });
     }
 
-    // Check if email exists
     let patientUserId: string | null = null;
     let patientId: string | null = null;
-    
-    // First check if user exists for this email
+    // Check if user exists for this email
     const userRes = await pool.query('SELECT id FROM users WHERE email = $1', [patientEmail]);
     if (userRes.rowCount && userRes.rowCount > 0) {
       patientUserId = userRes.rows[0].id;
-      
       // Get primary patient for this user
       const patientRes = await pool.query(
         'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2', 
@@ -873,65 +870,35 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       if (patientRes.rowCount && patientRes.rowCount > 0) {
         patientId = patientRes.rows[0].id;
       }
-    }
-
-    // If no existing account, create user and patient
-    if (!patientUserId) {
-      // Create user account
-      const newUserRes = await pool.query(
-        'INSERT INTO users (email, role, created_at) VALUES ($1, $2, NOW()) RETURNING id',
-        [patientEmail, 'PATIENT']
-      );
-      patientUserId = newUserRes.rows[0].id;
-
-      // Create primary patient
-      const newPatientRes = await pool.query(
-        `INSERT INTO patients (
-          user_id, first_name, middle_name, last_name, phone_number, 
-          date_of_birth, gender, address, relationship_to_user, profile_completed
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-        [
-          patientUserId,
-          primary_first_name,
-          primary_middle_name || null,
-          primary_last_name,
-          primary_phone || null,
-          primary_dob || null,
-          primary_gender || null,
-          primary_address || null,
-          'SELF',
-          false
-        ]
-      );
-      patientId = newPatientRes.rows[0].id;
-    }
-
-    // Handle dependent patient creation if target is 'DEPENDENT'
-    if (target === 'DEPENDENT') {
-      if (!dependent_first_name || !dependent_last_name || !dependent_relationship) {
-        return res.status(400).json({ 
-          message: 'Missing required dependent fields: dependent_first_name, dependent_last_name, dependent_relationship' 
-        });
+    } else {
+      // DO NOT create new user. Insert into patients (SELF), with email set and user_id null.
+      if (!primary_first_name || !primary_last_name || !primary_middle_name || !primary_phone || !primary_gender || !primary_dob || !primary_address) {
+        return res.status(400).json({ message: 'Missing required primary patient fields: first, middle, last name, phone, gender, dob, address.' });
       }
+      const insertPatientRes = await pool.query(
+        `INSERT INTO patients (
+            user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, email
+          ) VALUES (
+            NULL, $1, $2, $3, $4, $5, $6, $7, 'SELF', false, $8
+          ) RETURNING id`,
+          [primary_first_name, primary_middle_name, primary_last_name, primary_phone, primary_gender, primary_dob, primary_address, patientEmail]
+      );
+      patientId = insertPatientRes.rows[0].id;
+    }
 
-      // Create dependent patient
+    // Handle dependent patient creation (target === 'DEPENDENT')
+    if (target === 'DEPENDENT') {
+      if (!dependent_first_name || !dependent_middle_name || !dependent_last_name || !dependent_relationship || !dependent_gender || !dependent_dob || !dependent_phone || !dependent_address) {
+        return res.status(400).json({ message: 'Missing required dependent fields: first, middle, last name, phone, gender, dob, address, relationship.' });
+      }
+      // Insert dependent row; for new emails, user_id: NULL, no email for dependent
       const dependentRes = await pool.query(
         `INSERT INTO patients (
-          user_id, first_name, middle_name, last_name, phone_number, 
-          date_of_birth, gender, address, relationship_to_user, profile_completed
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-        [
-          patientUserId,
-          dependent_first_name,
-          dependent_middle_name || null,
-          dependent_last_name,
-          dependent_phone || null,
-          dependent_dob || null,
-          dependent_gender || null,
-          dependent_address || null,
-          dependent_relationship,
-          false
-        ]
+            user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed
+          ) VALUES (
+            NULL, $1, $2, $3, $4, $5, $6, $7, $8, false
+          ) RETURNING id`,
+          [dependent_first_name, dependent_middle_name, dependent_last_name, dependent_phone, dependent_gender, dependent_dob, dependent_address, dependent_relationship]
       );
       patientId = dependentRes.rows[0].id;
     }
@@ -949,7 +916,9 @@ export const createStaffQueue = async (req: Request, res: Response) => {
     if (!patientId) {
       return res.status(400).json({ message: 'Patient ID not found' });
     }
-
+    if (!actualDoctorId) {
+      return res.status(400).json({ message: 'Doctor ID not found' });
+    }
     // Create queue entry
     const queueEntry = await queueService.addPatientToQueue(patientId, actualDoctorId, 'walk-in', reasonForVisit);
 

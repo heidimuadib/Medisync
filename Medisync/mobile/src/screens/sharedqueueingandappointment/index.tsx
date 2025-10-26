@@ -651,7 +651,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
               
               <TouchableOpacity
                 style={styles.nextButton}
-                onPress={() => setCreateStep(mode === 'appointment' ? 'booking' : 'forms')}
+                onPress={() => setCreateStep('booking')}
               >
                 <Text style={styles.nextButtonText}>
                   Next - {mode === 'appointment' ? 'Select Doctor & Time' : 'Queue Details'}
@@ -968,11 +968,25 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
             }
             try {
               let extraDependentFields = {};
+              let extraPrimaryFields = {
+                primary_first_name: primaryFirstName || '',
+                primary_middle_name: primaryMiddleName || '',
+                primary_last_name: primaryLastName || '',
+                primary_phone: primaryPhone || '',
+                primary_gender: primaryGender || '',
+                primary_dob: primaryDOB || '',
+                primary_address: primaryAddress || '',
+              };
               if (appointmentTarget === 'DEPENDENT') {
                 extraDependentFields = {
                   dependent_first_name: depFirstName || '',
+                  dependent_middle_name: depMiddleName || '',
                   dependent_last_name: depLastName || '',
                   dependent_relationship: depRelationship || '',
+                  dependent_phone: depPhone || '',
+                  dependent_gender: depGender || '',
+                  dependent_dob: depDOB || '',
+                  dependent_address: depAddress || '',
                 };
               }
               await joinWalkInQueueAsStaff(
@@ -980,7 +994,10 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                 patientEmail,
                 reasonForVisit && reasonForVisit.trim() ? reasonForVisit : 'Not specified',
                 appointmentTarget || 'SELF',
-                extraDependentFields // Will be merged to payload
+                {
+                  ...extraPrimaryFields,
+                  ...extraDependentFields,
+                }
               );
               setShowJoinQueueModal(false);
               setLoadingJoinQueue(false);
