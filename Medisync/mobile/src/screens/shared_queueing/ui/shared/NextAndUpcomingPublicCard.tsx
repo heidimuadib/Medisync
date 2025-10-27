@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { queueService } from '../../services/queue.service';
-import LinearGradient from '../Gradient';
 
 interface Props {
   doctorId: string; // prefer doctor user_id; fallback internal id
@@ -47,17 +46,6 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
 
   return (
     <View style={styles.container}>
-      {/* Gradient Background */}
-      <LinearGradient
-        colors={['#FFFFFF', '#EFF6FF', '#DBEAFE', '#BFDBFE', '#FFFFFF']}
-        style={styles.gradientBackground}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      />
-      
-      {/* Decorative Corner */}
-      <View style={styles.decorativeCorner} />
-
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.iconContainer}>
@@ -137,59 +125,40 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    padding: 18,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
     marginHorizontal: 8,
     marginBottom: 14,
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.8)',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  
-  gradientBackground: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 18,
-  },
-  
-  decorativeCorner: {
-    position: 'absolute',
-    top: -20,
-    right: -20,
-    width: 120,
-    height: 120,
-    backgroundColor: 'rgba(59, 130, 246, 0.08)',
-    borderBottomLeftRadius: 120,
-    transform: [{ rotate: '15deg' }],
+    borderColor: '#E5E7EB',
   },
   
   header: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    marginBottom: 10,
-    zIndex: 10,
+    marginBottom: 12,
   },
   iconContainer: { 
-    width: 34, 
-    height: 34, 
-    borderRadius: 17, 
-    backgroundColor: '#DBEAFE', 
+    width: 36, 
+    height: 36, 
+    borderRadius: 18, 
+    backgroundColor: '#EFF6FF', 
     alignItems: 'center', 
     justifyContent: 'center', 
-    marginRight: 10,
+    marginRight: 12,
   },
   icon: { fontSize: 18 },
   titleContainer: { flex: 1 },
   title: { 
-    fontSize: 15, 
-    fontWeight: '700', 
-    color: '#1E40AF', 
+    fontSize: 16, 
+    fontWeight: '600', 
+    color: '#111827', 
     marginBottom: 2,
   },
   subtitle: { 
@@ -200,7 +169,6 @@ const styles = StyleSheet.create({
   loadingWrap: { 
     alignItems: 'center', 
     paddingVertical: 12,
-    zIndex: 10,
   },
   loadingText: { 
     marginTop: 8, 
@@ -210,21 +178,19 @@ const styles = StyleSheet.create({
   },
   content: { 
     marginTop: 4,
-    zIndex: 10,
   },
   queueInfo: { 
-    backgroundColor: '#EFF6FF', 
-    borderRadius: 12, 
+    backgroundColor: '#F9FAFB', 
+    borderRadius: 8, 
     padding: 12, 
     borderWidth: 1, 
-    borderColor: '#BFDBFE',
-    zIndex: 10,
+    borderColor: '#E5E7EB',
   },
   nextSection: { 
     marginBottom: 12, 
     paddingBottom: 12, 
     borderBottomWidth: 1, 
-    borderBottomColor: '#DBEAFE' 
+    borderBottomColor: '#E5E7EB' 
   },
   upcomingSection: {},
   sectionHeader: { 
@@ -236,7 +202,7 @@ const styles = StyleSheet.create({
   sectionTitle: { 
     fontSize: 13, 
     fontWeight: '600', 
-    color: '#1E40AF',
+    color: '#374151',
   },
   nextPatientInfo: { 
     flexDirection: 'row', 
@@ -245,15 +211,15 @@ const styles = StyleSheet.create({
   },
   queueNumberLabel: { 
     fontSize: 12, 
-    color: '#64748B', 
-    fontWeight: '600', 
+    color: '#6B7280', 
+    fontWeight: '500', 
     marginRight: 4 
   },
   queueNumber: { 
-    fontSize: 24, 
-    fontWeight: '800', 
+    fontSize: 20, 
+    fontWeight: '700', 
     color: '#3B82F6', 
-    letterSpacing: -0.8 
+    letterSpacing: -0.5 
   },
   statusIndicator: { 
     flexDirection: 'row', 
@@ -269,30 +235,30 @@ const styles = StyleSheet.create({
   statusText: { 
     fontSize: 12, 
     color: '#3B82F6', 
-    fontWeight: '600' 
+    fontWeight: '500' 
   },
   scrollContent: { 
     paddingRight: 16 
   },
   queueItem: { 
-    backgroundColor: '#F8FAFC', 
+    backgroundColor: '#FFFFFF', 
     paddingHorizontal: 12, 
     paddingVertical: 8, 
-    borderRadius: 10, 
+    borderRadius: 8, 
     marginRight: 8, 
     borderWidth: 1, 
-    borderColor: '#E2E8F0', 
+    borderColor: '#E5E7EB', 
     flexDirection: 'row', 
     alignItems: 'center' 
   },
   moreItem: { 
-    backgroundColor: '#F1F5F9', 
+    backgroundColor: '#F3F4F6', 
     paddingHorizontal: 12, 
     paddingVertical: 8, 
-    borderRadius: 10, 
+    borderRadius: 8, 
     marginRight: 8, 
     borderWidth: 1, 
-    borderColor: '#CBD5E1', 
+    borderColor: '#D1D5DB', 
     alignItems: 'center', 
     justifyContent: 'center',
     minWidth: 40,
@@ -300,23 +266,23 @@ const styles = StyleSheet.create({
   moreText: { 
     fontSize: 11, 
     fontWeight: '600', 
-    color: '#64748B' 
+    color: '#6B7280' 
   },
   emptyStateContainer: { 
-    backgroundColor: '#EFF6FF', 
-    borderRadius: 12, 
+    backgroundColor: '#F9FAFB', 
+    borderRadius: 8, 
     padding: 14, 
     borderWidth: 1, 
-    borderColor: '#BFDBFE',
+    borderColor: '#E5E7EB',
   },
   emptyState: { 
     alignItems: 'center', 
   },
   emptyIconContainer: { 
-    width: 42, 
-    height: 42, 
-    borderRadius: 21, 
-    backgroundColor: '#DBEAFE', 
+    width: 40, 
+    height: 40, 
+    borderRadius: 20, 
+    backgroundColor: '#EFF6FF', 
     alignItems: 'center', 
     justifyContent: 'center', 
     marginBottom: 8 
@@ -326,13 +292,13 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { 
     fontSize: 14, 
-    fontWeight: '700', 
-    color: '#1E40AF', 
+    fontWeight: '600', 
+    color: '#374151', 
     marginBottom: 4 
   },
   emptyDescription: { 
     fontSize: 12, 
-    color: '#3B82F6', 
+    color: '#6B7280', 
     textAlign: 'center', 
     lineHeight: 17 
   },

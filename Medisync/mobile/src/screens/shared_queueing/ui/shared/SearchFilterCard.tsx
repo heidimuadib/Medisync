@@ -66,42 +66,37 @@ export default function SearchFilterCard({
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 20,
-    padding: 20,
-    backgroundColor: '#F8FAFC',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 5,
+    marginHorizontal: 8,
+    marginBottom: 12,
+    borderRadius: 12,
+    padding: 10,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
   },
   
   // Search Section
   searchSection: {
-    marginBottom: 16,
+    marginBottom: 8,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.8)',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.1)',
+    borderColor: '#E5E7EB',
   },
   searchIcon: {
-    fontSize: 18,
-    marginRight: 12,
+    fontSize: 16,
+    marginRight: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 16,
-    color: '#0F172A',
+    fontSize: 15,
+    color: '#1E293B',
     fontWeight: '500',
   },
   
@@ -110,32 +105,32 @@ const styles = StyleSheet.create({
   
   // Category Chips
   categoryScroll: {
-    maxHeight: 50,
+    maxHeight: 40,
   },
   categoryScrollContent: {
-    paddingRight: 16,
+    paddingRight: 4,
   },
   categoryChip: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginRight: 12,
+    backgroundColor: '#FFF',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 10,
+    marginRight: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    minWidth: 80,
+    borderColor: '#E5E7EB',
+    minWidth: 64,
   },
   categoryChipActive: {
-    backgroundColor: '#2563EB',
-    borderColor: '#2563EB',
+    backgroundColor: '#3B82F6',
+    borderColor: '#3B82F6',
   },
   categoryChipText: {
     fontSize: 13,
     fontWeight: '600',
     color: '#64748B',
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
   categoryChipTextActive: {
-    color: '#FFFFFF',
+    color: '#fff',
   },
 });

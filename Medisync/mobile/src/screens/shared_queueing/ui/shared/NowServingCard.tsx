@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import LinearGradient from '../Gradient';
 
 interface NowServingCardProps {
   nowServing?: number;
@@ -14,17 +13,6 @@ export default function NowServingCard({ nowServing, showMockup = false, onPress
 
   const CardContent = () => (
     <View style={styles.container}>
-      {/* Gradient Background */}
-      <LinearGradient
-        colors={['#FFFFFF', '#ECFDF5', '#D1FAE5', '#FFFFFF']}
-        style={styles.gradientBackground}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      />
-
-      {/* Decorative Corner */}
-      <View style={styles.decorativeCorner} />
-
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.iconContainer}>
@@ -92,53 +80,34 @@ export default function NowServingCard({ nowServing, showMockup = false, onPress
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    padding: 18,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
     marginHorizontal: 8,
     marginBottom: 14,
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.8)',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-
-  gradientBackground: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 18,
-  },
-
-  decorativeCorner: {
-    position: 'absolute',
-    top: -20,
-    right: -20,
-    width: 120,
-    height: 120,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-    borderBottomLeftRadius: 120,
-    transform: [{ rotate: '15deg' }],
+    borderColor: '#E5E7EB',
   },
 
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
-    zIndex: 10,
+    marginBottom: 12,
   },
 
   iconContainer: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#D1FAE5',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ECFDF5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 12,
   },
 
   icon: {
@@ -150,9 +119,9 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#065F46',
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
     marginBottom: 2,
   },
 
@@ -168,10 +137,10 @@ const styles = StyleSheet.create({
 
   servingInfo: {
     backgroundColor: '#F0FDF4',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: '#D1FAE5',
   },
 
   queueNumberContainer: {
@@ -182,16 +151,16 @@ const styles = StyleSheet.create({
 
   queueNumberLabel: {
     fontSize: 12,
-    color: '#64748B',
-    fontWeight: '600',
+    color: '#6B7280',
+    fontWeight: '500',
     marginRight: 4,
   },
 
   queueNumber: {
-    fontSize: 24,
-    fontWeight: '800',
+    fontSize: 20,
+    fontWeight: '700',
     color: '#059669',
-    letterSpacing: -0.8,
+    letterSpacing: -0.5,
   },
 
   statusIndicator: {
@@ -211,7 +180,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 12,
     color: '#10B981',
-    fontWeight: '600',
+    fontWeight: '500',
   },
 
   timeInfo: {
@@ -222,15 +191,15 @@ const styles = StyleSheet.create({
   timeLabel: {
     fontSize: 10,
     color: '#6B7280',
-    fontWeight: '600',
+    fontWeight: '500',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
 
   timeValue: {
     fontSize: 12,
-    color: '#065F46',
-    fontWeight: '600',
+    color: '#374151',
+    fontWeight: '500',
   },
 
   actionHint: {
@@ -242,18 +211,18 @@ const styles = StyleSheet.create({
 
   actionHintText: {
     fontSize: 11,
-    color: '#047857',
+    color: '#059669',
     textAlign: 'center',
-    fontWeight: '600',
+    fontWeight: '500',
     fontStyle: 'italic',
   },
 
   emptyStateContainer: {
     backgroundColor: '#F0FDF4',
-    borderRadius: 12,
+    borderRadius: 8,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: '#D1FAE5',
   },
 
   emptyState: {
@@ -261,9 +230,9 @@ const styles = StyleSheet.create({
   },
 
   emptyIconContainer: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
@@ -276,14 +245,14 @@ const styles = StyleSheet.create({
 
   emptyTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#059669',
     marginBottom: 4,
   },
 
   emptyDescription: {
     fontSize: 12,
-    color: '#065F46',
+    color: '#374151',
     textAlign: 'center',
     lineHeight: 17,
   },
