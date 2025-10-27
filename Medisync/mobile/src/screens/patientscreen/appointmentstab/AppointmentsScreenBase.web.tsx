@@ -147,6 +147,7 @@ export default function AppointmentsScreenBaseWeb() {
     return (
       <View style={styles.container}>
         <BookingFlow
+          onBack={handleCloseBooking}
           onViewDoctor={handleViewDoctor}
           onSuccess={() => {
             handleCloseBooking();
@@ -178,13 +179,12 @@ export default function AppointmentsScreenBaseWeb() {
           userRole={UserRole.PATIENT}
         />
       </View>
-      
       <AppointmentTabs
         tabs={tabsData}
         activeTab={activeTab}
         onTabChange={handleTabChange}
+        onAdd={handleBookNewAppointment}
       />
-      
       <AppointmentList
         appointments={filteredAppointments}
         loading={loading}
@@ -198,8 +198,6 @@ export default function AppointmentsScreenBaseWeb() {
         onRefresh={handleRefresh}
         onEndReached={handleLoadMore}
       />
-      <FloatingAppointmentAction onPress={handleBookNewAppointment} />
-      
       <AppointmentDetailsModal
         appointment={selectedAppointment}
         visible={modalVisible}

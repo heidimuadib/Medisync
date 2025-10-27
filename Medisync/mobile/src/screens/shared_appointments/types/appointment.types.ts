@@ -95,6 +95,7 @@ export interface PatientAppointment extends BaseAppointment {
     relationship_to_user: string;
     date_of_birth?: string;
     gender?: string;
+    address?: string;
     primaryUserFirstName?: string;
     primaryUserLastName?: string;
   };

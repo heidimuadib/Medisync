@@ -544,82 +544,142 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
   };
 
   if (userRole === UserRole.PATIENT) {
-    // Use modern patient-specific layout
-    const isPending = appointment.status === AppointmentStatus.PENDING;
-    
+    const appointmentP = appointment as import('../../types/appointment.types').PatientAppointment;
+    const isPending = appointmentP.status === AppointmentStatus.PENDING;
+    const statusInfo = getStatusInfo(appointmentP.status);
+
     return (
       <TouchableOpacity
         onPress={handlePress}
-        activeOpacity={0.85}
-        style={[cardStyle, { opacity: appointment.status === AppointmentStatus.CANCELLED ? 0.6 : 1 }]}
+        activeOpacity={0.86}
+        style={[
+          cardStyle,
+          {
+            opacity: appointmentP.status === AppointmentStatus.CANCELLED ? 0.55 : 1,
+            borderColor: statusInfo.color,
+            borderWidth: 2,
+            shadowColor: statusInfo.color,
+            shadowOpacity: 0.14,
+            shadowRadius: 14,
+            elevation: 8,
+            backgroundColor: '#fff',
+            marginHorizontal: 10, // Increase width
+          },
+        ]}
       >
-        {/* Gradient background for pending appointments */}
-        {isPending && (
-          <View style={styles.pendingGradientBackground} />
-        )}
-        
-        {/* Main content */}
-        <View style={styles.modernContentContainer}>
-          {renderAppointmentInfo()}
-          
-          {/* Reason for visit with modern styling */}
-          {appointment.reasonForVisit && (
-            <View style={styles.modernReasonContainer}>
-              <Text style={[
-                styles.modernReasonLabel,
-                { color: isPending ? '#A16207' : '#6B7280' }
-              ]}>
-                Reason for Visit
-              </Text>
-              <Text style={[
-                styles.modernReasonText,
-                { color: isPending ? '#92400E' : '#374151' }
-              ]}>
-                {appointment.reasonForVisit}
-              </Text>
-            </View>
-          )}
-
-          {/* Modern actions */}
-          {showActions && variant !== 'compact' && (
-            <View style={styles.modernActionsContainer}>
-              {getAvailableActions().map((action) => (
-                <TouchableOpacity
-                  key={action.key}
-                  style={[
-                    styles.modernActionButton,
-                    {
-                      backgroundColor: action.type === 'primary' 
-                        ? (isPending ? 'rgba(255, 193, 7, 0.2)' : '#3B82F6')
-                        : action.type === 'secondary'
-                        ? 'rgba(107, 114, 128, 0.1)'
-                        : 'transparent',
-                      borderColor: action.type === 'primary'
-                        ? (isPending ? 'rgba(255, 193, 7, 0.4)' : '#3B82F6')
-                        : action.type === 'secondary'
-                        ? 'rgba(107, 114, 128, 0.2)'
-                        : 'rgba(107, 114, 128, 0.1)',
-                    }
-                  ]}
-                  onPress={() => handleAction(action.key)}
-                >
-                  <Text style={[
-                    styles.modernPrimaryButtonText,
-                    {
-                      color: action.type === 'primary'
-                        ? (isPending ? '#F59E0B' : '#FFFFFF')
-                        : action.type === 'secondary'
-                        ? '#6B7280'
-                        : '#6B7280',
-                    }
-                  ]}>
-                    {action.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
+        {/* STATUS BAR */}
+        <View style={{
+          position: 'absolute', left: 0, top: 0, height: '100%', width: 6, borderTopLeftRadius: 15, borderBottomLeftRadius: 15, backgroundColor: statusInfo.bgColor, zIndex: 3
+        }} />
+        {/* DOCTOR + STATUS ROW */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 7 }}>
+          <ProfileImage user={appointmentP.doctor} size={52} style={{ marginRight: 10 }} backgroundColor={statusInfo.bgColor} textColor={statusInfo.color} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 16, color: '#1e40af', marginBottom: 0 }}>
+              Dr. {appointmentP.doctor?.firstName || ''} {appointmentP.doctor?.lastName || ''}
+            </Text>
+            {!!appointmentP.doctor?.specialization && (
+              <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '500', marginTop: 2 }}>🩺 {appointmentP.doctor.specialization}</Text>
+            )}
+            {!!appointmentP.doctor?.email && (
+              <Text style={{ fontSize: 11, color: '#64748b', marginTop: 1 }}>✉ {appointmentP.doctor.email}</Text>
+            )}
+          </View>
+          <View style={{
+            paddingVertical: 3,
+            paddingHorizontal: 12,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: statusInfo.color,
+            backgroundColor: statusInfo.bgColor,
+            marginLeft: 0
+          }}>
+            <Text style={{ color: statusInfo.color, fontWeight: 'bold', fontSize: 12 }}>{statusInfo.text}</Text>
+          </View>
         </View>
+        {/* META ROW */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+          <Text style={{ fontSize: 13, color: '#3b3b54', marginRight: 8 }}>📅 <Text style={{ fontWeight: '600' }}>{dateStr}</Text></Text>
+          {!!appointmentP.queueNumber && <Text style={{ backgroundColor: '#fef9c3', borderRadius: 7, paddingHorizontal: 6, fontSize: 12, color: '#b45309', fontWeight: 'bold', marginLeft: 6 }}>Queue #{appointmentP.queueNumber}</Text>}
+          <Text style={{ fontSize: 12, color: '#7c7c96', marginLeft: 'auto' }}>🆔 {appointmentP.id?.slice(-6)}</Text>
+        </View>
+        {/* PATIENT SECTION */}
+        {appointmentP.patient && (
+          <View style={{ borderRadius: 12, backgroundColor: '#f1f5f9', padding: 14, marginBottom: 10, borderWidth: 1, borderColor: '#e2e8f0' }}>
+            {/* Name */}
+            <View style={{ marginBottom: 10 }}>
+              <Text style={{ fontSize: 16, color: '#22223b', fontWeight: '700' }}>
+                👤 {appointmentP.patient.first_name} {appointmentP.patient.middle_name} {appointmentP.patient.last_name}
+              </Text>
+            </View>
+            
+            {/* Details row: Age, Gender, Relationship */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+              {appointmentP.patient.date_of_birth && (
+                <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '500', marginRight: 12 }}>
+                  🎂 {calculateAge(appointmentP.patient.date_of_birth)} yrs
+                </Text>
+              )}
+
+              {appointmentP.patient.gender && (
+                <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '500', marginRight: 12 }}>
+                  ⚥ {appointmentP.patient.gender}
+                </Text>
+              )}
+              {appointmentP.patient.relationship_to_user && appointmentP.patient.relationship_to_user !== 'SELF' && (
+                <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '500' }}>
+                  🧑‍🤝‍🧑 {appointmentP.patient.relationship_to_user}
+                </Text>
+              )}
+            </View>
+            
+            {/* Address row */}
+            {appointmentP.patient.address && (
+              <View style={{ paddingTop: 8, borderTopWidth: 1, borderTopColor: '#e2e8f0' }}>
+                <Text style={{ fontSize: 13, color: '#475569', fontWeight: '500' }}>
+                  📍 {appointmentP.patient.address}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+        {/* REASON */}
+        {!!appointmentP.reasonForVisit && (
+          <View style={{ backgroundColor: '#e0e7ef', borderRadius: 5, padding: 7, marginBottom: 6 }}>
+            <Text style={{ fontSize: 11, color: '#334155', fontStyle: 'italic' }}>💬 {appointmentP.reasonForVisit}</Text>
+          </View>
+        )}
+        {/* NOTES */}
+        {!!appointmentP.notes && (
+          <View style={{ backgroundColor: '#f9fafb', borderRadius: 7, padding: 5, marginTop: 1, marginBottom: 2, borderColor: '#e0e7ef', borderWidth: 1 }}>
+            <Text style={{ fontSize: 11, color: '#64748B', fontStyle: 'italic' }}>📝 {appointmentP.notes}</Text>
+          </View>
+        )}
+        {/* ACTIONS */}
+        {showActions && variant !== 'compact' && (
+          <View style={{ flexDirection: 'row', gap: 9, marginTop: 6 }}>
+            {getAvailableActions().map((action) => (
+              <TouchableOpacity
+                key={action.key}
+                style={{
+                  backgroundColor: action.type === 'primary' ? '#3B82F6' : action.type === 'secondary' ? '#f1f5f9' : 'transparent',
+                  borderRadius: 8,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderWidth: action.type === 'primary' ? 0 : 1,
+                  borderColor: '#e5e7eb',
+                }}
+                onPress={() => handleAction(action.key)}
+              >
+                <Text style={{
+                  color: action.type === 'primary' ? '#fff' : action.type === 'secondary' ? '#22223b' : '#64748B',
+                  fontWeight: action.type === 'primary' ? 'bold' : '600',
+                  fontSize: 12
+                }}>{action.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
       </TouchableOpacity>
     );
   }

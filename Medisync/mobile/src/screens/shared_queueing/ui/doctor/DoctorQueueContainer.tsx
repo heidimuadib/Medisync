@@ -11,6 +11,7 @@ import PatientDetailsModal from './PatientDetailsModal';
 import axios from 'axios';
 import { getApiUrl } from '../../../../utils/networkConfig';
 import { secureStorage } from '../../../../utils/secureStorage';
+import { MediSyncColors, commonStyles, getRoleBackgroundColor } from '../../theme';
 
 export default function DoctorQueueContainer() {
   const { user } = useAuth();
@@ -166,11 +167,11 @@ export default function DoctorQueueContainer() {
       );
       setModalVisible(false);
       await refreshQueue();
-    } catch (error) {
-      if (error.response) {
+    } catch (error: any) {
+      if (error?.response) {
         alert('Failed to start consultation: ' + (error.response.data.message || JSON.stringify(error.response.data)));
       } else {
-        alert('Failed to start consultation (network): ' + error.message);
+        alert('Failed to start consultation (network): ' + (error?.message || 'Unknown error'));
       }
     }
   };
@@ -207,11 +208,11 @@ export default function DoctorQueueContainer() {
       setFinishModalVisible(false);
       setPatientToFinish(null);
       await refreshQueue();
-    } catch (error) {
-      if (error.response) {
+    } catch (error: any) {
+      if (error?.response) {
         alert('Failed to finish consultation: ' + (error.response.data.message || JSON.stringify(error.response.data)));
       } else {
-        alert('Failed to finish consultation (network): ' + error.message);
+        alert('Failed to finish consultation (network): ' + (error?.message || 'Unknown error'));
       }
     }
   };
@@ -401,7 +402,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   error: {
-    color: '#ef4444',
+    color: MediSyncColors.status.error,
     marginTop: 8,
     textAlign: 'center',
     fontSize: 14,
@@ -410,22 +411,22 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1e293b',
+    color: MediSyncColors.neutral.gray800,
     marginBottom: 16,
     letterSpacing: -0.5,
   },
   calledSection: {
-    backgroundColor: '#ffffff',
+    backgroundColor: MediSyncColors.background.card,
     borderRadius: 16,
     padding: 20,
     marginBottom: 16,
-    shadowColor: '#000',
+    shadowColor: MediSyncColors.shadow.secondary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
     shadowRadius: 12,
     elevation: 4,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: MediSyncColors.border.light,
   },
   calledPatientCard: {
     backgroundColor: '#fef3c7',
@@ -464,23 +465,23 @@ const styles = StyleSheet.create({
   emptyStateText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#64748b',
+    color: MediSyncColors.neutral.gray500,
     marginBottom: 8,
   },
   emptyStateSubtext: {
     fontSize: 14,
-    color: '#94a3b8',
+    color: MediSyncColors.neutral.gray400,
     textAlign: 'center',
     lineHeight: 20,
   },
   patientCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: MediSyncColors.background.card,
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
-    shadowColor: '#000',
+    borderColor: MediSyncColors.border.light,
+    shadowColor: MediSyncColors.shadow.secondary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 4,

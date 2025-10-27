@@ -21,7 +21,8 @@ export const useConfirmBooking = (
     gender?: string;
     dateOfBirth?: string;
     address?: string;
-  }
+  },
+  onError?: (message: string) => void
 ): UseConfirmBookingReturn => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -158,11 +159,13 @@ export const useConfirmBooking = (
       
       onSuccess && onSuccess((result as any)?.appointment);
     } catch (err: any) {
-      setError(err?.message || 'Failed to book appointment');
+      const errorMessage = err?.message || 'Failed to book appointment';
+      setError(errorMessage);
+      onError && onError(errorMessage);
     } finally {
       setSubmitting(false);
     }
-  }, [getState, onSuccess]);
+  }, [getState, onSuccess, onError]);
 
   return { submitting, error, submit };
 };

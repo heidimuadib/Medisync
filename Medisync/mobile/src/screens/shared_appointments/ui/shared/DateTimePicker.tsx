@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, ToastAndroid, Platform, Alert, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Doctor } from '../../types/appointment.types';
@@ -10,6 +10,7 @@ interface DateTimePickerProps {
   date: string | null;
   onSelectDate: (date: string) => void;
   onContinue?: () => void;
+  onBack?: () => void;
   canContinue?: boolean;
 }
 
@@ -97,11 +98,14 @@ function showToast(message: string) {
   }
 }
 
+const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
+
 export const DateTimePicker: React.FC<DateTimePickerProps> = ({ 
   doctor, 
   date, 
   onSelectDate, 
   onContinue, 
+  onBack,
   canContinue 
 }) => {
   const insets = useSafeAreaInsets();
@@ -120,19 +124,28 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     isPast,
   } = useCalendarPicker();
 
+  // Track if initial mount has already set the date
+  const hasInitialized = useRef(false);
+
   useEffect(() => {
-    const today = new Date();
-    const yyyy = today.getFullYear();
-    const mm = String(today.getMonth() + 1).padStart(2, '0');
-    const dd = String(today.getDate()).padStart(2, '0');
-    const isoToday = `${yyyy}-${mm}-${dd}`;
-    if (date) {
-      setDate(date);
-    } else if (!hookDate) {
-      setDate(isoToday);
-      onSelectDate(isoToday);
+    if (!hasInitialized.current) {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const isoToday = `${yyyy}-${mm}-${dd}`;
+      if (date) {
+        setDate(date);
+        hasInitialized.current = true;
+      } else if (!hookDate) {
+        setDate(isoToday);
+        onSelectDate(isoToday);
+        hasInitialized.current = true;
+      }
     }
-  }, [date, hookDate, setDate, onSelectDate]);
+    // Only run on first mount (not on hookDate changes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (doctor && hookDate) {
@@ -286,9 +299,19 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
 
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom + 20 }]}>
-      {/* Modern Calendar Container */}
-      <View style={styles.calendarContainer}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
+      <View 
+        style={[
+          styles.calendarContainer,
+          isWeb && {
+            maxWidth: 1510,
+            width: '100%',
+            alignSelf: 'center',
+            marginTop: 32,
+            marginBottom: 32,
+          },
+        ]}
+      >
         <View style={styles.calendarHeader}>
           <Text style={styles.calendarTitle}>Select Date</Text>
           <Text style={styles.calendarSubtitle}>Choose your preferred appointment date</Text>
@@ -306,16 +329,29 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           )}
         </View>
 
-        {/* Continue Button inside Calendar Container - Always Visible */}
-        <View style={styles.continueContainer}>
+        {/* Action Buttons */}
+        <View style={[
+          styles.actionButtonsContainer,
+          isWeb && { justifyContent: onBack ? 'space-between' : 'center' }
+        ]}>
+          {onBack && isWeb && (
+            <TouchableOpacity
+              onPress={onBack}
+              style={styles.backButton}
+            >
+              <Text style={styles.backButtonText}>← Back</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             onPress={onContinue}
             disabled={!canContinue}
             style={[
               styles.continueButton,
-              { 
+              {
                 backgroundColor: !canContinue ? appointmentTheme.colors.background.secondary : appointmentTheme.colors.primary,
                 opacity: !canContinue ? 0.5 : 1,
+                flex: isWeb ? 2 : 1,
+                maxWidth: '100%',
               }
             ]}
           >
@@ -328,7 +364,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+    </ScrollView>
   );
 };
 
@@ -339,6 +375,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: appointmentTheme.spacing.lg,
     paddingTop: appointmentTheme.spacing.lg,
   },
+  contentContainer: {
+    flexGrow: 1,
+  },
   calendarContainer: {
     flex: 1,
     backgroundColor: appointmentTheme.colors.white,
@@ -348,6 +387,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
     justifyContent: 'space-between',
+    maxHeight: isWeb ? 'auto' : '90%',
+    marginBottom: !isWeb ? appointmentTheme.spacing.xl : 0,
   },
   calendarHeader: {
     alignItems: 'center',
@@ -480,11 +521,30 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: appointmentTheme.colors.text.secondary,
   },
-  continueContainer: {
-    marginTop: 'auto',
-    paddingTop: appointmentTheme.spacing.sm,
-    borderTopWidth: 0.5,
-    borderTopColor: 'rgba(229, 231, 235, 0.5)',
+  actionButtonsContainer: {
+    marginTop: appointmentTheme.spacing.sm,
+    marginBottom: !isWeb ? appointmentTheme.spacing.xl : 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appointmentTheme.spacing.sm,
+    paddingHorizontal: 0,
+  },
+  backButton: {
+    backgroundColor: appointmentTheme.colors.background.secondary,
+    paddingVertical: appointmentTheme.spacing.md,
+    paddingHorizontal: appointmentTheme.spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: appointmentTheme.colors.border,
+    minHeight: 48,
+    flex: 1,
+  },
+  backButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: appointmentTheme.colors.text.primary,
   },
   continueButton: {
     backgroundColor: appointmentTheme.colors.primary,

@@ -825,6 +825,7 @@ class AppointmentService {
         relationship_to_user: raw.patient.relationship_to_user,
         date_of_birth: raw.patient.date_of_birth,
         gender: raw.patient.gender,
+        address: raw.patient.address || raw.address || raw.patient_address,
         primaryUserFirstName: raw.patient.primary_user_first_name,
         primaryUserLastName: raw.patient.primary_user_last_name
       } : undefined,

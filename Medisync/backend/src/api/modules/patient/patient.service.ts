@@ -48,6 +48,7 @@ export const getPatientAppointments = async (patientIds: string | string[], filt
       p.relationship_to_user,
       p.date_of_birth as patient_date_of_birth,
       p.gender as patient_gender,
+      p.address as patient_address,
       primary_patient.first_name as primary_user_first_name,
       primary_patient.last_name as primary_user_last_name
     FROM appointments a
@@ -149,6 +150,7 @@ export const getPatientAppointments = async (patientIds: string | string[], filt
       relationship_to_user: row.relationship_to_user,
       date_of_birth: row.patient_date_of_birth,
       gender: row.patient_gender,
+      address: row.patient_address,
       primary_user_first_name: row.primary_user_first_name,
       primary_user_last_name: row.primary_user_last_name
     }

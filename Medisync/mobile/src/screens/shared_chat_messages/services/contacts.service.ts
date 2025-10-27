@@ -31,18 +31,18 @@ const getToken = async (): Promise<string | null> => {
 };
 
 const mapToContact = (raw: any, role: ContactRole): Contact => ({
-	id: raw.id,
-	first_name: raw.first_name || raw.firstName || '',
-	last_name: raw.last_name || raw.lastName || '',
-	email: raw.email,
-	role,
-	specialization: raw.specialization,
-	profile_picture_url: raw.profile_picture_url,
-	lastMessage: raw.lastMessage,
-	lastMessageTime: raw.lastMessageTime,
-	unreadCount: raw.unreadCount,
-	isOnline: !!raw.isOnline,
-	lastSeen: raw.lastSeen,
+    id: raw.id || raw.user_id || raw.uuid || raw._id || null,   // PATCH guarantees id never undefined
+    first_name: raw.first_name || raw.firstName || '',
+    last_name: raw.last_name || raw.lastName || '',
+    email: raw.email,
+    role,
+    specialization: raw.specialization,
+    profile_picture_url: raw.profile_picture_url,
+    lastMessage: raw.lastMessage,
+    lastMessageTime: raw.lastMessageTime,
+    unreadCount: raw.unreadCount,
+    isOnline: !!raw.isOnline,
+    lastSeen: raw.lastSeen,
 });
 
 export type ContactsFetchOptions = {

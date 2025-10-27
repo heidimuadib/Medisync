@@ -67,9 +67,11 @@ export function useChat(contact: Contact | null) {
 
 	useEffect(() => {
 		if (!socketInstance || !roomId) return;
+		console.log('🔌 Joining room:', roomId);
 		socketInstance.emit('chat:join', { roomId });
 
 		const onMessage = (msg: any) => {
+			console.log('📬 Received real-time message:', msg);
 			const mapped: Message = {
 				id: msg.id,
 				senderId: msg.senderId,
@@ -84,7 +86,10 @@ export function useChat(contact: Contact | null) {
 				const exists = prev.some(m => m.id === mapped.id || 
 					(m.content === mapped.content && m.senderId === mapped.senderId && 
 					 Math.abs(new Date(m.timestamp).getTime() - new Date(mapped.timestamp).getTime()) < 5000));
-				if (exists) return prev;
+				if (exists) {
+					console.log('⚠️ Duplicate message ignored');
+					return prev;
+				}
 				
 				// Replace optimistic message if it exists
 				const optimisticIndex = prev.findIndex(m => 
@@ -93,11 +98,13 @@ export function useChat(contact: Contact | null) {
 					m.senderId === mapped.senderId
 				);
 				if (optimisticIndex !== -1) {
+					console.log('✅ Replacing optimistic message');
 					const newMessages = [...prev];
 					newMessages[optimisticIndex] = mapped;
 					return newMessages;
 				}
 				
+				console.log('➕ Adding new message to list');
 				return [...prev, mapped];
 			});
 		};
@@ -128,7 +135,29 @@ export function useChat(contact: Contact | null) {
 	}, [messages]);
 
 	const sendMessage = useCallback(() => {
-		if (!newMessage.trim() || !socketInstance || !contact?.id || !user?.id) return;
+		console.log('📤 sendMessage called');
+		console.log('📝 newMessage:', newMessage);
+		console.log('🔌 socketInstance:', !!socketInstance);
+		console.log('👤 user?.id:', user?.id);
+		console.log('📧 contact?.id:', contact?.id);
+		
+		if (!newMessage.trim()) {
+			console.log('❌ No message content');
+			return;
+		}
+		if (!socketInstance) {
+			console.log('❌ No socket instance');
+			return;
+		}
+		if (!contact?.id) {
+			console.log('❌ No contact ID');
+			return;
+		}
+		if (!user?.id) {
+			console.log('❌ No user ID');
+			return;
+		}
+		
 		const optimistic: Message = {
 			id: `temp_${Date.now()}`,
 			senderId: String(user.id),
@@ -138,9 +167,14 @@ export function useChat(contact: Contact | null) {
 			isRead: false,
 			status: 'sending',
 		};
+		
+		console.log('✅ Creating optimistic message:', optimistic);
 		setMessages((prev) => [...prev, optimistic]);
 		setNewMessage('');
-		socketInstance.emit('chat:message', { roomId, receiverId: contact.id, messageText: optimistic.content });
+		
+		const emitData = { roomId, receiverId: contact.id, messageText: optimistic.content };
+		console.log('📡 Emitting to socket:', emitData);
+		socketInstance.emit('chat:message', emitData);
 		
 		// Invalidate contacts cache to refresh conversation list
 		invalidateContactsCache();

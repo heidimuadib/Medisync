@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import LinearGradient from '../Gradient';
 
 interface NowServingCardProps {
   nowServing?: number;
@@ -8,40 +9,55 @@ interface NowServingCardProps {
 }
 
 export default function NowServingCard({ nowServing, showMockup = false, onPress }: NowServingCardProps) {
-  // Mock data for demonstration
   const mockData = showMockup ? 101 : null;
   const displayData = showMockup ? mockData : nowServing;
-  
+
   const CardContent = () => (
     <View style={styles.container}>
+      {/* Gradient Background */}
+      <LinearGradient
+        colors={['#FFFFFF', '#ECFDF5', '#D1FAE5', '#FFFFFF']}
+        style={styles.gradientBackground}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      />
+
+      {/* Decorative Corner */}
+      <View style={styles.decorativeCorner} />
+
+      {/* Header */}
       <View style={styles.header}>
         <View style={styles.iconContainer}>
-          <Text style={styles.icon}>🟢</Text>
+          <Text style={styles.icon}>💚</Text>
         </View>
         <View style={styles.titleContainer}>
           <Text style={styles.title}>Now Serving</Text>
-          <Text style={styles.subtitle}>Currently in consultation</Text>
+          <Text style={styles.subtitle}>Patient currently in consultation</Text>
         </View>
       </View>
-      
+
+      {/* Content */}
       <View style={styles.content}>
         {displayData ? (
           <View style={styles.servingInfo}>
             <View style={styles.queueNumberContainer}>
-              <Text style={styles.queueNumberLabel}>Queue #</Text>
+              <Text style={styles.queueNumberLabel}>Queue No.</Text>
               <Text style={styles.queueNumber}>{displayData}</Text>
             </View>
+
             <View style={styles.statusIndicator}>
               <View style={styles.statusDot} />
-              <Text style={styles.statusText}>In Consultation</Text>
+              <Text style={styles.statusText}>Ongoing Consultation</Text>
             </View>
+
             <View style={styles.timeInfo}>
               <Text style={styles.timeLabel}>Started</Text>
               <Text style={styles.timeValue}>2 min ago</Text>
             </View>
+
             {onPress && (
               <View style={styles.actionHint}>
-                <Text style={styles.actionHintText}>Tap to mark as finished</Text>
+                <Text style={styles.actionHintText}>Tap to mark as completed</Text>
               </View>
             )}
           </View>
@@ -49,10 +65,12 @@ export default function NowServingCard({ nowServing, showMockup = false, onPress
           <View style={styles.emptyStateContainer}>
             <View style={styles.emptyState}>
               <View style={styles.emptyIconContainer}>
-                <Text style={styles.emptyIcon}>👨‍⚕️</Text>
+                <Text style={styles.emptyIcon}>🩺</Text>
               </View>
-              <Text style={styles.emptyTitle}>No Active Consultation</Text>
-              <Text style={styles.emptyDescription}>No patient is currently being served</Text>
+              <Text style={styles.emptyTitle}>No Active Session</Text>
+              <Text style={styles.emptyDescription}>
+                Waiting for the next patient to begin consultation
+              </Text>
             </View>
           </View>
         )}
@@ -60,173 +78,214 @@ export default function NowServingCard({ nowServing, showMockup = false, onPress
     </View>
   );
 
-  // If there's a patient being served and onPress is provided, make it clickable
+  // Make clickable only if there's an active consultation
   if (displayData && onPress) {
     return (
-      <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
+      <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
         <CardContent />
       </TouchableOpacity>
     );
   }
 
-  // Otherwise, render as non-clickable
   return <CardContent />;
 }
 
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: '#000',
+    borderRadius: 18,
+    padding: 18,
+    marginHorizontal: 8,
+    marginBottom: 14,
+    shadowColor: '#10B981',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 5,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: 'rgba(255,255,255,0.8)',
+    position: 'relative',
+    overflow: 'hidden',
   },
+
+  gradientBackground: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 18,
+  },
+
+  decorativeCorner: {
+    position: 'absolute',
+    top: -20,
+    right: -20,
+    width: 120,
+    height: 120,
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    borderBottomLeftRadius: 120,
+    transform: [{ rotate: '15deg' }],
+  },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
+    zIndex: 10,
   },
+
   iconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#dcfce7',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#D1FAE5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
+
   icon: {
     fontSize: 18,
   },
+
   titleContainer: {
     flex: 1,
   },
+
   title: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#1e293b',
-    letterSpacing: -0.5,
+    color: '#065F46',
     marginBottom: 2,
   },
+
   subtitle: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#6B7280',
     fontWeight: '500',
   },
+
   content: {
-    paddingLeft: 0,
+    marginTop: 4,
   },
+
   servingInfo: {
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#F0FDF4',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#BBF7D0',
   },
+
   queueNumberContainer: {
     flexDirection: 'row',
     alignItems: 'baseline',
     marginBottom: 8,
   },
+
   queueNumberLabel: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#64748B',
     fontWeight: '600',
-    marginRight: 6,
+    marginRight: 4,
   },
+
   queueNumber: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#10b981',
-    letterSpacing: -1,
+    color: '#059669',
+    letterSpacing: -0.8,
   },
+
   statusIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
+
   statusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#10b981',
+    backgroundColor: '#10B981',
     marginRight: 6,
   },
+
   statusText: {
     fontSize: 12,
-    color: '#10b981',
+    color: '#10B981',
     fontWeight: '600',
   },
+
   timeInfo: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
   },
+
   timeLabel: {
     fontSize: 10,
-    color: '#64748b',
+    color: '#6B7280',
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
+
   timeValue: {
     fontSize: 12,
-    color: '#059669',
+    color: '#065F46',
     fontWeight: '600',
   },
-  emptyStateContainer: {
-    backgroundColor: '#f0fdf4',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#bbf7d0',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  emptyIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#dcfce7',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  emptyIcon: {
-    fontSize: 20,
-  },
-  emptyTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#059669',
-    marginBottom: 4,
-    letterSpacing: -0.3,
-  },
-  emptyDescription: {
-    fontSize: 12,
-    color: '#10b981',
-    textAlign: 'center',
-    lineHeight: 16,
-  },
+
   actionHint: {
-    marginTop: 8,
-    paddingTop: 8,
+    marginTop: 6,
+    paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#d1fae5',
+    borderTopColor: '#D1FAE5',
   },
+
   actionHintText: {
     fontSize: 11,
-    color: '#059669',
+    color: '#047857',
     textAlign: 'center',
     fontWeight: '600',
     fontStyle: 'italic',
   },
+
+  emptyStateContainer: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+
+  emptyState: {
+    alignItems: 'center',
+  },
+
+  emptyIconContainer: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+
+  emptyIcon: {
+    fontSize: 20,
+  },
+
+  emptyTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#059669',
+    marginBottom: 4,
+  },
+
+  emptyDescription: {
+    fontSize: 12,
+    color: '#065F46',
+    textAlign: 'center',
+    lineHeight: 17,
+  },
 });
+

@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
     paddingVertical: 10,
-    marginHorizontal: 6,
+    marginHorizontal: 2,
     marginVertical: 6,
     borderRadius: 10,
     borderWidth: 1,

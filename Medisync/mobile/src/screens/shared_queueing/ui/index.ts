@@ -23,8 +23,9 @@ export { default as StaffQueueCard } from './staff/StaffQueueCard';
 // Modular shared components
 export { default as Header } from './shared/Header';
 export { default as WelcomeMessage } from './shared/WelcomeMessage';
+export { default as HeaderCard } from './shared/HeaderCard';
 export { default as SearchBar } from './shared/SearchBar';
 export { default as CategoryFilter } from './shared/CategoryFilter';
-export { default as DoctorCard } from './shared/DoctorCard';
+export { default as SearchFilterCard } from './shared/SearchFilterCard';
 export { default as DoctorGrid } from './shared/DoctorGrid';
 

@@ -43,7 +43,7 @@ export const getMessages = async (req: Request, res: Response) => {
           (m.sender_id = $1 AND m.receiver_id = $2) OR 
           (m.sender_id = $2 AND m.receiver_id = $1)
         )
-        ORDER BY m.created_at DESC
+        ORDER BY m.created_at ASC
         LIMIT $3 OFFSET $4
       `;
       const result = await pool.query(query, [currentUserId, otherUserId, maxLimit, offset]);
@@ -92,23 +92,34 @@ export const getMessages = async (req: Request, res: Response) => {
 
 export const sendMessage = async (req: Request, res: Response) => {
   try {
+    console.log('📨 Send message request received:', req.body);
     const { receiverId, content } = req.body;
     const senderId = (req as any).user.id;
+    
+    console.log('👤 Sender ID:', senderId);
+    console.log('📧 Receiver ID:', receiverId);
+    console.log('💬 Content:', content);
+    
     if (!receiverId || !content) {
+      console.error('❌ Missing required fields:', { receiverId, content });
       return res.status(400).json({ message: 'Receiver ID and content are required' });
     }
+    
     try {
       const query = `
         INSERT INTO messages (sender_id, receiver_id, content, created_at, is_read)
         VALUES ($1, $2, $3, NOW(), false)
         RETURNING id, sender_id, receiver_id, content, created_at, is_read
       `;
+      console.log('🗄️ Executing query:', query);
       const result = await pool.query(query, [senderId, receiverId, content]);
       const savedMessage = result.rows[0];
+      console.log('✅ Message saved:', savedMessage);
       socketService.broadcastNewMessage(savedMessage);
       res.status(201).json(savedMessage);
-    } catch {
-      console.log('Messages table not found, returning mock response');
+    } catch (dbError) {
+      console.error('❌ Database error:', dbError);
+      console.log('🗨️ Messages table not found, returning mock response');
       const mockMessage = {
         id: Date.now().toString(),
         sender_id: senderId,
@@ -121,8 +132,11 @@ export const sendMessage = async (req: Request, res: Response) => {
       res.status(201).json(mockMessage);
     }
   } catch (error) {
-    console.error('Error sending message:', error);
-    res.status(500).json({ message: 'Failed to send message' });
+    console.error('❌ Error sending message:', error);
+    res.status(500).json({ 
+      message: 'Failed to send message', 
+      error: (error as any)?.message || String(error) 
+    });
   }
 };
 

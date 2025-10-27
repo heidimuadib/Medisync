@@ -53,10 +53,13 @@ export const useBookingStepper = (initial?: Partial<BookingState>): UseBookingSt
   }, []);
 
   const back = useCallback(() => {
+    console.log('🔍 DEBUG: useBookingStepper back() called');
     setState(prev => {
       const order: BookingStep[] = ['doctor', 'datetime', 'confirm'];
       const idx = order.indexOf(prev.currentStep);
-      return { ...prev, currentStep: order[Math.max(idx - 1, 0)] };
+      const newStep = order[Math.max(idx - 1, 0)];
+      console.log('🔍 DEBUG: Moving from step', prev.currentStep, 'to step', newStep);
+      return { ...prev, currentStep: newStep };
     });
   }, []);
 

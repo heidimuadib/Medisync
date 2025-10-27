@@ -249,6 +249,11 @@ const DatePickerModal = ({
 const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, onSuccess, onClose, onPatientInfoCollected }) => {
   // Core state management
   const [createStep, setCreateStep] = useState<'email' | 'emailConfirmation' | 'patientType' | 'forms' | 'booking' | 'dependentSelection'>('email');
+  
+  // Debug createStep changes
+  React.useEffect(() => {
+    console.log('🔍 DEBUG: createStep changed to:', createStep);
+  }, [createStep]);
   const [patientEmail, setPatientEmail] = useState('');
   const [patientFirstName, setPatientFirstName] = useState('');
   const [patientMiddleName, setPatientMiddleName] = useState('');
@@ -370,6 +375,8 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
   };
 
   const handleClose = useCallback(() => {
+    console.log('🔍 DEBUG: handleClose called');
+    console.log('🔍 DEBUG: Current createStep:', createStep);
     setCreateStep('email');
     setPatientEmail('');
     setPatientFirstName('');
@@ -397,7 +404,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
     setDepAddress('');
     setEmailCheckError(null);
     onClose();
-  }, [onClose]);
+  }, [onClose, createStep]);
 
   // Render current step
   const renderCurrentStep = () => {
@@ -723,6 +730,10 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                 dateOfBirth: primaryDOB,
                 address: primaryAddress,
               }}
+              onBack={() => {
+                console.log('🔍 DEBUG: BookingFlow onBack called, setting step to forms');
+                setCreateStep('forms');
+              }}
               onSuccess={() => {
                 onSuccess();
                 handleClose();
@@ -770,7 +781,22 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={handleClose}>
+    <Modal 
+      visible={visible} 
+      animationType="slide" 
+      transparent={true} 
+      onRequestClose={() => {
+        console.log('🔍 DEBUG: Modal onRequestClose called (hardware back button)');
+        console.log('🔍 DEBUG: Current createStep:', createStep);
+        if (createStep === 'booking') {
+          console.log('🔍 DEBUG: On booking step, going back to forms instead of closing modal');
+          setCreateStep('forms');
+        } else {
+          console.log('🔍 DEBUG: Not on booking step, closing modal');
+          handleClose();
+        }
+      }}
+    >
       <TouchableOpacity 
         style={styles.modalOverlay} 
         activeOpacity={1} 

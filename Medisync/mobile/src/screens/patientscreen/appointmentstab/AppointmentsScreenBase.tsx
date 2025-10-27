@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useEffect, useState } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, SafeAreaView, Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
 import { usePatient } from '../../../context/PatientContext';
@@ -170,9 +170,9 @@ export default function AppointmentsScreenBase() {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.headerArea}>
-        <Text style={styles.sectionTitle}>Appointments</Text>
+        {/* <Text style={styles.sectionTitle}>Appointments</Text> */}
         <PatientAppointmentStats
           stats={stats}
           loading={loading}
@@ -185,6 +185,7 @@ export default function AppointmentsScreenBase() {
         tabs={tabsData}
         activeTab={activeTab}
         onTabChange={handleTabChange}
+        onAdd={handleBookNewAppointment}
       />
       
       <AppointmentList
@@ -200,7 +201,6 @@ export default function AppointmentsScreenBase() {
         onRefresh={handleRefresh}
         onEndReached={handleLoadMore}
       />
-      <FloatingAppointmentAction onPress={handleBookNewAppointment} />
       
       <AppointmentDetailsModal
         appointment={selectedAppointment}
@@ -225,7 +225,7 @@ export default function AppointmentsScreenBase() {
         title="Book Appointment"
         subtitle="Choose which patient to book the appointment for"
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -235,9 +235,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#F9FAFB',
   },
   headerArea: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: 8,
     paddingBottom: 8,
+    // Add safe area handling
+    paddingTop: Platform.OS === 'ios' ? 20 : 35, // Account for status bar/notch
   },
   sectionTitle: {
     fontSize: 18,

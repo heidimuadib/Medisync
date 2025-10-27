@@ -41,8 +41,7 @@ router.get('/doctors', protect, async (req, res) => {
 
     let query = `
       SELECT 
-        d.id as doctor_id,
-        u.id as user_id,
+        u.id as id,
         u.email,
         u.profile_picture_url,
         d.first_name,
@@ -127,7 +126,7 @@ router.get('/staff', protect, async (req, res) => {
 
     let query = `
       SELECT 
-        u.id,
+        u.id as id,
         u.email,
         u.profile_picture_url,
         s.first_name,
@@ -234,7 +233,7 @@ router.get('/patients', protect, async (req, res) => {
 
     let query = `
       SELECT 
-        u.id,
+        u.id as id,
         u.email,
         u.profile_picture_url,
         p.first_name,

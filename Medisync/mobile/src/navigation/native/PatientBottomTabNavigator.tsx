@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
@@ -23,17 +23,30 @@ const PatientBookingScreen = ({ route }) => {
   const navigation = useNavigation();
   const onBookingSuccess = route?.params?.onBookingSuccess;
   const selectedPatient = route?.params?.selectedPatient;
+
+  // Ref-based API for native back coordination
+  const stepRef = useRef({ getCurrentStep: () => 'doctor', goBackStep: () => {} });
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+      if (stepRef.current.getCurrentStep() !== 'doctor') {
+        e.preventDefault();
+        stepRef.current.goBackStep();
+      }
+    });
+    return unsubscribe;
+  }, [navigation]);
+
   return (
     <View style={{ flex: 1, backgroundColor: '#F9FAFB' }}>
       <BookingFlow
+        setNativeBackHelper={(api) => { stepRef.current = api; }}
         onViewDoctor={(d) => navigation.navigate('DoctorDetails' as any, { doctorId: d.id, doctor: d } as any)}
+        onBack={() => navigation.goBack()} // ONLY called for first step
         onSuccess={() => {
-          // If navigation param onBookingSuccess exists, call it
           if (typeof onBookingSuccess === 'function') {
             onBookingSuccess();
           }
-          // Close booking and return to appointments list; it will refresh on focus
-          (navigation as any).goBack();
+          navigation.goBack();
         }}
         selectedPatient={selectedPatient}
       />

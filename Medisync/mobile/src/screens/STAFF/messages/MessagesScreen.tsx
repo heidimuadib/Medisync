@@ -12,6 +12,16 @@ export default function StaffMessagesScreen() {
   const isMobile = width < 768;
   const [selectedContact, setSelectedContact] = useState<any | null>(null);
   
+  // PATCH: ensure contact has valid id
+  const fixedContact = selectedContact
+    ? {
+        ...selectedContact,
+        id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
+      }
+    : null;
+
+  if (fixedContact) console.log('👤 Staff Web - fixedContact:', fixedContact);
+  
   const {
     loading,
     searchQuery,
@@ -33,7 +43,7 @@ export default function StaffMessagesScreen() {
     handleTyping,
     formatTime,
     formatDate,
-  } = useChat(selectedContact);
+  } = useChat(fixedContact);
 
   const handleSelect = (contact: any) => {
     setSelectedContact(contact);
@@ -65,9 +75,9 @@ export default function StaffMessagesScreen() {
     return (
       <View style={styles.container}>
         <ChatLayout
-          contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
-          contactEmail={selectedContact.email}
-          initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
+          contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
+          contactEmail={fixedContact.email}
+          initials={getInitials(fixedContact.first_name, fixedContact.last_name)}
           userId={user?.id}
           messages={messages}
           newMessage={newMessage}

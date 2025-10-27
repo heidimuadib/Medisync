@@ -130,36 +130,43 @@ router.get('/conversations', protect, async (req, res) => {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
     
+    console.log('Fetching conversations for user:', userId);
+    
     // Get conversations with both doctors and patients
     const { rows } = await pool.query(`
       SELECT 
         u.id, 
-        u.first_name, 
-        u.last_name, 
         u.email, 
         u.profile_picture_url,
         u.role,
+        COALESCE(d.first_name || ' ' || d.last_name, p.first_name || ' ' || p.last_name, s.first_name || ' ' || s.last_name, '') as name,
+        COALESCE(d.first_name, p.first_name, s.first_name, '') as first_name,
+        COALESCE(d.last_name, p.last_name, s.last_name, '') as last_name,
         m.content as lastMessage, 
         m.created_at as lastMessageTime,
-        COALESCE(un.unread_count, 0) AS unreadCount
+        0 AS unreadCount
       FROM users u
+      LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
+      LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
+      LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
       LEFT JOIN LATERAL (
         SELECT content, created_at FROM messages
         WHERE (sender_id = u.id AND receiver_id = $1) OR (sender_id = $1 AND receiver_id = u.id)
         ORDER BY created_at DESC LIMIT 1
       ) m ON TRUE
-      LEFT JOIN LATERAL (
-        SELECT COUNT(*) AS unread_count
-        FROM messages m2
-        WHERE m2.sender_id = u.id AND m2.receiver_id = $1 AND m2.is_read = false
-      ) un ON TRUE
       WHERE u.id != $1 AND (u.role = 'DOCTOR' OR u.role = 'PATIENT' OR u.role = 'STAFF')
       ORDER BY m.created_at DESC NULLS LAST
     `, [userId]);
     
+    console.log(`Returning ${rows.length} conversations`);
     res.json(rows);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch conversations', error: (error as any).message });
+    console.error('Error fetching conversations:', error);
+    res.status(500).json({ 
+      message: 'Failed to fetch conversations', 
+      error: (error as any)?.message || String(error),
+      details: (error as any)?.detail 
+    });
   }
 });
 router.use('/inventory', inventoryApiRoutes);

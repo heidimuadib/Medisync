@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchDoctors } from '../../../../services/patientService';
-import Header from '../shared/Header';
-import WelcomeMessage from '../shared/WelcomeMessage';
-import SearchBar from '../shared/SearchBar';
-import CategoryFilter from '../shared/CategoryFilter';
+import HeaderCard from '../shared/HeaderCard';
+import SearchFilterCard from '../shared/SearchFilterCard';
 import DoctorGrid from '../shared/DoctorGrid';
 
 type Doctor = {
@@ -105,33 +104,37 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
   });
 
   return (
-    <View style={styles.container}>
-      <Header />
-      <WelcomeMessage />
-      <SearchBar 
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-      />
-      <CategoryFilter 
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onCategorySelect={setSelectedCategory}
-      />
-      <DoctorGrid 
-        doctors={filteredDoctors}
-        onDoctorSelect={handleDoctorSelect}
-        loading={loading}
-        error={error}
-        onRetry={loadDoctors}
-      />
-    </View>
+    <SafeAreaView style={[styles.container, {backgroundColor: '#fff'}]} edges={['top', 'left', 'right']}>
+      <View style={styles.content}>
+        <HeaderCard />
+        <SearchFilterCard
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+          categories={categories}
+        />
+        <DoctorGrid 
+          doctors={filteredDoctors as any}
+          onDoctorSelect={handleDoctorSelect}
+          loading={loading}
+          error={error}
+          onRetry={loadDoctors}
+        />
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#e0f2fe', // Light blue gradient background
+  },
+  gradient: {
+    flex: 1,
+  },
+  content: {
+    flex: 1,
   },
 });
 

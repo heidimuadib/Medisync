@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Animated, Keyboard } from 'react-native';
+import { View, StyleSheet, Animated, Keyboard, Platform } from 'react-native';
 import AttachmentButton from './AttachmentButton';
 import EmojiButton from './EmojiButton';
 import TextComposer from './TextComposer';
@@ -24,26 +24,25 @@ export default function MessageInput({ value, onChange, onSend, onAttach, onEmoj
   // Listen for keyboard events
   useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
-      // When keyboard appears, hide buttons
-      if (!isFocused) {
-        setIsFocused(true);
-        Animated.timing(leftButtonsWidth, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: false,
-        }).start();
-      }
+      setIsFocused(true);
+      Animated.timing(leftButtonsWidth, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: false,
+      }).start();
     });
 
     const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
-      // When keyboard is dismissed, show buttons if no text
+      setIsFocused(false);
       if (!value.trim()) {
-        setIsFocused(false);
         Animated.timing(leftButtonsWidth, {
           toValue: 102,
           duration: 200,
           useNativeDriver: false,
         }).start();
+      } else {
+        // Keep buttons hidden if there's text
+        leftButtonsWidth.setValue(0);
       }
     });
 
@@ -51,31 +50,26 @@ export default function MessageInput({ value, onChange, onSend, onAttach, onEmoj
       keyboardDidShowListener?.remove();
       keyboardDidHideListener?.remove();
     };
-  }, [value, leftButtonsWidth, isFocused]);
+  }, [value, leftButtonsWidth]);
   
   const handleFocus = () => {
-    setIsFocused(true);
-    // Animate left buttons to collapse
-    Animated.timing(leftButtonsWidth, {
-      toValue: 0,
-      duration: 200,
-      useNativeDriver: false,
-    }).start();
+    if (!isFocused) {
+      setIsFocused(true);
+      Animated.timing(leftButtonsWidth, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: false,
+      }).start();
+    }
   };
 
   const handleBlur = () => {
-    // Don't immediately show buttons on blur - let keyboard listener handle it
-    // This prevents flickering when keyboard is still visible
+    // Only update if keyboard is actually dismissed
+    // This prevents unnecessary state changes
   };
 
   const handleTextChange = (text: string) => {
     onChange(text);
-    // If user starts typing and buttons are visible, hide them
-    if (text.trim() && !isFocused) {
-      handleFocus();
-    }
-    // If user clears all text, we'll let the keyboard listener handle showing buttons
-    // This ensures buttons only appear when keyboard is actually dismissed
   };
 
   return (
@@ -110,10 +104,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
-    borderTopColor: '#e0e7ef',
-    paddingHorizontal: 8,
-    paddingVertical: 6, // restore to comfortable value
-    minHeight: 40, // restore to comfortable value
+    borderTopColor: '#e4e6ea',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    paddingBottom: Platform.OS === 'ios' ? 8 : 12,
+    minHeight: 60,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 5,
   },
   leftButtons: {
     flexDirection: 'row',
@@ -125,13 +125,12 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    paddingHorizontal: 12,
-    paddingVertical: 3, // restore to comfortable value
-    marginRight: 6,
-    minHeight: 30, // restore to comfortable value
+    backgroundColor: '#f0f2f5',
+    borderRadius: 25,
+    borderWidth: 0,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    marginRight: 8,
+    minHeight: 40,
   },
 });

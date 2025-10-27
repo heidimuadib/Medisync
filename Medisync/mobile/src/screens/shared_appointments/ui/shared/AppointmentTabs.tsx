@@ -16,6 +16,7 @@ interface AppointmentTabsProps {
   onTabChange: (tabId: string) => void;
   variant?: 'default' | 'compact' | 'scrollable';
   showCounts?: boolean;
+  onAdd?: () => void; // NEW
 }
 
 const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
@@ -23,7 +24,8 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
   activeTab,
   onTabChange,
   variant = 'default',
-  showCounts = true
+  showCounts = true,
+  onAdd // NEW
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -113,6 +115,17 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
               🔄
             </Text>
           </TouchableOpacity>
+
+          {/* Add (+) button */}
+          {onAdd && (
+            <TouchableOpacity
+              style={styles.addButton}
+              onPress={onAdd}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.addButtonText}>+</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </View>
@@ -125,7 +138,7 @@ const styles = StyleSheet.create({
     paddingVertical: appointmentTheme.spacing.sm,
     backgroundColor: '#F9FAFB',
     borderRadius: appointmentTheme.borderRadius.lg,
-    marginHorizontal: appointmentTheme.spacing.sm,
+    marginHorizontal: 12,
     marginBottom: appointmentTheme.spacing.md,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -158,13 +171,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tabText: {
-    fontSize: appointmentTheme.typography.body.fontSize,
-    fontWeight: appointmentTheme.typography.body.fontWeight,
+    fontSize: 12, // was appointmentTheme.typography.body.fontSize
+    fontWeight: '400', // was appointmentTheme.typography.body.fontWeight
     color: appointmentTheme.colors.text.muted,
     textAlign: 'center',
   },
   activeTabText: {
-    fontWeight: appointmentTheme.typography.h4.fontWeight,
+    fontWeight: '600', // was appointmentTheme.typography.h4.fontWeight
+    fontSize: 12, // match small
   },
   countBadge: {
     backgroundColor: appointmentTheme.colors.border,
@@ -200,6 +214,21 @@ const styles = StyleSheet.create({
   switchButtonText: {
     fontSize: 18,
     fontWeight: '600',
+  },
+  addButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
+  },
+  addButtonText: {
+    fontSize: 24,
+    color: '#fff',
+    fontWeight: 'bold',
+    marginTop: -2,
   },
 });
 

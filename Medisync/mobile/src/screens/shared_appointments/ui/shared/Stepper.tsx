@@ -17,37 +17,41 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
   const isSmallScreen = width < 400;
   const isVerySmallScreen = width < 350;
   
-  // Adjust sizes based on screen width
-  const circleSize = isVerySmallScreen ? 28 : isSmallScreen ? 32 : 36;
-  const fontSize = isVerySmallScreen ? 10 : isSmallScreen ? 12 : 14;
-  const labelFontSize = isVerySmallScreen ? 9 : isSmallScreen ? 10 : 11;
-  const padding = isSmallScreen ? appointmentTheme.spacing.sm : appointmentTheme.spacing.md;
+  // Modern compact sizes
+  const circleSize = isVerySmallScreen ? 24 : isSmallScreen ? 28 : 30;
+  const fontSize = isVerySmallScreen ? 9 : isSmallScreen ? 10 : 11;
+  const labelFontSize = isVerySmallScreen ? 8 : isSmallScreen ? 9 : 10;
+  const padding = isSmallScreen ? appointmentTheme.spacing.xs : appointmentTheme.spacing.sm;
   const marginHorizontal = isSmallScreen ? appointmentTheme.spacing.xs : appointmentTheme.spacing.sm;
 
   return (
     <View style={{
       backgroundColor: appointmentTheme.colors.white,
-      borderRadius: appointmentTheme.borderRadius.xl,
+      borderRadius: 12,
       padding: padding,
       marginHorizontal: marginHorizontal,
       marginVertical: appointmentTheme.spacing.xs,
-      ...appointmentTheme.shadows.lg,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 4,
+      elevation: 2,
       borderWidth: 1,
-      borderColor: appointmentTheme.colors.border,
+      borderColor: '#E5E7EB',
     }}>
-      {/* Progress Bar */}
+      {/* Modern Progress Bar */}
       <View style={{
-        height: 3,
-        backgroundColor: appointmentTheme.colors.background.secondary,
-        borderRadius: 2,
-        marginBottom: isSmallScreen ? appointmentTheme.spacing.sm : appointmentTheme.spacing.md,
+        height: 2,
+        backgroundColor: '#F3F4F6',
+        borderRadius: 1,
+        marginBottom: isSmallScreen ? appointmentTheme.spacing.xs : appointmentTheme.spacing.sm,
         overflow: 'hidden',
       }}>
         <View style={{
           height: '100%',
           width: `${((current + 1) / steps.length) * 100}%`,
           backgroundColor: appointmentTheme.colors.primary,
-          borderRadius: 2,
+          borderRadius: 1,
         }} />
       </View>
 
@@ -73,7 +77,7 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
                 marginBottom: isVerySmallScreen ? appointmentTheme.spacing.sm : 0,
               }
             ]}>
-              {/* Step Circle */}
+              {/* Modern Step Circle */}
               <View
                 style={[
                   {
@@ -81,19 +85,23 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
                     height: circleSize,
                     borderRadius: circleSize / 2,
                     backgroundColor: isCompleted 
-                      ? appointmentTheme.colors.success 
+                      ? '#10B981' 
                       : isActive 
                       ? appointmentTheme.colors.primary 
-                      : appointmentTheme.colors.background.secondary,
+                      : '#F3F4F6',
                     justifyContent: 'center',
                     alignItems: 'center',
-                    borderWidth: 2,
+                    borderWidth: isCompleted || isActive ? 2 : 1,
                     borderColor: isCompleted 
-                      ? appointmentTheme.colors.success 
+                      ? '#10B981' 
                       : isActive 
                       ? appointmentTheme.colors.primary 
-                      : appointmentTheme.colors.border,
-                    ...appointmentTheme.shadows.md,
+                      : '#D1D5DB',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.1,
+                    shadowRadius: 2,
+                    elevation: 1,
                   }
                 ]}
               >
@@ -116,18 +124,18 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
                 )}
               </View>
               
-              {/* Step Label */}
+              {/* Modern Step Label */}
               <Text style={{ 
-                marginTop: 2,
+                marginTop: 3,
                 color: isActive 
                   ? appointmentTheme.colors.primary 
                   : isCompleted 
-                  ? appointmentTheme.colors.success 
-                  : appointmentTheme.colors.text.secondary, 
-                fontWeight: isActive ? '700' : '500',
+                  ? '#10B981' 
+                  : '#6B7280', 
+                fontWeight: isActive ? '600' : '500',
                 fontSize: labelFontSize,
                 textAlign: 'center' as const,
-                maxWidth: isVerySmallScreen ? 70 : undefined,
+                maxWidth: isVerySmallScreen ? 60 : undefined,
                 flexShrink: 1,
               }}>
                 {step.label}

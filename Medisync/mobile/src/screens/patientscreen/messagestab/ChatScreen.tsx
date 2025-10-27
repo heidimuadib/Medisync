@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useChat } from '../../shared_chat_messages/hooks/useChat';
@@ -13,6 +13,24 @@ export default function ChatScreen() {
   
   // Get the selected contact (doctor or staff) from route params
   const selectedContact = route.params?.doctor || route.params?.contact || null;
+
+  // PATCH: ensure id is not undefined, try common fallbacks
+  // Use useMemo to prevent re-creating this object on every render
+  const fixedContact = useMemo(() => {
+    const result = selectedContact
+      ? {
+          ...selectedContact,
+          id:
+            selectedContact.id ||
+            selectedContact.userId ||
+            selectedContact._id ||
+            selectedContact.uuid ||
+            null,
+        }
+      : null;
+    console.log('👤 ChatScreen - fixedContact:', result);
+    return result;
+  }, [selectedContact]);
 
   const goBackToMessages = () => {
     navigation.goBack();
@@ -30,11 +48,11 @@ export default function ChatScreen() {
     formatTime,
     formatDate,
     getInitials,
-  } = useChat(selectedContact);
+  } = useChat(fixedContact);
 
-  if (!selectedContact) {
+  if (!fixedContact) {
     return (
-      <View style={[styles.fullHeight, { height }] }>
+      <View style={styles.fullScreen}>
         <View style={styles.centerWrap}>
           <Text style={styles.textOnly}>No contact selected. Please go back and select a doctor or staff member to chat with.</Text>
         </View>
@@ -44,7 +62,7 @@ export default function ChatScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.fullHeight, { height }] }>
+      <View style={styles.fullScreen}>
         <View style={styles.centerWrap}>
           <View style={styles.spinner} />
           <Text style={styles.loadingText}>Loading messages...</Text>
@@ -74,11 +92,11 @@ export default function ChatScreen() {
   };
 
   return (
-    <View style={[styles.fullHeight, { height }] }>
+    <View style={styles.fullScreen}>
       <ChatLayout
-        contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
-        contactEmail={selectedContact.email}
-        initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
+        contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
+        contactEmail={fixedContact.email}
+        initials={getInitials(`${fixedContact.first_name} ${fixedContact.last_name}`)}
         userId={user?.id}
         messages={messages}
         newMessage={newMessage}
@@ -100,9 +118,9 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  fullHeight: {
+  fullScreen: {
     width: '100%',
-    maxHeight: '100%',
+    height: '100%',
   },
   centerWrap: {
     flex: 1,

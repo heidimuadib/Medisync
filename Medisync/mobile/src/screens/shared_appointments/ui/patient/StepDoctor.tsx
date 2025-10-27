@@ -8,34 +8,58 @@ interface StepDoctorProps {
   selectedDoctor: Doctor | null;
   onSelect: (doctor: Doctor) => void;
   onViewDoctor?: (doctor: Doctor) => void;
+  doctors?: Doctor[];
+  loading?: boolean;
+  error?: string | null;
+  refresh?: () => void;
 }
 
 const StepDoctor: React.FC<StepDoctorProps> = ({
   selectedDoctor,
   onSelect,
-  onViewDoctor
+  onViewDoctor,
+  doctors,
+  loading,
+  error,
+  refresh
 }) => {
+  const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Select a Doctor</Text>
-        <Text style={styles.subtitle}>Choose your preferred healthcare provider</Text>
+      <View style={[
+        styles.wrapper,
+        isWeb && {
+          maxWidth: 1510,
+          width: '100%',
+          alignSelf: 'center',
+          marginTop: 32,
+          marginBottom: 32,
+        },
+      ]}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Select a Doctor</Text>
+          <Text style={styles.subtitle}>Choose your preferred healthcare provider</Text>
+        </View>
+
+        <DoctorPicker
+          selectedDoctor={selectedDoctor}
+          onSelect={onSelect}
+          onViewDoctor={onViewDoctor}
+          doctors={doctors || []}
+          loading={loading || false}
+          error={error || undefined}
+          refresh={refresh || (() => {})}
+        />
+
+        {onViewDoctor && selectedDoctor && (
+          <TouchableOpacity
+            style={styles.viewDoctorButton}
+            onPress={() => onViewDoctor(selectedDoctor)}
+          >
+            <Text style={styles.viewDoctorButtonText}>View Doctor Details</Text>
+          </TouchableOpacity>
+        )}
       </View>
-
-      <DoctorPicker
-        selectedDoctor={selectedDoctor}
-        onSelect={onSelect}
-        onViewDoctor={onViewDoctor}
-      />
-
-      {onViewDoctor && selectedDoctor && (
-        <TouchableOpacity
-          style={styles.viewDoctorButton}
-          onPress={() => onViewDoctor(selectedDoctor)}
-        >
-          <Text style={styles.viewDoctorButtonText}>View Doctor Details</Text>
-        </TouchableOpacity>
-      )}
     </ScrollView>
   );
 };
@@ -47,6 +71,9 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     padding: appointmentTheme.spacing.lg,
+  },
+  wrapper: {
+    width: '100%',
   },
   header: {
     marginBottom: appointmentTheme.spacing.xl,

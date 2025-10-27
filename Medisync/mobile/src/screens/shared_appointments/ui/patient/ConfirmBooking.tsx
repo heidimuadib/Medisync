@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
+import { useToast } from '../../../../context/ToastContext';
+import { usePatient } from '../../../../context/PatientContext';
+
+const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
 
 interface ConfirmBookingProps {
   doctor: Doctor | null;
@@ -10,8 +14,22 @@ interface ConfirmBookingProps {
   reason: string;
   onReasonChange: (reason: string) => void;
   onConfirm: () => void;
+  onBack?: () => void;
   loading?: boolean;
   error?: string;
+  selectedPatient?: {
+    id: string;
+    first_name: string;
+    middle_name?: string;
+    last_name: string;
+    relationship_to_user: string;
+    date_of_birth?: string;
+    gender?: string;
+    address?: string;
+    primaryUserFirstName?: string;
+    primaryUserLastName?: string;
+  };
+  appointmentTarget?: 'SELF' | 'DEPENDENT';
 }
 
 export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
@@ -20,9 +38,18 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
   reason,
   onReasonChange,
   onConfirm,
+  onBack,
   loading,
   error,
+  selectedPatient,
+  appointmentTarget = 'SELF',
 }) => {
+  const { showToast } = useToast();
+  const { selectedPatient: contextPatient } = usePatient();
+  
+  // Use selectedPatient prop or fallback to context patient
+  const currentPatient = selectedPatient || contextPatient;
+
   const formatDate = (dateString: string | null) => {
     if (!dateString) return '-';
     const date = new Date(dateString);
@@ -32,6 +59,39 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
       month: 'long',
       day: 'numeric'
     });
+  };
+
+  const getPatientDisplayName = () => {
+    if (!currentPatient) return 'Not Selected';
+    const fullName = `${currentPatient.first_name} ${currentPatient.middle_name || ''} ${currentPatient.last_name}`.trim();
+    return fullName;
+  };
+
+  const getPatientType = () => {
+    if (!currentPatient) return '';
+    return currentPatient.relationship_to_user === 'SELF' ? 'Primary Patient' : 'Dependent Patient';
+  };
+
+  const getPatientAge = () => {
+    if (!currentPatient?.date_of_birth) return '';
+    const today = new Date();
+    const birthDate = new Date(currentPatient.date_of_birth);
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return `${age} years old`;
+  };
+
+  const getPatientGender = () => {
+    if (!currentPatient?.gender) return '';
+    return currentPatient.gender;
+  };
+
+  const getPatientAddress = () => {
+    if (!currentPatient?.address) return '';
+    return currentPatient.address;
   };
 
   return (
@@ -52,12 +112,7 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
             <Text style={styles.headerSubtitle}>Review your booking details before confirming</Text>
           </View>
 
-          {/* Error Display */}
-          {error && (
-            <View style={styles.errorCard}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          )}
+          {/* Error Display - Removed inline error card, now uses Toast system */}
 
           {/* Doctor Information Card */}
           <View style={styles.doctorCard}>
@@ -68,7 +123,7 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
             <View style={styles.doctorInfo}>
               <ProfileImage 
                 user={doctor} 
-                size={60} 
+                size={48} 
                 backgroundColor={appointmentTheme.colors.primary}
                 textColor={appointmentTheme.colors.white}
                 showBorder={true}
@@ -100,6 +155,43 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
             </View>
           </View>
 
+          {/* Patient Information Card */}
+          <View style={styles.detailsCard}>
+            <Text style={styles.cardTitle}>Patient Details</Text>
+            {/* Full Name & Patient Type */}
+            <View style={styles.detailRow}>
+              <View style={styles.detailIcon}><Text style={styles.detailIconText}>👤</Text></View>
+              <View style={styles.detailContent}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={styles.detailValue}>{getPatientDisplayName()}</Text>
+                  {!!currentPatient && (
+                    <Text style={styles.patientType}>{getPatientType()}</Text>
+                  )}
+                </View>
+              </View>
+            </View>
+            {/* Age/Gender */}
+            {(getPatientAge() || getPatientGender()) && (
+              <View style={styles.detailRow}>
+                <View style={styles.detailIcon}><Text style={styles.detailIconText}>ℹ️</Text></View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Age & Gender</Text>
+                  <Text style={styles.detailValue}>{[getPatientAge(), getPatientGender()].filter(Boolean).join(' • ')}</Text>
+                </View>
+              </View>
+            )}
+            {/* Address */}
+            {getPatientAddress() && (
+              <View style={styles.detailRow}>
+                <View style={styles.detailIcon}><Text style={styles.detailIconText}>📍</Text></View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Address</Text>
+                  <Text style={styles.detailValue}>{getPatientAddress()}</Text>
+                </View>
+              </View>
+            )}
+          </View>
+
           {/* Appointment Details Card */}
           <View style={styles.detailsCard}>
             <Text style={styles.cardTitle}>Appointment Details</Text>
@@ -111,16 +203,6 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Date</Text>
                 <Text style={styles.detailValue}>{formatDate(date)}</Text>
-              </View>
-            </View>
-            
-            <View style={styles.detailRow}>
-              <View style={styles.detailIcon}>
-                <Text style={styles.detailIconText}>⏰</Text>
-              </View>
-              <View style={styles.detailContent}>
-                <Text style={styles.detailLabel}>Time</Text>
-                <Text style={styles.detailValue}>To be confirmed</Text>
               </View>
             </View>
           </View>
@@ -145,25 +227,53 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
             />
           </View>
 
-          {/* Confirm Button */}
-          <TouchableOpacity
-            onPress={onConfirm}
-            disabled={loading}
-            activeOpacity={0.8}
-            style={[
-              styles.confirmButton,
-              { 
-                backgroundColor: loading 
-                  ? appointmentTheme.colors.background.secondary 
-                  : appointmentTheme.colors.success,
-                opacity: loading ? 0.7 : 1,
-              }
-            ]}
-          >
-            <Text style={styles.confirmButtonText}>
-              {loading ? 'Booking Appointment...' : 'Confirm Booking'}
-            </Text>
-          </TouchableOpacity>
+          {/* Action Buttons */}
+          <View style={{ flexDirection: 'row', justifyContent: onBack && isWeb ? 'space-between' : 'center', alignItems: 'center', width: '100%' }}>
+            {onBack && isWeb && (
+              <TouchableOpacity
+                onPress={() => {
+                  onBack();
+                }}
+                style={[
+                  styles.backButton,
+                  {
+                    minWidth: 110,
+                    maxWidth: 160,
+                    paddingHorizontal: 22,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }
+                ]}
+              >
+                <Text style={styles.backButtonText}>← Back</Text>
+              </TouchableOpacity>
+            )}
+            
+            <View style={{ flex: onBack && isWeb ? 1 : 0 }} />
+            
+            <TouchableOpacity
+              onPress={onConfirm}
+              disabled={loading}
+              activeOpacity={0.8}
+              style={[
+                styles.confirmButton,
+                { 
+                  backgroundColor: loading 
+                    ? appointmentTheme.colors.background.secondary 
+                    : appointmentTheme.colors.success,
+                  opacity: loading ? 0.7 : 1,
+                  minWidth: isWeb ? 110 : 110,
+                  maxWidth: isWeb ? 160 : 160,
+                  paddingHorizontal: isWeb ? 12 : 22,
+                }
+              ]}
+            >
+              <Text style={styles.confirmButtonText} numberOfLines={1}>
+                {loading ? 'Booking Appointment...' : 'Confirm Booking'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -176,32 +286,38 @@ const styles = StyleSheet.create({
     backgroundColor: appointmentTheme.colors.background.primary,
   },
   scrollContent: {
-    padding: appointmentTheme.spacing.lg,
-    paddingBottom: appointmentTheme.spacing.xl,
+    padding: appointmentTheme.spacing.md,
+    paddingBottom: appointmentTheme.spacing.lg,
   },
   confirmationContainer: {
     backgroundColor: appointmentTheme.colors.white,
-    borderRadius: 20,
-    padding: appointmentTheme.spacing.lg,
+    borderRadius: 16,
+    marginTop: -10,
+    marginBottom: -15,
+    padding: appointmentTheme.spacing.md,
+    paddingHorizontal: isWeb ? appointmentTheme.spacing.lg : appointmentTheme.spacing.lg,
+    maxWidth: isWeb ? 1500 : '100%',
+    width: '100%',
+    alignSelf: 'center',
     ...appointmentTheme.shadows.lg,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
   },
   headerSection: {
     alignItems: 'center',
-    marginBottom: appointmentTheme.spacing.xl,
-    paddingBottom: appointmentTheme.spacing.lg,
+    marginBottom: appointmentTheme.spacing.lg,
+    paddingBottom: appointmentTheme.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: appointmentTheme.colors.border,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '700',
     color: appointmentTheme.colors.text.primary,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   headerSubtitle: {
-    fontSize: 14,
+    fontSize: 12,
     color: appointmentTheme.colors.text.secondary,
     textAlign: 'center',
   },
@@ -220,19 +336,19 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   doctorCard: {
-    marginBottom: appointmentTheme.spacing.lg,
-    padding: appointmentTheme.spacing.lg,
+    marginBottom: appointmentTheme.spacing.md,
+    padding: appointmentTheme.spacing.md,
     backgroundColor: appointmentTheme.colors.background.primary,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
   },
   doctorHeader: {
-    marginBottom: appointmentTheme.spacing.md,
+    marginBottom: appointmentTheme.spacing.sm,
   },
   cardTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
     color: appointmentTheme.colors.text.primary,
   },
   doctorInfo: {
@@ -241,105 +357,134 @@ const styles = StyleSheet.create({
   },
   doctorDetails: {
     flex: 1,
-    marginLeft: appointmentTheme.spacing.md,
+    marginLeft: appointmentTheme.spacing.sm,
   },
   doctorName: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
     color: appointmentTheme.colors.text.primary,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   doctorSpecialization: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '500',
     color: appointmentTheme.colors.primary,
     fontStyle: 'italic',
-    marginBottom: 2,
+    marginBottom: 1,
   },
   doctorExperience: {
-    fontSize: 12,
+    fontSize: 10,
     color: appointmentTheme.colors.text.secondary,
   },
   detailsCard: {
-    marginBottom: appointmentTheme.spacing.lg,
-    padding: appointmentTheme.spacing.lg,
+    marginBottom: appointmentTheme.spacing.md,
+    padding: appointmentTheme.spacing.md,
     backgroundColor: appointmentTheme.colors.background.primary,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
   },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: appointmentTheme.spacing.md,
+    marginBottom: appointmentTheme.spacing.sm,
   },
   detailIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: appointmentTheme.colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: appointmentTheme.spacing.md,
+    marginRight: appointmentTheme.spacing.sm,
   },
   detailIconText: {
-    fontSize: 18,
+    fontSize: 14,
   },
   detailContent: {
     flex: 1,
   },
   detailLabel: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '600',
     color: appointmentTheme.colors.text.secondary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 2,
+    marginBottom: 1,
   },
   detailValue: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: appointmentTheme.colors.text.primary,
   },
+  patientType: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: appointmentTheme.colors.primary,
+    fontStyle: 'italic',
+    marginLeft: appointmentTheme.spacing.sm,
+  },
   reasonCard: {
-    marginBottom: appointmentTheme.spacing.xl,
-    padding: appointmentTheme.spacing.lg,
+    marginBottom: appointmentTheme.spacing.lg,
+    padding: appointmentTheme.spacing.md,
     backgroundColor: appointmentTheme.colors.background.primary,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
   },
   reasonSubtitle: {
-    fontSize: 14,
+    fontSize: 12,
     color: appointmentTheme.colors.text.secondary,
-    marginBottom: appointmentTheme.spacing.md,
-    lineHeight: 20,
+    marginBottom: appointmentTheme.spacing.sm,
+    lineHeight: 16,
   },
   reasonInput: {
     backgroundColor: appointmentTheme.colors.white,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
-    padding: appointmentTheme.spacing.md,
-    fontSize: 16,
+    padding: appointmentTheme.spacing.sm,
+    fontSize: 14,
     color: appointmentTheme.colors.text.primary,
     textAlignVertical: 'top',
-    minHeight: 100,
+    minHeight: 80,
     ...appointmentTheme.shadows.sm,
+  },
+  actionButtonsContainer: {
+    flexDirection: 'row',
+    gap: appointmentTheme.spacing.md,
+  },
+  backButton: {
+    backgroundColor: appointmentTheme.colors.background.secondary,
+    paddingVertical: appointmentTheme.spacing.md,
+    paddingHorizontal: appointmentTheme.spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: appointmentTheme.colors.border,
+    minWidth: 100,
+  },
+  backButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: appointmentTheme.colors.text.primary,
   },
   confirmButton: {
     backgroundColor: appointmentTheme.colors.success,
-    paddingVertical: appointmentTheme.spacing.lg,
-    paddingHorizontal: appointmentTheme.spacing.xl,
-    borderRadius: 16,
+    paddingVertical: appointmentTheme.spacing.md,
+    paddingHorizontal: appointmentTheme.spacing.lg,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     ...appointmentTheme.shadows.lg,
+    flex: 1,
   },
   confirmButtonText: {
-    fontSize: 18,
+    fontSize: 12,
     fontWeight: '700',
     color: appointmentTheme.colors.white,
+    textAlign: 'center',
   },
 });
 

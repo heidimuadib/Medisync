@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { queueService } from '../../services/queue.service';
+import LinearGradient from '../Gradient';
 
 interface Props {
   doctorId: string; // prefer doctor user_id; fallback internal id
@@ -46,13 +47,25 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
 
   return (
     <View style={styles.container}>
+      {/* Gradient Background */}
+      <LinearGradient
+        colors={['#FFFFFF', '#EFF6FF', '#DBEAFE', '#BFDBFE', '#FFFFFF']}
+        style={styles.gradientBackground}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      />
+      
+      {/* Decorative Corner */}
+      <View style={styles.decorativeCorner} />
+
+      {/* Header */}
       <View style={styles.header}>
         <View style={styles.iconContainer}>
           <Text style={styles.icon}>⏭️</Text>
         </View>
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>Next & Upcoming</Text>
-          <Text style={styles.subtitle}>Queue progression</Text>
+          <Text style={styles.title}>Upcoming Queue</Text>
+          <Text style={styles.subtitle}>Patients waiting ahead</Text>
         </View>
       </View>
 
@@ -125,47 +138,204 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: '#000',
+    borderRadius: 18,
+    padding: 18,
+    marginHorizontal: 8,
+    marginBottom: 14,
+    shadowColor: '#3B82F6',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 5,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: 'rgba(255,255,255,0.8)',
+    position: 'relative',
+    overflow: 'hidden',
   },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  iconContainer: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#f3e8ff', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  
+  gradientBackground: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 18,
+  },
+  
+  decorativeCorner: {
+    position: 'absolute',
+    top: -20,
+    right: -20,
+    width: 120,
+    height: 120,
+    backgroundColor: 'rgba(59, 130, 246, 0.08)',
+    borderBottomLeftRadius: 120,
+    transform: [{ rotate: '15deg' }],
+  },
+  
+  header: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginBottom: 10,
+    zIndex: 10,
+  },
+  iconContainer: { 
+    width: 34, 
+    height: 34, 
+    borderRadius: 17, 
+    backgroundColor: '#DBEAFE', 
+    alignItems: 'center', 
+    justifyContent: 'center', 
+    marginRight: 10,
+  },
   icon: { fontSize: 18 },
   titleContainer: { flex: 1 },
-  title: { fontSize: 16, fontWeight: '700', color: '#1e293b', letterSpacing: -0.5, marginBottom: 2 },
-  subtitle: { fontSize: 12, color: '#64748b', fontWeight: '500' },
-  loadingWrap: { alignItems: 'center', paddingVertical: 12 },
-  loadingText: { marginTop: 8, fontSize: 12, color: '#64748b', fontWeight: '500' },
-  content: { paddingLeft: 0 },
-  queueInfo: { backgroundColor: '#faf5ff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e9d5ff' },
-  nextSection: { marginBottom: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: '#e9d5ff' },
+  title: { 
+    fontSize: 15, 
+    fontWeight: '700', 
+    color: '#1E40AF', 
+    marginBottom: 2,
+  },
+  subtitle: { 
+    fontSize: 12, 
+    color: '#6B7280', 
+    fontWeight: '500' 
+  },
+  loadingWrap: { 
+    alignItems: 'center', 
+    paddingVertical: 12,
+    zIndex: 10,
+  },
+  loadingText: { 
+    marginTop: 8, 
+    fontSize: 12, 
+    color: '#6B7280', 
+    fontWeight: '500' 
+  },
+  content: { 
+    marginTop: 4,
+    zIndex: 10,
+  },
+  queueInfo: { 
+    backgroundColor: '#EFF6FF', 
+    borderRadius: 12, 
+    padding: 12, 
+    borderWidth: 1, 
+    borderColor: '#BFDBFE',
+    zIndex: 10,
+  },
+  nextSection: { 
+    marginBottom: 12, 
+    paddingBottom: 12, 
+    borderBottomWidth: 1, 
+    borderBottomColor: '#DBEAFE' 
+  },
   upcomingSection: {},
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  sectionTitle: { fontSize: 14, fontWeight: '600', color: '#1e293b', letterSpacing: -0.3 },
-  nextPatientInfo: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
-  queueNumberLabel: { fontSize: 12, color: '#64748b', fontWeight: '600', marginRight: 6 },
-  queueNumber: { fontSize: 20, fontWeight: '800', color: '#8b5cf6', letterSpacing: -1 },
-  statusIndicator: { flexDirection: 'row', alignItems: 'center' },
-  statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#8b5cf6', marginRight: 6 },
-  statusText: { fontSize: 12, color: '#8b5cf6', fontWeight: '600' },
-  scrollContent: { paddingRight: 16 },
-  queueItem: { backgroundColor: '#f8fafc', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6, borderWidth: 1, borderColor: '#e2e8f0', flexDirection: 'row', alignItems: 'center' },
-  moreItem: { backgroundColor: '#f1f5f9', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginRight: 6, borderWidth: 1, borderColor: '#cbd5e1', alignItems: 'center', justifyContent: 'center' },
-  moreText: { fontSize: 11, fontWeight: '600', color: '#64748b' },
-  emptyStateContainer: { backgroundColor: '#faf5ff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#e9d5ff' },
-  emptyState: { alignItems: 'center', paddingVertical: 8 },
-  emptyIconContainer: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#f3e8ff', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  emptyIcon: { fontSize: 20 },
-  emptyTitle: { fontSize: 14, fontWeight: '600', color: '#8b5cf6', marginBottom: 4, letterSpacing: -0.3 },
-  emptyDescription: { fontSize: 12, color: '#a78bfa', textAlign: 'center', lineHeight: 16 },
+  sectionHeader: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between', 
+    marginBottom: 8 
+  },
+  sectionTitle: { 
+    fontSize: 13, 
+    fontWeight: '600', 
+    color: '#1E40AF',
+  },
+  nextPatientInfo: { 
+    flexDirection: 'row', 
+    alignItems: 'baseline', 
+    marginBottom: 8 
+  },
+  queueNumberLabel: { 
+    fontSize: 12, 
+    color: '#64748B', 
+    fontWeight: '600', 
+    marginRight: 4 
+  },
+  queueNumber: { 
+    fontSize: 24, 
+    fontWeight: '800', 
+    color: '#3B82F6', 
+    letterSpacing: -0.8 
+  },
+  statusIndicator: { 
+    flexDirection: 'row', 
+    alignItems: 'center' 
+  },
+  statusDot: { 
+    width: 6, 
+    height: 6, 
+    borderRadius: 3, 
+    backgroundColor: '#3B82F6', 
+    marginRight: 6 
+  },
+  statusText: { 
+    fontSize: 12, 
+    color: '#3B82F6', 
+    fontWeight: '600' 
+  },
+  scrollContent: { 
+    paddingRight: 16 
+  },
+  queueItem: { 
+    backgroundColor: '#F8FAFC', 
+    paddingHorizontal: 12, 
+    paddingVertical: 8, 
+    borderRadius: 10, 
+    marginRight: 8, 
+    borderWidth: 1, 
+    borderColor: '#E2E8F0', 
+    flexDirection: 'row', 
+    alignItems: 'center' 
+  },
+  moreItem: { 
+    backgroundColor: '#F1F5F9', 
+    paddingHorizontal: 12, 
+    paddingVertical: 8, 
+    borderRadius: 10, 
+    marginRight: 8, 
+    borderWidth: 1, 
+    borderColor: '#CBD5E1', 
+    alignItems: 'center', 
+    justifyContent: 'center',
+    minWidth: 40,
+  },
+  moreText: { 
+    fontSize: 11, 
+    fontWeight: '600', 
+    color: '#64748B' 
+  },
+  emptyStateContainer: { 
+    backgroundColor: '#EFF6FF', 
+    borderRadius: 12, 
+    padding: 14, 
+    borderWidth: 1, 
+    borderColor: '#BFDBFE',
+  },
+  emptyState: { 
+    alignItems: 'center', 
+  },
+  emptyIconContainer: { 
+    width: 42, 
+    height: 42, 
+    borderRadius: 21, 
+    backgroundColor: '#DBEAFE', 
+    alignItems: 'center', 
+    justifyContent: 'center', 
+    marginBottom: 8 
+  },
+  emptyIcon: { 
+    fontSize: 20 
+  },
+  emptyTitle: { 
+    fontSize: 14, 
+    fontWeight: '700', 
+    color: '#1E40AF', 
+    marginBottom: 4 
+  },
+  emptyDescription: { 
+    fontSize: 12, 
+    color: '#3B82F6', 
+    textAlign: 'center', 
+    lineHeight: 17 
+  },
 });
 
 

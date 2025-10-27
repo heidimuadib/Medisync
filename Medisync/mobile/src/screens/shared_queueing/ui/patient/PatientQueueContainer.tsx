@@ -496,12 +496,12 @@ export default function PatientQueueContainer() {
 
   return (
     <SafeAreaView style={containerStyle}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBackToDoctorSelection} style={styles.backButton}>
-          <Text style={styles.backButtonText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Queue - Dr. {(selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || '')} {(selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || '')}</Text>
-      </View>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={handleBackToDoctorSelection} style={styles.backButton}>
+            <Text style={styles.backButtonText}>← Back</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>Queue - Dr. {(selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || '')} {(selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || '')}</Text>
+        </View>
       
       <ScrollView 
         contentContainerStyle={scrollContentStyle}
@@ -581,7 +581,7 @@ export default function PatientQueueContainer() {
           onCompleteProfile={() => {}} 
         />
       
-      <QueueToast toast={toast} hideToast={hideToast} />
+        <QueueToast toast={toast} hideToast={hideToast} />
     </SafeAreaView>
   );
 }
@@ -590,23 +590,23 @@ const styles = StyleSheet.create({
   // Mobile styles
   container: { 
     flex: 1, 
-    backgroundColor: '#f8fafc' 
+    backgroundColor: '#FFFFFF'
   },
   scrollContent: { 
-    paddingBottom: 120,
+    paddingBottom: 5    ,
     paddingHorizontal: 0,
   },
   
   // Web styles
   containerWeb: { 
     flex: 1, 
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#FFFFFF',
     maxWidth: 1200,
     marginHorizontal: 'auto',
     paddingHorizontal: 20
   },
   scrollContentWeb: { 
-    paddingBottom: 120,
+    paddingBottom: 40,
     paddingHorizontal: 0,
   },
   
@@ -615,23 +615,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: 2,
+    paddingBottom: 8,
   },
   backButton: {
-    marginRight: 12,
+    marginRight: 8,
     paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
   },
   backButtonText: {
     fontSize: 16,
-    color: '#3b82f6',
+    color: '#3B82F6',
     fontWeight: '600',
   },
   title: { 
     fontSize: 22, 
     fontWeight: '800', 
-    color: '#0f172a',
+    color: '#0F172A',
     flex: 1,
   },
   loadingWrap: { 
@@ -641,11 +641,11 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 14,
-    color: '#64748b',
+    color: '#64748B',
     fontWeight: '500',
   },
   error: { 
-    color: '#ef4444', 
+    color: '#EF4444', 
     marginHorizontal: 16, 
     marginTop: 8 
   },
@@ -693,8 +693,8 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
   },
   cardsSection: {
-    paddingHorizontal: 16,
-    marginBottom: 12,
+    paddingHorizontal: 4,
+    marginBottom: 6,
   },
   sectionTitle: {
     fontSize: 18,

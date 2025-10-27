@@ -109,12 +109,12 @@ export default function registerSocketHandlers(io: Server) {
     });
 
     socket.on('chat:join', ({ roomId }) => {
-      
+      console.log('🔌 Socket joining rooms:', roomId);
       // Join both room formats for compatibility
       // chat:dm: prefix for web clients, no prefix for mobile clients
       socket.join(`chat:dm:${roomId}`);
       socket.join(roomId);
-      
+      console.log('✅ Socket joined:', roomId, 'and chat:dm:' + roomId);
     });
 
     socket.on('chat:leave', ({ roomId }) => {
@@ -259,7 +259,11 @@ export default function registerSocketHandlers(io: Server) {
           ts: Date.now()
         };
         
+        // Emit to both room formats to ensure all clients receive the message
+        console.log('📤 Broadcasting message to rooms:', { roomId, messageToEmit });
         io.to(`chat:dm:${roomId}`).emit('chat:message', messageToEmit);
+        io.to(roomId).emit('chat:message', messageToEmit);
+        console.log('✅ Message broadcasted to', roomId, 'and chat:dm:' + roomId);
         
         // Stop typing indicator after sending message
         const userStatus = onlineUsers.get(senderId);

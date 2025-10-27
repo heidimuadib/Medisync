@@ -120,52 +120,49 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                         variant === 'detailed' ? styles.detailedContainer : 
                         styles.defaultContainer;
 
-  // Platform-specific styles
+  // Enhanced platform-specific styles for patient stats
   const getPlatformStyles = () => {
     const baseStyles = {
       container: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#FAFBFC',
         borderRadius: 12,
-        padding: isWeb ? 20 : 16,
-        // Small margins for better appearance
-        marginHorizontal: isLargeScreen ? 0 : 6,
-        marginVertical: 8,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-        width: '100%'
-      },
-      compactContainer: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 8,
-        padding: isWeb ? 16 : 12,
-        // Small margins for better appearance
-        marginHorizontal: isLargeScreen ? 0 : 6,
+        padding: isWeb ? 12 : 10,
+        marginHorizontal: isLargeScreen ? 0 : 2,
         marginVertical: 4,
         shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 4,
+        elevation: 2,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+        width: '100%',
+      },
+      compactContainer: {
+        backgroundColor: '#FAFBFC',
+        borderRadius: 10,
+        padding: isWeb ? 10 : 8,
+        marginHorizontal: isLargeScreen ? 0 : 4,
+        marginVertical: 3,
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
+        shadowOpacity: 0.06,
+        shadowRadius: 3,
         elevation: 2,
         borderWidth: 1,
         borderColor: '#E5E7EB',
       },
       detailedContainer: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#FAFBFC',
         borderRadius: 16,
-        padding: isWeb ? 24 : 20,
-        // Small margins for better appearance
-        marginHorizontal: isLargeScreen ? 0 : 6,
-        marginVertical: 12,
+        padding: isWeb ? 20 : 16,
+        marginHorizontal: isLargeScreen ? 0 : 12,
+        marginVertical: 8,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
+        shadowOpacity: 0.12,
         shadowRadius: 8,
-        elevation: 5,
+        elevation: 4,
         borderWidth: 1,
         borderColor: '#E5E7EB',
       }
@@ -200,20 +197,30 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         </View>
       )}
 
-      {/* Header with loading indicator - only for non-doctors */}
-      {userRole !== UserRole.DOCTOR && (
-        <View style={styles.header}>
-          <Text style={styles.subtitle}>
-            Today's appointment statistics
-          </Text>
-        </View>
-      )}
+       {/* Enhanced Header Section for Patient Stats */}
+       {userRole === UserRole.PATIENT && (
+         <View style={styles.patientHeaderSection}>
+           <View style={styles.patientHeaderContent}>
+             <Text style={styles.patientHeaderTitle}>Your Appointments</Text>
+             <Text style={styles.patientHeaderSubtitle}>Stay on top of your healthcare schedule</Text>
+           </View>
+         </View>
+       )}
+
+       {/* Header with loading indicator - only for non-doctors */}
+       {userRole !== UserRole.DOCTOR && userRole !== UserRole.PATIENT && (
+         <View style={styles.header}>
+           <Text style={styles.subtitle}>
+             Today's appointment statistics
+           </Text>
+         </View>
+       )}
 
       {/* Modern Stats Grid */}
       <View style={[
         styles.statsGrid,
         loading && styles.loadingStats,
-        variant === 'compact' && { marginTop: 4 }
+        variant === 'compact' && { marginTop: 2 }
       ]}>
         {statItems.map((item, index) => (
           <View
@@ -224,41 +231,56 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 width: userRole === UserRole.DOCTOR
                   ? (index < 3 ? '32%' : '48%')
                   : (variant === 'compact' ? (statItems.length === 3 ? '31%' : '31%') : (statItems.length === 3 ? '32%' : '48%')),
-                marginBottom: variant === 'compact' ? 4 : 8
+                marginBottom: variant === 'compact' ? 2 : 4
               }
             ]}
           >
-            <TouchableOpacity
-              activeOpacity={onStatPress ? 0.7 : 1}
-              onPress={() => onStatPress && onStatPress(item.key)}
-              style={[
-                styles.statCard,
-                { backgroundColor: item.bgColor },
-                variant === 'compact' && { padding: 6, minHeight: 36 }
-              ]}
-            >
-              <Text style={[
-                styles.statValue,
-                { 
-                  color: item.color,
-                fontSize: variant === 'compact' ? 16 : variant === 'detailed' ? 28 : 24,
-                lineHeight: variant === 'compact' ? 18 : 28,
-                marginBottom: variant === 'compact' ? 2 : 3,
-                }
-              ]}>
-                {item.value}
-              </Text>
-              <Text style={[
-                styles.statLabel,
-                { 
-                  color: item.color,
-                fontSize: variant === 'compact' ? 9 : 12,
-                textAlign: 'center' as const,
-                }
-              ]}>
-                {item.label}
-              </Text>
-            </TouchableOpacity>
+             <TouchableOpacity
+               activeOpacity={onStatPress ? 0.7 : 1}
+               onPress={() => onStatPress && onStatPress(item.key)}
+               style={[
+                 styles.statCard,
+                 { backgroundColor: item.bgColor },
+                 variant === 'compact' && { padding: 6, minHeight: 18, borderRadius: 8 },
+                 // Enhanced styling for patient stats
+                 userRole === UserRole.PATIENT && styles.patientStatCard,
+               ]}
+             >
+               {/* Add icon for patient stats */}
+               {userRole === UserRole.PATIENT && (
+                 <View style={styles.statIconContainer}>
+                   <Text style={styles.statIcon}>
+                     {item.key === 'upcoming' ? '📅' : 
+                      item.key === 'today' ? '⏰' : 
+                      item.key === 'completed' ? '✅' : '📊'}
+                   </Text>
+                 </View>
+               )}
+               
+               <Text style={[
+                 styles.statValue,
+                 { 
+                   color: item.color,
+                   fontSize: variant === 'compact' ? 18 : variant === 'detailed' ? 28 : 24,
+                   lineHeight: variant === 'compact' ? 20 : 28,
+                   marginBottom: variant === 'compact' ? 4 : 3,
+                 },
+                 userRole === UserRole.PATIENT && styles.patientStatValue,
+               ]}>
+                 {item.value}
+               </Text>
+               <Text style={[
+                 styles.statLabel,
+                 { 
+                   color: item.color,
+                   fontSize: variant === 'compact' ? 10 : 12,
+                   textAlign: 'center' as const,
+                 },
+                 userRole === UserRole.PATIENT && styles.patientStatLabel,
+               ]}>
+                 {item.label}
+               </Text>
+             </TouchableOpacity>
           </View>
         ))}
       </View>
@@ -365,7 +387,7 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 10,
     alignItems: 'center',
-    minHeight: 42,
+    minHeight: 20,
     justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -386,6 +408,61 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
+  },
+  // Enhanced patient-specific styles
+  patientHeaderSection: {
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  patientHeaderContent: {
+    alignItems: 'center',
+  },
+  patientHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 2,
+    textAlign: 'center',
+  },
+  patientHeaderSubtitle: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  patientStatCard: {
+    borderRadius: 8,
+    padding: 8,
+    minHeight: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
+  },
+  statIconContainer: {
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  statIcon: {
+    fontSize: 16,
+  },
+  patientStatValue: {
+    fontSize: 16,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 1,
+  },
+  patientStatLabel: {
+    fontSize: 9,
+    fontWeight: '600',
+    textAlign: 'center',
+    textTransform: 'uppercase',
+    letterSpacing: 0.10,
   },
 });
 

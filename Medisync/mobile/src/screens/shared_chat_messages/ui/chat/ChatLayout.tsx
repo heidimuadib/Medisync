@@ -87,9 +87,70 @@ export default function ChatLayout(props: Props) {
     }
   }, [loading, messages.length]);
 
+  // Common content for both iOS and Android
+  const renderMessagesAndInput = () => (
+    <>
+      {loading ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size="large" color="#60a5fa" />
+          <Text style={{ color: '#9ca3af', marginTop: 8 }}>Loading chat…</Text>
+        </View>
+      ) : (
+        <ScrollView
+          ref={scrollViewRef}
+          style={styles.messagesScrollView}
+          contentContainerStyle={styles.messagesContent}
+          showsVerticalScrollIndicator={false}
+          scrollEnabled={true}
+          removeClippedSubviews={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {!loading && messages.length === 0 && (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 400 }}>
+              <Text style={{ fontSize: 32, color: '#60a5fa', marginBottom: 10 }}>💬</Text>
+              <Text style={{ color: '#2563eb', fontWeight: '700', fontSize: 17, marginBottom: 2 }}>No messages yet</Text>
+              <Text style={{ color: '#64748b', fontSize: 13 }}>Start the conversation!</Text>
+            </View>
+          )}
+          {messages.length > 0 && messages.map((m) => {
+            const mine = String(m.senderId) === String(userId);
+            return (
+              <View key={m.id} style={{ marginVertical: 6, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+                <View style={{
+                  maxWidth: '80%',
+                  backgroundColor: mine ? '#1f2937' : '#0f172a',
+                  borderWidth: 1,
+                  borderColor: '#111827',
+                  padding: 10,
+                  borderRadius: 12
+                }}>
+                  <Text style={{ color: 'white' }}>{m.content}</Text>
+                  <Text style={{ color: '#9ca3af', fontSize: 11, marginTop: 4, textAlign: 'right' }}>
+                    {formatTime(m.timestamp)}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+          <View ref={messagesEndRef} style={{ height: 20 }} />
+          {isTyping ? <Text style={{ color: '#9ca3af', fontSize: 12, marginTop: 6 }}>Typing…</Text> : null}
+        </ScrollView>
+      )}
+      <MessageInput
+        value={newMessage}
+        onChange={onChangeMessage}
+        onSend={onSend}
+        onAttach={onAttach || (() => {})}
+        onEmoji={onEmoji || (() => {})}
+        onVoice={onVoice || (() => {})}
+        onCamera={onCamera || (() => {})}
+      />
+    </>
+  );
+
   return (
     <SafeAreaView style={styles.container}>
-      {/* Fixed Header */}
+      {/* Header - Always fixed at top */}
       <View style={styles.header}>
         <TouchableOpacity onPress={onBack} style={styles.backBtn}>
           <Text style={styles.backBtnText}>&larr;</Text>
@@ -107,45 +168,20 @@ export default function ChatLayout(props: Props) {
         </View>
       </View>
 
-      {/* Messages + Input shift with keyboard */}
-      <KeyboardAvoidingView
-        style={styles.chatContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0} // adjust for header height
-      >
-        {/* Messages */}
-        <View style={styles.body}>
-          <MessagesList
-            messages={messages}
-            userId={userId}
-            loading={loading}
-            loadingMore={loadingMore}
-            hasMoreMessages={hasMoreMessages}
-            onLoadMore={onLoadMore}
-            renderBubble={(m, mine) => (
-              <>
-                {!mine && <MessageAvatar name={contactName} size={32} />}
-                <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}>
-                  <Text style={styles.bubbleText}>{m.content}</Text>
-                  <Text style={styles.bubbleTime}>{formatTime(m.timestamp)}</Text>
-                </View>
-              </>
-            )}
-          />
-          {isTyping ? <Text style={styles.typingText}>Typing…</Text> : null}
+      {/* Chat Content - ScrollView + Input */}
+      {Platform.OS === 'ios' ? (
+        <KeyboardAvoidingView
+          style={styles.chatContent}
+          behavior="padding"
+          keyboardVerticalOffset={0}
+        >
+          {renderMessagesAndInput()}
+        </KeyboardAvoidingView>
+      ) : (
+        <View style={styles.chatContent}>
+          {renderMessagesAndInput()}
         </View>
-
-        {/* Input */}
-        <MessageInput
-          value={newMessage}
-          onChange={onChangeMessage}
-          onSend={onSend}
-          onAttach={onAttach || (() => {})}
-          onEmoji={onEmoji || (() => {})}
-          onVoice={onVoice || (() => {})}
-          onCamera={onCamera || (() => {})}
-        />
-      </KeyboardAvoidingView>
+      )}
     </SafeAreaView>
   );
 }
@@ -153,32 +189,31 @@ export default function ChatLayout(props: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
-    shadowColor: '#3b82f6',
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    width: '100%',
+    backgroundColor: '#ffffff',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#e0e7ef',
-    gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    zIndex: 1000,
+    backgroundColor: '#ffffff',
+    height: 60,
+  },
+  chatContent: {
+    flex: 1,
   },
   backBtn: {
-    paddingRight: 12,
-    paddingVertical: 4,
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
   },
   backBtnText: {
     color: '#3b82f6',
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '700',
   },
   avatarWrap: {
@@ -188,7 +223,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1d4ed8',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 12,
     shadowColor: '#3b82f6',
     shadowOpacity: 0.18,
     shadowRadius: 8,
@@ -196,89 +231,28 @@ const styles = StyleSheet.create({
   avatarText: {
     color: 'white',
     fontWeight: '800',
-    fontSize: 18,
+    fontSize: 16,
     letterSpacing: 1.2,
   },
   contactName: {
     color: '#0f172a',
     fontWeight: '700',
     fontSize: 16,
+    marginBottom: 2,
   },
   contactEmail: {
     color: '#64748b',
     fontSize: 13,
-    marginTop: 2,
-  },
-  body: {
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingTop: 8,
-  },
-  loadingWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    color: '#64748b',
-    marginTop: 8,
-  },
-  messageRow: {
-    marginVertical: 6,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-  },
-  messageRowMine: {
-    justifyContent: 'flex-end',
-  },
-  messageRowOther: {
-    justifyContent: 'flex-start',
-  },
-  bubble: {
-    maxWidth: '80%',
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e0e7ef',
-    marginHorizontal: 4,
-    marginBottom: 2,
-    shadowColor: '#3b82f6',
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-  },
-  bubbleMine: {
-    backgroundColor: '#3b82f6',
-    borderTopRightRadius: 4,
-  },
-  bubbleOther: {
-    backgroundColor: 'rgba(255,255,255,0.7)',
-    borderTopLeftRadius: 4,
-  },
-  bubbleText: {
-    color: '#0f172a',
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  bubbleTime: {
-    color: '#64748b',
-    fontSize: 11,
-    marginTop: 4,
-    textAlign: 'right',
-  },
-  typingText: {
-    color: '#64748b',
-    fontSize: 12,
-    marginTop: 6,
-    marginLeft: 8,
+    marginTop: 0,
   },
   messagesScrollView: {
     flex: 1,
-  },
-  messagesContent: {
-    paddingBottom: 16,
     flexGrow: 1,
   },
-  chatContainer: {
-    flex: 1,
+  messagesContent: {
+    paddingTop: 12,
+    paddingBottom: 8,
+    paddingHorizontal: 16,
+    flexGrow: 1,
   },
 });

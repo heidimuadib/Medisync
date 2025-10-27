@@ -8,6 +8,7 @@ import { QueueStatus, QueueType } from '../../types/queue.types';
 import { queueService } from '../../services/queue.service';
 import StaffQueueuingDetails from './staffQueueuingDetails';
 import { PatientInfoStepper } from '../../../sharedqueueingandappointment';
+import { MediSyncColors, commonStyles, getRoleBackgroundColor } from '../../theme';
 
 export default function StaffQueueContainer() {
   const { user } = useAuth();
@@ -81,7 +82,7 @@ export default function StaffQueueContainer() {
   useEffect(() => {
     if (!socket || !isConnected) return;
 
-    let refreshTimeout: NodeJS.Timeout;
+    let refreshTimeout: ReturnType<typeof setTimeout>;
 
     const debouncedRefresh = () => {
       clearTimeout(refreshTimeout);

@@ -134,7 +134,7 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                       styles.doctorName,
                       { color: active ? appointmentTheme.colors.primary : '#1F2937' }
                     ]}>
-                      Dr. {doc.firstName} {doc.lastName}
+                      👨‍⚕️ Dr. {doc.firstName} {doc.lastName}
                     </Text>
                     
                     {!!doc.specialization && (
@@ -143,7 +143,30 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                           styles.specialization,
                           { color: active ? '#3B82F6' : '#6B7280' }
                         ]}>
-                          {doc.specialization}
+                          🩺 {doc.specialization}
+                        </Text>
+                      </View>
+                    )}
+                    
+                    {/* Contact Info */}
+                    {doc.email && (
+                      <View style={styles.contactInfo}>
+                        <Text style={[
+                          styles.contactText,
+                          { color: active ? '#3B82F6' : '#6B7280' }
+                        ]}>
+                          ✉️ {doc.email}
+                        </Text>
+                      </View>
+                    )}
+                    
+                    {doc.phone && (
+                      <View style={styles.contactInfo}>
+                        <Text style={[
+                          styles.contactText,
+                          { color: active ? '#3B82F6' : '#6B7280' }
+                        ]}>
+                          📞 {doc.phone}
                         </Text>
                       </View>
                     )}
@@ -151,19 +174,59 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                     {/* Additional Info */}
                     <View style={styles.additionalInfo}>
                       {doc.experience && (
-                        <View style={styles.infoBadge}>
-                          <Text style={styles.infoBadgeText}>
-                            {doc.experience} years exp
+                        <View style={[
+                          styles.infoBadge,
+                          { backgroundColor: active ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.1)' }
+                        ]}>
+                          <Text style={[
+                            styles.infoBadgeText,
+                            { color: active ? '#1D4ED8' : '#3B82F6' }
+                          ]}>
+                            🏥 {doc.experience} years exp
                           </Text>
                         </View>
                       )}
                       {doc.rating && (
-                        <View style={styles.infoBadge}>
-                          <Text style={styles.infoBadgeText}>
+                        <View style={[
+                          styles.infoBadge,
+                          { backgroundColor: active ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.1)' }
+                        ]}>
+                          <Text style={[
+                            styles.infoBadgeText,
+                            { color: active ? '#047857' : '#10B981' }
+                          ]}>
                             ⭐ {doc.rating}
                           </Text>
                         </View>
                       )}
+                      {doc.consultationFee && (
+                        <View style={[
+                          styles.infoBadge,
+                          { backgroundColor: active ? 'rgba(245, 158, 11, 0.15)' : 'rgba(245, 158, 11, 0.1)' }
+                        ]}>
+                          <Text style={[
+                            styles.infoBadgeText,
+                            { color: active ? '#B45309' : '#F59E0B' }
+                          ]}>
+                            💰 ₱{doc.consultationFee}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    
+                    {/* Availability Status */}
+                    <View style={styles.availabilityContainer}>
+                      <View style={[
+                        styles.availabilityBadge,
+                        { backgroundColor: active ? '#D1FAE5' : '#F0FDF4' }
+                      ]}>
+                        <Text style={[
+                          styles.availabilityText,
+                          { color: active ? '#047857' : '#10B981' }
+                        ]}>
+                          🟢 Available Today
+                        </Text>
+                      </View>
                     </View>
                   </View>
                 </View>
@@ -182,7 +245,11 @@ const styles = StyleSheet.create({
     marginBottom: appointmentTheme.spacing.md,
     overflow: 'hidden',
     position: 'relative',
-    ...appointmentTheme.shadows.md,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   gradientOverlay: {
     position: 'absolute',
@@ -194,7 +261,7 @@ const styles = StyleSheet.create({
   },
   cardContent: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     padding: appointmentTheme.spacing.lg,
     position: 'relative',
     zIndex: 1,
@@ -204,29 +271,36 @@ const styles = StyleSheet.create({
   },
   infoSection: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
   },
   doctorName: {
     fontSize: 18,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: 6,
     letterSpacing: 0.5,
   },
   specializationContainer: {
-    marginBottom: 8,
+    marginBottom: 6,
   },
   specialization: {
     fontSize: 14,
     fontWeight: '500',
     fontStyle: 'italic',
   },
+  contactInfo: {
+    marginBottom: 4,
+  },
+  contactText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
   additionalInfo: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
+    marginBottom: 8,
   },
   infoBadge: {
-    backgroundColor: 'rgba(59, 130, 246, 0.1)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
@@ -234,8 +308,20 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(59, 130, 246, 0.2)',
   },
   infoBadgeText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    color: '#3B82F6',
+  },
+  availabilityContainer: {
+    marginTop: 4,
+  },
+  availabilityBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+  },
+  availabilityText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
 });
