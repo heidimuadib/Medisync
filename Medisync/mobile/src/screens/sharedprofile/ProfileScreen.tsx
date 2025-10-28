@@ -87,16 +87,24 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         {/* Minimal Profile Card */}
         <View style={styles.profileCardWrap}>
-          <TouchableOpacity style={styles.avatarWrap} onPress={changeProfilePicture} activeOpacity={1.0}>
+          {/* Avatar with floating edit button */}
+          <View style={styles.avatarOuterWrap}>
             <ProfileImage
               user={user}
-              size={72}
+              size={90}
               backgroundColor="#3498db"
               textColor="#fff"
               showBorder
               style={styles.avatar}
             />
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.avatarEditBtn}
+              onPress={changeProfilePicture}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="camera" size={20} color="#fff" />
+            </TouchableOpacity>
+          </View>
           <View style={styles.profileInfo}>
             <Text style={styles.profileName}>{displayName}</Text>
             <Text style={styles.profileEmail}>{user?.email}</Text>
@@ -182,26 +190,57 @@ const styles = StyleSheet.create({
   },
   profileCardWrap: {
     alignItems: 'center',
-    backgroundColor: '#fff',
-    paddingTop: 36,
-    paddingBottom: 18,
-    marginBottom: 18,
-    // Border for separation
+    backgroundColor: 'rgba(255,255,255,0.98)',
+    marginTop: 12,
+    paddingTop: 10,
+    paddingBottom: 20,
+    paddingHorizontal: 80,
+    marginBottom: 15,
     borderBottomColor: '#F0F1F3',
     borderBottomWidth: 1,
+    borderRadius: 24,
+    maxWidth: 420,
+    alignSelf: 'center',
+    // Modern shadow
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.10,
+    shadowRadius: 18,
+    elevation: 7,
   },
-  avatarWrap: {
-    borderRadius: 60,
-    marginBottom: 12,
+  avatarOuterWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
   },
   avatar: {
     borderWidth: 3,
     borderColor: '#fff',
     shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  avatarEditBtn: {
+    position: 'absolute',
+    bottom: 6,
+    right: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#3b82f6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowOpacity: 0.13,
+    shadowRadius: 3,
+    elevation: 7,
+    borderWidth: 2,
+    borderColor: '#fff',
+    zIndex: 10,
   },
   profileInfo: {
     alignItems: 'center',
