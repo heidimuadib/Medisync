@@ -5,69 +5,27 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Switch,
-  useWindowDimensions,
-  Platform,
 } from 'react-native';
-import useProfileLogic, { ProfileSetting } from './logic/useProfileLogic';
+import useProfileLogic from './logic/useProfileLogic';
 import ProfileImage from './component/sharedcomponents/ProfileImage';
-import ProfileHeader from './component/sharedcomponents/ProfileHeader';
-import ContactInfo from './component/sharedcomponents/ContactInfo';
-import AccountSecurity from './component/sharedcomponents/AccountSecurity';
-import ThemeToggle from './component/sharedcomponents/ThemeToggle';
-import NotificationPreferences from './component/sharedcomponents/NotificationPreferences';
-import LanguageSelector from './component/sharedcomponents/LanguageSelector';
-import MedicalInformation from './component/patient/MedicalInformation';
-import InsuranceBilling from './component/patient/InsuranceBilling';
-import LifestyleVitals from './component/patient/LifestyleVitals';
-import ProfessionalInformation from './component/doctor/ProfessionalInformation';
-import PracticeManagement from './component/doctor/PracticeManagement';
-import Financials from './component/doctor/Financials';
-import Button from '../lsmobileandweb/sharedUI/components/Button';
 import { useNavigation } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
-function SettingItem({ setting, compact }: { setting: ProfileSetting; compact: boolean }) {
-  return (
-    <TouchableOpacity
-      key={setting.id}
-      style={[styles.settingItem, compact ? styles.settingItemCompact : null]}
-      onPress={setting.onPress}
-      disabled={setting.type === 'switch'}
-    >
-      <View style={styles.settingContent}>
-        <Text style={styles.settingTitle}>{setting.title}</Text>
-        {setting.subtitle ? (
-          <Text style={styles.settingSubtitle}>{setting.subtitle}</Text>
-        ) : null}
-      </View>
-
-      {setting.type === 'switch' && setting.onToggle ? (
-        <Switch
-          value={!!setting.value}
-          onValueChange={setting.onToggle}
-          trackColor={{ false: '#e9ecef', true: '#27ae60' }}
-          thumbColor={setting.value ? '#ffffff' : '#ffffff'}
-        />
-      ) : null}
-
-      {setting.type === 'navigation' ? (
-        <Text style={styles.navigationArrow}>→</Text>
-      ) : null}
-    </TouchableOpacity>
-  );
+interface ProfileScreenProps {
+  onClose?: () => void;
 }
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ onClose }: ProfileScreenProps) {
   const navigation = useNavigation();
   const {
     user,
-    initials,
     displayName,
     isDoctor,
     isPatient,
-    isWeb,
     profilePictureUrl,
     changeProfilePicture,
+    handleLogout,
     // Prefs
     pushEnabled,
     setPushEnabled,
@@ -97,192 +55,153 @@ export default function ProfileScreen() {
     manageDoctorProfessionalInfo,
     manageDoctorPracticeManagement,
     manageDoctorFinancials,
-    handleLogout,
   } = useProfileLogic();
 
-  const { width } = useWindowDimensions();
-  const isMobile = width < 768;
-  const wide = isWeb && width >= 900;
-  const compact = isWeb && width >= 700;
-
-  const renderList = (settings: ProfileSetting[]) => (
-    <View style={[styles.settingsWrap, wide ? styles.settingsWrapWide : null]}>
-      {settings.map((s) => (
-        <SettingItem key={s.id} setting={s} compact={wide} />
-      ))}
-    </View>
+  // Helper row component
+  const NavRow = ({ label, onPress, labelStyle }: { label: string; onPress: () => void; labelStyle?: any }) => (
+    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.75}>
+      <Text style={[styles.rowLabel, labelStyle]}>{label}</Text>
+      <Ionicons name="chevron-forward" size={20} color="#ADB5BD" style={styles.rowArrow} />
+    </TouchableOpacity>
   );
 
+  // Handler for back
+  const handleBack = () => {
+    if (onClose) {
+      onClose();
+    } else if (typeof navigation.goBack === 'function') {
+      navigation.goBack();
+    }
+  };
+
   return (
-    <View style={styles.container}>
-      <ProfileHeader title="Profile" subtitle="Manage your account settings" />
-      {isPatient && (
-        <Button
-          title="Profile Information"
-          variant="primary"
-          style={{ margin: 20, marginBottom: 5, borderRadius: 10 }}
-          onPress={() => navigation.navigate('ProfileInformation')}
-        />
-      )}
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={[styles.contentInner, isWeb ? styles.webCentered : null, wide ? styles.webMax : null]}>
-          <View style={[styles.profileSection, compact ? styles.profileSectionWide : null]}>
-            <TouchableOpacity style={styles.profileImageWrap} onPress={changeProfilePicture} activeOpacity={1.0}>
-              <ProfileImage 
-                user={user} 
-                size={80} 
-                backgroundColor="#3498db"
-                textColor="#ffffff"
-                style={styles.profileImage}
-              />
-              <View style={styles.changeBadge}>
-                <Text style={styles.changeBadgeText}>Change</Text>
-              </View>
-            </TouchableOpacity>
-            <View style={styles.profileInfo}>
-              <Text style={styles.profileName}>{displayName}</Text>
-              <Text style={styles.profileEmail}>{user?.email}</Text>
-              <View style={styles.roleBadge}>
-                <Text style={styles.roleText}>{user?.role}</Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Preferences</Text>
-            <ThemeToggle darkModeEnabled={darkModeEnabled} setDarkModeEnabled={setDarkModeEnabled} />
-            <NotificationPreferences
-              pushEnabled={pushEnabled}
-              setPushEnabled={setPushEnabled}
-              smsEnabled={smsEnabled}
-              setSmsEnabled={setSmsEnabled}
+    <SafeAreaView style={styles.safeArea}>
+      {/* Always render header bar */}
+      <View style={styles.headerBar}>
+        <TouchableOpacity style={styles.headerBackBtn} onPress={handleBack}>
+          <Ionicons name="arrow-back" size={24} color="#222" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Profile</Text>
+        <View style={{ width: 40 }} />
+      </View>
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+        {/* Minimal Profile Card */}
+        <View style={styles.profileCardWrap}>
+          <TouchableOpacity style={styles.avatarWrap} onPress={changeProfilePicture} activeOpacity={1.0}>
+            <ProfileImage
+              user={user}
+              size={72}
+              backgroundColor="#3498db"
+              textColor="#fff"
+              showBorder
+              style={styles.avatar}
             />
-            {isDoctor ? (
-              <SettingItem
-                setting={{
-                  id: 'availability',
-                  title: 'Available for Appointments',
-                  subtitle: 'Allow patients to book appointments',
-                  type: 'switch',
-                  value: availabilityEnabled,
-                  onToggle: setAvailabilityEnabled,
-                }}
-                compact={wide}
-              />
-            ) : null}
-            <LanguageSelector
-              selectedLanguage={selectedLanguage}
-              setSelectedLanguage={setSelectedLanguage}
-              languageOptions={languageOptions}
-            />
-          </View>
-
-          <ContactInfo
-            email={user?.email}
-            phoneNumber={phoneNumber}
-            setPhoneNumber={setPhoneNumber}
-            messengerHandle={messengerHandle}
-            setMessengerHandle={setMessengerHandle}
-          />
-
-          <AccountSecurity
-            twoFactorEnabled={twoFactorEnabled}
-            setTwoFactorEnabled={setTwoFactorEnabled}
-            onChangePassword={onChangePassword}
-            onViewLoginHistory={onViewLoginHistory}
-          />
-
-          {isPatient ? (
-            <>
-              <MedicalInformation onManage={managePatientMedicalInfo} />
-              <InsuranceBilling onManage={managePatientInsurance} />
-              <LifestyleVitals onManage={managePatientLifestyle} />
-            </>
-          ) : null}
-
-          {isDoctor ? (
-            <>
-              <ProfessionalInformation onManage={manageDoctorProfessionalInfo} />
-              <PracticeManagement onManage={manageDoctorPracticeManagement} />
-              <Financials onManage={manageDoctorFinancials} />
-            </>
-          ) : null}
-
-          {/* Only show logout button on mobile screens */}
-          {isMobile && (
-            <View style={styles.section}>
-              <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-                <Text style={styles.logoutButtonText}>Logout</Text>
-              </TouchableOpacity>
+          </TouchableOpacity>
+          <View style={styles.profileInfo}>
+            <Text style={styles.profileName}>{displayName}</Text>
+            <Text style={styles.profileEmail}>{user?.email}</Text>
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>{user?.role}</Text>
             </View>
-          )}
-
-          <View style={styles.appInfo}>
-            <Text style={styles.appInfoText}>Medisync Mobile v1.0.0</Text>
-            <Text style={styles.appInfoText}>Built with ❤️ for healthcare</Text>
           </View>
         </View>
+        {/* My Account Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>My Account</Text>
+          <NavRow
+            label="Profile Information"
+            onPress={() => navigation.navigate('ProfileInformation')}
+          />
+          <NavRow
+            label="Account Security"
+            onPress={() => {/* TODO: navigate or show modal */}}
+          />
+          {/* Add/remove/modify rows as needed */}
+          <NavRow
+            label="Logout"
+            onPress={handleLogout}
+            labelStyle={styles.logoutLabel}
+          />
+        </View>
+
+        {/* Medical Benefits Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Medical Benefits</Text>
+          <NavRow label="Providers" onPress={() => {}} />
+          <NavRow label="Memberships" onPress={() => {}} />
+        </View>
+
+        {/* Files Section - optional placeholder as in screenshot */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>My Files</Text>
+          <NavRow label="All Files" onPress={() => {}} />
+          <NavRow label="Prescriptions" onPress={() => {}} />
+          <NavRow label="Lab Tests" onPress={() => {}} />
+          <NavRow label="Other Notes" onPress={() => {}} />
+        </View>
+        {/* Add more sections as your app requires */}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#FAFAFB',
   },
-  content: {
-    flex: 1,
+  scrollView: {
+    backgroundColor: '#FAFAFB',
   },
-  contentInner: {
-    padding: 20,
+  scrollContent: {
+    paddingBottom: 36,
   },
-  webCentered: {
-    alignSelf: 'center',
-    width: '100%',
-  },
-  webMax: {
-    maxWidth: 1000,
-  },
-  profileSection: {
-    backgroundColor: '#ffffff',
-    padding: 20,
-    borderRadius: 12,
-    marginBottom: 24,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  profileSectionWide: {
+  headerBar: {
     flexDirection: 'row',
-    justifyContent: 'flex-start',
-    gap: 16 as any,
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingTop: 6,
+    paddingBottom: 8,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F1F3',
+    justifyContent: 'space-between'
   },
-  profileImage: {
+  headerBackBtn: {
+    height: 40,
+    width: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#222',
+    flex: 1,
+    textAlign: 'center',
+  },
+  profileCardWrap: {
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    paddingTop: 36,
+    paddingBottom: 18,
+    marginBottom: 18,
+    // Border for separation
+    borderBottomColor: '#F0F1F3',
+    borderBottomWidth: 1,
+  },
+  avatarWrap: {
+    borderRadius: 60,
     marginBottom: 12,
   },
-  profileImageWrap: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  changeBadge: {
-    position: 'absolute',
-    bottom: -4,
-    right: -4,
-    backgroundColor: '#2c3e50',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  changeBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '600',
+  avatar: {
+    borderWidth: 3,
+    borderColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
   },
   profileInfo: {
     alignItems: 'center',
@@ -290,34 +209,59 @@ const styles = StyleSheet.create({
   profileName: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#2c3e50',
-    marginBottom: 4,
+    color: '#23272F',
+    marginBottom: 2,
   },
   profileEmail: {
     fontSize: 14,
-    color: '#7f8c8d',
-    marginBottom: 12,
+    color: '#878D94',
+    marginBottom: 8,
   },
   roleBadge: {
     backgroundColor: '#e8f5e8',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
     borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 3,
   },
   roleText: {
     fontSize: 12,
     color: '#27ae60',
-    fontWeight: '600',
+    fontWeight: '700',
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   section: {
-    marginBottom: 24,
+    backgroundColor: '#fff',
+    paddingHorizontal: 0,
+    marginBottom: 20,
+    borderRadius: 0,
+    borderBottomWidth: 0,
+    // subtle drop shadow if needed: elevation: 1
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2c3e50',
-    marginBottom: 16,
+    color: '#23272F',
+    marginVertical: 21,
+    marginLeft: 20,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 22,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F1F3',
+  },
+  rowLabel: {
+    flex: 1,
+    fontSize: 17,
+    color: '#222',
+  },
+  rowArrow: {
+    marginLeft: 8,
+    marginTop: 1,
   },
   settingsWrap: {
     gap: 8 as any,
@@ -380,6 +324,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#7f8c8d',
     marginBottom: 4,
+  },
+  logoutLabel: {
+    color: '#e74c3c',
+    fontWeight: 'bold',
   },
 });
 

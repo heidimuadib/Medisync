@@ -46,9 +46,12 @@ export default function DoctorDashboard() {
   if (isTablet) {
     return (
       <View style={styles.container}>
-        <DesktopHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
+        {/* Only show DesktopHeaderBlock if not viewing profile */}
+        {!showProfile && (
+          <DesktopHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
+        )}
         {showProfile ? (
-          <ProfileScreen />
+          <ProfileScreen onClose={() => setShowProfile(false)} />
         ) : (
           <>
             <DesktopGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
@@ -73,19 +76,20 @@ export default function DoctorDashboard() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.mobileContent}>
-      <MobileHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
+    <ScrollView style={styles.container}
+      contentContainerStyle={styles.mobileContent}>
+      {/* Only show MobileHeaderBlock if not viewing profile */}
+      {!showProfile && (
+        <MobileHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
+      )}
       {showProfile ? (
-        <ProfileScreen />
+        <ProfileScreen onClose={() => setShowProfile(false)} />
       ) : (
         <>
           <MobileGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
           <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
           <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
-          <MobileAppointmentsCalendarBlock
-            nextConsultation={nextConsultation}
-            onOpenCalendar={() => navigation.navigate('Appointments')}
-          />
+          <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
           <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
           <MobileQuickActionsBlock
             onNextPatient={() => navigation.navigate('Queue')}

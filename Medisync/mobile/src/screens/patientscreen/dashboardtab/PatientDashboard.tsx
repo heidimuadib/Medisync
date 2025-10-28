@@ -165,13 +165,16 @@ export default function PatientDashboard() {
 
   return (
     <View style={styles.container}>
-      <Header 
-        userName={user?.first_name}
-        onProfilePress={handleProfilePress}
-        onNotificationsPress={handleNotificationsPress}
-      />
+      {/* Only show Header when not in profile */}
+      {!showProfile && (
+        <Header 
+          userName={user?.first_name}
+          onProfilePress={handleProfilePress}
+          onNotificationsPress={handleNotificationsPress}
+        />
+      )}
       {showProfile ? (
-        <ProfileScreen />
+        <ProfileScreen onClose={() => setShowProfile(false)} />
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {/* Patient Selection Info */}
