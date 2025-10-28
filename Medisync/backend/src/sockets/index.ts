@@ -109,36 +109,27 @@ export default function registerSocketHandlers(io: Server) {
     });
 
     socket.on('chat:join', ({ roomId }) => {
-      console.log('🔌 Socket joining rooms:', roomId);
-      // Join both room formats for compatibility
-      // chat:dm: prefix for web clients, no prefix for mobile clients
-      socket.join(`chat:dm:${roomId}`);
+      console.log('🔌 Socket joining room:', roomId);
+      // Join only the standardized roomId to avoid duplicate deliveries
       socket.join(roomId);
-      console.log('✅ Socket joined:', roomId, 'and chat:dm:' + roomId);
+      console.log('✅ Socket joined:', roomId);
     });
 
     socket.on('chat:leave', ({ roomId }) => {
-      
-      // Leave both room formats
-      socket.leave(`chat:dm:${roomId}`);
+      // Leave only the standardized roomId
       socket.leave(roomId);
-      
     });
 
     // Handle typing indicators
     socket.on('chat:typing', ({ roomId, isTyping }) => {
       if (!user) return;
-      
-      // Typing indicator
-      
       // Update typing status for the user
       const userStatus = onlineUsers.get(user.id);
       if (userStatus) {
         userStatus.isTyping.set(roomId, isTyping);
       }
-
       // Broadcast typing indicator to room
-      socket.to(`chat:dm:${roomId}`).emit('chat:typing', {
+      socket.to(roomId).emit('chat:typing', {
         roomId,
         userId: user.id,
         isTyping
@@ -147,26 +138,11 @@ export default function registerSocketHandlers(io: Server) {
 
     // Legacy: Listen for new_message events from older clients (to be deprecated)
     socket.on('new_message', (data: any) => {
-      
-      // Create standardized room ID that works for both sender and receiver
-      // Always use the format: chat_${sortedIds} for UUID compatibility
       const senderId = data.senderId;
       const receiverId = data.receiverId;
       const sortedIds = [senderId, receiverId].sort();
       const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
-      
-      
-      // Emit to the standardized room format for all clients
-      io.to(`chat:dm:${roomId}`).emit('chat:message', {
-        id: data.id,
-        senderId: data.senderId,
-        receiverId: data.receiverId,
-        messageText: data.content,
-        sent_at: data.timestamp,
-        ts: Date.now()
-      });
-      
-      // Also emit to the room without chat:dm prefix for mobile clients
+
       io.to(roomId).emit('chat:message', {
         id: data.id,
         senderId: data.senderId,
@@ -175,29 +151,15 @@ export default function registerSocketHandlers(io: Server) {
         sent_at: data.timestamp,
         ts: Date.now()
       });
-      
     });
 
     // Legacy: Listen for mobile_message events (fallback, to be deprecated)
     socket.on('mobile_message', (data: any) => {
-      
-      // Create standardized room ID
       const senderId = data.senderId;
       const receiverId = data.receiverId;
       const sortedIds = [senderId, receiverId].sort();
       const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
-      
-      
-      // Broadcast to all clients in the room
-      io.to(`chat:dm:${roomId}`).emit('chat:message', {
-        id: data.id || `mobile_${Date.now()}`,
-        senderId: data.senderId,
-        receiverId: data.receiverId,
-        messageText: data.content || data.messageText,
-        sent_at: data.timestamp || new Date().toISOString(),
-        ts: Date.now()
-      });
-      
+
       io.to(roomId).emit('chat:message', {
         id: data.id || `mobile_${Date.now()}`,
         senderId: data.senderId,
@@ -206,7 +168,6 @@ export default function registerSocketHandlers(io: Server) {
         sent_at: data.timestamp || new Date().toISOString(),
         ts: Date.now()
       });
-      
     });
 
     socket.on('chat:message', async ({ roomId, receiverId, messageText }) => {
@@ -259,17 +220,16 @@ export default function registerSocketHandlers(io: Server) {
           ts: Date.now()
         };
         
-        // Emit to both room formats to ensure all clients receive the message
-        console.log('📤 Broadcasting message to rooms:', { roomId, messageToEmit });
-        io.to(`chat:dm:${roomId}`).emit('chat:message', messageToEmit);
+        // Emit to the single standardized room to prevent duplicates
+        console.log('📤 Broadcasting message to room:', roomId);
         io.to(roomId).emit('chat:message', messageToEmit);
-        console.log('✅ Message broadcasted to', roomId, 'and chat:dm:' + roomId);
+        console.log('✅ Message broadcasted to', roomId);
         
         // Stop typing indicator after sending message
         const userStatus = onlineUsers.get(senderId);
         if (userStatus) {
           userStatus.isTyping.set(roomId, false);
-          socket.to(`chat:dm:${roomId}`).emit('chat:typing', {
+          socket.to(roomId).emit('chat:typing', {
             roomId,
             userId: senderId,
             isTyping: false

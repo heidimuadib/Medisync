@@ -132,7 +132,7 @@ router.get('/conversations', protect, async (req, res) => {
     
     console.log('Fetching conversations for user:', userId);
     
-    // Get conversations with both doctors and patients
+    // Get ALL users (with or without messages) - this way users can always find contacts to message
     const { rows } = await pool.query(`
       SELECT 
         u.id, 
@@ -144,7 +144,7 @@ router.get('/conversations', protect, async (req, res) => {
         COALESCE(d.last_name, p.last_name, s.last_name, '') as last_name,
         m.content as lastMessage, 
         m.created_at as lastMessageTime,
-        0 AS unreadCount
+        COALESCE(un.unreadCount, 0) AS unreadCount
       FROM users u
       LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
       LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
@@ -154,11 +154,15 @@ router.get('/conversations', protect, async (req, res) => {
         WHERE (sender_id = u.id AND receiver_id = $1) OR (sender_id = $1 AND receiver_id = u.id)
         ORDER BY created_at DESC LIMIT 1
       ) m ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*) as unreadCount FROM messages
+        WHERE sender_id = u.id AND receiver_id = $1 AND is_read = false
+      ) un ON TRUE
       WHERE u.id != $1 AND (u.role = 'DOCTOR' OR u.role = 'PATIENT' OR u.role = 'STAFF')
-      ORDER BY m.created_at DESC NULLS LAST
+      ORDER BY COALESCE(m.created_at, '1970-01-01'::timestamp) DESC, COALESCE(d.first_name, p.first_name, s.first_name, '') ASC
     `, [userId]);
     
-    console.log(`Returning ${rows.length} conversations`);
+    console.log(`Returning ${rows.length} contacts/conversations`);
     res.json(rows);
   } catch (error) {
     console.error('Error fetching conversations:', error);

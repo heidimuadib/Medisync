@@ -75,8 +75,35 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           reconnectTimeoutRef.current = null;
         }
         
-        // Join staff room for real-time updates
-        newSocket.emit('join', { room: 'staff:all' });
+        try {
+          // Try to get userId from AuthContext
+          const { getUser } = require('./AuthContext');
+          let currUser = null;
+          if (getUser) {
+            currUser = getUser();
+          } else if (typeof window !== 'undefined' && window.__authUser) {
+            currUser = window.__authUser;
+          }
+          if (currUser && currUser.id) {
+            newSocket.emit('join', { room: `user:${currUser.id}` });
+            console.log('[SocketContext] Joined user room:', `user:${currUser.id}`);
+          } else {
+            // If not available sync (sometimes AuthContext isn't populated), retry after small delay
+            setTimeout(async () => {
+              try {
+                const userInfo = await import('./AuthContext');
+                const auth = userInfo?.useAuth ? userInfo.useAuth() : null;
+                const uid = auth?.user?.id;
+                if (uid) {
+                  newSocket.emit('join', { room: `user:${uid}` });
+                  console.log('[SocketContext] [DELAYED] Joined user room:', `user:${uid}`);
+                }
+              } catch {}
+            }, 1500);
+          }
+        } catch(e){
+          console.error('[SocketContext] Could not join user room:', e);
+        }
       });
 
       newSocket.on('connect_error', (error) => {
@@ -179,6 +206,28 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
       newSocket.on('appointment:pending_approval', (data) => {
         // This will trigger a refresh for staff
+      });
+
+      newSocket.on('chat:message', (data) => {
+        try {
+          // Globally refresh conversations & unread badges
+          const { invalidateContactsCache } = require('../screens/shared_chat_messages/services/contacts.service');
+          if (invalidateContactsCache) invalidateContactsCache();
+          // For web: notify listeners
+          if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+            window.dispatchEvent(new Event('contacts:refresh'));
+          }
+          // For React Native: DeviceEventEmitter
+          try {
+            // @ts-ignore
+            const RN = require('react-native');
+            if (RN?.DeviceEventEmitter?.emit) {
+              RN.DeviceEventEmitter.emit('contacts:refresh');
+            }
+          } catch {}
+        } catch (e) {
+          console.error('SocketContext: Error in global chat:message handler', e);
+        }
       });
 
       return newSocket;

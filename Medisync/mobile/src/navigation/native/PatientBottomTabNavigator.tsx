@@ -102,7 +102,7 @@ export default function PatientBottomTabNavigator() {
         tabBarIconStyle: {
           marginTop: 2,
         },
-        tabBarHideOnKeyboard: false,
+        tabBarHideOnKeyboard: true,
         lazy: false, // Disable lazy loading for instant navigation
       }}
     >

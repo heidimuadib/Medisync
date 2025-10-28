@@ -7,16 +7,30 @@ let preloadedData: ContactsResult | null = null;
 let preloadPromise: Promise<ContactsResult> | null = null;
 
 export function useContacts(options: ContactsFetchOptions) {
+	console.log('[useContacts] HOOK CALLED with options:', options);
 	const [contacts, setContacts] = useState<Contact[]>(preloadedData?.contacts || []);
 	const [conversations, setConversations] = useState<Contact[]>(preloadedData?.conversations || []);
 	const [loading, setLoading] = useState<boolean>(false); // Start with false since we have preloaded data
 	const [searchQuery, setSearchQuery] = useState<string>('');
 
 	const load = useCallback(async () => {
+		console.log('[useContacts] load() function called');
 		// If we already have preloaded data, use it immediately
 		if (preloadedData) {
 			setContacts(preloadedData.contacts);
 			setConversations(preloadedData.conversations);
+			try {
+				console.log('[useContacts] using preloaded data:', {
+					contacts: preloadedData.contacts.length,
+					conversations: preloadedData.conversations.length,
+					firstConv: preloadedData.conversations[0] ? {
+						id: preloadedData.conversations[0].id,
+						name: `${preloadedData.conversations[0].first_name} ${preloadedData.conversations[0].last_name}`,
+						lastMessage: preloadedData.conversations[0].lastMessage,
+						lastMessageTime: preloadedData.conversations[0].lastMessageTime,
+					} : null,
+				});
+			} catch {}
 			return;
 		}
 
@@ -34,12 +48,53 @@ export function useContacts(options: ContactsFetchOptions) {
 			const res: ContactsResult = await fetchContactsAndConversations(options);
 			setContacts(res.contacts);
 			setConversations(res.conversations);
+			try {
+				console.log('[useContacts] loaded from API:', {
+					contacts: res.contacts.length,
+					conversations: res.conversations.length,
+					firstConv: res.conversations[0] ? {
+						id: res.conversations[0].id,
+						name: `${res.conversations[0].first_name} ${res.conversations[0].last_name}`,
+						lastMessage: res.conversations[0].lastMessage,
+						lastMessageTime: res.conversations[0].lastMessageTime,
+					} : null,
+				});
+			} catch {}
 		} finally {
 			setLoading(false);
 		}
 	}, [JSON.stringify(options)]);
 
 	useEffect(() => { load(); }, [load]);
+
+	// Listen for global refresh events from chat send/receive
+	useEffect(() => {
+		const onRefresh = () => { preloadPromise = null; preloadedData = null; load(); };
+		// Web
+		if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+			window.addEventListener('contacts:refresh', onRefresh);
+		}
+		// Native
+		try {
+			// @ts-ignore
+			const RN = require('react-native');
+			if (RN?.DeviceEventEmitter?.addListener) {
+				const sub = RN.DeviceEventEmitter.addListener('contacts:refresh', onRefresh);
+				return () => {
+					if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+						window.removeEventListener('contacts:refresh', onRefresh);
+					}
+					sub?.remove?.();
+				};
+			}
+		} catch {}
+
+		return () => {
+			if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+				window.removeEventListener('contacts:refresh', onRefresh);
+			}
+		};
+	}, [load]);
 
 	const filteredContacts = useMemo(() => {
 		const q = searchQuery.trim().toLowerCase();

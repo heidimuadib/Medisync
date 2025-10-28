@@ -17,18 +17,10 @@ export default function ChatScreen() {
   // PATCH: ensure id is not undefined, try common fallbacks
   // Use useMemo to prevent re-creating this object on every render
   const fixedContact = useMemo(() => {
-    const result = selectedContact
-      ? {
-          ...selectedContact,
-          id:
-            selectedContact.id ||
-            selectedContact.userId ||
-            selectedContact._id ||
-            selectedContact.uuid ||
-            null,
-        }
-      : null;
-    console.log('👤 ChatScreen - fixedContact:', result);
+    const sc: any = selectedContact || null;
+    if (!sc) return null;
+    const idCandidate = sc.id || sc.userId || sc.user?.id || sc.doctor_id || sc._id || sc.uuid || null;
+    const result = { ...sc, id: idCandidate ? String(idCandidate) : null };
     return result;
   }, [selectedContact]);
 
@@ -41,13 +33,17 @@ export default function ChatScreen() {
     newMessage,
     setNewMessage,
     loading,
+    loadingMore,
+    hasMoreMessages,
     isTyping,
     messagesEndRef,
     sendMessage,
+    loadMoreMessages,
     handleTyping,
     formatTime,
     formatDate,
     getInitials,
+    hasLoadedOnce,
   } = useChat(fixedContact);
 
   if (!fixedContact) {
@@ -60,49 +56,30 @@ export default function ChatScreen() {
     );
   }
 
-  if (loading) {
-    return (
-      <View style={styles.fullScreen}>
-        <View style={styles.centerWrap}>
-          <View style={styles.spinner} />
-          <Text style={styles.loadingText}>Loading messages...</Text>
-        </View>
-      </View>
-    );
-  }
+  // Do not block UI on loading; ChatLayout will show initial loader only if needed
 
-  const handleAttach = () => {
-    // TODO: Implement attachment functionality
-    console.log('Attachment pressed');
-  };
+  const handleAttach = () => {};
 
-  const handleEmoji = () => {
-    // TODO: Implement emoji picker
-    console.log('Emoji pressed');
-  };
+  const handleEmoji = () => {};
 
-  const handleVoice = () => {
-    // TODO: Implement voice recording
-    console.log('Voice pressed');
-  };
+  const handleVoice = () => {};
 
-  const handleCamera = () => {
-    // TODO: Implement camera functionality
-    console.log('Camera pressed');
-  };
+  const handleCamera = () => {};
 
   return (
-    <View style={styles.fullScreen}>
+    <View style={{ flex: 1 }}>
       <ChatLayout
         contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
-        contactEmail={fixedContact.email}
+        contactAvatar={fixedContact.avatar}
         initials={getInitials(`${fixedContact.first_name} ${fixedContact.last_name}`)}
         userId={user?.id}
         messages={messages}
         newMessage={newMessage}
         loading={loading}
+        loadingMore={loadingMore}
+        hasMoreMessages={hasMoreMessages}
+        onLoadMore={loadMoreMessages}
         isTyping={isTyping}
-        messagesEndRef={messagesEndRef}
         onBack={goBackToMessages}
         onChangeMessage={setNewMessage}
         onSend={sendMessage}
@@ -111,7 +88,7 @@ export default function ChatScreen() {
         onVoice={handleVoice}
         onCamera={handleCamera}
         formatTime={formatTime}
-        formatDate={formatDate}
+        hasLoadedOnce={hasLoadedOnce}
       />
     </View>
   );

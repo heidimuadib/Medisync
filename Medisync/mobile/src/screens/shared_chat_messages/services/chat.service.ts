@@ -26,14 +26,15 @@ export async function fetchMessages(otherUserId: string, page: number = 1, limit
 	
 	const data = res.data;
 	const messages = Array.isArray(data.messages) ? data.messages : [];
+	console.log('[fetchMessages] RAW:', messages.map((m: any) => ({id: m.id, sender: m.sender_id ?? m.senderId, receiver: m.receiver_id ?? m.receiverId, content: m.content})));
 	
 	return {
 		messages: messages.map((m: any) => ({
-			id: m.id,
-			senderId: m.sender_id ?? m.senderId,
-			receiverId: m.receiver_id ?? m.receiverId,
+			id: String(m.id),
+			senderId: String(m.sender_id ?? m.senderId),
+			receiverId: String(m.receiver_id ?? m.receiverId),
 			content: m.content ?? m.messageText,
-			timestamp: m.created_at ?? m.timestamp ?? m.sent_at,
+			timestamp: (m.created_at ?? m.timestamp ?? m.sent_at),
 			isRead: Boolean(m.is_read ?? m.isRead),
 			status: 'read',
 		})),

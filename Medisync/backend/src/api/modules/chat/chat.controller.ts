@@ -43,7 +43,7 @@ export const getMessages = async (req: Request, res: Response) => {
           (m.sender_id = $1 AND m.receiver_id = $2) OR 
           (m.sender_id = $2 AND m.receiver_id = $1)
         )
-        ORDER BY m.created_at ASC
+        ORDER BY m.created_at DESC
         LIMIT $3 OFFSET $4
       `;
       const result = await pool.query(query, [currentUserId, otherUserId, maxLimit, offset]);

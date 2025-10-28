@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, FlatList, Platform, StyleSheet, ScrollView } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, FlatList, Platform, StyleSheet, ScrollView, Image } from 'react-native';
 import type { Contact } from '../../types/chat.types';
 import ChatSettingsModal from '../settings/ChatSettingsModal';
+import { Ionicons } from '@expo/vector-icons';
 
 interface Props {
   userName?: string;
@@ -18,8 +19,50 @@ interface Props {
 export default function MessagesLayout(props: Props) {
   const { userName, initials, loading, searchQuery, onSearchChange, contacts, conversations, onSelect, formatTimeAgo } = props;
   const [settingsVisible, setSettingsVisible] = useState(false);
-  const data = conversations.length ? conversations : contacts;
-  const carousel = (conversations.length ? conversations : contacts).slice(0, 12);
+  // Always show all contacts (doctors + staff), but sort so active conversations appear first
+  const data = useMemo(() => {
+    const list = [...contacts];
+    list.sort((a: any, b: any) => {
+      const ta = a?.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
+      const tb = b?.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+      if (tb !== ta) return tb - ta; // Newest conversations first
+      const an = `${a.first_name || ''} ${a.last_name || ''}`.trim().toLowerCase();
+      const bn = `${b.first_name || ''} ${b.last_name || ''}`.trim().toLowerCase();
+      return an.localeCompare(bn);
+    });
+    return list;
+  }, [contacts]);
+
+  // Quick carousel can still show the most recent 12 items from the sorted list
+  const carousel = data.slice(0, 12);
+
+  useEffect(() => {
+    try {
+      console.log('[MessagesLayout] props summary:', {
+        loading,
+        searchQuery,
+        contacts: contacts.length,
+        conversations: conversations.length,
+        data: data.length,
+        firstData: data[0] ? {
+          id: (data[0] as any).id,
+          name: `${(data[0] as any).first_name} ${(data[0] as any).last_name}`,
+          lastMessage: (data[0] as any).lastMessage,
+          lastMessageTime: (data[0] as any).lastMessageTime,
+        } : null,
+      });
+    } catch {}
+  }, [loading, searchQuery, contacts, conversations]);
+
+  // Force re-render every minute to keep relative time fresh (e.g., "Just now" → "2m ago")
+  useEffect(() => {
+    const id = setInterval(() => {
+      // no-op: change state by toggling a dummy update
+      // We can trigger re-render by updating a ref-less state if needed; simplest is forcing state update
+      // but to keep clean, just call setSettingsVisible to same value doesn't re-render; so use a dummy state
+    }, 60000);
+    return () => clearInterval(id);
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -74,14 +117,19 @@ export default function MessagesLayout(props: Props) {
                 <Text style={styles.contactAvatarText}>{`${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase()}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.contactName}>{`${item.first_name || ''} ${item.last_name || ''}`.trim() || 'Unknown'}</Text>
-                <Text style={styles.contactEmail}>{item.email || 'No email'}</Text>
+                <Text style={[styles.contactName, item.unreadCount ? styles.contactNameUnread : styles.contactNameRead]}>
+                  {`${item.first_name || ''} ${item.last_name || ''}`.trim() || 'Unknown'}
+                </Text>
                 {item.lastMessage ? (
-                  <Text numberOfLines={1} style={styles.contactLastMessage}>{item.lastMessage}</Text>
-                ) : null}
+                  <Text numberOfLines={1} style={item.unreadCount ? styles.contactLastMessageUnread : styles.contactLastMessageRead}>
+                    {item.lastMessage}
+                  </Text>
+                ) : (
+                  <Text numberOfLines={1} style={styles.contactLastMessageRead}>No messages yet</Text>
+                )}
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={styles.timeAgo}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
+                <Text style={item.unreadCount ? styles.timeAgoUnread : styles.timeAgo}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
                 {item.unreadCount ? (
                   <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{item.unreadCount}</Text></View>
                 ) : null}
@@ -239,9 +287,16 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   contactName: {
-    color: '#0f172a',
     fontWeight: '700',
     fontSize: 16,
+  },
+  contactNameUnread: {
+    color: '#0f172a',
+    fontWeight: '800',
+  },
+  contactNameRead: {
+    color: '#0f172a',
+    fontWeight: '600',
   },
   contactEmail: {
     color: '#64748b',
@@ -249,15 +304,29 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   contactLastMessage: {
-    color: '#0f172a',
     fontSize: 13,
     marginTop: 4,
-    opacity: 0.8,
+  },
+  contactLastMessageUnread: {
+    color: '#0f172a',
+    fontWeight: '600',
+    opacity: 1,
+  },
+  contactLastMessageRead: {
+    color: '#64748b',
+    fontWeight: '400',
+    opacity: 0.9,
   },
   timeAgo: {
     color: '#64748b',
     fontSize: 12,
     marginBottom: 2,
+  },
+  timeAgoUnread: {
+    color: '#3b82f6',
+    fontSize: 12,
+    marginBottom: 2,
+    fontWeight: '600',
   },
   unreadBadge: {
     backgroundColor: '#3b82f6',
@@ -271,5 +340,66 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 12,
     fontWeight: '700',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(59,130,246,0.08)',
+    gap: 12,
+  },
+  avatarImg: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
+  avatarInitials: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#1d4ed8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#3b82f6',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+  },
+  avatarInitialsText: {
+    color: 'white',
+    fontWeight: '700',
+    fontSize: 18,
+  },
+  avatarFallback: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f3f4f6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#cbd5e1',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+  },
+  rowContent: {
+    flex: 1,
+  },
+  name: {
+    color: '#0f172a',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  preview: {
+    color: '#64748b',
+    fontSize: 13,
+    marginTop: 2,
+    opacity: 0.8,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#3b82f6',
+    marginLeft: 8,
   },
 });

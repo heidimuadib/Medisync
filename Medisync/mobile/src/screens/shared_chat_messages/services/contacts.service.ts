@@ -31,7 +31,16 @@ const getToken = async (): Promise<string | null> => {
 };
 
 const mapToContact = (raw: any, role: ContactRole): Contact => ({
-    id: raw.id || raw.user_id || raw.uuid || raw._id || null,   // PATCH guarantees id never undefined
+    // Prefer underlying user account id for messaging, then fall back to profile id
+    id: String(
+        raw.user_id ??
+        raw.userId ??
+        raw.user?.id ??
+        raw.id ??
+        raw.uuid ??
+        raw._id ??
+        ''
+    ),
     first_name: raw.first_name || raw.firstName || '',
     last_name: raw.last_name || raw.lastName || '',
     email: raw.email,
@@ -133,17 +142,26 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 		}
 	});
 
+	console.log('[contacts.service] RAW CONTACTS:', contacts.map((c) => ({id: c.id, first_name: c.first_name, last_name: c.last_name, email: c.email})));
+	console.log('[contacts.service] RAW CONVERSATIONS:', conversationsRaw.map((m) => ({id: m.id, first_name: m.first_name, last_name: m.last_name, lastMessage: m.lastMessage ?? m.lastmessage, lastMessageTime: m.lastMessageTime ?? m.lastmessagetime ?? m.last_message_time})));
 	// Merge conversation meta into contacts
 	const mapWithMeta = contacts.map(c => {
-		const meta = conversationsRaw.find((m: any) => m.id === c.id);
-		return meta ? { ...c, lastMessage: meta.lastMessage, lastMessageTime: meta.lastMessageTime, unreadCount: meta.unreadCount } : c;
+		const meta = conversationsRaw.find((m: any) => String(m.id) === String(c.id));
+		// Normalize fields from backend (handle lowercased aliases)
+		const metaLastMessage = meta?.lastMessage ?? meta?.lastmessage;
+		const metaLastMessageTime = meta?.lastMessageTime ?? meta?.lastmessagetime ?? meta?.last_message_time;
+		const metaUnread = meta?.unreadCount ?? meta?.unreadcount ?? 0;
+		if (metaLastMessage) {
+			console.log(`[contacts.service] Merged row: ${c.first_name} ${c.last_name} | lastMessage="${String(metaLastMessage).substring(0, 40)}..."`);
+		}
+		return {
+			...c,
+			lastMessage: metaLastMessage ?? c.lastMessage,
+			lastMessageTime: metaLastMessageTime ?? c.lastMessageTime,
+			unreadCount: metaUnread ?? c.unreadCount ?? 0,
+		};
 	});
-
-	const conversations = mapWithMeta
-		.filter(c => c.lastMessage && c.lastMessageTime)
-		.sort((a, b) => new Date(b.lastMessageTime || 0).getTime() - new Date(a.lastMessageTime || 0).getTime());
-
-	const result = { contacts: mapWithMeta, conversations };
+	const result = { contacts: mapWithMeta, conversations: mapWithMeta };
 	
 	// Cache the result
 	cache.set(cacheKey, { data: result, timestamp: Date.now() });

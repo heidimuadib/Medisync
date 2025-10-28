@@ -171,6 +171,9 @@ class SocketService {
         sent_at: messageToEmit.timestamp,
         ts: messageToEmit.ts
       });
+      // NEW: also emit directly to user rooms
+      this.io.to(`user:${message.sender_id}`).emit('chat:message', messageToEmit);
+      this.io.to(`user:${message.receiver_id}`).emit('chat:message', messageToEmit);
 
     } catch (error) {
       console.error('❌ Error broadcasting message via Socket.IO:', error);

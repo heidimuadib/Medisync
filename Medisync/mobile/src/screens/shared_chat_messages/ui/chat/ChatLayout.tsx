@@ -1,35 +1,34 @@
-import React, { useEffect, useRef } from 'react';
-import { 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  ActivityIndicator, 
-  Platform, 
-  StyleSheet, 
-  ScrollView, 
-  KeyboardAvoidingView, 
-  SafeAreaView 
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ActivityIndicator,
+  StyleSheet,
+  TextInput,
+  Animated,
+  Image,
+  Keyboard,
+  Platform,
+  FlatList,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import type { Message } from '../../types/chat.types';
-import MessageInput from './input/MessageInput';
-import MessageAvatar from './MessageAvatar';
-import MessagesList from './MessagesList';
 
 interface Props {
   contactName: string;
-  contactEmail?: string;
   contactAvatar?: string;
   initials?: string;
   userId?: string | number;
   messages: Message[];
   newMessage: string;
   loading?: boolean;
-  loadingMore?: boolean;
-  hasMoreMessages?: boolean;
-  onLoadMore?: () => void;
   isTyping?: boolean;
-  messagesEndRef?: any;
   onBack?: () => void;
+  onCall?: () => void;
   onChangeMessage: (v: string) => void;
   onSend: () => void;
   onAttach?: () => void;
@@ -37,222 +36,319 @@ interface Props {
   onVoice?: () => void;
   onCamera?: () => void;
   formatTime: (iso: string) => string;
-  formatDate?: (iso: string) => string;
+  // Optional pagination (non-breaking)
+  loadingMore?: boolean;
+  hasMoreMessages?: boolean;
+  onLoadMore?: () => void;
+  hasLoadedOnce?: boolean;
 }
 
-export default function ChatLayout(props: Props) {
-  const { 
-    contactName, 
-    contactEmail, 
-    contactAvatar,
-    initials, 
-    userId, 
-    messages, 
-    newMessage, 
-    loading, 
-    loadingMore,
-    hasMoreMessages,
-    onLoadMore,
-    isTyping, 
-    messagesEndRef, 
-    onBack, 
-    onChangeMessage, 
-    onSend, 
-    onAttach, 
-    onEmoji, 
-    onVoice, 
-    onCamera, 
-    formatTime 
-  } = props;
+export default function ChatLayout({
+  contactName,
+  contactAvatar,
+  initials,
+  userId,
+  messages,
+  newMessage,
+  loading,
+  isTyping,
+  onBack,
+  onCall,
+  onChangeMessage,
+  onSend,
+  onAttach,
+  onEmoji,
+  onVoice,
+  onCamera,
+  formatTime,
+  loadingMore,
+  hasMoreMessages,
+  onLoadMore,
+  hasLoadedOnce,
+}: Props) {
+  const insets = useSafeAreaInsets();
+  const listRef = useRef<FlatList<Message>>(null);
+  const inputRef = useRef<TextInput | null>(null);
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const [inputHeight, setInputHeight] = useState(50);
+  const keyboardHeightAnim = useRef(new Animated.Value(0)).current;
+  const [isAtBottom, setIsAtBottom] = useState(true);
 
-  // Auto-scroll to bottom when new messages arrive
-  useEffect(() => {
-    if (messages.length > 0 && scrollViewRef.current && !loading) {
-      // Small delay only for new messages to ensure smooth animation
+  // Reliable scroll to bottom: double scroll, with delay to handle layout timing
+  const reliableScrollToBottom = (animated = true) => {
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToOffset({ offset: 0, animated });
       setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: true });
-      }, 50);
-    }
-  }, [messages.length]); // Only trigger when message count changes
+        listRef.current?.scrollToOffset({ offset: 0, animated: false });
+      }, 80);
+    });
+  };
 
-  // Instantly scroll to bottom when chat loads
+  // Track bottom position (for inverted list, offset ~0 means bottom)
+  const handleListScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    setIsAtBottom(y < 80); // less strict buffer for isAtBottom
+  };
+
+  // Keyboard animate spacer and scroll if already bottom
   useEffect(() => {
-    if (!loading && messages.length > 0) {
-      // Immediate scroll with no delay or animation
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: false });
-      }, 0);
-    }
-  }, [loading, messages.length]);
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
-  // Common content for both iOS and Android
-  const renderMessagesAndInput = () => (
-    <>
-      {loading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="large" color="#60a5fa" />
-          <Text style={{ color: '#9ca3af', marginTop: 8 }}>Loading chat…</Text>
-        </View>
-      ) : (
-        <ScrollView
-          ref={scrollViewRef}
-          style={styles.messagesScrollView}
-          contentContainerStyle={styles.messagesContent}
-          showsVerticalScrollIndicator={false}
-          scrollEnabled={true}
-          removeClippedSubviews={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {!loading && messages.length === 0 && (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 400 }}>
-              <Text style={{ fontSize: 32, color: '#60a5fa', marginBottom: 10 }}>💬</Text>
-              <Text style={{ color: '#2563eb', fontWeight: '700', fontSize: 17, marginBottom: 2 }}>No messages yet</Text>
-              <Text style={{ color: '#64748b', fontSize: 13 }}>Start the conversation!</Text>
-            </View>
-          )}
-          {messages.length > 0 && messages.map((m) => {
-            const mine = String(m.senderId) === String(userId);
-            return (
-              <View key={m.id} style={{ marginVertical: 6, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                <View style={{
-                  maxWidth: '80%',
-                  backgroundColor: mine ? '#1f2937' : '#0f172a',
-                  borderWidth: 1,
-                  borderColor: '#111827',
-                  padding: 10,
-                  borderRadius: 12
-                }}>
-                  <Text style={{ color: 'white' }}>{m.content}</Text>
-                  <Text style={{ color: '#9ca3af', fontSize: 11, marginTop: 4, textAlign: 'right' }}>
-                    {formatTime(m.timestamp)}
-                  </Text>
-                </View>
-              </View>
-            );
-          })}
-          <View ref={messagesEndRef} style={{ height: 20 }} />
-          {isTyping ? <Text style={{ color: '#9ca3af', fontSize: 12, marginTop: 6 }}>Typing…</Text> : null}
-        </ScrollView>
-      )}
-      <MessageInput
-        value={newMessage}
-        onChange={onChangeMessage}
-        onSend={onSend}
-        onAttach={onAttach || (() => {})}
-        onEmoji={onEmoji || (() => {})}
-        onVoice={onVoice || (() => {})}
-        onCamera={onCamera || (() => {})}
-      />
-    </>
-  );
+    const showSub = Keyboard.addListener(showEvent, e => {
+      const height = e?.endCoordinates?.height ?? 300;
+      const duration = e?.duration ?? 200;
+      Animated.timing(keyboardHeightAnim, {
+        toValue: height,
+        duration,
+        useNativeDriver: false,
+      }).start(() => { if (isAtBottom) reliableScrollToBottom(false); });
+    });
+    const hideSub = Keyboard.addListener(hideEvent, e => {
+      const duration = e?.duration ?? 180;
+      Animated.timing(keyboardHeightAnim, {
+        toValue: 0,
+        duration,
+        useNativeDriver: false,
+      }).start();
+    });
+    return () => { showSub.remove(); hideSub.remove(); };
+  }, [isAtBottom, keyboardHeightAnim]);
+
+  // New messages → only if at bottom
+  useEffect(() => { if (messages.length > 0 && isAtBottom) reliableScrollToBottom(); }, [messages, isAtBottom]);
+
+  // After initial load completes, ensure we jump to the latest message
+  useEffect(() => {
+    if (hasLoadedOnce) reliableScrollToBottom(false);
+  }, [hasLoadedOnce]);
+
+  // Handle content size change to reinforce auto-scroll reliability for FlatList
+  const handleListContentSizeChange = (w: number, h: number) => {
+    if (messages.length > 0 && isAtBottom) reliableScrollToBottom(false);
+  };
+
+  // Handle TextInput content size (event-based signature)
+  const handleInputContentSizeChange = (e: any) => {
+    const h = Math.min(100, Math.max(40, e?.nativeEvent?.contentSize?.height ?? 40));
+    setInputHeight(h);
+    if (isAtBottom) reliableScrollToBottom(false);
+  };
+
+  const handleSend = () => { if (newMessage.trim()) onSend(); };
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header - Always fixed at top */}
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-          <Text style={styles.backBtnText}>&larr;</Text>
+          <Ionicons name="arrow-back" size={24} color="#0084ff" />
         </TouchableOpacity>
         <View style={styles.avatarWrap}>
-          <Text style={styles.avatarText}>
-            {initials || (contactName?.[0] || '').toUpperCase()}
-          </Text>
+          {contactAvatar ? (
+            <Image source={{ uri: contactAvatar }} style={styles.avatarImage} />
+          ) : (
+            <Text style={styles.avatarText}>{initials || contactName[0]}</Text>
+          )}
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.contactName}>{contactName}</Text>
-          {contactEmail ? (
-            <Text style={styles.contactEmail}>{contactEmail}</Text>
-          ) : null}
+        <View style={{ flex: 1, marginLeft: 8 }}>
+          <Text style={styles.contactName} numberOfLines={1}>{contactName}</Text>
+          {isTyping ? <Text style={styles.typingText}>typing...</Text> : null}
         </View>
+        {onCall ? (
+          <TouchableOpacity onPress={onCall} style={styles.callBtn}>
+            <Ionicons name="call-outline" size={24} color="#0084ff" />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      {/* Chat Content - ScrollView + Input */}
-      {Platform.OS === 'ios' ? (
-        <KeyboardAvoidingView
-          style={styles.chatContent}
-          behavior="padding"
-          keyboardVerticalOffset={0}
-        >
-          {renderMessagesAndInput()}
-        </KeyboardAvoidingView>
-      ) : (
-        <View style={styles.chatContent}>
-          {renderMessagesAndInput()}
+      {/* MESSAGES (inverted FlatList) */}
+      <Animated.View style={{ flex: 1, paddingBottom: Animated.add(keyboardHeightAnim, new Animated.Value(70)) }}>
+        {!hasLoadedOnce && loading && messages.length === 0 ? (
+          <View style={styles.loading}><ActivityIndicator size="large" color="#3b82f6" /></View>
+        ) : (
+          <FlatList
+            ref={listRef}
+            data={[...messages].reverse()} // messages are already deduped/sorted in the hook
+            inverted
+            keyExtractor={(m) => `${m.id}`}
+            ListEmptyComponent={null}
+            ListHeaderComponent={null}
+            renderItem={({ item: m, index }) => {
+              const mine = String(m.senderId) === String(userId);
+              return (
+                <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginVertical: 4 }}>
+                  <View style={[styles.bubble, { backgroundColor: mine ? '#0084ff' : '#f0f0f0', borderBottomRightRadius: mine ? 4 : 18, borderBottomLeftRadius: mine ? 18 : 4 }]}>
+                    <Text style={{ color: mine ? 'white' : '#000', fontSize: 15 }}>{m.content}</Text>
+                    <Text style={{ color: mine ? 'rgba(255,255,255,0.7)' : '#999', fontSize: 11, marginTop: 4 }}>{formatTime(m.timestamp)}</Text>
+                  </View>
+                </View>
+              );
+            }}
+            onScroll={handleListScroll}
+            scrollEventThrottle={16}
+            onContentSizeChange={handleListContentSizeChange}
+            ListFooterComponent={loadingMore ? (
+              <View style={{ paddingVertical: 10 }}><ActivityIndicator color="#3b82f6" /></View>
+            ) : null}
+            onEndReachedThreshold={0.1}
+            onEndReached={() => {
+              if (hasMoreMessages && onLoadMore && !loadingMore) onLoadMore();
+            }}
+            maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8 }}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
+      </Animated.View>
+
+      {/* INPUT BAR */}
+      <Animated.View style={[styles.inputBar, { paddingBottom: Platform.OS === 'ios' ? insets.bottom : 8, transform: [{ translateY: Animated.multiply(keyboardHeightAnim, -1) }] }]}>
+        <View style={styles.inputRow}>
+          {newMessage.trim() === '' && (
+            <>
+              <TouchableOpacity onPress={onCamera} style={styles.iconBtn}>
+                <Ionicons name="camera-outline" size={24} color="#0084ff" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={onAttach} style={styles.iconBtn}>
+                <Ionicons name="attach-outline" size={24} color="#0084ff" />
+              </TouchableOpacity>
+            </>
+          )}
+          <View style={[styles.inputWrapper, { maxHeight: 100 }]}>
+            <TextInput
+              ref={(r) => { inputRef.current = r; }}
+              value={newMessage}
+              onChangeText={onChangeMessage}
+              placeholder="Type a message..."
+              placeholderTextColor="#999"
+              style={[styles.textInput, { height: Math.max(36, inputHeight) }]}
+              multiline
+              onContentSizeChange={handleInputContentSizeChange}
+            />
+            {newMessage.trim() === '' && (
+              <TouchableOpacity onPress={onEmoji} style={styles.emojiBtn}>
+                <Ionicons name="happy-outline" size={24} color="#0084ff" />
+              </TouchableOpacity>
+            )}
+          </View>
+          {newMessage.trim() ? (
+            <TouchableOpacity onPress={handleSend} style={styles.sendBtn}>
+              <Ionicons name="send" size={20} color="white" />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity onPress={onVoice} style={styles.voiceBtn}>
+              <Ionicons name="mic-outline" size={24} color="#0084ff" />
+            </TouchableOpacity>
+          )}
         </View>
-      )}
+      </Animated.View>
     </SafeAreaView>
   );
 }
 
+/* ---------- STYLES ---------- */
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
+  container: { flex: 1, backgroundColor: '#fff' },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e7ef',
-    backgroundColor: '#ffffff',
-    height: 60,
+    paddingHorizontal: 12,
+    height: 56,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#e5e5e5',
+    backgroundColor: '#fff',
   },
-  chatContent: {
-    flex: 1,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 8,
-  },
-  backBtnText: {
-    color: '#3b82f6',
-    fontSize: 24,
-    fontWeight: '700',
-  },
+  backBtn: { width: 40, height: 40, justifyContent: 'center' },
   avatarWrap: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1d4ed8',
-    alignItems: 'center',
+    backgroundColor: '#0084ff',
     justifyContent: 'center',
-    marginRight: 12,
-    shadowColor: '#3b82f6',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
+    alignItems: 'center',
+    marginHorizontal: 12,
   },
-  avatarText: {
-    color: 'white',
-    fontWeight: '800',
-    fontSize: 16,
-    letterSpacing: 1.2,
+  avatarImage: { width: 40, height: 40, borderRadius: 20 },
+  avatarText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  contactName: { fontWeight: '600', fontSize: 16 },
+  typingText: { color: '#00bcd4', fontSize: 12, marginTop: 2 },
+  callBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  empty: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyTitle: { fontWeight: '700', fontSize: 17, color: '#2563eb', marginTop: 8 },
+
+  bubble: {
+    maxWidth: '75%',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 18,
+    marginHorizontal: 2,
   },
-  contactName: {
-    color: '#0f172a',
-    fontWeight: '700',
-    fontSize: 16,
-    marginBottom: 2,
+
+  inputBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#fff',
+    borderTopWidth: 0.5,
+    borderTopColor: '#e5e5e5',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: -2 },
+    shadowRadius: 4,
   },
-  contactEmail: {
-    color: '#64748b',
-    fontSize: 13,
-    marginTop: 0,
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingHorizontal: 8,
+    paddingTop: 8,
   },
-  messagesScrollView: {
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  inputWrapper: {
     flex: 1,
-    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0f2f5',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginHorizontal: 4,
   },
-  messagesContent: {
-    paddingTop: 12,
-    paddingBottom: 8,
-    paddingHorizontal: 16,
-    flexGrow: 1,
+  textInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#000',
+    minHeight: 36,
+    maxHeight: 100,
+  },
+  emojiBtn: { marginLeft: 8 },
+  sendBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#0084ff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 4,
+  },
+  voiceBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 4,
   },
 });

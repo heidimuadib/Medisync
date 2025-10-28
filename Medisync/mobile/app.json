@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.zilchh.medisyncmobile",
-      "softwareKeyboardLayoutMode": "pan",
+      "softwareKeyboardLayoutMode": "resize",
       "googleServicesFile": "./google-services.json"
     },
     "web": {

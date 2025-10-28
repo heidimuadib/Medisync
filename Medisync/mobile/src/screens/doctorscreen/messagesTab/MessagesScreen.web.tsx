@@ -77,7 +77,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
       );
     }
     return (
-      <View style={styles.container}>
+      <View style={{ flex: 1 }}>
         <ChatLayout
           contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
           contactEmail={fixedContact.email}
