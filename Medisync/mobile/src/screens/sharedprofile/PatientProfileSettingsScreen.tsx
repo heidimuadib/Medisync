@@ -156,15 +156,19 @@ export default function PatientProfileSettingsScreen() {
   useAppointmentSocket(() => {
     // Refresh patients when appointments/patients are updated
     console.log('🔥 Real-time event - refreshing patient list');
-    loadPatients();
+    // Don't reload when adding new - it will reset the form!
+    if (!addNew) {
+      loadPatients();
+    }
   });
 
-  // Load patients when component mounts
+  // Load patients when component mounts - only once on mount
   useEffect(() => {
     loadPatients();
-  }, [loadPatients]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Set up initial profile
+  // Set up initial profile - only when relevant params change, not on every patients update
   useEffect(() => {
     if (addNew) {
       setProfile({
@@ -233,7 +237,8 @@ export default function PatientProfileSettingsScreen() {
         formatted: user.address || ''
       });
     }
-  }, [user, addNew, relationship_to_user, patientId, patients]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, addNew, relationship_to_user, patientId]); // Removed 'patients' from deps to prevent re-triggering on every list update
 
   const getStoredToken = async (): Promise<string> => {
     if (Platform.OS === 'web') {
