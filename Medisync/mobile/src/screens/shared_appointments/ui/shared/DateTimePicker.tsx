@@ -180,7 +180,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         
         {showMonthDropdown && (
           <View style={styles.dropdownContainer}>
-            <ScrollView style={styles.dropdownScroll}>
+            <ScrollView style={styles.dropdownScroll} nestedScrollEnabled={true} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={true}>
               {MONTH_LABELS.map((m, idx) => (
                 <TouchableOpacity 
                   key={m} 
@@ -190,12 +190,18 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                     { backgroundColor: currentMonth.getMonth() === idx ? appointmentTheme.colors.primaryLight : appointmentTheme.colors.white }
                   ]}
                 >
-                  <Text style={[
-                    styles.dropdownItemText,
-                    { color: currentMonth.getMonth() === idx ? appointmentTheme.colors.primary : appointmentTheme.colors.text.primary }
-                  ]}>
-                    {m}
-                  </Text>
+                  <View style={styles.dropdownRow}>
+                    {/* Removed leading icon */}
+                    <Text style={[
+                      styles.dropdownItemText,
+                      { color: currentMonth.getMonth() === idx ? appointmentTheme.colors.primary : appointmentTheme.colors.text.primary }
+                    ]}>
+                      {m}
+                    </Text>
+                    {currentMonth.getMonth() === idx && (
+                      <Text style={styles.dropdownRightCheck}>✓</Text>
+                    )}
+                  </View>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -204,7 +210,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         
         {showYearDropdown && (
           <View style={[styles.dropdownContainer, styles.yearDropdown]}>
-            <ScrollView style={styles.dropdownScroll}>
+            <ScrollView style={styles.dropdownScroll} nestedScrollEnabled={true} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={true}>
               {years.map((y) => (
                 <TouchableOpacity 
                   key={y} 
@@ -214,12 +220,18 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                     { backgroundColor: currentMonth.getFullYear() === y ? appointmentTheme.colors.primaryLight : appointmentTheme.colors.white }
                   ]}
                 >
-                  <Text style={[
-                    styles.dropdownItemText,
-                    { color: currentMonth.getFullYear() === y ? appointmentTheme.colors.primary : appointmentTheme.colors.text.primary }
-                  ]}>
-                    {y}
-                  </Text>
+                  <View style={styles.dropdownRow}>
+                    {/* Removed leading icon */}
+                    <Text style={[
+                      styles.dropdownItemText,
+                      { color: currentMonth.getFullYear() === y ? appointmentTheme.colors.primary : appointmentTheme.colors.text.primary }
+                    ]}>
+                      {y}
+                    </Text>
+                    {currentMonth.getFullYear() === y && (
+                      <Text style={styles.dropdownRightCheck}>✓</Text>
+                    )}
+                  </View>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -320,13 +332,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         <View style={styles.calendarContent}>
           {renderDateSelectors()}
           
-          {/* Loading State - Inside Calendar Content */}
-          {loading && (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator color={appointmentTheme.colors.primary} size="small" />
-              <Text style={styles.loadingText}>Checking availability...</Text>
-            </View>
-          )}
+          {/* Loading State removed to avoid flicker during availability checks */}
+          {/* Previously showed spinner and 'Checking availability...' */}
         </View>
 
         {/* Action Buttons */}
@@ -425,11 +432,16 @@ const styles = StyleSheet.create({
     backgroundColor: appointmentTheme.colors.background.secondary,
     paddingHorizontal: appointmentTheme.spacing.lg,
     paddingVertical: appointmentTheme.spacing.sm,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
     minWidth: 120,
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 2,
   },
   monthYearText: {
     fontSize: 16,
@@ -448,29 +460,43 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backgroundColor: appointmentTheme.colors.white,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
     ...appointmentTheme.shadows.lg,
-    maxHeight: 200,
+    maxHeight: 240,
   },
   yearDropdown: {
     left: 140,
     right: 0,
-    width: 120,
+    width: 140,
   },
   dropdownScroll: {
-    maxHeight: 200,
+    maxHeight: 240,
   },
   dropdownItem: {
-    paddingHorizontal: appointmentTheme.spacing.lg,
+    paddingHorizontal: appointmentTheme.spacing.md,
     paddingVertical: appointmentTheme.spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: appointmentTheme.colors.border,
   },
+  dropdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dropdownLeftIcon: {
+    fontSize: 14,
+    marginRight: 8,
+  },
+  dropdownRightCheck: {
+    fontSize: 14,
+    marginLeft: 'auto',
+    color: appointmentTheme.colors.primary,
+    fontWeight: '700',
+  },
   dropdownItemText: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   calendarHeaderRow: {
     flexDirection: 'row',

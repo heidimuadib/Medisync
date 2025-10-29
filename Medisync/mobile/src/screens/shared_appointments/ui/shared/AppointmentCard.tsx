@@ -551,133 +551,108 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     return (
       <TouchableOpacity
         onPress={handlePress}
-        activeOpacity={0.86}
+        activeOpacity={0.88}
         style={[
           cardStyle,
           {
-            opacity: appointmentP.status === AppointmentStatus.CANCELLED ? 0.55 : 1,
-            borderColor: statusInfo.color,
-            borderWidth: 2,
-            shadowColor: statusInfo.color,
-            shadowOpacity: 0.14,
-            shadowRadius: 14,
-            elevation: 8,
-            backgroundColor: '#fff',
-            marginHorizontal: 10, // Increase width
+            // Gentle grey shadow
+            shadowColor: '#222',
+            shadowOpacity: 0.12,
+            shadowRadius: 13,
+            shadowOffset: { width: 0, height: 7 },
+            elevation: 9,
+            backgroundColor: 'rgba(255,255,255,0.96)',
+            marginHorizontal: 16,
+            marginBottom: 18,
+            borderRadius: 26,
+            minHeight: 140,
+            borderColor: 'transparent',
+            borderWidth: 0,
+            overflow:'visible',
           },
         ]}
       >
-        {/* STATUS BAR */}
-        <View style={{
-          position: 'absolute', left: 0, top: 0, height: '100%', width: 6, borderTopLeftRadius: 15, borderBottomLeftRadius: 15, backgroundColor: statusInfo.bgColor, zIndex: 3
-        }} />
-        {/* DOCTOR + STATUS ROW */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 7 }}>
-          <ProfileImage user={appointmentP.doctor} size={52} style={{ marginRight: 10 }} backgroundColor={statusInfo.bgColor} textColor={statusInfo.color} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 16, color: '#1e40af', marginBottom: 0 }}>
+        {/* Modern bento header */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+          <ProfileImage user={appointmentP.doctor} size={52} style={{ marginRight: 14, borderRadius:13, borderWidth:1.5, borderColor:'#e0e7ef' }} backgroundColor={'#e0f2fe'} textColor={statusInfo.color} />
+          <View style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 15, color: '#1e40af', marginBottom: 0, fontWeight:'700', letterSpacing: -0.5 }}>
               Dr. {appointmentP.doctor?.firstName || ''} {appointmentP.doctor?.lastName || ''}
             </Text>
             {!!appointmentP.doctor?.specialization && (
-              <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '500', marginTop: 2 }}>🩺 {appointmentP.doctor.specialization}</Text>
-            )}
-            {!!appointmentP.doctor?.email && (
-              <Text style={{ fontSize: 11, color: '#64748b', marginTop: 1 }}>✉ {appointmentP.doctor.email}</Text>
+              <Text style={{ fontSize: 13, color: '#64748b', marginTop: 1, fontWeight: '500' }}>🩺 {appointmentP.doctor.specialization}</Text>
             )}
           </View>
+          {/* Smaller status pill */}
           <View style={{
-            paddingVertical: 3,
-            paddingHorizontal: 12,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: statusInfo.color,
+            paddingVertical: 6,
+            paddingHorizontal: 13,
+            borderRadius: 19,
+            borderWidth: 0,
             backgroundColor: statusInfo.bgColor,
-            marginLeft: 0
+            shadowColor: statusInfo.color + '22',
+            shadowOpacity: 0.1,
+            shadowRadius: 6,
+            elevation: 2,
+            minWidth: 37,
+            alignItems:'center',
+            justifyContent:'center',
+            marginLeft: 7,
           }}>
-            <Text style={{ color: statusInfo.color, fontWeight: 'bold', fontSize: 12 }}>{statusInfo.text}</Text>
+            <Text style={{ color: statusInfo.color, fontWeight: '700', fontSize: 11, letterSpacing: 0.5, textTransform: 'uppercase' }}>{statusInfo.text}</Text>
           </View>
         </View>
-        {/* META ROW */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-          <Text style={{ fontSize: 13, color: '#3b3b54', marginRight: 8 }}>📅 <Text style={{ fontWeight: '600' }}>{dateStr}</Text></Text>
-          {!!appointmentP.queueNumber && <Text style={{ backgroundColor: '#fef9c3', borderRadius: 7, paddingHorizontal: 6, fontSize: 12, color: '#b45309', fontWeight: 'bold', marginLeft: 6 }}>Queue #{appointmentP.queueNumber}</Text>}
-          <Text style={{ fontSize: 12, color: '#7c7c96', marginLeft: 'auto' }}>🆔 {appointmentP.id?.slice(-6)}</Text>
+        {/* Meta row with date+year and primary/dependent chip */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap:10 }}>
+          <Text style={{ fontSize: 13, color: '#334155', fontWeight:'800' }}>📅 {new Date(appointmentP.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year:'numeric' })}</Text>
+          {!!appointmentP.queueNumber && <Text style={{ backgroundColor: '#fef9c3', borderRadius: 8, paddingHorizontal: 8, fontSize: 11, color: '#b45309', fontWeight: 'bold', marginLeft: 0 }}>Queue #{appointmentP.queueNumber}</Text>}
+          {/* Primary/Dependent chip instead of ID */}
+          <Text style={{ backgroundColor: appointmentP.patient?.relationship_to_user === 'SELF' ? '#dbeafe' : '#fef3c7',
+            color: appointmentP.patient?.relationship_to_user === 'SELF' ? '#2563eb' : '#92400e',
+            fontWeight: 'bold', fontSize: 10, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 3, marginLeft: 'auto'}}>
+            {appointmentP.patient?.relationship_to_user === 'SELF' ? 'Primary' : 'Dependent'}
+          </Text>
         </View>
-        {/* PATIENT SECTION */}
+        {/* Patient */}
         {appointmentP.patient && (
-          <View style={{ borderRadius: 12, backgroundColor: '#f1f5f9', padding: 14, marginBottom: 10, borderWidth: 1, borderColor: '#e2e8f0' }}>
-            {/* Name */}
-            <View style={{ marginBottom: 10 }}>
-              <Text style={{ fontSize: 16, color: '#22223b', fontWeight: '700' }}>
-                👤 {appointmentP.patient.first_name} {appointmentP.patient.middle_name} {appointmentP.patient.last_name}
-              </Text>
-            </View>
-            
-            {/* Details row: Age, Gender, Relationship */}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+          <View style={{ borderRadius: 13, backgroundColor: '#e0f2fe', padding: 14, marginBottom: 9, borderWidth: 1, borderColor: '#bae6fd' }}>
+            <Text style={{ fontSize: 14, color: '#0ea5e9', fontWeight: '700', marginBottom: 2, letterSpacing: -0.2 }}>
+              👤 {appointmentP.patient.first_name} {appointmentP.patient.last_name}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
               {appointmentP.patient.date_of_birth && (
-                <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '500', marginRight: 12 }}>
+                <Text style={{ fontSize: 12, color: '#0284c7', fontWeight: '700'}}>
                   🎂 {calculateAge(appointmentP.patient.date_of_birth)} yrs
                 </Text>
               )}
-
               {appointmentP.patient.gender && (
-                <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '500', marginRight: 12 }}>
+                <Text style={{ fontSize: 12, color: '#0e7490', fontWeight: '600'}}>
                   ⚥ {appointmentP.patient.gender}
                 </Text>
               )}
               {appointmentP.patient.relationship_to_user && appointmentP.patient.relationship_to_user !== 'SELF' && (
-                <Text style={{ fontSize: 13, color: '#64748b', fontWeight: '500' }}>
+                <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600'}}>
                   🧑‍🤝‍🧑 {appointmentP.patient.relationship_to_user}
                 </Text>
               )}
             </View>
-            
-            {/* Address row */}
+            {/* Address line if present */}
             {appointmentP.patient.address && (
-              <View style={{ paddingTop: 8, borderTopWidth: 1, borderTopColor: '#e2e8f0' }}>
-                <Text style={{ fontSize: 13, color: '#475569', fontWeight: '500' }}>
-                  📍 {appointmentP.patient.address}
-                </Text>
-              </View>
+              <Text style={{ fontSize: 12, color: '#334155', marginTop: 3, fontWeight:'500'}}>
+                📍 {appointmentP.patient.address}
+              </Text>
             )}
           </View>
         )}
-        {/* REASON */}
+        {/* Reason and notes */}
         {!!appointmentP.reasonForVisit && (
-          <View style={{ backgroundColor: '#e0e7ef', borderRadius: 5, padding: 7, marginBottom: 6 }}>
-            <Text style={{ fontSize: 11, color: '#334155', fontStyle: 'italic' }}>💬 {appointmentP.reasonForVisit}</Text>
+          <View style={{ backgroundColor: '#e0e7ef', borderRadius: 8, padding: 11, marginBottom: 4, borderColor:'#dbeafe', borderWidth:1 }}>
+            <Text style={{ fontSize: 13, color: '#334155', fontStyle: 'italic', fontWeight:'700' }}>💬 {appointmentP.reasonForVisit}</Text>
           </View>
         )}
-        {/* NOTES */}
         {!!appointmentP.notes && (
-          <View style={{ backgroundColor: '#f9fafb', borderRadius: 7, padding: 5, marginTop: 1, marginBottom: 2, borderColor: '#e0e7ef', borderWidth: 1 }}>
-            <Text style={{ fontSize: 11, color: '#64748B', fontStyle: 'italic' }}>📝 {appointmentP.notes}</Text>
-          </View>
-        )}
-        {/* ACTIONS */}
-        {showActions && variant !== 'compact' && (
-          <View style={{ flexDirection: 'row', gap: 9, marginTop: 6 }}>
-            {getAvailableActions().map((action) => (
-              <TouchableOpacity
-                key={action.key}
-                style={{
-                  backgroundColor: action.type === 'primary' ? '#3B82F6' : action.type === 'secondary' ? '#f1f5f9' : 'transparent',
-                  borderRadius: 8,
-                  paddingHorizontal: 11,
-                  paddingVertical: 6,
-                  borderWidth: action.type === 'primary' ? 0 : 1,
-                  borderColor: '#e5e7eb',
-                }}
-                onPress={() => handleAction(action.key)}
-              >
-                <Text style={{
-                  color: action.type === 'primary' ? '#fff' : action.type === 'secondary' ? '#22223b' : '#64748B',
-                  fontWeight: action.type === 'primary' ? 'bold' : '600',
-                  fontSize: 12
-                }}>{action.label}</Text>
-              </TouchableOpacity>
-            ))}
+          <View style={{ backgroundColor: '#f9fafb', borderRadius: 8, padding: 9, marginTop: 2, borderColor: '#e0e7ef', borderWidth: 1 }}>
+            <Text style={{ fontSize: 12, color: '#64748B', fontStyle: 'italic' }}>📝 {appointmentP.notes}</Text>
           </View>
         )}
       </TouchableOpacity>

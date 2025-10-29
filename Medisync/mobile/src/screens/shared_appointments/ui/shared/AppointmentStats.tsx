@@ -227,60 +227,79 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             key={index}
             style={[
               styles.statItem,
+              {
+                shadowColor: item.color,
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.16,
+                shadowRadius: 14,
+                elevation: 8,
+                borderRadius: 18,
+                backgroundColor: 'rgba(255,255,255,0.60)',
+                overflow: 'hidden',
+                marginBottom: 18,
+              },
               { 
                 width: userRole === UserRole.DOCTOR
                   ? (index < 3 ? '32%' : '48%')
                   : (variant === 'compact' ? (statItems.length === 3 ? '31%' : '31%') : (statItems.length === 3 ? '32%' : '48%')),
-                marginBottom: variant === 'compact' ? 2 : 4
+                marginBottom: variant === 'compact' ? 2 : 18
               }
             ]}
           >
-             <TouchableOpacity
-               activeOpacity={onStatPress ? 0.7 : 1}
-               onPress={() => onStatPress && onStatPress(item.key)}
-               style={[
-                 styles.statCard,
-                 { backgroundColor: item.bgColor },
-                 variant === 'compact' && { padding: 6, minHeight: 18, borderRadius: 8 },
-                 // Enhanced styling for patient stats
-                 userRole === UserRole.PATIENT && styles.patientStatCard,
-               ]}
-             >
-               {/* Add icon for patient stats */}
-               {userRole === UserRole.PATIENT && (
-                 <View style={styles.statIconContainer}>
-                   <Text style={styles.statIcon}>
-                     {item.key === 'upcoming' ? '📅' : 
-                      item.key === 'today' ? '⏰' : 
-                      item.key === 'completed' ? '✅' : '📊'}
-                   </Text>
-                 </View>
-               )}
-               
-               <Text style={[
-                 styles.statValue,
-                 { 
-                   color: item.color,
-                   fontSize: variant === 'compact' ? 18 : variant === 'detailed' ? 28 : 24,
-                   lineHeight: variant === 'compact' ? 20 : 28,
-                   marginBottom: variant === 'compact' ? 4 : 3,
-                 },
-                 userRole === UserRole.PATIENT && styles.patientStatValue,
-               ]}>
-                 {item.value}
-               </Text>
-               <Text style={[
-                 styles.statLabel,
-                 { 
-                   color: item.color,
-                   fontSize: variant === 'compact' ? 10 : 12,
-                   textAlign: 'center' as const,
-                 },
-                 userRole === UserRole.PATIENT && styles.patientStatLabel,
-               ]}>
-                 {item.label}
-               </Text>
-             </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={onStatPress ? 0.7 : 1}
+              onPress={() => onStatPress && onStatPress(item.key)}
+              style={[
+                styles.statCard,
+                { backgroundColor: 'rgba(255,255,255,0.80)', borderRadius: 18, padding: 18, borderWidth: 1.5, borderColor: item.color },
+                variant === 'compact' && { padding: 12, minHeight: 24, borderRadius: 10 },
+                userRole === UserRole.PATIENT && styles.patientStatCard,
+                // subtle glass border
+                { borderBottomWidth: 3, borderBottomColor: `${item.color}80` }
+              ]}
+            >
+              {userRole === UserRole.PATIENT && (
+                <View style={styles.statIconContainer}>
+                  {/* Optionally replace emoji with animated Lottie or SVG icon in future */}
+                  <Text style={[styles.statIcon, { fontSize: 30, marginBottom: 2 }]}>
+                    {item.key === 'upcoming' ? '📅' : 
+                     item.key === 'today' ? '⏰' : 
+                     item.key === 'completed' ? '✅' : '📊'}
+                  </Text>
+                </View>
+              )}
+              <Text style={[
+                styles.statValue,
+                {
+                  color: item.color,
+                  fontSize: variant === 'compact' ? 28 : variant === 'detailed' ? 56 : 48,
+                  lineHeight: variant === 'compact' ? 32 : 56,
+                  letterSpacing: -1,
+                  marginBottom: 2,
+                  fontWeight: '900',
+                  textShadowColor: `${item.color}99`,
+                  textShadowOffset: {width:0, height:2},
+                  textShadowRadius: 6
+                },
+                userRole === UserRole.PATIENT && styles.patientStatValue,
+              ]}>
+                {item.value}
+              </Text>
+              <Text style={[
+                styles.statLabel,
+                {
+                  color: item.color,
+                  fontSize: variant === 'compact' ? 12 : 16,
+                  textAlign: 'center',
+                  textTransform: 'uppercase',
+                  fontWeight: '900',
+                  marginTop: 2
+                },
+                userRole === UserRole.PATIENT && styles.patientStatLabel,
+              ]}>
+                {item.label}
+              </Text>
+            </TouchableOpacity>
           </View>
         ))}
       </View>
