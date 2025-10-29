@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, useWindowDimensions, TouchableOpacity, RefreshControl, TextInput, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, useWindowDimensions, TouchableOpacity, RefreshControl, TextInput, Modal, Platform } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
 import { useStaffQueue, useQueueActions } from '../../hooks/useQueue';
@@ -243,6 +243,8 @@ export default function StaffQueueContainer() {
 
   return (
     <View style={styles.container}>
+      <View style={[Platform.OS === 'web' && styles.contentWebOuter]}>
+        <View style={Platform.OS === 'web' ? styles.contentWebInner : undefined}>
       {/* Statistics Dashboard */}
       <View style={styles.statsContainer}>
         <View style={[styles.statsGrid, isMobile && styles.statsGridMobile]}>
@@ -476,6 +478,8 @@ export default function StaffQueueContainer() {
       }}
       onClose={() => setShowAddQueueModal(false)}
     />
+        </View>
+      </View>
     </View>
   );
 }
@@ -484,6 +488,16 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
+  },
+  contentWebOuter: {
+    flex: 1,
+    alignItems: 'center',
+    width: '100%',
+  },
+  contentWebInner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1165,
   },
   header: {
     flexDirection: 'row',

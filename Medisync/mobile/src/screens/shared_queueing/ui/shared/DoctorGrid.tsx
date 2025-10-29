@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, ScrollView, StyleSheet, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
-import LinearGradient from '../Gradient';
+import { MediSyncColors } from '../../theme';
 
 interface Doctor {
   id: string;
@@ -33,6 +33,8 @@ interface DoctorGridProps {
 
 // DoctorCard Component
 function DoctorCard({ doctor, onSelect, index = 0 }: DoctorCardProps) {
+  console.log(`🔍 DoctorCard: Rendering card for ${doctor.firstname} ${doctor.lastname}`);
+  
   // Get name values with fallbacks - handle all possible formats
   const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
   const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
@@ -79,31 +81,34 @@ function DoctorCard({ doctor, onSelect, index = 0 }: DoctorCardProps) {
       onPress={() => onSelect(doctor)}
       activeOpacity={0.7}
     >
-      {/* Gradient Background */}
-      <LinearGradient
-        colors={['#EFF6FF', '#DBEAFE', '#FFFFFF']}
-        style={styles.gradientBackground}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      />
-      
-      {/* Decorative Corner */}
-      <View style={styles.decorativeCorner} />
       
       {/* Top Section - Avatar and Name */}
       <View style={styles.topSection}>
         <View style={styles.avatarContainer}>
-          <Text style={styles.avatarText}>
-            {firstName.charAt(0)}{lastName.charAt(0)}
+          <Text style={styles.specialtyIcon}>
+            {doctor.specialization === 'Dental' ? '🦷' :
+             doctor.specialization === 'Pediatrics' ? '👶' :
+             doctor.specialization === 'Cardiology' ? '❤️' :
+             doctor.specialization === 'Dermatology' ? '🧴' :
+             doctor.specialization === 'General' ? '🩺' : '👨‍⚕️'}
           </Text>
         </View>
         <View style={styles.nameContainer}>
           <Text style={styles.doctorName}>
             Dr. {firstName} {lastName}
           </Text>
-          <Text style={styles.specialization}>
-            {doctor.specialization || 'General Consultation'}
-          </Text>
+          <View style={styles.specializationContainer}>
+            <Text style={styles.specialtyIconSmall}>
+              {doctor.specialization === 'Dental' ? '🦷' :
+               doctor.specialization === 'Pediatrics' ? '👶' :
+               doctor.specialization === 'Cardiology' ? '❤️' :
+               doctor.specialization === 'Dermatology' ? '🧴' :
+               doctor.specialization === 'General' ? '🩺' : '👨‍⚕️'}
+            </Text>
+            <Text style={styles.specialization}>
+              {doctor.specialization || 'General Consultation'}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -113,11 +118,17 @@ function DoctorCard({ doctor, onSelect, index = 0 }: DoctorCardProps) {
       {/* Info Section */}
       <View style={styles.infoSection}>
         <View style={styles.infoItem}>
-          <Text style={styles.infoLabel}>Room Number</Text>
+          <View style={styles.infoItemHeader}>
+            <Text style={styles.infoIcon}>🏥</Text>
+            <Text style={styles.infoLabel}>Room Number</Text>
+          </View>
           <Text style={styles.infoValue}>Room {doctor.roomNumber || '204'}</Text>
         </View>
         <View style={styles.infoItem}>
-          <Text style={styles.infoLabel}>Queue Status</Text>
+          <View style={styles.infoItemHeader}>
+            <Text style={styles.infoIcon}>👥</Text>
+            <Text style={styles.infoLabel}>Queue Status</Text>
+          </View>
           <Text style={styles.infoValue}>
             {doctor.waitingCount || 0} {(doctor.waitingCount || 0) === 1 ? 'patient' : 'patients'}
           </Text>
@@ -143,6 +154,9 @@ function DoctorCard({ doctor, onSelect, index = 0 }: DoctorCardProps) {
         disabled={!isAvailable}
         onPress={() => onSelect(doctor)}
       >
+        <Text style={styles.actionIcon}>
+          {isAvailable ? '📋' : '⏸️'}
+        </Text>
         <Text style={[
           styles.actionButtonText,
           isAvailable ? styles.actionButtonTextActive : styles.actionButtonTextDisabled
@@ -163,6 +177,13 @@ export default function DoctorGrid({
   error = null, 
   onRetry 
 }: DoctorGridProps) {
+  console.log('🔍 DoctorGrid: Received props:', { 
+    doctorsCount: doctors?.length || 0, 
+    loading, 
+    error,
+    doctors: doctors?.slice(0, 2) // Log first 2 doctors for debugging
+  });
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -185,7 +206,7 @@ export default function DoctorGrid({
     );
   }
 
-  if (doctors.length === 0) {
+  if (!doctors || doctors.length === 0) {
     return (
       <View style={styles.emptyContainer}>
         <Text style={styles.emptyIcon}>👨‍⚕️</Text>
@@ -202,209 +223,188 @@ export default function DoctorGrid({
     );
   }
 
+  console.log('🔍 DoctorGrid: About to render doctors:', doctors.length);
+  
   return (
-    <ScrollView 
-      style={styles.scrollView}
-      contentContainerStyle={styles.verticalScrollContent}
-      showsVerticalScrollIndicator={false}
-      showsHorizontalScrollIndicator={false}
-    >
-      {doctors.map((doctor, index) => (
-        <DoctorCard
-          key={doctor.id}
-          doctor={doctor}
-          onSelect={onDoctorSelect}
-          index={index}
-        />
-      ))}
-    </ScrollView>
+    <View style={styles.container}>
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={styles.verticalScrollContent}
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+      >
+        {doctors.map((doctor, index) => {
+          console.log(`🔍 DoctorGrid: Rendering doctor ${index}:`, doctor.firstname, doctor.lastname);
+          return (
+            <DoctorCard
+              key={doctor.id}
+              doctor={doctor}
+              onSelect={onDoctorSelect}
+              index={index}
+            />
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // DoctorCard Styles - Compact Modern Design
+  // DoctorCard Styles - Clean Dashboard Design
   card: {
-    borderRadius: 20,
-    padding: 18,
-    marginHorizontal: 16,
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 6,
+    backgroundColor: MediSyncColors.background.card,
+    borderRadius: 12,
+    padding: 16,
+    marginHorizontal: 8,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.9)',
-    position: 'relative',
-    overflow: 'hidden',
+    borderColor: MediSyncColors.border.light,
   },
   
-  // Gradient Background
-  gradientBackground: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: 20,
-  },
-  
-  // Decorative Corner - Enhanced
-  decorativeCorner: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    width: 120,
-    height: 120,
-    backgroundColor: 'rgba(37, 99, 235, 0.08)',
-    borderBottomLeftRadius: 120,
-  },
-  
-  // Top Section - Compact
+  // Top Section - Clean Design
   topSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
-    zIndex: 10,
+    marginBottom: 12,
   },
   
-  // Avatar - Compact
+  // Avatar - Clean Design with Specialty Icon
   avatarContainer: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#2563EB',
+    backgroundColor: MediSyncColors.primary.main,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.9)',
+    marginRight: 12,
+  },
+  specialtyIcon: {
+    fontSize: 24,
   },
   avatarText: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
     color: '#ffffff',
-    letterSpacing: 0.5,
   },
   
-  // Name Container - Enhanced Typography
+  // Name Container - Clean Typography
   nameContainer: {
     flex: 1,
   },
   doctorName: {
     fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontWeight: '700',
+    color: MediSyncColors.neutral.gray900,
     marginBottom: 4,
-    letterSpacing: 0.3,
+  },
+  specializationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  specialtyIconSmall: {
+    fontSize: 14,
+    marginRight: 4,
   },
   specialization: {
-    fontSize: 13,
-    color: '#475569',
-    fontWeight: '600',
-    letterSpacing: 0.2,
+    fontSize: 14,
+    color: MediSyncColors.neutral.gray500,
+    fontWeight: '500',
   },
   
-  // Divider - Compact
+  // Divider - Clean
   divider: {
     height: 1,
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
-    marginBottom: 16,
-    borderRadius: 1,
+    backgroundColor: MediSyncColors.border.light,
+    marginBottom: 12,
   },
   
-  // Info Section - Compact
+  // Info Section - Clean
   infoSection: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 16,
-    backgroundColor: 'rgba(59, 130, 246, 0.05)',
+    marginBottom: 12,
+    backgroundColor: MediSyncColors.neutral.gray100,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.1)',
+    borderColor: MediSyncColors.border.light,
   },
   infoItem: {
     flex: 1,
   },
-  infoLabel: {
-    fontSize: 10,
-    color: '#64748B',
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+  infoItemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: 4,
+  },
+  infoIcon: {
+    fontSize: 14,
+    marginRight: 4,
+  },
+  infoLabel: {
+    fontSize: 12,
+    color: MediSyncColors.neutral.gray500,
+    fontWeight: '600',
   },
   infoValue: {
     fontSize: 14,
-    color: '#0F172A',
+    color: MediSyncColors.neutral.gray900,
     fontWeight: '700',
-    letterSpacing: 0.2,
   },
   
-  // Status Container - Compact
+  // Status Container - Clean
   statusContainer: {
-    marginBottom: 16,
+    marginBottom: 12,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
     alignSelf: 'flex-start',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
   },
   statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 6,
   },
   statusText: {
     fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    fontWeight: '600',
   },
   
-  // Action Button - Compact
+  // Action Button - Clean
   actionButton: {
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
   },
   actionButtonActive: {
-    backgroundColor: '#2563EB',
+    backgroundColor: MediSyncColors.primary.main,
+    borderColor: MediSyncColors.primary.main,
   },
   actionButtonDisabled: {
-    backgroundColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: MediSyncColors.neutral.gray200,
+    borderColor: MediSyncColors.neutral.gray200,
+  },
+  actionIcon: {
+    fontSize: 16,
+    marginRight: 6,
   },
   actionButtonText: {
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 0.6,
+    fontSize: 14,
+    fontWeight: '700',
   },
   actionButtonTextActive: {
     color: '#ffffff',
@@ -413,19 +413,23 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   arrowIcon: {
-    fontSize: 18,
+    fontSize: 16,
     color: '#ffffff',
-    marginLeft: 8,
-    fontWeight: '800',
+    marginLeft: 6,
+    fontWeight: '700',
   },
 
   // DoctorGrid Styles - Vertical Layout
+  container: {
+    flex: 1,
+  },
   scrollView: {
     flex: 1,
   },
   verticalScrollContent: {
-    paddingVertical: 16,
-    paddingBottom: 32,
+    paddingVertical: 4,
+    paddingBottom: 8,
+    paddingHorizontal: 8,
   },
   
   // Loading State

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { MediSyncColors } from '../../theme';
 
 interface SearchFilterCardProps {
   searchQuery: string;
@@ -35,6 +36,10 @@ export default function SearchFilterCard({
 
       {/* Category Section */}
       <View style={styles.categorySection}>
+        <View style={styles.filterHeader}>
+          <Text style={styles.filterIcon}>🏥</Text>
+          <Text style={styles.filterLabel}>Specialties</Text>
+        </View>
         <ScrollView 
           horizontal 
           showsHorizontalScrollIndicator={false}
@@ -50,6 +55,14 @@ export default function SearchFilterCard({
               ]}
               onPress={() => onCategoryChange(category)}
             >
+              <Text style={styles.categoryIcon}>
+                {category === 'All' ? '👨‍⚕️' : 
+                 category === 'General' ? '🩺' :
+                 category === 'Dental' ? '🦷' :
+                 category === 'Pediatrics' ? '👶' :
+                 category === 'Cardiology' ? '❤️' :
+                 category === 'Dermatology' ? '🧴' : '👨‍⚕️'}
+              </Text>
               <Text style={[
                 styles.categoryChipText,
                 selectedCategory === category && styles.categoryChipTextActive
@@ -66,13 +79,18 @@ export default function SearchFilterCard({
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 8,
-    marginBottom: 12,
+    marginHorizontal: 16,
+    marginBottom: 8,
     borderRadius: 12,
     padding: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: MediSyncColors.background.card,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: MediSyncColors.border.light,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   
   // Search Section
@@ -82,12 +100,12 @@ const styles = StyleSheet.create({
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    backgroundColor: MediSyncColors.neutral.gray100,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: MediSyncColors.border.light,
   },
   searchIcon: {
     fontSize: 16,
@@ -95,40 +113,61 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
-    color: '#1E293B',
+    fontSize: 14,
+    color: MediSyncColors.neutral.gray700,
     fontWeight: '500',
   },
   
   // Category Section
-  categorySection: {},
+  categorySection: {
+    marginTop: 4,
+  },
+  filterHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  filterIcon: {
+    fontSize: 14,
+    marginRight: 6,
+  },
+  filterLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: MediSyncColors.neutral.gray500,
+  },
   
   // Category Chips
   categoryScroll: {
-    maxHeight: 40,
+    maxHeight: 50,
   },
   categoryScrollContent: {
     paddingRight: 4,
   },
   categoryChip: {
-    backgroundColor: '#FFF',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: MediSyncColors.neutral.gray100,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    minWidth: 64,
+    borderColor: MediSyncColors.border.light,
+    minWidth: 70,
   },
   categoryChipActive: {
-    backgroundColor: '#3B82F6',
-    borderColor: '#3B82F6',
+    backgroundColor: MediSyncColors.primary.main,
+    borderColor: MediSyncColors.primary.main,
+  },
+  categoryIcon: {
+    fontSize: 14,
+    marginRight: 6,
   },
   categoryChipText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
-    letterSpacing: 0.1,
+    color: MediSyncColors.neutral.gray500,
   },
   categoryChipTextActive: {
     color: '#fff',

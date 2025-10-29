@@ -590,17 +590,17 @@ const styles = StyleSheet.create({
   // Mobile styles
   container: { 
     flex: 1, 
-    backgroundColor: '#FFFFFF'
+    backgroundColor: '#f8fafc'
   },
   scrollContent: { 
-    paddingBottom: 5    ,
+    paddingBottom: 5,
     paddingHorizontal: 0,
   },
   
   // Web styles
   containerWeb: { 
     flex: 1, 
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#f8fafc',
     maxWidth: 1200,
     marginHorizontal: 'auto',
     paddingHorizontal: 20

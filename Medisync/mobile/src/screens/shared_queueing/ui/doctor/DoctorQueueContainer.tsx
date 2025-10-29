@@ -1,10 +1,11 @@
 import React, { useMemo, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions, Modal, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions, Modal, TouchableOpacity, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
 import { useDoctorQueue } from '../../hooks/useQueue';
 import { UserRole } from '../../permissions';
-import { QueueType } from '../../types/queue.types';
+import { QueueType, QueueStatus, getQueueStatusLabel, getQueueTypeLabel } from '../../types/queue.types';
 import NowServingCard from '../shared/NowServingCard';
 import PatientQueueCard from './PatientQueueCard';
 import PatientDetailsModal from './PatientDetailsModal';
@@ -75,7 +76,7 @@ export default function DoctorQueueContainer() {
       };
     } else if (isLarge) {
       return {
-        layout: 'two-column',
+        layout: 'single-column',
         containerMaxWidth: 900,
         paddingHorizontal: 32,
         gap: 24,
@@ -84,7 +85,7 @@ export default function DoctorQueueContainer() {
       };
     } else if (isExtraLarge) {
       return {
-        layout: 'two-column',
+        layout: 'single-column',
         containerMaxWidth: 1100,
         paddingHorizontal: 40,
         gap: 28,
@@ -93,7 +94,7 @@ export default function DoctorQueueContainer() {
       };
     } else if (is2XL) {
       return {
-        layout: 'two-column',
+        layout: 'single-column',
         containerMaxWidth: 1200,
         paddingHorizontal: 48,
         gap: 32,
@@ -102,7 +103,7 @@ export default function DoctorQueueContainer() {
       };
     } else {
       return {
-        layout: 'two-column',
+        layout: 'single-column',
         containerMaxWidth: 1400,
         paddingHorizontal: 56,
         gap: 36,
@@ -233,16 +234,56 @@ export default function DoctorQueueContainer() {
     loading,
     error,
     refreshQueue,
+    setFilters,
   } = useDoctorQueue({}, { autoRefresh: true, refreshInterval: 10000 });
+
+  // Header filter states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedType, setSelectedType] = useState<QueueType | undefined>(undefined);
+  // "Approved" default maps to ARRIVED status in queue system
+  const [selectedStatus, setSelectedStatus] = useState<QueueStatus | undefined>(QueueStatus.ARRIVED);
+  const [currentMonth, setCurrentMonth] = useState<number>(new Date().getMonth());
+  const [currentYear, setCurrentYear] = useState<number>(new Date().getFullYear());
+  const [showTypeDropdown, setShowTypeDropdown] = useState(false);
+  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
+
+  // Sync filters to data source
+  useEffect(() => {
+    // Compute month range
+    const from = new Date(currentYear, currentMonth, 1);
+    const to = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59, 999);
+    setFilters({
+      searchQuery: searchQuery || undefined,
+      status: selectedStatus,
+      type: selectedType,
+      dateFrom: from.toISOString(),
+      dateTo: to.toISOString(),
+    });
+  }, [searchQuery, selectedStatus, selectedType, currentMonth, currentYear, setFilters]);
 
   // Use socket queue if available, otherwise fall back to HTTP queue
   const currentQueue = socketQueue.length > 0 ? socketQueue : queue;
-  // Only arrived or calling, sorted by queue number
-  const displayPatients = useMemo(() =>
-    currentQueue
-      .filter((q: any) => q.status === 'ARRIVED' || q.status === 'CALLING')
-      .sort((a: any, b: any) => (a.queueNumber || a.queue_number) - (b.queueNumber || b.queue_number)),
-    [currentQueue]);
+  // Apply UI filters and sort
+  const displayPatients = useMemo(() => {
+    const normalized = Array.isArray(currentQueue) ? currentQueue : [];
+    const filtered = normalized
+      .filter((q: any) => {
+        // Status filter (default ARRIVED)
+        if (selectedStatus && q.status !== selectedStatus) return false;
+        // Type filter (walk-in or scheduled)
+        if (selectedType && (q.type !== selectedType)) return false;
+        // Search filter by patient name or queue number
+        if (searchQuery) {
+          const fullName = `${q.patient?.firstName || ''} ${q.patient?.lastName || ''}`.toLowerCase();
+          const qNum = String(q.queueNumber || q.queue_number || '').toLowerCase();
+          const query = searchQuery.toLowerCase();
+          if (!fullName.includes(query) && !qNum.includes(query)) return false;
+        }
+        return true;
+      })
+      .sort((a: any, b: any) => (a.queueNumber || a.queue_number) - (b.queueNumber || b.queue_number));
+    return filtered;
+  }, [currentQueue, selectedStatus, selectedType, searchQuery]);
   
   const nowServing = useMemo(() => currentQueue.find((q: any) => q.status === 'SERVING'), [currentQueue]);
 
@@ -252,7 +293,7 @@ export default function DoctorQueueContainer() {
       flex: 1,
       backgroundColor: '#f8fafc',
       width: '100%' as const,
-      maxWidth: layoutConfig.containerMaxWidth as any,
+      maxWidth: (Platform.OS === 'web' ? 1165 : (layoutConfig.containerMaxWidth as any)),
       alignSelf: 'center' as const,
       paddingHorizontal: layoutConfig.paddingHorizontal,
     },
@@ -289,13 +330,14 @@ export default function DoctorQueueContainer() {
   } as const), [layoutConfig]);
 
   return (
+    <SafeAreaView style={{flex:1}} edges={['top','bottom']}>
     <View style={dynamicStyles.container}>
       <ScrollView 
         contentContainerStyle={dynamicStyles.scrollContent}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
       >
-        <Text style={dynamicStyles.title}>Queue Management</Text>
+        {/* Header removed */}
         {!doctorId ? <Text style={styles.error}>Missing doctor ID (user context not loaded)</Text> : null}
         {error ? <Text style={styles.error}>{error.message}</Text> : null}
         {loading ? (
@@ -310,6 +352,81 @@ export default function DoctorQueueContainer() {
                 showMockup={false}
                 onPress={nowServing ? () => handleFinishConsultationClick(nowServing) : undefined}
               />
+            </View>
+            {/* Filters card below Now Serving */}
+            <View style={styles.filtersCard}>
+              <View style={styles.filtersRow}>
+                <View style={styles.searchWrap}>
+                  <TextInput
+                    placeholder="Search patient or #"
+                    placeholderTextColor="#94a3b8"
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    style={styles.searchInput}
+                  />
+                </View>
+              </View>
+              <View style={styles.filtersRowNoWrap}>
+                <View style={styles.filterGroupHalf}>
+                  <Text style={styles.filterLabel}>Type</Text>
+                  <View style={styles.dropdownContainer}>
+                    <TouchableOpacity
+                      style={styles.dropdownSelected}
+                      onPress={() => setShowTypeDropdown(prev => !prev)}
+                    >
+                      <Text style={styles.dropdownSelectedText}>
+                        {selectedType ? getQueueTypeLabel(selectedType) : 'All'}
+                      </Text>
+                      <Text style={styles.dropdownChevron}>▾</Text>
+                    </TouchableOpacity>
+                    {showTypeDropdown && (
+                      <View style={styles.dropdownOptions}>
+                        {[undefined, QueueType.WALK_IN, QueueType.SCHEDULED].map((opt, idx) => (
+                          <TouchableOpacity
+                            key={String(opt ?? 'all')}
+                            style={styles.dropdownOption}
+                            onPress={() => { setSelectedType(opt as any); setShowTypeDropdown(false); }}
+                          >
+                            <Text style={styles.dropdownOptionText}>
+                              {opt ? getQueueTypeLabel(opt) : 'All'}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                </View>
+                <View style={styles.filterGroupHalf}
+                >
+                  <Text style={styles.filterLabel}>Status</Text>
+                  <View style={styles.dropdownContainer}>
+                    <TouchableOpacity
+                      style={styles.dropdownSelected}
+                      onPress={() => setShowStatusDropdown(prev => !prev)}
+                    >
+                      <Text style={styles.dropdownSelectedText}>
+                        {selectedStatus ? getQueueStatusLabel(selectedStatus) : 'All'}
+                      </Text>
+                      <Text style={styles.dropdownChevron}>▾</Text>
+                    </TouchableOpacity>
+                    {showStatusDropdown && (
+                      <View style={styles.dropdownOptions}>
+                        {[undefined, QueueStatus.ARRIVED, QueueStatus.WAITING, QueueStatus.CALLING, QueueStatus.SERVING, QueueStatus.DONE].map((opt) => (
+                          <TouchableOpacity
+                            key={String(opt ?? 'all')}
+                            style={styles.dropdownOption}
+                            onPress={() => { setSelectedStatus(opt as any); setShowStatusDropdown(false); }}
+                          >
+                            <Text style={styles.dropdownOptionText}>
+                              {opt ? getQueueStatusLabel(opt) : 'All'}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                </View>
+              </View>
             </View>
             <View style={dynamicStyles.rightColumn}>
               {/* Main Patient Container */}
@@ -393,10 +510,199 @@ export default function DoctorQueueContainer() {
         </View>
       </Modal>
     </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  headerContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 12,
+  },
+  monthNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  navButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  navButtonText: {
+    fontSize: 16,
+    color: '#334155',
+    fontWeight: '700',
+  },
+  monthLabel: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginHorizontal: 8,
+  },
+  quickStatsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  filtersCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    width: '100%',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  statPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#f8fafc',
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  statPillLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  statPillValue: {
+    fontSize: 14,
+    color: '#0f172a',
+    fontWeight: '800',
+  },
+  filtersRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 12,
+  },
+  filtersRowNoWrap: {
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  searchWrap: {
+    flexGrow: 1,
+    minWidth: 240,
+    width: '100%',
+  },
+  searchInput: {
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    color: '#0f172a',
+  },
+  filterGroup: {
+    minWidth: 180,
+    flexShrink: 0,
+  },
+  filterGroupHalf: {
+    width: '49%',
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  filterLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  segmentWrap: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    overflow: 'hidden',
+  },
+  segmentButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  segmentActive: {
+    backgroundColor: '#ffffff',
+  },
+  segmentText: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '700',
+  },
+  segmentTextActive: {
+    color: '#0f172a',
+  },
+  dropdownContainer: {
+    position: 'relative',
+  },
+  dropdownSelected: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  dropdownSelectedText: {
+    fontSize: 12,
+    color: '#0f172a',
+    fontWeight: '700',
+  },
+  dropdownChevron: {
+    fontSize: 12,
+    color: '#64748b',
+    marginLeft: 8,
+  },
+  dropdownOptions: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    marginTop: 6,
+    overflow: 'hidden',
+    zIndex: 20,
+  },
+  dropdownOption: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  dropdownOptionText: {
+    fontSize: 12,
+    color: '#0f172a',
+    fontWeight: '600',
+  },
   loadingWrap: {
     marginTop: 40,
     alignItems: 'center',

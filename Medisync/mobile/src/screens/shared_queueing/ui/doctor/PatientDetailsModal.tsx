@@ -33,7 +33,7 @@ export default function PatientDetailsModal({
   onMarkCompleted,
   onMarkArrived 
 }: PatientDetailsModalProps) {
-  const slideAnim = useRef(new Animated.Value(height)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
@@ -41,11 +41,6 @@ export default function PatientDetailsModal({
     if (visible) {
       StatusBar.setBarStyle('light-content', true);
       Animated.parallel([
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
         Animated.timing(fadeAnim, {
           toValue: 1,
           duration: 300,
@@ -60,11 +55,6 @@ export default function PatientDetailsModal({
       ]).start();
     } else {
       Animated.parallel([
-        Animated.timing(slideAnim, {
-          toValue: height,
-          duration: 250,
-          useNativeDriver: true,
-        }),
         Animated.timing(fadeAnim, {
           toValue: 0,
           duration: 250,
@@ -213,13 +203,12 @@ export default function PatientDetailsModal({
         style={[
           styles.modalContainer,
           {
-            transform: [
-              { translateY: slideAnim },
-              { scale: scaleAnim }
-            ]
+            opacity: fadeAnim,
           }
         ]}
       >
+        <Animated.View style={[styles.dialog, { transform: [{ translateY: slideAnim }, { scale: scaleAnim }] }]}>
+        <View style={styles.dialogContent}>
         <View style={styles.container}>
           {/* Enhanced Header with Gradient */}
           <View style={styles.header}>
@@ -465,6 +454,8 @@ export default function PatientDetailsModal({
             </View>
           </ScrollView>
         </View>
+        </View>
+        </Animated.View>
       </Animated.View>
     </Modal>
   );
@@ -484,22 +475,35 @@ const styles = StyleSheet.create({
   },
   modalContainer: {
     position: 'absolute',
+    top: 0,
     bottom: 0,
     left: 0,
     right: 0,
-    height: height * 0.9,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  dialog: {
+    width: '92%',
+    maxWidth: 720,
+    maxHeight: height * 0.85,
     backgroundColor: '#ffffff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderRadius: 20,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 16,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 20,
+    zIndex: 100,
+  },
+  dialogContent: {
+    borderRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: '#ffffff',
   },
   container: {
-    flex: 1,
     backgroundColor: '#f8fafc',
+    width: '100%',
   },
   header: {
     borderTopLeftRadius: 24,
@@ -564,8 +568,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   content: {
-    flex: 1,
     padding: 24,
+    maxHeight: height * 0.65,
   },
   infoCard: {
     backgroundColor: '#ffffff',

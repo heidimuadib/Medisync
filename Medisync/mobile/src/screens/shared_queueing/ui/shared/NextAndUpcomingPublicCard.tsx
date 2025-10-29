@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { queueService } from '../../services/queue.service';
+import { MediSyncColors } from '../../theme';
 
 interface Props {
   doctorId: string; // prefer doctor user_id; fallback internal id
@@ -42,25 +43,30 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
 
   const hasNext = !!next;
   const hasUpcoming = upcoming && upcoming.length > 0;
-  const displayUpcoming = hasUpcoming ? upcoming.slice(0,4) : [];
+  const displayUpcoming = hasUpcoming ? upcoming.slice(0,3) : [];
 
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.iconContainer}>
-          <Text style={styles.icon}>⏭️</Text>
+          <Text style={styles.icon}>⏳</Text>
         </View>
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>Upcoming Queue</Text>
-          <Text style={styles.subtitle}>Patients waiting ahead</Text>
+          <Text style={styles.title}>Queue Status</Text>
+          <Text style={styles.subtitle}>Patients waiting in line</Text>
+        </View>
+        <View style={styles.countBadge}>
+          <Text style={styles.countBadgeText}>
+            {(hasNext ? 1 : 0) + (upcoming?.length || 0)}
+          </Text>
         </View>
       </View>
 
       {loading ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator />
-          <Text style={styles.loadingText}>Loading...</Text>
+          <ActivityIndicator size="large" color={MediSyncColors.primary.main} />
+          <Text style={styles.loadingText}>Loading queue status...</Text>
         </View>
       ) : error ? (
         <View style={styles.emptyStateContainer}>
@@ -74,15 +80,20 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
           {hasNext && (
             <View style={styles.nextSection}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Next Patient</Text>
+                <Text style={styles.sectionTitle}>Next in Line</Text>
+                <View style={styles.nextBadge}>
+                  <Text style={styles.nextBadgeText}>NEXT</Text>
+                </View>
               </View>
-              <View style={styles.nextPatientInfo}>
-                <Text style={styles.queueNumberLabel}>Queue #</Text>
-                <Text style={styles.queueNumber}>{String(next?.queueNumber)}</Text>
-              </View>
-              <View style={styles.statusIndicator}>
-                <View style={styles.statusDot} />
-                <Text style={styles.statusText}>Waiting in line</Text>
+              <View style={styles.nextPatientCard}>
+                <View style={styles.queueNumberContainer}>
+                  <Text style={styles.queueNumberLabel}>Queue #</Text>
+                  <Text style={styles.queueNumber}>{String(next?.queueNumber)}</Text>
+                </View>
+                <View style={styles.statusIndicator}>
+                  <View style={styles.statusDot} />
+                  <Text style={styles.statusText}>Ready to be called</Text>
+                </View>
               </View>
             </View>
           )}
@@ -90,13 +101,17 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
           {hasUpcoming && (
             <View style={styles.upcomingSection}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Upcoming ({upcoming.length})</Text>
+                <Text style={styles.sectionTitle}>Waiting ({upcoming.length})</Text>
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+              <ScrollView 
+                horizontal 
+                showsHorizontalScrollIndicator={false} 
+                contentContainerStyle={styles.scrollContent}
+              >
                 {displayUpcoming.map((item, idx) => (
                   <View key={idx} style={styles.queueItem}>
-                    <Text style={styles.queueNumberLabel}>Q-</Text>
-                    <Text style={styles.queueNumber}>{String(item.queueNumber)}</Text>
+                    <Text style={styles.queueItemNumber}>{String(item.queueNumber)}</Text>
+                    <Text style={styles.queueItemLabel}>#{idx + 2}</Text>
                   </View>
                 ))}
                 {upcoming.length > 4 && (
@@ -112,10 +127,10 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
         <View style={styles.emptyStateContainer}>
           <View style={styles.emptyState}>
             <View style={styles.emptyIconContainer}>
-              <Text style={styles.emptyIcon}>📋</Text>
+              <Text style={styles.emptyIcon}>✅</Text>
             </View>
             <Text style={styles.emptyTitle}>No Queue Activity</Text>
-            <Text style={styles.emptyDescription}>No patients are waiting in queue</Text>
+            <Text style={styles.emptyDescription}>All patients have been served</Text>
           </View>
         </View>
       )}
@@ -125,72 +140,93 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: MediSyncColors.background.card,
+    borderRadius: 10,
+    padding: 10,
     marginHorizontal: 8,
-    marginBottom: 14,
-    shadowColor: '#000',
+    marginBottom: 8,
+    shadowColor: MediSyncColors.shadow.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowRadius: 4,
+    elevation: 1,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: MediSyncColors.border.light,
   },
   
   header: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    marginBottom: 12,
+    marginBottom: 8,
   },
   iconContainer: { 
-    width: 36, 
-    height: 36, 
-    borderRadius: 18, 
-    backgroundColor: '#EFF6FF', 
+    width: 28, 
+    height: 28, 
+    borderRadius: 14, 
+    backgroundColor: MediSyncColors.primary.main, 
     alignItems: 'center', 
     justifyContent: 'center', 
-    marginRight: 12,
+    marginRight: 8,
+    shadowColor: MediSyncColors.primary.main,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  icon: { fontSize: 18 },
-  titleContainer: { flex: 1 },
+  icon: { 
+    fontSize: 14,
+    color: MediSyncColors.neutral.white,
+  },
+  titleContainer: { 
+    flex: 1 
+  },
   title: { 
-    fontSize: 16, 
-    fontWeight: '600', 
-    color: '#111827', 
+    fontSize: 14, 
+    fontWeight: '700', 
+    color: MediSyncColors.neutral.gray900, 
     marginBottom: 2,
   },
   subtitle: { 
-    fontSize: 12, 
-    color: '#6B7280', 
+    fontSize: 11, 
+    color: MediSyncColors.neutral.gray500, 
     fontWeight: '500' 
+  },
+  countBadge: {
+    backgroundColor: MediSyncColors.primary.main,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  countBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: MediSyncColors.neutral.white,
   },
   loadingWrap: { 
     alignItems: 'center', 
     paddingVertical: 12,
   },
   loadingText: { 
-    marginTop: 8, 
+    marginTop: 6, 
     fontSize: 12, 
-    color: '#6B7280', 
+    color: MediSyncColors.neutral.gray500, 
     fontWeight: '500' 
   },
   content: { 
-    marginTop: 4,
+    marginTop: 2,
   },
   queueInfo: { 
-    backgroundColor: '#F9FAFB', 
+    backgroundColor: MediSyncColors.neutral.gray100, 
     borderRadius: 8, 
-    padding: 12, 
+    padding: 10, 
     borderWidth: 1, 
-    borderColor: '#E5E7EB',
+    borderColor: MediSyncColors.border.light,
   },
   nextSection: { 
-    marginBottom: 12, 
-    paddingBottom: 12, 
+    marginBottom: 10, 
+    paddingBottom: 10, 
     borderBottomWidth: 1, 
-    borderBottomColor: '#E5E7EB' 
+    borderBottomColor: MediSyncColors.border.light 
   },
   upcomingSection: {},
   sectionHeader: { 
@@ -202,23 +238,49 @@ const styles = StyleSheet.create({
   sectionTitle: { 
     fontSize: 13, 
     fontWeight: '600', 
-    color: '#374151',
+    color: MediSyncColors.neutral.gray700,
   },
-  nextPatientInfo: { 
+  nextBadge: {
+    backgroundColor: MediSyncColors.status.warning,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  nextBadgeText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: MediSyncColors.neutral.white,
+    letterSpacing: 0.5,
+  },
+  nextPatientCard: {
+    backgroundColor: MediSyncColors.neutral.white,
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: MediSyncColors.border.light,
+    shadowColor: MediSyncColors.shadow.secondary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  queueNumberContainer: { 
     flexDirection: 'row', 
     alignItems: 'baseline', 
     marginBottom: 8 
   },
   queueNumberLabel: { 
-    fontSize: 12, 
-    color: '#6B7280', 
-    fontWeight: '500', 
-    marginRight: 4 
+    fontSize: 11, 
+    color: MediSyncColors.neutral.gray500, 
+    fontWeight: '600', 
+    marginRight: 6,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   queueNumber: { 
     fontSize: 20, 
-    fontWeight: '700', 
-    color: '#3B82F6', 
+    fontWeight: '800', 
+    color: MediSyncColors.primary.main, 
     letterSpacing: -0.5 
   },
   statusIndicator: { 
@@ -229,78 +291,95 @@ const styles = StyleSheet.create({
     width: 6, 
     height: 6, 
     borderRadius: 3, 
-    backgroundColor: '#3B82F6', 
+    backgroundColor: MediSyncColors.primary.main, 
     marginRight: 6 
   },
   statusText: { 
     fontSize: 12, 
-    color: '#3B82F6', 
-    fontWeight: '500' 
+    color: MediSyncColors.primary.main, 
+    fontWeight: '600' 
   },
   scrollContent: { 
     paddingRight: 16 
   },
   queueItem: { 
-    backgroundColor: '#FFFFFF', 
-    paddingHorizontal: 12, 
+    backgroundColor: MediSyncColors.neutral.white, 
+    paddingHorizontal: 10, 
     paddingVertical: 8, 
     borderRadius: 8, 
-    marginRight: 8, 
+    marginRight: 6, 
     borderWidth: 1, 
-    borderColor: '#E5E7EB', 
-    flexDirection: 'row', 
-    alignItems: 'center' 
+    borderColor: MediSyncColors.border.light, 
+    alignItems: 'center',
+    minWidth: 48,
+    shadowColor: MediSyncColors.shadow.secondary,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  queueItemNumber: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: MediSyncColors.neutral.gray700,
+    marginBottom: 1,
+  },
+  queueItemLabel: {
+    fontSize: 9,
+    color: MediSyncColors.neutral.gray500,
+    fontWeight: '500',
   },
   moreItem: { 
-    backgroundColor: '#F3F4F6', 
-    paddingHorizontal: 12, 
+    backgroundColor: MediSyncColors.neutral.gray200, 
+    paddingHorizontal: 10, 
     paddingVertical: 8, 
     borderRadius: 8, 
-    marginRight: 8, 
+    marginRight: 6, 
     borderWidth: 1, 
-    borderColor: '#D1D5DB', 
+    borderColor: MediSyncColors.border.medium, 
     alignItems: 'center', 
     justifyContent: 'center',
     minWidth: 40,
   },
   moreText: { 
-    fontSize: 11, 
+    fontSize: 10, 
     fontWeight: '600', 
-    color: '#6B7280' 
+    color: MediSyncColors.neutral.gray600 
   },
   emptyStateContainer: { 
-    backgroundColor: '#F9FAFB', 
-    borderRadius: 8, 
+    backgroundColor: MediSyncColors.neutral.gray100, 
+    borderRadius: 10, 
     padding: 14, 
     borderWidth: 1, 
-    borderColor: '#E5E7EB',
+    borderColor: MediSyncColors.border.light,
   },
   emptyState: { 
     alignItems: 'center', 
   },
   emptyIconContainer: { 
-    width: 40, 
-    height: 40, 
-    borderRadius: 20, 
-    backgroundColor: '#EFF6FF', 
+    width: 36, 
+    height: 36, 
+    borderRadius: 18, 
+    backgroundColor: MediSyncColors.status.success, 
     alignItems: 'center', 
     justifyContent: 'center', 
     marginBottom: 8 
   },
   emptyIcon: { 
-    fontSize: 20 
+    fontSize: 16,
+    color: MediSyncColors.neutral.white,
   },
   emptyTitle: { 
     fontSize: 14, 
     fontWeight: '600', 
-    color: '#374151', 
+    color: MediSyncColors.neutral.gray700, 
     marginBottom: 4 
   },
   emptyDescription: { 
-    fontSize: 12, 
-    color: '#6B7280', 
+    fontSize: 11, 
+    color: MediSyncColors.neutral.gray500, 
     textAlign: 'center', 
-    lineHeight: 17 
+    lineHeight: 14 
   },
 });
 
