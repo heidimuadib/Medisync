@@ -71,7 +71,7 @@ const Stack = createNativeStackNavigator();
                  // App screens when authenticated
                  <>
                    {/* Show ProfileCompletionScreen only for first-time users with incomplete profiles */}
-                   {!user?.profile_completed && hasSeenProfileCompletion === false ? (
+                   {user?.role === 'PATIENT' && !user?.profile_completed && hasSeenProfileCompletion === false ? (
                      <Stack.Screen name="ProfileCompletion">
                        {(props: any) => <ProfileCompletionScreen {...props} initialPrompt={true} />}
                      </Stack.Screen>

@@ -61,16 +61,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const token = await secureStorage.getItem('access_token');
         if (token) {
-          // Set user optimistically first (show dashboard immediately)
-          setUser({ 
-            id: 'temp', 
-            email: 'loading...', 
-            role: 'PATIENT', // Default role, will be updated
-            profile_completed: false // Will be updated with real data from server
-          } as User);
-          setIsInitializing(false);
-          
-          // Then verify token in background
+          // Do not set optimistic/fake user! Wait to fetch real user from backend.
+          // setUser({ id: 'temp', email: 'loading...', role: 'PATIENT', profile_completed: false } as User);
+          // setIsInitializing(false);
           try {
             const response = await axios.get(getApiUrl('/auth/me'), {
               headers: { Authorization: `Bearer ${token}` }
@@ -78,8 +71,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const realUser = response.data as User;
             if (realUser) {
               setUser(realUser);
-              console.log('User session restored from stored token');
-              
               // Ensure push token is sent to backend
               try {
                 await notificationService.ensureTokenSent();
@@ -87,7 +78,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               } catch (error) {
                 console.error('Error ensuring push token for restored session:', error);
               }
-              
               // Preload contacts data for instant navigation
               const userRole = realUser.role;
               if (userRole === 'PATIENT') {
@@ -98,11 +88,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 preloadContacts({ includePatients: true, includeDoctors: true });
               }
             }
+            setIsInitializing(false);
           } catch (error) {
             // Token is invalid, clear it and show login
             console.log('Token verification failed, clearing session');
             await secureStorage.removeItem('access_token');
             setUser(null);
+            setIsInitializing(false);
           }
         } else {
           setIsInitializing(false);

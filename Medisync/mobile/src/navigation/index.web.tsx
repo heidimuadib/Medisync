@@ -71,7 +71,7 @@ export default function RootNavigator() {
       {/* Protected routes */}
       <Route path="/" element={
         <ProtectedRoute>
-          {!user?.profile_completed ? (
+          {user?.role === 'PATIENT' && !user?.profile_completed ? (
             <ProfileCompletionScreen />
           ) : (
             user?.role === 'DOCTOR' ? <DoctorWebNavigator /> : 
