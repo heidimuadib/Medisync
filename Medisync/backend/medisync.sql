@@ -181,11 +181,20 @@ CREATE TABLE doctors (
     phone_number VARCHAR(20) UNIQUE,
     specialization VARCHAR(100) NOT NULL, -- Combined from specializations table
     license_number VARCHAR(50) UNIQUE NOT NULL,
+    gender gender_type,
+    date_of_birth DATE,
     bio TEXT,
     consultation_fee NUMERIC(10, 2) DEFAULT 0.00,
     -- Fixed schedule: 9 AM to 12 PM (12:00 PM)
     schedule_start_time TIME DEFAULT '09:00:00',
     schedule_end_time TIME DEFAULT '12:00:00',
+    -- New scheduling controls (date-only booking support)
+    days_open TEXT[] DEFAULT ARRAY['MON','TUE','WED','THU','FRI'],
+    max_appointments_per_day INT DEFAULT 20,
+    -- Additional professional info
+    experience_years INT,
+    clinic VARCHAR(150),
+    education TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -296,6 +305,75 @@ CREATE INDEX idx_staff_department ON staff(department);
 
 
 -- Note: Removed doctor_schedules table - all doctors have fixed 9 AM to 12 PM schedule
+-- Migration block: add new doctor columns if missing for scheduling/capacity
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='days_open'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN days_open TEXT[] DEFAULT ARRAY['MON','TUE','WED','THU','FRI'];
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='max_appointments_per_day'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN max_appointments_per_day INT DEFAULT 20;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='experience_years'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN experience_years INT;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='clinic'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN clinic VARCHAR(150);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='education'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN education TEXT;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='gender'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN gender gender_type;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='date_of_birth'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN date_of_birth DATE;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='address'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN address TEXT;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='blackout_dates'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN blackout_dates DATE[];
+  END IF;
+END $$;
+
+-- Migration: Add missing personal info fields to staff table
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='staff' AND column_name='gender'
+  ) THEN
+    ALTER TABLE staff ADD COLUMN gender gender_type;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='staff' AND column_name='date_of_birth'
+  ) THEN
+    ALTER TABLE staff ADD COLUMN date_of_birth DATE;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='staff' AND column_name='address'
+  ) THEN
+    ALTER TABLE staff ADD COLUMN address TEXT;
+  END IF;
+END $$;
 
 -- Table: doctor_exceptions
 -- Stores specific days when doctors are unavailable (or available overrides).
@@ -304,19 +382,23 @@ CREATE TABLE doctor_exceptions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
     exception_date DATE NOT NULL,
-    is_available BOOLEAN NOT NULL, -- false = unavailable, true = available override
-    start_time TIME, -- Optional: specific time range for the exception
-    end_time TIME,   -- Optional: specific time range for the exception
-    reason TEXT,     -- Optional: reason for the exception
+    -- Enhanced: support multiple blocks per date; optional full-day closure
+    is_available BOOLEAN NOT NULL DEFAULT true,
+    is_closed BOOLEAN NOT NULL DEFAULT false, -- if true, the date is closed regardless of blocks
+    start_time TIME, -- Optional block start; NULL allowed when is_closed=true
+    end_time TIME,   -- Optional block end; NULL allowed when is_closed=true
+    capacity_per_block INT, -- Optional capacity override for this specific block
+    reason TEXT,     -- Optional reason
     created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
-    CONSTRAINT unique_doctor_date_exception UNIQUE (doctor_id, exception_date)
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Indexes for performance
 CREATE INDEX idx_doctor_exceptions_doctor_id ON doctor_exceptions(doctor_id);
 CREATE INDEX idx_doctor_exceptions_date ON doctor_exceptions(exception_date);
 CREATE INDEX idx_doctor_exceptions_available ON doctor_exceptions(is_available);
+-- Prevent duplicate blocks for same time window
+CREATE UNIQUE INDEX IF NOT EXISTS uq_doctor_exception_block ON doctor_exceptions(doctor_id, exception_date, start_time, end_time) WHERE is_closed = false;
 
 -- Function to check if a doctor is available on a specific date
 -- Returns true if available, false if unavailable
@@ -324,27 +406,34 @@ CREATE INDEX idx_doctor_exceptions_available ON doctor_exceptions(is_available);
 CREATE OR REPLACE FUNCTION is_doctor_available(doctor_uuid UUID, check_date DATE)
 RETURNS BOOLEAN AS $$
 DECLARE
-    has_exception BOOLEAN;
-    exception_available BOOLEAN;
+    closed_override BOOLEAN;
+    block_count INT;
+    weekday_name TEXT;
+    weekly_blocks INT;
 BEGIN
-    -- Check if there's an exception for this specific date
-    SELECT EXISTS(
-        SELECT 1 FROM doctor_exceptions 
-        WHERE doctor_id = doctor_uuid 
-        AND exception_date = check_date
-    ) INTO has_exception;
-    
-    -- If there's an exception, use the exception value
-    IF has_exception THEN
-        SELECT is_available FROM doctor_exceptions 
-        WHERE doctor_id = doctor_uuid 
-        AND exception_date = check_date
-        INTO exception_available;
-        RETURN exception_available;
+    -- Any closed override for the date?
+    SELECT EXISTS (
+        SELECT 1 FROM doctor_exceptions
+        WHERE doctor_id = doctor_uuid AND exception_date = check_date AND is_closed = true
+    ) INTO closed_override;
+    IF closed_override THEN
+        RETURN false;
     END IF;
-    
-    -- If no exception, doctor is available (9 AM to 12 PM)
-    RETURN true;
+
+    -- If there are exception blocks for the date, availability depends on blocks existing
+    SELECT COUNT(*) FROM doctor_exceptions
+    WHERE doctor_id = doctor_uuid AND exception_date = check_date AND is_available = true AND is_closed = false
+    INTO block_count;
+    IF block_count > 0 THEN
+        RETURN true;
+    END IF;
+
+    -- Otherwise, use weekly schedule blocks only
+    weekday_name := UPPER(TO_CHAR(check_date, 'DY'));
+    SELECT COUNT(*) FROM doctor_schedule_blocks
+    WHERE doctor_id = doctor_uuid AND weekday = weekday_name
+    INTO weekly_blocks;
+    RETURN weekly_blocks > 0;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -357,51 +446,89 @@ RETURNS TABLE(
     is_available BOOLEAN
 ) AS $$
 DECLARE
-    exception_start TIME;
-    exception_end TIME;
-    exception_available BOOLEAN;
-    has_exception BOOLEAN;
-    doctor_start TIME;
-    doctor_end TIME;
+    weekday_name TEXT;
 BEGIN
-    -- Get doctor's default schedule (9 AM to 12 PM)
-    SELECT schedule_start_time, schedule_end_time
-    FROM doctors
-    WHERE id = doctor_uuid
-    INTO doctor_start, doctor_end;
-    
-    -- Default to 9 AM to 12 PM if not set
-    doctor_start := COALESCE(doctor_start, '09:00:00');
-    doctor_end := COALESCE(doctor_end, '12:00:00');
-    
-    -- Check for exceptions
-    SELECT de.start_time, de.end_time, de.is_available
-    FROM doctor_exceptions de
-    WHERE de.doctor_id = doctor_uuid 
-    AND de.exception_date = check_date
-    INTO exception_start, exception_end, exception_available;
-    
-    has_exception := (exception_start IS NOT NULL);
-    
-    -- If there's an exception
-    IF has_exception THEN
-        -- If exception makes doctor unavailable, return empty
-        IF NOT exception_available THEN
-            RETURN;
-        END IF;
-        
-        -- If exception has specific times, use those; otherwise use default times
-        IF exception_start IS NOT NULL AND exception_end IS NOT NULL THEN
-            RETURN QUERY SELECT exception_start, exception_end, true;
-        ELSE
-            RETURN QUERY SELECT doctor_start, doctor_end, true;
-        END IF;
-    ELSE
-        -- No exception, use default schedule
-        RETURN QUERY SELECT doctor_start, doctor_end, true;
+    -- If date is explicitly closed, return empty
+    IF EXISTS (
+        SELECT 1 FROM doctor_exceptions
+        WHERE doctor_id = doctor_uuid AND exception_date = check_date AND is_closed = true
+    ) THEN
+        RETURN;
     END IF;
+
+    -- If exception blocks exist for date, return them
+    IF EXISTS (
+        SELECT 1 FROM doctor_exceptions
+        WHERE doctor_id = doctor_uuid AND exception_date = check_date AND is_available = true AND is_closed = false
+    ) THEN
+        RETURN QUERY
+        SELECT start_time, end_time, true
+        FROM doctor_exceptions
+        WHERE doctor_id = doctor_uuid AND exception_date = check_date AND is_available = true AND is_closed = false
+        ORDER BY start_time NULLS LAST;
+        RETURN;
+    END IF;
+
+    -- Otherwise use weekly schedule blocks if present
+    weekday_name := UPPER(TO_CHAR(check_date, 'DY'));
+    IF EXISTS (
+        SELECT 1 FROM doctor_schedule_blocks WHERE doctor_id = doctor_uuid AND weekday = weekday_name
+    ) THEN
+        RETURN QUERY
+        SELECT start_time, end_time, true
+        FROM doctor_schedule_blocks
+        WHERE doctor_id = doctor_uuid AND weekday = weekday_name
+        ORDER BY start_time;
+        RETURN;
+    END IF;
+
+    -- No fallback to default static window
 END;
 $$ LANGUAGE plpgsql;
+
+-- Migration: Drop legacy fixed-schedule columns from doctors (now superseded by weekly blocks + exceptions)
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='schedule_start_time'
+  ) THEN
+    ALTER TABLE doctors DROP COLUMN schedule_start_time;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='schedule_end_time'
+  ) THEN
+    ALTER TABLE doctors DROP COLUMN schedule_end_time;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='days_open'
+  ) THEN
+    ALTER TABLE doctors DROP COLUMN days_open;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='max_appointments_per_day'
+  ) THEN
+    ALTER TABLE doctors DROP COLUMN max_appointments_per_day;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='blackout_dates'
+  ) THEN
+    ALTER TABLE doctors DROP COLUMN blackout_dates;
+  END IF;
+END $$;
+
+-- New: recurring weekly schedule blocks
+CREATE TABLE IF NOT EXISTS doctor_schedule_blocks (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    weekday TEXT NOT NULL CHECK (weekday IN ('MON','TUE','WED','THU','FRI','SAT','SUN')),
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    capacity_per_block INT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_doctor_weekday_time UNIQUE (doctor_id, weekday, start_time, end_time)
+);
+CREATE INDEX IF NOT EXISTS idx_doctor_schedule_blocks_doctor ON doctor_schedule_blocks(doctor_id);
 
 -- Table: messages
 -- Stores chat messages between users

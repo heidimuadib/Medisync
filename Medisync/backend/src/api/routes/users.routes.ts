@@ -117,6 +117,163 @@ router.get('/doctors', protect, async (req, res) => {
   }
 });
 
+// Get schedule and exceptions for a doctor by user id
+router.get('/doctors/:id/schedule', protect, async (req, res) => {
+  try {
+    const { id } = req.params;
+    // 1. Fetch doctor and user info
+    const docResult = await pool.query(`
+      SELECT d.*, u.email 
+      FROM doctors d
+      JOIN users u ON u.id = d.user_id
+      WHERE u.id = $1 AND u.role = 'DOCTOR'
+    `,[id]);
+    if (!docResult.rows.length) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+    const doctor = docResult.rows[0];
+    // 2. Fetch schedule blocks for this doctor
+    const schedRes = await pool.query(
+      `SELECT * FROM doctor_schedule_blocks WHERE doctor_id = $1 ORDER BY weekday, start_time`,
+      [doctor.id]
+    );
+    // 3. Fetch exception blocks for this doctor
+    const excRes = await pool.query(
+      `SELECT * FROM doctor_exceptions WHERE doctor_id = $1 ORDER BY exception_date, start_time`,
+      [doctor.id]
+    );
+    res.json({
+      doctor,
+      schedule_blocks: schedRes.rows,
+      exception_blocks: excRes.rows
+    });
+  } catch (error) {
+    console.error('Error fetching doctor schedule:', error);
+    res.status(500).json({ message: 'Failed to fetch doctor schedule', error: error.message });
+  }
+});
+
+// Update basic schedule (doctors table) for a doctor by user id
+router.put('/doctors/:id/schedule', protect, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      schedule_start_time,
+      schedule_end_time,
+      days_open,
+      max_appointments_per_day,
+      blackout_dates,
+    } = req.body || {};
+
+    const docResult = await pool.query(
+      `SELECT d.id FROM doctors d JOIN users u ON u.id = d.user_id WHERE u.id = $1 AND u.role = 'DOCTOR'`,
+      [id]
+    );
+    if (!docResult.rows.length) return res.status(404).json({ message: 'Doctor not found' });
+    const doctorId = docResult.rows[0].id;
+
+    const sets: string[] = [];
+    const params: any[] = [];
+    let idx = 1;
+    if (schedule_start_time !== undefined) { sets.push(`schedule_start_time = $${idx++}`); params.push(schedule_start_time || null); }
+    if (schedule_end_time !== undefined) { sets.push(`schedule_end_time = $${idx++}`); params.push(schedule_end_time || null); }
+    if (days_open !== undefined) { sets.push(`days_open = $${idx++}::text[]`); params.push(days_open && days_open.length ? days_open : null); }
+    if (max_appointments_per_day !== undefined) { sets.push(`max_appointments_per_day = $${idx++}`); params.push(max_appointments_per_day || null); }
+    if (blackout_dates !== undefined) { sets.push(`blackout_dates = $${idx++}::date[]`); params.push(blackout_dates && blackout_dates.length ? blackout_dates : null); }
+
+    if (sets.length) {
+      params.push(doctorId);
+      await pool.query(`UPDATE doctors SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $${idx}`, params);
+    }
+
+    const updated = await pool.query(
+      `SELECT d.*, u.email FROM doctors d JOIN users u ON u.id = d.user_id WHERE d.id = $1`,
+      [doctorId]
+    );
+    const blocks = await pool.query(`SELECT * FROM doctor_schedule_blocks WHERE doctor_id = $1 ORDER BY weekday, start_time`, [doctorId]);
+    const exceptions = await pool.query(`SELECT * FROM doctor_exceptions WHERE doctor_id = $1 ORDER BY exception_date, start_time`, [doctorId]);
+    return res.json({ doctor: updated.rows[0], schedule_blocks: blocks.rows, exception_blocks: exceptions.rows });
+  } catch (error: any) {
+    console.error('Error updating doctor schedule:', error);
+    return res.status(500).json({ message: 'Failed to update doctor schedule', error: error.message });
+  }
+});
+
+// Replace weekly schedule blocks for a doctor by user id
+router.put('/doctors/:id/schedule-blocks', protect, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { blocks } = req.body as { blocks: Array<{ weekday: string; start_time: string; end_time: string; capacity_per_block?: number }> };
+    const docResult = await client.query(`SELECT d.id FROM doctors d JOIN users u ON u.id = d.user_id WHERE u.id = $1 AND u.role = 'DOCTOR'`, [id]);
+    if (!docResult.rows.length) return res.status(404).json({ message: 'Doctor not found' });
+    const doctorId = docResult.rows[0].id;
+
+    await client.query('BEGIN');
+    await client.query('DELETE FROM doctor_schedule_blocks WHERE doctor_id = $1', [doctorId]);
+    if (Array.isArray(blocks) && blocks.length) {
+      for (const b of blocks) {
+        if (!b.weekday || !b.start_time || !b.end_time) continue;
+        await client.query(
+          `INSERT INTO doctor_schedule_blocks (doctor_id, weekday, start_time, end_time, capacity_per_block)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (doctor_id, weekday, start_time, end_time) DO UPDATE SET capacity_per_block = EXCLUDED.capacity_per_block, updated_at = NOW()`,
+          [doctorId, b.weekday, b.start_time, b.end_time, b.capacity_per_block ?? null]
+        );
+      }
+    }
+    await client.query('COMMIT');
+
+    const blocksRes = await pool.query(`SELECT * FROM doctor_schedule_blocks WHERE doctor_id = $1 ORDER BY weekday, start_time`, [doctorId]);
+    return res.json({ blocks: blocksRes.rows });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    console.error('Error updating schedule blocks:', error);
+    return res.status(500).json({ message: 'Failed to update schedule blocks', error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Replace exception blocks for a doctor by user id
+router.put('/doctors/:id/exception-blocks', protect, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { exceptions } = req.body as { exceptions: Array<{ exception_date: string; is_closed: boolean; start_time?: string; end_time?: string; capacity_per_block?: number }> };
+    const docResult = await client.query(`SELECT d.id FROM doctors d JOIN users u ON u.id = d.user_id WHERE u.id = $1 AND u.role = 'DOCTOR'`, [id]);
+    if (!docResult.rows.length) return res.status(404).json({ message: 'Doctor not found' });
+    const doctorId = docResult.rows[0].id;
+
+    await client.query('BEGIN');
+    await client.query('DELETE FROM doctor_exceptions WHERE doctor_id = $1', [doctorId]);
+    if (Array.isArray(exceptions) && exceptions.length) {
+      for (const e of exceptions) {
+        if (!e.exception_date) continue;
+        const isClosed = !!e.is_closed;
+        const start = isClosed ? null : (e.start_time ?? null);
+        const end = isClosed ? null : (e.end_time ?? null);
+        const cap = isClosed ? null : (e.capacity_per_block ?? null);
+        await client.query(
+          `INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, is_closed, start_time, end_time, capacity_per_block)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [doctorId, e.exception_date, !isClosed, isClosed, start, end, cap]
+        );
+      }
+    }
+    await client.query('COMMIT');
+
+    const excRes = await pool.query(`SELECT * FROM doctor_exceptions WHERE doctor_id = $1 ORDER BY exception_date, start_time`, [doctorId]);
+    return res.json({ exceptions: excRes.rows });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    console.error('Error updating exception blocks:', error);
+    return res.status(500).json({ message: 'Failed to update exception blocks', error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
 // Get all staff with pagination
 router.get('/staff', protect, async (req, res) => {
   try {

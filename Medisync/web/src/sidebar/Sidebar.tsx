@@ -12,6 +12,7 @@ import ChatIcon from '@mui/icons-material/Chat';
 import QueueIcon from '@mui/icons-material/Queue';
 import PersonIcon from '@mui/icons-material/Person';
 import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
+import ScheduleIcon from '@mui/icons-material/Schedule';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 
@@ -25,6 +26,7 @@ const Sidebar: React.FC = () => {
   const adminNavItems = [
     { path: '/admin/dashboard', label: 'Dashboard', icon: <DashboardIcon /> },
     { path: '/admin/users', label: 'Users', icon: <PeopleIcon /> },
+    { path: '/admin/schedule-management', label: 'Schedule Management', icon: <ScheduleIcon /> },
     { path: '/admin/appointments', label: 'Appointments', icon: <EventIcon /> },
     { path: '/admin/medical-records', label: 'Medical Records', icon: <AssignmentIcon /> },
     { path: '/admin/payments', label: 'Payments', icon: <PaymentIcon /> },

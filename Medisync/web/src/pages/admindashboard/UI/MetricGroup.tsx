@@ -82,9 +82,9 @@ export default function MetricGroup({
             label="Doctor"
             onChange={e => onFilterChange({ doctorId: e.target.value, month: selectedMonth, year: selectedYear })}
           >
-            <MenuItem value=''>All Doctors</MenuItem>
+            <MenuItem value='' key='all'>All Doctors</MenuItem>
             {doctors.map(doc => (
-              <MenuItem key={doc.id} value={doc.id}>{doc.first_name} {doc.last_name || ''}</MenuItem>
+              <MenuItem key={doc.id || `doc-${doc.first_name}-${doc.last_name}`} value={doc.id}>{doc.first_name} {doc.last_name || ''}</MenuItem>
             ))}
           </Select>
         </FormControl>
@@ -94,7 +94,7 @@ export default function MetricGroup({
             onChange={e => onFilterChange({ doctorId: selectedDoctor, month: Number(e.target.value), year: selectedYear })}
           >
             {months.map((m, idx) => (
-              <MenuItem key={m} value={idx}>{m}</MenuItem>
+              <MenuItem key={`month-${m}-${idx}`} value={idx}>{m}</MenuItem>
             ))}
           </Select>
         </FormControl>
@@ -104,7 +104,7 @@ export default function MetricGroup({
             onChange={e => onFilterChange({ doctorId: selectedDoctor, month: selectedMonth, year: Number(e.target.value) })}
           >
             {getYearRange().map(y => (
-              <MenuItem key={y} value={y}>{y}</MenuItem>
+              <MenuItem key={`year-${y}`} value={y}>{y}</MenuItem>
             ))}
           </Select>
         </FormControl>

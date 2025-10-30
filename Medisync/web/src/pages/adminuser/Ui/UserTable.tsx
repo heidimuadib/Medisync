@@ -25,6 +25,7 @@ export default function UserTable({
           <TableRow sx={{ bgcolor: '#f8fafc' }}>
             <TableCell sx={{ fontWeight: 600 }}>User</TableCell>
             <TableCell sx={{ fontWeight: 600 }}>Email</TableCell>
+            <TableCell sx={{ fontWeight: 600 }}>Phone</TableCell>
             <TableCell sx={{ fontWeight: 600 }}>Role</TableCell>
             <TableCell sx={{ fontWeight: 600 }}>Actions</TableCell>
           </TableRow>
@@ -32,7 +33,7 @@ export default function UserTable({
         <TableBody>
           {users.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={4} sx={{ textAlign: 'center', py: 4 }}>
+              <TableCell colSpan={5} sx={{ textAlign: 'center', py: 4 }}>
                 <Typography variant="body1" sx={{ color: '#64748b' }}>
                   No users found
                 </Typography>
@@ -47,13 +48,18 @@ export default function UserTable({
                       {user.first_name.charAt(0)}
                     </Avatar>
                     <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                      {user.first_name} {user.last_name}
+                      {user.first_name} {user.middle_name ? `${user.middle_name} ` : ''}{user.last_name}
                     </Typography>
                   </Box>
                 </TableCell>
                 <TableCell>
                   <Typography variant="body2" sx={{ color: '#64748b' }}>
                     {user.email}
+                  </Typography>
+                </TableCell>
+                <TableCell>
+                  <Typography variant="body2" sx={{ color: '#64748b' }}>
+                    {user.phone || '-'}
                   </Typography>
                 </TableCell>
                 <TableCell>

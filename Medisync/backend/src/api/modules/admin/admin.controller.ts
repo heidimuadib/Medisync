@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { pool } from '../../../config/database';
 import * as adminService from '../admin/admin.service';
+import bcrypt from 'bcryptjs';
 
 export const getDashboardStats = async (req: Request, res: Response) => {
   try {
@@ -378,14 +379,33 @@ export const getAllUsers = async (req: Request, res: Response) => {
 
 export const createUser = async (req: Request, res: Response) => {
   try {
-    const { email, password, first_name, last_name, role } = req.body;
+    const {
+      email,
+      password,
+      first_name,
+      middle_name,
+      last_name,
+      role,
+      // common optional
+      phone,
+      gender,
+      date_of_birth,
+      address,
+      // doctor-specific optional
+      specialization,
+      license_number,
+      clinic,
+      fee,
+      bio,
+      education,
+    } = req.body;
     
-    const bcrypt = require('bcrypt');
     const saltRounds = 10;
     const password_hash = await bcrypt.hash(password, saltRounds);
     
     // Start a transaction
     const client = await pool.connect();
+    let createdUserId: string | null = null;
     try {
       await client.query('BEGIN');
       
@@ -397,12 +417,22 @@ export const createUser = async (req: Request, res: Response) => {
       `;
       const userResult = await client.query(userQuery, [email, password_hash, role]);
       const user = userResult.rows[0];
+      createdUserId = user.id;
       
-      // Insert into role-specific table
+      // Insert into role-specific table (minimal columns to avoid schema mismatches)
       if (role === 'DOCTOR') {
+        // Insert minimal required columns to satisfy NOT NULL constraints (e.g., specialization)
         await client.query(
-          'INSERT INTO doctors (user_id, first_name, last_name) VALUES ($1, $2, $3)',
-          [user.id, first_name, last_name]
+          `INSERT INTO doctors (user_id, first_name, last_name, specialization, license_number, clinic)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            user.id,
+            first_name,
+            last_name,
+            specialization ?? '',
+            license_number ?? '',
+            clinic ?? ''
+          ]
         );
       } else if (role === 'PATIENT') {
         await client.query(
@@ -436,8 +466,78 @@ export const createUser = async (req: Request, res: Response) => {
     } finally {
       client.release();
     }
+
+    // Best-effort optional enrichment updates (outside main transaction). If columns don't exist, ignore.
+    try {
+      if (!createdUserId) {
+        return;
+      }
+      if (role === 'DOCTOR') {
+        const sets: string[] = [];
+        const values: any[] = [];
+        let i = 1;
+        const add = (col: string, val: any) => {
+          if (val !== undefined && val !== '') { sets.push(`${col} = $${i++}`); values.push(val); }
+        };
+        add('middle_name', middle_name ?? null);
+        add('phone_number', phone ?? null);
+        add('gender', gender ?? null);
+        add('date_of_birth', date_of_birth ?? null);
+        add('address', address ?? null);
+        add('specialization', specialization ?? null);
+        add('license_number', license_number ?? null);
+        add('clinic', clinic ?? null);
+        add('consultation_fee', fee ?? null);
+        add('bio', bio ?? null);
+        add('education', education ?? null);
+        if (sets.length) {
+          const sql = `UPDATE doctors SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
+          await pool.query(sql, [...values, createdUserId]);
+        }
+      } else if (role === 'PATIENT') {
+        const sets: string[] = [];
+        const values: any[] = [];
+        let i = 1;
+        const add = (col: string, val: any) => {
+          if (val !== undefined && val !== '') { sets.push(`${col} = $${i++}`); values.push(val); }
+        };
+        add('middle_name', middle_name ?? null);
+        add('phone_number', phone ?? null);
+        add('gender', gender ?? null);
+        add('date_of_birth', date_of_birth ?? null);
+        add('address', address ?? null);
+        if (sets.length) {
+          const sql = `UPDATE patients SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
+          await pool.query(sql, [...values, createdUserId]);
+        }
+      } else if (role === 'STAFF') {
+        const sets: string[] = [];
+        const values: any[] = [];
+        let i = 1;
+        const add = (col: string, val: any) => {
+          if (val !== undefined && val !== '') { sets.push(`${col} = $${i++}`); values.push(val); }
+        };
+        add('middle_name', middle_name ?? null);
+        add('phone_number', phone ?? null);
+        add('gender', gender ?? null);
+        add('date_of_birth', date_of_birth ?? null);
+        add('address', address ?? null);
+        if (sets.length) {
+          const sql = `UPDATE staff SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
+          await pool.query(sql, [...values, createdUserId]);
+        }
+      }
+    } catch (enrichErr) {
+      console.warn('Optional profile enrichment failed (non-fatal):', enrichErr);
+    }
   } catch (error) {
-    console.error('Error creating user:', error);
+    const err: any = error;
+    if (err && err.code === '23505') {
+      // Unique violation (likely email)
+      console.error('Error creating user - duplicate key:', err.detail || err.message);
+      return res.status(409).json({ message: 'Email already exists' });
+    }
+    console.error('Error creating user:', err && err.message ? err.message : err);
     res.status(500).json({ message: 'Failed to create user' });
   }
 };
