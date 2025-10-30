@@ -20,8 +20,7 @@ export default function UserForm({
   user?: AdminUser | null;
   isEditing?: boolean;
 }) {
-  type ScheduleBlock = { weekday: 'MON'|'TUE'|'WED'|'THU'|'FRI'|'SAT'|'SUN'; start_time: string; end_time: string; capacity_per_block?: number };
-  type ExceptionBlock = { exception_date: string; is_closed: boolean; start_time?: string; end_time?: string; capacity_per_block?: number };
+  // Scheduling is handled in Schedule Management; no local schedule types needed here
 
   const [formData, setFormData] = useState({
     email: '',
@@ -40,13 +39,6 @@ export default function UserForm({
     license_number: '',
     clinic: '',
     fee: '' as number | string,
-    schedule_start: '',
-    schedule_end: '',
-    schedule_blocks: [] as ScheduleBlock[],
-    exception_blocks: [] as ExceptionBlock[],
-    days_open: [] as string[],
-    max_appointments_per_day: '' as number | string,
-    blackout_dates_input: '',
     bio: '',
     education: '',
   });
@@ -91,13 +83,6 @@ export default function UserForm({
         license_number: '',
         clinic: '',
         fee: '',
-        schedule_start: '',
-        schedule_end: '',
-        schedule_blocks: [],
-        exception_blocks: [],
-        days_open: [],
-        max_appointments_per_day: '',
-        blackout_dates_input: '',
         bio: '',
         education: '',
       });
@@ -118,15 +103,7 @@ export default function UserForm({
     onClose();
   };
 
-  const WEEKDAY_LABELS: { key: string; label: string }[] = [
-    { key: 'MON', label: 'Mon' },
-    { key: 'TUE', label: 'Tue' },
-    { key: 'WED', label: 'Wed' },
-    { key: 'THU', label: 'Thu' },
-    { key: 'FRI', label: 'Fri' },
-    { key: 'SAT', label: 'Sat' },
-    { key: 'SUN', label: 'Sun' },
-  ];
+  // No weekday constants needed in this form
 
   // Reset step whenever the dialog opens
   useEffect(() => {
@@ -154,13 +131,6 @@ export default function UserForm({
         license_number: (user as any).license_number || '',
         clinic: (user as any).clinic || '',
         fee: ((user as any).fee as any) ?? '',
-        schedule_start: (user as any).schedule_start || '',
-        schedule_end: (user as any).schedule_end || '',
-        schedule_blocks: (user as any).schedule_blocks || [],
-        exception_blocks: (user as any).exception_blocks || [],
-        days_open: (user as any).days_open || [],
-        max_appointments_per_day: ((user as any).max_appointments_per_day as any) ?? '',
-        blackout_dates_input: ((user as any).blackout_dates || []).join(', '),
         bio: (user as any).bio || '',
         education: (user as any).education || '',
       });
@@ -181,13 +151,6 @@ export default function UserForm({
         license_number: '',
         clinic: '',
         fee: '',
-        schedule_start: '',
-        schedule_end: '',
-        schedule_blocks: [],
-        exception_blocks: [],
-        days_open: [],
-        max_appointments_per_day: '',
-        blackout_dates_input: '',
         bio: '',
         education: '',
       });
@@ -319,47 +282,7 @@ export default function UserForm({
     setFormData(prev => ({ ...prev, [field]: e.target.value }));
   };
 
-  const toggleDay = (dayKey: string) => () => {
-    setFormData(prev => {
-      const exists = prev.days_open.includes(dayKey);
-      const next = exists ? prev.days_open.filter(k => k !== dayKey) : [...prev.days_open, dayKey];
-      return { ...prev, days_open: next };
-    });
-  };
-
-  const WEEKDAY_KEYS: ScheduleBlock['weekday'][] = ['MON','TUE','WED','THU','FRI','SAT','SUN'];
-
-  const addScheduleBlock = () => {
-    setFormData(prev => ({
-      ...prev,
-      schedule_blocks: [...prev.schedule_blocks, { weekday: 'MON', start_time: '', end_time: '' }]
-    }));
-  };
-
-  const updateScheduleBlock = (index: number, field: keyof ScheduleBlock | 'capacity_per_block', value: any) => {
-    setFormData(prev => {
-      const next = [...prev.schedule_blocks];
-      const blk: any = { ...next[index] };
-      blk[field] = value;
-      next[index] = blk;
-      return { ...prev, schedule_blocks: next };
-    });
-  };
-
-  const removeScheduleBlock = (index: number) => {
-    setFormData(prev => {
-      const next = [...prev.schedule_blocks];
-      next.splice(index, 1);
-      return { ...prev, schedule_blocks: next };
-    });
-  };
-
-  const addExceptionBlock = () => {
-    setFormData(prev => ({
-      ...prev,
-      exception_blocks: [...prev.exception_blocks, { exception_date: '', is_closed: false } as ExceptionBlock]
-    }));
-  };
+  // Removed schedule/exception helpers; scheduling lives in Schedule Management
 
   // Birthdate helpers (mobile-like picker UX)
   const years = Array.from({ length: 120 }, (_, i) => (new Date().getFullYear() - i).toString());
@@ -399,29 +322,7 @@ export default function UserForm({
     return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   };
 
-  const updateExceptionBlock = (index: number, field: keyof ExceptionBlock, value: any) => {
-    setFormData(prev => {
-      const next = [...prev.exception_blocks];
-      const blk: any = { ...next[index] };
-      blk[field] = value;
-      // If closed, clear times and capacity
-      if (field === 'is_closed' && value) {
-        blk.start_time = undefined;
-        blk.end_time = undefined;
-        blk.capacity_per_block = undefined;
-      }
-      next[index] = blk;
-      return { ...prev, exception_blocks: next };
-    });
-  };
-
-  const removeExceptionBlock = (index: number) => {
-    setFormData(prev => {
-      const next = [...prev.exception_blocks];
-      next.splice(index, 1);
-      return { ...prev, exception_blocks: next };
-    });
-  };
+  // Removed schedule/exception helpers; scheduling lives in Schedule Management
 
   // Also watch for role change and log
   useEffect(() => {

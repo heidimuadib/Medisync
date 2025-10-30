@@ -1,33 +1,9 @@
 import React, { useState } from 'react';
-import {
-  Box,
-  Typography,
-  Card,
-  CardContent,
-  Grid,
-  TextField,
-  Button,
-  Chip,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Checkbox,
-  FormControlLabel,
-  Divider,
-  Alert,
-  CircularProgress,
-  IconButton,
-  Paper,
-  Collapse,
-  Tabs,
-  Tab
-} from '@mui/material';
+import { Box, Typography, Card, CardContent, Grid, TextField, Button, FormControl, InputLabel, Select, MenuItem, Checkbox, FormControlLabel, CircularProgress, IconButton, Paper, Collapse, Tabs, Tab } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { Doctor, ScheduleBlock, ExceptionBlock } from '../logic/useScheduleManagement';
 import DoctorScheduleBlocksEditor from './DoctorScheduleBlocksEditor';
-import DoctorExceptionsEditor from './DoctorExceptionsEditor';
 import DoctorExceptionsCalendar from './DoctorExceptionsCalendar';
 
 interface DoctorPickerProps {
@@ -378,7 +354,7 @@ const DoctorScheduleEditor: React.FC<Props> = ({
       {tab === 1 && (
         <DoctorExceptionsCalendar
           exceptions={localExceptionBlocks}
-          onChange={setLocalExceptionBlocks}
+          onChange={(exceptions) => setLocalExceptionBlocks(exceptions as any)}
           disabled={disabled}
           doctorId={doctor?.id}
           onSave={(exceptions) => onScheduleUpdate('exceptions', exceptions)}

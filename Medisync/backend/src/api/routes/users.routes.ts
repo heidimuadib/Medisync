@@ -254,10 +254,11 @@ router.put('/doctors/:id/exception-blocks', protect, async (req, res) => {
         const start = isClosed ? null : (e.start_time ?? null);
         const end = isClosed ? null : (e.end_time ?? null);
         const cap = isClosed ? null : (e.capacity_per_block ?? null);
+        const reason = typeof e.reason === 'string' ? e.reason : '';
         await client.query(
-          `INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, is_closed, start_time, end_time, capacity_per_block)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [doctorId, e.exception_date, !isClosed, isClosed, start, end, cap]
+          `INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, is_closed, start_time, end_time, capacity_per_block, reason)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [doctorId, e.exception_date, !isClosed, isClosed, start, end, cap, reason]
         );
       }
     }
