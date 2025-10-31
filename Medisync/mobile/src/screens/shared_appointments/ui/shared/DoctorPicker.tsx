@@ -94,13 +94,15 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
 
               <TouchableOpacity
                 onPress={() => onSelect(doc)}
-                activeOpacity={0.8}
+                activeOpacity={0.7}
+                delayPressIn={0}
+                delayPressOut={0}
                 style={[
                   styles.doctorCard,
                   {
                     backgroundColor: active ? '#EFF6FF' : '#FFFFFF',
-                    borderColor: active ? appointmentTheme.colors.primary : '#E5E7EB',
-                    borderWidth: active ? 2 : 1,
+                    borderColor: '#E5E7EB',
+                    borderWidth: active ? 0 : 1,
                   }
                 ]}
               >
@@ -148,25 +150,14 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                       </View>
                     )}
                     
-                    {/* Contact Info */}
-                    {doc.email && (
+                    {/* Clinic Info */}
+                    {doc.clinic && (
                       <View style={styles.contactInfo}>
                         <Text style={[
                           styles.contactText,
                           { color: active ? '#3B82F6' : '#6B7280' }
                         ]}>
-                          ✉️ {doc.email}
-                        </Text>
-                      </View>
-                    )}
-                    
-                    {doc.phone && (
-                      <View style={styles.contactInfo}>
-                        <Text style={[
-                          styles.contactText,
-                          { color: active ? '#3B82F6' : '#6B7280' }
-                        ]}>
-                          📞 {doc.phone}
+                          🏥 {doc.clinic}
                         </Text>
                       </View>
                     )}
@@ -262,22 +253,28 @@ const styles = StyleSheet.create({
   cardContent: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: appointmentTheme.spacing.lg,
+    paddingVertical: appointmentTheme.spacing.lg,
+    paddingLeft: appointmentTheme.spacing.sm,
+    paddingRight: appointmentTheme.spacing.md,
     position: 'relative',
     zIndex: 1,
   },
   profileSection: {
-    marginRight: appointmentTheme.spacing.md,
+    marginRight: appointmentTheme.spacing.sm,
   },
   infoSection: {
     flex: 1,
     justifyContent: 'flex-start',
+    paddingTop: appointmentTheme.spacing.xs,
+    paddingRight: appointmentTheme.spacing.xl,
   },
   doctorName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     marginBottom: 6,
     letterSpacing: 0.5,
+    lineHeight: 30,
+    minHeight: 26,
   },
   specializationContainer: {
     marginBottom: 6,

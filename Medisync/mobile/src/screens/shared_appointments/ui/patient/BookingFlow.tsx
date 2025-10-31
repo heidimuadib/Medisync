@@ -10,6 +10,7 @@ import DoctorProfile from './DoctorProfile';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Doctor } from '../../types/appointment.types';
 import { prefetchDoctorSchedule } from '../../hooks/useDoctorScheduleQuery';
+import SearchFilterCard from '../../../shared_queueing/ui/shared/SearchFilterCard';
 
 const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
 
@@ -114,6 +115,13 @@ export const BookingFlow: React.FC<Props> = ({
     selectedDoctorId || undefined, 
     selectedDoctorStable || null
   );
+  
+  // Stabilize loading prop - only true if actually loading AND no data
+  // This prevents flicker from loading state changes when data already exists
+  const stableLoading = useMemo(() => {
+    const hasData = selectedDoctorScheduleBlocks && selectedDoctorScheduleBlocks.length > 0;
+    return selectedDoctorLoading === true && !hasData;
+  }, [selectedDoctorLoading, selectedDoctorScheduleBlocks?.length]);
 
   // Set the selected patient ID when component mounts
   React.useEffect(() => {
@@ -151,8 +159,58 @@ export const BookingFlow: React.FC<Props> = ({
     }
   );
 
-  // Doctor search functionality
-  const { doctors, loading, error, refresh, searchDoctors, searchQuery, setSearchQuery } = useSelectDoctor();
+  // Doctor search functionality - get all doctors without filtering
+  const { doctors: allDoctorsRaw, loading, error, refresh } = useSelectDoctor();
+  
+  // Local search and filter state
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  
+  // Use all doctors as base for filtering (we handle filtering locally)
+  const allDoctors = allDoctorsRaw;
+  
+  // Extract unique specializations for categories
+  const categories = useMemo(() => {
+    const specializations = new Set<string>();
+    allDoctors.forEach(doctor => {
+      if (doctor.specialization) {
+        specializations.add(doctor.specialization);
+      }
+    });
+    return ['All', ...Array.from(specializations).sort()];
+  }, [allDoctors]);
+  
+  // Filter doctors based on search query and selected category
+  const doctors = useMemo(() => {
+    let filtered = [...allDoctors];
+    
+    // Apply category filter
+    if (selectedCategory !== 'All') {
+      filtered = filtered.filter(doctor => doctor.specialization === selectedCategory);
+    }
+    
+    // Apply search query filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(doctor =>
+        `${doctor.firstName} ${doctor.lastName}`.toLowerCase().includes(query) ||
+        doctor.specialization?.toLowerCase().includes(query) ||
+        doctor.email?.toLowerCase().includes(query)
+      );
+    }
+    
+    return filtered;
+  }, [allDoctors, selectedCategory, searchQuery]);
+  
+  // Handle category change
+  const handleCategoryChange = useCallback((category: string) => {
+    setSelectedCategory(category);
+  }, []);
+  
+  // Handle search change
+  const handleSearchChange = useCallback((text: string) => {
+    setSearchQuery(text);
+  }, []);
 
   const handleBack = useCallback(() => {
     
@@ -238,66 +296,15 @@ export const BookingFlow: React.FC<Props> = ({
       {/* Modern Stepper Container */}
       <Stepper steps={steps} current={stepIndex} />
 
-      {/* Modern Doctor Search Bar */}
+      {/* Search and Filter Container */}
       {state.currentStep === 'doctor' && (
-        <View style={{
-          backgroundColor: appointmentTheme.colors.white,
-          borderRadius: 16,
-          padding: appointmentTheme.spacing.md,
-          marginHorizontal: appointmentTheme.spacing.sm,
-          marginVertical: appointmentTheme.spacing.xs,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.08,
-          shadowRadius: 4,
-          elevation: 2,
-          borderWidth: 1,
-          borderColor: '#E5E7EB',
-        }}>
-          <View style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: '#F8FAFC',
-            borderRadius: 12,
-            paddingHorizontal: appointmentTheme.spacing.md,
-            paddingVertical: appointmentTheme.spacing.sm,
-            borderWidth: 1,
-            borderColor: '#E2E8F0',
-          }}>
-            <Text style={{ fontSize: 16, marginRight: appointmentTheme.spacing.sm }}>🔍</Text>
-            <TextInput
-              value={searchQuery}
-              onChangeText={(text) => {
-                setSearchQuery(text);
-                searchDoctors(text);
-              }}
-              placeholder="Search doctors by name or specialization..."
-              style={{
-                flex: 1,
-                fontSize: 14,
-                fontWeight: '500',
-                color: '#1F2937',
-                paddingVertical: 0,
-              }}
-              placeholderTextColor="#9CA3AF"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity
-                onPress={() => {
-                  setSearchQuery('');
-                  searchDoctors('');
-                }}
-                style={{
-                  padding: 4,
-                  borderRadius: 6,
-                  backgroundColor: '#E5E7EB',
-                }}
-              >
-                <Text style={{ fontSize: 12, color: '#6B7280' }}>✕</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <SearchFilterCard
+          searchQuery={searchQuery}
+          onSearchChange={handleSearchChange}
+          selectedCategory={selectedCategory}
+          onCategoryChange={handleCategoryChange}
+          categories={categories}
+        />
       )}
 
            {/* Content Area */}
@@ -306,18 +313,38 @@ export const BookingFlow: React.FC<Props> = ({
           <DoctorPicker
             selectedDoctor={state.selectedDoctor}
             onSelect={async (d) => { 
-              setDoctor(d);
+              // Store only required fields to optimize performance
+              const minimalDoctor = {
+                id: d.id || d.userId,
+                userId: d.userId || d.id,
+                firstName: d.firstName,
+                lastName: d.lastName,
+                specialization: d.specialization,
+                profilePictureUrl: d.profilePictureUrl,
+              } as Doctor;
+              setDoctor(minimalDoctor);
+              
+              // Prefetch schedule data to prevent flicker in stepper 2
               const doctorId = d.userId || d.id;
               if (doctorId) {
-                // Wait for prefetch to complete before navigating (ensures data is in cache)
-                // Use Promise.race to avoid blocking too long
-                await Promise.race([
-                  prefetchDoctorSchedule(doctorId),
-                  new Promise(resolve => setTimeout(resolve, 300)) // Max 300ms wait
-                ]).catch(() => {
-                  // Ignore errors - proceed anyway
-                });
+                // Check memory cache first (synchronous) - if found, navigate immediately
+                // If not in cache, start prefetch and wait briefly (50ms) for memory cache to populate
+                try {
+                  // Start prefetch (it checks memory cache internally and returns immediately if found)
+                  const prefetchPromise = prefetchDoctorSchedule(doctorId);
+                  
+                  // Give prefetch a tiny moment to check memory cache (synchronous check happens first)
+                  // If cache exists, this completes instantly. If not, wait max 50ms for fetch
+                  await Promise.race([
+                    prefetchPromise,
+                    new Promise(resolve => setTimeout(resolve, 50)) // Max 50ms wait
+                  ]);
+                } catch {
+                  // Ignore prefetch errors - will fetch normally when needed
+                }
               }
+              
+              // Navigate after ensuring cache is ready (prevents flicker)
               next();
             }}
             onViewDoctor={setViewingDoctor}
@@ -346,17 +373,35 @@ export const BookingFlow: React.FC<Props> = ({
                 scheduleBlocks={scheduleBlocks}
                 onBook={async () => {
                   const selected = docDetail ?? viewingDoctor;
-                  setDoctor(selected);
+                  // Store only required fields to optimize performance
+                  const minimalDoctor = {
+                    id: selected?.id || selected?.userId,
+                    userId: selected?.userId || selected?.id,
+                    firstName: selected?.firstName,
+                    lastName: selected?.lastName,
+                    specialization: selected?.specialization,
+                    profilePictureUrl: selected?.profilePictureUrl,
+                  } as Doctor;
+                  setDoctor(minimalDoctor);
+                  
+                  // Prefetch schedule data to prevent flicker in stepper 2
                   const doctorId = selected?.userId || selected?.id;
                   if (doctorId) {
-                    // Wait for prefetch before navigating
-                    await Promise.race([
-                      prefetchDoctorSchedule(doctorId),
-                      new Promise(resolve => setTimeout(resolve, 300))
-                    ]).catch(() => {
-                      // Ignore errors
-                    });
+                    try {
+                      // Start prefetch (checks memory cache first - instant if cached)
+                      const prefetchPromise = prefetchDoctorSchedule(doctorId);
+                      
+                      // Wait max 50ms for memory cache check/fetch to complete
+                      await Promise.race([
+                        prefetchPromise,
+                        new Promise(resolve => setTimeout(resolve, 50))
+                      ]);
+                    } catch {
+                      // Ignore errors - will fetch normally when needed
+                    }
                   }
+                  
+                  // Navigate after ensuring cache is ready
                   next();
                   setViewingDoctor(null);
                 }}
@@ -368,7 +413,10 @@ export const BookingFlow: React.FC<Props> = ({
 
         {state.currentStep === 'datetime' && (
           <>
-            <DoctorScheduleSummary scheduleBlocks={selectedDoctorScheduleBlocks} loading={selectedDoctorLoading} />
+            <DoctorScheduleSummary 
+              scheduleBlocks={selectedDoctorScheduleBlocks} 
+              loading={stableLoading} 
+            />
           <DateTimePicker
             doctor={state.selectedDoctor}
             date={state.selectedDate}
@@ -401,18 +449,38 @@ export const BookingFlow: React.FC<Props> = ({
   );
 };
 
-const DoctorScheduleSummary: React.FC<{ scheduleBlocks?: Array<{ weekday: string; start_time: string; end_time: string }>; loading?: boolean }> = ({ scheduleBlocks, loading }) => {
-  function formatTime24to12(time: string): string {
+// Truly static header JSX - created once, never re-renders
+const STATIC_SCHEDULE_HEADER = (
+  <View style={{ 
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    marginBottom: 10,
+  }}>
+    <Text style={{ fontSize: 18, marginRight: 8 }}>⏰</Text>
+    <Text style={{ 
+      fontSize: 15,
+      fontWeight: '700' as const,
+      color: appointmentTheme.colors.text.primary,
+    }}>
+      Available Schedule
+    </Text>
+  </View>
+);
+
+const DoctorScheduleSummary: React.FC<{ scheduleBlocks?: Array<{ weekday: string; start_time: string; end_time: string }>; loading?: boolean }> = React.memo(({ scheduleBlocks, loading }) => {
+  const formatTime24to12 = useCallback((time: string): string => {
     if (!time) return '';
     const [hour, min] = time.split(':');
     let h = Number(hour) % 12;
     if (h === 0) h = 12;
     const ampm = Number(hour) < 12 ? 'AM' : 'PM';
     return `${h}:${min} ${ampm}`;
-  }
+  }, []);
+
   const WEEKDAYS_ORDER: string[] = ['MON','TUE','WED','THU','FRI','SAT','SUN'];
   const WEEKDAY_LABELS: Record<string, string> = { 'MON': 'Mon', 'TUE': 'Tue', 'WED': 'Wed', 'THU': 'Thu', 'FRI': 'Fri', 'SAT': 'Sat', 'SUN': 'Sun' };
-  function groupSchedules(blocks: Array<{weekday: string, start_time: string, end_time: string}>): Array<{ label: string, time: string }> {
+  
+  const groupSchedules = useCallback((blocks: Array<{weekday: string, start_time: string, end_time: string}>): Array<{ label: string, time: string }> => {
     if (!blocks || blocks.length === 0) return [];
     type Block = { weekday: string; time: string };
     const mapped: Block[] = blocks.map((b) => ({ weekday: b.weekday, time: `${b.start_time}-${b.end_time}` }));
@@ -443,48 +511,41 @@ const DoctorScheduleSummary: React.FC<{ scheduleBlocks?: Array<{ weekday: string
       result.push({ label, time: `${formatTime24to12(st)} – ${formatTime24to12(en)}` });
     }
     return result;
-  }
-  const scheduleRows = groupSchedules(scheduleBlocks || []);
-  
-  // NEVER show loading if we have data - always prioritize showing data
-  // Only show loading if we truly have NO data AND are loading
-  const shouldShowLoading = loading && (!scheduleBlocks || scheduleBlocks.length === 0);
-  
-  // If we have data, show it immediately (ignore loading state completely)
-  if (scheduleBlocks && scheduleBlocks.length > 0) {
-    return (
-      <View style={{ 
-        backgroundColor: appointmentTheme.colors.white,
-        borderRadius: 12,
-        marginHorizontal: 17,
-        marginTop: appointmentTheme.spacing.xs,
-        marginBottom: appointmentTheme.spacing.xs,
-        padding: appointmentTheme.spacing.md,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.06,
-        shadowRadius: 6,
-        elevation: 3,
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-      }}>
-        {/* Header with Icon */}
-        <View style={{ 
-          flexDirection: 'row', 
-          alignItems: 'center', 
-          marginBottom: 10,
-        }}>
-          <MaterialIcons name="schedule" size={18} color={appointmentTheme.colors.primary} style={{ marginRight: 8 }} />
-          <Text style={{ 
-            fontSize: 15,
-            fontWeight: '700',
-            color: appointmentTheme.colors.text.primary,
-          }}>
-            Available Hours
-          </Text>
-        </View>
+  }, [formatTime24to12]);
 
-        {/* Schedule Items */}
+  // Memoize schedule rows to prevent recalculation
+  const scheduleRows = useMemo(() => {
+    return groupSchedules(scheduleBlocks || []);
+  }, [scheduleBlocks, groupSchedules]);
+  
+  // ALWAYS render the container and header (static, no flicker)
+  // Only conditionally render the content (schedule items or loading)
+  const hasData = scheduleBlocks && scheduleBlocks.length > 0;
+  // Only show loading if truly loading AND no data (prevent flicker from loading state changes)
+  const shouldShowLoading = loading === true && !hasData;
+  
+  return (
+    <View style={{ 
+      backgroundColor: appointmentTheme.colors.white,
+      borderRadius: 12,
+      marginHorizontal: 17,
+      marginTop: appointmentTheme.spacing.xs,
+      marginBottom: appointmentTheme.spacing.xs,
+      padding: appointmentTheme.spacing.md,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.06,
+      shadowRadius: 6,
+      elevation: 3,
+      borderWidth: 1,
+      borderColor: '#F1F5F9',
+    }}>
+      {/* Header with Icon - STATIC JSX, created once, never re-renders */}
+      {STATIC_SCHEDULE_HEADER}
+
+      {/* Content - conditionally render based on state */}
+      {hasData ? (
+        /* Schedule Items */
         <View>
           {scheduleRows.map((row, i) => (
             <View 
@@ -523,27 +584,41 @@ const DoctorScheduleSummary: React.FC<{ scheduleBlocks?: Array<{ weekday: string
             </View>
           ))}
         </View>
-      </View>
-    );
+      ) : shouldShowLoading ? (
+        /* Loading State */
+        <View style={{ 
+          alignItems: 'center', 
+          justifyContent: 'center',
+          paddingVertical: 16,
+        }}>
+          <ActivityIndicator size="small" color={appointmentTheme.colors.primary} />
+        </View>
+      ) : null}
+    </View>
+  );
+}, (prevProps, nextProps) => {
+  // Custom comparison to prevent re-renders unless data actually changes
+  const prevHasData = prevProps.scheduleBlocks && prevProps.scheduleBlocks.length > 0;
+  const nextHasData = nextProps.scheduleBlocks && nextProps.scheduleBlocks.length > 0;
+  
+  // If both have data or both don't have data, compare the actual blocks
+  if (prevHasData === nextHasData) {
+    if (prevHasData) {
+      // Compare schedule blocks by stringifying (quick comparison)
+      const prevStr = JSON.stringify(prevProps.scheduleBlocks);
+      const nextStr = JSON.stringify(nextProps.scheduleBlocks);
+      if (prevStr === nextStr && prevProps.loading === nextProps.loading) {
+        return true; // Don't re-render
+      }
+    } else {
+      // Both have no data - only re-render if loading state changes
+      if (prevProps.loading === nextProps.loading) {
+        return true; // Don't re-render
+      }
+    }
   }
   
-  // Only show loading if we truly have no data
-  if (shouldShowLoading) {
-    return (
-      <View style={{ 
-        alignItems: 'center', 
-        justifyContent: 'center',
-        paddingVertical: 16,
-        marginHorizontal: appointmentTheme.spacing.lg,
-        marginTop: appointmentTheme.spacing.md,
-      }}>
-        <ActivityIndicator size="small" color={appointmentTheme.colors.primary} />
-      </View>
-    );
-  }
-  
-  // No data and not loading - don't render anything
-  return null;
-};
+  return false; // Re-render needed
+});
 
 export default BookingFlow;

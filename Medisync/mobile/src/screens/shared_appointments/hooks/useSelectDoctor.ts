@@ -53,9 +53,11 @@ export const useSelectDoctor = (): UseSelectDoctorReturn => {
           specialization: d.specialization ?? d.specialty,
           profilePictureUrl: d.profilePictureUrl ?? d.profilepictureurl ?? d.avatarUrl ?? d.profileImageUrl,
           bio: d.bio,
-          experience: d.experience,
+          experience: d.experience ?? d.experience_years,
           rating: d.rating,
           consultationFee: d.consultationFee ?? d.consultationfee,
+          clinic: d.clinic,
+          address: d.address,
         };
       });
       
