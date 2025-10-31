@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Animated, Keyboard, Easing } from 'react-native';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import { useToast } from '../../../../context/ToastContext';
 import { usePatient } from '../../../../context/PatientContext';
+import { MaterialIcons } from '@expo/vector-icons';
 
 const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
 
@@ -30,6 +31,7 @@ interface ConfirmBookingProps {
     primaryUserLastName?: string;
   };
   appointmentTarget?: 'SELF' | 'DEPENDENT';
+  scheduleBlocks?: Array<{ weekday: string; start_time: string; end_time: string; capacity_per_block?: number }>;
 }
 
 export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
@@ -43,12 +45,89 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
   error,
   selectedPatient,
   appointmentTarget = 'SELF',
+  scheduleBlocks,
 }) => {
   const { showToast } = useToast();
   const { selectedPatient: contextPatient } = usePatient();
   
   // Use selectedPatient prop or fallback to context patient
   const currentPatient = selectedPatient || contextPatient;
+
+  // Get weekday from selected date (MON, TUE, WED, etc.)
+  const getWeekdayFromDate = (dateString: string | null): string | null => {
+    if (!dateString) return null;
+    const dateObj = new Date(dateString);
+    const dayIndex = dateObj.getDay();
+    const weekdayMap = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    return weekdayMap[dayIndex];
+  };
+
+  // Format time from 24h to 12h
+  const formatTime24to12 = (time: string): string => {
+    if (!time) return '';
+    const [hour, min] = time.split(':');
+    let h = Number(hour) % 12;
+    if (h === 0) h = 12;
+    const ampm = Number(hour) < 12 ? 'AM' : 'PM';
+    return `${h}:${min} ${ampm}`;
+  };
+
+  // Get schedule for the selected date
+  const getScheduleForDate = () => {
+    if (!date || !scheduleBlocks || scheduleBlocks.length === 0) return null;
+    const weekday = getWeekdayFromDate(date);
+    if (!weekday) return null;
+    
+    const schedule = scheduleBlocks.find(block => block.weekday === weekday);
+    if (!schedule) return null;
+
+    const weekdayLabels: Record<string, string> = {
+      'MON': 'Monday', 'TUE': 'Tuesday', 'WED': 'Wednesday', 'THU': 'Thursday',
+      'FRI': 'Friday', 'SAT': 'Saturday', 'SUN': 'Sunday'
+    };
+
+    return {
+      dayLabel: weekdayLabels[weekday] || weekday,
+      startTime: formatTime24to12(schedule.start_time),
+      endTime: formatTime24to12(schedule.end_time),
+    };
+  };
+
+  const selectedDateSchedule = getScheduleForDate();
+
+  // Animated value for keyboard animation
+  const translateY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      (e) => {
+        Animated.timing(translateY, {
+          toValue: -e.endCoordinates.height + 70,
+          duration: 250,
+          easing: Easing.out(Easing.ease),
+          useNativeDriver: true,
+        }).start();
+      }
+    );
+
+    const hideSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => {
+        Animated.timing(translateY, {
+          toValue: 0,
+          duration: 200,
+          easing: Easing.out(Easing.ease),
+          useNativeDriver: true,
+        }).start();
+      }
+    );
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return '-';
@@ -205,10 +284,24 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
                 <Text style={styles.detailValue}>{formatDate(date)}</Text>
               </View>
             </View>
+
+            {selectedDateSchedule && (
+              <View style={styles.detailRow}>
+                <View style={styles.detailIcon}>
+                  <MaterialIcons name="schedule" size={18} color={appointmentTheme.colors.primary} />
+                </View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Available Time</Text>
+                  <Text style={styles.detailValue}>
+                    {selectedDateSchedule.dayLabel}: {selectedDateSchedule.startTime} – {selectedDateSchedule.endTime}
+                  </Text>
+                </View>
+              </View>
+            )}
           </View>
 
           {/* Reason for Visit Card */}
-          <View style={styles.reasonCard}>
+          <Animated.View style={[styles.reasonCard, { transform: [{ translateY }] }]}>
             <Text style={styles.cardTitle}>Reason for Visit</Text>
             <Text style={styles.reasonSubtitle}>
               Let your doctor know why you're scheduling this appointment (optional)
@@ -225,7 +318,7 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
               returnKeyType="done"
               blurOnSubmit
             />
-          </View>
+          </Animated.View>
 
           {/* Action Buttons */}
           <View style={{ flexDirection: 'row', justifyContent: onBack && isWeb ? 'space-between' : 'center', alignItems: 'center', width: '100%' }}>
@@ -287,7 +380,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: appointmentTheme.spacing.md,
-    paddingBottom: appointmentTheme.spacing.lg,
+    paddingBottom: appointmentTheme.spacing.md,
   },
   confirmationContainer: {
     backgroundColor: appointmentTheme.colors.white,
@@ -431,6 +524,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 5,
   },
   reasonSubtitle: {
     fontSize: 12,

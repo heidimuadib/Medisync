@@ -60,7 +60,8 @@ router.get('/doctors', protect, async (req, res) => {
         d.specialization,
         u.profile_picture_url as profilePictureUrl,
         d.bio,
-        d.consultation_fee as consultationFee
+        d.consultation_fee as consultationFee,
+        d.clinic as clinic
       FROM doctors d
       JOIN users u ON d.user_id = u.id
       WHERE u.role = 'DOCTOR'

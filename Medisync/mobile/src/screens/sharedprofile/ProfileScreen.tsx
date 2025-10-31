@@ -7,8 +7,9 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import useProfileLogic from './logic/useProfileLogic';
-import ProfileImage from './component/sharedcomponents/ProfileImage';
+import ProfileAvatar from '../../components/ProfileAvatar';
 import { useNavigation } from '@react-navigation/native';
+import { Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -17,7 +18,7 @@ interface ProfileScreenProps {
 }
 
 export default function ProfileScreen({ onClose }: ProfileScreenProps) {
-  const navigation = useNavigation();
+  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
   const {
     user,
     displayName,
@@ -69,8 +70,10 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
   const handleBack = () => {
     if (onClose) {
       onClose();
-    } else if (typeof navigation.goBack === 'function') {
+    } else if (navigation && typeof navigation.goBack === 'function') {
       navigation.goBack();
+    } else if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.history.back();
     }
   };
 
@@ -87,23 +90,12 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         {/* Minimal Profile Card */}
         <View style={styles.profileCardWrap}>
-          {/* Avatar with floating edit button */}
+          {/* Avatar with modern edit flow */}
           <View style={styles.avatarOuterWrap}>
-            <ProfileImage
-              user={user}
-              size={90}
-              backgroundColor="#3498db"
-              textColor="#fff"
-              showBorder
-              style={styles.avatar}
+            <ProfileAvatar
+              avatarUrl={profilePictureUrl}
+              size={100}
             />
-            <TouchableOpacity
-              style={styles.avatarEditBtn}
-              onPress={changeProfilePicture}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="camera" size={20} color="#fff" />
-            </TouchableOpacity>
           </View>
           <View style={styles.profileInfo}>
             <Text style={styles.profileName}>{displayName}</Text>
@@ -118,7 +110,11 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
           <Text style={styles.sectionTitle}>My Account</Text>
           <NavRow
             label="Profile Information"
-            onPress={() => navigation.navigate('ProfileInformation')}
+            onPress={() => {
+              if (navigation && typeof navigation.navigate === 'function') {
+                navigation.navigate('ProfileInformation');
+              }
+            }}
           />
           <NavRow
             label="Account Security"
@@ -369,4 +365,3 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
 });
-

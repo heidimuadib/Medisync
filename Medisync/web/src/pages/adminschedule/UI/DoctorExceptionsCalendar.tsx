@@ -57,12 +57,24 @@ const DoctorExceptionsCalendar: React.FC<Props> = ({ exceptions, onChange, onSav
     if(m>11){ m=0; y+=1; } setViewMonth(m); setViewYear(y);
   };
   const grid = getMonthGrid(viewYear, viewMonth);
-  // simplify: map exceptions by date for fast lookup
-  const excMap = Object.fromEntries(localExceptions.map(x => [x.exception_date, x]));
+  // simplify: map exceptions by normalized date (YYYY-MM-DD) for fast lookup
+  const excMap = React.useMemo(() => {
+    const entries: Array<[string, ExceptionBlock]> = localExceptions.map((x) => {
+      const d = dayjs(x.exception_date);
+      const key = d.isValid() ? d.format('YYYY-MM-DD') : String(x.exception_date).slice(0, 10);
+      return [key, x];
+    });
+    return Object.fromEntries(entries);
+  }, [localExceptions]);
 
   // keep local in sync if props change
   React.useEffect(() => {
-    setLocalExceptions(exceptions);
+    // Normalize incoming exceptions to ensure proper matching in the calendar
+    const normalized = (exceptions || []).map(x => ({
+      ...x,
+      exception_date: dayjs(x.exception_date).isValid() ? dayjs(x.exception_date).format('YYYY-MM-DD') : String(x.exception_date).slice(0,10)
+    }));
+    setLocalExceptions(normalized);
   }, [exceptions, doctorId]);
 
   // Select logic
@@ -109,7 +121,7 @@ const DoctorExceptionsCalendar: React.FC<Props> = ({ exceptions, onChange, onSav
         </DialogContent>
         <DialogActions>
           <Button color="error" onClick={() => {
-            const updated = localExceptions.filter(x => !modal!.dates.includes(x.exception_date));
+            const updated = localExceptions.filter(x => !modal!.dates.includes(dayjs(x.exception_date).format('YYYY-MM-DD')));
             setLocalExceptions(updated);
             onChange(updated);
             setModal(null);
@@ -119,7 +131,7 @@ const DoctorExceptionsCalendar: React.FC<Props> = ({ exceptions, onChange, onSav
             variant="contained"
             onClick={() => {
               const updated = [
-                ...localExceptions.filter(x => !modal!.dates.includes(x.exception_date)),
+                ...localExceptions.filter(x => !modal!.dates.includes(dayjs(x.exception_date).format('YYYY-MM-DD'))),
                 ...modal!.dates.map(d => ({ exception_date: d, is_closed: true, reason }))
               ];
               setLocalExceptions(updated);
@@ -163,13 +175,8 @@ const DoctorExceptionsCalendar: React.FC<Props> = ({ exceptions, onChange, onSav
             variant="contained"
             disabled={disabled || !doctorId}
             onClick={async ()=> {
-              const monthStart = dayjs(new Date(viewYear, viewMonth, 1));
-              const monthEnd = monthStart.endOf('month');
-              const toSave = localExceptions.filter(x => {
-                const d = dayjs(x.exception_date);
-                return d.isSame(monthStart, 'month') && d.year()===viewYear;
-              });
-              await onSave(toSave);
+              // Save ALL exceptions (across months). Backend replaces exceptions set.
+              await onSave(localExceptions);
               setSavedToast(true);
             }}
           >Save Calendar</Button>

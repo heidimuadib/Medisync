@@ -172,19 +172,10 @@ router.put('/doctors/:id/schedule', protect, async (req, res) => {
     if (!docResult.rows.length) return res.status(404).json({ message: 'Doctor not found' });
     const doctorId = docResult.rows[0].id;
 
-    const sets: string[] = [];
-    const params: any[] = [];
-    let idx = 1;
-    if (schedule_start_time !== undefined) { sets.push(`schedule_start_time = $${idx++}`); params.push(schedule_start_time || null); }
-    if (schedule_end_time !== undefined) { sets.push(`schedule_end_time = $${idx++}`); params.push(schedule_end_time || null); }
-    if (days_open !== undefined) { sets.push(`days_open = $${idx++}::text[]`); params.push(days_open && days_open.length ? days_open : null); }
-    if (max_appointments_per_day !== undefined) { sets.push(`max_appointments_per_day = $${idx++}`); params.push(max_appointments_per_day || null); }
-    if (blackout_dates !== undefined) { sets.push(`blackout_dates = $${idx++}::date[]`); params.push(blackout_dates && blackout_dates.length ? blackout_dates : null); }
-
-    if (sets.length) {
-      params.push(doctorId);
-      await pool.query(`UPDATE doctors SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $${idx}`, params);
-    }
+    // NOTE: We intentionally do not update the doctors table for schedule-related fields.
+    // The system uses dedicated tables: doctor_schedule_blocks and doctor_exceptions.
+    // This endpoint now acts as a no-op for basic settings to avoid touching non-existent columns.
+    // If needed, you can map blackout_dates to exceptions here in the future.
 
     const updated = await pool.query(
       `SELECT d.*, u.email FROM doctors d JOIN users u ON u.id = d.user_id WHERE d.id = $1`,

@@ -927,3 +927,5 @@ export const {
   getAppointmentDetails,
   searchAppointments,
 } = appointmentService;
+
+export { getAuthHeaders };

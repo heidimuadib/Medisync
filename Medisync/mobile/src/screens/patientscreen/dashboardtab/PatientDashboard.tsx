@@ -8,7 +8,6 @@ import Greeting from '../sharedUI/dashboard/mobileUI/Greeting';
 import TodayMedications from '../sharedUI/dashboard/mobileUI/TodayMedications';
 import QueueStatus from '../sharedUI/dashboard/mobileUI/QueueStatus';
 import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
-import ProfileScreen from '../../sharedprofile/ProfileScreen';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 import PatientSelectorModal from '../../sharedprofile/PatientSelectorModal';
 import axios from 'axios';
@@ -20,14 +19,13 @@ export default function PatientDashboard() {
   const { user } = useAuth();
   const { selectedPatient, hasMultiplePatients, checkProfileCompletion: checkPatientProfileCompletion } = usePatient();
 
-  const [showProfile, setShowProfile] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showPatientSelector, setShowPatientSelector] = useState(false);
   const [modalActionType, setModalActionType] = useState<'queue' | 'booking'>('queue');
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
   const handleProfilePress = () => {
-    setShowProfile((prev) => !prev);
+    (navigation as any).navigate('ProfileScreen');
   };
 
   const handleNotificationsPress = () => {
@@ -165,17 +163,11 @@ export default function PatientDashboard() {
 
   return (
     <View style={styles.container}>
-      {/* Only show Header when not in profile */}
-      {!showProfile && (
         <Header 
           userName={user?.first_name}
           onProfilePress={handleProfilePress}
           onNotificationsPress={handleNotificationsPress}
         />
-      )}
-      {showProfile ? (
-        <ProfileScreen onClose={() => setShowProfile(false)} />
-      ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {/* Patient Selection Info */}
           {hasMultiplePatients() && selectedPatient && (
@@ -228,7 +220,6 @@ export default function PatientDashboard() {
             onView={handleViewAppointment}
           />
         </ScrollView>
-      )}
       
       {/* Profile Completion Modal */}
       {/* Patient Selector Modal */}

@@ -56,6 +56,8 @@ export interface Doctor {
   experience?: number;
   rating?: number;
   consultationFee?: number;
+  clinic?: string; // Restored field
+  address?: string; // add address for clinic location display
   qualifications?: string[];
   languages?: string[];
   availability?: {

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import {
   usePatientAppointments,
   PatientAppointment,
@@ -17,6 +17,8 @@ import { FloatingAppointmentAction } from '../../shared_appointments';
 import { BookingFlow, DoctorDetails } from '../../shared_appointments';
 import AppointmentDetailsModal from '../../shared_appointments/ui/patient/AppointmentDetailsModal';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
+import DoctorProfile from '../../shared_appointments/ui/patient/DoctorProfile';
+import { useDoctorDetails } from '../../shared_appointments/hooks/useDoctorDetails';
 
 export default function AppointmentsScreenBaseWeb() {
   const [showBooking, setShowBooking] = useState(false);
@@ -135,6 +137,8 @@ export default function AppointmentsScreenBaseWeb() {
     checkAndSetDefaultTab(appointments || [], loading);
   }, [appointments, loading, checkAndSetDefaultTab]);
 
+  const { doctor: docDetail, loading: docLoading, scheduleBlocks } = useDoctorDetails(viewDoctor?.id, viewDoctor);
+
   if (error) {
     return (
       <View style={styles.errorContainer}>
@@ -161,9 +165,15 @@ export default function AppointmentsScreenBaseWeb() {
   if (viewDoctor) {
     return (
       <View style={styles.container}>
-        <DoctorDetails
-          doctor={viewDoctor}
-        />
+        {docLoading ? (
+          <ActivityIndicator size="large" color="#1976d2" />
+        ) : (
+          <DoctorProfile
+            doctor={{ ...viewDoctor, ...docDetail }}
+            scheduleBlocks={scheduleBlocks}
+            onBook={() => {}}
+          />
+        )}
       </View>
     );
   }

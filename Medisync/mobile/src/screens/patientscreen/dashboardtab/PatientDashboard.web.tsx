@@ -7,19 +7,18 @@ import Greeting from '../sharedUI/dashboard/mobileUI/Greeting';
 import TodayMedications from '../sharedUI/dashboard/mobileUI/TodayMedications';
 import QueueStatus from '../sharedUI/dashboard/mobileUI/QueueStatus';
 import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
-import ProfileScreen from '../../sharedprofile/ProfileScreen';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 
 export default function PatientDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [showProfile, setShowProfile] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [modalActionType, setModalActionType] = useState<'queue' | 'booking'>('queue');
 
   const handleProfilePress = () => {
-    setShowProfile((prev) => !prev);
+    // Navigate to a web route that renders ProfileScreen within proper router context
+    navigate('/profile');
   };
 
   const handleNotificationsPress = () => {
@@ -77,9 +76,6 @@ export default function PatientDashboard() {
         onProfilePress={handleProfilePress}
         onNotificationsPress={handleNotificationsPress}
       />
-      {showProfile ? (
-        <ProfileScreen />
-      ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <Greeting name={user?.first_name} />
           <TodayMedications 
@@ -102,7 +98,6 @@ export default function PatientDashboard() {
             onView={handleViewAppointment}
           />
         </ScrollView>
-      )}
       
       {/* Profile Completion Modal */}
       <ProfileCompletionModal

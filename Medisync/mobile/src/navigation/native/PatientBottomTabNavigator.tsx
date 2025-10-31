@@ -1,8 +1,8 @@
-import React, { useMemo, useRef, useEffect } from 'react';
+import React, { useMemo, useRef, useEffect, useState } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
-import { View } from 'react-native';
+import { View, Modal } from 'react-native';
 import { TabIcon } from '../shared';
 
 // Import screens
@@ -10,24 +10,38 @@ import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDa
 import QueueScreen from '../../screens/patientscreen/queuetab/QueueScreen';
 import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScreen';
 import AppointmentsScreenBase from '../../screens/patientscreen/appointmentstab/AppointmentsScreenBase';
-import PatientManagementScreen from '../../screens/patientscreen/PatientManagementScreen';
 import { BookingFlow } from '../../screens/shared_appointments';
-import { DoctorDetails } from '../../screens/shared_appointments';
+import DoctorProfile from '../../screens/shared_appointments/ui/patient/DoctorProfile';
 import PaymentsScreen from '../../screens/patientscreen/paymentstab/PaymentsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 // Inline booking component to replace BookingScreen
-const PatientBookingScreen = ({ route }) => {
+type PatientBookingScreenProps = {
+  route?: {
+    params?: {
+      onBookingSuccess?: () => void;
+      selectedPatient?: any;
+    };
+  };
+};
+
+const PatientBookingScreen = ({ route }: PatientBookingScreenProps) => {
   const navigation = useNavigation();
   const onBookingSuccess = route?.params?.onBookingSuccess;
   const selectedPatient = route?.params?.selectedPatient;
 
+  const [viewingDoctor, setViewingDoctor] = useState<any>(null);
+
   // Ref-based API for native back coordination
-  const stepRef = useRef({ getCurrentStep: () => 'doctor', goBackStep: () => {} });
+  interface StepRef {
+    getCurrentStep: () => string;
+    goBackStep: () => void;
+  }
+  const stepRef = useRef<StepRef>({ getCurrentStep: () => 'doctor', goBackStep: () => {} });
   useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e: any) => {
       if (stepRef.current.getCurrentStep() !== 'doctor') {
         e.preventDefault();
         stepRef.current.goBackStep();
@@ -40,16 +54,34 @@ const PatientBookingScreen = ({ route }) => {
     <View style={{ flex: 1, backgroundColor: '#F9FAFB' }}>
       <BookingFlow
         setNativeBackHelper={(api) => { stepRef.current = api; }}
-        onViewDoctor={(d) => navigation.navigate('DoctorDetails' as any, { doctorId: d.id, doctor: d } as any)}
+        onViewDoctor={setViewingDoctor}
         onBack={() => navigation.goBack()} // ONLY called for first step
         onSuccess={() => {
           if (typeof onBookingSuccess === 'function') {
             onBookingSuccess();
           }
-          navigation.goBack();
+          // Explicitly navigate to AppointmentsHome to ensure we're on the main screen
+          navigation.navigate('AppointmentsHome');
         }}
         selectedPatient={selectedPatient}
       />
+      {viewingDoctor && (
+        <Modal
+          visible={!!viewingDoctor}
+          onRequestClose={() => setViewingDoctor(null)}
+          animationType="slide"
+          transparent={false}
+        >
+          <DoctorProfile
+            doctor={viewingDoctor}
+            onBook={() => {
+              // Optionally handle booking from here - or just close modal
+              setViewingDoctor(null);
+            }}
+            onClose={() => setViewingDoctor(null)}
+          />
+        </Modal>
+      )}
     </View>
   );
 };
@@ -78,10 +110,6 @@ export default function PatientBottomTabNavigator() {
         name="PatientBooking"
         component={PatientBookingScreen}
         options={{ title: 'Book Appointment' }}
-      />
-      <Stack.Screen
-        name="DoctorDetails"
-        component={DoctorDetails}
       />
     </Stack.Navigator>
   ), []);

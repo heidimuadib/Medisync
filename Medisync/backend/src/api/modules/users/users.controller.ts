@@ -23,7 +23,7 @@ export const updateProfilePicture = async (req: Request, res: Response) => {
 
     // Update the user's profile picture URL in the database
     const result = await pool.query(
-      'UPDATE users SET profile_picture_url = $1, updated_at = NOW() WHERE id = $2 RETURNING id, first_name, last_name, email, profile_picture_url',
+      'UPDATE users SET profile_picture_url = $1, updated_at = NOW() WHERE id = $2 RETURNING id, email, profile_picture_url, role',
       [profilePictureUrl, userId]
     );
 
@@ -45,11 +45,11 @@ export const updateProfilePicture = async (req: Request, res: Response) => {
 
     res.json({
       message: 'Profile picture updated successfully',
+      profile_picture_url: updatedUser.profile_picture_url,
       user: {
         id: updatedUser.id,
-        first_name: updatedUser.first_name,
-        last_name: updatedUser.last_name,
         email: updatedUser.email,
+        role: updatedUser.role,
         profile_picture_url: updatedUser.profile_picture_url
       }
     });
@@ -83,7 +83,7 @@ export const getUserById = async (req: Request, res: Response) => {
     }
 
     const result = await pool.query(
-      'SELECT id, first_name, last_name, email, profile_picture_url, role FROM users WHERE id = $1',
+      'SELECT id, email, profile_picture_url, role FROM users WHERE id = $1',
       [id]
     );
 
@@ -94,8 +94,6 @@ export const getUserById = async (req: Request, res: Response) => {
     const user = result.rows[0];
     res.json({
       id: user.id,
-      firstName: user.first_name,
-      lastName: user.last_name,
       email: user.email,
       profilePictureUrl: user.profile_picture_url,
       role: user.role

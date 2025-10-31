@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, ToastAndroid, Platform, Alert, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, ToastAndroid, Platform, Alert, StyleSheet, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
@@ -12,6 +12,7 @@ interface DateTimePickerProps {
   onContinue?: () => void;
   onBack?: () => void;
   canContinue?: boolean;
+  exceptions?: Array<{ exception_date: string; is_closed?: boolean; is_available?: boolean }>;
 }
 
 // Month labels constant
@@ -106,7 +107,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   onSelectDate, 
   onContinue, 
   onBack,
-  canContinue 
+  canContinue,
+  exceptions,
 }) => {
   const insets = useSafeAreaInsets();
   const { date: hookDate, setDate, loading, error, checkAvailability } = useSelectDateTime();
@@ -123,6 +125,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     toggleYearDropdown,
     isPast,
   } = useCalendarPicker();
+
+  const [exceptionModal, setExceptionModal] = useState<{ date: string; reason: string } | null>(null);
 
   // Track if initial mount has already set the date
   const hasInitialized = useRef(false);
@@ -157,6 +161,21 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   }, [doctor, hookDate, checkAvailability]);
 
   const renderDateSelectors = () => {
+    // Build lookup of disabled (exception) dates as ISO yyyy-mm-dd -> reason
+    const exceptionReasonMap = new Map<string, string>();
+    if (Array.isArray(exceptions)) {
+      for (const ex of exceptions) {
+        const exDate = ex?.exception_date;
+        const isClosed = ex?.is_closed === true || (ex as any)?.is_available === false;
+        if (exDate && isClosed) {
+          const dt = new Date(exDate);
+          const yyyy = dt.getFullYear();
+          const mm = String(dt.getMonth() + 1).padStart(2, '0');
+          const dd = String(dt.getDate()).padStart(2, '0');
+          exceptionReasonMap.set(`${yyyy}-${mm}-${dd}`, (ex as any)?.reason || 'Closed');
+        }
+      }
+    }
     return (
       <View style={styles.dateSelectorsContainer}>
         {/* Modern Month/Year Selectors */}
@@ -257,10 +276,16 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             const iso = `${yyyy}-${mm}-${dd}`;
             const isPastDate = isPast(d);
             const active = (hookDate || '') === iso;
-            const disabled = isPastDate;
+            const isException = exceptionReasonMap.has(iso);
+            const disabled = isPastDate || isException;
             
             const handlePressDate = () => {
-              if (disabled) return;
+              if (isPastDate) return;
+              if (isException) {
+                const reason = exceptionReasonMap.get(iso) || 'Closed';
+                setExceptionModal({ date: iso, reason });
+                return;
+              }
               setDate(iso);
               onSelectDate(iso);
             };
@@ -268,9 +293,9 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             return (
               <TouchableOpacity
                 key={iso}
-                disabled={disabled}
                 onPress={handlePressDate}
                 style={styles.dayContainer}
+                activeOpacity={disabled ? 1 : 0.7}
               >
                 <View style={[
                   styles.dayButton,
@@ -278,12 +303,12 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                     backgroundColor: active 
                       ? appointmentTheme.colors.primary 
                       : disabled 
-                      ? appointmentTheme.colors.background.secondary 
+                      ? (isException ? '#FEE2E2' : appointmentTheme.colors.background.secondary)
                       : 'transparent',
                     borderColor: active 
                       ? appointmentTheme.colors.primary 
                       : disabled 
-                      ? appointmentTheme.colors.border 
+                      ? (isException ? '#FCA5A5' : appointmentTheme.colors.border)
                       : 'transparent',
                   }
                 ]}>
@@ -291,7 +316,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                     styles.dayText,
                     {
                       color: disabled 
-                        ? appointmentTheme.colors.text.secondary 
+                        ? (isException ? '#EF4444' : appointmentTheme.colors.text.secondary)
                         : active 
                         ? appointmentTheme.colors.white 
                         : appointmentTheme.colors.text.primary,
@@ -305,6 +330,48 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             );
           })}
         </View>
+        {/* Modal for exception (unavailable) date tap */}
+        <Modal
+          visible={!!exceptionModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setExceptionModal(null)}
+        >
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.34)' }}>
+            <View style={{
+              backgroundColor: '#FFF',
+              borderRadius: 18,
+              padding: 24,
+              minWidth: 295,
+              maxWidth: 330,
+              alignItems: 'center',
+              borderTopWidth: 5,
+              borderColor: '#EF4444',
+              shadowColor: '#000',
+              shadowOpacity: 0.15,
+              shadowRadius: 10,
+              elevation: 7,
+            }}>
+              <Text style={{ fontSize: 32, marginBottom: 10 }}>⛔</Text>
+              <Text style={{ fontSize: 19, fontWeight: '700', color: '#B91C1C', marginBottom: 8, textAlign: 'center' }}>
+                This date is unavailable
+              </Text>
+              <Text style={{ fontSize: 15, color: '#374151', marginBottom: 23, textAlign: 'center' }}>
+                {exceptionModal?.reason ?? 'Closed'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setExceptionModal(null)}
+                style={{
+                  paddingHorizontal: 28,
+                  paddingVertical: 9,
+                  backgroundColor: '#B91C1C',
+                  borderRadius: 8,
+                }}>
+                <Text style={{ color: '#FFF', fontWeight: '600', fontSize: 16 }}>Okay</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </View>
     );
   };
@@ -319,8 +386,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
             maxWidth: 1510,
             width: '100%',
             alignSelf: 'center',
-            marginTop: 32,
-            marginBottom: 32,
+            marginTop: 0,
+            marginBottom: 0,
           },
         ]}
       >
@@ -336,7 +403,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           {/* Previously showed spinner and 'Checking availability...' */}
         </View>
 
-        {/* Action Buttons */}
+        {/* Action Buttons - Inside Calendar Container */}
         <View style={[
           styles.actionButtonsContainer,
           isWeb && { justifyContent: onBack ? 'space-between' : 'center' }
@@ -357,8 +424,6 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
               {
                 backgroundColor: !canContinue ? appointmentTheme.colors.background.secondary : appointmentTheme.colors.primary,
                 opacity: !canContinue ? 0.5 : 1,
-                flex: isWeb ? 2 : 1,
-                maxWidth: '100%',
               }
             ]}
           >
@@ -380,32 +445,31 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: appointmentTheme.colors.background.primary,
     paddingHorizontal: appointmentTheme.spacing.lg,
-    paddingTop: appointmentTheme.spacing.lg,
+    paddingTop: appointmentTheme.spacing.xs,
   },
   contentContainer: {
-    flexGrow: 1,
+    paddingBottom: appointmentTheme.spacing.sm,
   },
   calendarContainer: {
-    flex: 1,
     backgroundColor: appointmentTheme.colors.white,
     borderRadius: 20,
-    padding: appointmentTheme.spacing.lg,
+    paddingTop: appointmentTheme.spacing.xs,
+    paddingHorizontal: appointmentTheme.spacing.xs,
+    paddingBottom: appointmentTheme.spacing.md,
     ...appointmentTheme.shadows.lg,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
-    justifyContent: 'space-between',
-    maxHeight: isWeb ? 'auto' : '90%',
-    marginBottom: !isWeb ? appointmentTheme.spacing.xl : 0,
+    marginBottom: 0,
   },
   calendarHeader: {
     alignItems: 'center',
-    marginBottom: appointmentTheme.spacing.md,
+    marginBottom: appointmentTheme.spacing.xs,
   },
   calendarTitle: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '700',
     color: appointmentTheme.colors.text.primary,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   calendarSubtitle: {
     fontSize: 14,
@@ -413,17 +477,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   calendarContent: {
-    flex: 1,
-    justifyContent: 'space-between',
+    width: '100%',
   },
   dateSelectorsContainer: {
-    marginBottom: appointmentTheme.spacing.md,
+    marginBottom: appointmentTheme.spacing.xs,
   },
   monthYearContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: appointmentTheme.spacing.md,
+    marginBottom: appointmentTheme.spacing.sm,
     gap: appointmentTheme.spacing.md,
   },
   monthYearButton: {
@@ -501,7 +564,7 @@ const styles = StyleSheet.create({
   calendarHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 4,
     paddingHorizontal: 4,
   },
   dayHeaderText: {
@@ -549,11 +612,12 @@ const styles = StyleSheet.create({
   },
   actionButtonsContainer: {
     marginTop: appointmentTheme.spacing.sm,
-    marginBottom: !isWeb ? appointmentTheme.spacing.xl : 0,
+    marginBottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: appointmentTheme.spacing.sm,
     paddingHorizontal: 0,
+    width: '100%',
   },
   backButton: {
     backgroundColor: appointmentTheme.colors.background.secondary,
@@ -581,6 +645,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...appointmentTheme.shadows.md,
     minHeight: 48,
+    flex: 1,
   },
   continueButtonText: {
     fontSize: 16,

@@ -1,11 +1,13 @@
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
-import { View, TextInput, Text, TouchableOpacity } from 'react-native';
+import { View, TextInput, Text, TouchableOpacity, Modal, Button, ActivityIndicator } from 'react-native';
 import { Stepper, DoctorPicker, DateTimePicker } from '../shared';
 import { ConfirmBooking } from './ConfirmBooking';
-import { useBookingStepper, useConfirmBooking, useSelectDoctor } from '../../hooks';
+import { useBookingStepper, useConfirmBooking, useSelectDoctor, useDoctorDetails } from '../../hooks';
 import { useAppointmentContext } from '../../context';
 import { appointmentTheme, commonStyles } from '../../theme';
 import { useToast } from '../../../../context/ToastContext';
+import DoctorProfile from './DoctorProfile';
+import { MaterialIcons } from '@expo/vector-icons';
 
 const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
 
@@ -69,8 +71,16 @@ export const BookingFlow: React.FC<Props> = ({
     setDate, 
     setReason, 
     setSelectedPatientId,
-    canProceed 
+    canProceed,
+    reset
   } = useBookingStepper(initialState);
+
+  const [viewingDoctor, setViewingDoctor] = useState<any>(null);
+  // Always call useDoctorDetails at top level (Rules of Hooks)
+  const { doctor: docDetail, loading: docLoading, scheduleBlocks, exceptionBlocks } = useDoctorDetails(viewingDoctor?.id, viewingDoctor || null);
+  // Fetch exceptions for the actually selected doctor used in step 2
+  const selectedDoctorId = (state.selectedDoctor?.userId as any) || (state.selectedDoctor?.id as any) || null;
+  const { exceptionBlocks: selectedDoctorExceptions, scheduleBlocks: selectedDoctorScheduleBlocks, loading: selectedDoctorLoading } = useDoctorDetails(selectedDoctorId || undefined, state.selectedDoctor || null);
 
   // Set the selected patient ID when component mounts
   React.useEffect(() => {
@@ -82,15 +92,22 @@ export const BookingFlow: React.FC<Props> = ({
   const { addAppointment } = useAppointmentContext();
   const { showToast } = useToast();
   
-  // Booking logic
-  const { submitting, error: bookingError, submit } = useConfirmBooking(
-    () => ({ ...state, ...initialPatientInfo }),
-    () => {
-      showToast('Appointment booked successfully!', 'success');
+  // Memoize the success callback to ensure it's stable
+  const handleBookingSuccess = useCallback(() => {
+    showToast('Appointment booked successfully!', 'success');
+    // Navigate away immediately to main appointments screen
+    // The setTimeout ensures navigation happens after React state updates
+    setTimeout(() => {
       if (onSuccess) {
         onSuccess();
       }
-    },
+    }, 0);
+  }, [onSuccess, showToast]);
+  
+  // Booking logic
+  const { submitting, error: bookingError, submit } = useConfirmBooking(
+    () => ({ ...state, ...initialPatientInfo }),
+    handleBookingSuccess,
     (optimisticAppointment) => {
       addAppointment(optimisticAppointment);
     },
@@ -158,6 +175,10 @@ export const BookingFlow: React.FC<Props> = ({
       // Optionally: setError(msg)
     }
   };
+
+  React.useEffect(() => {
+    if (state.currentStep !== 'doctor' && viewingDoctor) setViewingDoctor(null);
+  }, [state.currentStep]);
 
   return (
     <View style={{ flex: 1, backgroundColor: appointmentTheme.colors.background.primary }}>
@@ -246,8 +267,8 @@ export const BookingFlow: React.FC<Props> = ({
         </View>
       )}
 
-      {/* Content Area */}
-      <View style={{ flex: 1 }}>
+           {/* Content Area */}
+           <View style={{ flex: 1 }}>
         {state.currentStep === 'doctor' && (
           <DoctorPicker
             selectedDoctor={state.selectedDoctor}
@@ -255,7 +276,7 @@ export const BookingFlow: React.FC<Props> = ({
               setDoctor(d);
               next();
             }}
-            onViewDoctor={onViewDoctor}
+            onViewDoctor={setViewingDoctor}
             doctors={doctors}
             loading={loading}
             error={error}
@@ -263,7 +284,32 @@ export const BookingFlow: React.FC<Props> = ({
           />
         )}
 
+        {/* Render Doctor Details modal if viewingDoctor is set */}
+        {state.currentStep === 'doctor' && !!viewingDoctor && (
+          <Modal
+            visible={!!viewingDoctor}
+            onRequestClose={() => setViewingDoctor(null)}
+            animationType="slide"
+            transparent={false}
+          >
+            {docLoading ? (
+              <View style={{flex:1, justifyContent:'center', alignItems:'center'}}>
+                <ActivityIndicator size="large" color={appointmentTheme.colors.primary} />
+              </View>
+            ) : (
+              <DoctorProfile
+                doctor={{ ...viewingDoctor, ...docDetail }}
+                scheduleBlocks={scheduleBlocks}
+                onBook={() => { setDoctor(docDetail ?? viewingDoctor); next(); setViewingDoctor(null); }}
+                onClose={() => setViewingDoctor(null)}
+              />
+            )}
+          </Modal>
+        )}
+
         {state.currentStep === 'datetime' && (
+          <>
+            <DoctorScheduleSummary scheduleBlocks={selectedDoctorScheduleBlocks} loading={selectedDoctorLoading} />
           <DateTimePicker
             doctor={state.selectedDoctor}
             date={state.selectedDate}
@@ -271,7 +317,9 @@ export const BookingFlow: React.FC<Props> = ({
             onContinue={() => next()}
             onBack={handleBack}
             canContinue={!!state.selectedDate}
+              exceptions={selectedDoctorExceptions}
           />
+          </>
         )}
 
         {state.currentStep === 'confirm' && (
@@ -286,8 +334,140 @@ export const BookingFlow: React.FC<Props> = ({
             error={bookingError}
             selectedPatient={selectedPatient}
             appointmentTarget={appointmentTarget}
+            scheduleBlocks={selectedDoctorScheduleBlocks}
           />
         )}
+      </View>
+    </View>
+  );
+};
+
+const DoctorScheduleSummary: React.FC<{ scheduleBlocks?: Array<{ weekday: string; start_time: string; end_time: string }>; loading?: boolean }> = ({ scheduleBlocks, loading }) => {
+  function formatTime24to12(time: string): string {
+    if (!time) return '';
+    const [hour, min] = time.split(':');
+    let h = Number(hour) % 12;
+    if (h === 0) h = 12;
+    const ampm = Number(hour) < 12 ? 'AM' : 'PM';
+    return `${h}:${min} ${ampm}`;
+  }
+  const WEEKDAYS_ORDER: string[] = ['MON','TUE','WED','THU','FRI','SAT','SUN'];
+  const WEEKDAY_LABELS: Record<string, string> = { 'MON': 'Mon', 'TUE': 'Tue', 'WED': 'Wed', 'THU': 'Thu', 'FRI': 'Fri', 'SAT': 'Sat', 'SUN': 'Sun' };
+  function groupSchedules(blocks: Array<{weekday: string, start_time: string, end_time: string}>): Array<{ label: string, time: string }> {
+    if (!blocks || blocks.length === 0) return [];
+    type Block = { weekday: string; time: string };
+    const mapped: Block[] = blocks.map((b) => ({ weekday: b.weekday, time: `${b.start_time}-${b.end_time}` }));
+    const timeMap: Map<string, string[]> = new Map();
+    for (const block of mapped) {
+      if (!timeMap.has(block.time)) timeMap.set(block.time, []);
+      (timeMap.get(block.time) as string[]).push(block.weekday);
+    }
+    const result: Array<{ label: string, time: string }> = [];
+    for (const [time, days] of Array.from(timeMap.entries())) {
+      const sortedDays: string[] = days.sort((a: string, b: string) => WEEKDAYS_ORDER.indexOf(a)-WEEKDAYS_ORDER.indexOf(b));
+      let label = '';
+      if (sortedDays.length === 1) {
+        label = WEEKDAY_LABELS[sortedDays[0]];
+      } else {
+        let runs: Array<[string,string]> = [];
+        let runStart = 0;
+        for (let i = 1; i < sortedDays.length; i++) {
+          if (WEEKDAYS_ORDER.indexOf(sortedDays[i]) !== WEEKDAYS_ORDER.indexOf(sortedDays[i-1])+1) {
+            runs.push([sortedDays[runStart], sortedDays[i-1]]);
+            runStart = i;
+          }
+        }
+        runs.push([sortedDays[runStart], sortedDays[sortedDays.length-1]]);
+        label = runs.map(([start, end]: [string, string]) => start===end ? WEEKDAY_LABELS[start] : `${WEEKDAY_LABELS[start]}–${WEEKDAY_LABELS[end]}`).join(', ');
+      }
+      const [st, en] = time.split('-');
+      result.push({ label, time: `${formatTime24to12(st)} – ${formatTime24to12(en)}` });
+    }
+    return result;
+  }
+  const scheduleRows = groupSchedules(scheduleBlocks || []);
+  if (loading) return (
+    <View style={{ 
+      alignItems: 'center', 
+      justifyContent: 'center',
+      paddingVertical: 16,
+      marginHorizontal: appointmentTheme.spacing.lg,
+      marginTop: appointmentTheme.spacing.md,
+    }}>
+      <ActivityIndicator size="small" color={appointmentTheme.colors.primary} />
+    </View>
+  );
+  if (!scheduleBlocks || scheduleBlocks.length === 0) return null;
+  return (
+    <View style={{ 
+      backgroundColor: appointmentTheme.colors.white,
+      borderRadius: 12,
+      marginHorizontal: appointmentTheme.spacing.lg,
+      marginTop: appointmentTheme.spacing.xs,
+      marginBottom: appointmentTheme.spacing.xs,
+      padding: appointmentTheme.spacing.md,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.06,
+      shadowRadius: 6,
+      elevation: 3,
+      borderWidth: 1,
+      borderColor: '#F1F5F9',
+    }}>
+      {/* Header with Icon */}
+      <View style={{ 
+        flexDirection: 'row', 
+        alignItems: 'center', 
+        marginBottom: 10,
+      }}>
+        <MaterialIcons name="schedule" size={18} color={appointmentTheme.colors.primary} style={{ marginRight: 8 }} />
+        <Text style={{ 
+          fontSize: 15,
+          fontWeight: '700',
+          color: appointmentTheme.colors.text.primary,
+        }}>
+          Available Hours
+        </Text>
+      </View>
+
+      {/* Schedule Items */}
+      <View>
+        {scheduleRows.map((row, i) => (
+          <View 
+            key={i} 
+            style={{ 
+              marginBottom: i < scheduleRows.length - 1 ? 8 : 0,
+              paddingBottom: i < scheduleRows.length - 1 ? 8 : 0,
+              borderBottomWidth: i < scheduleRows.length - 1 ? 1 : 0,
+              borderBottomColor: '#F1F5F9',
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+              <View style={{
+                backgroundColor: `${appointmentTheme.colors.primary}10`,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 6,
+                marginRight: 8,
+              }}>
+                <Text style={{ 
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color: appointmentTheme.colors.primary,
+                }}>
+                  {row.label}
+                </Text>
+              </View>
+              <Text style={{ 
+                fontSize: 14,
+                fontWeight: '600',
+                color: appointmentTheme.colors.text.primary,
+              }}>
+                {row.time}
+              </Text>
+            </View>
+          </View>
+        ))}
       </View>
     </View>
   );

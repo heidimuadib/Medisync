@@ -11,6 +11,7 @@ import ProfileCompletionScreen from '../screens/lsmobileandweb/mobandweb/Profile
 import DoctorWebNavigator from './web/DoctorWebNavigator';
 import PatientWebNavigator from './web/PatientWebNavigator';
 import StaffWebNavigator from './web/StaffWebNavigator';
+import ProfileScreen from '../screens/sharedprofile/ProfileScreen';
 
 function ProtectedRoute({ children, requiredRole }: { children: React.ReactNode; requiredRole?: string }) {
   const { isAuthenticated, user } = useAuth();
@@ -78,6 +79,13 @@ export default function RootNavigator() {
             user?.role === 'STAFF' ? <StaffWebNavigator /> : 
             <PatientWebNavigator />
           )}
+        </ProtectedRoute>
+      } />
+
+      {/* Profile route */}
+      <Route path="/profile" element={
+        <ProtectedRoute>
+          <ProfileScreen />
         </ProtectedRoute>
       } />
       
