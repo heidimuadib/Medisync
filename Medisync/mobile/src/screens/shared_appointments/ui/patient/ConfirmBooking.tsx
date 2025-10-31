@@ -236,17 +236,20 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
 
           {/* Patient Information Card */}
           <View style={styles.detailsCard}>
-            <Text style={styles.cardTitle}>Patient Details</Text>
-            {/* Full Name & Patient Type */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: appointmentTheme.spacing.sm }}>
+              <Text style={styles.cardTitle}>Patient Details</Text>
+              {!!currentPatient && (
+                <View style={styles.primaryPatientBadge}>
+                  <Text style={styles.primaryPatientText}>Primary Patient</Text>
+                </View>
+              )}
+            </View>
+            {/* Full Name */}
             <View style={styles.detailRow}>
               <View style={styles.detailIcon}><Text style={styles.detailIconText}>👤</Text></View>
               <View style={styles.detailContent}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={styles.detailValue}>{getPatientDisplayName()}</Text>
-                  {!!currentPatient && (
-                    <Text style={styles.patientType}>{getPatientType()}</Text>
-                  )}
-                </View>
+                <Text style={styles.detailLabel}>Full Name</Text>
+                <Text style={styles.detailValue}>{getPatientDisplayName()}</Text>
               </View>
             </View>
             {/* Age/Gender */}
@@ -510,12 +513,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: appointmentTheme.colors.text.primary,
   },
-  patientType: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: appointmentTheme.colors.primary,
-    fontStyle: 'italic',
-    marginLeft: appointmentTheme.spacing.sm,
+  primaryPatientBadge: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    flexShrink: 0,
+  },
+  primaryPatientText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1E40AF',
+    letterSpacing: 0.3,
   },
   reasonCard: {
     marginBottom: appointmentTheme.spacing.lg,
