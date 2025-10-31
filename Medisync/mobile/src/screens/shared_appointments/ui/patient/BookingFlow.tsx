@@ -8,6 +8,8 @@ import { appointmentTheme, commonStyles } from '../../theme';
 import { useToast } from '../../../../context/ToastContext';
 import DoctorProfile from './DoctorProfile';
 import { MaterialIcons } from '@expo/vector-icons';
+import { Doctor } from '../../types/appointment.types';
+import { prefetchDoctorSchedule } from '../../hooks/useDoctorScheduleQuery';
 
 const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
 
@@ -76,11 +78,42 @@ export const BookingFlow: React.FC<Props> = ({
   } = useBookingStepper(initialState);
 
   const [viewingDoctor, setViewingDoctor] = useState<any>(null);
+  
   // Always call useDoctorDetails at top level (Rules of Hooks)
   const { doctor: docDetail, loading: docLoading, scheduleBlocks, exceptionBlocks } = useDoctorDetails(viewingDoctor?.id, viewingDoctor || null);
-  // Fetch exceptions for the actually selected doctor used in step 2
-  const selectedDoctorId = (state.selectedDoctor?.userId as any) || (state.selectedDoctor?.id as any) || null;
-  const { exceptionBlocks: selectedDoctorExceptions, scheduleBlocks: selectedDoctorScheduleBlocks, loading: selectedDoctorLoading } = useDoctorDetails(selectedDoctorId || undefined, state.selectedDoctor || null);
+  
+  // Pre-fetch schedule when viewing doctor profile
+  useEffect(() => {
+    if (viewingDoctor) {
+      const doctorId = viewingDoctor.userId || viewingDoctor.id;
+      if (doctorId) {
+        prefetchDoctorSchedule(doctorId).catch(() => {
+          // Ignore prefetch errors
+        });
+      }
+    }
+  }, [viewingDoctor]);
+  
+  // Memoize selected doctor ID to prevent unnecessary refetches
+  const selectedDoctorId = useMemo(() => {
+    return (state.selectedDoctor?.userId as any) || (state.selectedDoctor?.id as any) || null;
+  }, [state.selectedDoctor?.userId, state.selectedDoctor?.id]);
+  
+  // Memoize selected doctor object to provide stable reference - only recreate if ID actually changes
+  const selectedDoctorStable = useMemo(() => {
+    if (!state.selectedDoctor) return null;
+    // Create a minimal stable object with just the ID to prevent unnecessary refetches
+    return {
+      id: state.selectedDoctor.userId || state.selectedDoctor.id,
+      userId: state.selectedDoctor.userId || state.selectedDoctor.id,
+    } as Doctor;
+  }, [state.selectedDoctor?.userId, state.selectedDoctor?.id]);
+  
+  // Fetch schedule and exceptions for selected doctor - only when we have a doctor selected
+  const { exceptionBlocks: selectedDoctorExceptions, scheduleBlocks: selectedDoctorScheduleBlocks, loading: selectedDoctorLoading } = useDoctorDetails(
+    selectedDoctorId || undefined, 
+    selectedDoctorStable || null
+  );
 
   // Set the selected patient ID when component mounts
   React.useEffect(() => {
@@ -272,8 +305,19 @@ export const BookingFlow: React.FC<Props> = ({
         {state.currentStep === 'doctor' && (
           <DoctorPicker
             selectedDoctor={state.selectedDoctor}
-            onSelect={(d) => { 
+            onSelect={async (d) => { 
               setDoctor(d);
+              const doctorId = d.userId || d.id;
+              if (doctorId) {
+                // Wait for prefetch to complete before navigating (ensures data is in cache)
+                // Use Promise.race to avoid blocking too long
+                await Promise.race([
+                  prefetchDoctorSchedule(doctorId),
+                  new Promise(resolve => setTimeout(resolve, 300)) // Max 300ms wait
+                ]).catch(() => {
+                  // Ignore errors - proceed anyway
+                });
+              }
               next();
             }}
             onViewDoctor={setViewingDoctor}
@@ -300,7 +344,22 @@ export const BookingFlow: React.FC<Props> = ({
               <DoctorProfile
                 doctor={{ ...viewingDoctor, ...docDetail }}
                 scheduleBlocks={scheduleBlocks}
-                onBook={() => { setDoctor(docDetail ?? viewingDoctor); next(); setViewingDoctor(null); }}
+                onBook={async () => {
+                  const selected = docDetail ?? viewingDoctor;
+                  setDoctor(selected);
+                  const doctorId = selected?.userId || selected?.id;
+                  if (doctorId) {
+                    // Wait for prefetch before navigating
+                    await Promise.race([
+                      prefetchDoctorSchedule(doctorId),
+                      new Promise(resolve => setTimeout(resolve, 300))
+                    ]).catch(() => {
+                      // Ignore errors
+                    });
+                  }
+                  next();
+                  setViewingDoctor(null);
+                }}
                 onClose={() => setViewingDoctor(null)}
               />
             )}
@@ -386,91 +445,105 @@ const DoctorScheduleSummary: React.FC<{ scheduleBlocks?: Array<{ weekday: string
     return result;
   }
   const scheduleRows = groupSchedules(scheduleBlocks || []);
-  if (loading) return (
-    <View style={{ 
-      alignItems: 'center', 
-      justifyContent: 'center',
-      paddingVertical: 16,
-      marginHorizontal: appointmentTheme.spacing.lg,
-      marginTop: appointmentTheme.spacing.md,
-    }}>
-      <ActivityIndicator size="small" color={appointmentTheme.colors.primary} />
-    </View>
-  );
-  if (!scheduleBlocks || scheduleBlocks.length === 0) return null;
-  return (
-    <View style={{ 
-      backgroundColor: appointmentTheme.colors.white,
-      borderRadius: 12,
-      marginHorizontal: appointmentTheme.spacing.lg,
-      marginTop: appointmentTheme.spacing.xs,
-      marginBottom: appointmentTheme.spacing.xs,
-      padding: appointmentTheme.spacing.md,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.06,
-      shadowRadius: 6,
-      elevation: 3,
-      borderWidth: 1,
-      borderColor: '#F1F5F9',
-    }}>
-      {/* Header with Icon */}
+  
+  // NEVER show loading if we have data - always prioritize showing data
+  // Only show loading if we truly have NO data AND are loading
+  const shouldShowLoading = loading && (!scheduleBlocks || scheduleBlocks.length === 0);
+  
+  // If we have data, show it immediately (ignore loading state completely)
+  if (scheduleBlocks && scheduleBlocks.length > 0) {
+    return (
       <View style={{ 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        marginBottom: 10,
+        backgroundColor: appointmentTheme.colors.white,
+        borderRadius: 12,
+        marginHorizontal: 17,
+        marginTop: appointmentTheme.spacing.xs,
+        marginBottom: appointmentTheme.spacing.xs,
+        padding: appointmentTheme.spacing.md,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.06,
+        shadowRadius: 6,
+        elevation: 3,
+        borderWidth: 1,
+        borderColor: '#F1F5F9',
       }}>
-        <MaterialIcons name="schedule" size={18} color={appointmentTheme.colors.primary} style={{ marginRight: 8 }} />
-        <Text style={{ 
-          fontSize: 15,
-          fontWeight: '700',
-          color: appointmentTheme.colors.text.primary,
+        {/* Header with Icon */}
+        <View style={{ 
+          flexDirection: 'row', 
+          alignItems: 'center', 
+          marginBottom: 10,
         }}>
-          Available Hours
-        </Text>
-      </View>
+          <MaterialIcons name="schedule" size={18} color={appointmentTheme.colors.primary} style={{ marginRight: 8 }} />
+          <Text style={{ 
+            fontSize: 15,
+            fontWeight: '700',
+            color: appointmentTheme.colors.text.primary,
+          }}>
+            Available Hours
+          </Text>
+        </View>
 
-      {/* Schedule Items */}
-      <View>
-        {scheduleRows.map((row, i) => (
-          <View 
-            key={i} 
-            style={{ 
-              marginBottom: i < scheduleRows.length - 1 ? 8 : 0,
-              paddingBottom: i < scheduleRows.length - 1 ? 8 : 0,
-              borderBottomWidth: i < scheduleRows.length - 1 ? 1 : 0,
-              borderBottomColor: '#F1F5F9',
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
-              <View style={{
-                backgroundColor: `${appointmentTheme.colors.primary}10`,
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 6,
-                marginRight: 8,
-              }}>
-                <Text style={{ 
-                  fontSize: 12,
-                  fontWeight: '700',
-                  color: appointmentTheme.colors.primary,
+        {/* Schedule Items */}
+        <View>
+          {scheduleRows.map((row, i) => (
+            <View 
+              key={i} 
+              style={{ 
+                marginBottom: i < scheduleRows.length - 1 ? 8 : 0,
+                paddingBottom: i < scheduleRows.length - 1 ? 8 : 0,
+                borderBottomWidth: i < scheduleRows.length - 1 ? 1 : 0,
+                borderBottomColor: '#F1F5F9',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                <View style={{
+                  backgroundColor: `${appointmentTheme.colors.primary}10`,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 6,
+                  marginRight: 8,
                 }}>
-                  {row.label}
+                  <Text style={{ 
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: appointmentTheme.colors.primary,
+                  }}>
+                    {row.label}
+                  </Text>
+                </View>
+                <Text style={{ 
+                  fontSize: 14,
+                  fontWeight: '600',
+                  color: appointmentTheme.colors.text.primary,
+                }}>
+                  {row.time}
                 </Text>
               </View>
-              <Text style={{ 
-                fontSize: 14,
-                fontWeight: '600',
-                color: appointmentTheme.colors.text.primary,
-              }}>
-                {row.time}
-              </Text>
             </View>
-          </View>
-        ))}
+          ))}
+        </View>
       </View>
-    </View>
-  );
+    );
+  }
+  
+  // Only show loading if we truly have no data
+  if (shouldShowLoading) {
+    return (
+      <View style={{ 
+        alignItems: 'center', 
+        justifyContent: 'center',
+        paddingVertical: 16,
+        marginHorizontal: appointmentTheme.spacing.lg,
+        marginTop: appointmentTheme.spacing.md,
+      }}>
+        <ActivityIndicator size="small" color={appointmentTheme.colors.primary} />
+      </View>
+    );
+  }
+  
+  // No data and not loading - don't render anything
+  return null;
 };
 
 export default BookingFlow;

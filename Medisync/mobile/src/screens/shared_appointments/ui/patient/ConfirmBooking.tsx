@@ -237,7 +237,7 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
           {/* Patient Information Card */}
           <View style={styles.detailsCard}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: appointmentTheme.spacing.sm }}>
-              <Text style={styles.cardTitle}>Patient Details</Text>
+            <Text style={styles.cardTitle}>Patient Details</Text>
               {!!currentPatient && (
                 <View style={styles.primaryPatientBadge}>
                   <Text style={styles.primaryPatientText}>Primary Patient</Text>
@@ -249,7 +249,7 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
               <View style={styles.detailIcon}><Text style={styles.detailIconText}>👤</Text></View>
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Full Name</Text>
-                <Text style={styles.detailValue}>{getPatientDisplayName()}</Text>
+                  <Text style={styles.detailValue}>{getPatientDisplayName()}</Text>
               </View>
             </View>
             {/* Age/Gender */}

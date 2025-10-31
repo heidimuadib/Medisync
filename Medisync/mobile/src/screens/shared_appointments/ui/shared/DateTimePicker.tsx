@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: appointmentTheme.colors.background.primary,
-    paddingHorizontal: appointmentTheme.spacing.lg,
+    paddingHorizontal: 16,
     paddingTop: appointmentTheme.spacing.xs,
   },
   contentContainer: {
@@ -615,6 +615,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: appointmentTheme.spacing.sm,
     paddingHorizontal: 0,
     width: '100%',
@@ -639,13 +640,13 @@ const styles = StyleSheet.create({
   continueButton: {
     backgroundColor: appointmentTheme.colors.primary,
     paddingVertical: appointmentTheme.spacing.md,
-    paddingHorizontal: appointmentTheme.spacing.lg,
+    paddingHorizontal: appointmentTheme.spacing.xl,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     ...appointmentTheme.shadows.md,
     minHeight: 48,
-    flex: 1,
+    width: '80%',
   },
   continueButtonText: {
     fontSize: 16,
