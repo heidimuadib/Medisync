@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useLayoutEffect } from 'react';
 import { Doctor } from '../types';
 import { appointmentService } from '../services';
+import { getCachedDataSync, saveToCache } from './useDoctorsQuery';
 
 export interface UseSelectDoctorReturn {
   doctors: Doctor[];
@@ -13,14 +14,32 @@ export interface UseSelectDoctorReturn {
 }
 
 export const useSelectDoctor = (): UseSelectDoctorReturn => {
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  // Try to get cached data immediately (synchronous, no flicker)
+  const syncCachedData = getCachedDataSync();
+  const [doctors, setDoctors] = useState<Doctor[]>(syncCachedData?.doctors || []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // Set cached data immediately if available (prevents flicker)
+  useLayoutEffect(() => {
+    if (syncCachedData?.doctors && syncCachedData.doctors.length > 0 && doctors.length === 0) {
+      setDoctors(syncCachedData.doctors);
+    }
+  }, [syncCachedData, doctors.length]);
 
   const load = useCallback(async () => {
     try {
+      // Check cache first (instant, no loading spinner)
+      const cached = getCachedDataSync();
+      if (cached?.doctors && cached.doctors.length > 0) {
+        setDoctors(cached.doctors);
+        // Still fetch in background to refresh cache, but don't show loading
+        setLoading(false);
+      } else {
       setLoading(true);
+      }
+      
       setError(undefined);
       const data = await appointmentService.getAvailableDoctors();
       const source: any[] = Array.isArray(data)
@@ -62,6 +81,10 @@ export const useSelectDoctor = (): UseSelectDoctorReturn => {
       });
       
       setDoctors(list);
+      // Save to cache for next time
+      saveToCache({ doctors: list }).catch(() => {
+        // Ignore cache save errors
+      });
     } catch (err: any) {
       console.error('Failed to load doctors', err);
       setError(err?.message || 'Failed to load doctors');

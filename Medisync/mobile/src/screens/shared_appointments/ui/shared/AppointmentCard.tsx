@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Alert } from 'react-native';
 import { BaseAppointment, UserRole, AppointmentStatus, StaffAppointment, DoctorAppointment } from '../../types/appointment.types';
 import { appointmentTheme, getStatusColor, getRoleTheme, commonStyles } from '../../theme';
@@ -120,8 +120,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         backgroundColor: isPending ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.9)',
         borderRadius: 16,
         padding: 20,
-        marginVertical: 8,
-        marginHorizontal: Platform.OS === 'web' ? 0 : 16,
+        marginVertical: 4, // Decreased from 8 to 4
+        marginHorizontal: Platform.OS === 'web' ? 0 : 12, // Decreased from 16 to 12 for wider cards
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.12,
@@ -137,8 +137,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         backgroundColor: isPending ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.9)',
         borderRadius: 12,
         padding: 16,
-        marginVertical: 6,
-        marginHorizontal: Platform.OS === 'web' ? 0 : 12,
+        marginVertical: 3, // Decreased from 6 to 3
+        marginHorizontal: Platform.OS === 'web' ? 0 : 10, // Decreased from 12 to 10 for wider cards
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.1,
@@ -1156,15 +1156,15 @@ const styles = StyleSheet.create({
     padding: 12,
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
-    marginBottom: 10,
+    marginBottom: 5, // Decreased from 10 to 5
     elevation: 2,
     boxShadow: '0px 2px 12px rgba(0,0,0,0.06)',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     overflow: 'hidden',
     position: 'relative',
-    width: Platform.OS === 'web' ? '100%' : '94%',
-    maxWidth: Platform.OS === 'web' ? 420 : 300,
+    width: Platform.OS === 'web' ? '100%' : '96%', // Increased from 94% to 96% for wider cards
+    maxWidth: Platform.OS === 'web' ? 440 : 320, // Increased from 420/300 to 440/320
     alignSelf: 'center',
   },
   cardCompact: {
@@ -1968,4 +1968,18 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AppointmentCard;
+// Memoize AppointmentCard to prevent unnecessary re-renders
+export default memo(AppointmentCard, (prevProps, nextProps) => {
+  // Only re-render if appointment data or handlers actually change
+  return (
+    prevProps.appointment.id === nextProps.appointment.id &&
+    prevProps.appointment.status === nextProps.appointment.status &&
+    prevProps.appointment.appointmentDate === nextProps.appointment.appointmentDate &&
+    prevProps.appointment.reasonForVisit === nextProps.appointment.reasonForVisit &&
+    prevProps.variant === nextProps.variant &&
+    prevProps.userRole === nextProps.userRole &&
+    prevProps.showActions === nextProps.showActions &&
+    prevProps.onPress === nextProps.onPress &&
+    prevProps.onAction === nextProps.onAction
+  );
+});

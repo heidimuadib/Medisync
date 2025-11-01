@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback, memo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { appointmentTheme } from '../../theme';
 
@@ -29,22 +29,25 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Define the two sets of tabs
-  const primaryTabs = tabs.filter(tab => tab.id === 'pending' || tab.id === 'approved');
-  const secondaryTabs = tabs.filter(tab => tab.id === 'today' || tab.id === 'past');
+  // Memoize tab filtering to prevent recalculation
+  const { primaryTabs, secondaryTabs } = useMemo(() => ({
+    primaryTabs: tabs.filter(tab => tab.id === 'pending' || tab.id === 'approved'),
+    secondaryTabs: tabs.filter(tab => tab.id === 'today' || tab.id === 'past')
+  }), [tabs]);
 
-  const renderTab = (tab: AppointmentTab) => {
+  // Memoize tab renderer to prevent lag on filter switches
+  const renderTab = useCallback((tab: AppointmentTab) => {
     const isActive = activeTab === tab.id;
     const tabColor = tab.color || appointmentTheme.colors.primary;
-    const tabBgColor = tab.bgColor || appointmentTheme.colors.background.secondary;
+    const activeBgColor = '#EFF6FF'; // Light blue background for active tab
 
     return (
       <TouchableOpacity
         key={tab.id}
         style={[
           styles.tab,
-          isActive && styles.activeTab,
-          isActive && { backgroundColor: tabBgColor, borderColor: tabColor }
+          isActive ? styles.activeTab : styles.inactiveTab,
+          isActive && { backgroundColor: activeBgColor, borderColor: tabColor }
         ]}
         onPress={() => onTabChange(tab.id)}
         activeOpacity={0.7}
@@ -52,8 +55,7 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
         <Text
           style={[
             styles.tabText,
-            isActive && styles.activeTabText,
-            isActive && { color: tabColor }
+            isActive ? styles.activeTabText : styles.inactiveTabText
           ]}
         >
           {tab.label}
@@ -62,13 +64,13 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
           <View
             style={[
               styles.countBadge,
-              isActive && { backgroundColor: tabColor }
+              isActive ? { backgroundColor: tabColor } : styles.inactiveCountBadge
             ]}
           >
             <Text
               style={[
                 styles.countText,
-                isActive && { color: '#fff' }
+                isActive ? { color: '#fff' } : styles.inactiveCountText
               ]}
             >
               {tab.count}
@@ -77,12 +79,14 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
         )}
       </TouchableOpacity>
     );
-  };
+  }, [activeTab, onTabChange, showCounts]);
 
-  const handleSwitchPress = () => {
-    setIsExpanded(!isExpanded);
+  // Memoize switch handler to prevent lag
+  const handleSwitchPress = useCallback(() => {
+    setIsExpanded(prev => {
+      const newExpanded = !prev;
     // Switch to the first tab of the new set
-    if (!isExpanded) {
+      if (newExpanded) {
       // Switching to secondary tabs (Today/Past)
       const firstSecondaryTab = secondaryTabs[0];
       if (firstSecondaryTab) {
@@ -95,15 +99,17 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
         onTabChange(firstPrimaryTab.id);
       }
     }
-  };
+      return newExpanded;
+    });
+  }, [primaryTabs, secondaryTabs, onTabChange]);
 
   return (
     <View style={styles.outerContainer}>
       <View style={styles.container}>
         {/* Single row with tabs and switch button */}
         <View style={styles.tabsRow}>
-          {/* Show either primary or secondary tabs */}
-          {(isExpanded ? secondaryTabs : primaryTabs).map(renderTab)}
+          {/* Show either primary or secondary tabs - memoized array */}
+          {useMemo(() => (isExpanded ? secondaryTabs : primaryTabs).map(renderTab), [isExpanded, primaryTabs, secondaryTabs, renderTab])}
           
           {/* Switch button */}
           <TouchableOpacity
@@ -162,37 +168,55 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: appointmentTheme.spacing.sm,
     paddingHorizontal: appointmentTheme.spacing.md,
-    borderRadius: appointmentTheme.borderRadius.sm,
+    borderRadius: appointmentTheme.borderRadius.md,
     borderWidth: 1,
-    borderColor: 'transparent',
     marginHorizontal: appointmentTheme.spacing.xs,
   },
   activeTab: {
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderColor: appointmentTheme.colors.primary,
+    backgroundColor: '#EFF6FF',
+  },
+  inactiveTab: {
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
   },
   tabText: {
-    fontSize: 12, // was appointmentTheme.typography.body.fontSize
-    fontWeight: '400', // was appointmentTheme.typography.body.fontWeight
-    color: appointmentTheme.colors.text.muted,
+    fontSize: 13,
+    fontWeight: '500',
     textAlign: 'center',
   },
   activeTabText: {
-    fontWeight: '600', // was appointmentTheme.typography.h4.fontWeight
-    fontSize: 12, // match small
+    fontWeight: '700',
+    fontSize: 13,
+    color: appointmentTheme.colors.primary,
+  },
+  inactiveTabText: {
+    fontWeight: '500',
+    color: '#6B7280',
   },
   countBadge: {
-    backgroundColor: appointmentTheme.colors.border,
-    borderRadius: appointmentTheme.borderRadius.sm,
-    paddingHorizontal: appointmentTheme.spacing.xs,
+    backgroundColor: appointmentTheme.colors.primary,
+    borderRadius: appointmentTheme.borderRadius.full,
+    paddingHorizontal: 6,
     paddingVertical: 2,
     marginLeft: appointmentTheme.spacing.xs,
-    minWidth: 20,
+    minWidth: 22,
+    height: 20,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inactiveCountBadge: {
+    backgroundColor: '#E5E7EB',
   },
   countText: {
-    fontSize: appointmentTheme.typography.caption.fontSize,
-    fontWeight: appointmentTheme.typography.caption.fontWeight,
-    color: appointmentTheme.colors.text.muted,
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  inactiveCountText: {
+    color: '#6B7280',
+    fontWeight: '600',
   },
   switchButton: {
     width: 40,
@@ -232,4 +256,17 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AppointmentTabs;
+// Memoize AppointmentTabs to prevent re-renders when switching tabs
+export default memo(AppointmentTabs, (prevProps: AppointmentTabsProps, nextProps: AppointmentTabsProps) => {
+  // Only re-render if tabs or activeTab changes
+  return (
+    prevProps.activeTab === nextProps.activeTab &&
+    prevProps.tabs.length === nextProps.tabs.length &&
+    prevProps.tabs[0]?.id === nextProps.tabs[0]?.id &&
+    prevProps.tabs[0]?.count === nextProps.tabs[0]?.count &&
+    prevProps.onTabChange === nextProps.onTabChange &&
+    prevProps.variant === nextProps.variant &&
+    prevProps.showCounts === nextProps.showCounts &&
+    prevProps.onAdd === nextProps.onAdd
+  );
+});

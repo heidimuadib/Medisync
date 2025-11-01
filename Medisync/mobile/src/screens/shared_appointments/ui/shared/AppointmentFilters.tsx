@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, memo, useMemo, useCallback } from 'react';
 import { View, Text, TouchableOpacity, TextInput, StyleSheet, Platform, useWindowDimensions, Modal } from 'react-native';
 import { AppointmentFilters as AppointmentFiltersType, AppointmentStatus, UserRole } from '../../types/appointment.types';
 import { appointmentTheme, getRoleTheme, commonStyles } from '../../theme';
@@ -16,7 +16,7 @@ interface AppointmentFiltersProps {
   onMonthYearChange?: (month: number, year: number) => void;
 }
 
-const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
+const AppointmentFilters = memo<AppointmentFiltersProps>(({
   filters,
   onFiltersChange,
   onReset,
@@ -885,7 +885,24 @@ const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({
       </View>
     </View>
   );
-};
+}, (prevProps, nextProps) => {
+  // Custom comparison - prevent re-renders when props haven't actually changed
+  return (
+    prevProps.loading === nextProps.loading &&
+    prevProps.userRole === nextProps.userRole &&
+    prevProps.filters.status === nextProps.filters.status &&
+    prevProps.filters.dateFrom === nextProps.filters.dateFrom &&
+    prevProps.filters.dateTo === nextProps.filters.dateTo &&
+    (prevProps.filters as any).searchTerm === (nextProps.filters as any).searchTerm &&
+    prevProps.doctors?.length === nextProps.doctors?.length &&
+    prevProps.patients?.length === nextProps.patients?.length &&
+    prevProps.onCreateAppointment === nextProps.onCreateAppointment &&
+    prevProps.onFiltersChange === nextProps.onFiltersChange &&
+    prevProps.onReset === nextProps.onReset
+  );
+});
+
+export default AppointmentFilters;
 
 const styles = StyleSheet.create({
   container: {
@@ -1112,5 +1129,3 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 });
-
-export default AppointmentFilters;

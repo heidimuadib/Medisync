@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import React, { useMemo, useRef } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ViewStyle } from 'react-native';
 import { MediSyncColors } from '../../theme';
 
 interface SearchFilterCardProps {
@@ -8,18 +8,71 @@ interface SearchFilterCardProps {
   selectedCategory: string;
   onCategoryChange: (category: string) => void;
   categories: string[];
+  containerStyle?: ViewStyle;
 }
 
-export default function SearchFilterCard({
+// Memoized category chip component to prevent flicker
+const CategoryChip = React.memo(({ 
+  category, 
+  isActive, 
+  onPress 
+}: { 
+  category: string; 
+  isActive: boolean; 
+  onPress: () => void;
+}) => {
+  const icon = category === 'All' ? '👨‍⚕️' : 
+               category === 'General' ? '🩺' :
+               category === 'Dental' ? '🦷' :
+               category === 'Pediatrics' ? '👶' :
+               category === 'Cardiology' ? '❤️' :
+               category === 'Dermatology' ? '🧴' : '👨‍⚕️';
+  
+  return (
+    <TouchableOpacity
+      style={[
+        styles.categoryChip,
+        isActive && styles.categoryChipActive
+      ]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <Text style={styles.categoryIcon}>{icon}</Text>
+      <Text style={[
+        styles.categoryChipText,
+        isActive && styles.categoryChipTextActive
+      ]}>
+        {category}
+      </Text>
+    </TouchableOpacity>
+  );
+});
+
+function SearchFilterCard({
   searchQuery,
   onSearchChange,
   selectedCategory,
   onCategoryChange,
   categories,
+  containerStyle,
 }: SearchFilterCardProps) {
+  // Memoize category chips array - stable reference prevents flicker
+  // Create stable key from categories array
+  const categoriesKey = useMemo(() => categories.join('|'), [categories]);
+  
+  const categoryChips = useMemo(() => {
+    return categories.map((category) => (
+      <CategoryChip
+        key={category}
+        category={category}
+        isActive={selectedCategory === category}
+        onPress={() => onCategoryChange(category)}
+      />
+    ));
+  }, [categoriesKey, selectedCategory, onCategoryChange]);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, containerStyle]}>
       {/* Search Section */}
       <View style={styles.searchSection}>
         <View style={styles.searchContainer}>
@@ -46,36 +99,14 @@ export default function SearchFilterCard({
           style={styles.categoryScroll}
           contentContainerStyle={styles.categoryScrollContent}
         >
-          {categories.map((category) => (
-            <TouchableOpacity
-              key={category}
-              style={[
-                styles.categoryChip,
-                selectedCategory === category && styles.categoryChipActive
-              ]}
-              onPress={() => onCategoryChange(category)}
-            >
-              <Text style={styles.categoryIcon}>
-                {category === 'All' ? '👨‍⚕️' : 
-                 category === 'General' ? '🩺' :
-                 category === 'Dental' ? '🦷' :
-                 category === 'Pediatrics' ? '👶' :
-                 category === 'Cardiology' ? '❤️' :
-                 category === 'Dermatology' ? '🧴' : '👨‍⚕️'}
-              </Text>
-              <Text style={[
-                styles.categoryChipText,
-                selectedCategory === category && styles.categoryChipTextActive
-              ]}>
-                {category}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {categoryChips}
         </ScrollView>
       </View>
     </View>
   );
 }
+
+export default React.memo(SearchFilterCard);
 
 const styles = StyleSheet.create({
   container: {

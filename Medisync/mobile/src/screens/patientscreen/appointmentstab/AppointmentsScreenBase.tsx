@@ -6,13 +6,14 @@ import { usePatient } from '../../../context/PatientContext';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 import PatientSelectorModal from '../../sharedprofile/PatientSelectorModal';
 import {
-  usePatientAppointments,
   PatientAppointment,
+  BaseAppointment,
   UserRole,
   useAppointmentScreenLogic,
   useAppointmentHandlers,
   useAppointmentSocket
 } from '../../shared_appointments';
+import { useAppointmentsQuery } from '../../shared_appointments/hooks/useAppointmentsQuery';
 import {
   AppointmentList,
   AppointmentStatsComponent as PatientAppointmentStats,
@@ -21,11 +22,14 @@ import { FloatingAppointmentAction } from '../../shared_appointments';
 import { AppointmentTabs } from '../../shared_appointments';
 import AppointmentDetailsModal from '../../shared_appointments/ui/patient/AppointmentDetailsModal';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
-import axios from 'axios';
-import { getApiUrl } from '../../../utils/networkConfig';
-import { secureStorage } from '../../../utils/secureStorage';
+import { prefetchDoctors } from '../../shared_appointments/hooks/useDoctorsQuery';
 
 export default function AppointmentsScreenBase() {
+  // Prefetch doctors data when screen mounts (lightweight, instant categories & cards)
+  useEffect(() => {
+    prefetchDoctors();
+  }, []);
+  
   const navigation = useNavigation();
   const { user } = useAuth();
   const { patients, hasMultiplePatients } = usePatient();
@@ -59,6 +63,7 @@ export default function AppointmentsScreenBase() {
   // Enable real-time socket updates
   useAppointmentSocket();
 
+  // Use React Query-based hook with per-tab caching (pending, approved, today, past)
   const {
     appointments,
     stats,
@@ -66,19 +71,15 @@ export default function AppointmentsScreenBase() {
     error,
     refreshAppointments,
     loadMoreAppointments,
-    hasMore
-  } = usePatientAppointments(filters, {
-    autoRefresh: true,
-    refreshInterval: 10000
-  });
+    hasMore,
+    isRefreshing
+  } = useAppointmentsQuery(filters);
 
-  const handleRefresh = useCallback(async () => {
+  const handleRefresh = useCallback(() => {
     setRefreshing(true);
-    try {
-      await refreshAppointments();
-    } finally {
-      setRefreshing(false);
-    }
+    refreshAppointments();
+    // Reset refreshing state after a delay
+    setTimeout(() => setRefreshing(false), 500);
   }, [refreshAppointments, setRefreshing]);
 
   const handleLoadMore = useCallback(() => {
@@ -87,27 +88,21 @@ export default function AppointmentsScreenBase() {
     }
   }, [hasMore, loading, loadMoreAppointments]);
 
-  const handleBookNewAppointment = useCallback(async () => {
-    try {
-      const token = await secureStorage.getItem('access_token');
-      const { data } = await axios.get(getApiUrl('/auth/me'), {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!data?.profile_completed) {
+  // Optimized: Use cached user data from context (no API call delay)
+  const handleBookNewAppointment = useCallback(() => {
+    // Check profile completion from cached user (instant, no API call)
+    if (!user?.profile_completed) {
         setShowProfileModal(true);
         return;
       }
       
-      // Check if user has multiple patients (including dependents)
+    // Navigate immediately (no delay)
       if (hasMultiplePatients()) {
         setShowPatientSelector(true);
       } else {
         navigation.navigate('PatientBooking' as never, { onBookingSuccess: refreshAppointments });
       }
-    } catch (err) {
-      setShowProfileModal(true);
-    }
-  }, [navigation, refreshAppointments, hasMultiplePatients]);
+  }, [navigation, refreshAppointments, hasMultiplePatients, user]);
 
   const handlePatientSelect = useCallback((patient: any) => {
     setSelectedPatientForBooking(patient);
@@ -119,8 +114,8 @@ export default function AppointmentsScreenBase() {
   }, [navigation, refreshAppointments]);
 
   // Modal handlers
-  const handleAppointmentModalPress = useCallback((appointment: PatientAppointment) => {
-    setSelectedAppointment(appointment);
+  const handleAppointmentModalPress = useCallback((appointment: BaseAppointment) => {
+    setSelectedAppointment(appointment as PatientAppointment);
     setModalVisible(true);
   }, []);
 
@@ -194,7 +189,7 @@ export default function AppointmentsScreenBase() {
         onAppointmentPress={handleAppointmentModalPress}
         onAppointmentAction={handleAppointmentAction}
         showFilters={false}
-        filters={filters}
+        filters={filters as any}
         onFiltersChange={handleFiltersChange}
         variant="list"
         refreshing={refreshing}
@@ -215,6 +210,10 @@ export default function AppointmentsScreenBase() {
         visible={showProfileModal}
         onClose={() => setShowProfileModal(false)}
         actionType="booking"
+        onCompleteProfile={() => {
+          setShowProfileModal(false);
+          // Navigation to profile screen will be handled by the modal
+        }}
       />
 
       {/* Patient Selector Modal */}

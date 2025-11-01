@@ -10,6 +10,7 @@ import DoctorProfile from './DoctorProfile';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Doctor } from '../../types/appointment.types';
 import { prefetchDoctorSchedule } from '../../hooks/useDoctorScheduleQuery';
+import { prefetchDoctors } from '../../hooks/useDoctorsQuery';
 import SearchFilterCard from '../../../shared_queueing/ui/shared/SearchFilterCard';
 
 const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -110,18 +111,26 @@ export const BookingFlow: React.FC<Props> = ({
     } as Doctor;
   }, [state.selectedDoctor?.userId, state.selectedDoctor?.id]);
   
+  // OPTIMIZED: Only fetch doctor details when actually needed (step 2+ with doctor selected)
+  const shouldFetchDoctorDetails = useMemo(() => {
+    // Only fetch when in 'datetime' or 'confirm' steps (not 'doctor' step)
+    return !!selectedDoctorId && state.currentStep !== 'doctor';
+  }, [selectedDoctorId, state.currentStep]);
+  
   // Fetch schedule and exceptions for selected doctor - only when we have a doctor selected
+  // OPTIMIZED: Lazy load - only fetch when doctor is actually selected (not on initial mount)
   const { exceptionBlocks: selectedDoctorExceptions, scheduleBlocks: selectedDoctorScheduleBlocks, loading: selectedDoctorLoading } = useDoctorDetails(
-    selectedDoctorId || undefined, 
-    selectedDoctorStable || null
+    shouldFetchDoctorDetails ? selectedDoctorId || undefined : undefined, 
+    shouldFetchDoctorDetails ? selectedDoctorStable || null : null
   );
   
   // Stabilize loading prop - only true if actually loading AND no data
   // This prevents flicker from loading state changes when data already exists
   const stableLoading = useMemo(() => {
+    if (!shouldFetchDoctorDetails) return false; // Don't show loading if we're not fetching
     const hasData = selectedDoctorScheduleBlocks && selectedDoctorScheduleBlocks.length > 0;
     return selectedDoctorLoading === true && !hasData;
-  }, [selectedDoctorLoading, selectedDoctorScheduleBlocks?.length]);
+  }, [shouldFetchDoctorDetails, selectedDoctorLoading, selectedDoctorScheduleBlocks?.length]);
 
   // Set the selected patient ID when component mounts
   React.useEffect(() => {
@@ -160,6 +169,12 @@ export const BookingFlow: React.FC<Props> = ({
   );
 
   // Doctor search functionality - get all doctors without filtering
+  // OPTIMIZED: Prefetch BEFORE hook runs to ensure instant data
+  useEffect(() => {
+    // Prefetch immediately on mount (non-blocking, but ensures cache is ready)
+    prefetchDoctors();
+  }, []);
+  
   const { doctors: allDoctorsRaw, loading, error, refresh } = useSelectDoctor();
   
   // Local search and filter state
@@ -169,34 +184,57 @@ export const BookingFlow: React.FC<Props> = ({
   // Use all doctors as base for filtering (we handle filtering locally)
   const allDoctors = allDoctorsRaw;
   
-  // Extract unique specializations for categories
-  const categories = useMemo(() => {
-    const specializations = new Set<string>();
-    allDoctors.forEach(doctor => {
-      if (doctor.specialization) {
-        specializations.add(doctor.specialization);
-      }
-    });
-    return ['All', ...Array.from(specializations).sort()];
+  // Extract unique specializations for categories - ULTRA stable with ref
+  const categoriesRef = React.useRef<string[]>(['All']);
+  const categoriesStrRef = React.useRef<string>('');
+  
+  // Create stable categories array - only updates when specializations actually change
+  const categories = React.useMemo(() => {
+    if (!allDoctors || allDoctors.length === 0) {
+      return categoriesRef.current.length > 1 ? categoriesRef.current : ['All'];
+    }
+    
+    // Create stable string from specializations
+    const specs = allDoctors
+      .map(d => d.specialization?.trim())
+      .filter(Boolean)
+      .sort()
+      .join('|');
+    
+    // Only recalculate if specializations actually changed
+    if (categoriesStrRef.current === specs && categoriesRef.current.length > 1) {
+      return categoriesRef.current; // Return cached, stable reference - NO FLICKER
+    }
+    
+    // Update refs and return new array only when specs actually changed
+    categoriesStrRef.current = specs;
+    const specializations = new Set(specs.split('|').filter(Boolean));
+    const sorted = Array.from(specializations).sort();
+    categoriesRef.current = ['All', ...sorted];
+    
+    return categoriesRef.current;
   }, [allDoctors]);
   
-  // Filter doctors based on search query and selected category
+  // Filter doctors based on search query and selected category - optimized
   const doctors = useMemo(() => {
-    let filtered = [...allDoctors];
+    if (!allDoctors || allDoctors.length === 0) return [];
     
-    // Apply category filter
+    let filtered = allDoctors;
+    
+    // Apply category filter first (usually smaller result set)
     if (selectedCategory !== 'All') {
       filtered = filtered.filter(doctor => doctor.specialization === selectedCategory);
     }
     
     // Apply search query filter
     if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(doctor =>
-        `${doctor.firstName} ${doctor.lastName}`.toLowerCase().includes(query) ||
-        doctor.specialization?.toLowerCase().includes(query) ||
-        doctor.email?.toLowerCase().includes(query)
-      );
+      const query = searchQuery.toLowerCase().trim();
+      filtered = filtered.filter(doctor => {
+        const fullName = `${doctor.firstName || ''} ${doctor.lastName || ''}`.toLowerCase();
+        const specialization = (doctor.specialization || '').toLowerCase();
+        const email = (doctor.email || '').toLowerCase();
+        return fullName.includes(query) || specialization.includes(query) || email.includes(query);
+      });
     }
     
     return filtered;
@@ -304,6 +342,7 @@ export const BookingFlow: React.FC<Props> = ({
           selectedCategory={selectedCategory}
           onCategoryChange={handleCategoryChange}
           categories={categories}
+          containerStyle={{ marginTop: appointmentTheme.spacing.sm, marginBottom: 2 }}
         />
       )}
 
@@ -312,6 +351,12 @@ export const BookingFlow: React.FC<Props> = ({
         {state.currentStep === 'doctor' && (
           <DoctorPicker
             selectedDoctor={state.selectedDoctor}
+            doctors={doctors}
+            loading={false}
+            error={error}
+            refresh={refresh}
+            cardSpacing={-2}
+            horizontalPadding={17}
             onSelect={async (d) => { 
               // Store only required fields to optimize performance
               const minimalDoctor = {
@@ -348,10 +393,6 @@ export const BookingFlow: React.FC<Props> = ({
               next();
             }}
             onViewDoctor={setViewingDoctor}
-            doctors={doctors}
-            loading={loading}
-            error={error}
-            refresh={refresh}
           />
         )}
 
@@ -468,6 +509,9 @@ const STATIC_SCHEDULE_HEADER = (
 );
 
 const DoctorScheduleSummary: React.FC<{ scheduleBlocks?: Array<{ weekday: string; start_time: string; end_time: string }>; loading?: boolean }> = React.memo(({ scheduleBlocks, loading }) => {
+  // OPTIMIZED: Only show 2 items initially (like appointment list)
+  const [showAll, setShowAll] = useState(false);
+  
   const formatTime24to12 = useCallback((time: string): string => {
     if (!time) return '';
     const [hour, min] = time.split(':');
@@ -515,7 +559,20 @@ const DoctorScheduleSummary: React.FC<{ scheduleBlocks?: Array<{ weekday: string
 
   // Memoize schedule rows to prevent recalculation
   const scheduleRows = useMemo(() => {
-    return groupSchedules(scheduleBlocks || []);
+    const allRows = groupSchedules(scheduleBlocks || []);
+    // OPTIMIZED: Only show first 2 items initially
+    return showAll ? allRows : allRows.slice(0, 2);
+  }, [scheduleBlocks, groupSchedules, showAll]);
+  
+  // Check if there are more items to show
+  const hasMore = useMemo(() => {
+    const allRows = groupSchedules(scheduleBlocks || []);
+    return allRows.length > 2;
+  }, [scheduleBlocks, groupSchedules]);
+  
+  // Get all rows count for "Show More" button text
+  const allRowsCount = useMemo(() => {
+    return groupSchedules(scheduleBlocks || []).length;
   }, [scheduleBlocks, groupSchedules]);
   
   // ALWAYS render the container and header (static, no flicker)
@@ -583,6 +640,26 @@ const DoctorScheduleSummary: React.FC<{ scheduleBlocks?: Array<{ weekday: string
               </View>
             </View>
           ))}
+          
+          {/* Show More / Show Less button */}
+          {hasMore && (
+            <TouchableOpacity
+              onPress={() => setShowAll(!showAll)}
+              style={{
+                marginTop: 12,
+                paddingVertical: 8,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{
+                fontSize: 14,
+                fontWeight: '600',
+                color: appointmentTheme.colors.primary,
+              }}>
+                {showAll ? 'Show Less' : `Show ${allRowsCount - 2} More`}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       ) : shouldShowLoading ? (
         /* Loading State */

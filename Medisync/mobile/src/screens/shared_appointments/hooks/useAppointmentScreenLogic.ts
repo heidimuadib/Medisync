@@ -10,8 +10,9 @@ export const useAppointmentScreenLogic = () => {
 
   // Track filters state changes
 
-  // Handle tab change
+  // Handle tab change - optimized to prevent lag
   const handleTabChange = useCallback((tabId: string) => {
+    // Update active tab immediately for instant UI feedback
     setActiveTab(tabId);
     
     // Convert tab to backend filters
@@ -30,6 +31,7 @@ export const useAppointmentScreenLogic = () => {
       newFilters.status = 'COMPLETED,REJECTED,CANCELLED'; // Include cancelled appointments in past tab
     }
     
+    // Update filters immediately (no delay needed - React handles batching)
     setFilters(newFilters);
   }, []);
 

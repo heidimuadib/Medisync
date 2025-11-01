@@ -1,13 +1,14 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import {
-  usePatientAppointments,
   PatientAppointment,
+  BaseAppointment,
   UserRole,
   useAppointmentScreenLogic,
   useAppointmentHandlers,
   useAppointmentSocket
 } from '../../shared_appointments';
+import { useAppointmentsQuery } from '../../shared_appointments/hooks/useAppointmentsQuery';
 import {
   AppointmentList,
   AppointmentStatsComponent as PatientAppointmentStats,
@@ -17,10 +18,16 @@ import { FloatingAppointmentAction } from '../../shared_appointments';
 import { BookingFlow, DoctorDetails } from '../../shared_appointments';
 import AppointmentDetailsModal from '../../shared_appointments/ui/patient/AppointmentDetailsModal';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
+import { prefetchDoctors } from '../../shared_appointments/hooks/useDoctorsQuery';
 import DoctorProfile from '../../shared_appointments/ui/patient/DoctorProfile';
 import { useDoctorDetails } from '../../shared_appointments/hooks/useDoctorDetails';
 
 export default function AppointmentsScreenBaseWeb() {
+  // Prefetch doctors data when screen mounts (lightweight, instant categories & cards)
+  useEffect(() => {
+    prefetchDoctors();
+  }, []);
+  
   const [showBooking, setShowBooking] = useState(false);
   const [viewDoctor, setViewDoctor] = useState<any | null>(null);
   
@@ -50,6 +57,7 @@ export default function AppointmentsScreenBaseWeb() {
   // Enable real-time socket updates
   useAppointmentSocket();
 
+  // Use React Query-based hook with per-tab caching (pending, approved, today, past)
   const {
     appointments,
     stats,
@@ -57,11 +65,9 @@ export default function AppointmentsScreenBaseWeb() {
     error,
     refreshAppointments,
     loadMoreAppointments,
-    hasMore
-  } = usePatientAppointments(filters, {
-    autoRefresh: false,
-    refreshInterval: 30000
-  });
+    hasMore,
+    isRefreshing
+  } = useAppointmentsQuery(filters);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -95,8 +101,8 @@ export default function AppointmentsScreenBaseWeb() {
   }, []);
 
   // Modal handlers
-  const handleAppointmentModalPress = useCallback((appointment: PatientAppointment) => {
-    setSelectedAppointment(appointment);
+  const handleAppointmentModalPress = useCallback((appointment: BaseAppointment) => {
+    setSelectedAppointment(appointment as PatientAppointment);
     setModalVisible(true);
   }, []);
 
@@ -201,7 +207,7 @@ export default function AppointmentsScreenBaseWeb() {
         onAppointmentPress={handleAppointmentModalPress}
         onAppointmentAction={handleAppointmentAction}
         showFilters={false}
-        filters={filters}
+        filters={filters as any}
         onFiltersChange={handleFiltersChange}
         variant="list"
         refreshing={refreshing}

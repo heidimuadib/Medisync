@@ -1,9 +1,22 @@
-import React, { useMemo } from 'react';
-import { View, FlatList, Text, StyleSheet, RefreshControl, ActivityIndicator, Platform } from 'react-native';
+import React, { useMemo, useCallback, memo } from 'react';
+import { View, FlatList, Text, StyleSheet, RefreshControl, ActivityIndicator, Platform, ListRenderItem } from 'react-native';
 import { BaseAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import AppointmentCard from './AppointmentCard';
 import AppointmentFiltersComponent from './AppointmentFilters';
+
+// Memoized empty state component
+const EmptyState = memo(({ filters }: { filters?: AppointmentFilters }) => (
+  <View style={styles.emptyState}>
+    <Text style={styles.emptyStateTitle}>No Appointments</Text>
+    <Text style={styles.emptyStateText}>
+      {filters?.status ? `No ${filters.status.toLowerCase()} appointments found` : 'No appointments found for the selected criteria'}
+    </Text>
+  </View>
+), (prevProps, nextProps) => {
+  // Only re-render if filter status changes
+  return prevProps.filters?.status === nextProps.filters?.status;
+});
 
 // Type for grouped appointments
 interface GroupedAppointment {
@@ -32,7 +45,7 @@ interface AppointmentListProps {
   onCreateAppointment?: () => void;
 }
 
-const AppointmentList: React.FC<AppointmentListProps> = ({
+const AppointmentListComponent: React.FC<AppointmentListProps> = ({
   appointments,
   loading = false,
   onAppointmentPress,
@@ -93,10 +106,12 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
       }
 
       // Then by date and time (normalize HH:mm to HH:mm:ss)
-      const aTime = /\d{2}:\d{2}:\d{2}/.test(a.appointmentTime as any) ? (a as any).appointmentTime : `${(a as any).appointmentTime || '00:00'}:00`;
-      const bTime = /\d{2}:\d{2}:\d{2}/.test(b.appointmentTime as any) ? (b as any).appointmentTime : `${(b as any).appointmentTime || '00:00'}:00`;
-      const aDateTime = new Date(`${a.appointmentDate}T${aTime}`);
-      const bDateTime = new Date(`${b.appointmentDate}T${bTime}`);
+      const aTime = (a as any).appointmentTime || (a as any).time || '00:00:00';
+      const bTime = (b as any).appointmentTime || (b as any).time || '00:00:00';
+      const aTimeNormalized = /\d{2}:\d{2}:\d{2}/.test(aTime) ? aTime : `${aTime.split(':').slice(0, 2).join(':')}:00`;
+      const bTimeNormalized = /\d{2}:\d{2}:\d{2}/.test(bTime) ? bTime : `${bTime.split(':').slice(0, 2).join(':')}:00`;
+      const aDateTime = new Date(`${a.appointmentDate}T${aTimeNormalized}`);
+      const bDateTime = new Date(`${b.appointmentDate}T${bTimeNormalized}`);
 
       return aDateTime.getTime() - bDateTime.getTime();
     });
@@ -134,8 +149,8 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
     }));
   }, [dateFilteredAppointments, userRole]);
 
-  // Render appointment item
-  const renderAppointmentItem = ({ item }: { item: BaseAppointment }) => (
+  // Render appointment item - memoized for performance
+  const renderAppointmentItem = useCallback<ListRenderItem<BaseAppointment>>(({ item }) => (
     <AppointmentCard
       appointment={item}
       onPress={onAppointmentPress}
@@ -144,39 +159,35 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
       showActions={false}
       userRole={userRole}
     />
-  );
+  ), [onAppointmentPress, onAppointmentAction, variant, userRole]);
 
-  // Render date group for doctor view
-  const renderDateGroup = ({ item }: { item: { date: string; appointments: BaseAppointment[]; displayDate: string } }) => (
+  // Memoized key extractor
+  const keyExtractor = useCallback((item: BaseAppointment) => item.id, []);
+
+  // Render date group for doctor view - memoized for performance
+  const renderDateGroup = useCallback(({ item }: { item: GroupedAppointment }) => (
     <View style={styles.dateGroup}>
-      {item.appointments.map((appointment) => {
-        if (userRole === UserRole.DOCTOR && typeof window !== 'undefined' && window && window.console) {
-          console.log('[ALIST/GROUP/DOCTOR] appointment:', appointment);
-        }
-        return (
+      {item.appointments.map((appointment) => (
           <AppointmentCard
             key={appointment.id}
             appointment={appointment}
             onPress={onAppointmentPress}
             onAction={onAppointmentAction}
-            variant={variant === 'grid' ? 'compact' : 'default'}
+          variant={userRole === UserRole.DOCTOR ? 'detailed' : 'default'}
             showActions={false}
             userRole={userRole}
           />
-        );
-      })}
+      ))}
     </View>
-  );
+  ), [onAppointmentPress, onAppointmentAction, userRole, variant]);
+  
+  // Memoized key extractor for grouped appointments
+  const keyExtractorGrouped = useCallback((item: GroupedAppointment) => item.date, []);
 
-  // Render empty state
-  const renderEmptyState = () => (
-    <View style={styles.emptyState}>
-      <Text style={styles.emptyStateTitle}>No Appointments</Text>
-      <Text style={styles.emptyStateText}>
-        {filters?.status ? `No ${filters.status.toLowerCase()} appointments found` : 'No appointments found for the selected criteria'}
-      </Text>
-    </View>
-  );
+  // Memoized empty state renderer
+  const renderEmptyState = useCallback(() => (
+    <EmptyState filters={filters} />
+  ), [filters]);
 
   // Render loading state
   const renderLoadingState = () => (
@@ -214,9 +225,11 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
 
   const platformStyles = getPlatformStyles();
 
-  const keyExtractor = (item: BaseAppointment) => item.id;
+  // Only show loading spinner on initial load (no appointments and no data yet)
+  // Don't show loading when switching tabs/filters - show empty state immediately instead
+  const shouldShowLoading = loading && appointments.length === 0 && dateFilteredAppointments.length === 0 && !refreshing;
 
-  if (loading && appointments.length === 0) {
+  if (shouldShowLoading) {
     return renderLoadingState();
   }
 
@@ -254,38 +267,29 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
       ) : userRole === UserRole.DOCTOR && groupedAppointments ? (
         <FlatList<GroupedAppointment>
           data={groupedAppointments}
-          keyExtractor={(item) => item.date}
-          renderItem={({ item }) => (
-            <View style={styles.dateGroup}>
-              {item.appointments.map((appointment) => (
-                <AppointmentCard
-                  key={appointment.id}
-                  appointment={appointment}
-                  onPress={onAppointmentPress}
-                  onAction={onAppointmentAction}
-                  variant={userRole === UserRole.DOCTOR ? 'detailed' : 'default'}
-                  showActions={false}
-                  userRole={userRole}
-                />
-              ))}
-            </View>
-          )}
+          keyExtractor={keyExtractorGrouped}
+          renderItem={renderDateGroup}
           contentContainerStyle={[styles.listContainer, platformStyles.listContainer]}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={headerComponent}
           refreshing={refreshing}
           onRefresh={onRefresh}
           onEndReached={onEndReached}
-          onEndReachedThreshold={0.2}
+          onEndReachedThreshold={0.5} // Trigger earlier (at 50% from bottom) for smoother loading
           ListEmptyComponent={renderEmptyState}
           ListFooterComponent={
-            loading && appointments.length > 0 ? (
+            loading && appointments.length > 0 && !refreshing ? (
               <View style={styles.loadingMore}>
                 <ActivityIndicator size="small" color="#3B82F6" />
                 <Text style={styles.loadingMoreText}>Loading more...</Text>
               </View>
             ) : null
           }
+          initialNumToRender={2} // Only render 2 items initially (match initial fetch)
+          maxToRenderPerBatch={5} // Render 5 more per batch when scrolling
+          windowSize={5} // Keep 5 screens in memory (optimize for minimal initial load)
+          removeClippedSubviews={true}
+          updateCellsBatchingPeriod={50}
         />
       ) : (
         <FlatList<BaseAppointment>
@@ -298,16 +302,22 @@ const AppointmentList: React.FC<AppointmentListProps> = ({
           refreshing={refreshing}
           onRefresh={onRefresh}
           onEndReached={onEndReached}
-          onEndReachedThreshold={0.2}
+          onEndReachedThreshold={0.5} // Trigger earlier (at 50% from bottom) for smoother loading
           ListEmptyComponent={renderEmptyState}
           ListFooterComponent={
-            loading && appointments.length > 0 ? (
+            loading && appointments.length > 0 && !refreshing ? (
               <View style={styles.loadingMore}>
                 <ActivityIndicator size="small" color="#3B82F6" />
                 <Text style={styles.loadingMoreText}>Loading more...</Text>
               </View>
             ) : null
           }
+          initialNumToRender={2} // Only render 2 items initially (match initial fetch)
+          maxToRenderPerBatch={5} // Render 5 more per batch when scrolling
+          windowSize={5} // Keep 5 screens in memory (optimize for minimal initial load)
+          removeClippedSubviews={true}
+          updateCellsBatchingPeriod={50}
+          maintainVisibleContentPosition={null}
         />
       )}
     </View>
@@ -375,6 +385,30 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     marginLeft: 8,
   },
+});
+
+// Memoize AppointmentList to prevent unnecessary re-renders when switching tabs
+const AppointmentList = memo(AppointmentListComponent, (prevProps: AppointmentListProps, nextProps: AppointmentListProps) => {
+  // Only re-render if critical props actually change
+  const prevAppsLength = prevProps.appointments?.length || 0;
+  const nextAppsLength = nextProps.appointments?.length || 0;
+  
+  // Quick length check first (fastest)
+  if (prevAppsLength !== nextAppsLength) return false;
+  
+  // If lengths match, check first item ID (cheap comparison)
+  const prevFirstId = prevProps.appointments?.[0]?.id;
+  const nextFirstId = nextProps.appointments?.[0]?.id;
+  if (prevFirstId !== nextFirstId) return false;
+  
+  // Check other props
+  return (
+    prevProps.loading === nextProps.loading &&
+    prevProps.refreshing === nextProps.refreshing &&
+    prevProps.filters?.status === nextProps.filters?.status &&
+    prevProps.variant === nextProps.variant &&
+    prevProps.userRole === nextProps.userRole
+  );
 });
 
 export default AppointmentList;

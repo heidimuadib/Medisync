@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
+import React, { useMemo, useCallback } from 'react';
+import { View, Text, TouchableOpacity, ActivityIndicator, FlatList, StyleSheet, ListRenderItem } from 'react-native';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
@@ -12,6 +12,8 @@ interface DoctorPickerProps {
   loading: boolean;
   error: string | undefined;
   refresh: () => void;
+  cardSpacing?: number; // Optional spacing between cards
+  horizontalPadding?: number; // Optional horizontal padding (controls card width)
 }
 
 
@@ -22,10 +24,15 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
   doctors, 
   loading, 
   error, 
-  refresh 
+  refresh,
+  cardSpacing = appointmentTheme.spacing.md, // Default to md (16px)
+  horizontalPadding = appointmentTheme.spacing.lg // Default to lg (24px)
 }) => {
+  // Only show loading spinner if we have no doctors AND are loading
+  // With lazy loading, we don't want to block the UI if we already have some doctors
+  const shouldShowLoading = loading && doctors.length === 0;
 
-  if (loading) {
+  if (shouldShowLoading) {
     return (
       <View style={[commonStyles.flex1, commonStyles.alignCenter, commonStyles.justifyCenter, { padding: appointmentTheme.spacing.lg }]}>
         <ActivityIndicator color={appointmentTheme.colors.primary} />
@@ -34,7 +41,7 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
     );
   }
 
-  if (error) {
+  if (error && doctors.length === 0) {
     return (
       <View style={[commonStyles.alignCenter, { padding: appointmentTheme.spacing.lg }]}>
         <Text style={[commonStyles.textError, { marginBottom: appointmentTheme.spacing.sm }]}>Failed to load doctors</Text>
@@ -51,34 +58,20 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
     );
   }
 
-  if (!loading && !error && doctors.length === 0) {
+  // Memoized render item for FlatList - prevents unnecessary re-renders
+  const renderDoctorCard = useCallback<ListRenderItem<Doctor>>(({ item: doc }) => {
+    const active = selectedDoctor?.id === doc.id || selectedDoctor?.userId === doc.userId;
+    
     return (
-      <View style={[commonStyles.flex1, commonStyles.alignCenter, commonStyles.justifyCenter, { padding: appointmentTheme.spacing.lg }]}>
-        <Text style={[commonStyles.textSecondary, { marginBottom: appointmentTheme.spacing.sm }]}>No doctors available.</Text>
-        <TouchableOpacity 
-          onPress={refresh} 
-          style={[commonStyles.buttonPrimary, { paddingHorizontal: appointmentTheme.spacing.lg, paddingVertical: appointmentTheme.spacing.sm }]}
-        >
-          <Text style={commonStyles.buttonTextPrimary}>Refresh</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  return (
-    <ScrollView contentContainerStyle={{ padding: appointmentTheme.spacing.lg }}>
-      <View style={commonStyles.column}>
-        {doctors.map((doc) => {
-          const active = selectedDoctor?.id === doc.id || selectedDoctor?.userId === doc.userId;
-          return (
-            <View key={doc.id || doc.userId} style={{ width: '100%', position: 'relative' }}>
+      <View style={{ width: '100%', position: 'relative', paddingHorizontal: horizontalPadding, marginBottom: cardSpacing }}>
               {/* Absolute 'View' button sits above, not nested inside the select touchable */}
+        {onViewDoctor && (
               <TouchableOpacity
-                onPress={() => onViewDoctor && onViewDoctor(doc)}
+            onPress={() => onViewDoctor(doc)}
                 activeOpacity={0.8}
                 style={{
                   position: 'absolute',
-                  right: appointmentTheme.spacing.sm,
+              right: appointmentTheme.spacing.sm + appointmentTheme.spacing.lg,
                   top: appointmentTheme.spacing.sm,
                   paddingHorizontal: appointmentTheme.spacing.sm,
                   paddingVertical: appointmentTheme.spacing.xs,
@@ -91,18 +84,19 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
               >
                 <Text style={{ color: appointmentTheme.colors.primary, fontWeight: '700', fontSize: 12 }}>View</Text>
               </TouchableOpacity>
+        )}
 
               <TouchableOpacity
                 onPress={() => onSelect(doc)}
-                activeOpacity={0.7}
-                delayPressIn={0}
-                delayPressOut={0}
+          activeOpacity={0.7}
+          delayPressIn={0}
+          delayPressOut={0}
                 style={[
                   styles.doctorCard,
                   {
                     backgroundColor: active ? '#EFF6FF' : '#FFFFFF',
-                    borderColor: '#E5E7EB',
-                    borderWidth: active ? 0 : 1,
+              borderColor: '#E5E7EB',
+              borderWidth: active ? 0 : 1,
                   }
                 ]}
               >
@@ -150,14 +144,14 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                       </View>
                     )}
                     
-                    {/* Clinic Info */}
-                    {doc.clinic && (
+              {/* Clinic Info */}
+              {doc.clinic && (
                       <View style={styles.contactInfo}>
                         <Text style={[
                           styles.contactText,
                           { color: active ? '#3B82F6' : '#6B7280' }
                         ]}>
-                          🏥 {doc.clinic}
+                    🏥 {doc.clinic}
                         </Text>
                       </View>
                     )}
@@ -224,9 +218,46 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
               </TouchableOpacity>
             </View>
           );
-        })}
+  }, [selectedDoctor, onSelect, onViewDoctor]);
+
+  // Memoize key extractor
+  const keyExtractor = useCallback((item: Doctor) => item.id || item.userId || String(Math.random()), []);
+
+  // Memoize getItemLayout for better performance
+  const getItemLayout = useCallback((_data: any, index: number) => ({
+    length: 200, // Approximate card height
+    offset: 200 * index,
+    index,
+  }), []);
+
+  if (!loading && !error && doctors.length === 0) {
+    return (
+      <View style={[commonStyles.flex1, commonStyles.alignCenter, commonStyles.justifyCenter, { padding: appointmentTheme.spacing.lg }]}>
+        <Text style={[commonStyles.textSecondary, { marginBottom: appointmentTheme.spacing.sm }]}>No doctors available.</Text>
+        <TouchableOpacity 
+          onPress={refresh}
+          style={[commonStyles.buttonPrimary, { paddingHorizontal: appointmentTheme.spacing.lg, paddingVertical: appointmentTheme.spacing.sm }]}
+        >
+          <Text style={commonStyles.buttonTextPrimary}>Refresh</Text>
+        </TouchableOpacity>
       </View>
-    </ScrollView>
+    );
+  }
+
+  return (
+    <FlatList
+      data={doctors}
+      renderItem={renderDoctorCard}
+      keyExtractor={keyExtractor}
+      getItemLayout={getItemLayout}
+      contentContainerStyle={{ paddingTop: 10, paddingBottom: appointmentTheme.spacing.lg }}
+      initialNumToRender={3} // Only render first 3 cards initially
+      maxToRenderPerBatch={5} // Render 5 more per batch
+      windowSize={5} // Keep 5 screens worth of items in memory
+      removeClippedSubviews={true} // Remove off-screen items from native view hierarchy
+      updateCellsBatchingPeriod={50} // Batch update period
+      ListEmptyComponent={null} // No empty component - handled above
+    />
   );
 };
 
