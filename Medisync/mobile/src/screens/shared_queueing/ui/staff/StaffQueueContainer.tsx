@@ -243,8 +243,8 @@ export default function StaffQueueContainer() {
 
   return (
     <View style={styles.container}>
-      <View style={[Platform.OS === 'web' && styles.contentWebOuter]}>
-        <View style={Platform.OS === 'web' ? styles.contentWebInner : undefined}>
+      <View style={[Platform.OS === 'web' && styles.contentWebOuter, Platform.OS !== 'web' && styles.contentNative]}>
+        <View style={Platform.OS === 'web' ? styles.contentWebInner : styles.contentNativeInner}>
       {/* Statistics Dashboard */}
       <View style={styles.statsContainer}>
         <View style={[styles.statsGrid, isMobile && styles.statsGridMobile]}>
@@ -294,66 +294,34 @@ export default function StaffQueueContainer() {
         </View>
 
         <View style={styles.searchRow}>
-        <View style={styles.searchContainer}>
-          <Text style={styles.searchIcon}>⚙️</Text>
-          <TouchableOpacity
-            style={styles.dropdownTrigger}
-            onPress={() => setStatusPickerOpen(true)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.dropdownTriggerText}>
-              {(filters as any)?.status ? String((filters as any).status) : 'All Statuses'}
-            </Text>
-            <Text style={styles.dropdownCaret}>▾</Text>
-          </TouchableOpacity>
-          {(filters as any)?.status && (
-            <TouchableOpacity onPress={() => setFilters({ ...(filters || {}), status: undefined })} style={styles.clearButton}>
-              <Text style={styles.clearButtonText}>Clear</Text>
+          <View style={styles.searchContainer}>
+            <Text style={styles.searchIcon}>⚙️</Text>
+            <TouchableOpacity
+              style={styles.dropdownTrigger}
+              onPress={() => setStatusPickerOpen(true)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.dropdownTriggerText}>
+                {(filters as any)?.status ? String((filters as any).status) : 'All Statuses'}
+              </Text>
+              <Text style={styles.dropdownCaret}>▾</Text>
             </TouchableOpacity>
-          )}
-        </View>
-
-        <Modal visible={statusPickerOpen} transparent animationType="fade" onRequestClose={() => setStatusPickerOpen(false)}>
-          <View style={styles.dropdownOverlay}>
-            <View style={styles.dropdownMenu}>
-              <Text style={styles.dropdownTitle}>Select Status</Text>
-              {[
-                undefined,
-                QueueStatus.WAITING,
-                QueueStatus.ARRIVED,
-                QueueStatus.CALLING,
-                QueueStatus.SERVING,
-                QueueStatus.SKIPPED,
-                QueueStatus.DONE,
-                QueueStatus.CANCELLED,
-              ].map((s, idx) => (
-                <TouchableOpacity
-                  key={String(s) + idx}
-                  style={styles.dropdownItem}
-                  onPress={() => {
-                    setFilters({ ...(filters || {}), status: s as any });
-                    setStatusPickerOpen(false);
-                  }}
-                >
-                  <Text style={styles.dropdownItemText}>{s ? String(s) : 'All Statuses'}</Text>
-                </TouchableOpacity>
-              ))}
-              <TouchableOpacity style={[styles.modalButton, styles.modalCloseBtn]} onPress={() => setStatusPickerOpen(false)}>
-                <Text style={styles.modalButtonText}>Close</Text>
+            {(filters as any)?.status && (
+              <TouchableOpacity onPress={() => setFilters({ ...(filters || {}), status: undefined })} style={styles.clearButton}>
+                <Text style={styles.clearButtonText}>Clear</Text>
               </TouchableOpacity>
-            </View>
+            )}
           </View>
-        </Modal>
-        
-        <TouchableOpacity 
+          
+          <TouchableOpacity 
             style={styles.addQueueButton} 
             onPress={handleAddQueue}
-        >
+          >
             <Text style={styles.addQueueButtonText}>Add Queue</Text>
             <Text style={styles.addQueueIcon}>➕</Text>
-        </TouchableOpacity>
-            </View>
-          </View>
+          </TouchableOpacity>
+        </View>
+      </View>
           
 
       {/* Error States */}
@@ -414,10 +382,11 @@ export default function StaffQueueContainer() {
                     };
                     const notSkipped = [...filteredQueue].filter(e => e.status !== QueueStatus.SKIPPED).sort((a, b) => a.queueNumber - b.queueNumber);
                     const skipped = [...filteredQueue].filter(e => e.status === QueueStatus.SKIPPED).sort((a, b) => a.queueNumber - b.queueNumber);
-                    return notSkipped.concat(skipped).map((entry) => (
+                    const allEntries = notSkipped.concat(skipped);
+                    return allEntries.map((entry, index) => (
                       <TouchableOpacity 
                         key={entry.id} 
-                        style={styles.queueCard}
+                        style={[styles.queueCard, index < allEntries.length - 1 && styles.queueCardSpacing]}
                         onPress={() => handleEntryPress(entry)}
                         activeOpacity={0.7}
                       >
@@ -454,6 +423,39 @@ export default function StaffQueueContainer() {
         )}
       </ScrollView>
 
+      {/* Status Picker Modal */}
+      <Modal visible={statusPickerOpen} transparent animationType="fade" onRequestClose={() => setStatusPickerOpen(false)}>
+        <View style={styles.dropdownOverlay}>
+          <View style={styles.dropdownMenu}>
+            <Text style={styles.dropdownTitle}>Select Status</Text>
+            {[
+              undefined,
+              QueueStatus.WAITING,
+              QueueStatus.ARRIVED,
+              QueueStatus.CALLING,
+              QueueStatus.SERVING,
+              QueueStatus.SKIPPED,
+              QueueStatus.DONE,
+              QueueStatus.CANCELLED,
+            ].map((s, idx) => (
+              <TouchableOpacity
+                key={String(s) + idx}
+                style={styles.dropdownItem}
+                onPress={() => {
+                  setFilters({ ...(filters || {}), status: s as any });
+                  setStatusPickerOpen(false);
+                }}
+              >
+                <Text style={styles.dropdownItemText}>{s ? String(s) : 'All Statuses'}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity style={[styles.modalButton, styles.modalCloseBtn]} onPress={() => setStatusPickerOpen(false)}>
+              <Text style={styles.modalButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* Entry Detail Modal */}
       <StaffQueueuingDetails
         visible={showEntryModal}
@@ -469,15 +471,15 @@ export default function StaffQueueContainer() {
       />
 
       {/* Enhanced Queue Creation Modal with Email-First Approach */}
-    <PatientInfoStepper 
-      mode="queue"
-      visible={showAddQueueModal}
-      onSuccess={() => {
-        refreshQueue();
-        setShowAddQueueModal(false);
-      }}
-      onClose={() => setShowAddQueueModal(false)}
-    />
+      <PatientInfoStepper 
+        mode="queue"
+        visible={showAddQueueModal}
+        onSuccess={() => {
+          refreshQueue();
+          setShowAddQueueModal(false);
+        }}
+        onClose={() => setShowAddQueueModal(false)}
+      />
         </View>
       </View>
     </View>
@@ -498,6 +500,14 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     maxWidth: 1165,
+  },
+  contentNative: {
+    flex: 1,
+    width: '100%',
+  },
+  contentNativeInner: {
+    flex: 1,
+    width: '100%',
   },
   header: {
     flexDirection: 'row',
@@ -657,6 +667,7 @@ const styles = StyleSheet.create({
   },
   queueList: {
     gap: 12,
+    // Fallback for older RN versions - gap might not be supported
   },
   queueCard: {
     backgroundColor: '#ffffff',
@@ -669,6 +680,10 @@ const styles = StyleSheet.create({
     elevation: 4,
     borderWidth: 1,
     borderColor: '#f1f5f9',
+    // Margin fallback for when gap is not supported
+  },
+  queueCardSpacing: {
+    marginBottom: 12,
   },
   cardHeader: {
     flexDirection: 'row',

@@ -797,26 +797,28 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
         }
       }}
     >
-      <TouchableOpacity 
-        style={styles.modalOverlay} 
-        activeOpacity={1} 
-        onPress={handleClose}
-      >
+      <View style={styles.modalOverlayContainer}>
+        <TouchableOpacity 
+          style={styles.modalOverlayBackdrop}
+          activeOpacity={1} 
+          onPress={handleClose}
+        />
         <KeyboardAvoidingView
           style={styles.modalContent}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
           pointerEvents="box-none"
         >
-          <TouchableOpacity 
-            activeOpacity={1} 
-            onPress={(e) => e.stopPropagation()}
-            style={{ flex: 1 }}
+          <View 
+            style={styles.modalContentInner}
+            onStartShouldSetResponder={() => true}
+            onResponderTerminationRequest={() => false}
+            pointerEvents="auto"
           >
             {renderCurrentStep()}
-          </TouchableOpacity>
+          </View>
         </KeyboardAvoidingView>
-      </TouchableOpacity>
+      </View>
       
       {/* Address Modals */}
       <Modal visible={showPrimaryAddressModal} transparent onRequestClose={() => setShowPrimaryAddressModal(false)}>
@@ -1168,13 +1170,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  modalContent: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    width: '90%',
-    maxHeight: '80%',
-    padding: 20,
-  },
   modalBg: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
@@ -1375,6 +1370,34 @@ const styles = StyleSheet.create({
     color: '#64748b',
     marginBottom: 20,
     textAlign: 'center',
+  },
+  modalOverlayContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalOverlayBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 500,
+    maxHeight: '80%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContentInner: {
+    width: '100%',
+    backgroundColor: 'white',
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 8,
   },
 });
 

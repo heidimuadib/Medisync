@@ -63,9 +63,8 @@ const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, loadi
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    padding: 20,
-    justifyContent: 'center',
+    padding: 24,
+    minHeight: 200,
   },
   title: {
     fontSize: 18,
