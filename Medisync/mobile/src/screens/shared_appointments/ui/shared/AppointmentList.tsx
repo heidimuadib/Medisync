@@ -5,17 +5,62 @@ import { appointmentTheme, commonStyles } from '../../theme';
 import AppointmentCard from './AppointmentCard';
 import AppointmentFiltersComponent from './AppointmentFilters';
 
-// Memoized empty state component
-const EmptyState = memo(({ filters }: { filters?: AppointmentFilters }) => (
-  <View style={styles.emptyState}>
-    <Text style={styles.emptyStateTitle}>No Appointments</Text>
-    <Text style={styles.emptyStateText}>
-      {filters?.status ? `No ${filters.status.toLowerCase()} appointments found` : 'No appointments found for the selected criteria'}
-    </Text>
-  </View>
-), (prevProps, nextProps) => {
-  // Only re-render if filter status changes
-  return prevProps.filters?.status === nextProps.filters?.status;
+// Memoized empty state component with modern design
+const EmptyState = memo(({ filters, activeTab }: { filters?: AppointmentFilters; activeTab?: string }) => {
+  // Get tab-specific messages
+  const getEmptyStateContent = () => {
+    switch (activeTab) {
+      case 'pending':
+        return {
+          icon: '⏳',
+          title: 'No Pending Appointments',
+          message: 'You don\'t have any pending appointment requests at the moment.',
+        };
+      case 'approved':
+        return {
+          icon: '✅',
+          title: 'No Approved Appointments',
+          message: 'You don\'t have any approved appointments scheduled.',
+        };
+      case 'today':
+        return {
+          icon: '📅',
+          title: 'No Appointments Today',
+          message: 'You have no appointments scheduled for today. Enjoy your free time!',
+        };
+      case 'past':
+      case 'history':
+        return {
+          icon: '📋',
+          title: 'No Past Appointments',
+          message: 'Your appointment history will appear here once you complete appointments.',
+        };
+      default:
+        return {
+          icon: '🗓️',
+          title: 'No Appointments',
+          message: filters?.status 
+            ? `No ${filters.status.toLowerCase()} appointments found for the selected criteria.`
+            : 'No appointments found for the selected criteria.',
+        };
+    }
+  };
+
+  const content = getEmptyStateContent();
+
+  return (
+    <View style={styles.emptyState}>
+      <View style={styles.emptyStateIconContainer}>
+        <Text style={styles.emptyStateIcon}>{content.icon}</Text>
+      </View>
+      <Text style={styles.emptyStateTitle}>{content.title}</Text>
+      <Text style={styles.emptyStateText}>{content.message}</Text>
+    </View>
+  );
+}, (prevProps, nextProps) => {
+  // Re-render if filter status or active tab changes
+  return prevProps.filters?.status === nextProps.filters?.status && 
+         prevProps.activeTab === nextProps.activeTab;
 });
 
 // Type for grouped appointments
@@ -40,6 +85,7 @@ interface AppointmentListProps {
   headerComponent?: React.ReactElement | null;
   userRole?: UserRole;
   emptyMessage?: string;
+  activeTab?: string;
   doctors?: Array<{ id: string; firstName: string; lastName: string; specialization?: string }>;
   patients?: Array<{ id: string; firstName: string; lastName: string }>;
   onCreateAppointment?: () => void;
@@ -60,6 +106,7 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
   headerComponent,
   userRole = UserRole.PATIENT,
   emptyMessage = 'No appointments found',
+  activeTab,
   doctors = [],
   patients = [],
   onCreateAppointment,
@@ -186,8 +233,8 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
 
   // Memoized empty state renderer
   const renderEmptyState = useCallback(() => (
-    <EmptyState filters={filters} />
-  ), [filters]);
+    <EmptyState filters={filters} activeTab={activeTab} />
+  ), [filters, activeTab]);
 
   // Render loading state
   const renderLoadingState = () => (
@@ -348,20 +395,43 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 60,
+    paddingVertical: 80,
     paddingHorizontal: 32,
+    minHeight: 400,
+  },
+  emptyStateIconContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  emptyStateIcon: {
+    fontSize: 48,
   },
   emptyStateTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 8,
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 12,
+    textAlign: 'center',
+    letterSpacing: 0.2,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   emptyStateText: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#6B7280',
     textAlign: 'center',
     lineHeight: 24,
+    paddingHorizontal: 16,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   loadingState: {
     flex: 1,

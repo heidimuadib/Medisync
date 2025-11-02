@@ -179,7 +179,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
                   </View>
                   <View style={[
                     styles.patientTypeBadge, 
-                    { backgroundColor: patientInfo.isSelf ? '#E0F2FE' : '#FEF3C7' }
+                    { backgroundColor: patientInfo.isSelf ? '#FFFFFF' : '#FEF3C7' }
                   ]}>
                     <Text style={[
                       styles.patientTypeText,
@@ -280,53 +280,91 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
 
             {/* Doctor Information */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Healthcare Provider</Text>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleContainer}>
+                  <Text style={styles.sectionIcon}>🩺</Text>
+                  <Text style={styles.sectionTitle}>Healthcare Provider</Text>
+                </View>
+              </View>
               <View style={styles.doctorCard}>
                 <ProfileImage
                   user={appointment.doctor}
                   size={64}
                   style={styles.doctorAvatar}
+                  backgroundColor={'#3B82F6'}
+                  textColor={'#FFFFFF'}
                 />
                 <View style={styles.doctorInfo}>
                   <Text style={styles.doctorName}>
                     Dr. {appointment.doctor.firstName} {appointment.doctor.lastName}
                   </Text>
-                  <Text style={styles.doctorSpecialization}>
-                    {appointment.doctor.specialization}
-                  </Text>
-                  <Text style={styles.doctorContact}>{appointment.doctor.email}</Text>
+                  {appointment.doctor.specialization && (
+                    <Text style={styles.doctorSpecialization}>
+                      {appointment.doctor.specialization}
+                    </Text>
+                  )}
+                  {appointment.doctor.email && (
+                    <Text style={styles.doctorContact}>{appointment.doctor.email}</Text>
+                  )}
                 </View>
               </View>
             </View>
 
             {/* Appointment Details */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Appointment Details</Text>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleContainer}>
+                  <Text style={styles.sectionIcon}>🗓️</Text>
+                  <Text style={styles.sectionTitle}>Appointment Details</Text>
+                </View>
+              </View>
               <View style={styles.detailsGrid}>
                 <View style={styles.detailCard}>
-                  <Text style={styles.detailCardLabel}>Date</Text>
+                  <View style={styles.detailCardHeader}>
+                    <Text style={styles.detailCardIcon}>📅</Text>
+                    <Text style={styles.detailCardLabel}>Date</Text>
+                  </View>
                   <Text style={styles.detailCardValue}>
                     {formatDate(appointment.appointmentDate)}
                   </Text>
                 </View>
                 
+                {appointment.queueNumber && (
+                  <View style={styles.detailCard}>
+                    <View style={styles.detailCardHeader}>
+                      <Text style={styles.detailCardIcon}>🎯</Text>
+                      <Text style={styles.detailCardLabel}>Queue Number</Text>
+                    </View>
+                    <Text style={styles.detailCardValue}>#{appointment.queueNumber}</Text>
+                  </View>
+                )}
+                
                 {appointment.reasonForVisit && (
                   <View style={styles.detailCard}>
-                    <Text style={styles.detailCardLabel}>Reason for Visit</Text>
+                    <View style={styles.detailCardHeader}>
+                      <Text style={styles.detailCardIcon}>💬</Text>
+                      <Text style={styles.detailCardLabel}>Reason for Visit</Text>
+                    </View>
                     <Text style={styles.detailCardValue}>{appointment.reasonForVisit}</Text>
                   </View>
                 )}
                 
                 {appointment.notes && (
                   <View style={styles.detailCard}>
-                    <Text style={styles.detailCardLabel}>Additional Notes</Text>
+                    <View style={styles.detailCardHeader}>
+                      <Text style={styles.detailCardIcon}>📝</Text>
+                      <Text style={styles.detailCardLabel}>Additional Notes</Text>
+                    </View>
                     <Text style={styles.detailCardValue}>{appointment.notes}</Text>
                   </View>
                 )}
                 
                 {appointment.status === 'CANCELLED' && appointment.notes?.includes('Cancelled by patient:') && (
                   <View style={[styles.detailCard, styles.cancellationCard]}>
-                    <Text style={styles.detailCardLabel}>Cancellation Reason</Text>
+                    <View style={styles.detailCardHeader}>
+                      <Text style={styles.detailCardIcon}>⚠️</Text>
+                      <Text style={styles.detailCardLabel}>Cancellation Reason</Text>
+                    </View>
                     <Text style={styles.detailCardValue}>
                       {appointment.notes.split('Cancelled by patient: ')[1] || 'No reason provided'}
                     </Text>
@@ -410,15 +448,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#000000',
     marginBottom: 4,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   headerSubtitle: {
-    fontSize: 14,
+    fontSize: 15,
     color: '#64748B',
     fontWeight: '500',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   closeButton: {
     width: 36,
@@ -434,6 +476,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
     fontWeight: '400',
     lineHeight: 20,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   content: {
     flex: 1,
@@ -441,6 +484,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 24,
     paddingTop: 16,
+    paddingBottom: 12,
   },
   statusBanner: {
     flexDirection: 'row',
@@ -457,16 +501,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statusText: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 17,
+    fontWeight: '700',
     marginBottom: 2,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   statusDescription: {
     fontSize: 14,
     color: '#64748B',
+    fontWeight: '500',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   section: {
-    marginBottom: 24,
+    marginBottom: 20,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -483,9 +532,11 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1E293B',
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#000000',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   patientTypeBadge: {
     paddingHorizontal: 10,
@@ -495,6 +546,7 @@ const styles = StyleSheet.create({
   patientTypeText: {
     fontSize: 10,
     fontWeight: '600',
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   patientCard: {
     backgroundColor: '#FFFFFF',
@@ -523,6 +575,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   patientStatusDot: {
     position: 'absolute',
@@ -538,10 +591,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   patientName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1E293B',
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#000000',
     marginBottom: 4,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   patientMeta: {
     flexDirection: 'row',
@@ -562,9 +617,10 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   patientMetaText: {
-    fontSize: 11,
-    color: '#475569',
-    fontWeight: '500',
+    fontSize: 12,
+    color: '#000000',
+    fontWeight: '600',
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   patientDetailsGrid: {
     gap: 8,
@@ -572,7 +628,8 @@ const styles = StyleSheet.create({
   detailCard: {
     backgroundColor: '#F8FAFC',
     borderRadius: 8,
-    padding: 10,
+    padding: 12,
+    paddingBottom: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
@@ -594,12 +651,14 @@ const styles = StyleSheet.create({
     color: '#64748B',
     fontWeight: '600',
     textTransform: 'uppercase',
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   detailCardValue: {
-    fontSize: 12,
-    color: '#1E293B',
-    fontWeight: '500',
-    lineHeight: 16,
+    fontSize: 14,
+    color: '#000000',
+    fontWeight: '600',
+    lineHeight: 20,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   doctorCard: {
     flexDirection: 'row',
@@ -618,22 +677,28 @@ const styles = StyleSheet.create({
   },
   doctorName: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#1E293B',
-    marginBottom: 4,
+    fontWeight: '700',
+    color: '#000000',
+    marginBottom: 6,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   doctorSpecialization: {
     fontSize: 16,
     color: '#475569',
-    fontWeight: '500',
+    fontWeight: '600',
     marginBottom: 4,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   doctorContact: {
     fontSize: 14,
     color: '#64748B',
+    fontWeight: '500',
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   detailsGrid: {
-    gap: 12,
+    gap: 10,
   },
   cancellationCard: {
     borderLeftWidth: 4,
@@ -664,7 +729,9 @@ const styles = StyleSheet.create({
   cancelButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   buttonDisabled: {
     opacity: 0.6,

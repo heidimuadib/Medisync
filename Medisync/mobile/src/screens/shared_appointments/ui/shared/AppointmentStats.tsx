@@ -262,7 +262,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 <View style={styles.statIconContainer}>
                   {/* Optionally replace emoji with animated Lottie or SVG icon in future */}
                   <Text style={[styles.statIcon, { fontSize: 30, marginBottom: 2 }]}>
-                    {item.key === 'upcoming' ? '📅' : 
+                    {item.key === 'upcoming' ? '🗓️' : 
                      item.key === 'today' ? '⏰' : 
                      item.key === 'completed' ? '✅' : '📊'}
                   </Text>

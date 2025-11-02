@@ -195,6 +195,7 @@ export default function AppointmentsScreenBase() {
         refreshing={refreshing}
         onRefresh={handleRefresh}
         onEndReached={handleLoadMore}
+        activeTab={activeTab}
       />
       
       <AppointmentDetailsModal
