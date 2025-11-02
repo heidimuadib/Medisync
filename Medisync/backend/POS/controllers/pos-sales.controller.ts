@@ -8,16 +8,35 @@ export const getSalesHistory = async (req: Request, res: Response) => {
     const limit = parseInt(req.query.limit as string) || 50;
     const offset = (page - 1) * limit;
     
+    // Get user role and ID from authenticated request
+    const userId = (req as any).user?.id;
+    const userRole = (req as any).user?.role;
+    
     // Filters
     const startDate = req.query.startDate as string;
     const endDate = req.query.endDate as string;
     const productId = req.query.productId as string;
+    const cashierId = req.query.cashierId as string; // For admin filtering by specific cashier
     const searchTerm = req.query.search as string;
     
     // Build WHERE clause
     const conditions: string[] = [];
     const params: any[] = [];
     let paramIndex = 1;
+    
+    // Role-based filtering: POS_ADMIN sees only their transactions, ADMIN sees all
+    if (userRole !== 'ADMIN' && userId) {
+      conditions.push(`s.created_by = $${paramIndex}`);
+      params.push(userId);
+      paramIndex++;
+    }
+    
+    // Admin can filter by specific cashier
+    if (userRole === 'ADMIN' && cashierId) {
+      conditions.push(`s.created_by = $${paramIndex}`);
+      params.push(cashierId);
+      paramIndex++;
+    }
     
     if (startDate) {
       conditions.push(`DATE(s.sale_date) >= $${paramIndex}`);

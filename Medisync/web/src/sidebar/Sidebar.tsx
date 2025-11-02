@@ -30,6 +30,7 @@ const Sidebar: React.FC = () => {
     { path: '/admin/appointments', label: 'Appointments', icon: <EventIcon /> },
     { path: '/admin/medical-records', label: 'Medical Records', icon: <AssignmentIcon /> },
     { path: '/admin/payments', label: 'Payments', icon: <PaymentIcon /> },
+    { path: '/pos-admin/sales', label: 'POS Sales', icon: <PointOfSaleIcon /> },
   ];
 
   const inventoryNavItems = [

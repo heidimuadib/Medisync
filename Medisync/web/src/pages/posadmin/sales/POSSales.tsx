@@ -1,16 +1,1009 @@
-import React from 'react';
-import { Box, Typography } from '@mui/material';
+import React, { useState, useEffect } from 'react';
+import {
+  Box,
+  Paper,
+  Grid,
+  Typography,
+  Card,
+  CardContent,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TablePagination,
+  TextField,
+  Button,
+  IconButton,
+  Chip,
+  Menu,
+  MenuItem,
+  InputAdornment,
+  CircularProgress,
+  Select,
+  FormControl,
+  InputLabel,
+} from '@mui/material';
+import {
+  Search as SearchIcon,
+  Visibility as ViewIcon,
+  Download as DownloadIcon,
+  FilterList as FilterIcon,
+  History as HistoryIcon,
+  TrendingUp as TrendingUpIcon,
+  AttachMoney as AttachMoneyIcon,
+  Receipt as ReceiptIcon,
+  People as PeopleIcon,
+} from '@mui/icons-material';
+import api from '../../../services/api';
+import { useAuth } from '../../../context/AuthContext';
+import SaleDetailsModal from '../../../../POS/pos/UI/SaleDetailsModal';
+
+type Sale = {
+  id: string;
+  saleDate: string;
+  totalAmount: number;
+  paymentType: string;
+  cashReceived: number;
+  changeGiven: number;
+  cashierId: string;
+  cashierName: string;
+  cashierEmail: string;
+};
+
+type SalesStats = {
+  today: {
+    sales: number;
+    transactions: number;
+  };
+  thisMonth: {
+    sales: number;
+    transactions: number;
+  };
+  overall: {
+    totalSales: number;
+    totalTransactions: number;
+    averageSale: number;
+    minSale: number;
+    maxSale: number;
+  };
+  topProducts: Array<{
+    productName: string;
+    totalQuantity: number;
+    totalRevenue: number;
+    timesSold: number;
+  }>;
+  cashierStats: Array<{
+    cashierId: string;
+    cashierName: string;
+    cashierEmail: string;
+    transactionCount: number;
+    totalSales: number;
+  }>;
+};
+
+type Cashier = {
+  id: string;
+  name: string;
+  email: string;
+};
 
 export default function POSSales() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
+  
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [stats, setStats] = useState<SalesStats | null>(null);
+  const [cashiers, setCashiers] = useState<Cashier[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(50);
+  const [total, setTotal] = useState(0);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [selectedCashier, setSelectedCashier] = useState<string>('');
+  const [selectedSale, setSelectedSale] = useState<string | null>(null);
+  const [filterAnchor, setFilterAnchor] = useState<null | HTMLElement>(null);
+  const [exportAnchor, setExportAnchor] = useState<null | HTMLElement>(null);
+
+  const fetchSales = async () => {
+    // Check if user is authenticated
+    if (!user) {
+      console.warn('User not authenticated, skipping fetch');
+      return;
+    }
+    
+    setLoading(true);
+    try {
+      const params: any = {
+        page: page + 1,
+        limit: rowsPerPage,
+      };
+      
+      if (searchTerm) params.search = searchTerm;
+      if (startDate) params.startDate = startDate;
+      if (endDate) params.endDate = endDate;
+      if (isAdmin && selectedCashier) params.cashierId = selectedCashier;
+      
+      const response = await api.get('/pos/sales', { params });
+      // Handle both response formats
+      if (Array.isArray(response.data)) {
+        setSales(response.data || []);
+        setTotal(response.data.length || 0);
+      } else {
+        setSales(response.data.sales || response.data.data || []);
+        setTotal(response.data.total || response.data.pagination?.total || 0);
+      }
+    } catch (error: any) {
+      console.error('Error fetching sales:', error);
+      // Don't show alert if it's a 401 - the interceptor will handle redirect
+      if (error.response?.status !== 401) {
+        alert('Failed to load sales history. Please try again.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchStats = async () => {
+    // Check if user is authenticated
+    if (!user) {
+      console.warn('User not authenticated, skipping stats fetch');
+      return;
+    }
+    
+    setStatsLoading(true);
+    try {
+      const params: any = {};
+      if (startDate) params.startDate = startDate;
+      if (endDate) params.endDate = endDate;
+      
+      const response = await api.get('/pos/sales/stats/summary', { params });
+      setStats(response.data);
+    } catch (error: any) {
+      console.error('Error fetching stats:', error);
+      // Don't show alert if it's a 401 - the interceptor will handle redirect
+    } finally {
+      setStatsLoading(false);
+    }
+  };
+
+  const fetchCashiers = async () => {
+    if (!isAdmin || !user) return;
+    try {
+      const response = await api.get('/pos/sales/cashiers');
+      setCashiers(response.data || []);
+    } catch (error: any) {
+      console.error('Error fetching cashiers:', error);
+      // Don't show alert if it's a 401 - the interceptor will handle redirect
+    }
+  };
+
+  useEffect(() => {
+    if (user) {
+      fetchSales();
+      fetchStats();
+      if (isAdmin) {
+        fetchCashiers();
+      }
+    }
+  }, [page, rowsPerPage, user]);
+
+  useEffect(() => {
+    // Refresh when filters change
+    if (user) {
+      const timeoutId = setTimeout(() => {
+        fetchSales();
+        fetchStats();
+      }, 300);
+      return () => clearTimeout(timeoutId);
+    }
+  }, [startDate, endDate, selectedCashier, user]);
+
+  const handleSearch = () => {
+    setPage(0);
+    fetchSales();
+    fetchStats();
+  };
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setStartDate('');
+    setEndDate('');
+    setSelectedCashier('');
+    setPage(0);
+    setTimeout(() => {
+      fetchSales();
+      fetchStats();
+    }, 100);
+  };
+
+  const handleExportExcel = () => {
+    alert('Excel export feature coming soon!');
+  };
+
+  const handleExportPDF = () => {
+    alert('PDF export feature coming soon!');
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const formatCurrency = (amount: number) => {
+    return `₱${amount.toFixed(2)}`;
+  };
+
+  const getShortId = (id: string) => {
+    return id.substring(0, 8) + '...';
+  };
+
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography variant="h5" sx={{ fontWeight: 800, mb: 2 }}>POS Sales</Typography>
-      <Typography variant="body1" sx={{ color: '#475569' }}>
-        Sales list, filters, and quick insights for POS transactions.
+    <Box sx={{ 
+      height: '100vh', 
+      display: 'flex', 
+      flexDirection: 'column',
+      bgcolor: '#f8fafc',
+      overflow: 'hidden'
+    }}>
+      {/* Header Section */}
+      <Box sx={{
+        bgcolor: 'rgba(255, 255, 255, 0.8)',
+        backdropFilter: 'blur(20px)',
+        borderBottom: '1px solid rgba(0, 0, 0, 0.1)',
+        p: 3,
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)'
+      }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box sx={{
+              width: 48,
+              height: 48,
+              borderRadius: '12px',
+              bgcolor: '#3b82f6',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)'
+            }}>
+              <HistoryIcon sx={{ color: '#ffffff', fontSize: 24 }} />
+            </Box>
+            <Box>
+              <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', mb: 0.5 }}>
+                POS Sales
+              </Typography>
+              <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
+                {isAdmin ? 'All transactions across all cashiers' : 'Your sales transactions'}
+              </Typography>
+            </Box>
+          </Box>
+          
+          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+            <TextField
+              size="small"
+              placeholder="Search by Sale ID, Cashier..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon sx={{ color: '#64748b' }} />
+                  </InputAdornment>
+                ),
+              }}
+              sx={{ 
+                minWidth: 280,
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: 2,
+                  border: '1px solid rgba(0, 0, 0, 0.1)',
+                  '&:hover': {
+                    border: '1px solid rgba(59, 130, 246, 0.3)',
+                  },
+                  '&.Mui-focused': {
+                    border: '1px solid #3b82f6',
+                    boxShadow: '0 0 0 3px rgba(59, 130, 246, 0.1)',
+                  },
+                },
+              }}
+            />
+            
+            {isAdmin && (
+              <FormControl size="small" sx={{ minWidth: 200 }}>
+                <InputLabel>Cashier</InputLabel>
+                <Select
+                  value={selectedCashier}
+                  onChange={(e) => setSelectedCashier(e.target.value)}
+                  label="Cashier"
+                  sx={{
+                    bgcolor: 'rgba(255, 255, 255, 0.9)',
+                    borderRadius: 2,
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      borderColor: 'rgba(0, 0, 0, 0.1)',
+                    },
+                  }}
+                >
+                  <MenuItem value="">All Cashiers</MenuItem>
+                  {cashiers.map((cashier) => (
+                    <MenuItem key={cashier.id} value={cashier.id}>
+                      {cashier.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
+            
+            <Button
+              variant="outlined"
+              startIcon={<FilterIcon />}
+              onClick={(e) => setFilterAnchor(e.currentTarget)}
+              sx={{ 
+                minWidth: 110,
+                borderRadius: 2,
+                borderColor: (startDate || endDate) ? '#3b82f6' : 'rgba(0, 0, 0, 0.1)',
+                color: (startDate || endDate) ? '#3b82f6' : '#475569',
+                fontWeight: 600,
+                bgcolor: (startDate || endDate) ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
+                '&:hover': {
+                  borderColor: '#3b82f6',
+                  bgcolor: 'rgba(59, 130, 246, 0.04)',
+                },
+              }}
+            >
+              Filters
+            </Button>
+            
+            <Button
+              variant="outlined"
+              startIcon={<DownloadIcon />}
+              onClick={(e) => setExportAnchor(e.currentTarget)}
+              sx={{ 
+                minWidth: 110,
+                borderRadius: 2,
+                borderColor: 'rgba(0, 0, 0, 0.1)',
+                color: '#475569',
+                fontWeight: 600,
+                '&:hover': {
+                  borderColor: '#3b82f6',
+                  bgcolor: 'rgba(59, 130, 246, 0.04)',
+                },
+              }}
+            >
+              Export
+            </Button>
+            
+            <Menu
+              anchorEl={filterAnchor}
+              open={Boolean(filterAnchor)}
+              onClose={() => setFilterAnchor(null)}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+              PaperProps={{
+                sx: {
+                  borderRadius: 2,
+                  mt: 1,
+                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+                  minWidth: 320,
+                  p: 2,
+                  border: '1px solid rgba(0, 0, 0, 0.05)',
+                }
+              }}
+            >
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1e293b', mb: 0.5 }}>
+                  Date Range
+                </Typography>
+                <TextField
+                  size="small"
+                  type="date"
+                  label="Start Date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  fullWidth
+                />
+                <TextField
+                  size="small"
+                  type="date"
+                  label="End Date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  fullWidth
+                />
+                <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+                  <Button
+                    variant="contained"
+                    onClick={() => {
+                      handleSearch();
+                      setFilterAnchor(null);
+                    }}
+                    size="small"
+                    fullWidth
+                    sx={{
+                      bgcolor: '#3b82f6',
+                      fontWeight: 700,
+                      borderRadius: 2,
+                    }}
+                  >
+                    Apply
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    onClick={() => {
+                      handleResetFilters();
+                      setFilterAnchor(null);
+                    }}
+                    size="small"
+                    fullWidth
+                    sx={{
+                      borderRadius: 2,
+                      borderColor: 'rgba(0, 0, 0, 0.1)',
+                      color: '#475569',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Clear
+                  </Button>
+                </Box>
+              </Box>
+            </Menu>
+            
+            <Menu
+              anchorEl={exportAnchor}
+              open={Boolean(exportAnchor)}
+              onClose={() => setExportAnchor(null)}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+              PaperProps={{
+                sx: {
+                  borderRadius: 2,
+                  mt: 1,
+                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+                  minWidth: 160,
+                  border: '1px solid rgba(0, 0, 0, 0.05)',
+                }
+              }}
+            >
+              <MenuItem 
+                onClick={() => {
+                  handleExportExcel();
+                  setExportAnchor(null);
+                }} 
+                sx={{ color: '#1e293b', fontWeight: 600 }}
+              >
+                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#64748b' }} />
+                Export to Excel
+              </MenuItem>
+              <MenuItem 
+                onClick={() => {
+                  handleExportPDF();
+                  setExportAnchor(null);
+                }} 
+                sx={{ color: '#1e293b', fontWeight: 600 }}
+              >
+                <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#64748b' }} />
+                Export to PDF
+              </MenuItem>
+            </Menu>
+          </Box>
+        </Box>
+
+        {/* Date Range Filters Display */}
+        {(startDate || endDate || (isAdmin && selectedCashier)) && (
+          <Box sx={{ 
+            display: 'flex', 
+            gap: 2, 
+            alignItems: 'center', 
+            flexWrap: 'wrap',
+            p: 2,
+            bgcolor: 'rgba(248, 250, 252, 0.6)',
+            borderRadius: 2,
+            border: '1px solid rgba(0, 0, 0, 0.05)'
+          }}>
+            {startDate && (
+              <Chip
+                label={`From: ${new Date(startDate).toLocaleDateString()}`}
+                onDelete={() => setStartDate('')}
+                sx={{
+                  bgcolor: 'rgba(59, 130, 246, 0.1)',
+                  color: '#1e40af',
+                  fontWeight: 600,
+                  '& .MuiChip-deleteIcon': { color: '#3b82f6' },
+                }}
+              />
+            )}
+            {endDate && (
+              <Chip
+                label={`To: ${new Date(endDate).toLocaleDateString()}`}
+                onDelete={() => setEndDate('')}
+                sx={{
+                  bgcolor: 'rgba(59, 130, 246, 0.1)',
+                  color: '#1e40af',
+                  fontWeight: 600,
+                  '& .MuiChip-deleteIcon': { color: '#3b82f6' },
+                }}
+              />
+            )}
+            {isAdmin && selectedCashier && (
+              <Chip
+                label={`Cashier: ${cashiers.find(c => c.id === selectedCashier)?.name || 'Selected'}`}
+                onDelete={() => setSelectedCashier('')}
+                sx={{
+                  bgcolor: 'rgba(59, 130, 246, 0.1)',
+                  color: '#1e40af',
+                  fontWeight: 600,
+                  '& .MuiChip-deleteIcon': { color: '#3b82f6' },
+                }}
+              />
+            )}
+            <Button 
+              variant="outlined" 
+              onClick={handleResetFilters} 
+              size="small"
+              sx={{
+                borderRadius: 2,
+                borderColor: 'rgba(0, 0, 0, 0.1)',
+                color: '#475569',
+                fontWeight: 600,
+                '&:hover': {
+                  borderColor: '#64748b',
+                  bgcolor: 'rgba(0, 0, 0, 0.02)',
+                },
+              }}
+            >
+              Clear All
+            </Button>
+          </Box>
+        )}
+      </Box>
+
+      {/* Stats Cards */}
+      {stats && (
+        <Box sx={{ p: 3, pt: 2, pb: 2 }}>
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6} md={3}>
+              <Card sx={{
+                bgcolor: 'rgba(255, 255, 255, 0.8)',
+                backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(0, 0, 0, 0.1)',
+                borderRadius: 2,
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+                height: '100%',
+              }}>
+                <CardContent>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      Today's Sales
+                    </Typography>
+                    <AttachMoneyIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                  </Box>
+                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#059669', mb: 0.5 }}>
+                    {formatCurrency(stats.today.sales)}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: '#64748b' }}>
+                    {stats.today.transactions} {stats.today.transactions === 1 ? 'transaction' : 'transactions'}
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+            
+            <Grid item xs={12} sm={6} md={3}>
+              <Card sx={{
+                bgcolor: 'rgba(255, 255, 255, 0.8)',
+                backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(0, 0, 0, 0.1)',
+                borderRadius: 2,
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+                height: '100%',
+              }}>
+                <CardContent>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      This Month
+                    </Typography>
+                    <TrendingUpIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                  </Box>
+                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#3b82f6', mb: 0.5 }}>
+                    {formatCurrency(stats.thisMonth.sales)}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: '#64748b' }}>
+                    {stats.thisMonth.transactions} {stats.thisMonth.transactions === 1 ? 'transaction' : 'transactions'}
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+            
+            <Grid item xs={12} sm={6} md={3}>
+              <Card sx={{
+                bgcolor: 'rgba(255, 255, 255, 0.8)',
+                backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(0, 0, 0, 0.1)',
+                borderRadius: 2,
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+                height: '100%',
+              }}>
+                <CardContent>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      Total Transactions
+                    </Typography>
+                    <ReceiptIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                  </Box>
+                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', mb: 0.5 }}>
+                    {stats.overall.totalTransactions}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: '#64748b' }}>
+                    {formatCurrency(stats.overall.totalSales)} total revenue
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+            
+            <Grid item xs={12} sm={6} md={3}>
+              <Card sx={{
+                bgcolor: 'rgba(255, 255, 255, 0.8)',
+                backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(0, 0, 0, 0.1)',
+                borderRadius: 2,
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+                height: '100%',
+              }}>
+                <CardContent>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      Average Sale
+                    </Typography>
+                    <TrendingUpIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                  </Box>
+                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', mb: 0.5 }}>
+                    {formatCurrency(stats.overall.averageSale)}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: '#64748b' }}>
+                    Min: {formatCurrency(stats.overall.minSale)} • Max: {formatCurrency(stats.overall.maxSale)}
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+          </Grid>
+          
+          {/* Top Products & Cashier Stats Row */}
+          {(stats.topProducts.length > 0 || (isAdmin && stats.cashierStats.length > 0)) && (
+            <Grid container spacing={2} sx={{ mt: 0.5 }}>
+              {/* Top Products */}
+              {stats.topProducts.length > 0 && (
+                <Grid item xs={12} md={isAdmin && stats.cashierStats.length > 0 ? 6 : 12}>
+                  <Card sx={{
+                    bgcolor: 'rgba(255, 255, 255, 0.8)',
+                    backdropFilter: 'blur(20px)',
+                    border: '1px solid rgba(0, 0, 0, 0.1)',
+                    borderRadius: 2,
+                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+                    height: '100%',
+                  }}>
+                    <CardContent>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', mb: 2 }}>
+                        Top Selling Products
+                      </Typography>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                        {stats.topProducts.map((product, index) => (
+                          <Box 
+                            key={index}
+                            sx={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              p: 1.5,
+                              borderRadius: 1.5,
+                              bgcolor: index === 0 ? 'rgba(59, 130, 246, 0.05)' : 'transparent',
+                              border: index === 0 ? '1px solid rgba(59, 130, 246, 0.2)' : 'none',
+                            }}
+                          >
+                            <Box>
+                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b' }}>
+                                {product.productName}
+                              </Typography>
+                              <Typography variant="caption" sx={{ color: '#64748b' }}>
+                                {product.totalQuantity} units • {product.timesSold} {product.timesSold === 1 ? 'sale' : 'sales'}
+                              </Typography>
+                            </Box>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#059669' }}>
+                              {formatCurrency(product.totalRevenue)}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Box>
+                    </CardContent>
+                  </Card>
+                </Grid>
+              )}
+              
+              {/* Cashier Stats (Admin Only) */}
+              {isAdmin && stats.cashierStats.length > 0 && (
+                <Grid item xs={12} md={stats.topProducts.length > 0 ? 6 : 12}>
+                  <Card sx={{
+                    bgcolor: 'rgba(255, 255, 255, 0.8)',
+                    backdropFilter: 'blur(20px)',
+                    border: '1px solid rgba(0, 0, 0, 0.1)',
+                    borderRadius: 2,
+                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+                    height: '100%',
+                  }}>
+                    <CardContent>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <PeopleIcon sx={{ fontSize: 20, color: '#3b82f6' }} />
+                        Cashier Performance
+                      </Typography>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                        {stats.cashierStats.map((cashier, index) => (
+                          <Box 
+                            key={cashier.cashierId}
+                            sx={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              p: 1.5,
+                              borderRadius: 1.5,
+                              bgcolor: index === 0 ? 'rgba(59, 130, 246, 0.05)' : 'transparent',
+                              border: index === 0 ? '1px solid rgba(59, 130, 246, 0.2)' : 'none',
+                            }}
+                          >
+                            <Box>
+                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b' }}>
+                                {cashier.cashierName}
+                              </Typography>
+                              <Typography variant="caption" sx={{ color: '#64748b' }}>
+                                {cashier.transactionCount} {cashier.transactionCount === 1 ? 'transaction' : 'transactions'}
+                              </Typography>
+                            </Box>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#3b82f6' }}>
+                              {formatCurrency(cashier.totalSales)}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Box>
+                    </CardContent>
+                  </Card>
+                </Grid>
+              )}
+            </Grid>
+          )}
+        </Box>
+      )}
+
+      {/* Sales Table */}
+      <Box sx={{ flex: 1, overflow: 'auto', px: 3, pb: 2 }}>
+        <TableContainer 
+          component={Paper} 
+          sx={{ 
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+            border: '1px solid rgba(0, 0, 0, 0.1)',
+            borderRadius: 2,
+            overflow: 'hidden',
+            bgcolor: 'rgba(255, 255, 255, 0.8)',
+            backdropFilter: 'blur(20px)',
+          }}
+        >
+          {loading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
+              <CircularProgress sx={{ color: '#3b82f6' }} />
+            </Box>
+          ) : sales.length === 0 ? (
+            <Box sx={{ p: 6, textAlign: 'center' }}>
+              <Typography variant="h6" sx={{ color: '#1e293b', mb: 1, fontWeight: 700 }}>
+                No sales found
+              </Typography>
+              <Typography variant="body2" sx={{ color: '#64748b' }}>
+                {searchTerm || startDate || endDate || (isAdmin && selectedCashier)
+                  ? 'Try adjusting your filters or search terms'
+                  : 'Sales will appear here once transactions are completed'}
+              </Typography>
+            </Box>
+          ) : (
+            <Table stickyHeader>
+              <TableHead>
+                <TableRow>
+                  <TableCell sx={{ 
+                    fontWeight: 800, 
+                    bgcolor: '#f8fafc',
+                    color: '#475569',
+                    fontSize: '0.875rem',
+                    borderBottom: '2px solid rgba(0, 0, 0, 0.1)',
+                  }}>
+                    Sale ID
+                  </TableCell>
+                  <TableCell sx={{ 
+                    fontWeight: 800, 
+                    bgcolor: '#f8fafc',
+                    color: '#475569',
+                    fontSize: '0.875rem',
+                    borderBottom: '2px solid rgba(0, 0, 0, 0.1)',
+                  }}>
+                    Date & Time
+                  </TableCell>
+                  {isAdmin && (
+                    <TableCell sx={{ 
+                      fontWeight: 800, 
+                      bgcolor: '#f8fafc',
+                      color: '#475569',
+                      fontSize: '0.875rem',
+                      borderBottom: '2px solid rgba(0, 0, 0, 0.1)',
+                    }}>
+                      Cashier
+                    </TableCell>
+                  )}
+                  <TableCell align="right" sx={{ 
+                    fontWeight: 800, 
+                    bgcolor: '#f8fafc',
+                    color: '#475569',
+                    fontSize: '0.875rem',
+                    borderBottom: '2px solid rgba(0, 0, 0, 0.1)',
+                  }}>
+                    Total Amount
+                  </TableCell>
+                  <TableCell sx={{ 
+                    fontWeight: 800, 
+                    bgcolor: '#f8fafc',
+                    color: '#475569',
+                    fontSize: '0.875rem',
+                    borderBottom: '2px solid rgba(0, 0, 0, 0.1)',
+                  }}>
+                    Payment
+                  </TableCell>
+                  <TableCell align="center" sx={{ 
+                    fontWeight: 800, 
+                    bgcolor: '#f8fafc',
+                    color: '#475569',
+                    fontSize: '0.875rem',
+                    borderBottom: '2px solid rgba(0, 0, 0, 0.1)',
+                  }}>
+                    Actions
+                  </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {sales.map((sale, index) => (
+                  <TableRow 
+                    key={sale.id} 
+                    hover
+                    sx={{
+                      bgcolor: index % 2 === 0 ? 'white' : 'rgba(248, 250, 252, 0.5)',
+                      '&:hover': {
+                        bgcolor: 'rgba(59, 130, 246, 0.04)',
+                        cursor: 'pointer',
+                      },
+                      transition: 'background-color 0.2s ease',
+                    }}
+                    onClick={() => setSelectedSale(sale.id)}
+                  >
+                    <TableCell>
+                      <Typography variant="body2" sx={{ 
+                        fontFamily: 'monospace', 
+                        color: '#3b82f6',
+                        fontWeight: 600,
+                        fontSize: '0.875rem',
+                      }}>
+                        {getShortId(sale.id)}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2" sx={{ color: '#1e293b', fontWeight: 500 }}>
+                        {formatDate(sale.saleDate)}
+                      </Typography>
+                    </TableCell>
+                    {isAdmin && (
+                      <TableCell>
+                        <Box>
+                          <Typography variant="body2" sx={{ color: '#1e293b', fontWeight: 600 }}>
+                            {sale.cashierName}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.75rem' }}>
+                            {sale.cashierEmail}
+                          </Typography>
+                        </Box>
+                      </TableCell>
+                    )}
+                    <TableCell align="right">
+                      <Typography variant="body2" sx={{ fontWeight: 700, color: '#059669', fontSize: '0.9375rem' }}>
+                        {formatCurrency(sale.totalAmount)}
       </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={sale.paymentType.toUpperCase()}
+                        size="small"
+                        sx={{
+                          fontWeight: 700,
+                          bgcolor: 'rgba(59, 130, 246, 0.1)',
+                          color: '#1e40af',
+                          border: '1px solid rgba(59, 130, 246, 0.2)',
+                          fontSize: '0.75rem',
+                          height: 24,
+                        }}
+                      />
+                    </TableCell>
+                    <TableCell align="center">
+                      <IconButton
+                        size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedSale(sale.id);
+                        }}
+                        sx={{ 
+                          color: '#3b82f6',
+                          '&:hover': {
+                            bgcolor: 'rgba(59, 130, 246, 0.1)',
+                            color: '#2563eb',
+                          },
+                        }}
+                      >
+                        <ViewIcon fontSize="small" />
+                      </IconButton>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </TableContainer>
+      </Box>
+
+      {/* Pagination */}
+      {!loading && sales.length > 0 && (
+        <Box sx={{
+          bgcolor: 'rgba(255, 255, 255, 0.8)',
+          backdropFilter: 'blur(20px)',
+          borderTop: '1px solid rgba(0, 0, 0, 0.1)',
+          px: 3,
+          py: 2,
+        }}>
+          <TablePagination
+            component="div"
+            count={total}
+            page={page}
+            onPageChange={(_, newPage) => setPage(newPage)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(e) => {
+              setRowsPerPage(parseInt(e.target.value, 10));
+              setPage(0);
+            }}
+            rowsPerPageOptions={[25, 50, 100]}
+            sx={{
+              '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': {
+                fontWeight: 600,
+                color: '#475569',
+              },
+              '& .MuiIconButton-root': {
+                color: '#3b82f6',
+                '&:hover': {
+                  bgcolor: 'rgba(59, 130, 246, 0.1)',
+                },
+                '&.Mui-disabled': {
+                  color: '#cbd5e1',
+                },
+              },
+            }}
+          />
+        </Box>
+      )}
+
+      {/* Sale Details Modal */}
+      {selectedSale && (
+        <SaleDetailsModal
+          open={Boolean(selectedSale)}
+          saleId={selectedSale}
+          onClose={() => setSelectedSale(null)}
+        />
+      )}
     </Box>
   );
 }
-
-
-
