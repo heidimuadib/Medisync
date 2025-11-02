@@ -5,7 +5,7 @@ import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
 
 export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories, onDeleteImage }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; onDeleteImage?: (id: string) => void; }) => {
-  const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', cost_price: '', sell_price: '', reorder_point: '', qty_on_hand: '', image_url: '' });
+  const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', image_url: '' });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
   
@@ -17,15 +17,12 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
         category: product.category || '',
         subcategory: product.subcategory || '',
         supplier_id: '',
-        cost_price: product.cost_price ?? '',
         sell_price: product.sell_price ?? '',
-        reorder_point: product.reorder_point ?? '',
-        qty_on_hand: product.qty_on_hand ?? '',
         image_url: product.image_url || ''
       });
       setImagePreview(product.image_url || '');
     } else {
-      setForm({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', cost_price: '', sell_price: '', reorder_point: '', qty_on_hand: '', image_url: '' });
+      setForm({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', image_url: '' });
       setImagePreview('');
     }
     setImageFile(null);
@@ -63,10 +60,7 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
   const handleSubmit = () => {
     const payload: any = { 
       ...form, 
-      cost_price: Number(form.cost_price), 
-      sell_price: Number(form.sell_price), 
-      reorder_point: Number(form.reorder_point), 
-      qty_on_hand: form.qty_on_hand === '' ? undefined : Number(form.qty_on_hand)
+      sell_price: Number(form.sell_price)
     };
     if (imageFile) payload.image = imageFile;
     // If image was deleted and no new image is uploaded, remove image_url from payload
@@ -76,100 +70,445 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
     onSubmit(payload);
   };
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{
-      sx: {
-        background: 'rgba(255,255,255,0.85)',
-        backdropFilter: 'blur(18px)',
-        borderRadius: 5,
-        boxShadow: '0 8px 40px 0 rgba(59,130,246,0.18)',
-        border: '1.5px solid rgba(59,130,246,0.10)',
-        p: { xs: 1.5, sm: 3 },
-      }
-    }}>
-      <DialogTitle sx={{
-        fontWeight: 800,
-        fontSize: { xs: '1.3rem', sm: '1.7rem' },
-        color: '#0f172a',
-        letterSpacing: '-0.01em',
-        pb: 0.5,
-      }}>{product ? 'Edit Product' : 'Add New Product'}</DialogTitle>
-      <DialogContent sx={{
-        mt: 0.5,
-        px: { xs: 0, sm: 1 },
-      }}>
-        <Grid container spacing={2} sx={{ mt: 0 }}>
-          <Grid item xs={6}><TextField fullWidth label="Brand Name" value={form.brand_name} onChange={e => set('brand_name', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Generic Name" value={form.generic_name} onChange={e => set('generic_name', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Category" value={form.category} onChange={e => set('category', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Subcategory" value={form.subcategory} onChange={e => set('subcategory', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
-          
+    <Dialog 
+      open={open} 
+      onClose={onClose} 
+      fullWidth 
+      maxWidth="md"
+      PaperProps={{
+        sx: {
+          background: 'rgba(255, 255, 255, 0.95)',
+          backdropFilter: 'blur(20px)',
+          borderRadius: 4,
+          boxShadow: '0 20px 60px rgba(0, 0, 0, 0.15)',
+          border: '1px solid rgba(0, 0, 0, 0.08)',
+          overflow: 'hidden',
+        }
+      }}
+    >
+      {/* Header */}
+      <DialogTitle 
+        sx={{
+          fontWeight: 800,
+          fontSize: '1.75rem',
+          color: '#1e293b',
+          letterSpacing: '-0.02em',
+          pb: 1.5,
+          pt: 3,
+          px: 3,
+          background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.05) 0%, rgba(147, 51, 234, 0.05) 100%)',
+          borderBottom: '1px solid rgba(0, 0, 0, 0.06)',
+        }}
+      >
+        {product ? 'Edit Product' : 'Add New Product'}
+      </DialogTitle>
+
+      <DialogContent sx={{ px: 3, py: 3 }}>
+        <Grid container spacing={3}>
+          {/* Basic Information Section */}
+          <Grid item xs={12}>
+            <Typography 
+              variant="subtitle1" 
+              sx={{ 
+                fontWeight: 700, 
+                color: '#1e293b',
+                mb: 2,
+                fontSize: '1rem',
+                letterSpacing: '-0.01em'
+              }}
+            >
+              Basic Information
+            </Typography>
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField 
+              fullWidth 
+              label="Brand Name" 
+              value={form.brand_name} 
+              onChange={e => set('brand_name', e.target.value)} 
+              required 
+              variant="outlined"
+              InputProps={{ 
+                sx: { 
+                  borderRadius: 2.5,
+                  bgcolor: '#ffffff',
+                  fontSize: '0.95rem',
+                  fontWeight: 500,
+                  '&:focus-within': {
+                    bgcolor: '#ffffff',
+                  }
+                } 
+              }}
+              InputLabelProps={{
+                sx: {
+                  fontWeight: 600,
+                  color: '#64748b',
+                }
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': {
+                    borderColor: 'rgba(0, 0, 0, 0.12)',
+                    borderWidth: '1.5px',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: '#3b82f6',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#3b82f6',
+                    borderWidth: '2px',
+                  },
+                },
+              }}
+            />
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField 
+              fullWidth 
+              label="Generic Name" 
+              value={form.generic_name} 
+              onChange={e => set('generic_name', e.target.value)} 
+              required 
+              variant="outlined"
+              InputProps={{ 
+                sx: { 
+                  borderRadius: 2.5,
+                  bgcolor: '#ffffff',
+                  fontSize: '0.95rem',
+                  fontWeight: 500,
+                } 
+              }}
+              InputLabelProps={{
+                sx: {
+                  fontWeight: 600,
+                  color: '#64748b',
+                }
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': {
+                    borderColor: 'rgba(0, 0, 0, 0.12)',
+                    borderWidth: '1.5px',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: '#3b82f6',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#3b82f6',
+                    borderWidth: '2px',
+                  },
+                },
+              }}
+            />
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField 
+              fullWidth 
+              label="Category" 
+              value={form.category} 
+              onChange={e => set('category', e.target.value)} 
+              required 
+              variant="outlined"
+              InputProps={{ 
+                sx: { 
+                  borderRadius: 2.5,
+                  bgcolor: '#ffffff',
+                  fontSize: '0.95rem',
+                  fontWeight: 500,
+                } 
+              }}
+              InputLabelProps={{
+                sx: {
+                  fontWeight: 600,
+                  color: '#64748b',
+                }
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': {
+                    borderColor: 'rgba(0, 0, 0, 0.12)',
+                    borderWidth: '1.5px',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: '#3b82f6',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#3b82f6',
+                    borderWidth: '2px',
+                  },
+                },
+              }}
+            />
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField 
+              fullWidth 
+              label="Subcategory" 
+              value={form.subcategory} 
+              onChange={e => set('subcategory', e.target.value)} 
+              required 
+              variant="outlined"
+              InputProps={{ 
+                sx: { 
+                  borderRadius: 2.5,
+                  bgcolor: '#ffffff',
+                  fontSize: '0.95rem',
+                  fontWeight: 500,
+                } 
+              }}
+              InputLabelProps={{
+                sx: {
+                  fontWeight: 600,
+                  color: '#64748b',
+                }
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': {
+                    borderColor: 'rgba(0, 0, 0, 0.12)',
+                    borderWidth: '1.5px',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: '#3b82f6',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#3b82f6',
+                    borderWidth: '2px',
+                  },
+                },
+              }}
+            />
+          </Grid>
+
+          {/* Pricing Section */}
+          <Grid item xs={12}>
+            <Typography 
+              variant="subtitle1" 
+              sx={{ 
+                fontWeight: 700, 
+                color: '#1e293b',
+                mb: 2,
+                mt: 1,
+                fontSize: '1rem',
+                letterSpacing: '-0.01em'
+              }}
+            >
+              Pricing
+            </Typography>
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField 
+              fullWidth 
+              label="Sell Price" 
+              type="number" 
+              value={form.sell_price} 
+              onChange={e => set('sell_price', e.target.value)} 
+              required 
+              variant="outlined"
+              InputProps={{ 
+                sx: { 
+                  borderRadius: 2.5,
+                  bgcolor: '#ffffff',
+                  fontSize: '0.95rem',
+                  fontWeight: 600,
+                },
+                startAdornment: <Typography sx={{ color: '#64748b', mr: 1, fontWeight: 600 }}>₱</Typography>
+              }}
+              InputLabelProps={{
+                sx: {
+                  fontWeight: 600,
+                  color: '#64748b',
+                }
+              }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': {
+                    borderColor: 'rgba(0, 0, 0, 0.12)',
+                    borderWidth: '1.5px',
+                  },
+                  '&:hover fieldset': {
+                    borderColor: '#10b981',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#10b981',
+                    borderWidth: '2px',
+                  },
+                },
+              }}
+            />
+          </Grid>
+
           {/* Image Upload Section */}
           <Grid item xs={12}>
-            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700, color: '#0f172a', letterSpacing: '-0.01em' }}>Product Image</Typography>
-            <Box sx={{ border: '2px dashed #3b82f6', borderRadius: 3, p: 2, textAlign: 'center', bgcolor: 'rgba(59,130,246,0.03)', transition: 'border-color 0.2s', '&:hover': { borderColor: '#2563eb' } }}>
-              {imagePreview ? (
-                <Box sx={{ position: 'relative', display: 'inline-block' }}>
-                  <img 
-                    src={imagePreview} 
-                    alt="Product preview" 
-                    style={{ 
-                      maxWidth: '200px', 
-                      maxHeight: '200px', 
-                      objectFit: 'contain',
-                      borderRadius: '16px',
-                      boxShadow: '0 2px 16px rgba(59,130,246,0.10)'
-                    }} 
-                  />
-                  <IconButton
-                    onClick={handleRemoveImage}
-                    sx={{ 
-                      position: 'absolute', 
-                      top: -10, 
-                      right: -10, 
-                      bgcolor: '#3b82f6', 
-                      color: 'white',
-                      boxShadow: '0 2px 8px rgba(59,130,246,0.18)',
-                      '&:hover': { bgcolor: '#2563eb' }
-                    }}
-                    size="small"
-                  >
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </Box>
-              ) : (
-                <Box>
-                  <CloudUploadIcon sx={{ fontSize: 48, color: '#3b82f6', mb: 1 }} />
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2, color: '#64748b' }}>
-                    Click to upload product image
-                  </Typography>
-                  <Button
-                    variant="outlined"
-                    component="label"
-                    startIcon={<CloudUploadIcon />}
-                    sx={{ textTransform: 'none', borderRadius: 3, borderColor: '#3b82f6', color: '#3b82f6', fontWeight: 700, '&:hover': { borderColor: '#2563eb', bgcolor: 'rgba(59,130,246,0.07)' } }}
-                  >
-                    Choose Image
-                    <input
-                      type="file"
-                      hidden
-                      accept="image/*"
-                      onChange={handleImageUpload}
+            <Box sx={{ mt: 1 }}>
+              <Typography 
+                variant="subtitle1" 
+                sx={{ 
+                  fontWeight: 700, 
+                  color: '#1e293b',
+                  mb: 2,
+                  fontSize: '1rem',
+                  letterSpacing: '-0.01em'
+                }}
+              >
+                Product Image
+              </Typography>
+              <Box 
+                sx={{ 
+                  border: '2px dashed rgba(59, 130, 246, 0.3)', 
+                  borderRadius: 3, 
+                  p: 3, 
+                  textAlign: 'center', 
+                  bgcolor: 'rgba(59, 130, 246, 0.02)',
+                  transition: 'all 0.3s ease',
+                  '&:hover': { 
+                    borderColor: '#3b82f6',
+                    bgcolor: 'rgba(59, 130, 246, 0.05)',
+                    transform: 'translateY(-2px)',
+                  } 
+                }}
+              >
+                {imagePreview ? (
+                  <Box sx={{ position: 'relative', display: 'inline-block' }}>
+                    <img 
+                      src={imagePreview} 
+                      alt="Product preview" 
+                      style={{ 
+                        maxWidth: '240px', 
+                        maxHeight: '240px', 
+                        objectFit: 'contain',
+                        borderRadius: '12px',
+                        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)'
+                      }} 
                     />
-                  </Button>
-                </Box>
-              )}
+                    <IconButton
+                      onClick={handleRemoveImage}
+                      sx={{ 
+                        position: 'absolute', 
+                        top: -8, 
+                        right: -8, 
+                        bgcolor: '#ef4444', 
+                        color: 'white',
+                        boxShadow: '0 4px 12px rgba(239, 68, 68, 0.3)',
+                        width: 32,
+                        height: 32,
+                        '&:hover': { 
+                          bgcolor: '#dc2626',
+                          transform: 'scale(1.1)',
+                        }
+                      }}
+                      size="small"
+                    >
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                ) : (
+                  <Box>
+                    <CloudUploadIcon sx={{ fontSize: 56, color: '#3b82f6', mb: 1.5, opacity: 0.8 }} />
+                    <Typography 
+                      variant="body2" 
+                      sx={{ 
+                        mb: 2.5, 
+                        color: '#64748b',
+                        fontWeight: 500,
+                        fontSize: '0.95rem'
+                      }}
+                    >
+                      Click to upload product image
+                    </Typography>
+                    <Button
+                      variant="outlined"
+                      component="label"
+                      startIcon={<CloudUploadIcon />}
+                      sx={{ 
+                        textTransform: 'none', 
+                        borderRadius: 2.5, 
+                        borderColor: '#3b82f6', 
+                        color: '#3b82f6', 
+                        fontWeight: 600,
+                        px: 3,
+                        py: 1,
+                        borderWidth: '1.5px',
+                        '&:hover': { 
+                          borderColor: '#2563eb', 
+                          bgcolor: 'rgba(59, 130, 246, 0.08)',
+                          borderWidth: '1.5px',
+                        } 
+                      }}
+                    >
+                      Choose Image
+                      <input
+                        type="file"
+                        hidden
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                      />
+                    </Button>
+                  </Box>
+                )}
+              </Box>
             </Box>
           </Grid>
-          
-          <Grid item xs={6}><TextField fullWidth label="Cost Price" type="number" value={form.cost_price} onChange={e => set('cost_price', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Sell Price" type="number" value={form.sell_price} onChange={e => set('sell_price', e.target.value)} required InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Reorder Point" type="number" value={form.reorder_point} onChange={e => set('reorder_point', e.target.value)} InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
-          <Grid item xs={6}><TextField fullWidth label="Qty On Hand" type="number" value={form.qty_on_hand} onChange={e => set('qty_on_hand', e.target.value)} InputProps={{ sx: { borderRadius: 3, bgcolor: '#f8fafc', fontWeight: 600 } }} /></Grid>
         </Grid>
       </DialogContent>
-      <DialogActions sx={{ px: 2, pb: 2, pt: 1, justifyContent: 'flex-end', gap: 2 }}>
-        <Button onClick={onClose} sx={{ borderRadius: 3, fontWeight: 700, color: '#64748b', bgcolor: 'transparent', '&:hover': { bgcolor: '#f1f5f9' } }}>Cancel</Button>
-        <Button variant="contained" onClick={handleSubmit} sx={{ borderRadius: 3, fontWeight: 700, bgcolor: '#3b82f6', boxShadow: '0 2px 8px rgba(59,130,246,0.10)', '&:hover': { bgcolor: '#2563eb' } }}>{product ? 'Save' : 'Add'}</Button>
+
+      <DialogActions 
+        sx={{ 
+          px: 3, 
+          pb: 3, 
+          pt: 2, 
+          justifyContent: 'flex-end', 
+          gap: 2,
+          borderTop: '1px solid rgba(0, 0, 0, 0.06)',
+          bgcolor: 'rgba(248, 250, 252, 0.5)',
+        }}
+      >
+        <Button 
+          onClick={onClose} 
+          sx={{ 
+            borderRadius: 2.5, 
+            fontWeight: 600, 
+            color: '#64748b', 
+            bgcolor: 'transparent', 
+            px: 3,
+            py: 1,
+            textTransform: 'none',
+            fontSize: '0.95rem',
+            '&:hover': { 
+              bgcolor: '#f1f5f9',
+              color: '#475569',
+            } 
+          }}
+        >
+          Cancel
+        </Button>
+        <Button 
+          variant="contained" 
+          onClick={handleSubmit} 
+          sx={{ 
+            borderRadius: 2.5, 
+            fontWeight: 600, 
+            bgcolor: '#3b82f6', 
+            px: 3,
+            py: 1,
+            textTransform: 'none',
+            fontSize: '0.95rem',
+            boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)',
+            '&:hover': { 
+              bgcolor: '#2563eb',
+              boxShadow: '0 6px 16px rgba(59, 130, 246, 0.35)',
+              transform: 'translateY(-1px)',
+            },
+            transition: 'all 0.2s ease',
+          }}
+        >
+          {product ? 'Save Changes' : 'Add Product'}
+        </Button>
       </DialogActions>
     </Dialog>
   );

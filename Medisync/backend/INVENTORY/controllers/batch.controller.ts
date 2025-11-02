@@ -1,15 +1,7 @@
 import { Request, Response } from 'express';
 import * as BatchModel from '../models/inventoryBatch.model';
 
-export const createBatch = async (req: Request, res: Response) => {
-  try {
-    const batch = await BatchModel.createBatch(req.body);
-    res.status(201).json(batch);
-  } catch (error: any) {
-    res.status(400).json({ message: 'Failed to create batch', error: error.message });
-  }
-};
-
+// List batches by product (now from inventory_receive_stock_items)
 export const listBatchesByProduct = async (req: Request, res: Response) => {
   try {
     const batches = await BatchModel.listBatchesByProduct(req.params.product_id);
@@ -19,21 +11,16 @@ export const listBatchesByProduct = async (req: Request, res: Response) => {
   }
 };
 
-export const updateBatch = async (req: Request, res: Response) => {
+// Get batch details by id (from inventory_receive_stock_items)
+export const getBatchById = async (req: Request, res: Response) => {
   try {
-    const updated = await BatchModel.updateBatch(req.params.id, req.body);
-    if (!updated) return res.status(404).json({ message: 'Batch not found or no changes' });
-    res.json(updated);
+    const batch = await BatchModel.getBatchById(req.params.id);
+    if (!batch) return res.status(404).json({ message: 'Batch not found' });
+    res.json(batch);
   } catch (error: any) {
-    res.status(400).json({ message: 'Failed to update batch', error: error.message });
+    res.status(500).json({ message: 'Failed to fetch batch', error: error.message });
   }
 };
 
-export const deleteBatch = async (req: Request, res: Response) => {
-  try {
-    await BatchModel.deleteBatch(req.params.id);
-    res.status(204).send();
-  } catch (error: any) {
-    res.status(500).json({ message: 'Failed to delete batch', error: error.message });
-  }
-};
+// Note: Batch creation/update/deletion is now handled through receive stock transactions
+// Use the receive stock endpoints to manage batches as part of receiving operations

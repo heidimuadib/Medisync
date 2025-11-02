@@ -6,39 +6,60 @@ import { protect } from '../../src/api/middleware/auth.middleware';
 const router = Router();
 
 // Product CRUD routes
-router.post('/', productController.createProduct);
-router.get('/', productController.listProducts);
-router.get('/:id', productController.getProductById);
-router.put('/:id', productController.updateProduct);
-router.delete('/:id', productController.deleteProduct);
+router.post('/', protect, productController.createProduct);
+router.get('/', protect, productController.listProducts);
+router.get('/:id', protect, productController.getProductById);
+router.put('/:id', protect, productController.updateProduct);
+router.delete('/:id', protect, productController.deleteProduct);
 
 // Image management routes
-router.delete('/:id/image', productController.deleteProductImage);
+router.delete('/:id/image', protect, productController.deleteProductImage);
 
 
 // Stock management routes
 router.post('/:id/receive', protect, async (req, res) => {
   const client = await pool.connect();
   try {
-    const id = req.params.id;
-    const { quantity, batch_number, expiry_date } = req.body || {};
+    const productId = req.params.id;
+    const {
+      quantity,
+      batch_number,
+      expiry_date,
+      cost_price,
+      supplier_id,
+      reference_no,
+      receive_date,
+      remarks
+    } = req.body || {};
+
+    if (!quantity || quantity <= 0) {
+      return res.status(400).json({ message: 'quantity is required and must be > 0' });
+    }
+    if (cost_price === undefined || cost_price === null) {
+      return res.status(400).json({ message: 'cost_price is required' });
+    }
+
     await client.query('BEGIN');
-    const batch = await client.query(
-      'INSERT INTO inventory_product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1,$2,$3,$4) RETURNING *',
-      [id, batch_number, expiry_date, quantity]
+
+    // Create or reuse a receiving header for this request
+    const headerRes = await client.query(
+      `INSERT INTO inventory_receive_stocks (supplier_id, reference_no, receive_date, remarks, created_by)
+       VALUES ($1, $2, COALESCE($3::date, CURRENT_DATE), $4, $5)
+       RETURNING *`,
+      [supplier_id || null, reference_no || null, receive_date || null, remarks || null, (req as any).user?.id || null]
     );
-    await client.query(
-      'INSERT INTO inventory_stock_movements (product_id, batch_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5,$6)',
-      [id, batch.rows[0].id, 'RECEIVE', quantity, 'Manual receive', (req as any).user?.id || null]
+    const receiveId = headerRes.rows[0].id;
+
+    // Insert receive item (subtotal computed by trigger)
+    const itemRes = await client.query(
+      `INSERT INTO inventory_receive_stock_items (receive_stock_id, product_id, batch_no, expiry_date, quantity, cost_price, subtotal)
+       VALUES ($1, $2, $3, $4, $5, $6, 0)
+       RETURNING *`,
+      [receiveId, productId, batch_number || null, expiry_date || null, Number(quantity), Number(cost_price)]
     );
-    
-    // Update the product's qty_on_hand
-    await client.query(
-      'UPDATE inventory_products SET qty_on_hand = qty_on_hand + $1, updated_at = NOW() WHERE id = $2',
-      [quantity, id]
-    );
+
     await client.query('COMMIT');
-    res.status(201).json(batch.rows[0]);
+    res.status(201).json({ receive: headerRes.rows[0], item: itemRes.rows[0] });
   } catch (error: any) {
     await client.query('ROLLBACK');
     res.status(400).json({ message: 'Failed to receive stock', error: error.message });
@@ -50,31 +71,39 @@ router.post('/:id/receive', protect, async (req, res) => {
 router.post('/:id/adjust', protect, async (req, res) => {
   const client = await pool.connect();
   try {
-    const id = req.params.id;
-    const { new_quantity, reason } = req.body || {};
+    const productId = req.params.id;
+    const { new_quantity } = req.body || {};
+    if (new_quantity === undefined || new_quantity === null || isNaN(Number(new_quantity))) {
+      return res.status(400).json({ message: 'new_quantity is required' });
+    }
     await client.query('BEGIN');
     
-    // Get current quantity
-    const currentRes = await client.query('SELECT qty_on_hand FROM inventory_products WHERE id = $1', [id]);
-    const currentQty = Number(currentRes.rows[0]?.qty_on_hand || 0);
-    const delta = Number(new_quantity) - currentQty;
+    // Note: Manual stock adjustment now requires batch_no
+    // This endpoint should be updated to accept batch_no, or create a default batch
+    // For now, we'll update the first batch found for this product
+    const q = Number(new_quantity);
+    const batchCheck = await client.query(
+      'SELECT id, batch_no FROM inventory_stock_items WHERE product_id = $1 LIMIT 1',
+      [productId]
+    );
     
-    if (delta === 0) {
-      await client.query('COMMIT');
-      return res.json({ ok: true, message: 'No change' });
+    if (batchCheck.rows.length > 0) {
+      // Update existing batch
+      await client.query(
+        `UPDATE inventory_stock_items 
+         SET quantity_on_hand = $1, last_updated = NOW() 
+         WHERE id = $2`,
+        [q, batchCheck.rows[0].id]
+    );
+    } else {
+      // Create new batch with default batch_no
+    await client.query(
+        `INSERT INTO inventory_stock_items(product_id, batch_no, quantity_on_hand, last_updated)
+         VALUES ($1, 'ADJ-' || TO_CHAR(NOW(), 'YYYYMMDD'), $2, NOW())`,
+        [productId, q]
+    );
     }
-    
-    // Update the product quantity
-    await client.query(
-      'UPDATE inventory_products SET qty_on_hand = $1, updated_at = NOW() WHERE id = $2',
-      [Number(new_quantity), id]
-    );
-    
-    // Record the stock movement
-    await client.query(
-      'INSERT INTO inventory_stock_movements (product_id, movement_type, quantity, reason, performed_by) VALUES ($1,$2,$3,$4,$5)',
-      [id, 'ADJUST', delta, reason || 'Stock adjustment', (req as any).user?.id || null]
-    );
+
     await client.query('COMMIT');
     res.json({ ok: true });
   } catch (error: any) {

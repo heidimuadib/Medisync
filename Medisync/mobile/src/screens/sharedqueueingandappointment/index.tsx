@@ -798,10 +798,10 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
       }}
     >
       <View style={styles.modalOverlayContainer}>
-        <TouchableOpacity 
+      <TouchableOpacity 
           style={styles.modalOverlayBackdrop}
-          activeOpacity={1} 
-          onPress={handleClose}
+        activeOpacity={1} 
+        onPress={handleClose}
         />
         <KeyboardAvoidingView
           style={styles.modalContent}

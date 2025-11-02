@@ -169,63 +169,63 @@ export default function PatientDashboard() {
         <ProfileScreen onClose={() => setShowProfile(false)} />
       ) : (
         <>
-          <Header 
-            userName={user?.first_name}
-            onProfilePress={handleProfilePress}
-            onNotificationsPress={handleNotificationsPress}
-          />
-          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            {/* Patient Selection Info */}
-            {hasMultiplePatients() && selectedPatient && (
-              <View style={styles.patientInfoContainer}>
-                <Text style={styles.patientInfoLabel}>Managing:</Text>
-                <TouchableOpacity 
-                  style={styles.patientInfoCard}
-                  onPress={() => setShowPatientSelector(true)}
-                >
-                  <Text style={styles.patientInfoText}>
-                    {selectedPatient.first_name} {selectedPatient.last_name}
-                    {selectedPatient.relationship_to_user !== 'SELF' && 
-                      ` (${selectedPatient.relationship_to_user.toLowerCase()})`
-                    }
-                  </Text>
-                  <Text style={styles.changePatientText}>Tap to change</Text>
-                </TouchableOpacity>
-              </View>
+        <Header 
+          userName={user?.first_name}
+          onProfilePress={handleProfilePress}
+          onNotificationsPress={handleNotificationsPress}
+        />
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {/* Patient Selection Info */}
+          {hasMultiplePatients() && selectedPatient && (
+            <View style={styles.patientInfoContainer}>
+              <Text style={styles.patientInfoLabel}>Managing:</Text>
+              <TouchableOpacity 
+                style={styles.patientInfoCard}
+                onPress={() => setShowPatientSelector(true)}
+              >
+                <Text style={styles.patientInfoText}>
+                  {selectedPatient.first_name} {selectedPatient.last_name}
+                  {selectedPatient.relationship_to_user !== 'SELF' && 
+                    ` (${selectedPatient.relationship_to_user.toLowerCase()})`
+                  }
+                </Text>
+                <Text style={styles.changePatientText}>Tap to change</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          <>
+            {/* Patient Management Link */}
+            {hasMultiplePatients() && (
+              <TouchableOpacity 
+                style={styles.managePatientsButton}
+                onPress={() => (navigation as any).navigate('PatientManagementScreen')}
+              >
+                <Text style={styles.managePatientsText}>👥 Manage Patients</Text>
+              </TouchableOpacity>
             )}
-            <>
-              {/* Patient Management Link */}
-              {hasMultiplePatients() && (
-                <TouchableOpacity 
-                  style={styles.managePatientsButton}
-                  onPress={() => (navigation as any).navigate('PatientManagementScreen')}
-                >
-                  <Text style={styles.managePatientsText}>👥 Manage Patients</Text>
-                </TouchableOpacity>
-              )}
-            </>
-            
-            <Greeting name={user?.first_name} />
-            <TodayMedications 
-              meds={[
-                { id: '1', name: 'Amoxicillin 500mg', time: '8:00 AM', status: 'taken' },
-                { id: '2', name: 'Vitamin D3 1000IU', time: '12:00 PM', status: 'upcoming' },
-              ]}
-              onLogMedicine={handleLogMedicine}
-            />
-            <QueueStatus 
-              joined={false}
-              onJoin={handleJoinQueue}
-              onView={handleViewQueue}
-            />
-            <NextAppointment 
-              doctor="Dr. Smith" 
-              date="Mon, Sep 30" 
-              time="10:30 AM"
-              onReschedule={handleReschedule}
-              onView={handleViewAppointment}
-            />
-          </ScrollView>
+          </>
+          
+          <Greeting name={user?.first_name} />
+          <TodayMedications 
+            meds={[
+              { id: '1', name: 'Amoxicillin 500mg', time: '8:00 AM', status: 'taken' },
+              { id: '2', name: 'Vitamin D3 1000IU', time: '12:00 PM', status: 'upcoming' },
+            ]}
+            onLogMedicine={handleLogMedicine}
+          />
+          <QueueStatus 
+            joined={false}
+            onJoin={handleJoinQueue}
+            onView={handleViewQueue}
+          />
+          <NextAppointment 
+            doctor="Dr. Smith" 
+            date="Mon, Sep 30" 
+            time="10:30 AM"
+            onReschedule={handleReschedule}
+            onView={handleViewAppointment}
+          />
+        </ScrollView>
         </>
       )}
       

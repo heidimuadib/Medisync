@@ -22,7 +22,6 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive
           <TableCell sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Category</TableCell>
           <TableCell sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Subcategory</TableCell>
           <TableCell sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Supplier</TableCell>
-          <TableCell align="right" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Qty On Hand</TableCell>
           <TableCell align="right" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Sell Price</TableCell>
           <TableCell align="center" width={220} sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Actions</TableCell>
         </TableRow>
@@ -35,7 +34,6 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive
             <TableCell>{product.category}</TableCell>
             <TableCell>{product.subcategory}</TableCell>
             <TableCell>{product.supplier || '-'}</TableCell>
-            <TableCell align="right">{product.qty_on_hand}</TableCell>
             <TableCell align="right">₱{Number(product.sell_price).toFixed(2)}</TableCell>
             <TableCell align="center">
               <IconButton color="primary" onClick={() => onEdit(product)} size="small" title="Edit" sx={{ mx: 0.5, bgcolor: '#f0f4ff', borderRadius: 2, boxShadow: '0 2px 8px rgba(59,130,246,0.10)', transition: 'all 0.2s', '&:hover': { bgcolor: '#3b82f6', color: '#fff' } }}>

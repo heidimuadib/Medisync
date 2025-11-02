@@ -13,6 +13,7 @@ import notificationsRoutes from './notifications.routes';
 import staffRoutes from './staff.routes';
 import inventoryApiRoutes from '../../../INVENTORY/routes/inventory.api.routes';
 import productRoutes from '../../../INVENTORY/routes/product.routes';
+import supplierRoutes from '../../../INVENTORY/routes/supplier.routes';
 import posRoutes from '../../../POS/routes/pos.routes';
 import posDashboardRoutes from '../../../POS/routes/pos-dashboard.routes';
 
@@ -175,6 +176,7 @@ router.get('/conversations', protect, async (req, res) => {
 });
 router.use('/inventory', inventoryApiRoutes);
 router.use('/inventory/product', productRoutes);
+// Note: /inventory/suppliers is handled by inventoryApiRoutes above
 router.use('/pos', posRoutes);
 router.use('/pos-dashboard', posDashboardRoutes);
 // Other routes will be added here

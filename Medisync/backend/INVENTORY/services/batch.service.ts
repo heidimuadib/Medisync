@@ -1,6 +1,8 @@
 import * as BatchModel from '../models/inventoryBatch.model';
 
-export const createBatch = BatchModel.createBatch;
+// Batch operations now read from inventory_receive_stock_items
 export const listBatchesByProduct = BatchModel.listBatchesByProduct;
-export const updateBatch = BatchModel.updateBatch;
-export const deleteBatch = BatchModel.deleteBatch;
+export const getBatchById = BatchModel.getBatchById;
+
+// Note: Batch creation/update/deletion is now handled through receive stock transactions
+// Use the receive stock endpoints to manage batches

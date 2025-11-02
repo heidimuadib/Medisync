@@ -17,6 +17,7 @@ import ProductList from '../INVENTORY/Products/director/ProductList';
 import ReceiveStock from '../INVENTORY/StockManagement/director/ReceiveStock';
 import SupplierList from '../INVENTORY/Suppliers/director/SupplierList';
 import Reports from '../INVENTORY/Reports/director/Reports';
+import StockItems from '../INVENTORY/StockItems/director/StockItems';
 // POS screens
 import POS from '../POS/pos/UI/POS';
 // POS Admin screens
@@ -84,6 +85,11 @@ function AppRoutes() {
           <Route path="/inventory/receive" element={
             <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
               <ReceiveStock />
+            </ProtectedRoute>
+          } />
+          <Route path="/inventory/stock-items" element={
+            <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
+              <StockItems />
             </ProtectedRoute>
           } />
           <Route path="/inventory/suppliers" element={

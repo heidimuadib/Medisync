@@ -294,34 +294,34 @@ export default function StaffQueueContainer() {
         </View>
 
         <View style={styles.searchRow}>
-          <View style={styles.searchContainer}>
-            <Text style={styles.searchIcon}>⚙️</Text>
-            <TouchableOpacity
-              style={styles.dropdownTrigger}
-              onPress={() => setStatusPickerOpen(true)}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.dropdownTriggerText}>
-                {(filters as any)?.status ? String((filters as any).status) : 'All Statuses'}
-              </Text>
-              <Text style={styles.dropdownCaret}>▾</Text>
+        <View style={styles.searchContainer}>
+          <Text style={styles.searchIcon}>⚙️</Text>
+          <TouchableOpacity
+            style={styles.dropdownTrigger}
+            onPress={() => setStatusPickerOpen(true)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.dropdownTriggerText}>
+              {(filters as any)?.status ? String((filters as any).status) : 'All Statuses'}
+            </Text>
+            <Text style={styles.dropdownCaret}>▾</Text>
+          </TouchableOpacity>
+          {(filters as any)?.status && (
+            <TouchableOpacity onPress={() => setFilters({ ...(filters || {}), status: undefined })} style={styles.clearButton}>
+              <Text style={styles.clearButtonText}>Clear</Text>
             </TouchableOpacity>
-            {(filters as any)?.status && (
-              <TouchableOpacity onPress={() => setFilters({ ...(filters || {}), status: undefined })} style={styles.clearButton}>
-                <Text style={styles.clearButtonText}>Clear</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-          
-          <TouchableOpacity 
+          )}
+        </View>
+        
+        <TouchableOpacity 
             style={styles.addQueueButton} 
             onPress={handleAddQueue}
-          >
+        >
             <Text style={styles.addQueueButtonText}>Add Queue</Text>
             <Text style={styles.addQueueIcon}>➕</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+        </TouchableOpacity>
+            </View>
+          </View>
           
 
       {/* Error States */}
@@ -471,15 +471,15 @@ export default function StaffQueueContainer() {
       />
 
       {/* Enhanced Queue Creation Modal with Email-First Approach */}
-      <PatientInfoStepper 
-        mode="queue"
-        visible={showAddQueueModal}
-        onSuccess={() => {
-          refreshQueue();
-          setShowAddQueueModal(false);
-        }}
-        onClose={() => setShowAddQueueModal(false)}
-      />
+    <PatientInfoStepper 
+      mode="queue"
+      visible={showAddQueueModal}
+      onSuccess={() => {
+        refreshQueue();
+        setShowAddQueueModal(false);
+      }}
+      onClose={() => setShowAddQueueModal(false)}
+    />
         </View>
       </View>
     </View>

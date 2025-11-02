@@ -3,45 +3,57 @@ import { pool } from '../../config/database';
 export interface InventoryBatch {
   id: string;
   product_id: string;
-  batch_number: string;
+  batch_no: string;
   expiry_date: Date;
   quantity: number;
-  created_at: Date;
-  updated_at: Date;
+  receive_stock_id: string;
+  cost_price: number;
+  subtotal: number;
+  created_at?: Date;
 }
 
-export const createBatch = async (batch: Omit<InventoryBatch, 'id' | 'created_at' | 'updated_at'>): Promise<InventoryBatch> => {
-  const { product_id, batch_number, expiry_date, quantity } = batch;
-  const { rows } = await pool.query(
-    'INSERT INTO inventory_product_batches (product_id, batch_number, expiry_date, quantity) VALUES ($1, $2, $3, $4) RETURNING *',
-    [product_id, batch_number, expiry_date, quantity]
-  );
-  return rows[0];
-};
-
+// List batches by product from inventory_receive_stock_items
 export const listBatchesByProduct = async (product_id: string): Promise<InventoryBatch[]> => {
-  const { rows } = await pool.query('SELECT * FROM inventory_product_batches WHERE product_id = $1 ORDER BY expiry_date ASC', [product_id]);
+  const { rows } = await pool.query(
+    `SELECT 
+      i.id,
+      i.product_id,
+      i.batch_no,
+      i.expiry_date,
+      i.quantity,
+      i.receive_stock_id,
+      i.cost_price,
+      i.subtotal,
+      rs.created_at
+    FROM inventory_receive_stock_items i
+    JOIN inventory_receive_stocks rs ON i.receive_stock_id = rs.id
+    WHERE i.product_id = $1 AND i.quantity > 0
+    ORDER BY i.expiry_date ASC`,
+    [product_id]
+  );
   return rows;
 };
 
-export const updateBatch = async (id: string, updates: Partial<Omit<InventoryBatch, 'id' | 'created_at' | 'updated_at'>>): Promise<InventoryBatch | null> => {
-  const setClauses: string[] = [];
-  const values: any[] = [];
-  let paramIndex = 1;
-  for (const [key, value] of Object.entries(updates)) {
-    if (value !== undefined && value !== null) {
-      setClauses.push(`${key} = $${paramIndex}`);
-      values.push(value);
-      paramIndex++;
-    }
-  }
-  if (setClauses.length === 0) return null;
-  values.push(id);
-  const query = `UPDATE inventory_product_batches SET ${setClauses.join(', ')} WHERE id = $${paramIndex} RETURNING *`;
-  const { rows } = await pool.query(query, values);
+// Get batch details by receive_stock_item id
+export const getBatchById = async (id: string): Promise<InventoryBatch | null> => {
+  const { rows } = await pool.query(
+    `SELECT 
+      i.id,
+      i.product_id,
+      i.batch_no,
+      i.expiry_date,
+      i.quantity,
+      i.receive_stock_id,
+      i.cost_price,
+      i.subtotal,
+      rs.created_at
+    FROM inventory_receive_stock_items i
+    JOIN inventory_receive_stocks rs ON i.receive_stock_id = rs.id
+    WHERE i.id = $1`,
+    [id]
+  );
   return rows[0] || null;
 };
 
-export const deleteBatch = async (id: string): Promise<void> => {
-  await pool.query('DELETE FROM inventory_product_batches WHERE id = $1', [id]);
-};
+// Note: Batch creation/deletion/update is now handled through inventory_receive_stock_items
+// which are part of receiving transactions. Use receive stock endpoints instead.

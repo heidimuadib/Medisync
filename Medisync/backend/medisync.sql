@@ -891,6 +891,7 @@ CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens(user_id);
 CREATE TABLE inventory_suppliers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(255) NOT NULL,
+    code VARCHAR(20), -- Short code for batch generation (e.g., "MED")
     contact_person VARCHAR(100),
     phone_number VARCHAR(30),
     email VARCHAR(255),
@@ -899,84 +900,520 @@ CREATE TABLE inventory_suppliers (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Add code column if it doesn't exist
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'inventory_suppliers' AND column_name = 'code'
+  ) THEN
+    ALTER TABLE inventory_suppliers ADD COLUMN code VARCHAR(20);
+    CREATE INDEX IF NOT EXISTS idx_inventory_suppliers_code ON inventory_suppliers(code);
+  END IF;
+END $$;
+
 -- Table: inventory_products (simplified structure)
 CREATE TABLE inventory_products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     brand_name VARCHAR(150) NOT NULL,          -- e.g., "Biogesic 500mg"
     generic_name VARCHAR(150) NOT NULL,        -- e.g., "Paracetamol"
+    code VARCHAR(20),                          -- Short code for batch generation (e.g., "AMP" for Amoxicillin)
     category VARCHAR(100) NOT NULL,            -- e.g., "Over-the-Counter (OTC) Medicines"
     subcategory VARCHAR(100) NOT NULL,         -- e.g., "Analgesics & Antipyretics"
     supplier_id UUID REFERENCES inventory_suppliers(id) ON DELETE SET NULL,
-    qty_on_hand INT DEFAULT 0,                 -- current stock
+    -- qty_on_hand removed - now tracked in inventory_stock_items.quantity_on_hand
+    -- next_expiry removed - now tracked in inventory_stock_items.next_expiry
     reorder_point INT DEFAULT 0,               -- minimum stock threshold
     cost_price DECIMAL(10,2) NOT NULL,         -- purchase cost per unit
     sell_price DECIMAL(10,2) NOT NULL,         -- selling price per unit
-    next_expiry DATE,                          -- earliest batch expiry
       image_url VARCHAR(500),
     is_active BOOLEAN DEFAULT true,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Indexes for performance
+-- Add code column if it doesn't exist
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'inventory_products' AND column_name = 'code'
+  ) THEN
+    ALTER TABLE inventory_products ADD COLUMN code VARCHAR(20);
+    CREATE INDEX IF NOT EXISTS idx_inventory_products_code ON inventory_products(code);
+  END IF;
+END $$;
+
+-- Indexes for performance (basic indexes)
 CREATE INDEX idx_inventory_products_supplier_id ON inventory_products(supplier_id);
-CREATE INDEX idx_inventory_products_category ON inventory_products(category);
 CREATE INDEX idx_inventory_products_subcategory ON inventory_products(subcategory);
 CREATE INDEX idx_inventory_products_brand_name ON inventory_products(brand_name);
 CREATE INDEX idx_inventory_products_generic_name ON inventory_products(generic_name);
+-- Note: idx_inventory_products_category will be created after qty_on_hand migration below
 
--- Table: inventory_product_batches (for tracking individual batches)
-CREATE TABLE inventory_product_batches (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE CASCADE,
-    batch_number VARCHAR(100) NOT NULL,
-    expiry_date DATE NOT NULL,
-    quantity INT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
-    CONSTRAINT unique_inventory_product_batch UNIQUE (product_id, batch_number)
+-- Table: inventory_product_batches REMOVED
+-- Batch tracking is now handled by inventory_receive_stock_items (batch_no, expiry_date, quantity)
+
+-- Table: inventory_stock_movements REMOVED
+-- Stock movements are now tracked via inventory_receive_stock_items (receiving) and pos_sales (sales)
+-- Batch tracking moved to inventory_receive_stock_items (batch_no, expiry_date)
+
+-- Remove qty_on_hand column from inventory_products FIRST (before views are created)
+DO $$
+BEGIN
+  -- Drop old views that might reference qty_on_hand
+  DROP VIEW IF EXISTS inventory_low_stock CASCADE;
+  DROP VIEW IF EXISTS inventory_expiring_soon CASCADE;
+  DROP VIEW IF EXISTS inventory_total_inventory_value CASCADE;
+  DROP VIEW IF EXISTS inventory_product_list CASCADE;
+  DROP VIEW IF EXISTS inventory_stockout_items CASCADE;
+  DROP VIEW IF EXISTS inventory_category_value_breakdown CASCADE;
+  DROP VIEW IF EXISTS inventory_total_units_on_hand CASCADE;
+  DROP VIEW IF EXISTS inventory_stock_on_hand CASCADE;
+  
+  -- Drop indexes that reference qty_on_hand
+  DROP INDEX IF EXISTS idx_inventory_products_reorder;
+  DROP INDEX IF EXISTS idx_inventory_products_active_qty;
+  
+  -- Drop the columns if they exist
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'inventory_products' AND column_name = 'qty_on_hand'
+  ) THEN
+    ALTER TABLE inventory_products DROP COLUMN qty_on_hand;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'inventory_products' AND column_name = 'next_expiry'
+  ) THEN
+    ALTER TABLE inventory_products DROP COLUMN next_expiry;
+  END IF;
+  
+  -- Drop sell_price from inventory_stock_items if it exists (sell_price belongs in inventory_products)
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'inventory_stock_items' AND column_name = 'sell_price'
+  ) THEN
+    ALTER TABLE inventory_stock_items DROP COLUMN sell_price;
+  END IF;
+END $$;
+
+-- Create inventory tables BEFORE views (views depend on them)
+-- Header table: inventory_receive_stocks
+CREATE TABLE IF NOT EXISTS inventory_receive_stocks (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  supplier_id UUID REFERENCES inventory_suppliers(id) ON DELETE SET NULL,
+  reference_no VARCHAR(100),
+  receive_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  total_cost DECIMAL(12,2) NOT NULL DEFAULT 0,
+  remarks TEXT,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX idx_inventory_product_batches_expiry ON inventory_product_batches(expiry_date);
-CREATE INDEX idx_inventory_product_batches_product_id ON inventory_product_batches(product_id);
 
--- Table: inventory_stock_movements (for tracking inventory changes)
-CREATE TYPE inventory_stock_movement_type AS ENUM ('RECEIVE', 'ADJUST', 'DISPOSE', 'SALE', 'RETURN');
+-- Ensure created_by FK allows NULL and doesn't fail if user doesn't exist
+-- Drop and recreate the constraint to make it more lenient if needed
+DO $$
+BEGIN
+  -- If the constraint exists with a different definition, this will handle it
+  -- The ON DELETE SET NULL already allows NULL, so we just need to ensure proper handling
+  IF EXISTS (
+    SELECT 1 FROM information_schema.table_constraints 
+    WHERE constraint_name = 'inventory_receive_stocks_created_by_fkey'
+    AND table_name = 'inventory_receive_stocks'
+  ) THEN
+    -- Constraint exists, no need to recreate
+    NULL;
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_inventory_receive_stocks_supplier_id ON inventory_receive_stocks(supplier_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_receive_stocks_receive_date ON inventory_receive_stocks(receive_date);
 
-CREATE TABLE inventory_stock_movements (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE CASCADE,
-    batch_id UUID REFERENCES inventory_product_batches(id) ON DELETE SET NULL,
-    movement_type inventory_stock_movement_type NOT NULL,
-    quantity INT NOT NULL,
-    reason TEXT,
-    reference TEXT, -- e.g., invoice number, adjustment note
-    performed_by UUID REFERENCES users(id) ON DELETE SET NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW()
+-- Detail table: inventory_receive_stock_items
+CREATE TABLE IF NOT EXISTS inventory_receive_stock_items (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  receive_stock_id UUID NOT NULL REFERENCES inventory_receive_stocks(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE RESTRICT,
+  batch_no VARCHAR(100),
+  expiry_date DATE,
+  quantity INT NOT NULL CHECK (quantity >= 0),
+  cost_price DECIMAL(10,2) NOT NULL CHECK (cost_price >= 0),
+  subtotal DECIMAL(12,2) NOT NULL CHECK (subtotal >= 0)
 );
-CREATE INDEX idx_inventory_stock_movements_product_id ON inventory_stock_movements(product_id);
--- Performance indexes for inventory dashboard
-CREATE INDEX IF NOT EXISTS idx_inventory_products_active_qty ON inventory_products(is_active, qty_on_hand) WHERE is_active = true;
-CREATE INDEX IF NOT EXISTS idx_inventory_products_reorder ON inventory_products(qty_on_hand, reorder_point) WHERE is_active = true;
+CREATE INDEX IF NOT EXISTS idx_inventory_receive_items_receive_id ON inventory_receive_stock_items(receive_stock_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_receive_items_product_id ON inventory_receive_stock_items(product_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_receive_items_expiry ON inventory_receive_stock_items(expiry_date);
+
+-- Live stock table: inventory_stock_items (batch-level tracking - one row per product+batch+cost combination)
+CREATE TABLE IF NOT EXISTS inventory_stock_items (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE CASCADE,
+  batch_no VARCHAR(100),                      -- batch number from receive_stock_items (must not be NULL after BEFORE trigger)
+  quantity_on_hand INT NOT NULL DEFAULT 0,
+  cost_price DECIMAL(10,2),                 -- cost price for this specific batch
+  next_expiry DATE,                          -- expiry date for this batch
+  last_updated TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  -- Unique constraint will be created via partial index (see migration below)
+);
+CREATE INDEX IF NOT EXISTS idx_inventory_stock_items_product_id ON inventory_stock_items(product_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_stock_items_batch_no ON inventory_stock_items(batch_no);
+CREATE INDEX IF NOT EXISTS idx_inventory_stock_items_product_batch ON inventory_stock_items(product_id, batch_no);
+
+-- Add batch_no column if it doesn't exist (migration)
+DO $$
+BEGIN
+  -- Drop old unique constraint on product_id if it exists
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint 
+    WHERE conname = 'inventory_stock_items_product_id_key'
+  ) THEN
+    ALTER TABLE inventory_stock_items DROP CONSTRAINT inventory_stock_items_product_id_key;
+  END IF;
+  
+  -- Add batch_no column if it doesn't exist
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'inventory_stock_items' AND column_name = 'batch_no'
+  ) THEN
+    ALTER TABLE inventory_stock_items ADD COLUMN batch_no VARCHAR(100);
+  END IF;
+  
+  -- Create unique constraint/index handling NULL batch_no properly
+  -- Use partial unique index for non-NULL batch_no, and separate handling for NULL
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes 
+    WHERE indexname = 'idx_inventory_stock_items_unique_batch'
+  ) THEN
+    -- Partial unique index for non-NULL batch_no
+    CREATE UNIQUE INDEX idx_inventory_stock_items_unique_batch 
+    ON inventory_stock_items(product_id, batch_no, cost_price) 
+    WHERE batch_no IS NOT NULL;
+  END IF;
+  
+  -- Create indexes if they don't exist
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes 
+    WHERE indexname = 'idx_inventory_stock_items_batch_no'
+  ) THEN
+    CREATE INDEX idx_inventory_stock_items_batch_no ON inventory_stock_items(batch_no);
+  END IF;
+  
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes 
+    WHERE indexname = 'idx_inventory_stock_items_product_batch'
+  ) THEN
+    CREATE INDEX idx_inventory_stock_items_product_batch ON inventory_stock_items(product_id, batch_no);
+  END IF;
+END $$;
+
+-- Function to generate automatic batch number: {SupplierCode}-{ProductCode}-{YYYYMMDD}-{Incremental}
+-- MUST be created BEFORE the trigger that uses it
+CREATE OR REPLACE FUNCTION inventory_generate_batch_no(
+  p_receive_stock_id UUID,
+  p_product_id UUID,
+  p_receive_date DATE,
+  p_supplier_id UUID DEFAULT NULL
+)
+RETURNS VARCHAR(100) AS $$
+DECLARE
+  v_supplier_code VARCHAR(20);
+  v_product_code VARCHAR(20);
+  v_date_str VARCHAR(8);
+  v_incremental INT;
+  v_batch_no VARCHAR(100);
+  v_existing_count INT := 0;
+  v_same_transaction_count INT := 0;
+BEGIN
+  -- Get supplier code (use first 3 chars of name if code is NULL)
+  SELECT COALESCE(code, UPPER(SUBSTRING(name FROM 1 FOR 3)), 'SUP') INTO v_supplier_code
+  FROM inventory_suppliers
+  WHERE id = p_supplier_id
+  LIMIT 1;
+  
+  -- Default to 'SUP' if supplier not found
+  IF v_supplier_code IS NULL THEN
+    v_supplier_code := 'SUP';
+  END IF;
+  
+  -- Get product code (use first 3 chars of brand_name if code is NULL)
+  SELECT COALESCE(code, UPPER(SUBSTRING(brand_name FROM 1 FOR 3)), 'PRD') INTO v_product_code
+  FROM inventory_products
+  WHERE id = p_product_id
+  LIMIT 1;
+  
+  -- Default to 'PRD' if product not found
+  IF v_product_code IS NULL THEN
+    v_product_code := 'PRD';
+  END IF;
+  
+  -- Format date as YYYYMMDD
+  v_date_str := TO_CHAR(p_receive_date, 'YYYYMMDD');
+  
+  -- Count batches from other receive_stocks (committed transactions) for same product on same day
+  SELECT COALESCE(COUNT(*), 0) INTO v_existing_count
+  FROM inventory_receive_stock_items rsi
+  INNER JOIN inventory_receive_stocks rs ON rsi.receive_stock_id = rs.id
+  WHERE rsi.product_id = p_product_id
+    AND rs.receive_date = p_receive_date
+    AND (p_receive_stock_id IS NULL OR rsi.receive_stock_id != p_receive_stock_id);
+  
+  -- Count items in the same transaction (same receive_stock_id) for the same product
+  -- This ensures sequential numbering within the same receiving transaction
+  IF p_receive_stock_id IS NOT NULL THEN
+    SELECT COALESCE(COUNT(*), 0) INTO v_same_transaction_count
+    FROM inventory_receive_stock_items rsi
+    WHERE rsi.receive_stock_id = p_receive_stock_id
+      AND rsi.product_id = p_product_id;
+  END IF;
+  
+  -- Incremental = existing from other transactions + items already in this transaction + 1 (current item)
+  v_incremental := v_existing_count + v_same_transaction_count + 1;
+  
+  -- Format incremental as 2-digit (01, 02, etc.)
+  v_batch_no := v_supplier_code || '-' || v_product_code || '-' || v_date_str || '-' || LPAD(v_incremental::TEXT, 2, '0');
+  
+  RETURN v_batch_no;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Trigger functions for inventory_receive_stock_items (needed before views that might reference them)
+-- Ensure subtotal stays in sync = quantity * cost_price
+CREATE OR REPLACE FUNCTION inventory_receive_item_set_subtotal()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_receive_date DATE;
+  v_supplier_id UUID;
+BEGIN
+  IF TG_OP = 'INSERT' OR TG_OP = 'UPDATE' THEN
+    NEW.subtotal := COALESCE(NEW.quantity,0) * COALESCE(NEW.cost_price,0);
+    
+    -- Auto-generate batch_no if not provided (NULL or empty string)
+    IF NEW.batch_no IS NULL OR TRIM(COALESCE(NEW.batch_no, '')) = '' THEN
+      -- Get receive_date and supplier_id from parent receive_stocks
+      SELECT rs.receive_date, rs.supplier_id INTO v_receive_date, v_supplier_id
+      FROM inventory_receive_stocks rs
+      WHERE rs.id = NEW.receive_stock_id;
+      
+      -- Only generate if we have valid data
+      IF v_receive_date IS NOT NULL AND NEW.product_id IS NOT NULL THEN
+        -- Generate batch number (function must exist before this trigger)
+        NEW.batch_no := inventory_generate_batch_no(
+          NEW.receive_stock_id,
+          NEW.product_id,
+          v_receive_date,
+          v_supplier_id
+        );
+      ELSE
+        -- Fallback: generate a simple batch number using product ID substring
+        NEW.batch_no := 'BATCH-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-' || SUBSTRING(REPLACE(NEW.product_id::TEXT, '-', ''), 1, 8);
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_inventory_receive_item_set_subtotal_ins ON inventory_receive_stock_items;
+CREATE TRIGGER trg_inventory_receive_item_set_subtotal_ins
+BEFORE INSERT ON inventory_receive_stock_items
+FOR EACH ROW EXECUTE FUNCTION inventory_receive_item_set_subtotal();
+
+DROP TRIGGER IF EXISTS trg_inventory_receive_item_set_subtotal_upd ON inventory_receive_stock_items;
+CREATE TRIGGER trg_inventory_receive_item_set_subtotal_upd
+BEFORE UPDATE ON inventory_receive_stock_items
+FOR EACH ROW EXECUTE FUNCTION inventory_receive_item_set_subtotal();
+
+-- Recalculate header total_cost from its items
+CREATE OR REPLACE FUNCTION inventory_recalc_receive_total(p_receive_id UUID)
+RETURNS VOID AS $$
+DECLARE
+  v_total DECIMAL(12,2);
+BEGIN
+  SELECT COALESCE(SUM(subtotal),0) INTO v_total
+  FROM inventory_receive_stock_items
+  WHERE receive_stock_id = p_receive_id;
+
+  UPDATE inventory_receive_stocks
+  SET total_cost = v_total
+  WHERE id = p_receive_id;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Drop old trigger and function (order matters - drop trigger first, then function)
+DROP TRIGGER IF EXISTS trg_inventory_handle_receive_item_change ON inventory_receive_stock_items;
+DROP FUNCTION IF EXISTS inventory_handle_receive_item_change() CASCADE;
+
+-- Trigger to update inventory_stock_items when receive_stock_items are inserted/updated/deleted
+CREATE OR REPLACE FUNCTION inventory_handle_receive_item_change()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_batch_no VARCHAR(100);
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    -- Batch_no should be set by BEFORE trigger, but ensure it's not NULL
+    v_batch_no := COALESCE(NEW.batch_no, '');
+    IF v_batch_no = '' OR v_batch_no IS NULL THEN
+      -- This shouldn't happen if BEFORE trigger works, but provide fallback
+      v_batch_no := 'BATCH-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-' || SUBSTRING(REPLACE(NEW.product_id::TEXT, '-', ''), 1, 8);
+    END IF;
+    
+    -- Call batch-level update function when item is received
+    PERFORM inventory_update_stock_items_on_receive(
+      NEW.product_id,
+      v_batch_no,
+      NEW.quantity,
+      NEW.cost_price,
+      NEW.expiry_date
+    );
+    -- Recalculate header total
+    PERFORM inventory_recalc_receive_total(NEW.receive_stock_id);
+    RETURN NEW;
+  ELSIF TG_OP = 'UPDATE' THEN
+    -- Handle quantity/cost changes: decrement old, increment new
+    IF OLD.quantity > 0 AND OLD.batch_no IS NOT NULL AND TRIM(COALESCE(OLD.batch_no, '')) != '' THEN
+      -- Decrement old batch
+      UPDATE inventory_stock_items
+      SET quantity_on_hand = GREATEST(0, quantity_on_hand - OLD.quantity),
+          last_updated = NOW()
+      WHERE product_id = OLD.product_id
+        AND batch_no = OLD.batch_no
+        AND cost_price = OLD.cost_price;
+    END IF;
+    
+    -- Ensure NEW.batch_no is set
+    v_batch_no := COALESCE(NEW.batch_no, '');
+    IF v_batch_no = '' OR v_batch_no IS NULL THEN
+      v_batch_no := 'BATCH-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-' || SUBSTRING(REPLACE(NEW.product_id::TEXT, '-', ''), 1, 8);
+    END IF;
+    
+    -- Increment new batch
+    PERFORM inventory_update_stock_items_on_receive(
+      NEW.product_id,
+      v_batch_no,
+      NEW.quantity,
+      NEW.cost_price,
+      NEW.expiry_date
+    );
+    -- Recalculate header total
+    PERFORM inventory_recalc_receive_total(NEW.receive_stock_id);
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    -- Decrement stock when receive item is deleted
+    IF OLD.quantity > 0 AND OLD.batch_no IS NOT NULL THEN
+      UPDATE inventory_stock_items
+      SET quantity_on_hand = GREATEST(0, quantity_on_hand - OLD.quantity),
+          last_updated = NOW()
+      WHERE product_id = OLD.product_id
+        AND batch_no = OLD.batch_no
+        AND cost_price = OLD.cost_price;
+    END IF;
+    -- Recalculate header total
+    PERFORM inventory_recalc_receive_total(OLD.receive_stock_id);
+    RETURN OLD;
+  END IF;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_inventory_handle_receive_item_change ON inventory_receive_stock_items;
+CREATE TRIGGER trg_inventory_handle_receive_item_change
+AFTER INSERT OR UPDATE OR DELETE ON inventory_receive_stock_items
+FOR EACH ROW EXECUTE FUNCTION inventory_handle_receive_item_change();
+
+-- Drop old version of function if it exists (with old signature)
+DROP FUNCTION IF EXISTS inventory_update_stock_items_on_receive(UUID, INTEGER, NUMERIC, DATE) CASCADE;
+DROP FUNCTION IF EXISTS inventory_update_stock_items_on_receive(UUID, VARCHAR, INTEGER, NUMERIC, DATE) CASCADE;
+
+-- Update inventory_stock_items when receiving stock (batch-level logic)
+CREATE OR REPLACE FUNCTION inventory_update_stock_items_on_receive(
+  p_product_id UUID, 
+  p_batch_no VARCHAR(100), 
+  p_quantity INT, 
+  p_cost DECIMAL, 
+  p_expiry DATE DEFAULT NULL
+)
+RETURNS VOID AS $$
+DECLARE
+  v_existing_batch_id UUID;
+  v_existing_cost DECIMAL(10,2);
+BEGIN
+  -- Ensure batch_no is never NULL (should be auto-generated by BEFORE trigger, but handle edge case)
+  IF p_batch_no IS NULL OR TRIM(COALESCE(p_batch_no, '')) = '' THEN
+    p_batch_no := 'BATCH-' || TO_CHAR(NOW(), 'YYYYMMDD') || '-' || SUBSTRING(REPLACE(p_product_id::TEXT, '-', ''), 1, 8);
+  END IF;
+  
+  -- Check if batch exists with same product_id, batch_no, and cost_price
+  SELECT id, cost_price INTO v_existing_batch_id, v_existing_cost
+  FROM inventory_stock_items
+  WHERE product_id = p_product_id 
+    AND batch_no = p_batch_no
+    AND cost_price = p_cost;
+  
+  IF v_existing_batch_id IS NOT NULL THEN
+    -- Batch exists with same cost: update quantity
+    UPDATE inventory_stock_items
+    SET 
+      quantity_on_hand = quantity_on_hand + COALESCE(p_quantity, 0),
+      next_expiry = LEAST(COALESCE(next_expiry, p_expiry), COALESCE(p_expiry, next_expiry)),
+      last_updated = NOW()
+    WHERE id = v_existing_batch_id;
+  ELSE
+    -- No matching batch: create new row
+    -- Use ON CONFLICT with partial unique index (for non-NULL batch_no)
+    BEGIN
+      INSERT INTO inventory_stock_items(
+        product_id, 
+        batch_no, 
+        quantity_on_hand, 
+        cost_price, 
+        next_expiry, 
+        last_updated
+      )
+      VALUES (
+        p_product_id, 
+        p_batch_no, 
+        COALESCE(p_quantity, 0), 
+        p_cost, 
+        p_expiry, 
+        NOW()
+      );
+    EXCEPTION
+      WHEN unique_violation THEN
+        -- If conflict occurs (shouldn't happen due to SELECT check), update instead
+        UPDATE inventory_stock_items
+        SET 
+          quantity_on_hand = quantity_on_hand + COALESCE(p_quantity, 0),
+          next_expiry = LEAST(COALESCE(next_expiry, p_expiry), COALESCE(p_expiry, next_expiry)),
+          last_updated = NOW()
+        WHERE product_id = p_product_id 
+          AND batch_no = p_batch_no
+          AND cost_price = p_cost;
+    END;
+  END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Recreate indexes without qty_on_hand reference
 CREATE INDEX IF NOT EXISTS idx_inventory_products_category ON inventory_products(category) WHERE is_active = true;
-CREATE INDEX IF NOT EXISTS idx_inventory_batches_expiry ON inventory_product_batches(expiry_date);
-CREATE INDEX IF NOT EXISTS idx_inventory_batches_product_expiry ON inventory_product_batches(product_id, expiry_date);
+CREATE INDEX IF NOT EXISTS idx_inventory_dashboard_stats ON inventory_products(is_active, reorder_point, cost_price) WHERE is_active = true;
+CREATE INDEX IF NOT EXISTS idx_inventory_products_reorder ON inventory_products(reorder_point) WHERE is_active = true;
 
--- Composite index for dashboard queries
-CREATE INDEX IF NOT EXISTS idx_inventory_dashboard_stats ON inventory_products(is_active, qty_on_hand, reorder_point, cost_price) WHERE is_active = true;
-
--- View: inventory_low_stock (products below reorder point)
+-- View: inventory_low_stock (products below reorder point - aggregated across all batches)
 CREATE OR REPLACE VIEW inventory_low_stock AS
 SELECT 
-    id AS product_id, 
-    brand_name, 
-    generic_name,
-    category,
-    subcategory,
-    qty_on_hand,
-    reorder_point
-FROM inventory_products
-WHERE is_active = true AND qty_on_hand <= reorder_point
-ORDER BY qty_on_hand ASC;
+    p.id AS product_id, 
+    p.brand_name, 
+    p.generic_name,
+    p.category,
+    p.subcategory,
+    COALESCE(SUM(si.quantity_on_hand), 0) AS qty_on_hand,
+    p.reorder_point
+FROM inventory_products p
+LEFT JOIN inventory_stock_items si ON si.product_id = p.id
+WHERE p.is_active = true
+GROUP BY p.id, p.brand_name, p.generic_name, p.category, p.subcategory, p.reorder_point
+HAVING COALESCE(SUM(si.quantity_on_hand), 0) <= p.reorder_point
+ORDER BY COALESCE(SUM(si.quantity_on_hand), 0) ASC;
 
 -- View: inventory_expiring_soon (products expiring within 60 days)
 CREATE OR REPLACE VIEW inventory_expiring_soon AS
@@ -986,20 +1423,21 @@ SELECT
     p.generic_name,
     p.category,
     p.subcategory,
-    b.batch_number, 
-    b.expiry_date, 
-    b.quantity
-FROM inventory_product_batches b
-JOIN inventory_products p ON b.product_id = p.id
-WHERE b.expiry_date BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '60 days')
+    i.batch_no AS batch_number, 
+    i.expiry_date, 
+    i.quantity
+FROM inventory_receive_stock_items i
+JOIN inventory_products p ON i.product_id = p.id
+WHERE i.expiry_date BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '60 days')
 AND p.is_active = true
-ORDER BY b.expiry_date ASC;
+ORDER BY i.expiry_date ASC;
 
--- View: inventory_total_inventory_value
+-- View: inventory_total_inventory_value (uses batch cost_price, not product cost_price)
 CREATE OR REPLACE VIEW inventory_total_inventory_value AS
-SELECT COALESCE(SUM(cost_price * qty_on_hand), 0) AS total_value
-FROM inventory_products
-WHERE is_active = true;
+SELECT COALESCE(SUM(si.cost_price * si.quantity_on_hand), 0) AS total_value
+FROM inventory_products p
+INNER JOIN inventory_stock_items si ON si.product_id = p.id
+WHERE p.is_active = true;
 
 -- View: inventory_supplier_list
 CREATE OR REPLACE VIEW inventory_supplier_list AS
@@ -1014,15 +1452,17 @@ SELECT
     p.category,
     p.subcategory,
   s.name AS supplier,
-    p.qty_on_hand,
+    COALESCE(SUM(si.quantity_on_hand), 0) AS qty_on_hand,
     p.sell_price,
   p.cost_price,
   p.reorder_point,
-    p.next_expiry,
+    MIN(si.next_expiry) AS next_expiry,
     p.is_active
 FROM inventory_products p
 LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
+LEFT JOIN inventory_stock_items si ON si.product_id = p.id
 WHERE p.is_active = true
+GROUP BY p.id, p.brand_name, p.generic_name, p.category, p.subcategory, s.name, p.sell_price, p.cost_price, p.reorder_point, p.is_active
 ORDER BY p.brand_name ASC;
 
 -- Seed sample suppliers
@@ -1032,47 +1472,73 @@ INSERT INTO inventory_suppliers(name, contact_person, phone_number, email, addre
 ('RX Wholesale', 'Support', '+63 917 000 3333', 'support@rxwholesale.ph', 'Quezon City, Metro Manila')
 ON CONFLICT DO NOTHING;
 
--- Seed sample products (simplified structure)
-INSERT INTO inventory_products (brand_name, generic_name, category, subcategory, supplier_id, qty_on_hand, reorder_point, cost_price, sell_price, next_expiry) VALUES
+-- Seed sample products (simplified structure) - qty_on_hand and next_expiry removed, will be in inventory_stock_items
+INSERT INTO inventory_products (brand_name, generic_name, category, subcategory, supplier_id, reorder_point, cost_price, sell_price) VALUES
 ('Biogesic 500mg', 'Paracetamol', 'Over-the-Counter (OTC) Medicines', 'Analgesics & Antipyretics', 
- (SELECT id FROM inventory_suppliers WHERE name='United Pharma'), 150, 100, 1.50, 3.00, '2025-12-31'),
+ (SELECT id FROM inventory_suppliers WHERE name='United Pharma'), 100, 1.50, 3.00),
 
 ('Amoxicillin 500mg', 'Amoxicillin', 'Prescription Medicines (Rx)', 'Antibiotics', 
- (SELECT id FROM inventory_suppliers WHERE name='MedExpress Distributors'), 75, 50, 6.00, 10.00, '2025-11-30'),
+ (SELECT id FROM inventory_suppliers WHERE name='MedExpress Distributors'), 50, 6.00, 10.00),
 
 ('Ventolin Inhaler', 'Salbutamol', 'Prescription Medicines (Rx)', 'Respiratory', 
- (SELECT id FROM inventory_suppliers WHERE name='RX Wholesale'), 25, 10, 180.00, 240.00, '2026-01-15'),
+ (SELECT id FROM inventory_suppliers WHERE name='RX Wholesale'), 10, 180.00, 240.00),
 
 ('Omeprazole 20mg', 'Omeprazole', 'Prescription Medicines (Rx)', 'Gastrointestinal', 
- (SELECT id FROM inventory_suppliers WHERE name='United Pharma'), 60, 40, 6.00, 12.00, '2025-10-20'),
+ (SELECT id FROM inventory_suppliers WHERE name='United Pharma'), 40, 6.00, 12.00),
 
 ('Cetirizine 10mg', 'Cetirizine', 'Over-the-Counter (OTC) Medicines', 'Allergy & Antihistamines', 
- (SELECT id FROM inventory_suppliers WHERE name='MedExpress Distributors'), 90, 60, 3.00, 6.00, '2025-09-30'),
+ (SELECT id FROM inventory_suppliers WHERE name='MedExpress Distributors'), 60, 3.00, 6.00),
 
-('Ascorbic Acid 500mg', 'Vitamin C (Ascorbic Acid)', 'Vitamins & Supplements', 'Single Vitamins', 
- (SELECT id FROM inventory_suppliers WHERE name='RX Wholesale'), 120, 80, 2.00, 5.00, '2026-02-28')
+ ('Ascorbic Acid 500mg', 'Vitamin C (Ascorbic Acid)', 'Vitamins & Supplements', 'Single Vitamins', 
+ (SELECT id FROM inventory_suppliers WHERE name='RX Wholesale'), 80, 2.00, 5.00)
 ON CONFLICT DO NOTHING;
 -- View: inventory_stockout_items (products with zero quantity)
 CREATE OR REPLACE VIEW inventory_stockout_items AS
-SELECT id AS product_id, brand_name, generic_name, category, subcategory
-FROM inventory_products
-WHERE is_active = true AND qty_on_hand = 0;
+SELECT p.id AS product_id, p.brand_name, p.generic_name, p.category, p.subcategory
+FROM inventory_products p
+LEFT JOIN inventory_stock_items si ON si.product_id = p.id
+WHERE p.is_active = true AND COALESCE(si.quantity_on_hand, 0) = 0;
 
 -- View: inventory_category_value_breakdown
 CREATE OR REPLACE VIEW inventory_category_value_breakdown AS
 SELECT 
-    category, 
-    COALESCE(SUM(cost_price * qty_on_hand), 0) AS value
-FROM inventory_products
-WHERE is_active = true
-GROUP BY category
+    p.category, 
+    COALESCE(SUM(p.cost_price * COALESCE(si.quantity_on_hand, 0)), 0) AS value
+FROM inventory_products p
+LEFT JOIN inventory_stock_items si ON si.product_id = p.id
+WHERE p.is_active = true
+GROUP BY p.category
 ORDER BY value DESC;
 
 -- View: inventory_total_units_on_hand
 CREATE OR REPLACE VIEW inventory_total_units_on_hand AS
-SELECT COALESCE(SUM(qty_on_hand), 0) AS total_units
-FROM inventory_products
-WHERE is_active = true;
+SELECT COALESCE(SUM(si.quantity_on_hand), 0) AS total_units
+FROM inventory_products p
+LEFT JOIN inventory_stock_items si ON si.product_id = p.id
+WHERE p.is_active = true;
+
+-- Remove legacy tables not used by inventory module anymore
+DO $$
+BEGIN
+  -- Drop inventory_stock_movements
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables WHERE table_name = 'inventory_stock_movements'
+  ) THEN
+    DROP TABLE inventory_stock_movements CASCADE;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_type t WHERE t.typname = 'inventory_stock_movement_type'
+  ) THEN
+    DROP TYPE inventory_stock_movement_type;
+  END IF;
+  
+  -- Drop inventory_product_batches (batch tracking now in inventory_receive_stock_items)
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables WHERE table_name = 'inventory_product_batches'
+  ) THEN
+    DROP TABLE inventory_product_batches CASCADE;
+  END IF;
+END $$;
 
 -- -------------------------------------------
 -- POS TABLES
@@ -1106,11 +1572,31 @@ CREATE TABLE pos_sales (
     quantity INTEGER NOT NULL DEFAULT 1,
     unit_price NUMERIC(10, 2) NOT NULL,
     line_total NUMERIC(10, 2) NOT NULL,
-    batch_id UUID REFERENCES inventory_product_batches(id) ON DELETE SET NULL,
+    batch_no VARCHAR(100), -- Store batch number directly (no FK, batches tracked in inventory_receive_stock_items)
     
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Migration: Update pos_sales batch_id to batch_no (after table is created)
+DO $$
+BEGIN
+  -- Drop batch_id column from pos_sales if it exists (replaced with batch_no)
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'pos_sales' AND column_name = 'batch_id'
+  ) THEN
+    ALTER TABLE pos_sales DROP COLUMN batch_id;
+  END IF;
+  
+  -- Add batch_no column to pos_sales if it doesn't exist
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'pos_sales' AND column_name = 'batch_no'
+  ) THEN
+    ALTER TABLE pos_sales ADD COLUMN batch_no VARCHAR(100);
+  END IF;
+END $$;
 
 -- Indexes for faster lookups
 CREATE INDEX idx_pos_sales_number ON pos_sales(transaction_number);
@@ -1308,7 +1794,7 @@ INSERT INTO pos_services (service_name, service_code, description, price, catego
 INSERT INTO pos_sales (
     transaction_number, patient_id, cashier_id, subtotal, discount_amount, discount_type, 
     vat_amount, total_amount, payment_method, cash_received, change_given, status, 
-    product_id, product_name, quantity, unit_price, line_total, batch_id
+    product_id, product_name, quantity, unit_price, line_total, batch_no
 ) VALUES
 -- Transaction 1: Patient 1, Cashier POS Admin, Biogesic purchase
 ('TXN-001', 
@@ -1689,3 +2175,51 @@ END $$;
 
 -- The was_arrived_before_skip column should be set to TRUE when a patient is skipped while already ARRIVED.
 -- It should be set to FALSE on skip if they were WAITING, and reset to FALSE for all other status transitions.
+
+-- ===========================================
+-- INVENTORY MODULE — TRIGGERS & FUNCTIONS
+-- Note: Tables are already created above (before views)
+-- ===========================================
+
+-- Note: inventory_receive_item_set_subtotal function and triggers
+-- are defined earlier in this file (lines 1181-1224) with batch number auto-generation.
+-- The old versions below have been removed. Only the batch-level versions remain.
+
+-- Recalculate header total_cost from its items
+CREATE OR REPLACE FUNCTION inventory_recalc_receive_total(p_receive_id UUID)
+RETURNS VOID AS $$
+DECLARE
+  v_total DECIMAL(12,2);
+BEGIN
+  SELECT COALESCE(SUM(subtotal),0) INTO v_total
+  FROM inventory_receive_stock_items
+  WHERE receive_stock_id = p_receive_id;
+
+  UPDATE inventory_receive_stocks
+  SET total_cost = v_total
+  WHERE id = p_receive_id;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Note: inventory_update_stock_items_on_receive and inventory_handle_receive_item_change
+-- are defined earlier in this file (lines 1327-1321) with batch-level tracking support.
+-- The old versions below have been removed. Only the batch-level versions remain.
+
+-- Helper view: inventory_stock_on_hand (aligns with requested stock_items screen)
+CREATE OR REPLACE VIEW inventory_stock_on_hand AS
+SELECT 
+  p.id AS product_id,
+  p.brand_name,
+  p.generic_name,
+  p.category,
+  p.subcategory,
+  s.name AS supplier,
+  COALESCE(si.quantity_on_hand, 0) AS quantity_on_hand,
+  p.reorder_point,
+  p.cost_price,
+  p.sell_price,
+  si.next_expiry,
+  p.is_active
+FROM inventory_products p
+LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
+LEFT JOIN inventory_stock_items si ON si.product_id = p.id;

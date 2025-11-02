@@ -26,6 +26,7 @@ import {
 import ProductSearch from './ProductSearch';
 import CheckoutPanel from './CheckoutPanel';
 import PaymentModal from './PaymentModal';
+import BatchCostWarningModal from './BatchCostWarningModal';
 import ProductCard from './ProductCard';
 import CategoryBar from './CategoryBar';
 import { useProductList, Product } from '../../../INVENTORY/Products/brain/useProductList';
@@ -44,6 +45,8 @@ export default function POS() {
   const productNodeRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const { products, loading, categories, error, refetch } = useProductList();
   const [cart, setCart] = useState<{ [productId: string]: number }>({});
+  const [priceOverrides, setPriceOverrides] = useState<{ [productId: string]: number }>({});
+  const [preallocIssues, setPreallocIssues] = useState<any[] | null>(null);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [stockFilter, setStockFilter] = useState('all');
@@ -79,14 +82,21 @@ export default function POS() {
       refetch(); // Refresh the product list
     };
 
+    const handleStockUpdated = (data: { productId: string }) => {
+      // Refresh product list when stock is updated after payment
+      refetch();
+    };
+
     // Listen for product events
     socket.on('product:created', handleProductCreated);
     socket.on('product:updated', handleProductUpdated);
+    socket.on('product:stock_updated', handleStockUpdated);
 
     // Cleanup listeners on unmount
     return () => {
       socket.off('product:created', handleProductCreated);
       socket.off('product:updated', handleProductUpdated);
+      socket.off('product:stock_updated', handleStockUpdated);
     };
   }, [socket, refetch]);
 
@@ -102,10 +112,17 @@ export default function POS() {
     return () => window.removeEventListener('resize', compute);
   }, []);
 
+  // Calculate real-time stock for each product
+  const getRealTimeStock = (product: Product) => {
+    const cartQuantity = cart[product.id] || 0;
+    return product.qty_on_hand - cartQuantity;
+  };
+
   const handleAdd = (product: Product) => {
     const currentQty = cart[product.id] || 0;
+    const realTimeStock = getRealTimeStock(product);
     // Check if adding one more would exceed available stock
-    if (currentQty < product.qty_on_hand) {
+    if (currentQty < realTimeStock) {
       setCart((prev) => ({ ...prev, [product.id]: currentQty + 1 }));
       // Smoothly bring the added product into view within the grid
       requestAnimationFrame(() => {
@@ -128,14 +145,21 @@ export default function POS() {
     });
   };
 
-  const handleCancelOrder = () => {
-    setCart({});
+  const handleQuantityChange = (product: Product, qty: number) => {
+    const realTimeStock = getRealTimeStock(product);
+    const finalQty = Math.min(Math.max(0, qty), realTimeStock);
+    if (finalQty <= 0) {
+      setCart((prev) => {
+        const { [product.id]: _, ...rest } = prev;
+        return rest;
+      });
+    } else {
+      setCart((prev) => ({ ...prev, [product.id]: finalQty }));
+    }
   };
 
-  // Calculate real-time stock for each product
-  const getRealTimeStock = (product: Product) => {
-    const cartQuantity = cart[product.id] || 0;
-    return product.qty_on_hand - cartQuantity;
+  const handleCancelOrder = () => {
+    setCart({});
   };
 
   const handleClearFilters = () => {
@@ -193,12 +217,13 @@ export default function POS() {
       .map(([productId, qty]) => {
         const product = products.find(p => p.id === productId);
         if (!product) return null;
+        const unitPrice = priceOverrides[product.id] ?? product.sell_price;
         return {
           productId: product.id,
           productName: product.brand_name,
           quantity: qty,
-          unitPrice: product.sell_price,
-          lineTotal: qty * product.sell_price,
+          unitPrice,
+          lineTotal: qty * unitPrice,
           batchId: null // Add batch if needed
         };
       })
@@ -236,10 +261,30 @@ export default function POS() {
       setCart({});
       setShowPayment(false);
       // Optionally show a receipt/confirmation here
-    } catch (err) {
-      alert('Failed to process payment');
+    } catch (err: any) {
+      const errorMessage = err?.response?.data?.error || err?.message || 'Failed to process payment';
+      // Show detailed error message
+      alert(errorMessage);
+      console.error('Payment error:', err);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handlePlaceOrder = async () => {
+    try {
+      const items = getCartItems().map(i => ({ productId: i.productId, quantity: i.quantity, productName: i.productName }));
+      const res = await axios.post('/api/pos/transactions/preallocate', { items });
+      const issues = (res.data?.items || []).filter((x: any) => x.mixedCost === true || x.hasCostPriceWarning === true);
+      if (issues.length > 0) {
+        setPreallocIssues(issues);
+        return;
+      }
+      setShowPayment(true);
+    } catch (e) {
+      // If preallocate fails, fallback to payment but show error
+      console.error('Preallocate failed', e);
+      setShowPayment(true);
     }
   };
 
@@ -606,6 +651,7 @@ export default function POS() {
                       realTimeStock={getRealTimeStock(product)}
                       onAdd={() => handleAdd(product)}
                       onRemove={() => handleRemove(product)}
+                      onQuantityChange={(qty) => handleQuantityChange(product, qty)}
                       />
                     </Box>
                     </Grid>
@@ -622,11 +668,30 @@ export default function POS() {
               products={products}
               total={total}
               onCancel={handleCancelOrder}
-              onConfirm={() => setShowPayment(true)}
+            onConfirm={handlePlaceOrder}
+              onQuantityChange={(productId, qty) => {
+                if (qty <= 0) {
+                  setCart((prev) => {
+                    const { [productId]: _, ...rest } = prev;
+                    return rest;
+                  });
+                } else {
+                  setCart((prev) => ({ ...prev, [productId]: qty }));
+                }
+              }}
+              getRealTimeStock={getRealTimeStock}
             />
           )}
         </Box>
       </Box>
+
+    {/* Mixed-Cost Warning Modal */}
+    <BatchCostWarningModal 
+      open={!!preallocIssues}
+      issues={preallocIssues || []}
+      onClose={() => setPreallocIssues(null)}
+      onProceed={(overrides) => { setPriceOverrides(overrides); setPreallocIssues(null); setShowPayment(true); }}
+    />
 
       <PaymentModal 
         open={showPayment} 
@@ -641,4 +706,3 @@ export default function POS() {
     </>
   );
 }
-

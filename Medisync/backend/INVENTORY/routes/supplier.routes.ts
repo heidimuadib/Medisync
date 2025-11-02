@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import * as supplierController from '../controllers/supplier.controller';
+import { protect } from '../../src/api/middleware/auth.middleware';
 
 const router = Router();
 
-router.post('/', supplierController.createSupplier);
-router.get('/', supplierController.listSuppliers);
-router.put('/:id', supplierController.updateSupplier);
-router.delete('/:id', supplierController.deleteSupplier);
+router.post('/', protect, supplierController.createSupplier);
+router.get('/', protect, supplierController.listSuppliers);
+router.put('/:id', protect, supplierController.updateSupplier);
+router.delete('/:id', protect, supplierController.deleteSupplier);
 
 export default router;

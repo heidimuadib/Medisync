@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardMedia, Typography, Box, IconButton, Chip, Button } from '@mui/material';
+import { Card, CardContent, CardMedia, Typography, Box, IconButton, Chip, Button, TextField } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { Product } from '../../../INVENTORY/Products/brain/useProductList';
@@ -11,6 +11,7 @@ interface ProductCardProps {
   realTimeStock: number;
   onAdd: () => void;
   onRemove: () => void;
+  onQuantityChange?: (qty: number) => void;
 }
 
 const placeholderImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2Y4ZjlmYSIvPjx0ZXh0IHg9IjUwIiB5PSI1NSIgZm9udC1mYW1pbHk9IkFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmaWxsPSIjNjY2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5ObyBJbWFnZTwvdGV4dD48L3N2Zz4=';
@@ -48,12 +49,42 @@ const getProductImage = (product: Product, imageKey: number = 0): string => {
   return placeholderImg;
 };
 
-const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeStock, onAdd, onRemove }) => {
+const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeStock, onAdd, onRemove, onQuantityChange }) => {
   const { socket } = useSocket();
   const [imageKey, setImageKey] = useState(0); // Force image refresh
+  const [editMode, setEditMode] = useState(false);
+  const [tempQty, setTempQty] = useState(quantity.toString());
   const isOutOfStock = realTimeStock <= 0;
   const isLowStock = realTimeStock <= product.reorder_point && realTimeStock > 0;
   const canAddMore = realTimeStock > 0 && quantity < realTimeStock;
+  
+  // Update tempQty when quantity prop changes
+  useEffect(() => {
+    setTempQty(quantity.toString());
+  }, [quantity]);
+  
+  const handleQuantityBlur = () => {
+    const numQty = parseInt(tempQty, 10);
+    if (isNaN(numQty) || numQty < 0) {
+      setTempQty('0');
+      onQuantityChange?.(0);
+    } else if (numQty > realTimeStock) {
+      setTempQty(realTimeStock.toString());
+      onQuantityChange?.(realTimeStock);
+    } else {
+      onQuantityChange?.(numQty);
+    }
+    setEditMode(false);
+  };
+  
+  const handleQuantityKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleQuantityBlur();
+    } else if (e.key === 'Escape') {
+      setTempQty(quantity.toString());
+      setEditMode(false);
+    }
+  };
 
   // Listen for product updates to refresh image
   useEffect(() => {
@@ -236,15 +267,54 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
             <RemoveIcon fontSize="small" />
           </IconButton>
           
-          <Typography sx={{ 
-            fontWeight: 700, 
-            fontSize: '1.2rem',
-            color: '#1e293b',
-            minWidth: 32,
-            textAlign: 'center'
-          }}>
-            {quantity}
-          </Typography>
+          {editMode ? (
+            <TextField
+              value={tempQty}
+              onChange={(e) => setTempQty(e.target.value)}
+              onBlur={handleQuantityBlur}
+              onKeyDown={handleQuantityKeyDown}
+              inputProps={{ 
+                style: { textAlign: 'center', fontWeight: 700, fontSize: '1.2rem', padding: '4px 8px' }
+              }}
+              sx={{ 
+                width: 60,
+                '& .MuiOutlinedInput-root': {
+                  height: 40,
+                  '& fieldset': {
+                    borderColor: '#3b82f6',
+                    borderWidth: 2,
+                  },
+                  '&:hover fieldset': {
+                    borderColor: '#2563eb',
+                  },
+                  '&.Mui-focused fieldset': {
+                    borderColor: '#2563eb',
+                  },
+                },
+              }}
+              autoFocus
+            />
+          ) : (
+            <Box
+              onClick={() => setEditMode(true)}
+              sx={{ 
+                fontWeight: 700, 
+                fontSize: '1.2rem',
+                color: '#1e293b',
+                minWidth: 60,
+                textAlign: 'center',
+                cursor: 'pointer',
+                px: 2,
+                py: 1,
+                borderRadius: 1,
+                '&:hover': {
+                  bgcolor: 'rgba(59, 130, 246, 0.05)',
+                }
+              }}
+            >
+              {quantity}
+            </Box>
+          )}
           
           <IconButton 
             onClick={onAdd} 

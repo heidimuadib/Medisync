@@ -8,11 +8,10 @@ export interface Product {
   category: string;
   subcategory: string;
   supplier?: string; // from join
-  qty_on_hand: number;
+  qty_on_hand: number; // Aggregated from inventory_stock_items
   sell_price: number;
   cost_price: number;
   reorder_point: number;
-  next_expiry?: string;
   image_url?: string;
   is_active: boolean;
 }

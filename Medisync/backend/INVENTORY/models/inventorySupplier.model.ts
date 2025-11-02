@@ -3,6 +3,7 @@ import { pool } from '../../config/database';
 export interface InventorySupplier {
   id: string;
   name: string;
+  code?: string; // Short code for batch generation (e.g., "MED")
   contact_person?: string;
   phone_number?: string;
   email?: string;
@@ -12,10 +13,10 @@ export interface InventorySupplier {
 }
 
 export const createSupplier = async (supplier: Omit<InventorySupplier, 'id' | 'created_at' | 'updated_at'>): Promise<InventorySupplier> => {
-  const { name, contact_person, phone_number, email, address } = supplier;
+  const { name, code, contact_person, phone_number, email, address } = supplier;
   const { rows } = await pool.query(
-    'INSERT INTO inventory_suppliers (name, contact_person, phone_number, email, address) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-    [name, contact_person, phone_number, email, address]
+    'INSERT INTO inventory_suppliers (name, code, contact_person, phone_number, email, address) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+    [name, code || null, contact_person, phone_number, email, address]
   );
   return rows[0];
 };
@@ -23,6 +24,11 @@ export const createSupplier = async (supplier: Omit<InventorySupplier, 'id' | 'c
 export const listSuppliers = async (): Promise<InventorySupplier[]> => {
   const { rows } = await pool.query('SELECT * FROM inventory_suppliers ORDER BY name ASC');
   return rows;
+};
+
+export const getSupplierById = async (id: string): Promise<InventorySupplier | null> => {
+  const { rows } = await pool.query('SELECT * FROM inventory_suppliers WHERE id = $1', [id]);
+  return rows[0] || null;
 };
 
 export const updateSupplier = async (id: string, updates: Partial<Omit<InventorySupplier, 'id' | 'created_at' | 'updated_at'>>): Promise<InventorySupplier | null> => {

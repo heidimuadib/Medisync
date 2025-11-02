@@ -4,14 +4,15 @@ export interface Product {
   id: string;
   brand_name: string;
   generic_name: string;
+  code?: string; // Short code for batch generation (e.g., "AMP" for Amoxicillin)
   category: string;
   subcategory: string;
   supplier_id?: string;
-  qty_on_hand: number;
+  // qty_on_hand removed - now in inventory_stock_items.quantity_on_hand
+  // next_expiry removed - now in inventory_stock_items.next_expiry
   reorder_point: number;
   cost_price: number;
   sell_price: number;
-  next_expiry?: Date;
   image_url?: string;
   is_active: boolean;
   created_at: Date;
@@ -20,13 +21,13 @@ export interface Product {
 
 export const createProduct = async (product: Omit<Product, 'id' | 'created_at' | 'updated_at' | 'is_active'> & { is_active?: boolean }): Promise<Product> => {
   const {
-    brand_name, generic_name, category, subcategory, supplier_id, qty_on_hand, reorder_point, cost_price, sell_price, next_expiry, image_url, is_active
+    brand_name, generic_name, code, category, subcategory, supplier_id, reorder_point, cost_price, sell_price, image_url, is_active
   } = product;
   const { rows } = await pool.query(
     `INSERT INTO inventory_products (
-      brand_name, generic_name, category, subcategory, supplier_id, qty_on_hand, reorder_point, cost_price, sell_price, next_expiry, image_url, is_active
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,true)) RETURNING *`,
-    [brand_name, generic_name, category, subcategory, supplier_id, qty_on_hand, reorder_point, cost_price, sell_price, next_expiry, image_url, is_active]
+      brand_name, generic_name, code, category, subcategory, supplier_id, reorder_point, cost_price, sell_price, image_url, is_active
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11,true)) RETURNING *`,
+    [brand_name, generic_name, code || null, category, subcategory, supplier_id, reorder_point, cost_price, sell_price, image_url, is_active]
   );
   return rows[0];
 };
@@ -45,7 +46,11 @@ export const updateProduct = async (id: string, updates: Partial<Product>): Prom
   const setClauses = [];
   const values = [];
   let paramIndex = 1;
-  for (const [key, value] of Object.entries(updates)) {
+  // Filter out qty_on_hand and next_expiry if present (removed from table)
+  const filteredUpdates = { ...updates };
+  delete (filteredUpdates as any).qty_on_hand;
+  delete (filteredUpdates as any).next_expiry;
+  for (const [key, value] of Object.entries(filteredUpdates)) {
     if (value !== undefined) {
       setClauses.push(`${key} = $${paramIndex}`);
       values.push(value);
