@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity, RefreshControl, Alert } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity, RefreshControl, Alert, StatusBar } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePatientQueue, useQueueActions } from '../../hooks/useQueue';
 import { usePatient } from '../../../../context/PatientContext';
 import { useQueueSocket } from '../../hooks/useQueueSocket';
@@ -40,6 +40,17 @@ interface Doctor {
 }
 
 export default function PatientQueueContainer() {
+  // Get safe area insets and lock them on first render to prevent recalculation
+  const insets = useSafeAreaInsets();
+  const insetsRef = useRef<{ top: number; bottom: number } | null>(null);
+  
+  if (!insetsRef.current) {
+    insetsRef.current = { top: insets.top, bottom: insets.bottom };
+  }
+  
+  const topInset = insetsRef.current.top;
+  const bottomInset = insetsRef.current.bottom;
+  
   const { socket, isConnected } = useQueueSocket(UserRole.PATIENT);
   const { logout } = useAuth();
   const { patients, hasMultiplePatients } = usePatient();
@@ -487,33 +498,50 @@ export default function PatientQueueContainer() {
   const containerStyle = Platform.OS === 'web' ? styles.containerWeb : styles.container;
   const scrollContentStyle = Platform.OS === 'web' ? styles.scrollContentWeb : styles.scrollContent;
 
-
   // Show doctor selection screen first
   if (showDoctorSelection) {
-    // If DoctorSelectionScreen uses a different Doctor type, force cast for compatibility
     return <DoctorSelectionScreen onDoctorSelected={handleDoctorSelected as (doctor: any) => void} />;
   }
-
+  
   return (
-    <SafeAreaView style={containerStyle}>
-        <View style={styles.header}>
+    <View 
+      style={[
+        containerStyle,
+        {
+          paddingTop: topInset,
+          paddingBottom: bottomInset,
+        }
+      ]}
+    >
+      <StatusBar barStyle="dark-content" />
+      <View style={styles.contentWrapper}>
+        <View style={styles.header} collapsable={false}>
           <TouchableOpacity onPress={handleBackToDoctorSelection} style={styles.backButton}>
             <Text style={styles.backButtonText}>← Back</Text>
           </TouchableOpacity>
-          <Text style={styles.title}>Queue - Dr. {(selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || '')} {(selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || '')}</Text>
+          <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
+            Queue - Dr. {(selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || '')} {(selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || '')}
+          </Text>
         </View>
       
-      <ScrollView 
-        contentContainerStyle={scrollContentStyle}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            colors={['#3b82f6']}
-            tintColor="#3b82f6"
-          />
-        }
-      >
+        <ScrollView 
+          style={styles.scrollView}
+          contentContainerStyle={scrollContentStyle}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              colors={['#3b82f6']}
+              tintColor="#3b82f6"
+            />
+          }
+          showsVerticalScrollIndicator={true}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          removeClippedSubviews={true}
+          nestedScrollEnabled={false}
+          bounces={true}
+        >
         {error ? <Text style={styles.error}>{error.message}</Text> : null}
         {loading ? (
           <View style={styles.loadingWrap}>
@@ -548,8 +576,8 @@ export default function PatientQueueContainer() {
             </View>
           </>
         )}
-      </ScrollView>
-
+        </ScrollView>
+      </View>
 
         <JoinQueueModal
           visible={showJoinModal}
@@ -582,7 +610,7 @@ export default function PatientQueueContainer() {
         />
       
         <QueueToast toast={toast} hideToast={hideToast} />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -592,8 +620,15 @@ const styles = StyleSheet.create({
     flex: 1, 
     backgroundColor: '#f8fafc'
   },
+  contentWrapper: {
+    flex: 1,
+    minHeight: 0,
+  },
+  scrollView: {
+    flex: 1,
+  },
   scrollContent: { 
-    paddingBottom: 5,
+    paddingBottom: 20,
     paddingHorizontal: 0,
   },
   
@@ -617,6 +652,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 2,
     paddingBottom: 8,
+    minHeight: 50, // Stable header height to prevent shaking
+    backgroundColor: '#f8fafc', // Ensure consistent background
   },
   backButton: {
     marginRight: 8,

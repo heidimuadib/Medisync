@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { View, StyleSheet, Platform, StatusBar } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchDoctors } from '../../../../services/patientService';
 import HeaderCard from '../shared/HeaderCard';
 import SearchFilterCard from '../shared/SearchFilterCard';
@@ -28,45 +28,59 @@ interface DoctorSelectionScreenProps {
   onDoctorSelected: (doctor: Doctor) => void;
 }
 
+// Stable categories array - defined outside component to prevent recreation
+const CATEGORIES: string[] = ['All', 'General', 'Dental', 'Pediatrics', 'Cardiology', 'Dermatology'];
+
+// Normalize doctor data - stable function
+const normalizeDoctor = (d: any): Doctor => {
+  const normalizedId = String(d.id ?? d.doctorId ?? d.doctor_id ?? d.userId ?? d.userid ?? '');
+  return {
+    id: normalizedId,
+    userid: d.userId ? String(d.userId) : (d.userid ? String(d.userid) : undefined),
+    doctorId: d.doctorId ? String(d.doctorId) : (d.doctor_id ? String(d.doctor_id) : undefined),
+    firstName: d.firstName || d.first_name || d.firstname || '',
+    lastName: d.lastName || d.last_name || d.lastname || '',
+    first_name: d.firstName || d.first_name || d.firstname || '',
+    last_name: d.lastName || d.last_name || d.lastname || '',
+    firstname: d.firstname || d.firstName || d.first_name || '',
+    lastname: d.lastname || d.lastName || d.last_name || '',
+    specialization: d.specialization || 'General',
+    roomNumber: d.roomNumber || d.room_number || '204',
+    isAvailable: d.isAvailable !== undefined ? d.isAvailable : true,
+    waitingCount: d.waitingCount || d.waiting_count || 0,
+    status: d.status || (d.isAvailable ? 'Accepting' : 'Busy'),
+  };
+};
+
 export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelectionScreenProps) {
+  // Get safe area insets and lock them on first render to prevent recalculation
+  const insets = useSafeAreaInsets();
+  const insetsRef = useRef<{ top: number; bottom: number } | null>(null);
+  
+  if (!insetsRef.current) {
+    insetsRef.current = { top: insets.top, bottom: insets.bottom };
+  }
+  
+  const topInset = insetsRef.current.top;
+  const bottomInset = insetsRef.current.bottom;
+  
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  
-  const categories = ['All', 'General', 'Dental', 'Pediatrics', 'Cardiology', 'Dermatology'];
 
-  useEffect(() => {
-    loadDoctors();
-  }, []);
-
-  const loadDoctors = async () => {
+  // Stable load function with useCallback
+  const loadDoctors = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
       const raw = await fetchDoctors() as any[];
+      
       // Normalize identifiers so downstream queue components can use consistent ids
-      const data: Doctor[] = (raw || []).map((d: any) => ({
-        // prefer stable id but keep original
-        id: String(d.id ?? d.doctorId ?? d.doctor_id ?? d.userId ?? d.userid ?? ''),
-        userid: d.userId ? String(d.userId) : (d.userid ? String(d.userid) : undefined),
-        doctorId: d.doctorId ? String(d.doctorId) : (d.doctor_id ? String(d.doctor_id) : undefined),
-        firstName: d.firstName,
-        lastName: d.lastName,
-        first_name: d.first_name,
-        last_name: d.last_name,
-        firstname: d.firstname,
-        lastname: d.lastname,
-        specialization: d.specialization,
-        roomNumber: d.roomNumber,
-        isAvailable: d.isAvailable,
-        waitingCount: d.waitingCount,
-        status: d.status,
-      }));
+      const data: Doctor[] = (raw || []).map(normalizeDoctor);
       
       if (!Array.isArray(data)) {
-        console.error('DoctorSelectionScreen: Invalid data format:', data);
         setError('Invalid data format received from server');
         return;
       }
@@ -77,42 +91,78 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
         setError('No doctors available at the moment. Please try again later.');
       }
     } catch (error) {
-      console.error('Failed to load doctors:', error);
       setError('Failed to load doctors. Please check your connection and try again.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleDoctorSelect = (doctor: Doctor) => {
+  useEffect(() => {
+    loadDoctors();
+  }, [loadDoctors]);
+
+  // Stable handler with useCallback
+  const handleDoctorSelect = useCallback((doctor: Doctor) => {
     onDoctorSelected(doctor);
-  };
+  }, [onDoctorSelected]);
 
-  const filteredDoctors = doctors.filter(doctor => {
-    // Get name values with fallbacks - handle all possible formats
-    const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
-    const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
-    
-    const matchesSearch = (firstName?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
-                         (lastName?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
-                         (doctor.specialization?.toLowerCase() || '').includes(searchQuery.toLowerCase());
-    
-    const matchesCategory = selectedCategory === 'All' || 
-                           (doctor.specialization?.toLowerCase() || '').includes(selectedCategory.toLowerCase());
-    
-    return matchesSearch && matchesCategory;
-  });
+  // Stable search handlers
+  const handleSearchChange = useCallback((query: string) => {
+    setSearchQuery(query);
+  }, []);
 
+  const handleCategoryChange = useCallback((category: string) => {
+    setSelectedCategory(category);
+  }, []);
+
+  // Memoize filtered doctors to prevent unnecessary re-renders
+  const filteredDoctors = useMemo(() => {
+    if (!doctors || doctors.length === 0) {
+      return [];
+    }
+
+    const lowerSearchQuery = searchQuery.toLowerCase();
+    const lowerCategory = selectedCategory.toLowerCase();
+
+    return doctors.filter(doctor => {
+      // Get name values with fallbacks - handle all possible formats
+      const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
+      const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
+      const specialization = doctor.specialization || '';
+      
+      const matchesSearch = 
+        firstName.toLowerCase().includes(lowerSearchQuery) ||
+        lastName.toLowerCase().includes(lowerSearchQuery) ||
+        specialization.toLowerCase().includes(lowerSearchQuery);
+      
+      const matchesCategory = 
+        selectedCategory === 'All' || 
+        specialization.toLowerCase().includes(lowerCategory);
+      
+      return matchesSearch && matchesCategory;
+    });
+  }, [doctors, searchQuery, selectedCategory]);
+  
   return (
-    <SafeAreaView style={[styles.container, {backgroundColor: '#fff'}]} edges={['top', 'left', 'right']}>
-      <View style={styles.content}>
+    <View 
+      style={[
+        styles.container, 
+        {
+          backgroundColor: '#fff',
+          paddingTop: topInset,
+          paddingBottom: bottomInset,
+        }
+      ]}
+    >
+      <StatusBar barStyle="dark-content" />
+      <View style={styles.content} collapsable={false}>
         <HeaderCard />
         <SearchFilterCard
           searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
+          onSearchChange={handleSearchChange}
           selectedCategory={selectedCategory}
-          onCategoryChange={setSelectedCategory}
-          categories={categories}
+          onCategoryChange={handleCategoryChange}
+          categories={CATEGORIES}
         />
         <DoctorGrid 
           doctors={filteredDoctors as any}
@@ -122,19 +172,18 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
           onRetry={loadDoctors}
         />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  gradient: {
-    flex: 1,
+    backgroundColor: '#fff',
   },
   content: {
     flex: 1,
+    minHeight: 0, // Prevent layout shifts
   },
 });
 

@@ -34,42 +34,45 @@ router.get('/check-email', checkPatientEmail);
 // Get available doctors for patients
 router.get('/doctors', protect, async (req, res) => {
   try {
-    console.log('🔍 Fetching doctors for patient...');
-    
-    // First test database connection
-    const connectionTest = await pool.query('SELECT NOW() as current_time');
-    console.log('✅ Database connection successful:', connectionTest.rows[0]);
-    
-    // Check if tables exist
-    const tableCheck = await pool.query(`
-      SELECT table_name 
-      FROM information_schema.tables 
-      WHERE table_schema = 'public' 
-      AND table_name IN ('doctors', 'users')
-    `);
-    console.log('📋 Available tables:', tableCheck.rows.map(r => r.table_name));
-    
     const { rows } = await pool.query(`
       SELECT 
         d.id,
-        d.user_id as userId,
-        d.first_name as firstName,
-        d.last_name as lastName,
+        d.user_id as "userId",
+        d.first_name as "firstName",
+        d.last_name as "lastName",
         u.email,
-        d.phone_number as phoneNumber,
+        d.phone_number as "phoneNumber",
         d.specialization,
-        u.profile_picture_url as profilePictureUrl,
+        u.profile_picture_url as "profilePictureUrl",
         d.bio,
-        d.consultation_fee as consultationFee,
-        d.clinic as clinic
+        d.consultation_fee as "consultationFee",
+        d.clinic
       FROM doctors d
       JOIN users u ON d.user_id = u.id
       WHERE u.role = 'DOCTOR'
-      ORDER BY d.first_name, d.last_name
+      ORDER BY d.first_name, d.last_name, d.id
     `);
     
-    console.log(`✅ Found ${rows.length} doctors`);
-    res.json({ doctors: rows });
+    // Normalize data to ensure consistent format
+    const normalizedDoctors = rows.map((row: any) => ({
+      id: String(row.id),
+      userId: row.userId ? String(row.userId) : String(row.id),
+      firstName: row.firstName || '',
+      lastName: row.lastName || '',
+      email: row.email || '',
+      phoneNumber: row.phoneNumber || '',
+      specialization: row.specialization || 'General',
+      profilePictureUrl: row.profilePictureUrl || null,
+      bio: row.bio || null,
+      consultationFee: row.consultationFee || 0,
+      clinic: row.clinic || null,
+      roomNumber: '204', // Default room number (not in database schema)
+      isAvailable: true, // Default availability
+      waitingCount: 0, // Default waiting count
+      status: 'Accepting' // Default status
+    }));
+    
+    res.json({ doctors: normalizedDoctors });
   } catch (error: any) {
     console.error('❌ Error fetching doctors:', error);
     console.error('❌ Error details:', {
@@ -83,7 +86,7 @@ router.get('/doctors', protect, async (req, res) => {
     if (error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND' || error.message.includes('connect ECONNREFUSED')) {
       console.log('🔄 Database not available, returning mock data for development...');
       
-      // Return mock data when database is not available
+      // Return mock data when database is not available - normalized format
       const mockDoctors = [
         {
           id: 'mock-doctor-1',
@@ -92,10 +95,15 @@ router.get('/doctors', protect, async (req, res) => {
           lastName: 'Smith',
           email: 'john.smith@medisync.com',
           phoneNumber: '+1-555-0101',
-          specialization: 'General Medicine',
+          specialization: 'General',
           profilePictureUrl: null,
           bio: 'Experienced general practitioner with 10+ years of experience.',
-          consultationFee: 150.00
+          consultationFee: 150.00,
+          clinic: null,
+          roomNumber: '204',
+          isAvailable: true,
+          waitingCount: 0,
+          status: 'Accepting'
         },
         {
           id: 'mock-doctor-2',
@@ -107,7 +115,12 @@ router.get('/doctors', protect, async (req, res) => {
           specialization: 'Cardiology',
           profilePictureUrl: null,
           bio: 'Cardiologist specializing in heart disease prevention and treatment.',
-          consultationFee: 200.00
+          consultationFee: 200.00,
+          clinic: null,
+          roomNumber: '205',
+          isAvailable: true,
+          waitingCount: 0,
+          status: 'Accepting'
         },
         {
           id: 'mock-doctor-3',
@@ -119,14 +132,16 @@ router.get('/doctors', protect, async (req, res) => {
           specialization: 'Pediatrics',
           profilePictureUrl: null,
           bio: 'Pediatrician dedicated to children\'s health and development.',
-          consultationFee: 175.00
+          consultationFee: 175.00,
+          clinic: null,
+          roomNumber: '206',
+          isAvailable: true,
+          waitingCount: 0,
+          status: 'Accepting'
         }
       ];
       
-      res.json({ 
-        doctors: mockDoctors,
-        message: 'Database not available - showing mock data for development'
-      });
+      res.json({ doctors: mockDoctors });
     } else {
       res.status(500).json({ message: 'Failed to fetch doctors', error: error.message });
     }

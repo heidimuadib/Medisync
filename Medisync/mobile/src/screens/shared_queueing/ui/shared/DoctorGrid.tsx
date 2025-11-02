@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useCallback } from 'react';
 import { View, ScrollView, StyleSheet, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import { MediSyncColors } from '../../theme';
 
@@ -31,80 +31,91 @@ interface DoctorGridProps {
   onRetry?: () => void;
 }
 
-// DoctorCard Component
-function DoctorCard({ doctor, onSelect, index = 0 }: DoctorCardProps) {
-  console.log(`🔍 DoctorCard: Rendering card for ${doctor.firstname} ${doctor.lastname}`);
-  
+// Get status configuration - stable function outside component
+const getStatusConfig = (status?: string) => {
+  switch (status) {
+    case 'Accepting':
+      return {
+        backgroundColor: '#D1FAE5',
+        color: '#065F46',
+        dotColor: '#10B981',
+        label: 'Accepting Patients'
+      };
+    case 'Limited Slots':
+      return {
+        backgroundColor: '#FEF3C7',
+        color: '#92400E',
+        dotColor: '#F59E0B',
+        label: 'Limited Slots'
+      };
+    case 'Busy':
+      return {
+        backgroundColor: '#FEE2E2',
+        color: '#991B1B',
+        dotColor: '#EF4444',
+        label: 'Busy'
+      };
+    default:
+      return {
+        backgroundColor: '#F3F4F6',
+        color: '#374151',
+        dotColor: '#6B7280',
+        label: 'Available'
+      };
+  }
+};
+
+// Get specialty icon - stable function
+const getSpecialtyIcon = (specialization?: string): string => {
+  switch (specialization) {
+    case 'Dental': return '🦷';
+    case 'Pediatrics': return '👶';
+    case 'Cardiology': return '❤️';
+    case 'Dermatology': return '🧴';
+    case 'General': return '🩺';
+    default: return '👨‍⚕️';
+  }
+};
+
+// Memoized DoctorCard Component - prevents unnecessary re-renders
+const DoctorCard = React.memo(({ doctor, onSelect, index = 0 }: DoctorCardProps) => {
   // Get name values with fallbacks - handle all possible formats
   const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
   const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
   
-  const getStatusConfig = (status?: string) => {
-    switch (status) {
-      case 'Accepting':
-        return {
-          backgroundColor: '#D1FAE5',
-          color: '#065F46',
-          dotColor: '#10B981',
-          label: 'Accepting Patients'
-        };
-      case 'Limited Slots':
-        return {
-          backgroundColor: '#FEF3C7',
-          color: '#92400E',
-          dotColor: '#F59E0B',
-          label: 'Limited Slots'
-        };
-      case 'Busy':
-        return {
-          backgroundColor: '#FEE2E2',
-          color: '#991B1B',
-          dotColor: '#EF4444',
-          label: 'Busy'
-        };
-      default:
-        return {
-          backgroundColor: '#F3F4F6',
-          color: '#374151',
-          dotColor: '#6B7280',
-          label: 'Available'
-        };
-    }
-  };
-
-  const statusConfig = getStatusConfig(doctor.status);
-  const isAvailable = doctor.isAvailable && doctor.status !== 'Busy';
+  // Memoize status config and availability
+  const statusConfig = useMemo(() => getStatusConfig(doctor.status), [doctor.status]);
+  const isAvailable = useMemo(() => 
+    doctor.isAvailable && doctor.status !== 'Busy',
+    [doctor.isAvailable, doctor.status]
+  );
+  
+  // Memoize specialty icon
+  const specialtyIcon = useMemo(() => getSpecialtyIcon(doctor.specialization), [doctor.specialization]);
+  
+  // Stable handler
+  const handlePress = useCallback(() => {
+    onSelect(doctor);
+  }, [onSelect, doctor]);
 
   return (
     <TouchableOpacity
       style={[styles.card, { marginTop: index === 0 ? 0 : 16 }]}
-      onPress={() => onSelect(doctor)}
+      onPress={handlePress}
       activeOpacity={0.7}
     >
       
       {/* Top Section - Avatar and Name */}
       <View style={styles.topSection}>
         <View style={styles.avatarContainer}>
-          <Text style={styles.specialtyIcon}>
-            {doctor.specialization === 'Dental' ? '🦷' :
-             doctor.specialization === 'Pediatrics' ? '👶' :
-             doctor.specialization === 'Cardiology' ? '❤️' :
-             doctor.specialization === 'Dermatology' ? '🧴' :
-             doctor.specialization === 'General' ? '🩺' : '👨‍⚕️'}
-          </Text>
+          <Text style={styles.specialtyIcon}>{specialtyIcon}</Text>
         </View>
         <View style={styles.nameContainer}>
           <Text style={styles.doctorName}>
             Dr. {firstName} {lastName}
           </Text>
           <View style={styles.specializationContainer}>
-            <Text style={styles.specialtyIconSmall}>
-              {doctor.specialization === 'Dental' ? '🦷' :
-               doctor.specialization === 'Pediatrics' ? '👶' :
-               doctor.specialization === 'Cardiology' ? '❤️' :
-               doctor.specialization === 'Dermatology' ? '🧴' :
-               doctor.specialization === 'General' ? '🩺' : '👨‍⚕️'}
-            </Text>
+            <Text style={styles.specialtyIconSmall}>{specialtyIcon}</Text>
             <Text style={styles.specialization}>
               {doctor.specialization || 'General Consultation'}
             </Text>
@@ -152,7 +163,7 @@ function DoctorCard({ doctor, onSelect, index = 0 }: DoctorCardProps) {
           isAvailable ? styles.actionButtonActive : styles.actionButtonDisabled
         ]}
         disabled={!isAvailable}
-        onPress={() => onSelect(doctor)}
+        onPress={handlePress}
       >
         <Text style={styles.actionIcon}>
           {isAvailable ? '📋' : '⏸️'}
@@ -167,22 +178,33 @@ function DoctorCard({ doctor, onSelect, index = 0 }: DoctorCardProps) {
       </TouchableOpacity>
     </TouchableOpacity>
   );
-}
+}, (prevProps, nextProps) => {
+  // Custom comparison for React.memo - only re-render if doctor data actually changed
+  return (
+    prevProps.doctor.id === nextProps.doctor.id &&
+    prevProps.doctor.firstName === nextProps.doctor.firstName &&
+    prevProps.doctor.lastName === nextProps.doctor.lastName &&
+    prevProps.doctor.status === nextProps.doctor.status &&
+    prevProps.doctor.isAvailable === nextProps.doctor.isAvailable &&
+    prevProps.doctor.waitingCount === nextProps.doctor.waitingCount &&
+    prevProps.index === nextProps.index
+  );
+});
 
-// DoctorGrid Component
-export default function DoctorGrid({ 
+// Memoized DoctorGrid Component - prevents unnecessary re-renders
+const DoctorGrid = React.memo(({ 
   doctors, 
   onDoctorSelect, 
   loading = false, 
   error = null, 
   onRetry 
-}: DoctorGridProps) {
-  console.log('🔍 DoctorGrid: Received props:', { 
-    doctorsCount: doctors?.length || 0, 
-    loading, 
-    error,
-    doctors: doctors?.slice(0, 2) // Log first 2 doctors for debugging
-  });
+}: DoctorGridProps) => {
+  // Stable retry handler
+  const handleRetry = React.useCallback(() => {
+    if (onRetry) {
+      onRetry();
+    }
+  }, [onRetry]);
 
   if (loading) {
     return (
@@ -198,7 +220,7 @@ export default function DoctorGrid({
       <View style={styles.errorContainer}>
         <Text style={styles.errorText}>{error}</Text>
         {onRetry && (
-          <TouchableOpacity style={styles.retryButton} onPress={onRetry}>
+          <TouchableOpacity style={styles.retryButton} onPress={handleRetry}>
             <Text style={styles.retryButtonText}>Retry</Text>
           </TouchableOpacity>
         )}
@@ -215,15 +237,13 @@ export default function DoctorGrid({
           There are currently no doctors available. Please try again later.
         </Text>
         {onRetry && (
-          <TouchableOpacity style={styles.refreshButton} onPress={onRetry}>
+          <TouchableOpacity style={styles.refreshButton} onPress={handleRetry}>
             <Text style={styles.refreshButtonText}>Refresh</Text>
           </TouchableOpacity>
         )}
       </View>
     );
   }
-
-  console.log('🔍 DoctorGrid: About to render doctors:', doctors.length);
   
   return (
     <View style={styles.container}>
@@ -232,22 +252,50 @@ export default function DoctorGrid({
         contentContainerStyle={styles.verticalScrollContent}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
+        removeClippedSubviews={true}
       >
-        {doctors.map((doctor, index) => {
-          console.log(`🔍 DoctorGrid: Rendering doctor ${index}:`, doctor.firstname, doctor.lastname);
-          return (
-            <DoctorCard
-              key={doctor.id}
-              doctor={doctor}
-              onSelect={onDoctorSelect}
-              index={index}
-            />
-          );
-        })}
+        {doctors.map((doctor, index) => (
+          <DoctorCard
+            key={doctor.id}
+            doctor={doctor}
+            onSelect={onDoctorSelect}
+            index={index}
+          />
+        ))}
       </ScrollView>
     </View>
   );
-}
+}, (prevProps, nextProps) => {
+  // Custom comparison for React.memo - only re-render if props actually changed
+  if (prevProps.loading !== nextProps.loading) return false;
+  if (prevProps.error !== nextProps.error) return false;
+  
+  const prevDoctors = prevProps.doctors || [];
+  const nextDoctors = nextProps.doctors || [];
+  
+  if (prevDoctors.length !== nextDoctors.length) return false;
+  
+  // Compare each doctor's essential properties
+  for (let i = 0; i < prevDoctors.length; i++) {
+    const prev = prevDoctors[i];
+    const next = nextDoctors[i];
+    if (
+      prev.id !== next.id ||
+      prev.status !== next.status ||
+      prev.isAvailable !== next.isAvailable ||
+      prev.waitingCount !== next.waitingCount ||
+      prev.firstName !== next.firstName ||
+      prev.lastName !== next.lastName
+    ) {
+      return false;
+    }
+  }
+  
+  return true; // Props are equal, skip re-render
+});
+
+DoctorGrid.displayName = 'DoctorGrid';
+export default DoctorGrid;
 
 const styles = StyleSheet.create({
   // DoctorCard Styles - Clean Dashboard Design

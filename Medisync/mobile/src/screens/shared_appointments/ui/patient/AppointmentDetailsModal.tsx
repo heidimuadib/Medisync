@@ -283,7 +283,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
               <View style={styles.sectionHeader}>
                 <View style={styles.sectionTitleContainer}>
                   <Text style={styles.sectionIcon}>🩺</Text>
-                  <Text style={styles.sectionTitle}>Healthcare Provider</Text>
+              <Text style={styles.sectionTitle}>Healthcare Provider</Text>
                 </View>
               </View>
               <View style={styles.doctorCard}>
@@ -299,12 +299,12 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
                     Dr. {appointment.doctor.firstName} {appointment.doctor.lastName}
                   </Text>
                   {appointment.doctor.specialization && (
-                    <Text style={styles.doctorSpecialization}>
-                      {appointment.doctor.specialization}
-                    </Text>
+                  <Text style={styles.doctorSpecialization}>
+                    {appointment.doctor.specialization}
+                  </Text>
                   )}
                   {appointment.doctor.email && (
-                    <Text style={styles.doctorContact}>{appointment.doctor.email}</Text>
+                  <Text style={styles.doctorContact}>{appointment.doctor.email}</Text>
                   )}
                 </View>
               </View>
@@ -315,14 +315,14 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
               <View style={styles.sectionHeader}>
                 <View style={styles.sectionTitleContainer}>
                   <Text style={styles.sectionIcon}>🗓️</Text>
-                  <Text style={styles.sectionTitle}>Appointment Details</Text>
+              <Text style={styles.sectionTitle}>Appointment Details</Text>
                 </View>
               </View>
               <View style={styles.detailsGrid}>
                 <View style={styles.detailCard}>
                   <View style={styles.detailCardHeader}>
                     <Text style={styles.detailCardIcon}>📅</Text>
-                    <Text style={styles.detailCardLabel}>Date</Text>
+                  <Text style={styles.detailCardLabel}>Date</Text>
                   </View>
                   <Text style={styles.detailCardValue}>
                     {formatDate(appointment.appointmentDate)}
@@ -343,7 +343,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
                   <View style={styles.detailCard}>
                     <View style={styles.detailCardHeader}>
                       <Text style={styles.detailCardIcon}>💬</Text>
-                      <Text style={styles.detailCardLabel}>Reason for Visit</Text>
+                    <Text style={styles.detailCardLabel}>Reason for Visit</Text>
                     </View>
                     <Text style={styles.detailCardValue}>{appointment.reasonForVisit}</Text>
                   </View>
@@ -353,7 +353,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
                   <View style={styles.detailCard}>
                     <View style={styles.detailCardHeader}>
                       <Text style={styles.detailCardIcon}>📝</Text>
-                      <Text style={styles.detailCardLabel}>Additional Notes</Text>
+                    <Text style={styles.detailCardLabel}>Additional Notes</Text>
                     </View>
                     <Text style={styles.detailCardValue}>{appointment.notes}</Text>
                   </View>
@@ -363,7 +363,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
                   <View style={[styles.detailCard, styles.cancellationCard]}>
                     <View style={styles.detailCardHeader}>
                       <Text style={styles.detailCardIcon}>⚠️</Text>
-                      <Text style={styles.detailCardLabel}>Cancellation Reason</Text>
+                    <Text style={styles.detailCardLabel}>Cancellation Reason</Text>
                     </View>
                     <Text style={styles.detailCardValue}>
                       {appointment.notes.split('Cancelled by patient: ')[1] || 'No reason provided'}

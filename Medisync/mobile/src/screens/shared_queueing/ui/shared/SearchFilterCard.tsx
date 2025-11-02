@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ViewStyle } from 'react-native';
 import { MediSyncColors } from '../../theme';
 
@@ -11,6 +11,19 @@ interface SearchFilterCardProps {
   containerStyle?: ViewStyle;
 }
 
+// Get category icon - stable function
+const getCategoryIcon = (category: string): string => {
+  switch (category) {
+    case 'All': return '👨‍⚕️';
+    case 'General': return '🩺';
+    case 'Dental': return '🦷';
+    case 'Pediatrics': return '👶';
+    case 'Cardiology': return '❤️';
+    case 'Dermatology': return '🧴';
+    default: return '👨‍⚕️';
+  }
+};
+
 // Memoized category chip component to prevent flicker
 const CategoryChip = React.memo(({ 
   category, 
@@ -21,12 +34,7 @@ const CategoryChip = React.memo(({
   isActive: boolean; 
   onPress: () => void;
 }) => {
-  const icon = category === 'All' ? '👨‍⚕️' : 
-               category === 'General' ? '🩺' :
-               category === 'Dental' ? '🦷' :
-               category === 'Pediatrics' ? '👶' :
-               category === 'Cardiology' ? '❤️' :
-               category === 'Dermatology' ? '🧴' : '👨‍⚕️';
+  const icon = useMemo(() => getCategoryIcon(category), [category]);
   
   return (
     <TouchableOpacity
@@ -46,9 +54,14 @@ const CategoryChip = React.memo(({
       </Text>
     </TouchableOpacity>
   );
+}, (prevProps, nextProps) => {
+  return (
+    prevProps.category === nextProps.category &&
+    prevProps.isActive === nextProps.isActive
+  );
 });
 
-function SearchFilterCard({
+const SearchFilterCard = React.memo(function SearchFilterCard({
   searchQuery,
   onSearchChange,
   selectedCategory,
@@ -56,6 +69,11 @@ function SearchFilterCard({
   categories,
   containerStyle,
 }: SearchFilterCardProps) {
+  // Stable handler for category change
+  const handleCategoryChange = useCallback((category: string) => {
+    onCategoryChange(category);
+  }, [onCategoryChange]);
+  
   // Memoize category chips array - stable reference prevents flicker
   // Create stable key from categories array
   const categoriesKey = useMemo(() => categories.join('|'), [categories]);
@@ -66,10 +84,10 @@ function SearchFilterCard({
         key={category}
         category={category}
         isActive={selectedCategory === category}
-        onPress={() => onCategoryChange(category)}
+        onPress={() => handleCategoryChange(category)}
       />
     ));
-  }, [categoriesKey, selectedCategory, onCategoryChange]);
+  }, [categoriesKey, selectedCategory, handleCategoryChange]);
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -104,9 +122,17 @@ function SearchFilterCard({
       </View>
     </View>
   );
-}
+}, (prevProps, nextProps) => {
+  return (
+    prevProps.searchQuery === nextProps.searchQuery &&
+    prevProps.selectedCategory === nextProps.selectedCategory &&
+    prevProps.categories?.length === nextProps.categories?.length &&
+    prevProps.categories?.every((cat, i) => cat === nextProps.categories?.[i])
+  );
+});
 
-export default React.memo(SearchFilterCard);
+SearchFilterCard.displayName = 'SearchFilterCard';
+export default SearchFilterCard;
 
 const styles = StyleSheet.create({
   container: {

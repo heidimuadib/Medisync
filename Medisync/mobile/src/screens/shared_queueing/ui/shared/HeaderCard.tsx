@@ -8,7 +8,7 @@ interface HeaderCardProps {
   tagline?: string;
 }
 
-export default function HeaderCard({ 
+const HeaderCard = React.memo(function HeaderCard({ 
   title = 'MediSync',
   subtitle = 'Select Your Doctor',
   tagline = 'Quick • Reliable • Secure'
@@ -33,7 +33,10 @@ export default function HeaderCard({
       </View>
     </View>
   );
-}
+});
+
+HeaderCard.displayName = 'HeaderCard';
+export default HeaderCard;
 
 const styles = StyleSheet.create({
   container: {
@@ -51,6 +54,7 @@ const styles = StyleSheet.create({
     elevation: 2,
     borderWidth: 1,
     borderColor: MediSyncColors.border.light,
+    minHeight: 60, // Stable height to prevent layout shifts
   },
   headerRow: {
     flexDirection: 'row',
