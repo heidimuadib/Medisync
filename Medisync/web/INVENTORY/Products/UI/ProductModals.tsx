@@ -76,20 +76,20 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
       fullWidth 
       maxWidth="md"
       PaperProps={{
-        sx: {
+      sx: {
           background: 'rgba(255, 255, 255, 0.95)',
           backdropFilter: 'blur(20px)',
           borderRadius: 4,
           boxShadow: '0 20px 60px rgba(0, 0, 0, 0.15)',
           border: '1px solid rgba(0, 0, 0, 0.08)',
           overflow: 'hidden',
-        }
+      }
       }}
     >
       {/* Header */}
       <DialogTitle 
         sx={{
-          fontWeight: 800,
+        fontWeight: 800,
           fontSize: '1.75rem',
           color: '#1e293b',
           letterSpacing: '-0.02em',
@@ -342,7 +342,7 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
               }}
             />
           </Grid>
-
+          
           {/* Image Upload Section */}
           <Grid item xs={12}>
             <Box sx={{ mt: 1 }}>
@@ -373,27 +373,27 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
                   } 
                 }}
               >
-                {imagePreview ? (
-                  <Box sx={{ position: 'relative', display: 'inline-block' }}>
-                    <img 
-                      src={imagePreview} 
-                      alt="Product preview" 
-                      style={{ 
+              {imagePreview ? (
+                <Box sx={{ position: 'relative', display: 'inline-block' }}>
+                  <img 
+                    src={imagePreview} 
+                    alt="Product preview" 
+                    style={{ 
                         maxWidth: '240px', 
                         maxHeight: '240px', 
-                        objectFit: 'contain',
+                      objectFit: 'contain',
                         borderRadius: '12px',
                         boxShadow: '0 4px 20px rgba(0, 0, 0, 0.1)'
-                      }} 
-                    />
-                    <IconButton
-                      onClick={handleRemoveImage}
-                      sx={{ 
-                        position: 'absolute', 
+                    }} 
+                  />
+                  <IconButton
+                    onClick={handleRemoveImage}
+                    sx={{ 
+                      position: 'absolute', 
                         top: -8, 
                         right: -8, 
                         bgcolor: '#ef4444', 
-                        color: 'white',
+                      color: 'white',
                         boxShadow: '0 4px 12px rgba(239, 68, 68, 0.3)',
                         width: 32,
                         height: 32,
@@ -401,14 +401,14 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
                           bgcolor: '#dc2626',
                           transform: 'scale(1.1)',
                         }
-                      }}
-                      size="small"
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Box>
-                ) : (
-                  <Box>
+                    }}
+                    size="small"
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Box>
+              ) : (
+                <Box>
                     <CloudUploadIcon sx={{ fontSize: 56, color: '#3b82f6', mb: 1.5, opacity: 0.8 }} />
                     <Typography 
                       variant="body2" 
@@ -419,12 +419,12 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
                         fontSize: '0.95rem'
                       }}
                     >
-                      Click to upload product image
-                    </Typography>
-                    <Button
-                      variant="outlined"
-                      component="label"
-                      startIcon={<CloudUploadIcon />}
+                    Click to upload product image
+                  </Typography>
+                  <Button
+                    variant="outlined"
+                    component="label"
+                    startIcon={<CloudUploadIcon />}
                       sx={{ 
                         textTransform: 'none', 
                         borderRadius: 2.5, 
@@ -440,17 +440,17 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
                           borderWidth: '1.5px',
                         } 
                       }}
-                    >
-                      Choose Image
-                      <input
-                        type="file"
-                        hidden
-                        accept="image/*"
-                        onChange={handleImageUpload}
-                      />
-                    </Button>
-                  </Box>
-                )}
+                  >
+                    Choose Image
+                    <input
+                      type="file"
+                      hidden
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                    />
+                  </Button>
+                </Box>
+              )}
               </Box>
             </Box>
           </Grid>

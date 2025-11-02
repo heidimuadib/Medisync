@@ -1544,164 +1544,209 @@ END $$;
 -- POS TABLES
 -- -------------------------------------------
 
--- Table: pos_sales
--- Combined table for POS sales transactions and items
-CREATE TABLE pos_sales (
+-- Table: pos_sales (Header / Transaction)
+-- Represents one full transaction (like one receipt or invoice)
+CREATE TABLE IF NOT EXISTS pos_sales (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    transaction_number VARCHAR(50) NOT NULL,
-    patient_id UUID REFERENCES patients(id) ON DELETE SET NULL,
-    cashier_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    
-    -- Transaction-level fields
-    subtotal NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-    discount_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-    discount_type discount_type,
-    vat_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    sale_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     total_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-    payment_method payment_method NOT NULL,
-    payment_reference VARCHAR(100), -- For card/GCash/HMO reference numbers
-    cash_received NUMERIC(10, 2), -- For cash payments
-    change_given NUMERIC(10, 2), -- For cash payments
-    status transaction_status NOT NULL DEFAULT 'PENDING',
-    notes TEXT,
-    
-    -- Item-level fields (one row per item in the transaction)
-    product_id UUID REFERENCES inventory_products(id) ON DELETE SET NULL,
-    service_name VARCHAR(200), -- For services like consultations, lab tests
-    product_name VARCHAR(200) NOT NULL, -- Store name for historical records
-    quantity INTEGER NOT NULL DEFAULT 1,
-    unit_price NUMERIC(10, 2) NOT NULL,
-    line_total NUMERIC(10, 2) NOT NULL,
-    batch_no VARCHAR(100), -- Store batch number directly (no FK, batches tracked in inventory_receive_stock_items)
-    
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Migration: Update pos_sales batch_id to batch_no (after table is created)
-DO $$
-BEGIN
-  -- Drop batch_id column from pos_sales if it exists (replaced with batch_no)
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns 
-    WHERE table_name = 'pos_sales' AND column_name = 'batch_id'
-  ) THEN
-    ALTER TABLE pos_sales DROP COLUMN batch_id;
-  END IF;
-  
-  -- Add batch_no column to pos_sales if it doesn't exist
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns 
-    WHERE table_name = 'pos_sales' AND column_name = 'batch_no'
-  ) THEN
-    ALTER TABLE pos_sales ADD COLUMN batch_no VARCHAR(100);
-  END IF;
-END $$;
-
--- Indexes for faster lookups
-CREATE INDEX idx_pos_sales_number ON pos_sales(transaction_number);
-CREATE INDEX idx_pos_sales_patient ON pos_sales(patient_id);
-CREATE INDEX idx_pos_sales_cashier ON pos_sales(cashier_id);
-CREATE INDEX idx_pos_sales_date ON pos_sales(created_at);
-CREATE INDEX idx_pos_sales_product ON pos_sales(product_id);
-CREATE INDEX idx_pos_sales_status ON pos_sales(status);
-
--- Table: pos_hold_transactions
--- Stores temporarily held transactions
-CREATE TABLE pos_hold_transactions (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    hold_reference VARCHAR(50) UNIQUE NOT NULL,
-    cashier_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    patient_id UUID REFERENCES patients(id) ON DELETE SET NULL,
-    transaction_data JSONB NOT NULL, -- Store the entire transaction as JSON (now contains pos_sales structure)
-    notes TEXT,
-    expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '24 hours'),
+    payment_type VARCHAR(20) NOT NULL DEFAULT 'cash', -- cash only
+    cash_received NUMERIC(10, 2) NOT NULL,
+    change_given NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Index for cleanup of expired holds
-CREATE INDEX idx_pos_hold_expires ON pos_hold_transactions(expires_at);
-
--- Table: pos_discounts
--- Stores discount configurations
-CREATE TABLE pos_discounts (
+-- Table: pos_sales_items (Line Items)
+-- Represents each product sold within that transaction
+CREATE TABLE IF NOT EXISTS pos_sales_items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(100) NOT NULL,
-    type discount_type NOT NULL,
-    value NUMERIC(10, 2) NOT NULL, -- Percentage or fixed amount
-    is_active BOOLEAN DEFAULT true,
-    min_amount NUMERIC(10, 2), -- Minimum transaction amount
-    max_amount NUMERIC(10, 2), -- Maximum discount amount
-    valid_from TIMESTAMPTZ DEFAULT NOW(),
-    valid_until TIMESTAMPTZ,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    sale_id UUID NOT NULL REFERENCES pos_sales(id) ON DELETE CASCADE,
+    product_id UUID REFERENCES inventory_products(id) ON DELETE SET NULL,
+    batch_no VARCHAR(100), -- batch from which stock is deducted
+    quantity INTEGER NOT NULL DEFAULT 1,
+    sell_price NUMERIC(10, 2) NOT NULL, -- price per unit at time of sale
+    subtotal NUMERIC(10, 2) NOT NULL, -- quantity × sell_price
+    created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Table: pos_services
--- Stores non-inventory services (consultations, lab tests, etc.)
-CREATE TABLE pos_services (
+-- Migration: Convert old pos_sales structure to new structure
+DO $$
+DECLARE
+    v_old_table_exists BOOLEAN;
+    v_new_table_exists BOOLEAN;
+BEGIN
+    -- Check if old pos_sales table exists with old structure
+    SELECT EXISTS (
+        SELECT FROM information_schema.columns 
+        WHERE table_name = 'pos_sales' AND column_name = 'transaction_number'
+    ) INTO v_old_table_exists;
+  
+    -- Check if new tables already exist
+    SELECT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_name = 'pos_sales_items'
+    ) INTO v_new_table_exists;
+    
+    -- Only migrate if old structure exists and new doesn't
+    IF v_old_table_exists AND NOT v_new_table_exists THEN
+        -- Create temporary table to hold unique transactions
+        CREATE TEMP TABLE temp_sales_headers AS
+        SELECT DISTINCT ON (transaction_number)
+            transaction_number,
+            MIN(created_at) as sale_date,
+            MAX(total_amount) as total_amount,
+            MAX(payment_method::text) as payment_type,
+            MAX(cash_received) as cash_received,
+            MAX(change_given) as change_given,
+            MAX(cashier_id) as created_by,
+            MIN(created_at) as created_at
+        FROM pos_sales
+        GROUP BY transaction_number, created_at;
+        
+        -- Insert headers into new pos_sales table
+        INSERT INTO pos_sales (id, sale_date, total_amount, payment_type, cash_received, change_given, created_by, created_at)
+        SELECT 
+            uuid_generate_v4(),
+            sale_date,
+            total_amount,
+            COALESCE(payment_type, 'cash'),
+            COALESCE(cash_received, 0),
+            COALESCE(change_given, 0),
+            created_by,
+            created_at
+        FROM temp_sales_headers;
+        
+        -- Insert line items into pos_sales_items
+        INSERT INTO pos_sales_items (sale_id, product_id, batch_no, quantity, sell_price, subtotal, created_at)
+        SELECT 
+            s.id,
+            ps.product_id,
+            ps.batch_no,
+            ps.quantity,
+            ps.unit_price,
+            ps.line_total,
+            ps.created_at
+        FROM pos_sales ps
+        JOIN temp_sales_headers t ON ps.transaction_number = t.transaction_number
+        JOIN pos_sales s ON s.sale_date = t.sale_date AND s.total_amount = t.total_amount AND s.created_by = t.created_by
+        WHERE ps.product_id IS NOT NULL;
+        
+        DROP TABLE temp_sales_headers;
+        
+        -- Drop old pos_sales table
+        DROP TABLE pos_sales CASCADE;
+        
+        -- Recreate new pos_sales table
+        CREATE TABLE pos_sales (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    service_name VARCHAR(200) NOT NULL,
-    service_code VARCHAR(50) UNIQUE NOT NULL,
-    description TEXT,
-    price NUMERIC(10, 2) NOT NULL,
-    category VARCHAR(100), -- 'CONSULTATION', 'LAB_TEST', 'PROCEDURE', etc.
-    is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+            sale_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            total_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+            payment_type VARCHAR(20) NOT NULL DEFAULT 'cash',
+            cash_received NUMERIC(10, 2) NOT NULL,
+            change_given NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+            created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
 );
+    END IF;
+END $$;
 
--- Index for service lookups
-CREATE INDEX idx_pos_services_code ON pos_services(service_code);
-CREATE INDEX idx_pos_services_category ON pos_services(category);
+-- Ensure tables exist with correct structure (idempotent)
+DO $$
+BEGIN
+    -- Ensure pos_sales has correct structure
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns 
+        WHERE table_name = 'pos_sales' AND column_name = 'sale_date'
+    ) THEN
+        -- Drop and recreate if structure is wrong
+        DROP TABLE IF EXISTS pos_sales CASCADE;
+        CREATE TABLE pos_sales (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+            sale_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            total_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+            payment_type VARCHAR(20) NOT NULL DEFAULT 'cash',
+            cash_received NUMERIC(10, 2) NOT NULL,
+            change_given NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+            created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+);
+    END IF;
+    
+    -- Ensure pos_sales_items exists
+    IF NOT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_name = 'pos_sales_items'
+    ) THEN
+        CREATE TABLE pos_sales_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+            sale_id UUID NOT NULL REFERENCES pos_sales(id) ON DELETE CASCADE,
+            product_id UUID REFERENCES inventory_products(id) ON DELETE SET NULL,
+            batch_no VARCHAR(100),
+            quantity INTEGER NOT NULL DEFAULT 1,
+            sell_price NUMERIC(10, 2) NOT NULL,
+            subtotal NUMERIC(10, 2) NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+    END IF;
+END $$;
+
+-- Indexes for faster lookups
+CREATE INDEX IF NOT EXISTS idx_pos_sales_date ON pos_sales(sale_date);
+CREATE INDEX IF NOT EXISTS idx_pos_sales_created_by ON pos_sales(created_by);
+CREATE INDEX IF NOT EXISTS idx_pos_sales_items_sale_id ON pos_sales_items(sale_id);
+CREATE INDEX IF NOT EXISTS idx_pos_sales_items_product_id ON pos_sales_items(product_id);
+CREATE INDEX IF NOT EXISTS idx_pos_sales_items_batch_no ON pos_sales_items(batch_no);
+
+-- Drop other POS tables if they exist (removed per requirements)
+DROP TABLE IF EXISTS pos_hold_transactions CASCADE;
+DROP TABLE IF EXISTS pos_discounts CASCADE;
+DROP TABLE IF EXISTS pos_services CASCADE;
 
 -- -------------------------------------------
 -- POS VIEWS
 -- -------------------------------------------
 
 -- View: pos_daily_sales_summary
+DROP VIEW IF EXISTS pos_daily_sales_summary CASCADE;
 CREATE OR REPLACE VIEW pos_daily_sales_summary AS
 SELECT 
-    DATE(created_at) as sale_date,
-    COUNT(DISTINCT transaction_number) as total_transactions,
-    SUM(total_amount) as total_sales,
-    SUM(CASE WHEN payment_method = 'CASH' THEN total_amount ELSE 0 END) as cash_sales,
-    SUM(CASE WHEN payment_method = 'CARD' THEN total_amount ELSE 0 END) as card_sales,
-    SUM(CASE WHEN payment_method = 'G-CASH' THEN total_amount ELSE 0 END) as gcash_sales,
-    SUM(CASE WHEN payment_method = 'HMO_INSURANCE' THEN total_amount ELSE 0 END) as hmo_sales,
-    AVG(total_amount) as average_transaction_value
-FROM pos_sales 
-WHERE status = 'COMPLETED'
-GROUP BY DATE(created_at)
+    DATE(s.sale_date) as sale_date,
+    COUNT(DISTINCT s.id) as total_transactions,
+    SUM(s.total_amount) as total_sales,
+    SUM(CASE WHEN s.payment_type = 'cash' THEN s.total_amount ELSE 0 END) as cash_sales,
+    AVG(s.total_amount) as average_transaction_value
+FROM pos_sales s
+GROUP BY DATE(s.sale_date)
 ORDER BY sale_date DESC;
 
 -- View: pos_top_selling_items
+DROP VIEW IF EXISTS pos_top_selling_items CASCADE;
 CREATE OR REPLACE VIEW pos_top_selling_items AS
 SELECT 
-    COALESCE(p.brand_name, s.service_name) as item_name,
-    SUM(s.quantity) as total_quantity_sold,
-    SUM(s.line_total) as total_revenue,
-    COUNT(DISTINCT s.transaction_number) as transaction_count
-FROM pos_sales s
-LEFT JOIN inventory_products p ON s.product_id = p.id
-WHERE s.status = 'COMPLETED'
-GROUP BY COALESCE(p.brand_name, s.service_name)
+    p.brand_name as item_name,
+    SUM(si.quantity) as total_quantity_sold,
+    SUM(si.subtotal) as total_revenue,
+    COUNT(DISTINCT si.sale_id) as transaction_count
+FROM pos_sales_items si
+JOIN pos_sales s ON si.sale_id = s.id
+LEFT JOIN inventory_products p ON si.product_id = p.id
+WHERE si.product_id IS NOT NULL
+GROUP BY p.brand_name
 ORDER BY total_quantity_sold DESC;
 
 -- View: pos_cashier_performance
+DROP VIEW IF EXISTS pos_cashier_performance CASCADE;
 CREATE OR REPLACE VIEW pos_cashier_performance AS
 SELECT
-    COALESCE(s.first_name || ' ' || s.last_name, u.email) as cashier_name,
-    COUNT(DISTINCT ps.transaction_number) as total_transactions,
-    SUM(ps.total_amount) as total_sales,
-    AVG(ps.total_amount) as average_transaction_value,
-    COUNT(CASE WHEN ps.status = 'COMPLETED' THEN 1 END) as completed_transactions,
-    COUNT(CASE WHEN ps.status = 'CANCELLED' THEN 1 END) as cancelled_transactions
-FROM pos_sales ps
-JOIN users u ON ps.cashier_id = u.id
-LEFT JOIN staff s ON u.id = s.user_id
-GROUP BY u.id, COALESCE(s.first_name || ' ' || s.last_name, u.email)
+    COALESCE(st.first_name || ' ' || st.last_name, u.email) as cashier_name,
+    COUNT(DISTINCT s.id) as total_transactions,
+    SUM(s.total_amount) as total_sales,
+    AVG(s.total_amount) as average_transaction_value
+FROM pos_sales s
+JOIN users u ON s.created_by = u.id
+LEFT JOIN staff st ON u.id = st.user_id
+GROUP BY u.id, COALESCE(st.first_name || ' ' || st.last_name, u.email)
 ORDER BY total_sales DESC;
 
 -- Insert sample specializations (now stored directly in doctors table)
@@ -1780,68 +1825,44 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- Insert sample POS services
-INSERT INTO pos_services (service_name, service_code, description, price, category) VALUES
-('General Consultation', 'CONS001', 'Standard doctor consultation', 500.00, 'CONSULTATION'),
-('Cardiology Consultation', 'CONS002', 'Specialist cardiology consultation', 800.00, 'CONSULTATION'),
-('Pediatric Consultation', 'CONS003', 'Children specialist consultation', 600.00, 'CONSULTATION'),
-('CBC Blood Test', 'LAB001', 'Complete Blood Count', 300.00, 'LAB_TEST'),
-('Urinalysis', 'LAB002', 'Urine analysis', 150.00, 'LAB_TEST'),
-('X-Ray Chest', 'PROC001', 'Chest X-Ray examination', 400.00, 'PROCEDURE'),
-('ECG', 'PROC002', 'Electrocardiogram', 250.00, 'PROCEDURE');
-
--- Insert sample POS sales (combined transactions and items)
-INSERT INTO pos_sales (
-    transaction_number, patient_id, cashier_id, subtotal, discount_amount, discount_type, 
-    vat_amount, total_amount, payment_method, cash_received, change_given, status, 
-    product_id, product_name, quantity, unit_price, line_total, batch_no
-) VALUES
--- Transaction 1: Patient 1, Cashier POS Admin, Biogesic purchase
-('TXN-001', 
- (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')),
- (SELECT id FROM users WHERE email = 'pos@medisync.com'),
- 3.00, 0.00, NULL, 0.00, 3.00, 'CASH', 5.00, 2.00, 'COMPLETED',
- (SELECT id FROM inventory_products WHERE brand_name = 'Biogesic 500mg'),
- 'Biogesic 500mg', 1, 3.00, 3.00, NULL),
-
--- Transaction 2: Patient 2, Cashier POS Admin, Amoxicillin purchase
-('TXN-002',
- (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')),
- (SELECT id FROM users WHERE email = 'pos@medisync.com'),
- 10.00, 0.00, NULL, 0.00, 10.00, 'CASH', 10.00, 0.00, 'COMPLETED',
- (SELECT id FROM inventory_products WHERE brand_name = 'Amoxicillin 500mg'),
- 'Amoxicillin 500mg', 1, 10.00, 10.00, NULL),
-
--- Transaction 3: Patient 3, Cashier POS Admin, Ventolin purchase
-('TXN-003',
- (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')),
- (SELECT id FROM users WHERE email = 'pos@medisync.com'),
- 240.00, 0.00, NULL, 0.00, 240.00, 'CASH', 250.00, 10.00, 'COMPLETED',
- (SELECT id FROM inventory_products WHERE brand_name = 'Ventolin Inhaler'),
- 'Ventolin Inhaler', 1, 240.00, 240.00, NULL),
-
--- Transaction 4: No patient, Cashier POS Admin, Multiple items with discount
-('TXN-004',
- NULL,
- (SELECT id FROM users WHERE email = 'pos@medisync.com'),
- 18.00, 2.00, 'FIXED_AMOUNT', 0.00, 16.00, 'CASH', 20.00, 4.00, 'COMPLETED',
- (SELECT id FROM inventory_products WHERE brand_name = 'Omeprazole 20mg'),
- 'Omeprazole 20mg', 1, 12.00, 12.00, NULL),
-
--- Transaction 4 continued: Second item in same transaction
-('TXN-004',
- NULL,
- (SELECT id FROM users WHERE email = 'pos@medisync.com'),
- 18.00, 2.00, 'FIXED_AMOUNT', 0.00, 16.00, 'CASH', 20.00, 4.00, 'COMPLETED',
- (SELECT id FROM inventory_products WHERE brand_name = 'Cetirizine 10mg'),
- 'Cetirizine 10mg', 1, 6.00, 6.00, NULL);
-
--- Insert sample POS discounts
-INSERT INTO pos_discounts (name, type, value, min_amount, max_amount) VALUES
-('Senior Citizen Discount', 'PERCENTAGE', 20.00, 0.00, 1000.00),
-('PWD Discount', 'PERCENTAGE', 20.00, 0.00, 1000.00),
-('SC/PWD Fixed Discount', 'SC_PWD', 0.00, 0.00, 200.00),
-('Bulk Purchase Discount', 'PERCENTAGE', 10.00, 1000.00, 5000.00);
+-- Sample POS sales using new structure (pos_sales header + pos_sales_items line items)
+-- Note: Only inserting if products exist
+DO $$
+DECLARE
+    v_cashier_id UUID;
+    v_product1_id UUID;
+    v_product2_id UUID;
+    v_sale1_id UUID;
+    v_sale2_id UUID;
+BEGIN
+    -- Get cashier ID
+    SELECT id INTO v_cashier_id FROM users WHERE email = 'pos@medisync.com' LIMIT 1;
+    
+    -- Get product IDs if they exist
+    SELECT id INTO v_product1_id FROM inventory_products WHERE brand_name = 'Biogesic 500mg' LIMIT 1;
+    SELECT id INTO v_product2_id FROM inventory_products WHERE brand_name = 'Amoxicillin 500mg' LIMIT 1;
+    
+    -- Only insert sample sales if cashier and products exist
+    IF v_cashier_id IS NOT NULL AND v_product1_id IS NOT NULL THEN
+        -- Sample Sale 1: Biogesic purchase
+        INSERT INTO pos_sales (sale_date, total_amount, payment_type, cash_received, change_given, created_by)
+        VALUES (NOW(), 3.00, 'cash', 5.00, 2.00, v_cashier_id)
+        RETURNING id INTO v_sale1_id;
+        
+        INSERT INTO pos_sales_items (sale_id, product_id, batch_no, quantity, sell_price, subtotal)
+        VALUES (v_sale1_id, v_product1_id, NULL, 1, 3.00, 3.00);
+    END IF;
+    
+    IF v_cashier_id IS NOT NULL AND v_product2_id IS NOT NULL THEN
+        -- Sample Sale 2: Amoxicillin purchase
+        INSERT INTO pos_sales (sale_date, total_amount, payment_type, cash_received, change_given, created_by)
+        VALUES (NOW(), 10.00, 'cash', 10.00, 0.00, v_cashier_id)
+        RETURNING id INTO v_sale2_id;
+        
+        INSERT INTO pos_sales_items (sale_id, product_id, batch_no, quantity, sell_price, subtotal)
+        VALUES (v_sale2_id, v_product2_id, NULL, 1, 10.00, 10.00);
+    END IF;
+END $$;
 
 -- Insert patient profiles
 INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES

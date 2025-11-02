@@ -248,9 +248,9 @@ export default function CheckoutPanel({ headerHeight, cart, products, total, onC
                     
                     {/* Price */}
                     <Box sx={{ minWidth: 90, textAlign: 'right' }}>
-                      <Typography sx={{ fontWeight: 700, color: '#3b82f6', fontSize: '1.1rem' }}>
-                        ₱{(qty * product.sell_price).toFixed(2)}
-                      </Typography>
+                  <Typography sx={{ fontWeight: 700, color: '#3b82f6', fontSize: '1.1rem' }}>
+                    ₱{(qty * product.sell_price).toFixed(2)}
+                  </Typography>
                     </Box>
                   </Box>
                 </ListItem>

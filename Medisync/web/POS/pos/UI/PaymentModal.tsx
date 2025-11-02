@@ -11,7 +11,7 @@ export default function PaymentModal({ open, onClose, onSubmit, cart, products, 
   isSubmitting: boolean;
 }) {
   const [amount, setAmount] = React.useState('');
-  const [paymentMethod, setPaymentMethod] = React.useState('CASH');
+  const [paymentMethod, setPaymentMethod] = React.useState('cash');
   const [paymentReference, setPaymentReference] = React.useState('');
 
   // Calculate total from cart and products
@@ -29,7 +29,7 @@ export default function PaymentModal({ open, onClose, onSubmit, cart, products, 
     if (!open) {
       setAmount('');
       setPaymentReference('');
-      setPaymentMethod('CASH');
+      setPaymentMethod('cash');
     }
   }, [open]);
 

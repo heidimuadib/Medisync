@@ -19,7 +19,23 @@ export const getPatient = (req: Request, res: Response) => {
 
 export const processPayment = async (req: Request, res: Response) => {
   try {
-    const result = await processPaymentService(req.body);
+    // Get cashier ID from authenticated user (JWT token) instead of trusting frontend payload
+    const authenticatedUserId = (req as any).user?.id;
+    
+    if (!authenticatedUserId) {
+      return res.status(401).json({ 
+        success: false, 
+        error: 'Unauthorized: Authentication required' 
+      });
+    }
+    
+    // Override cashierId from request body with authenticated user ID
+    const transactionPayload = {
+      ...req.body,
+      cashierId: authenticatedUserId
+    };
+    
+    const result = await processPaymentService(transactionPayload);
     
     // Emit stock update event for all products in the transaction
     if (io && req.body.items && Array.isArray(req.body.items)) {

@@ -29,11 +29,12 @@ import PaymentModal from './PaymentModal';
 import BatchCostWarningModal from './BatchCostWarningModal';
 import ProductCard from './ProductCard';
 import CategoryBar from './CategoryBar';
+import SalesHistory from './SalesHistory';
 import { useProductList, Product } from '../../../INVENTORY/Products/brain/useProductList';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useSocket } from '../../../src/context/SocketContext';
 import { uniq } from 'lodash';
-import axios from 'axios';
+import api from '../../../src/services/api';
 
 export default function POS() {
   const [showPayment, setShowPayment] = useState(false);
@@ -236,19 +237,26 @@ export default function POS() {
 
   // Handle payment submission
   const handleSubmitPayment = async (paymentInfo: { cashReceived: number; changeGiven: number; paymentMethod: string; paymentReference?: string; }) => {
+    // Validate user is logged in
+    if (!user || !user.id) {
+      alert('You must be logged in to process payments. Please log in and try again.');
+      setShowPayment(false);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const transactionNumber = 'TXN-' + Date.now();
       const payload = {
         transactionNumber,
         patientId: null, // Add patient if needed
-        cashierId: user?.id,
+        cashierId: user.id,
         subtotal,
         discountAmount: 0,
         discountType: null,
         vatAmount: 0,
         totalAmount: total,
-        paymentMethod: paymentInfo.paymentMethod,
+        paymentMethod: paymentInfo.paymentMethod.toLowerCase() || 'cash',
         paymentReference: paymentInfo.paymentReference || null,
         cashReceived: paymentInfo.cashReceived,
         changeGiven: paymentInfo.changeGiven,
@@ -256,14 +264,26 @@ export default function POS() {
         notes: null,
         items: getCartItems()
       };
-      await axios.post('/api/pos/transactions/pay', payload);
+      await api.post('/pos/transactions/pay', payload);
       await refetch(); // Ensure product list is refreshed with new stock
       setCart({});
       setShowPayment(false);
       // Optionally show a receipt/confirmation here
     } catch (err: any) {
-      const errorMessage = err?.response?.data?.error || err?.message || 'Failed to process payment';
-      // Show detailed error message
+      const errorMessage = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Failed to process payment';
+      const statusCode = err?.response?.status;
+      
+      // Handle authentication errors - redirect to login
+      if (statusCode === 401) {
+        const authErrorMsg = err?.response?.data?.message || errorMessage;
+        if (confirm(`${authErrorMsg}\n\nWould you like to log in again?`)) {
+          logout();
+          window.location.href = '/admin/login';
+        }
+        return;
+      }
+      
+      // Show detailed error message for other errors
       alert(errorMessage);
       console.error('Payment error:', err);
     } finally {
@@ -274,7 +294,7 @@ export default function POS() {
   const handlePlaceOrder = async () => {
     try {
       const items = getCartItems().map(i => ({ productId: i.productId, quantity: i.quantity, productName: i.productName }));
-      const res = await axios.post('/api/pos/transactions/preallocate', { items });
+      const res = await api.post('/pos/transactions/preallocate', { items });
       const issues = (res.data?.items || []).filter((x: any) => x.mixedCost === true || x.hasCostPriceWarning === true);
       if (issues.length > 0) {
         setPreallocIssues(issues);
@@ -418,7 +438,8 @@ export default function POS() {
             )}
           </Box>
 
-          {/* Search and Filters Container */}
+          {/* Search and Filters Container - Hide on Sales History tab */}
+          {currentTab !== 1 && (
           <Box sx={{ 
             p: 3, 
             pt: 2,
@@ -567,16 +588,24 @@ export default function POS() {
               </FormControl>
             </Box>
           </Box>
+          )}
         </Paper>
 
         {/* Main Content */}
         <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden', bgcolor: '#f8fafc', position: 'relative' }}>
-          {/* Product Grid */}
-          <Box ref={productsScrollRef} sx={{ 
-            flex: 1, 
-            p: 4, 
-            overflow: 'auto',
-            pr: hasItemsInCart ? '420px' : 4,
+          {/* Show Sales History when tab 1 is selected */}
+          {currentTab === 1 ? (
+            <Box sx={{ flex: 1, overflow: 'hidden' }}>
+              <SalesHistory />
+            </Box>
+          ) : (
+            <>
+              {/* Product Grid */}
+              <Box ref={productsScrollRef} sx={{ 
+                flex: 1, 
+                p: 4, 
+                overflow: 'auto',
+                pr: hasItemsInCart ? '420px' : 4,
             // Ensure grid scroll area accounts for fixed header height
             pt: `${headerHeight}px`,
             mt: `-${headerHeight}px`,
@@ -660,27 +689,29 @@ export default function POS() {
               </Grid>
             </Box>
 
-          {/* Checkout Cart - detached from main scroll */}
-          {hasItemsInCart && (
-            <CheckoutPanel 
-              headerHeight={headerHeight}
-              cart={cart}
-              products={products}
-              total={total}
-              onCancel={handleCancelOrder}
-            onConfirm={handlePlaceOrder}
-              onQuantityChange={(productId, qty) => {
-                if (qty <= 0) {
-                  setCart((prev) => {
-                    const { [productId]: _, ...rest } = prev;
-                    return rest;
-                  });
-                } else {
-                  setCart((prev) => ({ ...prev, [productId]: qty }));
-                }
-              }}
-              getRealTimeStock={getRealTimeStock}
-            />
+            {/* Checkout Cart - detached from main scroll */}
+            {hasItemsInCart && (
+              <CheckoutPanel 
+                headerHeight={headerHeight}
+                cart={cart}
+                products={products}
+                total={total}
+                onCancel={handleCancelOrder}
+                onConfirm={handlePlaceOrder}
+                onQuantityChange={(productId, qty) => {
+                  if (qty <= 0) {
+                    setCart((prev) => {
+                      const { [productId]: _, ...rest } = prev;
+                      return rest;
+                    });
+                  } else {
+                    setCart((prev) => ({ ...prev, [productId]: qty }));
+                  }
+                }}
+                getRealTimeStock={getRealTimeStock}
+              />
+            )}
+            </>
           )}
         </Box>
       </Box>

@@ -2,6 +2,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../../config';
+import { pool } from '../../config/database';
 
 // Extend the Express Request interface to include the user property
 declare global {
@@ -12,7 +13,7 @@ declare global {
   }
 }
 
-export const protect = (req: Request, res: Response, next: NextFunction) => {
+export const protect = async (req: Request, res: Response, next: NextFunction) => {
   const bearer = req.headers.authorization;
 
   if (!bearer || !bearer.startsWith('Bearer ')) {
@@ -21,10 +22,44 @@ export const protect = (req: Request, res: Response, next: NextFunction) => {
 
   const token = bearer.split(' ')[1];
   try {
-    const user = jwt.verify(token, config.jwtSecret);
-    req.user = user; // Attach user payload to request
+    const decoded = jwt.verify(token, config.jwtSecret) as any;
+    const userId = decoded?.id;
+    
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized: Invalid token payload' });
+    }
+
+    // Verify user exists in database and is active
+    const userResult = await pool.query(
+      `SELECT id, email, role, is_active FROM users WHERE id = $1`,
+      [userId]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(401).json({ 
+        message: 'Unauthorized: User does not exist. Please log out and log in again.' 
+      });
+    }
+
+    const user = userResult.rows[0];
+    if (!user.is_active) {
+      return res.status(401).json({ 
+        message: 'Unauthorized: Account is deactivated. Please contact administrator.' 
+      });
+    }
+
+    // Attach verified user data to request
+    req.user = {
+      id: user.id,
+      email: user.email,
+      role: user.role
+    };
+    
     next();
-  } catch (e) {
-    return res.status(401).json({ message: 'Unauthorized: Invalid token' });
+  } catch (e: any) {
+    if (e.name === 'JsonWebTokenError' || e.name === 'TokenExpiredError') {
+      return res.status(401).json({ message: 'Unauthorized: Invalid or expired token' });
+    }
+    return res.status(401).json({ message: 'Unauthorized: Token verification failed' });
   }
 };
