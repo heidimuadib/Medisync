@@ -63,18 +63,20 @@ const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, loadi
 
 const styles = StyleSheet.create({
   container: {
-    padding: 24,
-    minHeight: 200,
+    padding: 20,
+    paddingVertical: 20,
+    justifyContent: 'center',
+    width: '100%',
   },
   title: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#1F2937',
-    marginBottom: 16,
+    marginBottom: 12,
     textAlign: 'center',
   },
   inputContainer: {
-    marginBottom: 10,
+    marginBottom: 12,
   },
   input: {
     borderColor: '#D1D5DB',
@@ -89,10 +91,10 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   button: {
-    marginTop: 10,
+    marginTop: 0,
     backgroundColor: '#2563EB',
     borderRadius: 8,
-    paddingVertical: 14,
+    paddingVertical: 13,
     alignItems: 'center',
   },
   buttonDisabled: {

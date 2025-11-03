@@ -209,11 +209,14 @@ export default function StaffAppointmentScreen() {
         isUpdatingStatus={isUpdatingStatus}
       />
           
-      {/* Create Flow Modal */}
+      {/* Create Flow - Full Screen (like patient side, no modal) */}
       <PatientInfoStepper 
         mode="appointment" 
         visible={createModalVisible}
-        onSuccess={handleRefresh} 
+        onSuccess={() => {
+          handleRefresh();
+          setCreateModalVisible(false);
+        }} 
         onClose={() => setCreateModalVisible(false)} 
       />
 

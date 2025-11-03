@@ -564,6 +564,11 @@ class QueueService {
       address: patientRaw.address,
       primaryUserFirstName: patientRaw.primaryUserFirstName || patientRaw.primary_user_first_name,
       primaryUserLastName: patientRaw.primaryUserLastName || patientRaw.primary_user_last_name,
+      primaryUserEmail: patientRaw.primaryUserEmail || patientRaw.primary_user_email,
+      primaryUserPhone: patientRaw.primaryUserPhone || patientRaw.primary_user_phone,
+      primaryUserAddress: patientRaw.primaryUserAddress || patientRaw.primary_user_address,
+      primaryUserDOB: patientRaw.primaryUserDOB || patientRaw.primary_user_dob,
+      primaryUserGender: patientRaw.primaryUserGender || patientRaw.primary_user_gender,
     };
 
     const doctor: Doctor = {
@@ -596,6 +601,7 @@ class QueueService {
       doctorId: raw.doctorId || raw.doctor_id,
       peopleAhead: raw.peopleAhead || raw.people_ahead || 0,
       wasArrivedBeforeSkip: raw.wasArrivedBeforeSkip || raw.was_arrived_before_skip || false,
+      createdByStaffId: raw.createdByStaffId || raw.created_by_staff_id || null,
     };
 
     return normalizedEntry;
@@ -735,11 +741,16 @@ export async function joinWalkInQueueAsStaff(
   const requestData = {
     doctorId: doctorUserId,
     patientEmail: patientEmail,
-    reasonForVisit: reasonForVisit || '',
+    reasonForVisit: reasonForVisit || 'Walk-in consultation',
     target: target,
     ...extraFields
   };
+  
+  try {
   const response = await axios.post(url, requestData, headers);
   return response.data;
+  } catch (error: any) {
+    throw error;
+  }
 }
 

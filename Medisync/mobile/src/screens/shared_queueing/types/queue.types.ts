@@ -36,6 +36,11 @@ export interface Patient {
   address?: string;
   primaryUserFirstName?: string;
   primaryUserLastName?: string;
+  primaryUserEmail?: string;
+  primaryUserPhone?: string;
+  primaryUserAddress?: string;
+  primaryUserDOB?: string;
+  primaryUserGender?: string;
 }
 
 export interface Doctor {

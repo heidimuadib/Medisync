@@ -1,6 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Platform } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { QueueStatus, QueueType } from '../../types/queue.types';
+import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
+import { appointmentTheme, commonStyles } from '../../../shared_appointments/theme';
+
+const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
 
 interface QueueEntry {
   id: string;
@@ -18,8 +23,21 @@ interface QueueEntry {
     relationshipToUser?: string;
     primaryUserFirstName?: string;
     primaryUserLastName?: string;
+    primaryUserEmail?: string;
+    primaryUserPhone?: string;
+    primaryUserAddress?: string;
+    primaryUserDOB?: string;
+    primaryUserGender?: string;
     dateOfBirth?: string;
     gender?: string;
+  };
+  doctor?: {
+    id: string;
+    firstName?: string;
+    lastName?: string;
+    first_name?: string;
+    last_name?: string;
+    specialization?: string;
   };
   wasArrivedBeforeSkip?: boolean;
 }
@@ -107,159 +125,381 @@ export default function StaffQueueuingDetails({
   const isDependentPatient = selectedEntry.patient.relationshipToUser && 
     selectedEntry.patient.relationshipToUser.toUpperCase() !== 'SELF';
 
+  const getPatientDisplayName = () => {
+    return `${selectedEntry.patient.firstName} ${selectedEntry.patient.lastName}`;
+  };
+
+  const getPatientAge = () => {
+    if (!selectedEntry.patient.dateOfBirth) return '';
+    const age = calculateAge(selectedEntry.patient.dateOfBirth);
+    return `${age} years old`;
+  };
+
+  const getDoctorName = () => {
+    if (!selectedEntry.doctor) return '';
+    const firstName = selectedEntry.doctor.firstName || selectedEntry.doctor.first_name || '';
+    const lastName = selectedEntry.doctor.lastName || selectedEntry.doctor.last_name || '';
+    return `Dr. ${firstName} ${lastName}`.trim();
+  };
+
   return (
     <Modal
       visible={visible}
       transparent={true}
-      animationType="slide"
+      animationType="fade"
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Queue Entry Details</Text>
-            <TouchableOpacity onPress={onClose}>
-              <Text style={styles.modalCloseButton}>✕</Text>
+          {/* Header Section */}
+          <View style={styles.headerSection}>
+            <Text style={styles.headerTitle}>Queue Entry Details</Text>
+            <Text style={styles.headerSubtitle}>Review patient information and queue status</Text>
+            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+              <MaterialIcons name="close" size={24} color={appointmentTheme.colors.text.secondary} />
             </TouchableOpacity>
           </View>
           
-          <ScrollView style={styles.modalBody}>
-            {/* User Type Indicator */}
-            <View style={[styles.userTypeIndicator, isDependentPatient ? styles.dependentIndicator : styles.primaryIndicator]}>
-              <Text style={styles.userTypeText}>
-                {isDependentPatient ? '👶 DEPENDENT PATIENT' : '👤 PRIMARY USER'}
-              </Text>
+          <ScrollView 
+            style={styles.scrollView}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={true}
+            nestedScrollEnabled={true}
+            bounces={false}
+          >
+            {/* Patient Information Card - Enhanced with ProfileImage */}
+            <View style={styles.patientCard}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>Patient Information</Text>
+                {isDependentPatient ? (
+                  <View style={styles.dependentBadge}>
+                    <Text style={styles.dependentBadgeTextSmall}>Dependent</Text>
+            </View>
+                ) : (
+                  <View style={styles.primaryBadge}>
+                    <Text style={styles.primaryBadgeTextSmall}>Primary</Text>
+                  </View>
+                )}
+              </View>
+              
+              <View style={styles.patientInfo}>
+                <ProfileImage 
+                  user={selectedEntry.patient} 
+                  size={48} 
+                  backgroundColor={isDependentPatient ? '#F59E0B' : appointmentTheme.colors.primary}
+                  textColor={appointmentTheme.colors.white}
+                  showBorder={true}
+                  borderColor={isDependentPatient ? '#F59E0B' : appointmentTheme.colors.primary}
+                />
+                
+                <View style={styles.patientDetails}>
+                  <Text style={styles.patientName}>{getPatientDisplayName()}</Text>
+                  {isDependentPatient && (
+                    <Text style={styles.patientType}>
+                      {getRelationshipLabel(selectedEntry.patient.relationshipToUser || 'SELF')} • Managed by {selectedEntry.patient.primaryUserFirstName} {selectedEntry.patient.primaryUserLastName}
+                    </Text>
+                  )}
+                  {(getPatientAge() || selectedEntry.patient.gender) && (
+                    <Text style={styles.patientSubtitle}>
+                      {[getPatientAge(), selectedEntry.patient.gender].filter(Boolean).join(' • ')}
+                </Text>
+                  )}
+                </View>
+              </View>
+
+              {/* Patient Details Rows - Icon-based like ConfirmBooking */}
+              <View style={styles.detailsCard}>
+              <View style={styles.detailRow}>
+                  <View style={[styles.detailIcon, styles.detailIconEmail]}>
+                    <MaterialIcons name="email" size={16} color="#059669" />
+                  </View>
+                  <View style={styles.detailContent}>
+                    <Text style={styles.detailLabel}>Email</Text>
+                <Text style={styles.detailValue}>{selectedEntry.patient.email}</Text>
+              </View>
+                </View>
+
+                {selectedEntry.patient.phone && (
+              <View style={styles.detailRow}>
+                    <View style={[styles.detailIcon, styles.detailIconPhone]}>
+                      <MaterialIcons name="phone" size={16} color="#10B981" />
+                    </View>
+                    <View style={styles.detailContent}>
+                      <Text style={styles.detailLabel}>Phone</Text>
+                      <Text style={styles.detailValue}>{selectedEntry.patient.phone}</Text>
+                    </View>
+              </View>
+                )}
+
+              {selectedEntry.patient.address && (
+                <View style={styles.detailRow}>
+                    <View style={[styles.detailIcon, styles.detailIconLocation]}>
+                      <MaterialIcons name="location-on" size={16} color="#EF4444" />
+                    </View>
+                    <View style={styles.detailContent}>
+                      <Text style={styles.detailLabel}>Address</Text>
+                  <Text style={styles.detailValue}>{selectedEntry.patient.address}</Text>
+                    </View>
+                </View>
+              )}
+
+              {selectedEntry.patient.dateOfBirth && (
+                <View style={styles.detailRow}>
+                    <View style={[styles.detailIcon, styles.detailIconBirthday]}>
+                      <MaterialIcons name="cake" size={16} color="#EC4899" />
+                    </View>
+                    <View style={styles.detailContent}>
+                      <Text style={styles.detailLabel}>Date of Birth</Text>
+                  <Text style={styles.detailValue}>
+                        {new Date(selectedEntry.patient.dateOfBirth).toLocaleDateString('en-US', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        })}
+                  </Text>
+                </View>
+                </View>
+              )}
+
+                {isDependentPatient && selectedEntry.patient.relationshipToUser && (
+                <View style={styles.detailRow}>
+                    <View style={[styles.detailIcon, styles.detailIconFamily]}>
+                      <MaterialIcons name="family-restroom" size={16} color="#F59E0B" />
+                    </View>
+                    <View style={styles.detailContent}>
+                      <Text style={styles.detailLabel}>Relationship</Text>
+                  <Text style={styles.detailValue}>
+                        {getRelationshipLabel(selectedEntry.patient.relationshipToUser)}
+                  </Text>
+                    </View>
+                </View>
+              )}
+              </View>
             </View>
 
-            {/* Enhanced Patient Information for Dependent Patients */}
-            {isDependentPatient && (
-              <View style={styles.dependentSection}>
-                <View style={styles.dependentHeader}>
-                  <Text style={styles.dependentTitle}>👶 Dependent Patient Information</Text>
+            {/* Primary Patient Information Card - Only show for dependents */}
+            {isDependentPatient && selectedEntry.patient.primaryUserFirstName && selectedEntry.patient.primaryUserLastName && (
+              <View style={styles.detailsCard}>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.cardTitle}>Primary Patient Information</Text>
+                  <View style={styles.primaryBadge}>
+                    <Text style={styles.primaryBadgeTextSmall}>Primary</Text>
+                  </View>
                 </View>
-                <View style={styles.dependentInfoRow}>
-                  <Text style={styles.dependentLabel}>For:</Text>
-                  <Text style={styles.dependentValue}>
-                    {selectedEntry.patient.firstName} {selectedEntry.patient.lastName} ({getRelationshipLabel(selectedEntry.patient.relationshipToUser || 'SELF')}, {selectedEntry.patient.dateOfBirth ? calculateAge(selectedEntry.patient.dateOfBirth) : 'N/A'} years old)
-                  </Text>
+                <View style={styles.primaryInfoRow}>
+                  <ProfileImage 
+                    user={{
+                      firstName: selectedEntry.patient.primaryUserFirstName,
+                      lastName: selectedEntry.patient.primaryUserLastName,
+                      email: selectedEntry.patient.email, // Use the email which is the primary's email for dependents
+                    }} 
+                    size={48} 
+                    backgroundColor={appointmentTheme.colors.primary}
+                    textColor={appointmentTheme.colors.white}
+                    showBorder={true}
+                    borderColor={appointmentTheme.colors.primary}
+                  />
+                  <View style={styles.primaryDetails}>
+                    <Text style={styles.primaryName}>
+                      {selectedEntry.patient.primaryUserFirstName} {selectedEntry.patient.primaryUserLastName}
+                    </Text>
+                    <Text style={styles.primarySubtitle}>Account Holder</Text>
+                  </View>
                 </View>
-                <View style={styles.dependentInfoRow}>
-                  <Text style={styles.dependentLabel}>👤 Managed by:</Text>
-                  <Text style={styles.dependentValue}>
-                    {selectedEntry.patient.primaryUserFirstName} {selectedEntry.patient.primaryUserLastName}
-                  </Text>
-                </View>
-                {selectedEntry.patient.gender && (
-                  <View style={styles.dependentInfoRow}>
-                    <Text style={styles.dependentLabel}>⚥ Gender:</Text>
-                    <Text style={styles.dependentValue}>{selectedEntry.patient.gender}</Text>
+                
+                {/* Primary Patient Details */}
+                {(selectedEntry.patient.primaryUserEmail || selectedEntry.patient.email) && (
+                  <View style={styles.detailRow}>
+                    <View style={[styles.detailIcon, styles.detailIconEmail]}>
+                      <MaterialIcons name="email" size={16} color="#059669" />
+                    </View>
+                    <View style={styles.detailContent}>
+                      <Text style={styles.detailLabel}>Email</Text>
+                      <Text style={styles.detailValue}>{selectedEntry.patient.primaryUserEmail || selectedEntry.patient.email}</Text>
+                    </View>
+                  </View>
+                )}
+
+                {selectedEntry.patient.primaryUserPhone && (
+                  <View style={styles.detailRow}>
+                    <View style={[styles.detailIcon, styles.detailIconPhone]}>
+                      <MaterialIcons name="phone" size={16} color="#10B981" />
+                    </View>
+                    <View style={styles.detailContent}>
+                      <Text style={styles.detailLabel}>Phone</Text>
+                      <Text style={styles.detailValue}>{selectedEntry.patient.primaryUserPhone}</Text>
+                    </View>
+                  </View>
+                )}
+
+                {selectedEntry.patient.primaryUserAddress && (
+                  <View style={styles.detailRow}>
+                    <View style={[styles.detailIcon, styles.detailIconLocation]}>
+                      <MaterialIcons name="location-on" size={16} color="#EF4444" />
+                    </View>
+                    <View style={styles.detailContent}>
+                      <Text style={styles.detailLabel}>Address</Text>
+                      <Text style={styles.detailValue}>{selectedEntry.patient.primaryUserAddress}</Text>
+                    </View>
+                  </View>
+                )}
+
+                {selectedEntry.patient.primaryUserDOB && (
+                  <View style={styles.detailRow}>
+                    <View style={[styles.detailIcon, styles.detailIconBirthday]}>
+                      <MaterialIcons name="cake" size={16} color="#EC4899" />
+                    </View>
+                    <View style={styles.detailContent}>
+                      <Text style={styles.detailLabel}>Date of Birth</Text>
+                      <Text style={styles.detailValue}>
+                        {new Date(selectedEntry.patient.primaryUserDOB).toLocaleDateString('en-US', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        })}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                {selectedEntry.patient.primaryUserGender && (
+                  <View style={styles.detailRow}>
+                    <View style={[styles.detailIcon, styles.detailIconFamily]}>
+                      <MaterialIcons name="person" size={16} color="#8B5CF6" />
+                    </View>
+                    <View style={styles.detailContent}>
+                      <Text style={styles.detailLabel}>Gender</Text>
+                      <Text style={styles.detailValue}>{selectedEntry.patient.primaryUserGender}</Text>
+                    </View>
                   </View>
                 )}
               </View>
             )}
 
-            {/* Comprehensive Patient Information */}
-            <View style={styles.detailSection}>
-              <Text style={styles.detailSectionTitle}>📋 Patient Information</Text>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>👤 Name:</Text>
-                <Text style={styles.detailValue}>
-                  {selectedEntry.patient.firstName} {selectedEntry.patient.lastName}
-                </Text>
+            {/* Doctor Information Card */}
+            {selectedEntry.doctor && (
+              <View style={styles.detailsCard}>
+                <Text style={styles.cardTitle}>Doctor Information</Text>
+                <View style={styles.doctorInfoRow}>
+                  <ProfileImage 
+                    user={selectedEntry.doctor} 
+                    size={48} 
+                    backgroundColor={appointmentTheme.colors.primary}
+                    textColor={appointmentTheme.colors.white}
+                    showBorder={true}
+                    borderColor={appointmentTheme.colors.primary}
+                  />
+                  <View style={styles.doctorTextInfo}>
+                    <Text style={styles.doctorName}>{getDoctorName()}</Text>
+                    {selectedEntry.doctor.specialization && (
+                      <Text style={styles.doctorSpecialization}>{selectedEntry.doctor.specialization}</Text>
+                    )}
+                  </View>
+                </View>
               </View>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>📧 Email:</Text>
-                <Text style={styles.detailValue}>{selectedEntry.patient.email}</Text>
-              </View>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>📞 Phone:</Text>
-                <Text style={styles.detailValue}>{selectedEntry.patient.phone || 'N/A'}</Text>
-              </View>
-              {selectedEntry.patient.address && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>📍 Address:</Text>
-                  <Text style={styles.detailValue}>{selectedEntry.patient.address}</Text>
-                </View>
-              )}
-              {selectedEntry.patient.dateOfBirth && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>🎂 Date of Birth:</Text>
-                  <Text style={styles.detailValue}>
-                    {new Date(selectedEntry.patient.dateOfBirth).toLocaleDateString()} ({calculateAge(selectedEntry.patient.dateOfBirth)} years old)
-                  </Text>
-                </View>
-              )}
-              {selectedEntry.patient.gender && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>⚥ Gender:</Text>
-                  <Text style={styles.detailValue}>{selectedEntry.patient.gender}</Text>
-                </View>
-              )}
-              {isDependentPatient && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>👨‍👩‍👧‍👦 Relationship:</Text>
-                  <Text style={styles.detailValue}>
-                    {getRelationshipLabel(selectedEntry.patient.relationshipToUser || 'SELF')}
-                  </Text>
-                </View>
-              )}
-            </View>
+            )}
 
-            {/* Queue Information */}
-            <View style={styles.detailSection}>
-              <Text style={styles.detailSectionTitle}>🎯 Queue Information</Text>
+            {/* Queue Information Card */}
+            <View style={[styles.detailsCard, styles.queueInfoCard]}>
+              <Text style={styles.cardTitle}>Queue Information</Text>
+              
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>🔢 Queue Number:</Text>
-                <Text style={styles.detailValue}>#{selectedEntry.queueNumber}</Text>
+                <View style={[styles.detailIcon, styles.detailIconQueue]}>
+                  <MaterialIcons name="tag" size={16} color="#3B82F6" />
+                </View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Queue Number</Text>
+                  <Text style={styles.detailValue}>MS-{selectedEntry.queueNumber}</Text>
+                </View>
               </View>
+
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>📊 Status:</Text>
+                <View style={[styles.detailIcon, { backgroundColor: `${getStatusColor(selectedEntry.status)}15` }]}>
+                  <MaterialIcons name="info" size={16} color={getStatusColor(selectedEntry.status)} />
+                </View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Status</Text>
                 <View style={[styles.statusBadge, { backgroundColor: getStatusColor(selectedEntry.status) }]}>
                   <Text style={styles.statusText}>{getStatusText(selectedEntry.status)}</Text>
+                  </View>
                 </View>
               </View>
+
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>📝 Type:</Text>
+                <View style={[styles.detailIcon, styles.detailIconType]}>
+                  <MaterialIcons name="event-note" size={16} color="#8B5CF6" />
+                </View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Type</Text>
                 <Text style={styles.detailValue}>
                   {selectedEntry.type === QueueType.WALK_IN ? 'Walk-in' : 'Scheduled'}
                 </Text>
+                </View>
               </View>
+
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>⏰ Joined:</Text>
+                <View style={[styles.detailIcon, styles.detailIconTime]}>
+                  <MaterialIcons name="schedule" size={16} color="#06B6D4" />
+                </View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Joined</Text>
                 <Text style={styles.detailValue}>
-                  {new Date(selectedEntry.createdAt).toLocaleString()}
+                    {new Date(selectedEntry.createdAt).toLocaleDateString('en-US', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                  </Text>
+                  <Text style={styles.detailValueTime}>
+                    {new Date(selectedEntry.createdAt).toLocaleTimeString('en-US', {
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
                 </Text>
+                </View>
               </View>
+
               {selectedEntry.reasonForVisit && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>💭 Reason:</Text>
-                  <Text style={styles.detailValue}>{selectedEntry.reasonForVisit}</Text>
+                <View style={styles.reasonRow}>
+                  <View style={[styles.detailIcon, styles.detailIconNote]}>
+                    <MaterialIcons name="note" size={16} color="#6366F1" />
+                  </View>
+                  <View style={styles.detailContent}>
+                    <Text style={styles.detailLabel}>Reason for Visit</Text>
+                    <Text style={styles.reasonValue}>{selectedEntry.reasonForVisit}</Text>
+                  </View>
                 </View>
               )}
             </View>
           </ScrollView>
 
-          <View style={styles.modalFooter}>
-            {/* WAITING -> allow Mark as Arrived; no Skip; no Close (header X exists) */}
+          {/* Action Buttons - Enhanced */}
+          <View style={styles.actionButtonsContainer}>
+            {/* WAITING -> allow Mark as Arrived and Skip */}
             {selectedEntry.status === QueueStatus.WAITING && (
               <>
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.arrivedButton]}
+                  style={[styles.actionButton, styles.arrivedButton]}
                   onPress={() => {
                     onMarkAsArrived(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>✅ Mark as Arrived</Text>
+                  <MaterialIcons name="check-circle" size={18} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Mark as Arrived</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.skipButton]}
+                  style={[styles.actionButton, styles.skipButton]}
                   onPress={() => {
                     onSkipPatient(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>⏭️ Skip</Text>
+                  <MaterialIcons name="skip-next" size={16} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Skip</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -268,47 +508,55 @@ export default function StaffQueueuingDetails({
             {selectedEntry.status === QueueStatus.SKIPPED && (
               selectedEntry.wasArrivedBeforeSkip ? (
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.callButton]}
+                  style={[styles.actionButton, styles.callButton]}
                   onPress={() => {
                     onCallPatient(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>📞 Call</Text>
+                  <MaterialIcons name="phone" size={16} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Call Patient</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.arrivedButton]}
+                  style={[styles.actionButton, styles.arrivedButton]}
                   onPress={() => {
                     onMarkAsArrived(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>✅ Mark as Arrived</Text>
+                  <MaterialIcons name="check-circle" size={18} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Mark as Arrived</Text>
                 </TouchableOpacity>
               )
             )}
 
-            {/* ARRIVED -> allow Call later */}
+            {/* ARRIVED -> allow Call and Skip */}
             {selectedEntry.status === QueueStatus.ARRIVED && (
               <>
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.callButton]}
+                  style={[styles.actionButton, styles.callButton]}
                   onPress={() => {
                     onCallPatient(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>📞 Call</Text>
+                  <MaterialIcons name="phone" size={16} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Call Patient</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.skipButton]}
+                  style={[styles.actionButton, styles.skipButton]}
                   onPress={() => {
                     onSkipPatient(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>⏭️ Skip</Text>
+                  <MaterialIcons name="skip-next" size={16} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Skip</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -317,48 +565,56 @@ export default function StaffQueueuingDetails({
             {selectedEntry.status === QueueStatus.CALLING && (
               <>
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.callButton]}
+                  style={[styles.actionButton, styles.callButton]}
                   onPress={() => {
                     onRecallPatient(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>🔄 Recall</Text>
+                  <MaterialIcons name="refresh" size={16} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Recall</Text>
                 </TouchableOpacity>
                 
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.skipButton]}
+                  style={[styles.actionButton, styles.skipButton]}
                   onPress={() => {
                     onSkipPatient(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>⏭️ Skip</Text>
+                  <MaterialIcons name="skip-next" size={16} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Skip</Text>
                 </TouchableOpacity>
               </>
             )}
 
-            {/* SERVING -> Finish or Done */}
+            {/* SERVING -> Finish Consultation or Mark as Done */}
             {selectedEntry.status === QueueStatus.SERVING && (
               <>
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.finishButton]}
+                  style={[styles.actionButton, styles.finishButton]}
                   onPress={() => {
                     onFinishConsultation(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>✅ Finish Consultation</Text>
+                  <MaterialIcons name="check-circle" size={16} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Finish Consultation</Text>
                 </TouchableOpacity>
                 
                 <TouchableOpacity
-                  style={[styles.modalButton, styles.doneButton]}
+                  style={[styles.actionButton, styles.doneButton]}
                   onPress={() => {
                     onMarkAsDone(selectedEntry.id);
                     onClose();
                   }}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.modalButtonText}>✅ Mark as Done</Text>
+                  <MaterialIcons name="done" size={16} color={appointmentTheme.colors.white} />
+                  <Text style={styles.actionButtonText}>Mark as Done</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -372,177 +628,357 @@ export default function StaffQueueuingDetails({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: appointmentTheme.colors.background.modal,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: Platform.OS === 'web' ? appointmentTheme.spacing.lg : appointmentTheme.spacing.md,
   },
   modalContent: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    width: '90%',
-    maxHeight: '80%',
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
+    backgroundColor: appointmentTheme.colors.white,
+    borderRadius: appointmentTheme.borderRadius.lg,
+    width: Platform.OS === 'web' ? '85%' : '96%',
+    maxWidth: Platform.OS === 'web' ? 600 : '100%',
+    height: Platform.OS === 'web' ? '85%' : '90%',
+    maxHeight: Platform.OS === 'web' ? '85%' : '90%',
+    ...appointmentTheme.shadows.xl,
+    borderWidth: 1,
+    borderColor: appointmentTheme.colors.border,
+    overflow: 'hidden',
+    flexDirection: 'column',
   },
-  modalHeader: {
+  headerSection: {
+    position: 'relative',
+    alignItems: 'center',
+    paddingVertical: appointmentTheme.spacing.sm,
+    paddingHorizontal: appointmentTheme.spacing.md,
+    borderBottomWidth: 0.5,
+    borderBottomColor: appointmentTheme.colors.border,
+    flexShrink: 0,
+  },
+  closeButton: {
+    position: 'absolute',
+    top: appointmentTheme.spacing.xs,
+    right: appointmentTheme.spacing.sm,
+    padding: appointmentTheme.spacing.xs,
+  },
+  headerTitle: {
+    fontSize: appointmentTheme.typography.sizes.md,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: appointmentTheme.colors.text.primary,
+    marginBottom: 1,
+  },
+  headerSubtitle: {
+    fontSize: appointmentTheme.typography.sizes.xs,
+    color: appointmentTheme.colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 14,
+  },
+  scrollView: {
+    flex: 1,
+    minHeight: 0,
+  },
+  scrollContent: {
+    padding: appointmentTheme.spacing.md,
+    paddingTop: appointmentTheme.spacing.xs,
+    paddingBottom: appointmentTheme.spacing.xs,
+  },
+  patientTypeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: appointmentTheme.spacing.sm,
+    borderRadius: appointmentTheme.borderRadius.sm,
+    marginBottom: appointmentTheme.spacing.xs,
+    gap: 4,
+    borderWidth: 1,
+    alignSelf: 'center',
+  },
+  primaryBadgeContainer: {
+    backgroundColor: '#DBEAFE',
+    borderColor: '#3B82F6',
+  },
+  dependentBadgeContainer: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+  },
+  patientTypeBadgeText: {
+    fontSize: appointmentTheme.typography.sizes.xs,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: '#1E40AF',
+    letterSpacing: 0.3,
+  },
+  patientCard: {
+    marginTop: 0,
+    marginBottom: appointmentTheme.spacing.sm,
+    padding: appointmentTheme.spacing.sm,
+    backgroundColor: appointmentTheme.colors.background.secondary,
+    borderRadius: appointmentTheme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: appointmentTheme.colors.border,
+    ...appointmentTheme.shadows.sm,
+  },
+  cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
+    marginBottom: appointmentTheme.spacing.sm,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1f2937',
+  cardTitle: {
+    fontSize: appointmentTheme.typography.sizes.md,
+    fontWeight: appointmentTheme.typography.weights.semibold,
+    color: appointmentTheme.colors.text.primary,
   },
-  modalCloseButton: {
-    fontSize: 20,
-    color: '#6b7280',
-    fontWeight: 'bold',
+  dependentBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: appointmentTheme.spacing.sm,
+    paddingVertical: 4,
+    borderRadius: appointmentTheme.borderRadius.sm,
+    borderWidth: 1,
+    borderColor: '#F59E0B',
   },
-  modalBody: {
-    padding: 20,
+  primaryBadge: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: appointmentTheme.spacing.sm,
+    paddingVertical: 4,
+    borderRadius: appointmentTheme.borderRadius.sm,
+    borderWidth: 1,
+    borderColor: '#3B82F6',
   },
-  modalFooter: {
+  dependentBadgeText: {
+    fontSize: appointmentTheme.typography.sizes.sm,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: '#92400E',
+    letterSpacing: 0.5,
+  },
+  dependentBadgeTextSmall: {
+    fontSize: appointmentTheme.typography.sizes.xs,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: '#92400E',
+    letterSpacing: 0.3,
+  },
+  primaryBadgeTextSmall: {
+    fontSize: appointmentTheme.typography.sizes.xs,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: '#1E40AF',
+    letterSpacing: 0.3,
+  },
+  patientInfo: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    padding: 20,
-    borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
-    gap: 10,
-  },
-  
-  // User Type Indicator Styles
-  userTypeIndicator: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    marginBottom: 16,
-    alignItems: 'center',
-  },
-  primaryIndicator: {
-    backgroundColor: '#dbeafe',
-    borderColor: '#3b82f6',
-    borderWidth: 2,
-  },
-  dependentIndicator: {
-    backgroundColor: '#fef3c7',
-    borderColor: '#f59e0b',
-    borderWidth: 2,
-  },
-  userTypeText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#1f2937',
-  },
-  
-  // Dependent Patient Section Styles
-  dependentSection: {
-    backgroundColor: '#fef3c7',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#f59e0b',
-  },
-  dependentHeader: {
-    marginBottom: 12,
-  },
-  dependentTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#92400e',
-  },
-  dependentInfoRow: {
-    flexDirection: 'row',
-    marginBottom: 8,
     alignItems: 'flex-start',
+    marginBottom: appointmentTheme.spacing.sm,
   },
-  dependentLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#92400e',
-    width: 100,
-    flexShrink: 0,
-  },
-  dependentValue: {
-    fontSize: 14,
-    color: '#92400e',
+  patientDetails: {
     flex: 1,
-    marginLeft: 8,
+    marginLeft: appointmentTheme.spacing.sm,
   },
-
-  // Standard Detail Section Styles
-  detailSection: {
-    marginBottom: 20,
+  patientName: {
+    fontSize: appointmentTheme.typography.sizes.md,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: appointmentTheme.colors.text.primary,
+    marginBottom: 3,
+    lineHeight: 20,
   },
-  detailSectionTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1f2937',
-    marginBottom: 12,
+  patientType: {
+    fontSize: appointmentTheme.typography.sizes.xs,
+    color: appointmentTheme.colors.text.secondary,
+    marginBottom: 2,
+    lineHeight: 16,
+  },
+  patientSubtitle: {
+    fontSize: appointmentTheme.typography.sizes.xs,
+    color: appointmentTheme.colors.text.secondary,
+    lineHeight: 16,
+  },
+  primaryInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: appointmentTheme.spacing.xs,
+    marginBottom: appointmentTheme.spacing.xs,
+  },
+  primaryDetails: {
+    flex: 1,
+    marginLeft: appointmentTheme.spacing.sm,
+  },
+  primaryName: {
+    fontSize: appointmentTheme.typography.sizes.sm,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: appointmentTheme.colors.text.primary,
+    marginBottom: 2,
+    lineHeight: 18,
+  },
+  primarySubtitle: {
+    fontSize: appointmentTheme.typography.sizes.xs,
+    color: appointmentTheme.colors.text.secondary,
+    lineHeight: 14,
+  },
+  detailsCard: {
+    marginBottom: appointmentTheme.spacing.sm,
+    padding: appointmentTheme.spacing.sm,
+    backgroundColor: appointmentTheme.colors.background.secondary,
+    borderRadius: appointmentTheme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: appointmentTheme.colors.border,
+    ...appointmentTheme.shadows.sm,
+  },
+  queueInfoCard: {
+    marginBottom: 4,
+  },
+  doctorInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: appointmentTheme.spacing.xs,
+  },
+  doctorTextInfo: {
+    flex: 1,
+    marginLeft: appointmentTheme.spacing.sm,
+  },
+  doctorName: {
+    fontSize: appointmentTheme.typography.sizes.sm,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: appointmentTheme.colors.text.primary,
+    marginBottom: 1,
+  },
+  doctorSpecialization: {
+    fontSize: appointmentTheme.typography.sizes.xs,
+    color: appointmentTheme.colors.text.secondary,
+    fontStyle: 'italic',
   },
   detailRow: {
     flexDirection: 'row',
-    marginBottom: 8,
     alignItems: 'center',
+    marginBottom: appointmentTheme.spacing.sm,
+  },
+  reasonRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: appointmentTheme.spacing.xs,
+    paddingTop: appointmentTheme.spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: appointmentTheme.colors.border,
+  },
+  detailIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: appointmentTheme.colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: appointmentTheme.spacing.sm,
+  },
+  detailIconEmail: {
+    backgroundColor: '#05966915',
+  },
+  detailIconPhone: {
+    backgroundColor: '#10B98115',
+  },
+  detailIconLocation: {
+    backgroundColor: '#EF444415',
+  },
+  detailIconBirthday: {
+    backgroundColor: '#EC489915',
+  },
+  detailIconFamily: {
+    backgroundColor: '#F59E0B15',
+  },
+  detailIconQueue: {
+    backgroundColor: '#3B82F615',
+  },
+  detailIconType: {
+    backgroundColor: '#8B5CF615',
+  },
+  detailIconTime: {
+    backgroundColor: '#06B6D415',
+  },
+  detailIconNote: {
+    backgroundColor: '#6366F115',
+  },
+  detailIconText: {
+    fontSize: appointmentTheme.typography.sizes.sm,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: appointmentTheme.colors.primary,
+  },
+  detailContent: {
+    flex: 1,
   },
   detailLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#6b7280',
-    width: 100,
-    flexShrink: 0,
+    fontSize: appointmentTheme.typography.sizes.xs,
+    fontWeight: appointmentTheme.typography.weights.semibold,
+    color: appointmentTheme.colors.text.secondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+    marginBottom: 1,
   },
   detailValue: {
-    fontSize: 14,
-    color: '#1f2937',
-    flex: 1,
-    marginLeft: 8,
+    fontSize: appointmentTheme.typography.sizes.sm,
+    fontWeight: appointmentTheme.typography.weights.semibold,
+    color: appointmentTheme.colors.text.primary,
+    lineHeight: 18,
+  },
+  detailValueTime: {
+    fontSize: appointmentTheme.typography.sizes.sm,
+    fontWeight: appointmentTheme.typography.weights.semibold,
+    color: appointmentTheme.colors.text.secondary,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  reasonValue: {
+    fontSize: appointmentTheme.typography.sizes.sm,
+    color: appointmentTheme.colors.text.secondary,
+    fontStyle: 'italic',
+    lineHeight: 20,
   },
   statusBadge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: appointmentTheme.spacing.sm,
     paddingVertical: 4,
-    borderRadius: 12,
-    marginLeft: 8,
+    borderRadius: appointmentTheme.borderRadius.sm,
+    alignSelf: 'flex-start',
   },
   statusText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: 'white',
+    fontSize: appointmentTheme.typography.sizes.xs,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: appointmentTheme.colors.white,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
-
-  // Modal Button Styles
-  modalButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
+  actionButtonsContainer: {
+    flexDirection: 'row',
+    paddingVertical: appointmentTheme.spacing.md,
+    paddingHorizontal: appointmentTheme.spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: appointmentTheme.colors.border,
+    gap: appointmentTheme.spacing.xs,
+    flexShrink: 0,
+  },
+  actionButton: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: appointmentTheme.spacing.sm,
+    paddingHorizontal: appointmentTheme.spacing.sm,
+    borderRadius: appointmentTheme.borderRadius.sm,
+    gap: 6,
+    ...appointmentTheme.shadows.sm,
+  },
+  actionButtonText: {
+    fontSize: appointmentTheme.typography.sizes.xs,
+    fontWeight: appointmentTheme.typography.weights.bold,
+    color: appointmentTheme.colors.white,
   },
   arrivedButton: {
-    backgroundColor: '#10b981',
+    backgroundColor: appointmentTheme.colors.success,
   },
   callButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: appointmentTheme.colors.primary,
   },
   skipButton: {
-    backgroundColor: '#f97316',
+    backgroundColor: appointmentTheme.colors.status.noShow,
   },
   finishButton: {
-    backgroundColor: '#8b5cf6',
+    backgroundColor: appointmentTheme.colors.status.inProgress,
   },
   doneButton: {
-    backgroundColor: '#6b7280',
-  },
-  modalButtonText: {
-    color: 'white',
-    fontWeight: '600',
-    fontSize: 14,
+    backgroundColor: appointmentTheme.colors.text.secondary,
   },
 });

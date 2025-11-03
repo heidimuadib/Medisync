@@ -22,6 +22,7 @@ interface MyQueueCardProps {
   onJoinQueue: () => void;
   onLeaveQueue: () => void;
   showMockup?: boolean;
+  isStaffMode?: boolean;
 }
 
 const MyQueueCard: React.FC<MyQueueCardProps> = ({
@@ -35,6 +36,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   onJoinQueue,
   onLeaveQueue,
   showMockup = false,
+  isStaffMode = false,
 }) => {
   // Mock data for demonstration - show as upcoming (waiting in queue)
   const mockStatus = showMockup ? QueueStatus.WAITING : status;
@@ -320,7 +322,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
             }
             return (
               <TouchableOpacity style={styles.joinButton} onPress={onJoinQueue}>
-                <Text style={styles.joinButtonText}>Join Queue</Text>
+                <Text style={styles.joinButtonText}>{isStaffMode ? 'Create Entry' : 'Join Queue'}</Text>
               </TouchableOpacity>
             );
           })()}

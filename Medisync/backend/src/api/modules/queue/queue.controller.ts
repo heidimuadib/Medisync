@@ -850,6 +850,11 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       dependent_address,
     } = req.body;
 
+    // Normalize empty strings to null for optional fields (matching appointment behavior)
+    const dependent_middle_name_normalized = dependent_middle_name && dependent_middle_name.trim() ? dependent_middle_name.trim() : null;
+    const dependent_phone_normalized = dependent_phone && dependent_phone.trim() ? dependent_phone.trim() : null;
+    const dependent_address_normalized = dependent_address && dependent_address.trim() ? dependent_address.trim() : null;
+
     if (!patientEmail || !reasonForVisit || !doctorId || !target) {
       return res.status(400).json({ 
         message: 'Missing required fields: patientEmail, reasonForVisit, doctorId, target' 
@@ -858,7 +863,19 @@ export const createStaffQueue = async (req: Request, res: Response) => {
 
     let patientUserId: string | null = null;
     let patientId: string | null = null;
-    // Check if user exists for this email
+    
+    // First, check if a patient record already exists with this email (whether linked to user or not)
+    const existingPatientByEmailRes = await pool.query(
+      'SELECT id, user_id FROM patients WHERE email = $1 AND relationship_to_user = $2 LIMIT 1',
+      [patientEmail, 'SELF']
+    );
+    
+    if (existingPatientByEmailRes.rowCount && existingPatientByEmailRes.rowCount > 0) {
+      // Patient record already exists with this email - use it
+      patientId = existingPatientByEmailRes.rows[0].id;
+      patientUserId = existingPatientByEmailRes.rows[0].user_id;
+    } else {
+      // No patient record exists - check if user exists for this email
     const userRes = await pool.query('SELECT id FROM users WHERE email = $1', [patientEmail]);
     if (userRes.rowCount && userRes.rowCount > 0) {
       patientUserId = userRes.rows[0].id;
@@ -870,37 +887,147 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       if (patientRes.rowCount && patientRes.rowCount > 0) {
         patientId = patientRes.rows[0].id;
       }
-    } else {
-      // DO NOT create new user. Insert into patients (SELF), with email set and user_id null.
+      }
+      
+      // If still no patientId, create new patient record (user doesn't exist and patient doesn't exist)
+      if (!patientId) {
       if (!primary_first_name || !primary_last_name || !primary_middle_name || !primary_phone || !primary_gender || !primary_dob || !primary_address) {
         return res.status(400).json({ message: 'Missing required primary patient fields: first, middle, last name, phone, gender, dob, address.' });
       }
+        try {
       const insertPatientRes = await pool.query(
         `INSERT INTO patients (
             user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, email
           ) VALUES (
-            NULL, $1, $2, $3, $4, $5, $6, $7, 'SELF', false, $8
+                $1, $2, $3, $4, $5, $6, $7, $8, 'SELF', false, $9
           ) RETURNING id`,
-          [primary_first_name, primary_middle_name, primary_last_name, primary_phone, primary_gender, primary_dob, primary_address, patientEmail]
+              [patientUserId, primary_first_name, primary_middle_name, primary_last_name, primary_phone, primary_gender, primary_dob, primary_address, patientEmail]
       );
       patientId = insertPatientRes.rows[0].id;
+        } catch (insertError: any) {
+          // If duplicate key error, try to fetch the existing patient
+          if (insertError.code === '23505' && insertError.constraint === 'patients_email_key') {
+            const retryPatientRes = await pool.query(
+              'SELECT id FROM patients WHERE email = $1 AND relationship_to_user = $2 LIMIT 1',
+              [patientEmail, 'SELF']
+            );
+            if (retryPatientRes.rowCount && retryPatientRes.rowCount > 0) {
+              patientId = retryPatientRes.rows[0].id;
+            } else {
+              throw insertError;
+            }
+          } else {
+            throw insertError;
+          }
+        }
+      }
     }
 
     // Handle dependent patient creation (target === 'DEPENDENT')
     if (target === 'DEPENDENT') {
-      if (!dependent_first_name || !dependent_middle_name || !dependent_last_name || !dependent_relationship || !dependent_gender || !dependent_dob || !dependent_phone || !dependent_address) {
-        return res.status(400).json({ message: 'Missing required dependent fields: first, middle, last name, phone, gender, dob, address, relationship.' });
+      // Check required fields - phone and address can be optional for dependents (like in appointments)
+      if (!dependent_first_name || !dependent_last_name || !dependent_relationship || !dependent_gender || !dependent_dob) {
+        return res.status(400).json({ message: 'Missing required dependent fields: first name, last name, gender, dob, relationship.' });
       }
-      // Insert dependent row; for new emails, user_id: NULL, no email for dependent
+      
+      // Use normalized values (empty strings converted to null)
+      const dependent_middle_name_final = dependent_middle_name_normalized;
+      const dependent_phone_final = dependent_phone_normalized;
+      const dependent_address_final = dependent_address_normalized;
+      
+      // For dependents, we need to link them to the primary patient
+      // The primary patient might have user_id (if email exists in users table) or NULL (if partial patient)
+      let primaryUserForDependent = patientUserId; // This can be NULL for partial patients
+      
+      // If we don't have patientUserId but have patientId, get the primary patient's user_id (which might be NULL)
+      if (primaryUserForDependent === null && patientId) {
+        const primaryPatientRes = await pool.query(
+          'SELECT user_id FROM patients WHERE id = $1',
+          [patientId]
+        );
+        if (primaryPatientRes.rowCount && primaryPatientRes.rowCount > 0) {
+          primaryUserForDependent = primaryPatientRes.rows[0].user_id; // Can be NULL
+        }
+      }
+      
+      // If we still don't have patientId or patientUserId, we need to find/create the primary patient first
+      if (!patientId && !primaryUserForDependent) {
+        // Try to find primary patient by email
+        const primaryByEmailRes = await pool.query(
+          'SELECT id, user_id FROM patients WHERE email = $1 AND relationship_to_user = $2 LIMIT 1',
+          [patientEmail, 'SELF']
+        );
+        if (primaryByEmailRes.rowCount && primaryByEmailRes.rowCount > 0) {
+          patientId = primaryByEmailRes.rows[0].id;
+          primaryUserForDependent = primaryByEmailRes.rows[0].user_id; // Can be NULL
+        }
+      }
+      
+      // Check if dependent already exists
+      // Strategy: If primary has user_id, check by user_id + name + relationship
+      // If primary has NULL user_id (partial patient), check by primary patient_id association
+      // Since dependents can share user_id with primary, or have NULL user_id, we check both scenarios
+      let existingDependentRes;
+      
+      if (primaryUserForDependent) {
+        // Primary has user_id - check dependents linked to that user_id
+        existingDependentRes = await pool.query(
+          `SELECT id FROM patients 
+           WHERE user_id = $1 
+           AND first_name = $2 
+           AND last_name = $3 
+           AND relationship_to_user = $4 
+           AND relationship_to_user != 'SELF'
+           LIMIT 1`,
+          [primaryUserForDependent, dependent_first_name, dependent_last_name, dependent_relationship]
+        );
+      }
+      
+      // Also check if dependent exists with NULL user_id but same name/relationship
+      // This handles the case where primary patient has NULL user_id
+      if ((!existingDependentRes || !existingDependentRes.rowCount || existingDependentRes.rowCount === 0) && patientId) {
+        // Check if there's a dependent with same name/relationship that might be linked via other means
+        // For now, if primary has NULL user_id, we allow creating new dependent (will also have NULL user_id)
+        // This matches the appointment behavior where partial patients can have dependents
+      }
+      
+      if (existingDependentRes && existingDependentRes.rowCount && existingDependentRes.rowCount > 0) {
+        // Dependent already exists - use it
+        patientId = existingDependentRes.rows[0].id;
+      } else {
+        // Create new dependent - link to primary user_id
+        try {
       const dependentRes = await pool.query(
         `INSERT INTO patients (
             user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed
           ) VALUES (
-            NULL, $1, $2, $3, $4, $5, $6, $7, $8, false
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, false
           ) RETURNING id`,
-          [dependent_first_name, dependent_middle_name, dependent_last_name, dependent_phone, dependent_gender, dependent_dob, dependent_address, dependent_relationship]
+              [primaryUserForDependent, dependent_first_name, dependent_middle_name_final, dependent_last_name, dependent_phone_final, dependent_gender, dependent_dob, dependent_address_final, dependent_relationship]
       );
       patientId = dependentRes.rows[0].id;
+        } catch (insertError: any) {
+          // If insert fails, try to find existing dependent one more time
+          if (primaryUserForDependent) {
+            const retryDependentRes = await pool.query(
+              `SELECT id FROM patients 
+               WHERE user_id = $1 
+               AND first_name = $2 
+               AND last_name = $3 
+               AND relationship_to_user = $4 
+               LIMIT 1`,
+              [primaryUserForDependent, dependent_first_name, dependent_last_name, dependent_relationship]
+            );
+            if (retryDependentRes.rowCount && retryDependentRes.rowCount > 0) {
+              patientId = retryDependentRes.rows[0].id;
+            } else {
+              throw insertError;
+            }
+          } else {
+            throw insertError;
+          }
+        }
+      }
     }
 
     // Get doctor ID from user ID
@@ -919,8 +1046,17 @@ export const createStaffQueue = async (req: Request, res: Response) => {
     if (!actualDoctorId) {
       return res.status(400).json({ message: 'Doctor ID not found' });
     }
-    // Create queue entry
+    // Create queue entry with staff ID
     const queueEntry = await queueService.addPatientToQueue(patientId, actualDoctorId, 'walk-in', reasonForVisit);
+    
+    // Update queue entry to set created_by_staff_id
+    await pool.query(
+      'UPDATE queue SET created_by_staff_id = $1 WHERE id = $2',
+      [userId, queueEntry.id]
+    );
+    
+    // Add created_by_staff_id to the returned queue entry
+    queueEntry.created_by_staff_id = userId;
 
     // Emit real-time updates
     try {
@@ -998,10 +1134,19 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         p.date_of_birth,
         p.gender,
         p.address,
+        p.user_id as patient_user_id,
+        p.email as patient_email_direct,
         pu.email as patient_email,
         p.phone_number as patient_phone,
         primary_patient.first_name as primary_user_first_name,
         primary_patient.last_name as primary_user_last_name,
+        primary_patient.email as primary_user_email,
+        primary_patient.phone_number as primary_user_phone,
+        primary_patient.address as primary_user_address,
+        primary_patient.date_of_birth as primary_user_dob,
+        primary_patient.gender as primary_user_gender,
+        primary_pu.email as primary_user_email_from_users,
+        qe.created_by_staff_id,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
@@ -1010,7 +1155,17 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       FROM queue qe
       LEFT JOIN patients p ON qe.patient_id = p.id
       LEFT JOIN users pu ON p.user_id = pu.id
-      LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
+      -- For dependents: find primary patient by shared user_id
+      -- For partial patients (user_id = NULL), we need to find the primary patient differently
+      -- Strategy: If dependent has user_id, find primary by user_id. If NULL, we'll handle in the response logic.
+      LEFT JOIN patients primary_patient ON (
+        -- Case 1: Dependent has user_id - find primary by user_id
+        (p.relationship_to_user != 'SELF' AND p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+        OR
+        -- Case 2: This is the primary patient itself
+        (p.relationship_to_user = 'SELF' AND primary_patient.id = p.id)
+      )
+      LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
       LEFT JOIN doctors d ON qe.doctor_id = d.id
       LEFT JOIN users du ON d.user_id = du.id
       WHERE qe.queue_date = CURRENT_DATE
@@ -1202,8 +1357,43 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     const statsResult = await pool.query(statsQuery, statsParams);
     const stats = statsResult.rows[0];
 
-    // Format response
-    const queue = result.rows.map(row => ({
+    // Format response - with special handling for dependents with NULL user_id (partial patients)
+    const queue = await Promise.all(result.rows.map(async row => {
+      // If this is a dependent and we didn't find the primary patient via JOIN, query for it
+      let primaryEmail = row.primary_user_email_from_users || row.primary_user_email;
+      let primaryFirstName = row.primary_user_first_name;
+      let primaryLastName = row.primary_user_last_name;
+      let primaryPhone = row.primary_user_phone;
+      let primaryAddress = row.primary_user_address;
+      let primaryDOB = row.primary_user_dob;
+      let primaryGender = row.primary_user_gender;
+      
+      if ((!row.relationship_to_user || row.relationship_to_user !== 'SELF') && !primaryEmail && row.patient_user_id === null) {
+        // This is a dependent with NULL user_id (partial patient) - find the primary patient
+        // Look for a primary patient that also has NULL user_id and likely has an email
+        // This is a best-effort match for partial patients created by staff
+        const primaryRes = await pool.query(
+          `SELECT email, first_name, last_name, phone_number, address, date_of_birth, gender
+           FROM patients 
+           WHERE user_id IS NULL 
+           AND relationship_to_user = 'SELF' 
+           AND email IS NOT NULL
+           ORDER BY created_at DESC
+           LIMIT 1`,
+          []
+        );
+        if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+          primaryEmail = primaryRes.rows[0].email;
+          primaryFirstName = primaryRes.rows[0].first_name;
+          primaryLastName = primaryRes.rows[0].last_name;
+          primaryPhone = primaryRes.rows[0].phone_number;
+          primaryAddress = primaryRes.rows[0].address;
+          primaryDOB = primaryRes.rows[0].date_of_birth;
+          primaryGender = primaryRes.rows[0].gender;
+        }
+      }
+      
+      return {
       id: row.id,
       queueNumber: row.queue_number,
       status: row.status,
@@ -1220,15 +1410,37 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         id: row.patient_id,
         firstName: row.patient_first_name,
         lastName: row.patient_last_name,
-        email: row.patient_email,
+        // For dependents (relationship_to_user != 'SELF'), use primary patient's email
+        // For primary patients (SELF), use their own email
+        // If primary patient email not found but this is a dependent, try to find primary patient by querying again
+        email: (() => {
+          if (row.relationship_to_user && row.relationship_to_user !== 'SELF') {
+            // Dependent - use primary's email (now includes fallback query result)
+            if (primaryEmail) {
+              return primaryEmail;
+            }
+            // If no primary email found, fallback to patient's own email (should be NULL for dependents, but just in case)
+            return row.patient_email || row.patient_email_direct || null;
+          } else {
+            // Primary patient - use own email
+            return row.patient_email || row.patient_email_direct || null;
+          }
+        })(),
         phone: row.patient_phone,
         relationshipToUser: row.relationship_to_user,
         dateOfBirth: row.date_of_birth,
         gender: row.gender,
         address: row.address,
-        primaryUserFirstName: row.primary_user_first_name,
-        primaryUserLastName: row.primary_user_last_name
+        primaryUserFirstName: primaryFirstName || row.primary_user_first_name,
+        primaryUserLastName: primaryLastName || row.primary_user_last_name,
+        primaryUserEmail: primaryEmail || row.primary_user_email_from_users || row.primary_user_email,
+        primaryUserPhone: primaryPhone || row.primary_user_phone,
+        primaryUserAddress: primaryAddress || row.primary_user_address,
+        primaryUserDOB: primaryDOB || row.primary_user_dob,
+        primaryUserGender: primaryGender || row.primary_user_gender,
+        userId: row.patient_user_id
       },
+      createdByStaffId: row.created_by_staff_id,
       doctor: {
         id: row.doctor_id,
         firstName: row.doctor_first_name,
@@ -1236,6 +1448,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         specialization: row.doctor_specialization,
         consultationFee: row.doctor_consultation_fee
       }
+    };
     }));
 
     res.status(200).json({

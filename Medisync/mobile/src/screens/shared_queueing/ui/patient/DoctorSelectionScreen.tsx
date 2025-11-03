@@ -26,6 +26,7 @@ type Doctor = {
 
 interface DoctorSelectionScreenProps {
   onDoctorSelected: (doctor: Doctor) => void;
+  hideHeader?: boolean; // For staff mode: hide HeaderCard
 }
 
 // Stable categories array - defined outside component to prevent recreation
@@ -52,7 +53,7 @@ const normalizeDoctor = (d: any): Doctor => {
   };
 };
 
-export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelectionScreenProps) {
+export default function DoctorSelectionScreen({ onDoctorSelected, hideHeader = false }: DoctorSelectionScreenProps) {
   // Get safe area insets and lock them on first render to prevent recalculation
   const insets = useSafeAreaInsets();
   const insetsRef = useRef<{ top: number; bottom: number } | null>(null);
@@ -156,7 +157,7 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
     >
       <StatusBar barStyle="dark-content" />
       <View style={styles.content} collapsable={false}>
-        <HeaderCard />
+        {!hideHeader && <HeaderCard />}
         <SearchFilterCard
           searchQuery={searchQuery}
           onSearchChange={handleSearchChange}

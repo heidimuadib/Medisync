@@ -7,7 +7,7 @@ import { useQueueSocket } from '../../hooks/useQueueSocket';
 import { UserRole } from '../../permissions';
 import { useSocket } from '../../../../context/SocketContext';
 import { useAuth } from '../../../../context/AuthContext';
-import { queueService, getDoctorQueueForPatients } from '../../services/queue.service';
+import { queueService, getDoctorQueueForPatients, joinWalkInQueueAsStaff } from '../../services/queue.service';
 import MyQueueCard from '../shared/MyQueueCard';
 import NowServingCard from '../shared/NowServingCard';
 import NextAndUpcomingPublicCard, { prefetchQueueData } from '../shared/NextAndUpcomingPublicCard';
@@ -39,7 +39,35 @@ interface Doctor {
   status?: 'Accepting' | 'Limited Slots' | 'Busy';
 }
 
-export default function PatientQueueContainer() {
+interface PatientQueueContainerProps {
+  preselectedDoctor?: Doctor;
+  patientInfo?: {
+    email: string;
+    target: 'SELF' | 'DEPENDENT';
+    firstName?: string;
+    middleName?: string;
+    lastName?: string;
+    phone?: string;
+    gender?: string;
+    dateOfBirth?: string;
+    address?: string;
+    dependentId?: string | null;
+    dependentInfo?: {
+      firstName: string;
+      middleName?: string;
+      lastName: string;
+      phone?: string;
+      gender?: string;
+      dateOfBirth?: string;
+      address?: string;
+      relationship: string;
+    } | null;
+  };
+  isStaffMode?: boolean;
+  onClose?: () => void;
+}
+
+export default function PatientQueueContainer({ preselectedDoctor, patientInfo, isStaffMode = false, onClose }: PatientQueueContainerProps = {}) {
   // Get safe area insets and lock them on first render to prevent recalculation
   const insets = useSafeAreaInsets();
   const insetsRef = useRef<{ top: number; bottom: number } | null>(null);
@@ -68,8 +96,8 @@ export default function PatientQueueContainer() {
     };
     initializeNotifications();
   }, []);
-  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
-  const [showDoctorSelection, setShowDoctorSelection] = useState(true);
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(preselectedDoctor || null);
+  const [showDoctorSelection, setShowDoctorSelection] = useState(!preselectedDoctor);
   const [showMockup, setShowMockup] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
@@ -286,6 +314,85 @@ export default function PatientQueueContainer() {
   const handleJoin = async (reasonForVisit?: string, patientId?: string) => {
     if (!selectedDoctor) return;
     
+    // For staff mode, use joinWalkInQueueAsStaff with patient email
+    if (isStaffMode && patientInfo) {
+      setPendingAction('join');
+      
+      try {
+        const doctorUserId = selectedDoctor.userid || selectedDoctor.id;
+        const target = patientInfo.target || 'SELF';
+        const reason = reasonForVisit || 'Walk-in consultation';
+        const extraFields: Record<string, any> = {};
+        
+        // Validate required fields
+        if (!patientInfo.email) {
+          throw new Error('Patient email is required');
+        }
+        if (!doctorUserId) {
+          throw new Error('Doctor ID is required');
+        }
+        if (!target || (target !== 'SELF' && target !== 'DEPENDENT')) {
+          throw new Error('Invalid target type. Must be SELF or DEPENDENT');
+        }
+        
+        // Add primary patient fields (required by backend even if email exists)
+        extraFields.primary_first_name = patientInfo.firstName || '';
+        extraFields.primary_middle_name = patientInfo.middleName || '';
+        extraFields.primary_last_name = patientInfo.lastName || '';
+        extraFields.primary_phone = patientInfo.phone || '';
+        extraFields.primary_gender = patientInfo.gender || '';
+        extraFields.primary_dob = patientInfo.dateOfBirth || '';
+        extraFields.primary_address = patientInfo.address || '';
+        
+        // Add dependent info if it's a dependent
+        if (target === 'DEPENDENT' && patientInfo.dependentInfo) {
+          extraFields.dependent_first_name = patientInfo.dependentInfo.firstName;
+          extraFields.dependent_middle_name = patientInfo.dependentInfo.middleName || '';
+          extraFields.dependent_last_name = patientInfo.dependentInfo.lastName;
+          extraFields.dependent_phone = patientInfo.dependentInfo.phone || '';
+          extraFields.dependent_gender = patientInfo.dependentInfo.gender || '';
+          extraFields.dependent_dob = patientInfo.dependentInfo.dateOfBirth || '';
+          extraFields.dependent_address = patientInfo.dependentInfo.address || '';
+          extraFields.dependent_relationship = patientInfo.dependentInfo.relationship;
+        }
+        
+        const res = await joinWalkInQueueAsStaff(
+          doctorUserId,
+          patientInfo.email,
+          reason,
+          target,
+          extraFields
+        );
+        
+        setShowJoinModal(false);
+        
+        setToast({
+          message: `Successfully created queue entry for ${patientInfo.email}!`,
+          type: 'success',
+          visible: true,
+        });
+        
+        // Close the queue screen and refresh staff queue
+        if (onClose) {
+          setTimeout(() => {
+            onClose();
+          }, 1500);
+        }
+      } catch (error: any) {
+        setPendingAction(null);
+        
+        const errorMessage = error.response?.data?.message || error.message || 'Failed to create queue entry. Please try again.';
+        
+        setToast({
+          message: errorMessage,
+          type: 'error',
+          visible: true,
+        });
+      }
+      return;
+    }
+    
+    // Regular patient join queue flow (not staff mode)
     // Use selected patient ID if provided, otherwise use primary patient
     const targetPatientId = patientId || patients.find(p => p.relationship_to_user === 'SELF')?.id;
     
@@ -484,9 +591,15 @@ export default function PatientQueueContainer() {
       <StatusBar barStyle="dark-content" />
       <View style={styles.contentWrapper}>
         <View style={styles.header} collapsable={false}>
+          {isStaffMode && onClose ? (
+            <TouchableOpacity onPress={onClose} style={styles.backButton}>
+              <Text style={styles.backButtonText}>← Close</Text>
+            </TouchableOpacity>
+          ) : (
           <TouchableOpacity onPress={handleBackToDoctorSelection} style={styles.backButton}>
             <Text style={styles.backButtonText}>← Back</Text>
           </TouchableOpacity>
+          )}
           <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
             Queue - Dr. {(selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || '')} {(selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || '')}
           </Text>
@@ -545,6 +658,7 @@ export default function PatientQueueContainer() {
                 patient={effectiveStatus?.patient}
                 onJoinQueue={handleJoinPress}
                 onLeaveQueue={handleLeave}
+                isStaffMode={isStaffMode}
               />
             </View>
           </>
