@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     backgroundColor: MediSyncColors.neutral.gray100,
     borderRadius: 8,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 4,
     borderWidth: 1,
     borderColor: MediSyncColors.border.light,
   },

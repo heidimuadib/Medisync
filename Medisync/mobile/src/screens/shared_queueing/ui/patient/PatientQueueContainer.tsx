@@ -10,7 +10,7 @@ import { useAuth } from '../../../../context/AuthContext';
 import { queueService, getDoctorQueueForPatients } from '../../services/queue.service';
 import MyQueueCard from '../shared/MyQueueCard';
 import NowServingCard from '../shared/NowServingCard';
-import NextAndUpcomingCard from '../shared/NextAndUpcomingPublicCard';
+import NextAndUpcomingPublicCard, { prefetchQueueData } from '../shared/NextAndUpcomingPublicCard';
 import FloatingActionButton from '../shared/FloatingActionButton';
 import JoinQueueModal from '../shared/JoinQueueModal';
 import QueueToast from '../shared/QueueToast';
@@ -128,54 +128,12 @@ export default function PatientQueueContainer() {
   const [publicUpcoming, setPublicUpcoming] = useState<Array<{ queueNumber: number }>>([]);
   
   // When not joined, fetch doctor's public queue and derive next/upcoming
+  // Note: This is now handled by NextAndUpcomingPublicCard component with caching
+  // Keeping this for backward compatibility but component will handle its own loading
   const loadPublicQueue = useCallback(async () => {
-    try {
-      // Determine the appropriate identifier for the backend endpoint which expects q.doctor_id
-      const doctorInternalId = (selectedDoctor as any)?.doctorId || (selectedDoctor as any)?.doctor_id;
-      const doctorUserId = (selectedDoctor as any)?.userid || (selectedDoctor as any)?.userId;
-      // Prefer doctor userId first (room/REST commonly keyed by user_id), then internal id, then fallback id
-      const candidateIds = [
-        doctorUserId,
-        doctorInternalId,
-        selectedDoctor?.id,
-      ].filter(Boolean) as string[];
-
-      if (candidateIds.length === 0) return;
-
-      let queue: any[] = [];
-      let apiNext: any = null;
-      let apiUpcoming: any[] = [];
-      let lastError: any = null;
-      for (const candidate of candidateIds) {
-        try {
-          const resp = await getDoctorQueueForPatients(String(candidate));
-          if (resp && Array.isArray(resp.queue)) {
-            queue = resp.queue;
-            apiNext = resp.next ?? null;
-            apiUpcoming = resp.upcoming ?? [];
-            if (queue.length > 0 || apiNext || (apiUpcoming && apiUpcoming.length>0)) break; // prefer first non-empty or with next/upcoming
-          }
-        } catch (err) {
-          lastError = err;
-          // try next candidate id
-        }
-      }
-
-      if (apiNext || (apiUpcoming && apiUpcoming.length>0)) {
-        setPublicNext(apiNext ? { queueNumber: apiNext.queueNumber } : null);
-        setPublicUpcoming((apiUpcoming || []).map((p:any)=>({ queueNumber: p.queueNumber })));
-      } else {
-        const firstNonServing = queue?.find((p:any) => p.status !== 'SERVING');
-        const upcoming = (queue || [])
-          .filter((p:any) => p.status !== 'SERVING' && p.id !== firstNonServing?.id)
-          .map((p:any) => ({ queueNumber: p.queueNumber }));
-        setPublicNext(firstNonServing ? { queueNumber: firstNonServing.queueNumber } : null);
-        setPublicUpcoming(upcoming);
-      }
-    } catch (e) {
-      // ignore
-    }
-  }, [selectedDoctor?.id, (selectedDoctor as any)?.userid, (selectedDoctor as any)?.doctorId, (selectedDoctor as any)?.doctor_id]);
+    // Component handles its own data fetching now
+    // This function kept for socket updates if needed
+  }, []);
 
   useEffect(() => {
     if (!isInSelectedDoctorQueue) {
@@ -288,7 +246,17 @@ export default function PatientQueueContainer() {
     return false;
   }, [refreshQueue]);
 
-  const handleDoctorSelected = (doctor: Doctor) => {
+  const handleDoctorSelected = async (doctor: Doctor) => {
+    // Prefetch queue data before showing the component to prevent flickering
+    const doctorId = String((doctor as any)?.userid || (doctor as any)?.userId || (doctor as any)?.doctorId || doctor?.id);
+    
+    if (doctorId) {
+      // Prefetch in background - don't wait to show the screen
+      prefetchQueueData(doctorId).catch(() => {
+        // Silent fail - component will handle its own loading
+      });
+    }
+    
     setSelectedDoctor(doctor);
     setShowDoctorSelection(false);
   };
@@ -502,7 +470,7 @@ export default function PatientQueueContainer() {
   if (showDoctorSelection) {
     return <DoctorSelectionScreen onDoctorSelected={handleDoctorSelected as (doctor: any) => void} />;
   }
-  
+
   return (
     <View 
       style={[
@@ -524,24 +492,24 @@ export default function PatientQueueContainer() {
           </Text>
         </View>
       
-        <ScrollView 
+      <ScrollView 
           style={styles.scrollView}
-          contentContainerStyle={scrollContentStyle}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              colors={['#3b82f6']}
-              tintColor="#3b82f6"
-            />
-          }
+        contentContainerStyle={scrollContentStyle}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={['#3b82f6']}
+            tintColor="#3b82f6"
+          />
+        }
           showsVerticalScrollIndicator={true}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           removeClippedSubviews={true}
           nestedScrollEnabled={false}
           bounces={true}
-        >
+      >
         {error ? <Text style={styles.error}>{error.message}</Text> : null}
         {loading ? (
           <View style={styles.loadingWrap}>
@@ -553,7 +521,12 @@ export default function PatientQueueContainer() {
             {/* Individual Queue Status Cards */}
             <View style={styles.cardsSection}>
               <NowServingCard nowServing={status?.nowServing} />
-              <NextAndUpcomingCard doctorId={String((selectedDoctor as any)?.userid || (selectedDoctor as any)?.userId || (selectedDoctor as any)?.doctorId || selectedDoctor?.id)} />
+              {selectedDoctor && (
+                <NextAndUpcomingPublicCard 
+                  key={String((selectedDoctor as any)?.userid || (selectedDoctor as any)?.userId || (selectedDoctor as any)?.doctorId || selectedDoctor?.id)}
+                  doctorId={String((selectedDoctor as any)?.userid || (selectedDoctor as any)?.userId || (selectedDoctor as any)?.doctorId || selectedDoctor?.id)} 
+                />
+              )}
             </View>
             
             {/* My Queue Status Card - Always show */}
@@ -576,7 +549,7 @@ export default function PatientQueueContainer() {
             </View>
           </>
         )}
-        </ScrollView>
+      </ScrollView>
       </View>
 
         <JoinQueueModal

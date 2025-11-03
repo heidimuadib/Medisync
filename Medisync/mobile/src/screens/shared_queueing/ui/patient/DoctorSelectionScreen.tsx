@@ -69,7 +69,7 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-
+  
   // Stable load function with useCallback
   const loadDoctors = useCallback(async () => {
     try {
@@ -125,24 +125,24 @@ export default function DoctorSelectionScreen({ onDoctorSelected }: DoctorSelect
     const lowerCategory = selectedCategory.toLowerCase();
 
     return doctors.filter(doctor => {
-      // Get name values with fallbacks - handle all possible formats
-      const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
-      const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
+    // Get name values with fallbacks - handle all possible formats
+    const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
+    const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
       const specialization = doctor.specialization || '';
-      
+    
       const matchesSearch = 
         firstName.toLowerCase().includes(lowerSearchQuery) ||
         lastName.toLowerCase().includes(lowerSearchQuery) ||
         specialization.toLowerCase().includes(lowerSearchQuery);
-      
+    
       const matchesCategory = 
         selectedCategory === 'All' || 
         specialization.toLowerCase().includes(lowerCategory);
-      
-      return matchesSearch && matchesCategory;
-    });
+    
+    return matchesSearch && matchesCategory;
+  });
   }, [doctors, searchQuery, selectedCategory]);
-  
+
   return (
     <View 
       style={[

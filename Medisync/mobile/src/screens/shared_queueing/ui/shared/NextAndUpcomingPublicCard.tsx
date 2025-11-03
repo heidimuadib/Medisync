@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { queueService } from '../../services/queue.service';
 import { MediSyncColors } from '../../theme';
@@ -7,43 +7,149 @@ interface Props {
   doctorId: string; // prefer doctor user_id; fallback internal id
 }
 
-export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
-  const [loading, setLoading] = useState(true);
+// Module-level cache to prevent flickering - shared across component instances
+interface CacheEntry {
+  data: {
+    next: { queueNumber: number | string } | null;
+    upcoming: Array<{ queueNumber: number | string }>;
+  };
+  timestamp: number;
+}
+
+const CACHE_DURATION = 5000; // 5 seconds cache
+const cache = new Map<string, CacheEntry>();
+
+// Get cached data synchronously - prevents flicker
+const getCachedData = (doctorId: string): { next: any; upcoming: any[] } | null => {
+  const entry = cache.get(doctorId);
+  if (entry && Date.now() - entry.timestamp < CACHE_DURATION) {
+    return entry.data;
+  }
+  return null;
+};
+
+// Set cached data
+const setCachedData = (doctorId: string, next: any, upcoming: any[]) => {
+  cache.set(doctorId, {
+    data: { next, upcoming },
+    timestamp: Date.now(),
+  });
+};
+
+// Export prefetch function for use in parent components
+export const prefetchQueueData = async (doctorId: string): Promise<void> => {
+  try {
+    const currentDoctorId = String(doctorId);
+    
+    // Skip if we have fresh cache
+    if (getCachedData(currentDoctorId)) {
+      return;
+    }
+    
+    const resp = await queueService.getDoctorQueueForPatients(currentDoctorId);
+    
+    let apiNext: any = null;
+    let apiUpcoming: any[] = [];
+    
+    const respNext = (resp as any)?.next || null;
+    const respUpcoming = (resp as any)?.upcoming || [];
+    
+    if (respNext || (respUpcoming && respUpcoming.length > 0)) {
+      apiNext = respNext ? { queueNumber: respNext.queueNumber } : null;
+      apiUpcoming = (respUpcoming || []).map((p:any)=>({ queueNumber: p.queueNumber }));
+    } else {
+      // Fallback derive from queue list
+      const q = (resp as any)?.queue || [];
+      const firstNonServing = q.find((p:any)=>p.status !== 'SERVING');
+      const rest = q.filter((p:any)=>p.status !== 'SERVING' && p.id !== (firstNonServing && firstNonServing.id))
+                    .map((p:any)=>({ queueNumber: p.queueNumber }));
+      apiNext = firstNonServing ? { queueNumber: firstNonServing.queueNumber } : null;
+      apiUpcoming = rest;
+    }
+    
+    // Cache the data
+    setCachedData(currentDoctorId, apiNext, apiUpcoming);
+  } catch (error) {
+    // Silent fail - component will handle loading
+  }
+};
+
+const NextAndUpcomingPublicCard = React.memo(({ doctorId }: Props) => {
+  // Try to get cached data immediately (synchronous, no flicker)
+  const cachedData = useMemo(() => getCachedData(doctorId), [doctorId]);
+  
+  const [loading, setLoading] = useState(!cachedData); // Only show loading if no cache
   const [error, setError] = useState<string | null>(null);
-  const [next, setNext] = useState<{ queueNumber: number | string } | null>(null);
-  const [upcoming, setUpcoming] = useState<Array<{ queueNumber: number | string }>>([]);
+  const [next, setNext] = useState<{ queueNumber: number | string } | null>(cachedData?.next || null);
+  const [upcoming, setUpcoming] = useState<Array<{ queueNumber: number | string }>>(cachedData?.upcoming || []);
+  
+  // Track if we're currently loading to prevent duplicate requests
+  const loadingRef = useRef(false);
 
   const load = useCallback(async () => {
+    // Prevent duplicate concurrent loads
+    if (loadingRef.current) return;
+    
+    const currentDoctorId = String(doctorId);
+    
     try {
-      setLoading(true);
+      loadingRef.current = true;
+      
+      // Only show loading if we don't have cached data
+      if (!getCachedData(currentDoctorId)) {
+        setLoading(true);
+      }
+      
       setError(null);
-      const resp = await queueService.getDoctorQueueForPatients(String(doctorId));
-      const apiNext = (resp as any)?.next || null;
-      const apiUpcoming = (resp as any)?.upcoming || [];
-      if (apiNext || (apiUpcoming && apiUpcoming.length > 0)) {
-        setNext(apiNext ? { queueNumber: apiNext.queueNumber } : null);
-        setUpcoming((apiUpcoming || []).map((p:any)=>({ queueNumber: p.queueNumber })));
+      const resp = await queueService.getDoctorQueueForPatients(currentDoctorId);
+      
+      let apiNext: any = null;
+      let apiUpcoming: any[] = [];
+      
+      const respNext = (resp as any)?.next || null;
+      const respUpcoming = (resp as any)?.upcoming || [];
+      
+      if (respNext || (respUpcoming && respUpcoming.length > 0)) {
+        apiNext = respNext ? { queueNumber: respNext.queueNumber } : null;
+        apiUpcoming = (respUpcoming || []).map((p:any)=>({ queueNumber: p.queueNumber }));
       } else {
         // Fallback derive from queue list
         const q = (resp as any)?.queue || [];
         const firstNonServing = q.find((p:any)=>p.status !== 'SERVING');
         const rest = q.filter((p:any)=>p.status !== 'SERVING' && p.id !== (firstNonServing && firstNonServing.id))
                       .map((p:any)=>({ queueNumber: p.queueNumber }));
-        setNext(firstNonServing ? { queueNumber: firstNonServing.queueNumber } : null);
-        setUpcoming(rest);
+        apiNext = firstNonServing ? { queueNumber: firstNonServing.queueNumber } : null;
+        apiUpcoming = rest;
       }
+      
+      // Update cache and state atomically
+      setCachedData(currentDoctorId, apiNext, apiUpcoming);
+      setNext(apiNext);
+      setUpcoming(apiUpcoming);
     } catch (e:any) {
       setError(e?.message || 'Failed to load queue');
+      // Don't clear cache on error - keep showing old data
     } finally {
       setLoading(false);
+      loadingRef.current = false;
     }
   }, [doctorId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    // If we have cached data, show it immediately and skip loading
+    if (cachedData) {
+      // Don't reload automatically - keep it stable
+      return;
+    }
+    
+    // Only load if we don't have cached data
+    load();
+  }, [load, cachedData, doctorId]);
 
-  const hasNext = !!next;
-  const hasUpcoming = upcoming && upcoming.length > 0;
-  const displayUpcoming = hasUpcoming ? upcoming.slice(0,3) : [];
+  // Memoize computed values to prevent recalculations
+  const hasNext = useMemo(() => !!next, [next]);
+  const hasUpcoming = useMemo(() => upcoming && upcoming.length > 0, [upcoming]);
+  const displayUpcoming = useMemo(() => hasUpcoming ? upcoming.slice(0,3) : [], [hasUpcoming, upcoming]);
 
   return (
     <View style={styles.container}>
@@ -136,7 +242,13 @@ export default function NextAndUpcomingPublicCard({ doctorId }: Props) {
       )}
     </View>
   );
-}
+}, (prevProps, nextProps) => {
+  // Only re-render if doctorId actually changed
+  return prevProps.doctorId === nextProps.doctorId;
+});
+
+NextAndUpcomingPublicCard.displayName = 'NextAndUpcomingPublicCard';
+export default NextAndUpcomingPublicCard;
 
 const styles = StyleSheet.create({
   container: {

@@ -1,6 +1,7 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, ScrollView, StyleSheet, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import { MediSyncColors } from '../../theme';
+import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 
 interface Doctor {
   id: string;
@@ -108,7 +109,13 @@ const DoctorCard = React.memo(({ doctor, onSelect, index = 0 }: DoctorCardProps)
       {/* Top Section - Avatar and Name */}
       <View style={styles.topSection}>
         <View style={styles.avatarContainer}>
-          <Text style={styles.specialtyIcon}>{specialtyIcon}</Text>
+          <ProfileImage
+            user={doctor}
+            size={60}
+            backgroundColor={MediSyncColors.primary.main}
+            textColor="#FFFFFF"
+            showBorder={false}
+          />
         </View>
         <View style={styles.nameContainer}>
           <Text style={styles.doctorName}>
@@ -128,13 +135,6 @@ const DoctorCard = React.memo(({ doctor, onSelect, index = 0 }: DoctorCardProps)
 
       {/* Info Section */}
       <View style={styles.infoSection}>
-        <View style={styles.infoItem}>
-          <View style={styles.infoItemHeader}>
-            <Text style={styles.infoIcon}>🏥</Text>
-            <Text style={styles.infoLabel}>Room Number</Text>
-          </View>
-          <Text style={styles.infoValue}>Room {doctor.roomNumber || '204'}</Text>
-        </View>
         <View style={styles.infoItem}>
           <View style={styles.infoItemHeader}>
             <Text style={styles.infoIcon}>👥</Text>
@@ -321,23 +321,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   
-  // Avatar - Clean Design with Specialty Icon
+  // Avatar Container
   avatarContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: MediSyncColors.primary.main,
-    justifyContent: 'center',
-    alignItems: 'center',
     marginRight: 12,
-  },
-  specialtyIcon: {
-    fontSize: 24,
-  },
-  avatarText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#ffffff',
   },
   
   // Name Container - Clean Typography
@@ -374,7 +360,7 @@ const styles = StyleSheet.create({
   // Info Section - Clean
   infoSection: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     marginBottom: 12,
     backgroundColor: MediSyncColors.neutral.gray100,
     padding: 12,
@@ -383,7 +369,7 @@ const styles = StyleSheet.create({
     borderColor: MediSyncColors.border.light,
   },
   infoItem: {
-    flex: 1,
+    flex: 0,
   },
   infoItemHeader: {
     flexDirection: 'row',

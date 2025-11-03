@@ -20,11 +20,13 @@ export default function NowServingCard({ nowServing, showMockup = false, onPress
           <Text style={styles.icon}>🩺</Text>
         </View>
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>Now Serving</Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>Now Serving</Text>
+            <View style={styles.statusBadge}>
+              <Text style={styles.statusBadgeText}>LIVE</Text>
+            </View>
+          </View>
           <Text style={styles.subtitle}>Current consultation in progress</Text>
-        </View>
-        <View style={styles.statusBadge}>
-          <Text style={styles.statusBadgeText}>LIVE</Text>
         </View>
       </View>
 
@@ -98,7 +100,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 1,
     borderWidth: 1,
-    borderColor: MediSyncColors.status.success,
+    borderColor: MediSyncColors.border.light,
   },
 
   header: {
@@ -111,31 +113,30 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: MediSyncColors.status.success,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
-    shadowColor: MediSyncColors.status.success,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 1,
   },
 
   icon: {
-    fontSize: 14,
-    color: MediSyncColors.neutral.white,
+    fontSize: 20,
   },
 
   titleContainer: {
     flex: 1,
   },
 
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+
   title: {
     fontSize: 14,
     fontWeight: '700',
     color: MediSyncColors.neutral.gray900,
-    marginBottom: 2,
   },
 
   subtitle: {
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
   },
 
   statusBadge: {
-    backgroundColor: MediSyncColors.status.success,
+    backgroundColor: MediSyncColors.primary.main,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -163,11 +164,11 @@ const styles = StyleSheet.create({
   },
 
   servingInfo: {
-    backgroundColor: MediSyncColors.status.success + '08',
+    backgroundColor: MediSyncColors.neutral.gray100,
     borderRadius: 8,
     padding: 10,
     borderWidth: 1,
-    borderColor: MediSyncColors.status.success + '20',
+    borderColor: MediSyncColors.border.light,
   },
 
   queueNumberSection: {
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
   queueNumber: {
     fontSize: 20,
     fontWeight: '800',
-    color: MediSyncColors.status.success,
+    color: MediSyncColors.primary.main,
     letterSpacing: -0.5,
   },
 
@@ -217,13 +218,13 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: MediSyncColors.status.success,
+    backgroundColor: MediSyncColors.primary.main,
     marginRight: 8,
   },
 
   statusText: {
     fontSize: 12,
-    color: MediSyncColors.status.success,
+    color: MediSyncColors.primary.main,
     fontWeight: '600',
   },
 
@@ -241,12 +242,12 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: MediSyncColors.status.success + '20',
+    borderTopColor: MediSyncColors.border.light,
   },
 
   actionHintText: {
     fontSize: 12,
-    color: MediSyncColors.status.success,
+    color: MediSyncColors.primary.main,
     textAlign: 'center',
     fontWeight: '500',
     fontStyle: 'italic',
