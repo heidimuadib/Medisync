@@ -1233,28 +1233,28 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
               showsVerticalScrollIndicator={true}
               nestedScrollEnabled={true}
             >
-              {relationshipOptions.map(opt => (
-                <TouchableOpacity
-                  key={opt.value}
-                  style={[
-                    styles.genderModalBtn,
-                    depRelationship === opt.value && styles.genderModalBtnSelected
-                  ]}
-                  onPress={() => {
-                    setDepRelationship(opt.value);
+            {relationshipOptions.map(opt => (
+              <TouchableOpacity
+                key={opt.value}
+                style={[
+                  styles.genderModalBtn,
+                  depRelationship === opt.value && styles.genderModalBtnSelected
+                ]}
+                onPress={() => {
+                  setDepRelationship(opt.value);
                     const autoGender = getGenderFromRelationship(opt.value, primaryGender);
                     if (autoGender) setDepGender(autoGender);
-                    setShowRelationshipModal(false);
-                  }}
-                >
-                  <Text style={[
-                    styles.genderModalBtnText,
-                    depRelationship === opt.value && styles.genderModalBtnTextSelected
-                  ]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                  setShowRelationshipModal(false);
+                }}
+              >
+                <Text style={[
+                  styles.genderModalBtnText,
+                  depRelationship === opt.value && styles.genderModalBtnTextSelected
+                ]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
             </ScrollView>
             <TouchableOpacity style={styles.genderModalCancel} onPress={() => setShowRelationshipModal(false)}>
               <Text style={styles.genderModalCancelText}>Cancel</Text>

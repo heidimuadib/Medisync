@@ -26,9 +26,16 @@ export const getAllAppointments = async (req: Request, res: Response) => {
         p.gender as patient_gender,
         p.address as patient_address,
         p.relationship_to_user as patient_relationship_to_user,
+        p.user_id as patient_user_id,
+        p.email as patient_email_direct,
         pu.email as patient_email,
         primary_patient.first_name as primary_user_first_name,
         primary_patient.last_name as primary_user_last_name,
+        primary_pu.email as primary_user_email,
+        primary_patient.phone_number as primary_user_phone,
+        primary_patient.address as primary_user_address,
+        primary_patient.date_of_birth as primary_user_dob,
+        primary_patient.gender as primary_user_gender,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
@@ -36,7 +43,14 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
       LEFT JOIN users pu ON p.user_id = pu.id
-      LEFT JOIN patients primary_patient ON pu.id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
+      LEFT JOIN patients primary_patient ON (
+        -- Case 1: Dependent has user_id - find primary by same user_id
+        (p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+        OR
+        -- Case 2: Dependent has NULL user_id (partial patient) - find primary by matching email
+        (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
+      )
+      LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
       JOIN doctors d ON a.doctor_id = d.id
       WHERE 1=1
     `;
@@ -77,7 +91,232 @@ export const getAllAppointments = async (req: Request, res: Response) => {
     query += ` ORDER BY a.appointment_date DESC`;
 
     const result = await pool.query(query, queryParams);
-    res.json(result.rows);
+    
+    // For dependents, ensure we have primary patient info - try multiple strategies
+    const processedRows = await Promise.all(result.rows.map(async (row: any) => {
+      // If this is a dependent and we don't have complete primary patient info
+      if (row.patient_relationship_to_user && 
+          row.patient_relationship_to_user !== 'SELF') {
+        
+        // Always try to find primary patient if not found or incomplete
+        const needsPrimaryData = !row.primary_user_first_name || !row.primary_user_phone || !row.primary_user_address;
+        
+        if (needsPrimaryData) {
+          console.log('🔍 DEBUG: Looking for primary patient for dependent:', {
+            relationship: row.patient_relationship_to_user,
+            patient_user_id: row.patient_user_id,
+            patient_email: row.patient_email,
+            patient_email_direct: row.patient_email_direct,
+            has_primary_name: !!row.primary_user_first_name,
+            has_primary_phone: !!row.primary_user_phone,
+          });
+        
+        // Strategy 1: If dependent has user_id, find primary by user_id
+        if (row.patient_user_id) {
+          const primaryByUserIdRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+             FROM patients 
+             WHERE user_id = $1 
+             AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+            [row.patient_user_id]
+          );
+          
+          if (primaryByUserIdRes.rowCount && primaryByUserIdRes.rowCount > 0) {
+            const primary = primaryByUserIdRes.rows[0];
+            let primaryEmail = primary.email;
+            if (primary.user_id) {
+              const userRes = await pool.query(
+                'SELECT email FROM users WHERE id = $1',
+                [primary.user_id]
+              );
+              if (userRes.rowCount && userRes.rowCount > 0) {
+                primaryEmail = userRes.rows[0].email;
+              }
+            }
+            
+            row.primary_user_first_name = primary.first_name;
+            row.primary_user_last_name = primary.last_name;
+            row.primary_user_email = primaryEmail || primary.email;
+            row.primary_user_phone = primary.phone_number;
+            row.primary_user_address = primary.address;
+            row.primary_user_dob = primary.date_of_birth;
+            row.primary_user_gender = primary.gender;
+            
+            console.log('✅ DEBUG: Found primary patient via user_id:', {
+              name: `${primary.first_name} ${primary.last_name}`,
+              email: primaryEmail || primary.email,
+              phone: primary.phone_number,
+            });
+          }
+        }
+        
+        // Strategy 2: If still no primary found and dependent has NULL user_id (partial patient), find by email
+        if ((!row.primary_user_first_name || !row.primary_user_phone) && !row.patient_user_id) {
+          console.log('🔍 DEBUG: Trying to find primary by email (partial patient)');
+          const emailToSearch = row.patient_email || row.patient_email_direct;
+          if (emailToSearch) {
+            const primaryRes = await pool.query(
+              `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+               FROM patients 
+               WHERE email = $1 
+               AND relationship_to_user = 'SELF'
+               LIMIT 1`,
+              [emailToSearch]
+            );
+            
+            if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+              const primary = primaryRes.rows[0];
+              let primaryEmail = primary.email;
+              if (primary.user_id) {
+                const userRes = await pool.query(
+                  'SELECT email FROM users WHERE id = $1',
+                  [primary.user_id]
+                );
+                if (userRes.rowCount && userRes.rowCount > 0) {
+                  primaryEmail = userRes.rows[0].email;
+                }
+              }
+              
+              row.primary_user_first_name = primary.first_name;
+              row.primary_user_last_name = primary.last_name;
+              row.primary_user_email = primaryEmail || primary.email;
+              row.primary_user_phone = primary.phone_number;
+              row.primary_user_address = primary.address;
+              row.primary_user_dob = primary.date_of_birth;
+              row.primary_user_gender = primary.gender;
+              
+              console.log('✅ DEBUG: Found primary patient via email:', {
+                name: `${primary.first_name} ${primary.last_name}`,
+                email: primaryEmail || primary.email,
+                phone: primary.phone_number,
+              });
+            } else {
+              console.log('❌ DEBUG: No primary patient found by email:', emailToSearch);
+            }
+          } else {
+            console.log('❌ DEBUG: No email to search for primary patient');
+            
+            // Strategy 3: If no email, try to find primary patient created on the same day or recently
+            // For partial patients created by staff, primary and dependent are usually created on the same day
+            if (row.created_at) {
+              console.log('🔍 DEBUG: Trying to find primary by creation time (partial patient fallback)');
+              
+              // Try to find primary created on the same day (primary and dependent are usually created together)
+              const appointmentDate = new Date(row.created_at);
+              const startOfDay = new Date(appointmentDate);
+              startOfDay.setHours(0, 0, 0, 0);
+              const endOfDay = new Date(appointmentDate);
+              endOfDay.setHours(23, 59, 59, 999);
+              
+              console.log('🔍 DEBUG: Searching for primary patient created between:', {
+                start: startOfDay.toISOString(),
+                end: endOfDay.toISOString(),
+                appointment_created: row.created_at
+              });
+              
+              const primaryByTimeRes = await pool.query(
+                `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id, created_at
+                 FROM patients 
+                 WHERE user_id IS NULL
+                 AND relationship_to_user = 'SELF'
+                 AND email IS NOT NULL
+                 AND DATE(created_at) = DATE($1)
+                 ORDER BY created_at DESC
+                 LIMIT 5`,
+                [row.created_at]
+              );
+              
+              if (primaryByTimeRes.rowCount && primaryByTimeRes.rowCount > 0) {
+                const primary = primaryByTimeRes.rows[0];
+                let primaryEmail = primary.email;
+                if (primary.user_id) {
+                  const userRes = await pool.query(
+                    'SELECT email FROM users WHERE id = $1',
+                    [primary.user_id]
+                  );
+                  if (userRes.rowCount && userRes.rowCount > 0) {
+                    primaryEmail = userRes.rows[0].email;
+                  }
+                }
+                
+                row.primary_user_first_name = primary.first_name;
+                row.primary_user_last_name = primary.last_name;
+                row.primary_user_email = primaryEmail || primary.email;
+                row.primary_user_phone = primary.phone_number;
+                row.primary_user_address = primary.address;
+                row.primary_user_dob = primary.date_of_birth;
+                row.primary_user_gender = primary.gender;
+                
+                console.log('✅ DEBUG: Found primary patient via creation time (fallback):', {
+                  name: `${primary.first_name} ${primary.last_name}`,
+                  email: primaryEmail || primary.email,
+                  phone: primary.phone_number,
+                });
+              } else {
+                console.log('❌ DEBUG: No primary patient found by creation time');
+                
+                // Strategy 4: Last resort - find any primary patient (SELF, user_id = NULL) with email
+                // This is a fallback for cases where we can't determine the exact primary
+                console.log('🔍 DEBUG: Trying last resort - find any primary patient with email');
+                const anyPrimaryRes = await pool.query(
+                  `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+                   FROM patients 
+                   WHERE user_id IS NULL
+                   AND relationship_to_user = 'SELF'
+                   AND email IS NOT NULL
+                   ORDER BY created_at DESC
+                   LIMIT 1`
+                );
+                
+                if (anyPrimaryRes.rowCount && anyPrimaryRes.rowCount > 0) {
+                  const primary = anyPrimaryRes.rows[0];
+                  let primaryEmail = primary.email;
+                  if (primary.user_id) {
+                    const userRes = await pool.query(
+                      'SELECT email FROM users WHERE id = $1',
+                      [primary.user_id]
+                    );
+                    if (userRes.rowCount && userRes.rowCount > 0) {
+                      primaryEmail = userRes.rows[0].email;
+                    }
+                  }
+                  
+                  row.primary_user_first_name = primary.first_name;
+                  row.primary_user_last_name = primary.last_name;
+                  row.primary_user_email = primaryEmail || primary.email;
+                  row.primary_user_phone = primary.phone_number;
+                  row.primary_user_address = primary.address;
+                  row.primary_user_dob = primary.date_of_birth;
+                  row.primary_user_gender = primary.gender;
+                  
+                  console.log('✅ DEBUG: Found primary patient (last resort):', {
+                    name: `${primary.first_name} ${primary.last_name}`,
+                    email: primaryEmail || primary.email,
+                    phone: primary.phone_number,
+                  });
+                }
+              }
+            }
+          }
+        }
+        
+        // Final check - log what we have
+        if (row.patient_relationship_to_user !== 'SELF') {
+          console.log('📊 DEBUG: Final primary patient data for dependent:', {
+            primary_user_first_name: row.primary_user_first_name,
+            primary_user_last_name: row.primary_user_last_name,
+            primary_user_email: row.primary_user_email,
+            primary_user_phone: row.primary_user_phone,
+            primary_user_address: row.primary_user_address,
+          });
+        }
+        } // Close if (needsPrimaryData)
+      }
+      return row;
+    }));
+    
+    res.json(processedRows);
   } catch (error: any) {
     console.error('Error fetching appointments:', error);
     res.status(500).json({ message: 'Failed to fetch appointments', error: error.message });
@@ -197,8 +436,14 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
 
     // After updating appointment status
     if (status === 'APPROVED') {
-      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
-      await autoJoinQueueIfToday(id);
+      console.log('✅ Appointment approved, checking auto-join for appointment:', id);
+      try {
+        const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+        await autoJoinQueueIfToday(id);
+      } catch (autoJoinError: any) {
+        // Log error but don't fail the request
+        console.error('⚠️ Auto-join failed but continuing:', autoJoinError);
+      }
     } else if (status === 'CANCELLED') {
       const { removeFromQueueIfCancelled } = await import('../queue/queue.service');
       await removeFromQueueIfCancelled(id);

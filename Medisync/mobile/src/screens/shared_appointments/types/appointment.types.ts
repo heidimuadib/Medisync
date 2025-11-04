@@ -35,6 +35,11 @@ export interface Patient {
   relationshipToUser?: string;
   primaryUserFirstName?: string;
   primaryUserLastName?: string;
+  primaryUserEmail?: string;
+  primaryUserPhone?: string;
+  primaryUserAddress?: string;
+  primaryUserDOB?: string;
+  primaryUserGender?: string;
   emergencyContact?: {
     name: string;
     phone: string;

@@ -235,7 +235,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         backgroundColor: '#FFFFFF',
         paddingHorizontal: isWeb ? 14 : 12,
         paddingVertical: 10,
-        marginHorizontal: isLargeScreen ? 0 : 6,
+        marginHorizontal: isLargeScreen ? 0 : 20,
         marginVertical: 6,
         borderRadius: 10,
         borderWidth: 1,
@@ -396,7 +396,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         {/* Second Row: Status + Create Button */}
         <View style={styles.secondRow}>
           {/* Status Dropdown */}
-          <View style={[styles.dropdownContainerFlex, { flex: 3 }]}>
+          <View style={styles.dropdownContainerFlex}>
             <TouchableOpacity
               style={styles.dropdownButton}
               onPress={() => setShowStatusDropdown(!showStatusDropdown)}
@@ -441,6 +441,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
             )}
           </View>
           {/* Create Button */}
+          <View style={styles.dropdownContainerFlex}>
           <TouchableOpacity
             style={styles.createButton}
             onPress={onCreateAppointment}
@@ -448,8 +449,9 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
             accessible={true}
             {...(isWeb ? { 'aria-label': 'Add Appointment' } : {})}
           >
-            <Text style={styles.createButtonText}>+</Text>
+              <Text style={styles.createButtonLabel}>Add Appointment</Text>
           </TouchableOpacity>
+          </View>
         </View>
       </View>
     );
@@ -929,6 +931,7 @@ const styles = StyleSheet.create({
   secondRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
   dropdownContainer: {
     position: 'relative',
@@ -1022,25 +1025,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#111827',
   },
-  createButton: {
-    backgroundColor: '#3B82F6',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 36,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  createButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
-  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.25)',
@@ -1127,5 +1111,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#111827',
     fontWeight: '500',
+  },
+  createButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#10B981',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    gap: 6,
+  },
+  createButtonText: {
+    fontSize: 18,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  createButtonLabel: {
+    fontSize: 14,
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
 });

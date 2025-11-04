@@ -1094,6 +1094,15 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       return res.status(401).json({ message: 'User not authenticated' });
     }
 
+    // Auto-join all approved appointments for today before fetching queue
+    try {
+      const { autoJoinAllApprovedTodayAppointments } = await import('./queue.service');
+      await autoJoinAllApprovedTodayAppointments();
+    } catch (autoJoinError: any) {
+      // Log but don't fail the request
+      console.error('⚠️ Auto-join check failed:', autoJoinError.message);
+    }
+
     // Get query parameters
     const {
       status,

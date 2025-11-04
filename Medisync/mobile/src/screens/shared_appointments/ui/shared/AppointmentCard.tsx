@@ -667,7 +667,6 @@ if (userRole === UserRole.STAFF) {
   const patient = staffAppointment.patient;
   const fullName = `${patient.firstName || ''} ${patient.lastName || ''}`.trim() || 'Unknown Patient';
   const relationship = patient.relationshipToUser || (patient as any).relationship_to_user || '';
-  // If relationship is empty, assume it's the primary user (SELF)
   const isSelf = relationship === '' || relationship.toUpperCase() === 'SELF';
   const relationshipLabel = isSelf ? 'Self' : getRelationshipLabel(relationship);
   const email = patient.email;
@@ -676,6 +675,7 @@ if (userRole === UserRole.STAFF) {
   const gender = patient.gender;
   const address = patient.address;
   const reason = staffAppointment.reasonForVisit;
+  const doctorName = `${staffAppointment.doctor.firstName || ''} ${staffAppointment.doctor.lastName || ''}`.trim();
   const doctorSpecialization = staffAppointment.doctor.specialization;
   const statusInfo = getStatusInfo(staffAppointment.status);
   
@@ -688,130 +688,244 @@ if (userRole === UserRole.STAFF) {
     if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
       age--;
     }
-    return age >= 0 ? `${age} years old` : null;
+    return age >= 0 ? `${age}` : null;
   };
   const age = calculateAge(dateOfBirth);
   const genderDisplay = gender ? gender.charAt(0).toUpperCase() + gender.slice(1).toLowerCase().replace('_', ' ') : null;
   
-  const cardStyle = !isSelf 
-    ? [styles.staffAppointmentCard, styles.dependentCard] as any
-    : styles.staffAppointmentCard;
-  
   return (
-    <StaffCard
+    <TouchableOpacity
       onPress={handlePress}
-      style={cardStyle}
-      variant="elevated"
+      activeOpacity={0.88}
+      style={[
+        cardStyle,
+        {
+          shadowColor: '#222',
+          shadowOpacity: 0.12,
+          shadowRadius: 13,
+          shadowOffset: { width: 0, height: 7 },
+          elevation: 9,
+          backgroundColor: 'rgba(255,255,255,0.96)',
+          marginHorizontal: 16,
+          marginBottom: 18,
+          borderRadius: 26,
+          minHeight: 140,
+          borderColor: 'transparent',
+          borderWidth: 0,
+          overflow: 'visible',
+        },
+      ]}
     >
-      {/* Enhanced Header for Dependents */}
-      {!isSelf && (
-        <View style={styles.dependentHeader}>
-          <View style={styles.dependentInfoRow}>
-            <Text style={styles.dependentLabel}>👶 For:</Text>
-            <Text style={styles.dependentValue}>{fullName} ({relationshipLabel}, {age})</Text>
-          </View>
-          <View style={styles.dependentInfoRow}>
-            <Text style={styles.dependentLabel}>👤 Managed by:</Text>
-            <Text style={styles.dependentValue}>
-              {(
-                patient.primaryUserFirstName || (patient as any).primary_user_first_name
-              ) && (
-                patient.primaryUserLastName || (patient as any).primary_user_last_name
-              )
-                ? `${patient.primaryUserFirstName || (patient as any).primary_user_first_name} ${patient.primaryUserLastName || (patient as any).primary_user_last_name}`.trim()
-                : 'Primary Account Holder'
-              }
+      {/* Modern bento header - Doctor info */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+        <ProfileImage 
+          user={staffAppointment.doctor} 
+          size={52} 
+          style={{ marginRight: 14, borderRadius: 13, borderWidth: 1.5, borderColor: '#e0e7ef' }} 
+          backgroundColor={'#3B82F6'} 
+          textColor={'#FFFFFF'} 
+        />
+        <View style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ 
+              fontSize: 16, 
+              color: '#000000', 
+              marginBottom: 0, 
+              fontWeight: '700', 
+              letterSpacing: 0.2, 
+              fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui', 
+              flex: 1 
+            }}>
+              Dr. {doctorName}
+            </Text>
+            {/* Status pill on right side */}
+            <View style={{
+              paddingVertical: 4,
+              paddingHorizontal: 10,
+              borderRadius: 16,
+              borderWidth: 0,
+              backgroundColor: statusInfo.bgColor,
+              shadowColor: statusInfo.color + '22',
+              shadowOpacity: 0.1,
+              shadowRadius: 6,
+              elevation: 2,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginLeft: 8,
+            }}>
+              <Text style={{ 
+                color: statusInfo.color, 
+                fontWeight: '700', 
+                fontSize: 10, 
+                letterSpacing: 0.5, 
+                textTransform: 'uppercase' 
+              }}>
+                {statusInfo.text}
             </Text>
           </View>
         </View>
+          {doctorSpecialization && (
+            <Text style={{ 
+              fontSize: 13, 
+              color: '#475569', 
+              marginTop: 2, 
+              fontWeight: '500', 
+              letterSpacing: 0.1, 
+              fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
+            }}>
+              🩺 {doctorSpecialization}
+            </Text>
+          )}
+        </View>
+      </View>
+      
+      {/* Meta row with date and primary/dependent chip */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10 }}>
+        <Text style={{ 
+          fontSize: 13, 
+          color: '#334155', 
+          fontWeight: '700', 
+          letterSpacing: 0.1, 
+          fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
+        }}>
+          🗓️ {staffDateStr}
+        </Text>
+        {/* Primary/Dependent chip */}
+        <Text style={{ 
+          backgroundColor: isSelf ? '#dbeafe' : '#fef3c7',
+          color: isSelf ? '#2563eb' : '#92400e',
+          fontWeight: 'bold', 
+          fontSize: 10, 
+          borderRadius: 10, 
+          paddingHorizontal: 11, 
+          paddingVertical: 3, 
+          marginLeft: 'auto'
+        }}>
+          {isSelf ? 'Primary' : 'Dependent'}
+        </Text>
+            </View>
+
+      {/* Patient Info Card */}
+      <View style={{ 
+        borderRadius: 13, 
+        backgroundColor: '#e0f2fe', 
+        padding: 14, 
+        marginBottom: 9, 
+        borderWidth: 1, 
+        borderColor: '#bae6fd' 
+      }}>
+        <Text style={{ 
+          fontSize: 15, 
+          color: '#000000', 
+          fontWeight: '700', 
+          marginBottom: 2, 
+          letterSpacing: 0.1, 
+          fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
+        }}>
+          👤 {fullName}
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
+          {age && (
+            <Text style={{ 
+              fontSize: 13, 
+              color: '#000000', 
+              fontWeight: '700', 
+              letterSpacing: 0.1, 
+              fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
+            }}>
+              🎂 {age} yrs
+            </Text>
+          )}
+            {genderDisplay && (
+            <Text style={{ 
+              fontSize: 13, 
+              color: '#000000', 
+              fontWeight: '700', 
+              letterSpacing: 0.1, 
+              fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
+            }}>
+              ⚥ {genderDisplay}
+            </Text>
+          )}
+          {!isSelf && (
+            <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600' }}>
+              🧑‍🤝‍🧑 {relationshipLabel}
+            </Text>
+          )}
+            </View>
+        {/* Contact info row */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 4 }}>
+          {email && (
+            <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1 }}>
+              📧 {email}
+            </Text>
+      )}
+          {phone && (
+            <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1 }}>
+              📱 {phone}
+            </Text>
+          )}
+        </View>
+        {/* Address line if present */}
+        {address && (
+          <Text style={{ 
+            fontSize: 12, 
+            color: '#334155', 
+            marginTop: 3, 
+            fontWeight: '500', 
+            letterSpacing: 0.1, 
+            fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
+          }}>
+            📍 {address}
+          </Text>
+        )}
+        </View>
+
+      {/* Dependent info - Primary Patient */}
+      {!isSelf && (patient.primaryUserFirstName || (patient as any).primary_user_first_name) && (
+        <View style={{ 
+          borderRadius: 13, 
+          backgroundColor: '#fef3c7', 
+          padding: 12, 
+          marginBottom: 9, 
+          borderWidth: 1, 
+          borderColor: '#fde68a' 
+        }}>
+          <Text style={{ 
+            fontSize: 13, 
+            color: '#92400e', 
+            fontWeight: '700', 
+            marginBottom: 4, 
+            letterSpacing: 0.1 
+          }}>
+            👤 Managed by: {patient.primaryUserFirstName || (patient as any).primary_user_first_name} {patient.primaryUserLastName || (patient as any).primary_user_last_name}
+          </Text>
+      </View>
       )}
 
-      {/* Standard Patient Info */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-        <ProfileImage user={patient} size={40} style={styles.avatar} />
-        <View style={{ marginLeft: 10, flex: 1 }}>
-            <Text style={styles.staffPatientName} numberOfLines={1}>{fullName}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-              {age && <Text style={styles.staffPatientMeta}>{age}</Text>}
-              {age && genderDisplay && <Text style={styles.staffPatientMeta}> • </Text>}
-              {genderDisplay && <Text style={styles.staffPatientMeta}>{genderDisplay}</Text>}
-          </View>
-        </View>
-        <View>
-          <View style={[styles.staffStatusBadge, { backgroundColor: statusInfo.bgColor }]}>  
-            <Text style={[styles.statusBadgeText, { color: statusInfo.color }]}>{statusInfo.text}</Text>
-          </View>
-        </View>
-      </View>
-      
-      {/* Enhanced Patient Information Section for Dependents */}
-      {!isSelf && (
-        <View style={styles.enhancedPatientInfo}>
-          <Text style={styles.enhancedSectionTitle}>👤 Patient Information</Text>
-          <View style={styles.enhancedInfoGrid}>
-            <View style={styles.enhancedInfoItem}>
-              <Text style={styles.enhancedInfoLabel}>Name:</Text>
-              <Text style={styles.enhancedInfoValue}>{fullName}</Text>
-            </View>
-            {genderDisplay && (
-              <View style={styles.enhancedInfoItem}>
-                <Text style={styles.enhancedInfoLabel}>Gender:</Text>
-                <Text style={styles.enhancedInfoValue}>{genderDisplay}</Text>
-              </View>
-            )}
-            {age && (
-              <View style={styles.enhancedInfoItem}>
-                <Text style={styles.enhancedInfoLabel}>Age:</Text>
-                <Text style={styles.enhancedInfoValue}>{age}</Text>
-              </View>
-            )}
-            <View style={styles.enhancedInfoItem}>
-              <Text style={styles.enhancedInfoLabel}>Relationship:</Text>
-              <Text style={styles.enhancedInfoValue}>{relationshipLabel}</Text>
-            </View>
-          </View>
-        </View>
-      )}
-      {!!email && (
-        <View style={styles.metaRow}>
-          <Text style={styles.staffDetailIcon}>📧</Text>
-          <Text style={styles.staffDetailText} numberOfLines={1}>{email}</Text>
-        </View>
-      )}
-      {!!phone && (
-        <View style={styles.metaRow}>
-          <Text style={styles.staffDetailIcon}>📱</Text>
-          <Text style={styles.staffDetailText} numberOfLines={1}>{phone}</Text>
-        </View>
-      )}
-      {!!address && (
-        <View style={styles.metaRow}>
-          <Text style={styles.staffDetailIcon}>📍</Text>
-          <Text style={styles.staffDetailText} numberOfLines={1}>{address}</Text>
-        </View>
-      )}
-      
-      {/* Doctor info */}
-      <View style={[styles.metaRow, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#E5E7EB' }]}>
-        <Text style={styles.staffDetailIcon}>👨‍⚕️</Text>
-        <Text style={[styles.staffDetailText, { flex: 1 }]} numberOfLines={1}>{doctorSpecialization}</Text>
-      </View>
-      {/* Date row */}
-      <View style={styles.metaRow}>
-        <Text style={styles.staffDetailIcon}>🗓️</Text>
-        <Text style={[styles.staffDetailText, { fontWeight: '700' }]}>{staffDateStr}</Text>
-      </View>
       {/* Reason for visit */}
       {reason && (
-        <View style={styles.metaRow}>
-          <Text style={styles.staffDetailIcon}>📝</Text>
-          <Text style={styles.staffDetailText} numberOfLines={2}>{reason}</Text>
+        <View style={{ 
+          backgroundColor: '#e0e7ef', 
+          borderRadius: 8, 
+          padding: 11, 
+          marginBottom: 4, 
+          borderColor: '#dbeafe', 
+          borderWidth: 1 
+        }}>
+          <Text style={{ 
+            fontSize: 13, 
+            color: '#334155', 
+            fontStyle: 'italic', 
+            fontWeight: '600', 
+            letterSpacing: 0.1, 
+            fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
+          }}>
+            💬 {reason}
+          </Text>
         </View>
       )}
-      {/* Approval notes, rejection reason (small, badge-like text) */}
-      {/* The original code had approvalNotes and rejectionReason variables here,
-          but they were not used in the JSX. Removing them to clean up linter errors. */}
-    </StaffCard>
+    </TouchableOpacity>
   );
 }
 

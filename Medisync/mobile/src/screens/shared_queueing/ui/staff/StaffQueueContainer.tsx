@@ -365,16 +365,16 @@ export default function StaffQueueContainer() {
             </Text>
             <MaterialIcons name="keyboard-arrow-down" size={20} color="#64748b" />
           </TouchableOpacity>
-          
-          <TouchableOpacity 
+        
+        <TouchableOpacity 
             style={styles.addQueueButton} 
             onPress={handleAddQueue}
-          >
+        >
             <Text style={styles.addQueueButtonText}>Add Queue</Text>
             <Text style={styles.addQueueIcon}>➕</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+        </TouchableOpacity>
+            </View>
+          </View>
           
 
       {/* Error States */}
@@ -582,18 +582,18 @@ export default function StaffQueueContainer() {
             ].map((option) => {
               const isSelected = activeTab === option.value;
               return (
-                <TouchableOpacity
+              <TouchableOpacity
                   key={option.value}
                   style={[
                     styles.dropdownItem,
                     isSelected && styles.dropdownItemSelected
                   ]}
-                  onPress={() => {
+                onPress={() => {
                     setActiveTab(option.value as 'active' | 'history' | 'consultation');
                     setFilterDropdownOpen(false);
-                  }}
+                }}
                   activeOpacity={0.7}
-                >
+              >
                   <Text style={[
                     styles.dropdownItemText,
                     isSelected && styles.dropdownItemTextSelected
@@ -603,7 +603,7 @@ export default function StaffQueueContainer() {
                   {isSelected && (
                     <MaterialIcons name="check" size={20} color="#3b82f6" />
                   )}
-                </TouchableOpacity>
+              </TouchableOpacity>
               );
             })}
           </View>

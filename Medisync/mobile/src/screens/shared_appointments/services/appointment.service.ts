@@ -600,21 +600,23 @@ class AppointmentService {
             const { joinWalkInQueueAsStaff } = await import('../../shared_queueing/services/queue.service');
             
             // Determine the target type based on appointment data
-            const target = appointment.patientType || (appointment.dependent_first_name ? 'DEPENDENT' : 'SELF');
+            const isDependent = appointment.patient?.relationshipToUser && 
+              appointment.patient.relationshipToUser.toUpperCase() !== 'SELF';
+            const target = isDependent ? 'DEPENDENT' : 'SELF';
             
             // Prepare extra fields for dependent appointments
             let extraFields = {};
-            if (target === 'DEPENDENT' && appointment.dependent_first_name) {
+            if (target === 'DEPENDENT' && appointment.patient) {
               extraFields = {
-                dependent_first_name: appointment.dependent_first_name,
-                dependent_last_name: appointment.dependent_last_name,
-                dependent_relationship: appointment.dependent_relationship || 'SON',
+                dependent_first_name: appointment.patient.firstName,
+                dependent_last_name: appointment.patient.lastName,
+                dependent_relationship: appointment.patient.relationshipToUser || 'SON',
               };
             }
             
             await joinWalkInQueueAsStaff(
               appointment.doctor.userId,
-              appointment.patientEmail || appointment.patient?.email,
+              appointment.patient?.email,
               appointment.reasonForVisit || 'Auto-joined from appointment approval',
               target,
               extraFields
@@ -840,6 +842,22 @@ class AppointmentService {
     // Backend returns flat data with patient_* and doctor_* prefixes
     const patientRaw = raw.patient || {};
     const doctorRaw = raw.doctor || {};
+    
+    // Debug: Log primary patient data for dependents (remove in production)
+    if (raw.patient_relationship_to_user && raw.patient_relationship_to_user !== 'SELF' && __DEV__) {
+      console.log('🔍 DEBUG Primary Patient Data from Backend:', {
+        primary_user_first_name: raw.primary_user_first_name,
+        primary_user_last_name: raw.primary_user_last_name,
+        primary_user_email: raw.primary_user_email,
+        primary_user_phone: raw.primary_user_phone,
+        primary_user_address: raw.primary_user_address,
+        primary_user_dob: raw.primary_user_dob,
+        primary_user_gender: raw.primary_user_gender,
+        patient_email: raw.patient_email,
+        patient_user_id: raw.patient_user_id,
+        relationship: raw.patient_relationship_to_user,
+      });
+    }
 
     const patient: Patient = {
       id: patientRaw.id || raw.patient_id,
@@ -853,8 +871,13 @@ class AppointmentService {
       address: patientRaw.address || raw.patient_address,
       profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url || raw.patient_profile_picture_url,
       relationshipToUser: patientRaw.relationshipToUser || patientRaw.relationship_to_user || raw.patient_relationship_to_user,
-      primaryUserFirstName: raw.primary_user_first_name,
-      primaryUserLastName: raw.primary_user_last_name,
+      primaryUserFirstName: raw.primary_user_first_name || patientRaw.primaryUserFirstName,
+      primaryUserLastName: raw.primary_user_last_name || patientRaw.primaryUserLastName,
+      primaryUserEmail: raw.primary_user_email || patientRaw.primaryUserEmail,
+      primaryUserPhone: raw.primary_user_phone || patientRaw.primaryUserPhone,
+      primaryUserAddress: raw.primary_user_address || patientRaw.primaryUserAddress,
+      primaryUserDOB: raw.primary_user_dob || patientRaw.primaryUserDOB,
+      primaryUserGender: raw.primary_user_gender || patientRaw.primaryUserGender,
     };
 
     const doctor: Doctor = {

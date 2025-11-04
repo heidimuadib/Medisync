@@ -201,74 +201,151 @@ export const removeFromQueueIfCancelled = async (appointmentId: string) => {
 };
 
 export const autoJoinQueueIfToday = async (appointmentId: string) => {
-  const { rows } = await pool.query(
-    `SELECT id, appointment_date, status, patient_id, doctor_id, reason_for_visit FROM appointments WHERE id = $1`,
-    [appointmentId]
-  );
-  if (!rows.length) {
-    return;
-  }
-  const a = rows[0];
-  
-  // Get today's date in YYYY-MM-DD format
-  const today = new Date().toISOString().split('T')[0];
-  
-  // Get appointment date in YYYY-MM-DD format (handle timezone issues)
-  // Since PostgreSQL is in Asia/Kuala_Lumpur, we need to adjust for the timezone
-  const appointmentDate = new Date(a.appointment_date);
-  // Add 8 hours to compensate for UTC+8 timezone
-  const adjustedDate = new Date(appointmentDate.getTime() + (8 * 60 * 60 * 1000));
-  const appointmentDateStr = adjustedDate.toISOString().split('T')[0];
-  
-  // Check if appointment is for today (regardless of timezone issues)
-  const isToday = appointmentDateStr === today;
-  const shouldInsert = a.status === 'APPROVED' && isToday;
-  
-  if (!shouldInsert) {
-    return;
-  }
-
-  // Check if already in queue for this appointment & date
-  const exists = await pool.query(
-    `SELECT 1 FROM queue WHERE appointment_id = $1 AND queue_date = $2`,
-    [appointmentId, today]
-  );
-  if ((exists?.rowCount || 0) > 0) {
-    return; // already in queue
-  }
-
-  // Insert into queue
-  const getQueueNum = await pool.query(
-    `SELECT get_next_queue_number($1, $2) as n`, [a.doctor_id, today]
-  );
-  const num = getQueueNum.rows[0].n;
-  
-  const queueInsert = await pool.query(
-    `INSERT INTO queue
-      (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
-      VALUES ($1, $2, $3, 'appointment', $4, $5, 'WAITING', $6, NOW(), NOW())
-      RETURNING id`,
-    [a.patient_id, a.doctor_id, appointmentId, today, num, a.reason_for_visit || 'Appointment today']
-  );
-
-  // Emit real-time queue addition event
-  const { socketService } = await import('../../../services/socket.service');
-  const doctorUser = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [a.doctor_id]);
-  
-  if (doctorUser.rows.length > 0) {
-    const patientInfo = await pool.query('SELECT first_name, last_name FROM patients WHERE id = $1', [a.patient_id]);
-    const patientName = patientInfo.rows.length > 0 
-      ? `${patientInfo.rows[0].first_name} ${patientInfo.rows[0].last_name}`
-      : 'Unknown Patient';
-
-    socketService.emitToRoom('staff:all', 'queue:patient_joined', {
-      queueId: queueInsert.rows[0].id,
-      doctorUserId: doctorUser.rows[0].user_id,
-      patientName,
-      queueNumber: num,
-      reason: 'auto_join_appointment',
-      ts: Date.now()
+  try {
+    console.log('🔍 Auto-join queue check for appointment:', appointmentId);
+    
+    // Simple check: DATE(appointment_date) = CURRENT_DATE AND status = 'APPROVED'
+    const { rows } = await pool.query(
+      `SELECT id, appointment_date, status, patient_id, doctor_id, reason_for_visit
+       FROM appointments 
+       WHERE id = $1 
+         AND status = 'APPROVED'
+         AND DATE(appointment_date) = CURRENT_DATE`,
+      [appointmentId]
+    );
+    if (!rows.length) {
+      console.log('❌ Appointment not found or not eligible:', appointmentId);
+      return;
+    }
+    const a = rows[0];
+    
+    // Get today's date string for queue_date
+    const todayResult = await pool.query('SELECT CURRENT_DATE as today');
+    const todayStr = todayResult.rows[0].today;
+    
+    console.log('📅 Auto-joining appointment:', {
+      appointmentId: a.id,
+      appointmentDate: a.appointment_date,
+      status: a.status,
+      patientId: a.patient_id,
+      doctorId: a.doctor_id,
+      today: todayStr
     });
+    
+    // Appointment is already confirmed to be APPROVED and for today from the query
+    // No need to check again
+
+    // Check if already in queue for this appointment & date
+    const exists = await pool.query(
+      `SELECT 1 FROM queue WHERE appointment_id = $1 AND queue_date = $2`,
+      [appointmentId, todayStr]
+    );
+    if ((exists?.rowCount || 0) > 0) {
+      console.log('⏭️ Already in queue, skipping');
+      return; // already in queue
+    }
+
+    console.log('➕ Inserting into queue...');
+    
+    // Insert into queue
+    const getQueueNum = await pool.query(
+      `SELECT get_next_queue_number($1, $2) as n`, [a.doctor_id, todayStr]
+    );
+    const num = getQueueNum.rows[0].n;
+    
+    console.log('🔢 Got queue number:', num);
+    
+    const queueInsert = await pool.query(
+      `INSERT INTO queue
+        (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
+        VALUES ($1, $2, $3, 'appointment', $4, $5, 'WAITING', $6, NOW(), NOW())
+        RETURNING id`,
+      [a.patient_id, a.doctor_id, appointmentId, todayStr, num, a.reason_for_visit || 'Appointment today']
+    );
+
+    console.log('✅ Successfully added to queue:', queueInsert.rows[0].id);
+
+    // Emit real-time queue addition event
+    const { socketService } = await import('../../../services/socket.service');
+    const doctorUser = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [a.doctor_id]);
+    
+    if (doctorUser.rows.length > 0) {
+      const patientInfo = await pool.query('SELECT first_name, last_name FROM patients WHERE id = $1', [a.patient_id]);
+      const patientName = patientInfo.rows.length > 0 
+        ? `${patientInfo.rows[0].first_name} ${patientInfo.rows[0].last_name}`
+        : 'Unknown Patient';
+
+      socketService.emitToRoom('staff:all', 'queue:patient_joined', {
+        queueId: queueInsert.rows[0].id,
+        doctorUserId: doctorUser.rows[0].user_id,
+        patientName,
+        queueNumber: num,
+        reason: 'auto_join_appointment',
+        ts: Date.now()
+      });
+      
+      console.log('📡 Emitted queue:patient_joined event');
+    }
+  } catch (error: any) {
+    console.error('❌ Error in autoJoinQueueIfToday:', error);
+    throw error;
+  }
+};
+
+// Auto-join all approved appointments for today that aren't in queue yet
+export const autoJoinAllApprovedTodayAppointments = async () => {
+  try {
+    console.log('🔄 Checking for approved appointments for today to auto-join...');
+    
+    // Find all APPROVED appointments where DATE(appointment_date) = CURRENT_DATE
+    // and they're not already in queue
+    const { rows: approvedAppointments } = await pool.query(
+      `SELECT 
+        a.id,
+        a.appointment_date,
+        a.status,
+        a.patient_id,
+        a.doctor_id,
+        a.reason_for_visit,
+        DATE(a.appointment_date) as appointment_date_only,
+        CURRENT_DATE as today_date
+      FROM appointments a
+      WHERE a.status = 'APPROVED'
+        AND DATE(a.appointment_date) = CURRENT_DATE
+        AND NOT EXISTS (
+          SELECT 1 FROM queue q 
+          WHERE q.appointment_id = a.id 
+          AND q.queue_date = CURRENT_DATE
+        )
+      ORDER BY a.appointment_date ASC`,
+      []
+    );
+
+    console.log(`📋 Found ${approvedAppointments.length} approved appointments for today not in queue`);
+
+    if (approvedAppointments.length === 0) {
+      return { joined: 0, skipped: 0 };
+    }
+
+    let joined = 0;
+    let skipped = 0;
+
+    for (const appointment of approvedAppointments) {
+      try {
+        // Use the existing autoJoinQueueIfToday function for each appointment
+        await autoJoinQueueIfToday(appointment.id);
+        joined++;
+      } catch (error: any) {
+        console.error(`❌ Failed to auto-join appointment ${appointment.id}:`, error.message);
+        skipped++;
+      }
+    }
+
+    console.log(`✅ Auto-join completed: ${joined} joined, ${skipped} skipped`);
+    return { joined, skipped };
+  } catch (error: any) {
+    console.error('❌ Error in autoJoinAllApprovedTodayAppointments:', error);
+    return { joined: 0, skipped: 0, error: error.message };
   }
 };
 
