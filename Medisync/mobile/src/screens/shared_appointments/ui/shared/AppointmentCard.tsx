@@ -154,7 +154,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         backgroundColor: isPending ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.9)',
         borderRadius: 20,
         padding: 24,
-        marginVertical: 12,
+        marginVertical: 0,
         marginHorizontal: Platform.OS === 'web' ? 0 : 20,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 12 },
@@ -929,203 +929,390 @@ if (userRole === UserRole.STAFF) {
   );
 }
 
-  // Modern doctor layout
+  // Modern doctor layout - Enhanced to match patient/staff card style
   if (userRole === UserRole.DOCTOR) {
-    // Type guard: treat as DoctorAppointment
     const doctorAppointment = appointment as DoctorAppointment;
-    const getPatientAge = () => {
-      if (!doctorAppointment.patient?.dateOfBirth) return null;
+    const patient = doctorAppointment.patient;
+    const fullName = `${patient?.firstName || ''} ${patient?.lastName || ''}`.trim() || 'Unknown Patient';
+    const relationship = patient?.relationshipToUser || '';
+    const isSelf = !relationship || relationship.toUpperCase() === 'SELF';
+    const relationshipLabel = isSelf ? 'Self' : getRelationshipLabel(relationship);
+    const email = patient?.email;
+    const phone = patient?.phoneNumber;
+    const dateOfBirth = patient?.dateOfBirth;
+    const gender = patient?.gender;
+    const address = patient?.address;
+    const reason = appointment.reasonForVisit;
+    
+    const calculateAge = (dob: string | undefined): string | null => {
+      if (!dob) return null;
+      const birthDate = new Date(dob);
       const today = new Date();
-      const birthDate = new Date(doctorAppointment.patient.dateOfBirth);
       let age = today.getFullYear() - birthDate.getFullYear();
       const monthDiff = today.getMonth() - birthDate.getMonth();
       if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
         age--;
       }
-      return age;
+      return age >= 0 ? `${age}` : null;
     };
-
-    // Check if this is a dependent patient
-    const isDependentPatient = doctorAppointment.patient?.relationshipToUser && doctorAppointment.patient.relationshipToUser !== 'SELF';
-
-    const getRelationshipLabel = (relationship: string): string => {
-      if (!relationship || relationship === 'SELF') return 'Self';
-      return relationship.charAt(0).toUpperCase() + relationship.slice(1).toLowerCase();
-    };
+    
+    const age = calculateAge(dateOfBirth);
+    const genderDisplay = gender ? gender.charAt(0).toUpperCase() + gender.slice(1).toLowerCase().replace('_', ' ') : null;
 
     return (
       <TouchableOpacity
-        style={[styles.modernCard, isDependentPatient && styles.dependentCard, { opacity: appointment.status === AppointmentStatus.CANCELLED ? 0.6 : 1 }]}
         onPress={handlePress}
-        activeOpacity={0.7}
+        activeOpacity={0.88}
+        style={[
+          cardStyle,
+          {
+            shadowColor: '#222',
+            shadowOpacity: 0.12,
+            shadowRadius: 13,
+            shadowOffset: { width: 0, height: 7 },
+            elevation: 9,
+            backgroundColor: 'rgba(255,255,255,0.96)',
+            marginHorizontal: 16,
+            marginBottom: 18,
+            borderRadius: 26,
+            minHeight: 140,
+            borderColor: 'transparent',
+            borderWidth: 0,
+            overflow: 'visible',
+          },
+        ]}
       >
-        {/* Enhanced Patient Information for Dependent Patients */}
-        {isDependentPatient && (
-          <View style={styles.dependentHeader}>
-            <View style={styles.dependentInfoRow}>
-              <Text style={styles.dependentLabel}>👶 For:</Text>
-              <Text style={styles.dependentValue}>
-                {doctorAppointment.patient.firstName} {doctorAppointment.patient.lastName} ({getRelationshipLabel(doctorAppointment.patient.relationshipToUser || 'SELF')}, {getPatientAge()} years old)
-              </Text>
-            </View>
-            <View style={styles.dependentInfoRow}>
-              <Text style={styles.dependentLabel}>👤 Managed by:</Text>
-              <Text style={styles.dependentValue}>
-                {doctorAppointment.patient.primaryUserFirstName && doctorAppointment.patient.primaryUserLastName
-                  ? `${doctorAppointment.patient.primaryUserFirstName} ${doctorAppointment.patient.primaryUserLastName}`
-                  : 'Primary Account Holder'
-                }
-              </Text>
-            </View>
-            {doctorAppointment.patient.gender && (
-              <View style={styles.dependentInfoRow}>
-                <Text style={styles.dependentLabel}>⚥ Gender:</Text>
-                <Text style={styles.dependentValue}>
-                  {doctorAppointment.patient.gender.charAt(0).toUpperCase() + doctorAppointment.patient.gender.slice(1).toLowerCase()}
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Patient Profile Section */}
-        <View style={styles.modernProfileSection}>
-          <View style={styles.modernProfileHeader}>
-            <View style={styles.modernProfileAvatar}>
+        {/* Modern bento header - Patient info */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
               <ProfileImage
-                user={doctorAppointment.patient}
-                size={50}
-                style={styles.modernAvatarImage}
+            user={patient} 
+            size={52} 
+            style={{ marginRight: 14, borderRadius: 13, borderWidth: 1.5, borderColor: '#e0e7ef' }} 
+            backgroundColor={'#3B82F6'} 
+            textColor={'#FFFFFF'} 
               />
-            </View>
-            <View style={styles.modernProfileDetails}>
-              <View style={styles.modernProfileNameRow}>
-                <Text style={styles.modernProfileName}>
-                  {doctorAppointment.patient?.firstName} {doctorAppointment.patient?.lastName}
+          <View style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ 
+                fontSize: 16, 
+                color: '#000000', 
+                marginBottom: 0, 
+                fontWeight: '700', 
+                letterSpacing: 0.2, 
+                fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui', 
+                flex: 1 
+              }}>
+                {fullName}
                 </Text>
-                <View style={[styles.modernStatusBadgeSmall, { backgroundColor: statusInfo.bgColor }]}>
-                  <Text style={[styles.modernStatusTextSmall, { color: statusInfo.color }]}>
+              {/* Status pill on right side */}
+              <View style={{
+                paddingVertical: 4,
+                paddingHorizontal: 10,
+                borderRadius: 16,
+                borderWidth: 0,
+                backgroundColor: statusInfo.bgColor,
+                shadowColor: statusInfo.color + '22',
+                shadowOpacity: 0.1,
+                shadowRadius: 6,
+                elevation: 2,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginLeft: 8,
+              }}>
+                <Text style={{ color: statusInfo.color, fontWeight: '700', fontSize: 10, letterSpacing: 0.5, textTransform: 'uppercase' }}>
                     {statusInfo.text}
                   </Text>
                 </View>
               </View>
-              <Text style={styles.modernProfileEmail}>{doctorAppointment.patient?.email}</Text>
-              <Text style={styles.modernProfilePhone}>{doctorAppointment.patient?.phoneNumber}</Text>
+            {email && (
+              <Text style={{ 
+                fontSize: 13, 
+                color: '#475569', 
+                marginTop: 2, 
+                fontWeight: '500', 
+                letterSpacing: 0.1, 
+                fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
+              }}>
+                📧 {email}
+              </Text>
+            )}
             </View>
           </View>
           
-          {/* Patient Details Grid */}
-          <View style={styles.modernDetailsGrid}>
-            <View style={styles.modernDetailItem}>
-              <Text style={styles.modernDetailIcon}>👤</Text>
-              <View style={styles.modernDetailContent}>
-                <Text style={styles.modernDetailLabel}>Gender</Text>
-                <Text style={styles.modernDetailValue}>
-                  {doctorAppointment.patient?.gender || 'Not specified'}
-                </Text>
-              </View>
-            </View>
-            
-            <View style={styles.modernDetailItem}>
-              <Text style={styles.modernDetailIcon}>🎂</Text>
-              <View style={styles.modernDetailContent}>
-                <Text style={styles.modernDetailLabel}>Age</Text>
-                <Text style={styles.modernDetailValue}>
-                  {getPatientAge() ? `${getPatientAge()} years` : 'Not specified'}
-                </Text>
-              </View>
-            </View>
-            
-            <View style={styles.modernDetailItem}>
-              <Text style={styles.modernDetailIcon}>📍</Text>
-              <View style={styles.modernDetailContent}>
-                <Text style={styles.modernDetailLabel}>Location</Text>
-                <Text style={styles.modernDetailValue}>
-                  {doctorAppointment.patient?.address || 'Not specified'}
-                </Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Modern Info Grid */}
-        <View style={styles.modernInfoGrid}>
-          <View style={styles.modernInfoItem}>
-            <Text style={styles.modernInfoIcon}>📅</Text>
-            <View style={styles.modernInfoContent}>
-              <Text style={styles.modernInfoLabel}>Appointment</Text>
-              <Text style={styles.modernInfoValue}>{dateStr}</Text>
-            </View>
-          </View>
-          
+        {/* Meta row with date and primary/dependent chip */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10 }}>
+          <Text style={{ 
+            fontSize: 13, 
+            color: '#334155', 
+            fontWeight: '700', 
+            letterSpacing: 0.1, 
+            fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
+          }}>
+            🗓️ {new Date(appointment.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+          </Text>
           {appointment.queueNumber && (
-            <View style={styles.modernInfoItem}>
-              <Text style={styles.modernInfoIcon}>🎯</Text>
-              <View style={styles.modernInfoContent}>
-                <Text style={styles.modernInfoLabel}>Queue</Text>
-                <Text style={styles.modernInfoValue}>#{appointment.queueNumber}</Text>
-              </View>
+            <Text style={{ 
+              backgroundColor: '#fef9c3', 
+              borderRadius: 8, 
+              paddingHorizontal: 8, 
+              fontSize: 11, 
+              color: '#b45309', 
+              fontWeight: 'bold', 
+              marginLeft: 0 
+            }}>
+              Queue #{appointment.queueNumber}
+            </Text>
+          )}
+          {/* Primary/Dependent chip */}
+          <Text style={{ 
+            backgroundColor: isSelf ? '#dbeafe' : '#fef3c7',
+            color: isSelf ? '#2563eb' : '#92400e',
+            fontWeight: 'bold', 
+            fontSize: 10, 
+            borderRadius: 10, 
+            paddingHorizontal: 11, 
+            paddingVertical: 3, 
+            marginLeft: 'auto'
+          }}>
+            {isSelf ? 'Primary' : 'Dependent'}
+                </Text>
             </View>
+            
+        {/* Patient Info Card */}
+        <View style={{ 
+          borderRadius: 13, 
+          backgroundColor: '#e0f2fe', 
+          padding: 14, 
+          marginBottom: 9, 
+          borderWidth: 1, 
+          borderColor: '#bae6fd' 
+        }}>
+          <Text style={{ 
+            fontSize: 15, 
+            color: '#000000', 
+            fontWeight: '700', 
+            marginBottom: 2, 
+            letterSpacing: 0.1, 
+            fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
+          }}>
+            👤 Patient Information
+                </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
+            {age && (
+              <Text style={{ 
+                fontSize: 13, 
+                color: '#000000', 
+                fontWeight: '700', 
+                letterSpacing: 0.1, 
+                fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
+              }}>
+                🎂 {age} yrs
+              </Text>
+            )}
+            {genderDisplay && (
+              <Text style={{ 
+                fontSize: 13, 
+                color: '#000000', 
+                fontWeight: '700', 
+                letterSpacing: 0.1, 
+                fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
+              }}>
+                ⚥ {genderDisplay}
+              </Text>
+            )}
+            {!isSelf && (
+              <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600' }}>
+                🧑‍🤝‍🧑 {relationshipLabel}
+              </Text>
+            )}
+              </View>
+          {/* Contact info row */}
+          {phone && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 4 }}>
+              <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1 }}>
+                📱 {phone}
+              </Text>
+            </View>
+          )}
+          {/* Address line if present */}
+          {address && (
+            <Text style={{ 
+              fontSize: 12, 
+              color: '#334155', 
+              marginTop: 3, 
+              fontWeight: '500', 
+              letterSpacing: 0.1, 
+              fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
+            }}>
+              📍 {address}
+                </Text>
           )}
         </View>
 
-        {/* Modern Reason Section */}
-        {appointment.reasonForVisit && variant !== 'compact' && (
-          <View style={styles.modernReasonSection}>
-            <Text style={styles.modernReasonIcon}>🏥</Text>
-            <View style={styles.modernReasonContent}>
-              <Text style={styles.modernReasonLabel}>Reason for Visit</Text>
-              <Text style={styles.modernReasonText}>{appointment.reasonForVisit}</Text>
+        {/* Dependent info - Primary Patient */}
+        {!isSelf && (patient?.primaryUserFirstName || (patient as any)?.primary_user_first_name) && (
+          <View style={{ 
+            borderRadius: 13, 
+            backgroundColor: '#fef3c7', 
+            padding: 12, 
+            marginBottom: 9, 
+            borderWidth: 1, 
+            borderColor: '#fde68a' 
+          }}>
+            <Text style={{ 
+              fontSize: 13, 
+              color: '#92400e', 
+              fontWeight: '700', 
+              marginBottom: 4, 
+              letterSpacing: 0.1 
+            }}>
+              👤 Managed by: {patient?.primaryUserFirstName || (patient as any)?.primary_user_first_name} {patient?.primaryUserLastName || (patient as any)?.primary_user_last_name}
+            </Text>
             </View>
+        )}
+          
+        {/* Reason for visit */}
+        {reason && (
+          <View style={{ 
+            backgroundColor: '#e0e7ef', 
+            borderRadius: 8, 
+            padding: 11, 
+            marginBottom: 4, 
+            borderColor: '#dbeafe', 
+            borderWidth: 1 
+          }}>
+            <Text style={{ 
+              fontSize: 13, 
+              color: '#334155', 
+              fontStyle: 'italic', 
+              fontWeight: '600', 
+              letterSpacing: 0.1, 
+              fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
+            }}>
+              💬 {reason}
+            </Text>
+            </View>
+          )}
+
+        {/* Notes if present */}
+        {appointment.notes && (
+          <View style={{ 
+            backgroundColor: '#f9fafb', 
+            borderRadius: 8, 
+            padding: 9, 
+            marginTop: 2, 
+            borderColor: '#e0e7ef', 
+            borderWidth: 1 
+          }}>
+            <Text style={{ 
+              fontSize: 12, 
+              color: '#64748B', 
+              fontStyle: 'italic', 
+              letterSpacing: 0.1, 
+              fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
+            }}>
+              📝 {appointment.notes}
+            </Text>
           </View>
         )}
 
-        {/* Modern Actions */}
+        {/* Action Buttons */}
         {showActions && variant !== 'compact' && (
-          <View style={styles.modernActionsContainer}>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             {appointment.status === AppointmentStatus.SCHEDULED && (
               <>
                 <TouchableOpacity
-                  style={[styles.modernActionButton, styles.modernPrimaryButton]}
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#3B82F6',
+                    borderRadius: 10,
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
                   onPress={() => handleAction('start')}
                 >
-                  <Text style={styles.modernActionIcon}>▶️</Text>
-                  <Text style={styles.modernPrimaryButtonText}>Start Consultation</Text>
+                  <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>
+                    ▶️ Start Consultation
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.modernActionButton, styles.modernSecondaryButton]}
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#F3F4F6',
+                    borderRadius: 10,
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: 1,
+                    borderColor: '#E5E7EB',
+                  }}
                   onPress={() => handleAction('cancel')}
                 >
-                  <Text style={styles.modernActionIcon}>❌</Text>
-                  <Text style={styles.modernSecondaryButtonText}>Cancel</Text>
+                  <Text style={{ color: '#374151', fontWeight: '600', fontSize: 13 }}>
+                    ❌ Cancel
+                  </Text>
                 </TouchableOpacity>
               </>
             )}
             {appointment.status === AppointmentStatus.IN_PROGRESS && (
               <>
                 <TouchableOpacity
-                  style={[styles.modernActionButton, styles.modernPrimaryButton]}
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#10B981',
+                    borderRadius: 10,
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
                   onPress={() => handleAction('complete')}
                 >
-                  <Text style={styles.modernActionIcon}>✅</Text>
-                  <Text style={styles.modernPrimaryButtonText}>Complete</Text>
+                  <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>
+                    ✅ Complete
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.modernActionButton, styles.modernSecondaryButton]}
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#F3F4F6',
+                    borderRadius: 10,
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: 1,
+                    borderColor: '#E5E7EB',
+                  }}
                   onPress={() => handleAction('notes')}
                 >
-                  <Text style={styles.modernActionIcon}>📝</Text>
-                  <Text style={styles.modernSecondaryButtonText}>Add Notes</Text>
+                  <Text style={{ color: '#374151', fontWeight: '600', fontSize: 13 }}>
+                    📝 Add Notes
+                  </Text>
                 </TouchableOpacity>
               </>
             )}
             {appointment.status === AppointmentStatus.COMPLETED && (
               <TouchableOpacity
-                style={[styles.modernActionButton, styles.modernSecondaryButton]}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#F3F4F6',
+                  borderRadius: 10,
+                  paddingVertical: 10,
+                  paddingHorizontal: 12,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: '#E5E7EB',
+                }}
                 onPress={() => handleAction('notes')}
               >
-                <Text style={styles.modernActionIcon}>📝</Text>
-                <Text style={styles.modernSecondaryButtonText}>Add Notes</Text>
+                <Text style={{ color: '#374151', fontWeight: '600', fontSize: 13 }}>
+                  📝 Add Notes
+                </Text>
               </TouchableOpacity>
             )}
           </View>

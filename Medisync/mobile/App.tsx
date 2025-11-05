@@ -7,11 +7,32 @@ import { PatientProvider } from './src/context/PatientContext';
 import { SocketProvider } from './src/context/SocketContext';
 import { AppointmentProvider } from './src/screens/shared_appointments/context';
 import RootNavigator from './src/navigation';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ToastProvider } from './src/context/ToastContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { MaterialIcons } from '@expo/vector-icons';
+
+// Preload MaterialIcons globally to prevent async loading
+const IconPreloader: React.FC = () => {
+  return (
+    <View style={{ position: 'absolute', left: -9999, opacity: 0, pointerEvents: 'none' }}>
+      <MaterialIcons name="email" size={16} />
+      <MaterialIcons name="phone" size={16} />
+      <MaterialIcons name="location-on" size={16} />
+      <MaterialIcons name="cake" size={16} />
+      <MaterialIcons name="person" size={16} />
+      <MaterialIcons name="family-restroom" size={16} />
+      <MaterialIcons name="event" size={16} />
+      <MaterialIcons name="tag" size={16} />
+      <MaterialIcons name="info" size={16} />
+      <MaterialIcons name="note" size={16} />
+      <MaterialIcons name="description" size={16} />
+      <MaterialIcons name="close" size={24} />
+    </View>
+  );
+};
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,6 +56,8 @@ export default function App() {
             <PatientProvider>
               <AppointmentProvider>
                 <ToastProvider>
+                {/* Preload icons globally to prevent async loading */}
+                <IconPreloader />
                 {Constants.appOwnership === 'expo' ? (
                   <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
                     <RootNavigator />

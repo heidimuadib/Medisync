@@ -235,7 +235,7 @@ export default function DoctorQueueContainer() {
     error,
     refreshQueue,
     setFilters,
-  } = useDoctorQueue({}, { autoRefresh: true, refreshInterval: 10000 });
+  } = useDoctorQueue({}, { autoRefresh: false });
 
   // Header filter states
   const [searchQuery, setSearchQuery] = useState('');
@@ -568,6 +568,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
   statPill: {
     flexDirection: 'row',
@@ -610,12 +615,14 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     backgroundColor: '#f8fafc',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     color: '#0f172a',
+    fontSize: 14,
+    fontWeight: '500',
   },
   filterGroup: {
     minWidth: 180,
@@ -663,16 +670,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#ffffff',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
   },
   dropdownSelectedText: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#0f172a',
-    fontWeight: '700',
+    fontWeight: '600',
   },
   dropdownChevron: {
     fontSize: 12,
@@ -804,7 +811,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: '#e2e8f0',
   },
   // Finish Consultation Modal Styles
   modalOverlay: {

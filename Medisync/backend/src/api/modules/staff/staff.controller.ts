@@ -438,8 +438,8 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
     if (status === 'APPROVED') {
       console.log('✅ Appointment approved, checking auto-join for appointment:', id);
       try {
-        const { autoJoinQueueIfToday } = await import('../queue/queue.service');
-        await autoJoinQueueIfToday(id);
+      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+      await autoJoinQueueIfToday(id);
       } catch (autoJoinError: any) {
         // Log error but don't fail the request
         console.error('⚠️ Auto-join failed but continuing:', autoJoinError);

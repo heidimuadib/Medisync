@@ -743,6 +743,11 @@ class AppointmentService {
       relationshipToUser: raw.patient_relationship_to_user || raw.relationship_to_user,
       primaryUserFirstName: raw.primary_user_first_name,
       primaryUserLastName: raw.primary_user_last_name,
+      primaryUserEmail: raw.primary_user_email,
+      primaryUserPhone: raw.primary_user_phone,
+      primaryUserAddress: raw.primary_user_address,
+      primaryUserDOB: raw.primary_user_dob,
+      primaryUserGender: raw.primary_user_gender,
     };
 
     const patient: Patient = {
@@ -759,6 +764,11 @@ class AppointmentService {
       relationshipToUser: patientRaw.relationshipToUser,
       primaryUserFirstName: patientRaw.primaryUserFirstName,
       primaryUserLastName: patientRaw.primaryUserLastName,
+      primaryUserEmail: patientRaw.primaryUserEmail,
+      primaryUserPhone: patientRaw.primaryUserPhone,
+      primaryUserAddress: patientRaw.primaryUserAddress,
+      primaryUserDOB: patientRaw.primaryUserDOB,
+      primaryUserGender: patientRaw.primaryUserGender,
     };
 
     return {

@@ -119,9 +119,11 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       a.created_at,
       a.updated_at,
       p.id as patient_id,
+      p.user_id as patient_user_id,
       p.first_name as patient_first_name,
       p.middle_name as patient_middle_name,
       p.last_name as patient_last_name,
+      p.email as patient_email_direct,
       u.email as patient_email,
       p.phone_number as patient_phone,
       p.date_of_birth,
@@ -130,17 +132,142 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       p.relationship_to_user,
       u.profile_picture_url as patient_profile_picture,
       primary_patient.first_name as primary_user_first_name,
-      primary_patient.last_name as primary_user_last_name
+      primary_patient.last_name as primary_user_last_name,
+      primary_patient.email as primary_user_email_direct,
+      primary_pu.email as primary_user_email,
+      primary_patient.phone_number as primary_user_phone,
+      primary_patient.address as primary_user_address,
+      primary_patient.date_of_birth as primary_user_dob,
+      primary_patient.gender as primary_user_gender
     FROM appointments a
     JOIN patients p ON a.patient_id = p.id
-    JOIN users u ON p.user_id = u.id
+    LEFT JOIN users u ON p.user_id = u.id
     JOIN doctors d ON a.doctor_id = d.id
-    LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
+    LEFT JOIN patients primary_patient ON (
+      (p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+      OR
+      (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
+    )
+    LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
     WHERE d.user_id = $1 AND a.appointment_date = CURRENT_DATE
     ORDER BY a.appointment_date ASC`,
     [doctorUserId]
   );
-  return result.rows.map((row: any) => ({
+  
+  // Post-process rows to ensure primary patient data for dependents (same logic as staff)
+  const processedRows = await Promise.all(result.rows.map(async (row: any) => {
+    // If this is a dependent and we don't have complete primary patient info
+    if (row.relationship_to_user && 
+        row.relationship_to_user !== 'SELF' &&
+        !row.primary_user_first_name) {
+      
+      console.log('🔍 [getTodaysAppointments] Looking for primary patient for dependent:', {
+        patient_id: row.patient_id,
+        patient_user_id: row.patient_user_id,
+        relationship: row.relationship_to_user,
+        patient_email: row.patient_email_direct,
+        patient_phone: row.patient_phone,
+      });
+      
+      // Strategy 1: Try to find by user_id (if dependent has user_id)
+      if (row.patient_user_id) {
+        console.log('🔍 [getTodaysAppointments] Strategy 1: Searching by user_id:', row.patient_user_id);
+        const primaryRes = await pool.query(
+          `SELECT p.*, u.email as user_email
+           FROM patients p
+           LEFT JOIN users u ON p.user_id = u.id
+           WHERE p.user_id = $1 AND p.relationship_to_user = 'SELF'
+           LIMIT 1`,
+          [row.patient_user_id]
+        );
+        
+        console.log('🔍 [getTodaysAppointments] Strategy 1 results:', primaryRes.rowCount);
+        
+        if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+          const primary = primaryRes.rows[0];
+          row.primary_user_first_name = primary.first_name;
+          row.primary_user_last_name = primary.last_name;
+          row.primary_user_email = primary.user_email || primary.email;
+          row.primary_user_phone = primary.phone_number;
+          row.primary_user_address = primary.address;
+          row.primary_user_dob = primary.date_of_birth;
+          row.primary_user_gender = primary.gender;
+          console.log('✅ [getTodaysAppointments] Found primary via user_id:', {
+            name: `${primary.first_name} ${primary.last_name}`,
+            email: row.primary_user_email,
+          });
+        }
+      }
+      
+      // Strategy 2: Try to find by email (if dependent has email)
+      if (!row.primary_user_first_name && row.patient_email_direct) {
+        console.log('🔍 [getTodaysAppointments] Strategy 2: Searching by email:', row.patient_email_direct);
+        const primaryRes = await pool.query(
+          `SELECT p.*, u.email as user_email
+           FROM patients p
+           LEFT JOIN users u ON p.user_id = u.id
+           WHERE p.email = $1 AND p.relationship_to_user = 'SELF'
+           LIMIT 1`,
+          [row.patient_email_direct]
+        );
+        
+        console.log('🔍 [getTodaysAppointments] Strategy 2 results:', primaryRes.rowCount);
+        
+        if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+          const primary = primaryRes.rows[0];
+          row.primary_user_first_name = primary.first_name;
+          row.primary_user_last_name = primary.last_name;
+          row.primary_user_email = primary.user_email || primary.email;
+          row.primary_user_phone = primary.phone_number;
+          row.primary_user_address = primary.address;
+          row.primary_user_dob = primary.date_of_birth;
+          row.primary_user_gender = primary.gender;
+          console.log('✅ [getTodaysAppointments] Found primary via email:', {
+            name: `${primary.first_name} ${primary.last_name}`,
+            email: row.primary_user_email,
+          });
+        }
+      }
+      
+      // Strategy 3: Find by matching phone number (if dependent has phone)
+      if (!row.primary_user_first_name && row.patient_phone) {
+        console.log('🔍 [getTodaysAppointments] Strategy 3: Searching by phone:', row.patient_phone);
+        const primaryRes = await pool.query(
+          `SELECT p.*, u.email as user_email
+           FROM patients p
+           LEFT JOIN users u ON p.user_id = u.id
+           WHERE p.phone_number = $1 AND p.relationship_to_user = 'SELF'
+           LIMIT 1`,
+          [row.patient_phone]
+        );
+        
+        console.log('🔍 [getTodaysAppointments] Strategy 3 results:', primaryRes.rowCount);
+        
+        if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+          const primary = primaryRes.rows[0];
+          row.primary_user_first_name = primary.first_name;
+          row.primary_user_last_name = primary.last_name;
+          row.primary_user_email = primary.user_email || primary.email;
+          row.primary_user_phone = primary.phone_number;
+          row.primary_user_address = primary.address;
+          row.primary_user_dob = primary.date_of_birth;
+          row.primary_user_gender = primary.gender;
+          console.log('✅ [getTodaysAppointments] Found primary via phone:', {
+            name: `${primary.first_name} ${primary.last_name}`,
+            email: row.primary_user_email,
+          });
+        }
+      }
+      
+      if (!row.primary_user_first_name) {
+        console.log('❌ [getTodaysAppointments] Could not find primary patient for dependent');
+      }
+    }
+    
+    return row;
+  }));
+  
+  return processedRows.map((row: any) => ({
     id: row.id,
     patient: { 
       id: row.patient_id, 
@@ -148,7 +275,7 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       firstName: row.patient_first_name, 
       middleName: row.patient_middle_name,
       lastName: row.patient_last_name, 
-      email: row.patient_email, 
+      email: row.patient_email || row.patient_email_direct, 
       phoneNumber: row.patient_phone, 
       dateOfBirth: row.date_of_birth, 
       gender: row.gender, 
@@ -156,7 +283,12 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       relationshipToUser: row.relationship_to_user,
       profilePictureUrl: row.patient_profile_picture,
       primaryUserFirstName: row.primary_user_first_name,
-      primaryUserLastName: row.primary_user_last_name
+      primaryUserLastName: row.primary_user_last_name,
+      primaryUserEmail: row.primary_user_email,
+      primaryUserPhone: row.primary_user_phone,
+      primaryUserAddress: row.primary_user_address,
+      primaryUserDOB: row.primary_user_dob,
+      primaryUserGender: row.primary_user_gender
     },
     appointmentDate: row.appointment_date,
     status: row.status,
@@ -178,9 +310,11 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       a.created_at,
       a.updated_at,
       p.id as patient_id,
+      p.user_id as patient_user_id,
       p.first_name as patient_first_name,
       p.middle_name as patient_middle_name,
       p.last_name as patient_last_name,
+      p.email as patient_email_direct,
       u.email as patient_email,
       p.phone_number as patient_phone,
       p.date_of_birth,
@@ -189,12 +323,23 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       p.relationship_to_user,
       u.profile_picture_url as patient_profile_picture,
       primary_patient.first_name as primary_user_first_name,
-      primary_patient.last_name as primary_user_last_name
+      primary_patient.last_name as primary_user_last_name,
+      primary_patient.email as primary_user_email_direct,
+      primary_pu.email as primary_user_email,
+      primary_patient.phone_number as primary_user_phone,
+      primary_patient.address as primary_user_address,
+      primary_patient.date_of_birth as primary_user_dob,
+      primary_patient.gender as primary_user_gender
     FROM appointments a
     JOIN patients p ON a.patient_id = p.id
-    JOIN users u ON p.user_id = u.id
+    LEFT JOIN users u ON p.user_id = u.id
     JOIN doctors d ON a.doctor_id = d.id
-    LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
+    LEFT JOIN patients primary_patient ON (
+      (p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+      OR
+      (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
+    )
+    LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
     WHERE d.user_id = $1 
       AND a.appointment_date >= CURRENT_DATE 
       AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days'
@@ -202,7 +347,121 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
     ORDER BY a.appointment_date ASC`,
     [doctorUserId]
   );
-  return result.rows.map((row: any) => ({
+  
+  // Post-process rows to ensure primary patient data for dependents (same logic as staff)
+  const processedRows = await Promise.all(result.rows.map(async (row: any) => {
+    // If this is a dependent and we don't have complete primary patient info
+    if (row.relationship_to_user && 
+        row.relationship_to_user !== 'SELF' &&
+        !row.primary_user_first_name) {
+      
+      console.log('🔍 [getUpcomingAppointments] Looking for primary patient for dependent:', {
+        patient_id: row.patient_id,
+        patient_user_id: row.patient_user_id,
+        relationship: row.relationship_to_user,
+        patient_email: row.patient_email_direct,
+        patient_phone: row.patient_phone,
+      });
+      
+      // Strategy 1: Try to find by user_id (if dependent has user_id)
+      if (row.patient_user_id) {
+        console.log('🔍 [getUpcomingAppointments] Strategy 1: Searching by user_id:', row.patient_user_id);
+        const primaryRes = await pool.query(
+          `SELECT p.*, u.email as user_email
+           FROM patients p
+           LEFT JOIN users u ON p.user_id = u.id
+           WHERE p.user_id = $1 AND p.relationship_to_user = 'SELF'
+           LIMIT 1`,
+          [row.patient_user_id]
+        );
+        
+        console.log('🔍 [getUpcomingAppointments] Strategy 1 results:', primaryRes.rowCount);
+        
+        if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+          const primary = primaryRes.rows[0];
+          row.primary_user_first_name = primary.first_name;
+          row.primary_user_last_name = primary.last_name;
+          row.primary_user_email = primary.user_email || primary.email;
+          row.primary_user_phone = primary.phone_number;
+          row.primary_user_address = primary.address;
+          row.primary_user_dob = primary.date_of_birth;
+          row.primary_user_gender = primary.gender;
+          console.log('✅ [getUpcomingAppointments] Found primary via user_id:', {
+            name: `${primary.first_name} ${primary.last_name}`,
+            email: row.primary_user_email,
+          });
+        }
+      }
+      
+      // Strategy 2: Try to find by email (if dependent has email)
+      if (!row.primary_user_first_name && row.patient_email_direct) {
+        console.log('🔍 [getUpcomingAppointments] Strategy 2: Searching by email:', row.patient_email_direct);
+        const primaryRes = await pool.query(
+          `SELECT p.*, u.email as user_email
+           FROM patients p
+           LEFT JOIN users u ON p.user_id = u.id
+           WHERE p.email = $1 AND p.relationship_to_user = 'SELF'
+           LIMIT 1`,
+          [row.patient_email_direct]
+        );
+        
+        console.log('🔍 [getUpcomingAppointments] Strategy 2 results:', primaryRes.rowCount);
+        
+        if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+          const primary = primaryRes.rows[0];
+          row.primary_user_first_name = primary.first_name;
+          row.primary_user_last_name = primary.last_name;
+          row.primary_user_email = primary.user_email || primary.email;
+          row.primary_user_phone = primary.phone_number;
+          row.primary_user_address = primary.address;
+          row.primary_user_dob = primary.date_of_birth;
+          row.primary_user_gender = primary.gender;
+          console.log('✅ [getUpcomingAppointments] Found primary via email:', {
+            name: `${primary.first_name} ${primary.last_name}`,
+            email: row.primary_user_email,
+          });
+        }
+      }
+      
+      // Strategy 3: Find by matching phone number (if dependent has phone)
+      if (!row.primary_user_first_name && row.patient_phone) {
+        console.log('🔍 [getUpcomingAppointments] Strategy 3: Searching by phone:', row.patient_phone);
+        const primaryRes = await pool.query(
+          `SELECT p.*, u.email as user_email
+           FROM patients p
+           LEFT JOIN users u ON p.user_id = u.id
+           WHERE p.phone_number = $1 AND p.relationship_to_user = 'SELF'
+           LIMIT 1`,
+          [row.patient_phone]
+        );
+        
+        console.log('🔍 [getUpcomingAppointments] Strategy 3 results:', primaryRes.rowCount);
+        
+        if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+          const primary = primaryRes.rows[0];
+          row.primary_user_first_name = primary.first_name;
+          row.primary_user_last_name = primary.last_name;
+          row.primary_user_email = primary.user_email || primary.email;
+          row.primary_user_phone = primary.phone_number;
+          row.primary_user_address = primary.address;
+          row.primary_user_dob = primary.date_of_birth;
+          row.primary_user_gender = primary.gender;
+          console.log('✅ [getUpcomingAppointments] Found primary via phone:', {
+            name: `${primary.first_name} ${primary.last_name}`,
+            email: row.primary_user_email,
+          });
+        }
+      }
+      
+      if (!row.primary_user_first_name) {
+        console.log('❌ [getUpcomingAppointments] Could not find primary patient for dependent');
+      }
+    }
+    
+    return row;
+  }));
+  
+  return processedRows.map((row: any) => ({
     id: row.id,
     patient: { 
       id: row.patient_id, 
@@ -210,7 +469,7 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       firstName: row.patient_first_name, 
       middleName: row.patient_middle_name,
       lastName: row.patient_last_name, 
-      email: row.patient_email, 
+      email: row.patient_email || row.patient_email_direct, 
       phoneNumber: row.patient_phone, 
       dateOfBirth: row.date_of_birth, 
       gender: row.gender, 
@@ -218,7 +477,12 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       relationshipToUser: row.relationship_to_user,
       profilePictureUrl: row.patient_profile_picture,
       primaryUserFirstName: row.primary_user_first_name,
-      primaryUserLastName: row.primary_user_last_name
+      primaryUserLastName: row.primary_user_last_name,
+      primaryUserEmail: row.primary_user_email,
+      primaryUserPhone: row.primary_user_phone,
+      primaryUserAddress: row.primary_user_address,
+      primaryUserDOB: row.primary_user_dob,
+      primaryUserGender: row.primary_user_gender
     },
     appointmentDate: row.appointment_date,
     status: row.status,

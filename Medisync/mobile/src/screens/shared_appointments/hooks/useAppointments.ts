@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Alert } from 'react-native';
+import { useState, useEffect, useCallback, useMemo, useLayoutEffect } from 'react';
+import { Alert, InteractionManager } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAppointmentContext } from '../context';
 import {
   BaseAppointment,
@@ -16,6 +17,107 @@ import {
   UserRole
 } from '../types/appointment.types';
 import { appointmentService } from '../services/appointment.service';
+
+// Cache constants for doctor appointments
+const DOCTOR_CACHE_KEY_PREFIX = 'doctor_appointments_';
+const CACHE_EXPIRY_MS = 1000 * 60 * 5; // 5 minutes cache
+
+interface DoctorCachedData {
+  appointments: DoctorAppointment[];
+  stats: AppointmentStats;
+  filters: DoctorAppointmentFilters;
+  timestamp: number;
+  page: number;
+  hasMore: boolean;
+}
+
+// Module-level memory cache for instant synchronous access
+const doctorMemoryCache = new Map<string, DoctorCachedData>();
+
+// Get cache key from filters
+function getDoctorCacheKey(filters: DoctorAppointmentFilters): string {
+  const status = filters.status || '';
+  const dateFrom = filters.dateFrom || '';
+  const dateTo = filters.dateTo || '';
+  const patientName = filters.patientName || '';
+  const searchQuery = filters.searchQuery || '';
+  return `${DOCTOR_CACHE_KEY_PREFIX}${status}_${dateFrom}_${dateTo}_${patientName}_${searchQuery}`;
+}
+
+// Get "all months" cache key (for card view - no date filters)
+function getAllMonthsCacheKey(filters: DoctorAppointmentFilters): string {
+  const status = filters.status || '';
+  const patientName = filters.patientName || '';
+  const searchQuery = filters.searchQuery || '';
+  // No dateFrom/dateTo - this represents "all months"
+  return `${DOCTOR_CACHE_KEY_PREFIX}${status}__${patientName}_${searchQuery}`;
+}
+
+// Synchronous cache getter (memory cache)
+function getDoctorCachedDataSync(cacheKey: string): DoctorCachedData | undefined {
+  const cached = doctorMemoryCache.get(cacheKey);
+  if (!cached) return undefined;
+  
+  const isExpired = Date.now() - cached.timestamp > CACHE_EXPIRY_MS;
+  if (isExpired) {
+    doctorMemoryCache.delete(cacheKey);
+    return undefined;
+  }
+  return cached;
+}
+
+// Async cache getter (checks AsyncStorage)
+async function getDoctorCachedData(cacheKey: string): Promise<DoctorCachedData | undefined> {
+  try {
+    // Check memory cache first
+    const memoryCached = getDoctorCachedDataSync(cacheKey);
+    if (memoryCached) return memoryCached;
+
+    // Fallback to AsyncStorage
+    const cached = await AsyncStorage.getItem(cacheKey);
+    if (!cached) return undefined;
+
+    const data: DoctorCachedData = JSON.parse(cached);
+    const isExpired = Date.now() - data.timestamp > CACHE_EXPIRY_MS;
+
+    if (isExpired) {
+      await AsyncStorage.removeItem(cacheKey);
+      return undefined;
+    }
+
+    // Store in memory cache
+    doctorMemoryCache.set(cacheKey, data);
+    return data;
+  } catch {
+    return undefined;
+  }
+}
+
+// Save to cache
+async function saveDoctorCache(cacheKey: string, data: Partial<DoctorCachedData>): Promise<void> {
+  try {
+    const timestamp = Date.now();
+    const cacheData: DoctorCachedData = {
+      appointments: data.appointments || [],
+      stats: data.stats || {
+        total: 0, scheduled: 0, completed: 0, cancelled: 0, noShow: 0,
+        inProgress: 0, pending: 0, approved: 0, rejected: 0, todayCount: 0, thisWeekCount: 0,
+      },
+      filters: data.filters || {},
+      timestamp,
+      page: data.page || 1,
+      hasMore: data.hasMore ?? false,
+    };
+
+    // Store in memory cache immediately
+    doctorMemoryCache.set(cacheKey, cacheData);
+
+    // Also save to AsyncStorage
+    await AsyncStorage.setItem(cacheKey, JSON.stringify(cacheData));
+  } catch {
+    // Ignore cache errors
+  }
+}
 
 // Base hook interface
 interface UseAppointmentsProps {
@@ -54,11 +156,24 @@ export const useDoctorAppointments = (
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [cacheLoaded, setCacheLoaded] = useState(false);
+
+  // Get cache key from current filters
+  const cacheKey = useMemo(() => getDoctorCacheKey(filters), [filters]);
+  
+  // Get "all months" cache key (for card view prefetching)
+  const allMonthsCacheKey = useMemo(() => getAllMonthsCacheKey(filters), [filters]);
+  
+  // Track if we're in calendar view (has date filter) for prefetching logic
+  const hasDateFilter = useMemo(() => !!(filters.dateFrom && filters.dateTo), [filters.dateFrom, filters.dateTo]);
 
   // Load appointments
-  const loadAppointments = useCallback(async (pageNum = 1, reset = false) => {
+  const loadAppointments = useCallback(async (pageNum = 1, reset = false, skipCache = false, targetFilters?: DoctorAppointmentFilters, targetCacheKey?: string) => {
     try {
-      if (reset) {
+      const actualFilters = targetFilters || filters;
+      const actualCacheKey = targetCacheKey || cacheKey;
+      
+      if (reset && !skipCache) {
         setLoading(true);
         setPage(1);
       } else if (pageNum > 1) {
@@ -67,15 +182,26 @@ export const useDoctorAppointments = (
 
       setError(null);
 
-      const response = await appointmentService.getDoctorAppointments(filters, pageNum, 20);
+      // Use pagination: fetch only 20 records per page for fast initial load
+      const limit = 20;
+      const response = await appointmentService.getDoctorAppointments(actualFilters, pageNum, limit);
       
       if (reset) {
         setAppointments(response.appointments);
         setStats(response.stats);
+        // Save to cache after successful fetch
+        await saveDoctorCache(actualCacheKey, {
+          appointments: response.appointments,
+          stats: response.stats,
+          filters: actualFilters,
+          page: pageNum,
+          hasMore: response.pagination ? pageNum < response.pagination.totalPages : false,
+        });
       } else {
         setAppointments(prev => [...prev, ...response.appointments]);
       }
 
+      // Set hasMore based on pagination response
       setHasMore(response.pagination ? pageNum < response.pagination.totalPages : false);
       setPage(pageNum);
     } catch (err) {
@@ -85,7 +211,7 @@ export const useDoctorAppointments = (
       setLoading(false);
       setRefreshing(false);
     }
-  }, [filters]);
+  }, [filters, cacheKey]);
 
   // Refresh appointments
   const refreshAppointments = useCallback(async () => {
@@ -103,16 +229,172 @@ export const useDoctorAppointments = (
       await loadAppointments(page + 1, false);
     }
   }, [loadAppointments, loading, refreshing, hasMore, page]);
+  
+  // Prefetch "all months" data in background when in calendar view
+  const prefetchAllMonths = useCallback(async () => {
+    try {
+      // Create filters without date range (all months)
+      const allMonthsFilters: DoctorAppointmentFilters = {
+        ...filters,
+        dateFrom: undefined,
+        dateTo: undefined,
+      };
+      
+      // Check if we already have fresh "all months" cache
+      const cached = getDoctorCachedDataSync(allMonthsCacheKey);
+      if (cached && (Date.now() - cached.timestamp < CACHE_EXPIRY_MS)) {
+        // Already have fresh cache, no need to prefetch
+        return;
+      }
+      
+      // Prefetch in background (silent, no loading state)
+      // Only fetch first 10 items for initial prefetch - reduces load time and memory
+      // More items will load on scroll via lazy loading
+      const limit = 10; // Lightweight prefetch - only what's likely visible
+      const response = await appointmentService.getDoctorAppointments(allMonthsFilters, 1, limit);
+      
+      // Save to "all months" cache
+      await saveDoctorCache(allMonthsCacheKey, {
+        appointments: response.appointments,
+        stats: response.stats,
+        filters: allMonthsFilters,
+        page: 1,
+        hasMore: response.pagination ? 1 < response.pagination.totalPages : false,
+      });
+    } catch (err) {
+      // Silently fail - prefetch shouldn't affect UI
+    }
+  }, [filters, allMonthsCacheKey]);
+
+  // Load cached data on mount - SIMPLE: Only load on initial mount, not on filter changes
+  useLayoutEffect(() => {
+    // If we already have appointments, don't reload (switching tabs doesn't need reload)
+    if (appointments.length > 0) {
+      return;
+    }
+
+    let mounted = true;
+
+    // Check sync cache first (instant)
+    const syncCached = getDoctorCachedDataSync(cacheKey);
+    
+    if (syncCached && syncCached.appointments.length > 0) {
+      setAppointments(syncCached.appointments);
+      setStats(syncCached.stats);
+      setPage(syncCached.page);
+      setHasMore(syncCached.hasMore);
+      setLoading(false);
+      setCacheLoaded(true);
+      
+      // Refresh in background - use InteractionManager to not block UI
+      InteractionManager.runAfterInteractions(() => {
+        if (!mounted) return;
+        loadAppointments(1, true, true).catch(() => {});
+      });
+      return;
+    }
+
+    // Check AsyncStorage (background, non-blocking)
+    setCacheLoaded(false);
+    getDoctorCachedData(cacheKey)
+      .then((cached) => {
+        if (!mounted) return;
+        
+        if (cached && cached.appointments.length > 0) {
+          setAppointments(cached.appointments);
+          setStats(cached.stats);
+          setPage(cached.page);
+          setHasMore(cached.hasMore);
+          setLoading(false);
+          setCacheLoaded(true);
+          
+          // Refresh in background - defer to not block UI
+          InteractionManager.runAfterInteractions(() => {
+            loadAppointments(1, true, true).catch(() => {});
+          });
+        } else {
+          setCacheLoaded(true);
+          // Load fresh data - defer to not block initial render
+          InteractionManager.runAfterInteractions(() => {
+            loadAppointments(1, true, true);
+          });
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          setCacheLoaded(true);
+          InteractionManager.runAfterInteractions(() => {
+            loadAppointments(1, true, true);
+          });
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []); // Only run on mount, not on filter changes
+
+  // Sync internal filters with prop changes - OPTIMIZED: Defer heavy work
+  useLayoutEffect(() => {
+    // Skip if filters are the same (no work needed) - prevents unnecessary re-renders
+    if (filters.dateFrom === initialFilters.dateFrom && 
+        filters.dateTo === initialFilters.dateTo &&
+        filters.status === initialFilters.status &&
+        filters.searchQuery === initialFilters.searchQuery) {
+      return;
+    }
+    
+    // Update filters immediately (instant UI update)
+    setFilters(initialFilters);
+    setLoading(false);
+    
+    // Defer any heavy computations after UI update
+    InteractionManager.runAfterInteractions(() => {
+      // Any additional filter-related work can go here if needed
+    });
+  }, [initialFilters.dateFrom, initialFilters.dateTo, initialFilters.status, initialFilters.searchQuery]);
+  
+  // Prefetch data for inactive tab - OPTIMIZED: Prefetch both directions
+  useEffect(() => {
+    // Prefetch "all months" when in calendar view (for card view switch)
+    if (hasDateFilter) {
+      InteractionManager.runAfterInteractions(() => {
+        prefetchAllMonths().catch(() => {});
+      });
+    }
+    
+    // Prefetch current month when in card view (for calendar view switch)
+    // This ensures calendar view is ready when switching to it
+    if (!hasDateFilter && appointments.length > 0) {
+      InteractionManager.runAfterInteractions(() => {
+        // Prefetch current month data silently
+        const today = new Date();
+        const y = today.getFullYear();
+        const m = today.getMonth();
+        const firstDay = `${y}-${String(m + 1).padStart(2, '0')}-01`;
+        const lastDay = new Date(y, m + 1, 0).toISOString().split('T')[0];
+        
+        const monthFilters: DoctorAppointmentFilters = {
+          ...filters,
+          dateFrom: firstDay,
+          dateTo: lastDay,
+        };
+        const monthCacheKey = getDoctorCacheKey(monthFilters);
+        
+        // Check if we already have this month's data
+        const cached = getDoctorCachedDataSync(monthCacheKey);
+        if (!cached || cached.appointments.length === 0) {
+          // Silently prefetch current month
+          loadAppointments(1, true, true, monthFilters, monthCacheKey).catch(() => {});
+        }
+      });
+    }
+  }, [hasDateFilter, appointments.length, filters, prefetchAllMonths, loadAppointments]);
 
   // Update filters
   const updateFilters = useCallback((newFilters: Partial<DoctorAppointmentFilters>) => {
     setFilters(prev => ({ ...prev, ...newFilters }));
   }, []);
-
-  // Load appointments when filters change
-  useEffect(() => {
-    loadAppointments(1, true);
-  }, [filters]);
 
   // Auto-refresh setup
   useEffect(() => {
@@ -415,7 +697,7 @@ export const useStaffAppointments = (
   // Load appointments when filters change
   useEffect(() => {
     loadAppointments(1, true);
-  }, [filters]);
+  }, [filters, loadAppointments]);
 
   // Auto-refresh setup
   useEffect(() => {

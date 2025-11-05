@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, memo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform } from 'react-native';
 import { BaseAppointment, UserRole, AppointmentStatus } from '../../types/appointment.types';
 
@@ -18,7 +18,7 @@ interface CalendarDay {
   appointments: BaseAppointment[];
 }
 
-const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
+const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
   appointments,
   onAppointmentPress,
   userRole = UserRole.DOCTOR,
@@ -30,9 +30,13 @@ const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
   const currentDate = useMemo(() => new Date(currentYear, currentMonth), [currentMonth, currentYear]);
 
   // Filter appointments to only show relevant ones for doctors
+  // Also filter by current month/year for calendar display
   const filteredAppointments = useMemo(() => {
+    let filtered = appointments;
+    
+    // Filter by role if doctor
     if (userRole === UserRole.DOCTOR) {
-      return appointments.filter(appointment => 
+      filtered = appointments.filter(appointment => 
         appointment.status === AppointmentStatus.APPROVED || 
         appointment.status === AppointmentStatus.SCHEDULED ||
         appointment.status === AppointmentStatus.IN_PROGRESS ||
@@ -40,8 +44,18 @@ const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
         appointment.status === AppointmentStatus.CANCELLED
       );
     }
-    return appointments;
-  }, [appointments, userRole]);
+    
+    // Filter by current month/year for calendar view
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    
+    return filtered.filter(appointment => {
+      const appointmentDate = new Date(appointment.appointmentDate);
+      return appointmentDate >= firstDay && appointmentDate <= lastDay;
+    });
+  }, [appointments, userRole, currentDate]);
 
   // Generate calendar days for current month
   const calendarDays = useMemo(() => {
@@ -160,39 +174,39 @@ const AppointmentCalendar: React.FC<AppointmentCalendarProps> = ({
                 }
               }}
             >
-              <Text
-                style={[
-                  styles.dayNumber,
-                  !day.isCurrentMonth && styles.dayNumberOtherMonth,
-                  day.isToday && styles.dayNumberToday,
-                ]}
-              >
-                {day.date.getDate()}
-              </Text>
-              
-              {/* Appointment Indicators */}
-              {day.appointments.length > 0 && (
-                <View style={styles.appointmentsContainer}>
-                  {day.appointments.slice(0, 3).map((appointment, appIndex) => (
-                    <View
-                      key={appIndex}
-                      style={[
-                        styles.appointmentIndicator,
-                        { backgroundColor: getAppointmentStatusColor(appointment.status) }
-                      ]}
-                    >
-                      <Text style={styles.appointmentIcon}>
-                        {getAppointmentStatusIcon(appointment.status)}
-                      </Text>
-                    </View>
-                  ))}
-                  {day.appointments.length > 3 && (
-                    <View style={styles.moreIndicator}>
-                      <Text style={styles.moreText}>+{day.appointments.length - 3}</Text>
-                    </View>
-                  )}
-                </View>
-              )}
+              <View style={styles.dayNumberContainer}>
+                {/* + Badge above date */}
+                {day.appointments.length > 1 && (
+                  <View style={styles.moreIndicatorTop}>
+                    <Text style={styles.moreText}>+{day.appointments.length - 1}</Text>
+                  </View>
+                )}
+                
+                {/* Green check on left side */}
+                {day.appointments.length > 0 && (
+                  <View
+                    style={[
+                      styles.appointmentIndicatorLeft,
+                      { backgroundColor: getAppointmentStatusColor(day.appointments[0].status) }
+                    ]}
+                  >
+                    <Text style={styles.appointmentIcon}>
+                      {getAppointmentStatusIcon(day.appointments[0].status)}
+                    </Text>
+                  </View>
+                )}
+                
+                {/* Date number */}
+                <Text
+                  style={[
+                    styles.dayNumber,
+                    !day.isCurrentMonth && styles.dayNumberOtherMonth,
+                    day.isToday && styles.dayNumberToday,
+                  ]}
+                >
+                  {day.date.getDate()}
+                </Text>
+              </View>
             </TouchableOpacity>
           ))}
         </View>
@@ -271,25 +285,41 @@ const styles = StyleSheet.create({
   dayCell: {
     width: '14.28%', // 100% / 7 days
     aspectRatio: 1,
-    padding: 4,
+    padding: 6,
     borderWidth: 1,
     borderColor: '#F3F4F6',
     justifyContent: 'flex-start',
     alignItems: 'center',
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
   },
   dayCellOtherMonth: {
     backgroundColor: '#FAFAFA',
+    opacity: 0.5,
   },
   dayCellToday: {
     backgroundColor: '#EFF6FF',
     borderColor: '#3B82F6',
     borderWidth: 2,
+    shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  dayNumberContainer: {
+    width: '100%',
+    height: '100%',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+    paddingHorizontal: 4,
   },
   dayNumber: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: 15,
+    fontWeight: '600',
     color: '#374151',
-    marginBottom: 2,
   },
   dayNumberOtherMonth: {
     color: '#9CA3AF',
@@ -298,37 +328,52 @@ const styles = StyleSheet.create({
     color: '#3B82F6',
     fontWeight: '700',
   },
-  appointmentsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  appointmentIndicatorLeft: {
+    position: 'absolute',
+    left: -4,
+    top: -6,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 2,
-  },
-  appointmentIndicator: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.3,
+    shadowRadius: 2,
+    elevation: 3,
+    zIndex: 2,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
   },
   appointmentIcon: {
     fontSize: 8,
     color: '#FFFFFF',
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  moreIndicator: {
+  moreIndicatorTop: {
+    position: 'absolute',
+    top: -8,
+    right: -8,
     backgroundColor: '#6B7280',
     borderRadius: 8,
     paddingHorizontal: 4,
-    paddingVertical: 1,
-    minWidth: 16,
+    paddingVertical: 2,
+    minWidth: 18,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.3,
+    shadowRadius: 2,
+    elevation: 3,
+    zIndex: 3,
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
   },
   moreText: {
     fontSize: 8,
     color: '#FFFFFF',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   legend: {
     flexDirection: 'row',
@@ -355,5 +400,20 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 });
+
+// Memoize calendar component to prevent unnecessary re-renders
+const AppointmentCalendar = memo(AppointmentCalendarComponent, (prevProps, nextProps) => {
+  // Only re-render if these props change
+  return (
+    prevProps.appointments === nextProps.appointments &&
+    prevProps.currentMonth === nextProps.currentMonth &&
+    prevProps.currentYear === nextProps.currentYear &&
+    prevProps.loading === nextProps.loading &&
+    prevProps.userRole === nextProps.userRole &&
+    prevProps.onAppointmentPress === nextProps.onAppointmentPress
+  );
+});
+
+AppointmentCalendar.displayName = 'AppointmentCalendar';
 
 export default AppointmentCalendar;

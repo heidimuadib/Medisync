@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, Alert, Platform, useWindowDimensions, InteractionManager } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDoctorAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
@@ -16,10 +16,14 @@ import AppointmentList from '../../shared_appointments/ui/shared/AppointmentList
 import AppointmentStats from '../../shared_appointments/ui/shared/AppointmentStats';
 import AppointmentFiltersComponent from '../../shared_appointments/ui/shared/AppointmentFilters';
 import AppointmentCalendar from '../../shared_appointments/ui/shared/AppointmentCalendar';
+import { AppointmentDetailsModal } from '../../shared_appointments/ui/doctor';
+import MultipleAppointmentsModal from '../../shared_appointments/ui/shared/MultipleAppointmentsModal';
 import { useAuth } from '../../../context/AuthContext';
+import { appointmentService } from '../../shared_appointments/services/appointment.service';
 
 export default function AppointmentsScreen() {
   const { user } = useAuth();
+  const { height: screenHeight } = useWindowDimensions();
   const doctorDisplayName = React.useMemo(() => {
     const first = (user as any)?.first_name?.trim() || '';
     const last = (user as any)?.last_name?.trim() || '';
@@ -32,7 +36,19 @@ export default function AppointmentsScreen() {
   const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
+  const [selectedAppointment, setSelectedAppointment] = useState<DoctorAppointment | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [multipleAppointmentsModal, setMultipleAppointmentsModal] = useState<DoctorAppointment[] | null>(null);
+  const [multipleAppointmentsDate, setMultipleAppointmentsDate] = useState<string | null>(null);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
+  // Track if we came from calendar modal to restore it when closing details
+  const [calendarModalState, setCalendarModalState] = useState<{ appointments: DoctorAppointment[]; date: string } | null>(null);
   const insets = useSafeAreaInsets();
+  
+  // Calculate modal height for native
+  const modalHeight = Platform.OS === 'web' 
+    ? '85%' 
+    : Math.min(screenHeight * 0.85, screenHeight - 100);
 
   const {
     appointments,
@@ -43,8 +59,7 @@ export default function AppointmentsScreen() {
     loadMoreAppointments,
     hasMore
   } = useDoctorAppointments(filters, {
-    autoRefresh: true,
-    refreshInterval: 30000
+    autoRefresh: false
   });
 
   const {
@@ -75,81 +90,20 @@ export default function AppointmentsScreen() {
       const appointmentCount = allAppointments.length;
       
       if (appointmentCount === 1) {
-        // Single appointment - show details
-        showSingleAppointmentDetails(allAppointments[0]);
+        // Single appointment - show details modal
+        setSelectedAppointment(allAppointments[0]);
+        setModalVisible(true);
       } else {
-        // Multiple appointments - show list
-        const appointmentList = allAppointments.map((apt, index) => {
-          const time = apt.appointmentDate || 'No date';
-          const status = apt.status;
-          const patientName = `${apt.patient.firstName} ${apt.patient.lastName}`;
-          return `${index + 1}. ${patientName} - ${time} (${status})`;
-        }).join('\n');
-        
-        Alert.alert(
-          `Appointments for ${doctorAppointment.appointmentDate}`,
-          `Found ${appointmentCount} appointment(s):\n\n${appointmentList}`,
-          [
-            { text: 'Close', style: 'cancel' },
-            { text: 'View All', onPress: () => {
-              // Switch to card view to show all appointments
-              setViewMode('card');
-            }}
-          ]
-        );
+        // Multiple appointments - show enhanced modal
+        setMultipleAppointmentsModal(allAppointments);
+        setMultipleAppointmentsDate(doctorAppointment.appointmentDate);
       }
     } else {
-      // Single appointment from list
-      showSingleAppointmentDetails(doctorAppointment);
+      // Single appointment from list - show modal
+      setSelectedAppointment(doctorAppointment);
+      setModalVisible(true);
     }
-  }, [addNotesWithInput]);
-
-  const showSingleAppointmentDetails = useCallback((doctorAppointment: DoctorAppointment) => {
-    const dob = (doctorAppointment.patient as any)?.dateOfBirth;
-    const gender = (doctorAppointment.patient as any)?.gender;
-    const address = (doctorAppointment.patient as any)?.address;
-    const calcAge = (d?: string) => {
-      if (!d) return undefined;
-      const dt = new Date(d);
-      if (isNaN(dt.getTime())) return undefined;
-      const now = new Date();
-      let age = now.getFullYear() - dt.getFullYear();
-      const m = now.getMonth() - dt.getMonth();
-      if (m < 0 || (m === 0 && now.getDate() < dt.getDate())) age--;
-      return age;
-    };
-    const age = calcAge(dob);
-    const shortAddress = address && address.length > 40 ? `${address.slice(0, 37)}...` : address;
-    const metaParts: string[] = [];
-    if (typeof age === 'number') metaParts.push(`${age}y`);
-    if (gender) metaParts.push(String(gender));
-    if (shortAddress) metaParts.push(shortAddress);
-    const compactMeta = metaParts.length ? `\n${metaParts.join(' • ')}` : '';
-
-    let detailReason;
-    if (doctorAppointment.status === 'CANCELLED') {
-      let reasonText = doctorAppointment.notes || 'No reason specified';
-      let cancelledBy = '';
-      if (reasonText.match(/by staff/i)) cancelledBy = '(Cancelled by STAFF)';
-      else if (reasonText.match(/by patient/i)) cancelledBy = '(Cancelled by PATIENT)';
-      detailReason = `Cancellation Reason: ${reasonText} ${cancelledBy}`;
-    } else {
-      detailReason = `Reason: ${doctorAppointment.reasonForVisit || 'Not specified'}`;
-    }
-
-    Alert.alert(
-      'Appointment Details',
-      `Patient: ${doctorAppointment.patient.firstName} ${doctorAppointment.patient.lastName}\n` +
-      `Date: ${doctorAppointment.appointmentDate}\n` +
-      `Status: ${doctorAppointment.status}\n` +
-      `${detailReason}` +
-      compactMeta,
-      [
-        { text: 'Close', style: 'cancel' },
-        { text: 'Add Notes', onPress: () => addNotesWithInput(doctorAppointment) }
-      ]
-    );
-  }, [addNotesWithInput]);
+  }, []);
 
   const handleAppointmentAction = useCallback((action: string, appointment: BaseAppointment) => {
     const doctorAppointment = appointment as DoctorAppointment;
@@ -171,32 +125,68 @@ export default function AppointmentsScreen() {
     }
   }, [updateStatusWithConfirmation, cancelWithReason, addNotesWithInput]);
 
+  const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string, reason?: string) => {
+    setIsUpdatingStatus(appointmentId);
+    try {
+      await updateStatusWithConfirmation(
+        appointments.find(a => a.id === appointmentId) as DoctorAppointment,
+        newStatus as any
+      );
+      if (newStatus === 'CANCELLED' || newStatus === 'COMPLETED') {
+        setModalVisible(false);
+        setSelectedAppointment(null);
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to update appointment status');
+    } finally {
+      setIsUpdatingStatus(null);
+    }
+  }, [updateStatusWithConfirmation, appointments]);
+
+  const handleAddNotes = useCallback(async (appointmentId: string, notes: string) => {
+    setIsUpdatingStatus(appointmentId);
+    try {
+      await appointmentService.addDoctorNotes(appointmentId, notes);
+      // Refresh appointments to show updated notes
+      await refreshAppointments();
+    } catch (error: any) {
+      Alert.alert('Error', error?.message || 'Failed to add notes');
+    } finally {
+      setIsUpdatingStatus(null);
+    }
+  }, [refreshAppointments]);
+
   const handleFiltersChange = useCallback((newFilters: AppointmentFiltersType) => {
     setFilters(newFilters);
   }, []);
 
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
+    // Instant view mode change - no delay
     setViewMode(mode);
-    if (mode === 'calendar') {
-      // Default to current month
-      const y = new Date().getFullYear();
-      const m = new Date().getMonth();
-      const firstDay = `${y}-${String(m + 1).padStart(2, '0')}-01`;
-      const lastDay = new Date(y, m + 1, 0).toISOString().split('T')[0];
-      setCurrentMonth(m);
-      setCurrentYear(y);
-      setFilters((prev) => ({
-        ...prev,
-        dateFrom: firstDay,
-        dateTo: lastDay,
-      }));
+    
+    if (mode === 'card') {
+      // Card view: Clear date filters immediately to show all months
+      // This ensures card view always shows all months, not just current calendar month
+      setFilters(prev => {
+        const newFilters = { ...prev };
+        delete newFilters.dateFrom;
+        delete newFilters.dateTo;
+        return newFilters;
+      });
     } else {
-      // Card view → All months
-      setFilters((prev) => ({
-        ...prev,
-        dateFrom: undefined,
-        dateTo: undefined,
-      }));
+      // Calendar view: Set to current month
+      InteractionManager.runAfterInteractions(() => {
+        const y = new Date().getFullYear();
+        const m = new Date().getMonth();
+        setCurrentMonth(m);
+        setCurrentYear(y);
+        // Set date filters for calendar view (but don't block UI)
+        setFilters(prev => ({
+          ...prev,
+          dateFrom: `${y}-${String(m + 1).padStart(2, '0')}-01`,
+          dateTo: new Date(y, m + 1, 0).toISOString().split('T')[0],
+        }));
+      });
     }
   }, []);
 
@@ -245,9 +235,13 @@ export default function AppointmentsScreen() {
         />
       </View>
 
-      {/* Scrollable Content */}
+      {/* Scrollable Content - Keep both views mounted for instant switching */}
       <View style={styles.scrollableContent}>
-        {viewMode === 'card' ? (
+        {/* Card View - Hidden when not active, but stays mounted */}
+        <View style={[
+          styles.viewContainer, 
+          viewMode !== 'card' && styles.hiddenView
+        ]}>
           <AppointmentList
             appointments={appointments}
             loading={loading}
@@ -262,34 +256,70 @@ export default function AppointmentsScreen() {
             onEndReached={handleLoadMore}
             userRole={UserRole.DOCTOR}
           />
-        ) : (
-          AppointmentCalendar ? (
-            <AppointmentCalendar
-              appointments={appointments}
-              onAppointmentPress={handleAppointmentPress}
-              userRole={UserRole.DOCTOR}
-              loading={loading}
-              currentMonth={currentMonth}
-              currentYear={currentYear}
-            />
-          ) : (
-            <AppointmentList
-              appointments={appointments}
-              loading={loading}
-              onAppointmentPress={handleAppointmentPress}
-              onAppointmentAction={handleAppointmentAction}
-              showFilters={false}
-              filters={filters}
-              onFiltersChange={handleFiltersChange}
-              variant="list"
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              onEndReached={handleLoadMore}
-              userRole={UserRole.DOCTOR}
-            />
-          )
-        )}
+        </View>
+
+        {/* Calendar View - Hidden when not active, but stays mounted */}
+        <View style={[
+          styles.viewContainer, 
+          viewMode !== 'calendar' && styles.hiddenView
+        ]}>
+          <AppointmentCalendar
+            appointments={appointments}
+            onAppointmentPress={handleAppointmentPress}
+            userRole={UserRole.DOCTOR}
+            loading={loading}
+            currentMonth={currentMonth}
+            currentYear={currentYear}
+          />
+        </View>
       </View>
+
+      {/* Multiple Appointments Modal */}
+      <MultipleAppointmentsModal
+        visible={multipleAppointmentsModal !== null}
+        appointments={multipleAppointmentsModal}
+        date={multipleAppointmentsDate}
+        modalHeight={typeof modalHeight === 'number' ? modalHeight : undefined}
+        onClose={() => {
+          setMultipleAppointmentsModal(null);
+          setMultipleAppointmentsDate(null);
+          setCalendarModalState(null);
+        }}
+        onAppointmentPress={(apt) => {
+          // Save calendar modal state before opening details
+          if (multipleAppointmentsModal && multipleAppointmentsDate) {
+            setCalendarModalState({
+              appointments: multipleAppointmentsModal,
+              date: multipleAppointmentsDate
+            });
+          }
+          // Hide calendar modal temporarily
+          setMultipleAppointmentsModal(null);
+          setMultipleAppointmentsDate(null);
+          // Show appointment details
+          setSelectedAppointment(apt);
+          setModalVisible(true);
+        }}
+      />
+
+      {/* Appointment Details Modal */}
+      <AppointmentDetailsModal
+        appointment={selectedAppointment}
+        visible={modalVisible}
+        onClose={() => {
+          setModalVisible(false);
+          setSelectedAppointment(null);
+          // If we came from calendar modal, restore it
+          if (calendarModalState) {
+            setMultipleAppointmentsModal(calendarModalState.appointments);
+            setMultipleAppointmentsDate(calendarModalState.date);
+            setCalendarModalState(null);
+          }
+        }}
+        onStatusUpdate={handleStatusUpdate}
+        onAddNotes={handleAddNotes}
+        isUpdatingStatus={isUpdatingStatus}
+      />
     </View>
   );
 }
@@ -314,6 +344,24 @@ const styles = StyleSheet.create({
   },
   scrollableContent: {
     flex: 1,
+    position: 'relative',
+  },
+  viewContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flex: 1,
+    width: '100%',
+    height: '100%',
+  },
+  hiddenView: {
+    opacity: 0,
+    pointerEvents: 'none',
+    zIndex: -1,
+    // Prevent layout calculations when hidden (performance optimization)
+    ...(Platform.OS === 'web' ? { display: 'none' } : {}),
   },
   errorContainer: {
     flex: 1,
@@ -326,6 +374,242 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#EF4444',
     textAlign: 'center',
+    fontWeight: '500',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Platform.OS === 'web' ? 24 : 16,
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: Platform.OS === 'web' ? 28 : 20,
+    width: '100%',
+    maxWidth: Platform.OS === 'web' ? 800 : '95%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.25,
+    shadowRadius: 32,
+    elevation: 16,
+    ...(Platform.OS === 'web' ? { display: 'flex' } : {}),
+    flexDirection: 'column',
+    overflow: 'hidden',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 2,
+    borderBottomColor: '#F1F5F9',
+    flexShrink: 0,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  headerIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#EFF6FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  headerIcon: {
+    fontSize: 24,
+  },
+  headerTextContainer: {
+    flex: 1,
+  },
+  modalTitle: {
+    fontSize: Platform.OS === 'web' ? 28 : 24,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+    letterSpacing: -0.5,
+  },
+  modalSubtitle: {
+    fontSize: 15,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 12,
+  },
+  closeButtonText: {
+    fontSize: 20,
+    color: '#6B7280',
+    fontWeight: '600',
+    lineHeight: 20,
+  },
+  statsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 16,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    flexShrink: 0,
+  },
+  statItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    gap: 6,
+  },
+  statDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  appointmentList: {
+    flex: 1,
+    minHeight: 200,
+  },
+  appointmentListContent: {
+    paddingBottom: 20,
+    paddingTop: 4,
+    flexGrow: 1,
+  },
+  timelineContainer: {
+    paddingRight: 8,
+    paddingTop: 4,
+  },
+  timelineCard: {
+    flexDirection: 'row',
+    marginBottom: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+    minHeight: 100,
+  },
+  timelineLeft: {
+    width: 70,
+    alignItems: 'center',
+    marginRight: 16,
+    position: 'relative',
+    paddingTop: 4,
+  },
+  timeBadge: {
+    backgroundColor: '#3B82F6',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    minWidth: 60,
+    alignItems: 'center',
+  },
+  timeBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  timelineDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  timelineDotInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  timelineLine: {
+    width: 2,
+    flex: 1,
+    backgroundColor: '#E5E7EB',
+    marginTop: 8,
+    minHeight: 60,
+  },
+  timelineContent: {
+    flex: 1,
+  },
+  timelineHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  timelinePatientName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    flex: 1,
+    marginRight: 12,
+  },
+  timelineStatusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  timelineStatusText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  timelineReason: {
+    fontSize: 13,
+    color: '#6B7280',
+    lineHeight: 18,
+    marginBottom: 8,
+  },
+  timelineFooter: {
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  timelineAction: {
+    fontSize: 12,
+    color: '#3B82F6',
+    fontWeight: '600',
+  },
+  emptyState: {
+    paddingVertical: 40,
+    alignItems: 'center',
+  },
+  emptyStateText: {
+    fontSize: 15,
+    color: '#9CA3AF',
     fontWeight: '500',
   },
 });

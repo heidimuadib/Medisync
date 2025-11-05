@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, InteractionManager } from 'react-native';
 import { useDoctorAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
 import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
@@ -13,9 +13,10 @@ import AppointmentList from '../../shared_appointments/ui/shared/AppointmentList
 import AppointmentStats from '../../shared_appointments/ui/shared/AppointmentStats';
 import AppointmentFiltersComponent from '../../shared_appointments/ui/shared/AppointmentFilters';
 import { useAuth } from '../../../context/AuthContext.web';
-import Modal from '../../shared_chat_messages/ui/shared/Modal';
-import AppointmentCard from '../../shared_appointments/ui/shared/AppointmentCard';
 import AppointmentCalendar from '../../shared_appointments/ui/shared/AppointmentCalendar';
+import { AppointmentDetailsModal } from '../../shared_appointments/ui/doctor';
+import MultipleAppointmentsModal from '../../shared_appointments/ui/shared/MultipleAppointmentsModal';
+import { appointmentService } from '../../shared_appointments/services/appointment.service';
 
 export default function AppointmentsScreen() {
   const { user } = useAuth();
@@ -29,10 +30,15 @@ export default function AppointmentsScreen() {
   }, [user]);
   const [filters, setFilters] = useState<AppointmentFiltersType>({});
   const [refreshing, setRefreshing] = useState(false);
-  const [viewing, setViewing] = useState<DoctorAppointment | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<DoctorAppointment | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [multipleAppointmentsModal, setMultipleAppointmentsModal] = useState<DoctorAppointment[] | null>(null);
+  const [multipleAppointmentsDate, setMultipleAppointmentsDate] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
+  // Track if we came from calendar modal to restore it when closing details
+  const [calendarModalState, setCalendarModalState] = useState<{ appointments: DoctorAppointment[]; date: string } | null>(null);
 
   const {
     appointments,
@@ -43,8 +49,7 @@ export default function AppointmentsScreen() {
     loadMoreAppointments,
     hasMore
   } = useDoctorAppointments(filters, {
-    autoRefresh: true,
-    refreshInterval: 30000
+    autoRefresh: false
   });
 
   const {
@@ -74,19 +79,18 @@ export default function AppointmentsScreen() {
       const appointmentCount = allAppointments.length;
       
       if (appointmentCount === 1) {
-        // Single appointment - show details
-        setViewing(allAppointments[0]);
+        // Single appointment - show details modal
+        setSelectedAppointment(allAppointments[0]);
+        setModalVisible(true);
       } else {
-        // Multiple appointments - show first one but indicate there are more
-        setViewing({
-          ...allAppointments[0],
-          _isMultipleAppointments: true,
-          _allAppointments: allAppointments
-        } as any);
+        // Multiple appointments - show enhanced modal (same as native)
+        setMultipleAppointmentsModal(allAppointments);
+        setMultipleAppointmentsDate(docAppt.appointmentDate);
       }
     } else {
-      // Single appointment from list
-      setViewing(docAppt);
+      // Single appointment from list - show modal
+      setSelectedAppointment(docAppt);
+      setModalVisible(true);
     }
   }, []);
 
@@ -125,27 +129,32 @@ export default function AppointmentsScreen() {
   }, [hasMore, loading, loadMoreAppointments]);
 
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
+    // Instant view mode change - no delay
     setViewMode(mode);
-    if (mode === 'calendar') {
-      // Default to current month range
-      const y = new Date().getFullYear();
-      const m = new Date().getMonth(); // 0-based
-      const firstDay = `${y}-${String(m + 1).padStart(2, '0')}-01`;
-      const lastDay = new Date(y, m + 1, 0).toISOString().split('T')[0];
-      setCurrentMonth(m);
-      setCurrentYear(y);
-      setFilters((prev) => ({
-        ...prev,
-        dateFrom: firstDay,
-        dateTo: lastDay,
-      }));
+    
+    if (mode === 'card') {
+      // Card view: Clear date filters immediately to show all months
+      // This ensures card view always shows all months, not just current calendar month
+      setFilters(prev => {
+        const newFilters = { ...prev };
+        delete newFilters.dateFrom;
+        delete newFilters.dateTo;
+        return newFilters;
+      });
     } else {
-      // Card view → All Months (clear month range)
-      setFilters((prev) => ({
-        ...prev,
-        dateFrom: undefined,
-        dateTo: undefined,
-      }));
+      // Calendar view: Set to current month
+      InteractionManager.runAfterInteractions(() => {
+        const y = new Date().getFullYear();
+        const m = new Date().getMonth();
+        setCurrentMonth(m);
+        setCurrentYear(y);
+        // Set date filters for calendar view (but don't block UI)
+        setFilters(prev => ({
+          ...prev,
+          dateFrom: `${y}-${String(m + 1).padStart(2, '0')}-01`,
+          dateTo: new Date(y, m + 1, 0).toISOString().split('T')[0],
+        }));
+      });
     }
   }, []);
 
@@ -190,9 +199,13 @@ export default function AppointmentsScreen() {
         />
       </View>
 
-      {/* Scrollable Content - only the list/calendar should scroll */}
+      {/* Scrollable Content - Keep both views mounted for instant switching */}
       <View style={styles.scrollableContent}>
-        {viewMode === 'card' ? (
+        {/* Card View - Hidden when not active, but stays mounted */}
+        <View style={[
+          styles.viewContainer, 
+          viewMode !== 'card' && styles.hiddenView
+        ]}>
           <AppointmentList
             appointments={appointments}
             loading={loading}
@@ -207,102 +220,87 @@ export default function AppointmentsScreen() {
             onRefresh={handleRefresh}
             onEndReached={handleLoadMore}
           />
-        ) : (
-          AppointmentCalendar ? (
-            <AppointmentCalendar
-              appointments={appointments}
-              onAppointmentPress={handleAppointmentPress}
-              userRole={UserRole.DOCTOR}
-              loading={loading}
-              currentMonth={currentMonth}
-              currentYear={currentYear}
-            />
-          ) : (
-            <AppointmentList
-              appointments={appointments}
-              loading={loading}
-              onAppointmentPress={handleAppointmentPress}
-              onAppointmentAction={handleAppointmentAction}
-              showFilters={false}
-              filters={filters}
-              onFiltersChange={handleFiltersChange}
-              variant="list"
-              userRole={UserRole.DOCTOR}
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              onEndReached={handleLoadMore}
-            />
-          )
-        )}
+        </View>
+
+        {/* Calendar View - Hidden when not active, but stays mounted */}
+        <View style={[
+          styles.viewContainer, 
+          viewMode !== 'calendar' && styles.hiddenView
+        ]}>
+          <AppointmentCalendar
+            appointments={appointments}
+            onAppointmentPress={handleAppointmentPress}
+            userRole={UserRole.DOCTOR}
+            loading={loading}
+            currentMonth={currentMonth}
+            currentYear={currentYear}
+          />
+        </View>
       </View>
 
-      {/* Modal for rich appointment details */}
-      <Modal visible={!!viewing} onClose={() => setViewing(null)}>
-        {viewing && (
-          <View style={styles.modalContent}>
-            {(viewing as any)._isMultipleAppointments && (viewing as any)._allAppointments ? (
-              <View>
-                <Text style={styles.modalTitle}>
-                  Appointments for {(viewing as any).appointmentDate}
-                </Text>
-                <Text style={styles.modalSubtitle}>
-                  Found {(viewing as any)._allAppointments.length} appointment(s)
-                </Text>
-                <ScrollView style={styles.appointmentList}>
-                  {(viewing as any)._allAppointments.map((apt: DoctorAppointment, index: number) => (
-                    <TouchableOpacity
-                      key={apt.id}
-                      style={styles.appointmentItem}
-                      onPress={() => setViewing(apt)}
-                    >
-                      <Text style={styles.appointmentNumber}>{index + 1}.</Text>
-                      <View style={styles.appointmentDetails}>
-                        <Text style={styles.patientName}>
-                          {apt.patient.firstName} {apt.patient.lastName}
-                        </Text>
-                        <Text style={styles.appointmentTime}>
-                          {apt.appointmentDate || 'No date'} - {apt.status}
-                        </Text>
-                        <Text style={styles.reasonText}>
-                          {apt.reasonForVisit || 'No reason specified'}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-                <TouchableOpacity
-                  style={styles.viewAllButton}
-                  onPress={() => {
-                    setViewing(null);
-                    setViewMode('card');
-                  }}
-                >
-                  <Text style={styles.viewAllButtonText}>View All in List</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View>
-                <AppointmentCard
-                  appointment={viewing}
-                  userRole={UserRole.DOCTOR}
-                  showActions={false}
-                  variant="detailed"
-                />
-                {/* Cancellation Reason */}
-                {viewing.status === 'CANCELLED' && (
-                  <View style={{ marginTop: 16, padding: 12, backgroundColor: '#FEF2F2', borderColor: '#F87171', borderWidth: 1, borderRadius: 8 }}>
-                    <Text style={{ color: '#B91C1C', fontSize: 16, fontWeight: 'bold', marginBottom: 4 }}>Cancellation Reason</Text>
-                    <Text style={{ color: '#B91C1C', fontSize: 14 }}>
-                      {viewing.notes || 'No reason specified'}
-                      {viewing.notes && (viewing.notes.match(/by staff/i) ? ' (by STAFF)' : viewing.notes.match(/by patient/i) ? ' (by PATIENT)' : '')}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-          </View>
-        )}
-      </Modal>
+      {/* Multiple Appointments Modal */}
+      <MultipleAppointmentsModal
+        visible={multipleAppointmentsModal !== null}
+        appointments={multipleAppointmentsModal}
+        date={multipleAppointmentsDate}
+        onClose={() => {
+          setMultipleAppointmentsModal(null);
+          setMultipleAppointmentsDate(null);
+          setCalendarModalState(null);
+        }}
+        onAppointmentPress={(apt) => {
+          // Save calendar modal state before opening details
+          if (multipleAppointmentsModal && multipleAppointmentsDate) {
+            setCalendarModalState({
+              appointments: multipleAppointmentsModal,
+              date: multipleAppointmentsDate
+            });
+          }
+          // Hide calendar modal temporarily
+          setMultipleAppointmentsModal(null);
+          setMultipleAppointmentsDate(null);
+          // Show appointment details
+          setSelectedAppointment(apt);
+          setModalVisible(true);
+        }}
+      />
+
+      {/* Appointment Details Modal */}
+      <AppointmentDetailsModal
+        appointment={selectedAppointment}
+        visible={modalVisible}
+        onClose={() => {
+          setModalVisible(false);
+          setSelectedAppointment(null);
+          // If we came from calendar modal, restore it
+          if (calendarModalState) {
+            setMultipleAppointmentsModal(calendarModalState.appointments);
+            setMultipleAppointmentsDate(calendarModalState.date);
+            setCalendarModalState(null);
+          }
+        }}
+        onStatusUpdate={async (appointmentId: string, newStatus: string, reason?: string) => {
+          const apt = appointments.find(a => a.id === appointmentId) as DoctorAppointment;
+          if (apt) {
+            await updateStatusWithConfirmation(apt, newStatus as any);
+            if (newStatus === 'CANCELLED' || newStatus === 'COMPLETED') {
+              setModalVisible(false);
+              setSelectedAppointment(null);
+              // Restore calendar modal if we came from it
+              if (calendarModalState) {
+                setMultipleAppointmentsModal(calendarModalState.appointments);
+                setMultipleAppointmentsDate(calendarModalState.date);
+                setCalendarModalState(null);
+              }
+            }
+          }
+        }}
+        onAddNotes={async (appointmentId: string, notes: string) => {
+          await appointmentService.addDoctorNotes(appointmentId, notes);
+          await refreshAppointments();
+        }}
+        isUpdatingStatus={null}
+      />
     </View>
   );
 }
@@ -310,7 +308,7 @@ export default function AppointmentsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#F8FAFC',
   },
   fixedHeader: {
     backgroundColor: '#FFFFFF',
@@ -327,86 +325,37 @@ const styles = StyleSheet.create({
   },
   scrollableContent: {
     flex: 1,
+    position: 'relative',
+  },
+  viewContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flex: 1,
+    width: '100%',
+    height: '100%',
+  },
+  hiddenView: {
+    opacity: 0,
+    pointerEvents: 'none',
+    zIndex: -1,
+    // Prevent layout calculations when hidden (performance optimization)
+    display: 'none',
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
+    backgroundColor: '#F8FAFC',
   },
   errorText: {
     fontSize: 16,
     color: '#EF4444',
     textAlign: 'center',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 20,
-    maxWidth: 600,
-    maxHeight: '80vh',
-    width: '90%',
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 8,
-  },
-  modalSubtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginBottom: 16,
-  },
-  appointmentList: {
-    maxHeight: 300,
-    marginBottom: 16,
-  },
-  appointmentItem: {
-    flexDirection: 'row',
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-    backgroundColor: '#F9FAFB',
-    marginBottom: 8,
-    borderRadius: 8,
-  },
-  appointmentNumber: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#3B82F6',
-    marginRight: 12,
-    minWidth: 24,
-  },
-  appointmentDetails: {
-    flex: 1,
-  },
-  patientName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 4,
-  },
-  appointmentTime: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginBottom: 2,
-  },
-  reasonText: {
-    fontSize: 12,
-    color: '#9CA3AF',
-  },
-  viewAllButton: {
-    backgroundColor: '#3B82F6',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  viewAllButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '500',
   },
 });
 

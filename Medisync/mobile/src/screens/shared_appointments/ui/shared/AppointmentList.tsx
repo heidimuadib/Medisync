@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback, memo } from 'react';
+import React, { useMemo, useCallback, memo, useRef, useEffect } from 'react';
 import { View, FlatList, Text, StyleSheet, RefreshControl, ActivityIndicator, Platform, ListRenderItem } from 'react-native';
 import { BaseAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
@@ -165,12 +165,19 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
   }, [appointments]);
 
   // Apply local date range filter (defensive) so UI month/year always respected
+  // BUT: For doctor card view, always show all months (ignore date filters)
   const dateFilteredAppointments = useMemo(() => {
+    // Doctor card view should always show all months - ignore date filters
+    if (userRole === UserRole.DOCTOR && variant === 'list') {
+      return sortedAppointments; // Always all months for doctor card view
+    }
+    
+    // For other views, respect date filters if they exist
     if (!filters?.dateFrom || !filters?.dateTo) return sortedAppointments;
     const from = filters.dateFrom;
     const to = filters.dateTo;
     return sortedAppointments.filter(a => a.appointmentDate >= from && a.appointmentDate <= to);
-  }, [sortedAppointments, filters]);
+  }, [sortedAppointments, filters, userRole, variant]);
 
   // Group appointments by date for doctor view
   const groupedAppointments = useMemo((): GroupedAppointment[] | null => {
@@ -253,7 +260,8 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
         paddingHorizontal: Platform.OS === 'web' ? 24 : 0,
       },
       listContainer: {
-        paddingBottom: 20,
+        paddingTop: 8,
+        paddingBottom: 0,
       },
       gridContainer: {
         flexDirection: 'row' as const,
@@ -324,6 +332,13 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5} // Trigger earlier (at 50% from bottom) for smoother loading
           ListEmptyComponent={renderEmptyState}
+          // Virtualization optimizations for smooth scrolling and tab switching
+          initialNumToRender={5} // Render fewer items initially for faster tab switch
+          maxToRenderPerBatch={5} // Render in smaller batches
+          windowSize={5} // Smaller window size for less memory
+          removeClippedSubviews={true} // Remove off-screen views
+          updateCellsBatchingPeriod={50} // Batch updates more frequently
+          getItemLayout={undefined} // Let FlatList calculate (better for dynamic heights)
           ListFooterComponent={
             loading && appointments.length > 0 && !refreshing ? (
               <View style={styles.loadingMore}>
@@ -332,11 +347,6 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
               </View>
             ) : null
           }
-          initialNumToRender={2} // Only render 2 items initially (match initial fetch)
-          maxToRenderPerBatch={5} // Render 5 more per batch when scrolling
-          windowSize={5} // Keep 5 screens in memory (optimize for minimal initial load)
-          removeClippedSubviews={true}
-          updateCellsBatchingPeriod={50}
         />
       ) : (
         <FlatList<BaseAppointment>
@@ -351,6 +361,12 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5} // Trigger earlier (at 50% from bottom) for smoother loading
           ListEmptyComponent={renderEmptyState}
+          // Virtualization optimizations for smooth scrolling and tab switching
+          initialNumToRender={5} // Render fewer items initially for faster tab switch
+          maxToRenderPerBatch={5} // Render in smaller batches
+          windowSize={5} // Smaller window size for less memory
+          removeClippedSubviews={true} // Remove off-screen views
+          updateCellsBatchingPeriod={50} // Batch updates more frequently
           ListFooterComponent={
             loading && appointments.length > 0 && !refreshing ? (
               <View style={styles.loadingMore}>
@@ -359,11 +375,7 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
               </View>
             ) : null
           }
-          initialNumToRender={2} // Only render 2 items initially (match initial fetch)
-          maxToRenderPerBatch={5} // Render 5 more per batch when scrolling
-          windowSize={5} // Keep 5 screens in memory (optimize for minimal initial load)
-          removeClippedSubviews={true}
-          updateCellsBatchingPeriod={50}
+          getItemLayout={undefined}
           maintainVisibleContentPosition={null}
         />
       )}
@@ -376,10 +388,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContainer: {
-    paddingBottom: 20,
+    paddingTop: 8,
+    paddingBottom: 0,
   },
   dateGroup: {
-    marginBottom: 24,
+    marginBottom: 0,
   },
   dateHeader: {
     fontSize: 18,
@@ -471,8 +484,13 @@ const AppointmentList = memo(AppointmentListComponent, (prevProps: AppointmentLi
   const nextFirstId = nextProps.appointments?.[0]?.id;
   if (prevFirstId !== nextFirstId) return false;
   
-  // Check other props
+  // Check other props - more aggressive comparison to prevent re-renders
+  const prevLastId = prevProps.appointments?.[prevAppsLength - 1]?.id;
+  const nextLastId = nextProps.appointments?.[nextAppsLength - 1]?.id;
+  
   return (
+    prevFirstId === nextFirstId &&
+    prevLastId === nextLastId &&
     prevProps.loading === nextProps.loading &&
     prevProps.refreshing === nextProps.refreshing &&
     prevProps.filters?.status === nextProps.filters?.status &&

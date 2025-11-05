@@ -63,29 +63,61 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
   // Show image if available and no error
   if (profileImageUrl && !imageError) {
     return (
-      <Image 
-        source={{ uri: profileImageUrl }} 
-        style={[
-          styles.image,
-          {
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            backgroundColor: '#F3F4F6',
-            ...(showBorder && {
-              borderWidth: 2,
-              borderColor: borderColor,
-            }),
-          },
-          style,
-        ]}
-        resizeMode="cover"
-        onLoad={() => setImageLoaded(true)}
-        onError={() => setImageError(true)}
-        // Performance optimizations
-        fadeDuration={0}
-        progressiveRenderingEnabled={true}
-      />
+      <View style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: '#F3F4F6',
+          overflow: 'hidden',
+          ...(showBorder && {
+            borderWidth: 2,
+            borderColor: borderColor,
+          }),
+        },
+        style,
+      ]}>
+        {/* Show placeholder while loading */}
+        {!imageLoaded && (
+          <View style={[
+            styles.initialsContainer,
+            {
+              position: 'absolute',
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              backgroundColor,
+            },
+          ]}>
+            <Text style={[
+              styles.initialsText,
+              {
+                color: textColor,
+                fontSize: size * 0.4,
+              },
+            ]}>
+              {initials}
+            </Text>
+          </View>
+        )}
+        <Image 
+          source={{ uri: profileImageUrl }} 
+          style={[
+            styles.image,
+            {
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+            },
+          ]}
+          resizeMode="cover"
+          onLoad={() => setImageLoaded(true)}
+          onError={() => setImageError(true)}
+          // Performance optimizations
+          fadeDuration={0}
+          progressiveRenderingEnabled={true}
+        />
+      </View>
     );
   }
 

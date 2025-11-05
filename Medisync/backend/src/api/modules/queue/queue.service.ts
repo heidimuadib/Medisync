@@ -205,20 +205,20 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
     console.log('🔍 Auto-join queue check for appointment:', appointmentId);
     
     // Simple check: DATE(appointment_date) = CURRENT_DATE AND status = 'APPROVED'
-    const { rows } = await pool.query(
+  const { rows } = await pool.query(
       `SELECT id, appointment_date, status, patient_id, doctor_id, reason_for_visit
        FROM appointments 
        WHERE id = $1 
          AND status = 'APPROVED'
          AND DATE(appointment_date) = CURRENT_DATE`,
-      [appointmentId]
-    );
-    if (!rows.length) {
+    [appointmentId]
+  );
+  if (!rows.length) {
       console.log('❌ Appointment not found or not eligible:', appointmentId);
-      return;
-    }
-    const a = rows[0];
-    
+    return;
+  }
+  const a = rows[0];
+  
     // Get today's date string for queue_date
     const todayResult = await pool.query('SELECT CURRENT_DATE as today');
     const todayStr = todayResult.rows[0].today;
@@ -231,58 +231,58 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
       doctorId: a.doctor_id,
       today: todayStr
     });
-    
+  
     // Appointment is already confirmed to be APPROVED and for today from the query
     // No need to check again
 
-    // Check if already in queue for this appointment & date
-    const exists = await pool.query(
-      `SELECT 1 FROM queue WHERE appointment_id = $1 AND queue_date = $2`,
+  // Check if already in queue for this appointment & date
+  const exists = await pool.query(
+    `SELECT 1 FROM queue WHERE appointment_id = $1 AND queue_date = $2`,
       [appointmentId, todayStr]
-    );
-    if ((exists?.rowCount || 0) > 0) {
+  );
+  if ((exists?.rowCount || 0) > 0) {
       console.log('⏭️ Already in queue, skipping');
-      return; // already in queue
-    }
+    return; // already in queue
+  }
 
     console.log('➕ Inserting into queue...');
-    
-    // Insert into queue
-    const getQueueNum = await pool.query(
+
+  // Insert into queue
+  const getQueueNum = await pool.query(
       `SELECT get_next_queue_number($1, $2) as n`, [a.doctor_id, todayStr]
-    );
-    const num = getQueueNum.rows[0].n;
+  );
+  const num = getQueueNum.rows[0].n;
     
     console.log('🔢 Got queue number:', num);
-    
-    const queueInsert = await pool.query(
-      `INSERT INTO queue
-        (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
-        VALUES ($1, $2, $3, 'appointment', $4, $5, 'WAITING', $6, NOW(), NOW())
-        RETURNING id`,
+  
+  const queueInsert = await pool.query(
+    `INSERT INTO queue
+      (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
+      VALUES ($1, $2, $3, 'appointment', $4, $5, 'WAITING', $6, NOW(), NOW())
+      RETURNING id`,
       [a.patient_id, a.doctor_id, appointmentId, todayStr, num, a.reason_for_visit || 'Appointment today']
-    );
+  );
 
     console.log('✅ Successfully added to queue:', queueInsert.rows[0].id);
 
-    // Emit real-time queue addition event
-    const { socketService } = await import('../../../services/socket.service');
-    const doctorUser = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [a.doctor_id]);
-    
-    if (doctorUser.rows.length > 0) {
-      const patientInfo = await pool.query('SELECT first_name, last_name FROM patients WHERE id = $1', [a.patient_id]);
-      const patientName = patientInfo.rows.length > 0 
-        ? `${patientInfo.rows[0].first_name} ${patientInfo.rows[0].last_name}`
-        : 'Unknown Patient';
+  // Emit real-time queue addition event
+  const { socketService } = await import('../../../services/socket.service');
+  const doctorUser = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [a.doctor_id]);
+  
+  if (doctorUser.rows.length > 0) {
+    const patientInfo = await pool.query('SELECT first_name, last_name FROM patients WHERE id = $1', [a.patient_id]);
+    const patientName = patientInfo.rows.length > 0 
+      ? `${patientInfo.rows[0].first_name} ${patientInfo.rows[0].last_name}`
+      : 'Unknown Patient';
 
-      socketService.emitToRoom('staff:all', 'queue:patient_joined', {
-        queueId: queueInsert.rows[0].id,
-        doctorUserId: doctorUser.rows[0].user_id,
-        patientName,
-        queueNumber: num,
-        reason: 'auto_join_appointment',
-        ts: Date.now()
-      });
+    socketService.emitToRoom('staff:all', 'queue:patient_joined', {
+      queueId: queueInsert.rows[0].id,
+      doctorUserId: doctorUser.rows[0].user_id,
+      patientName,
+      queueNumber: num,
+      reason: 'auto_join_appointment',
+      ts: Date.now()
+    });
       
       console.log('📡 Emitted queue:patient_joined event');
     }

@@ -101,12 +101,14 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE' },
       ];
     } else {
+      // Doctor stats - 6 stats in 2 rows (3 per row)
       return [
-        { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F8FAFC' },
+        { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6' },
         { key: 'today' as const, label: 'Today', value: today, color: '#3B82F6', bgColor: '#EFF6FF' },
         { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#F59E0B', bgColor: '#FFFBEB' },
         { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5' },
         { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2' },
+        { key: 'pending' as const, label: 'Pending', value: pending, color: '#8B5CF6', bgColor: '#F3E8FF' },
       ];
     }
   };
@@ -175,10 +177,12 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   
   // For patient role, keep the main container even with compact variant
   // For staff compact, use transparent container
+  // For doctor compact, use transparent container like staff
   const isStaffCompact = variant === 'compact' && userRole === UserRole.STAFF;
+  const isDoctorCompact = variant === 'compact' && userRole === UserRole.DOCTOR;
   const isPatientCompact = variant === 'compact' && userRole === UserRole.PATIENT;
   
-  const finalContainerStyle = isStaffCompact ? platformStyles.compactContainer :
+  const finalContainerStyle = isStaffCompact || isDoctorCompact ? platformStyles.compactContainer :
                              isPatientCompact ? platformStyles.container : // Patient keeps container
                              variant === 'compact' ? platformStyles.compactContainer : 
                              variant === 'detailed' ? platformStyles.detailedContainer : 
@@ -186,14 +190,13 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   
   return (
     <View style={[
-      !isStaffCompact && styles.container, 
+      !isStaffCompact && !isDoctorCompact && styles.container, 
       finalContainerStyle,
-      isStaffCompact && styles.staffContainerCompact
+      (isStaffCompact || isDoctorCompact) && styles.staffContainerCompact
     ]}>
-      {/* Motivational Greeting for Doctors */}
-      {userRole === UserRole.DOCTOR && (
+      {/* Regular Greeting for Doctors (non-compact) */}
+      {userRole === UserRole.DOCTOR && !isDoctorCompact && (
         <View style={styles.greetingSection}>
-          {/* Single Row: Greeting + Message (left) and Date/Time (right) */}
           <View style={[styles.greetingRow, variant === 'compact' && { marginBottom: 2 }] }>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={[styles.greetingText, variant === 'compact' && { fontSize: 14 }]}>
@@ -220,44 +223,75 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
        )}
 
       {/* Modern Stats Grid */}
-      {isStaffCompact ? (
-        <View style={styles.staffStatsMainContainer}>
+      {(isStaffCompact || isDoctorCompact) ? (
+        <View style={[
+          styles.staffStatsMainContainer,
+          isDoctorCompact && styles.doctorStatsMainContainer
+        ]}>
+          {/* Compact Greeting for Doctors - inside container */}
+          {isDoctorCompact && (
+            <View style={styles.doctorGreetingCompact}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.doctorGreetingTextCompact}>
+                  {greeting.greeting}
+                  <Text style={{ color: '#64748B', fontWeight: '500', fontSize: 12 }}> • {greeting.message}</Text>
+                </Text>
+              </View>
+              <View style={styles.doctorDateTimeCompact}>
+                <Text style={styles.doctorDateCompact}>{currentDateTime.date}</Text>
+                <Text style={styles.doctorTimeCompact}>{currentDateTime.time}</Text>
+              </View>
+            </View>
+          )}
           {/* Header with loading indicator - for staff */}
-          <View style={styles.header}>
-            <Text style={styles.subtitle}>
-              Today's appointment statistics
-            </Text>
-          </View>
+          {userRole === UserRole.STAFF && (
+            <View style={styles.header}>
+              <Text style={styles.subtitle}>
+                Today's appointment statistics
+              </Text>
+            </View>
+          )}
           <View style={[
             styles.statsGrid,
             loading && styles.loadingStats,
-            styles.staffStatsGridCompact
+            styles.staffStatsGridCompact,
+            isDoctorCompact && styles.doctorStatsGridCompact
           ]}>
-            {statItems.map((item, index) => (
-              <View
-                key={index}
-                style={[
-                  styles.statItem,
-                  styles.staffStatItemCompact,
-                  {
-                    width: '31%',
-                    marginBottom: 0
-                  }
-                ]}
-              >
+            {statItems.map((item, index) => {
+              // For doctors: 2 rows of 3 stats each (horizontal layout)
+              if (isDoctorCompact) {
+                const rowIndex = Math.floor(index / 3); // 0 or 1
+                const colIndex = index % 3; // 0, 1, or 2
+                const isLastInRow = colIndex === 2;
+                const isFirstRow = rowIndex === 0;
+                
+                return (
+                  <View
+                    key={index}
+                    style={[
+                      styles.statItem,
+                      styles.staffStatItemCompact,
+                      {
+                        width: '31%',
+                        marginBottom: isFirstRow ? 8 : 0,
+                        marginRight: isLastInRow ? 0 : '2%',
+                      }
+                    ]}
+                  >
                 <TouchableOpacity
                   activeOpacity={onStatPress ? 0.7 : 1}
                   onPress={() => onStatPress && onStatPress(item.key)}
                   style={[
                     styles.statCard,
                     styles.staffStatCardCompact,
+                    isDoctorCompact && styles.doctorStatCardCompact,
                     { 
                       backgroundColor: item.bgColor, 
                       borderRadius: 8, 
-                      padding: 8, 
+                      padding: isDoctorCompact ? 6 : 8, 
                       borderWidth: 0, 
                       borderColor: 'transparent',
-                      minHeight: 56
+                      minHeight: isDoctorCompact ? 50 : 56
                     }
                   ]}
                 >
@@ -266,8 +300,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.staffStatValueCompact,
                     {
                       color: item.color,
-                      fontSize: 20,
-                      lineHeight: 24,
+                      fontSize: isDoctorCompact ? 18 : 20,
+                      lineHeight: isDoctorCompact ? 22 : 24,
                       letterSpacing: -0.5,
                       marginBottom: 1,
                       fontWeight: '700',
@@ -283,7 +317,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.staffStatLabelCompact,
                     {
                       color: '#64748B',
-                      fontSize: 10,
+                      fontSize: isDoctorCompact ? 9 : 10,
                       textAlign: 'center',
                       textTransform: 'none',
                       fontWeight: '600',
@@ -292,9 +326,76 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                   ]}>
                     {item.label}
                   </Text>
-                </TouchableOpacity>
-              </View>
-            ))}
+                  </TouchableOpacity>
+                </View>
+                );
+              }
+              
+              // For staff compact (single row)
+              return (
+                <View
+                  key={index}
+                  style={[
+                    styles.statItem,
+                    styles.staffStatItemCompact,
+                    {
+                      flex: 1,
+                      marginBottom: 0,
+                      marginRight: index < statItems.length - 1 ? 6 : 0
+                    }
+                  ]}
+                >
+                  <TouchableOpacity
+                    activeOpacity={onStatPress ? 0.7 : 1}
+                    onPress={() => onStatPress && onStatPress(item.key)}
+                    style={[
+                      styles.statCard,
+                      styles.staffStatCardCompact,
+                      { 
+                        backgroundColor: item.bgColor, 
+                        borderRadius: 8, 
+                        padding: 8, 
+                        borderWidth: 0, 
+                        borderColor: 'transparent',
+                        minHeight: 56
+                      }
+                    ]}
+                  >
+                    <Text style={[
+                      styles.statValue,
+                      styles.staffStatValueCompact,
+                      {
+                        color: item.color,
+                        fontSize: 20,
+                        lineHeight: 24,
+                        letterSpacing: -0.5,
+                        marginBottom: 1,
+                        fontWeight: '700',
+                        textShadowColor: 'transparent',
+                        textShadowOffset: {width:0, height:0},
+                        textShadowRadius: 0
+                      }
+                    ]}>
+                      {item.value}
+                    </Text>
+                    <Text style={[
+                      styles.statLabel,
+                      styles.staffStatLabelCompact,
+                      {
+                        color: '#64748B',
+                        fontSize: 10,
+                        textAlign: 'center',
+                        textTransform: 'none',
+                        fontWeight: '600',
+                        marginTop: 0
+                      }
+                    ]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
           </View>
         </View>
       ) : (
@@ -415,26 +516,32 @@ const styles = StyleSheet.create({
   },
   staffStatsMainContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 12,
-    marginHorizontal: 6,
-    marginVertical: 8,
+    borderRadius: 10,
+    padding: 10,
+    marginHorizontal: 8,
+    marginVertical: 6,
     width: '100%',
     alignSelf: 'center',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 2,
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   staffStatsGridCompact: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 0,
     paddingHorizontal: 0,
+  },
+  doctorStatsGridCompact: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 0,
+    justifyContent: 'space-between',
   },
   staffStatItemCompact: {
     marginBottom: 0,
@@ -507,6 +614,45 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#0F172A',
+  },
+  // Compact Doctor Greeting Styles
+  doctorGreetingCompact: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  doctorGreetingTextCompact: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#111827',
+    lineHeight: 16,
+  },
+  doctorDateTimeCompact: {
+    alignItems: 'flex-end',
+    marginLeft: 12,
+  },
+  doctorDateCompact: {
+    fontSize: 10,
+    fontWeight: '500',
+    color: '#6B7280',
+    marginBottom: 2,
+  },
+  doctorTimeCompact: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#3B82F6',
+  },
+  doctorStatCardCompact: {
+    padding: 6,
+    minHeight: 50,
+  },
+  doctorStatsMainContainer: {
+    marginHorizontal: 8,
+    padding: 10,
   },
   motivationalText: {
     fontSize: 13,

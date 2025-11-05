@@ -1,5 +1,5 @@
 import React, { useEffect, useState, memo, useMemo, useCallback } from 'react';
-import { View, Text, TouchableOpacity, TextInput, StyleSheet, Platform, useWindowDimensions, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, StyleSheet, Platform, useWindowDimensions, Modal, FlatList } from 'react-native';
 import { AppointmentFilters as AppointmentFiltersType, AppointmentStatus, UserRole } from '../../types/appointment.types';
 import { appointmentTheme, getRoleTheme, commonStyles } from '../../theme';
 
@@ -186,22 +186,22 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
       setSelectedMonth(monthStr);
       setSelectedYear(String(y));
 
-      onFiltersChange({
-        ...filters,
-        dateFrom: firstDay,
-        dateTo: lastDay,
-      });
+      // Immediately update filters - create new object to avoid stale state
+      const newFilters = { ...filters };
+      newFilters.dateFrom = firstDay;
+      newFilters.dateTo = lastDay;
+      onFiltersChange(newFilters);
 
       if (onMonthYearChange) {
         onMonthYearChange(m, y);
       }
     } else {
       // Card View → All Months (clear month range) and keep current year in local UI
-      onFiltersChange({
-        ...filters,
-        dateFrom: undefined,
-        dateTo: undefined,
-      });
+      // Create new filters object with dateFrom/dateTo explicitly removed
+      const newFilters = { ...filters };
+      delete newFilters.dateFrom;
+      delete newFilters.dateTo;
+      onFiltersChange(newFilters);
 
       // Represent "All Months" in the local dropdown
       setSelectedMonth('ALL');
@@ -327,12 +327,20 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                   activeOpacity={1}
                   onPress={() => setShowMonthDropdown(false)}
                 >
-                  <View style={styles.modalContent}>
+                  <View 
+                    style={styles.modalContent}
+                    onStartShouldSetResponder={() => true}
+                    onResponderTerminationRequest={() => false}
+                  >
                     {monthOptions.map((option) => (
                       <TouchableOpacity
                         key={option.value}
                         style={styles.modalOption}
-                        onPress={() => handleMonthSelect(option.value)}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          handleMonthSelect(option.value);
+                        }}
+                        activeOpacity={0.7}
                         accessibilityRole="button"
                         accessible={true}
                         {...(isWeb ? { 'aria-label': option.label } : {})}
@@ -374,9 +382,11 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                   onPress={() => setShowYearDropdown(false)}
                 >
                   <View style={styles.modalContent}>
-                    {yearOptions.map((option) => (
+                    <FlatList
+                      data={yearOptions}
+                      keyExtractor={(item) => item.value}
+                      renderItem={({ item: option }) => (
                       <TouchableOpacity
-                        key={option.value}
                         style={styles.modalOption}
                         onPress={() => handleYearSelect(option.value)}
                         accessibilityRole="button"
@@ -385,7 +395,14 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                       >
                         <Text style={styles.modalOptionText}>{option.label}</Text>
                       </TouchableOpacity>
-                    ))}
+                      )}
+                      initialNumToRender={3}
+                      maxToRenderPerBatch={2}
+                      windowSize={3}
+                      removeClippedSubviews={true}
+                      nestedScrollEnabled={true}
+                      style={{ flexGrow: 0 }}
+                    />
                   </View>
                 </TouchableOpacity>
               </Modal>
@@ -517,12 +534,20 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                   activeOpacity={1}
                   onPress={() => setShowMonthDropdown(false)}
                 >
-                  <View style={styles.modalContent}>
+                  <View 
+                    style={styles.modalContent}
+                    onStartShouldSetResponder={() => true}
+                    onResponderTerminationRequest={() => false}
+                  >
                     {monthOptions.map((option) => (
                       <TouchableOpacity
                         key={option.value}
                         style={styles.modalOption}
-                        onPress={() => handleMonthSelect(option.value)}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          handleMonthSelect(option.value);
+                        }}
+                        activeOpacity={0.7}
                         accessibilityRole="button"
                         accessible={true}
                         {...(isWeb ? { 'aria-label': option.label } : {})}
@@ -580,9 +605,11 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                   onPress={() => setShowYearDropdown(false)}
                 >
                   <View style={styles.modalContent}>
-                    {yearOptions.map((option) => (
+                    <FlatList
+                      data={yearOptions}
+                      keyExtractor={(item) => item.value}
+                      renderItem={({ item: option }) => (
                       <TouchableOpacity
-                        key={option.value}
                         style={styles.modalOption}
                         onPress={() => handleYearSelect(option.value)}
                         accessibilityRole="button"
@@ -591,7 +618,14 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                       >
                         <Text style={styles.modalOptionText}>{option.label}</Text>
                       </TouchableOpacity>
-                    ))}
+                      )}
+                      initialNumToRender={3}
+                      maxToRenderPerBatch={2}
+                      windowSize={3}
+                      removeClippedSubviews={true}
+                      nestedScrollEnabled={true}
+                      style={{ flexGrow: 0 }}
+                    />
                   </View>
                 </TouchableOpacity>
               </Modal>
@@ -732,12 +766,20 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                 activeOpacity={1}
                 onPress={() => setShowMonthDropdown(false)}
               >
-                <View style={styles.modalContent}>
+                <View 
+                  style={styles.modalContent}
+                  onStartShouldSetResponder={() => true}
+                  onResponderTerminationRequest={() => false}
+                >
                   {monthOptions.map((option) => (
                     <TouchableOpacity
                       key={option.value}
                       style={styles.modalOption}
-                      onPress={() => handleMonthSelect(option.value)}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        handleMonthSelect(option.value);
+                      }}
+                      activeOpacity={0.7}
                       accessibilityRole="button"
                       accessible={true}
                       {...(isWeb ? { 'aria-label': option.label } : {})}
@@ -1037,6 +1079,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     minWidth: 200,
     maxWidth: 300,
+    maxHeight: 550, // Increased to fit all 13 month options (All Months + 12 months) without scrolling
+    // Each option: ~42px (padding 20px + text ~20px + border 1px) * 13 items = ~546px + modal padding = ~550px
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
