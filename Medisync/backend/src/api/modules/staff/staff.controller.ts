@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { pool } from '../../../config/database';
 import { socketService } from '../../../services/socket.service';
 import { sendPushNotification, getBestUserPushToken } from '../notifications/notifications.controller';
+import { sendAppointmentApprovalEmail } from '../../../services/email.service';
 import * as doctorService from '../doctor/doctor.service';
 
 export const getAllAppointments = async (req: Request, res: Response) => {
@@ -407,47 +408,144 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'Appointment not found' });
     }
 
-    // Get patient and doctor user_ids for socket notifications
-    const fullQuery = await pool.query(`
-      SELECT a.*, 
-        p.user_id as patient_user_id,
-        d.user_id as doctor_user_id
-      FROM appointments a
-      JOIN patients p ON a.patient_id = p.id
-      JOIN doctors d ON a.doctor_id = d.id
-      WHERE a.id = $1
-    `, [id]);
+    // Get patient and doctor user_ids for socket notifications, plus email and appointment details
+    let fullQuery;
+    try {
+      fullQuery = await pool.query(`
+        SELECT 
+          a.*,
+          a.appointment_date,
+          a.reason_for_visit,
+          p.user_id as patient_user_id,
+          p.first_name as patient_first_name,
+          p.last_name as patient_last_name,
+          p.email as patient_email_direct,
+          p.relationship_to_user,
+          pu.email as patient_email_from_user,
+          d.user_id as doctor_user_id,
+          d.first_name as doctor_first_name,
+          d.middle_name as doctor_middle_name,
+          d.last_name as doctor_last_name,
+          d.specialization as doctor_specialization,
+          -- For dependents, get primary patient email
+          primary_patient.first_name as primary_first_name,
+          primary_patient.last_name as primary_last_name,
+          primary_patient.email as primary_email_direct,
+          primary_pu.email as primary_email_from_user
+        FROM appointments a
+        JOIN patients p ON a.patient_id = p.id
+        LEFT JOIN users pu ON p.user_id = pu.id
+        JOIN doctors d ON a.doctor_id = d.id
+        LEFT JOIN patients primary_patient ON (
+          (p.relationship_to_user != 'SELF' AND p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+          OR
+          (p.relationship_to_user != 'SELF' AND p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
+          OR
+          (p.relationship_to_user = 'SELF' AND primary_patient.id = p.id)
+        )
+        LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
+        WHERE a.id = $1
+      `, [id]);
+    } catch (queryError: any) {
+      console.error('Error fetching appointment details for notifications:', queryError);
+      // Continue without email/notifications if query fails
+      fullQuery = { rows: [] };
+    }
 
     if (fullQuery.rows.length > 0 && (global as any).io) {
-      const full = fullQuery.rows[0];
-      const io = (global as any).io;
-      
-      // Notify patient
-      if (full.patient_user_id) {
-        io.to(`appointment:patient:${full.patient_user_id}`).emit('appointment:updated', { appointment: full });
+      try {
+        const full = fullQuery.rows[0];
+        const io = (global as any).io;
+        
+        // Notify patient
+        if (full.patient_user_id) {
+          io.to(`appointment:patient:${full.patient_user_id}`).emit('appointment:updated', { appointment: full });
+        }
+        // Notify doctor
+        if (full.doctor_user_id) {
+          io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:updated', { appointment: full });
+        }
+        // Global broadcast
+        io.emit('appointment:updated', { appointment: full });
+      } catch (socketError: any) {
+        console.error('Error sending socket notifications:', socketError);
       }
-      // Notify doctor
-      if (full.doctor_user_id) {
-        io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:updated', { appointment: full });
-      }
-      // Global broadcast
-      io.emit('appointment:updated', { appointment: full });
     }
 
     // After updating appointment status
     if (status === 'APPROVED') {
-      console.log('✅ Appointment approved, checking auto-join for appointment:', id);
       try {
-      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
-      await autoJoinQueueIfToday(id);
+        const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+        await autoJoinQueueIfToday(id);
       } catch (autoJoinError: any) {
         // Log error but don't fail the request
-        console.error('⚠️ Auto-join failed but continuing:', autoJoinError);
+        console.error('Auto-join failed but continuing:', autoJoinError);
+      }
+
+      // Send approval email notification (non-blocking)
+      if (fullQuery.rows.length > 0) {
+        // Use setTimeout to make this truly async and not block the response
+        setImmediate(async () => {
+          try {
+            const appointment = fullQuery.rows[0];
+            
+            // Determine patient email and name
+            let patientEmail: string | null = null;
+            let patientFirstName: string = '';
+            
+            if (appointment.relationship_to_user && appointment.relationship_to_user !== 'SELF') {
+              // This is a dependent - use primary patient's email
+              patientEmail = appointment.primary_email_from_user || appointment.primary_email_direct;
+              patientFirstName = appointment.primary_first_name || appointment.patient_first_name || 'Patient';
+            } else {
+              // This is the primary patient
+              patientEmail = appointment.patient_email_from_user || appointment.patient_email_direct;
+              patientFirstName = appointment.patient_first_name || 'Patient';
+            }
+
+            // Only send email if we have an email address
+            if (patientEmail) {
+              try {
+                const doctorName = `${appointment.doctor_first_name || ''} ${appointment.doctor_middle_name || ''} ${appointment.doctor_last_name || ''}`.trim();
+                const appointmentDate = appointment.appointment_date;
+                // No specific time stored, appointments are date-only
+                const appointmentTime: string | null = null;
+                const doctorSpecialization = appointment.doctor_specialization;
+                const reasonForVisit = appointment.reason_for_visit;
+
+                const emailSent = await sendAppointmentApprovalEmail(
+                  patientEmail,
+                  patientFirstName,
+                  appointmentDate,
+                  appointmentTime,
+                  doctorName,
+                  doctorSpecialization,
+                  reasonForVisit
+                );
+
+                if (!emailSent) {
+                  console.error(`Failed to send approval email to ${patientEmail} for appointment ${id}`);
+                }
+              } catch (emailError: any) {
+                // Log error but don't fail the request
+                console.error('Error sending approval email:', emailError);
+              }
+            }
+          } catch (error: any) {
+            console.error('Error in email notification process:', error);
+          }
+        });
       }
     } else if (status === 'CANCELLED') {
-      const { removeFromQueueIfCancelled } = await import('../queue/queue.service');
-      await removeFromQueueIfCancelled(id);
+      try {
+        const { removeFromQueueIfCancelled } = await import('../queue/queue.service');
+        await removeFromQueueIfCancelled(id);
+      } catch (error: any) {
+        console.error('⚠️ Error removing from queue:', error);
+      }
     }
+    
+    // Send response immediately
     res.json(result.rows[0]);
   } catch (error: any) {
     console.error('Error updating appointment status:', error);
