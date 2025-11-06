@@ -885,6 +885,7 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
   try {
     const { patientId } = req.params;
     const doctorUserId = (req as any).user.id;
+    const { page = 1, limit = 20 } = req.query;
     
     if (!patientId) return res.status(400).json({ message: 'patientId is required' });
     
@@ -895,6 +896,20 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
     }
     const doctorId = doctorResult.rows[0].id;
     
+    const pageNum = Number(page);
+    const limitNum = Number(limit);
+    const offset = (pageNum - 1) * limitNum;
+    
+    // Get total count
+    const countResult = await pool.query(
+      `SELECT COUNT(*) as total
+       FROM medical_records mr
+       WHERE mr.patient_id = $1 AND mr.doctor_id = $2`,
+      [patientId, doctorId]
+    );
+    const total = parseInt(countResult.rows[0].total);
+    
+    // Get paginated records
     const result = await pool.query(
       `SELECT 
         mr.record_id, 
@@ -916,10 +931,20 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
       WHERE mr.patient_id = $1 AND mr.doctor_id = $2
-      ORDER BY mr.visit_date DESC, mr.created_at DESC`,
-      [patientId, doctorId]
+      ORDER BY mr.visit_date DESC, mr.created_at DESC
+      LIMIT $3 OFFSET $4`,
+      [patientId, doctorId, limitNum, offset]
     );
-    res.status(200).json(result.rows);
+    
+    res.status(200).json({
+      records: result.rows,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        totalPages: Math.ceil(total / limitNum),
+      },
+    });
   } catch (error: any) {
     console.error('Error in getPatientMedicalRecords:', error);
     res.status(500).json({ message: 'Failed to fetch medical records', error: error.message });
@@ -1036,7 +1061,7 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
   }
 };
 
-// Get all patients for doctor (system-wide access)
+// Get all patients for doctor (system-wide access) - includes primary and dependents
 export const getAllPatients = async (req: Request, res: Response) => {
   try {
     const doctorUserId = (req as any).user.id;
@@ -1051,9 +1076,10 @@ export const getAllPatients = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Only doctors can view all patients.' });
     }
 
-    const { search, page = 1, limit = 50 } = req.query;
+    const { search, page = 1, limit = 1000 } = req.query; // Fetch all, frontend will handle pagination
     const offset = (Number(page) - 1) * Number(limit);
 
+    // Fetch ALL patients (primary and dependents) with primary patient info for dependents
     let query = `
       SELECT 
         p.id,
@@ -1064,14 +1090,34 @@ export const getAllPatients = async (req: Request, res: Response) => {
         p.date_of_birth,
         p.gender,
         p.address,
-        u.email,
-        u.profile_picture_url,
-        u.created_at as user_created_at,
-        u.is_active,
-        u.profile_completed
+        p.relationship_to_user,
+        p.user_id as patient_user_id,
+        p.email as patient_email_direct,
+        p.created_at,
+        pu.email as patient_email,
+        pu.profile_picture_url,
+        pu.created_at as user_created_at,
+        pu.is_active,
+        pu.profile_completed,
+        primary_patient.first_name as primary_first_name,
+        primary_patient.last_name as primary_last_name,
+        primary_patient.email as primary_email_direct,
+        primary_pu.email as primary_email,
+        primary_patient.phone_number as primary_phone,
+        primary_patient.address as primary_address,
+        primary_patient.date_of_birth as primary_date_of_birth,
+        primary_patient.gender as primary_gender
       FROM patients p
-      JOIN users u ON p.user_id = u.id
-      WHERE u.role = 'PATIENT' AND u.is_active = true
+      LEFT JOIN users pu ON p.user_id = pu.id
+      LEFT JOIN patients primary_patient ON (
+        -- Case 1: Dependent has user_id - find primary by same user_id
+        (p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+        OR
+        -- Case 2: Dependent has NULL user_id (partial patient) - find primary by matching email
+        (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
+      )
+      LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
+      WHERE 1=1
     `;
     
     const queryParams: any[] = [];
@@ -1084,7 +1130,7 @@ export const getAllPatients = async (req: Request, res: Response) => {
         p.first_name ILIKE $${paramCount} OR 
         p.last_name ILIKE $${paramCount} OR 
         p.middle_name ILIKE $${paramCount} OR
-        u.email ILIKE $${paramCount} OR
+        COALESCE(pu.email, p.email) ILIKE $${paramCount} OR
         p.phone_number ILIKE $${paramCount}
       )`;
       queryParams.push(`%${search.trim()}%`);
@@ -1092,7 +1138,7 @@ export const getAllPatients = async (req: Request, res: Response) => {
 
     // Add ordering and pagination
     query += `
-      ORDER BY p.first_name ASC, p.last_name ASC
+      ORDER BY p.relationship_to_user = 'SELF' DESC, p.first_name ASC, p.last_name ASC
       LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}
     `;
     
@@ -1104,8 +1150,8 @@ export const getAllPatients = async (req: Request, res: Response) => {
     let countQuery = `
       SELECT COUNT(*) as total
       FROM patients p
-      JOIN users u ON p.user_id = u.id
-      WHERE u.role = 'PATIENT' AND u.is_active = true
+      LEFT JOIN users pu ON p.user_id = pu.id
+      WHERE 1=1
     `;
     
     const countParams: any[] = [];
@@ -1117,7 +1163,7 @@ export const getAllPatients = async (req: Request, res: Response) => {
         p.first_name ILIKE $${countParamCount} OR 
         p.last_name ILIKE $${countParamCount} OR 
         p.middle_name ILIKE $${countParamCount} OR
-        u.email ILIKE $${countParamCount} OR
+        COALESCE(pu.email, p.email) ILIKE $${countParamCount} OR
         p.phone_number ILIKE $${countParamCount}
       )`;
       countParams.push(`%${search.trim()}%`);
@@ -1126,18 +1172,177 @@ export const getAllPatients = async (req: Request, res: Response) => {
     const countResult = await pool.query(countQuery, countParams);
     const total = parseInt(countResult.rows[0].total);
 
+    // Post-processing: For dependents without primary patient info, try to find it
+    const processedRows = await Promise.all(result.rows.map(async (row: any) => {
+      // If this is a dependent and we don't have complete primary patient info
+      if (row.relationship_to_user && 
+          row.relationship_to_user !== 'SELF' && 
+          row.relationship_to_user !== 'PRIMARY' &&
+          (!row.primary_first_name || !row.primary_email)) {
+        
+        // Strategy 1: If dependent has user_id, find primary by user_id
+        if (row.patient_user_id) {
+          const primaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+             FROM patients 
+             WHERE user_id = $1 
+             AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+            [row.patient_user_id]
+          );
+          
+          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+            const primary = primaryRes.rows[0];
+            let primaryEmail = primary.email;
+            if (primary.user_id) {
+              const userRes = await pool.query(
+                'SELECT email FROM users WHERE id = $1',
+                [primary.user_id]
+              );
+              if (userRes.rowCount && userRes.rowCount > 0) {
+                primaryEmail = userRes.rows[0].email;
+              }
+            }
+            
+            row.primary_first_name = primary.first_name;
+            row.primary_last_name = primary.last_name;
+            row.primary_email = primaryEmail || primary.email;
+            row.primary_phone = primary.phone_number;
+            row.primary_address = primary.address;
+            row.primary_date_of_birth = primary.date_of_birth;
+            row.primary_gender = primary.gender;
+          }
+        }
+        // Strategy 2: If dependent has email, find primary by email
+        else if (row.patient_email_direct || row.patient_email) {
+          const emailToSearch = row.patient_email || row.patient_email_direct;
+          const primaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+             FROM patients 
+             WHERE email = $1 
+             AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+            [emailToSearch]
+          );
+          
+          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+            const primary = primaryRes.rows[0];
+            let primaryEmail = primary.email;
+            if (primary.user_id) {
+              const userRes = await pool.query(
+                'SELECT email FROM users WHERE id = $1',
+                [primary.user_id]
+              );
+              if (userRes.rowCount && userRes.rowCount > 0) {
+                primaryEmail = userRes.rows[0].email;
+              }
+            }
+            
+            row.primary_first_name = primary.first_name;
+            row.primary_last_name = primary.last_name;
+            row.primary_email = primaryEmail || primary.email;
+            row.primary_phone = primary.phone_number;
+            row.primary_address = primary.address;
+            row.primary_date_of_birth = primary.date_of_birth;
+            row.primary_gender = primary.gender;
+          }
+        }
+        // Strategy 3: If dependent has phone number, find primary by phone number
+        else if (row.phone_number) {
+          const primaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+             FROM patients 
+             WHERE phone_number = $1 
+             AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+            [row.phone_number]
+          );
+          
+          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+            const primary = primaryRes.rows[0];
+            let primaryEmail = primary.email;
+            if (primary.user_id) {
+              const userRes = await pool.query(
+                'SELECT email FROM users WHERE id = $1',
+                [primary.user_id]
+              );
+              if (userRes.rowCount && userRes.rowCount > 0) {
+                primaryEmail = userRes.rows[0].email;
+              }
+            }
+            
+            row.primary_first_name = primary.first_name;
+            row.primary_last_name = primary.last_name;
+            row.primary_email = primaryEmail || primary.email;
+            row.primary_phone = primary.phone_number;
+            row.primary_address = primary.address;
+            row.primary_date_of_birth = primary.date_of_birth;
+            row.primary_gender = primary.gender;
+          }
+        }
+        // Strategy 4: Find primary by creation time proximity (if dependent was created close to a primary)
+        else if (row.created_at) {
+          // Find the primary patient created closest to this dependent (within 1 hour)
+          const primaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id, created_at
+             FROM patients 
+             WHERE relationship_to_user = 'SELF'
+             AND ABS(EXTRACT(EPOCH FROM (created_at - $1::timestamp))) < 3600
+             ORDER BY ABS(EXTRACT(EPOCH FROM (created_at - $1::timestamp)))
+             LIMIT 1`,
+            [row.created_at]
+          );
+          
+          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+            const primary = primaryRes.rows[0];
+            let primaryEmail = primary.email;
+            if (primary.user_id) {
+              const userRes = await pool.query(
+                'SELECT email FROM users WHERE id = $1',
+                [primary.user_id]
+              );
+              if (userRes.rowCount && userRes.rowCount > 0) {
+                primaryEmail = userRes.rows[0].email;
+              }
+            }
+            
+            row.primary_first_name = primary.first_name;
+            row.primary_last_name = primary.last_name;
+            row.primary_email = primaryEmail || primary.email;
+            row.primary_phone = primary.phone_number;
+            row.primary_address = primary.address;
+            row.primary_date_of_birth = primary.date_of_birth;
+            row.primary_gender = primary.gender;
+          }
+        }
+      }
+      
+      return row;
+    }));
+
     // Format response
-    const patients = result.rows.map((row: any) => ({
+    const patients = processedRows.map((row: any) => ({
       id: row.id,
       firstName: row.first_name,
       middleName: row.middle_name,
       lastName: row.last_name,
-      email: row.email,
+      email: row.patient_email || row.patient_email_direct || null,
       phoneNumber: row.phone_number,
       dateOfBirth: row.date_of_birth,
       gender: row.gender,
       address: row.address,
       profilePictureUrl: row.profile_picture_url,
+      relationshipToUser: row.relationship_to_user,
+      userId: row.patient_user_id,
+      primaryPatient: (row.primary_first_name || row.primary_last_name || row.primary_email || row.primary_email_direct || row.primary_phone) ? {
+        firstName: row.primary_first_name,
+        lastName: row.primary_last_name,
+        email: row.primary_email || row.primary_email_direct || null,
+        phoneNumber: row.primary_phone,
+        address: row.primary_address,
+        dateOfBirth: row.primary_date_of_birth,
+        gender: row.primary_gender,
+      } : undefined,
       userCreatedAt: row.user_created_at,
       isActive: row.is_active,
       profileCompleted: row.profile_completed,

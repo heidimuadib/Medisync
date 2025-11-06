@@ -1,598 +1,460 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
+  FlatList,
   TouchableOpacity,
   TextInput,
   Alert,
   ActivityIndicator,
   RefreshControl,
-  Modal,
-  Image,
-  Linking,
+  InteractionManager,
 } from 'react-native';
-import { fetchAllPatients, fetchPatientMedicalRecords, addPatientMedicalRecord } from '../../../services/doctorService';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/AuthContext';
-
-// Import file pickers
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
-
-interface MedicalRecord {
-  record_id: string;
-  patient_id: string;
-  doctor_id: string;
-  appointment_id?: string;
-  visit_date: string;
-  chief_complaint?: string;
-  diagnosis?: string;
-  treatment_prescription?: string;
-  lab_requests?: string;
-  notes?: string;
-  document_url?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-interface Patient {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phoneNumber: string;
-  dateOfBirth: string;
-  gender: string;
-  address: string;
-  profilePictureUrl?: string;
-}
+import { usePatients } from './hooks/usePatients';
+import { useMedicalRecords } from './hooks/useMedicalRecords';
+import PatientCard from './components/PatientCard';
+import MedicalRecordCard from './components/MedicalRecordCard';
+import MedicalRecordModal from './components/MedicalRecordModal';
+import MedicalRecordDetailsModal from './components/MedicalRecordDetailsModal';
+import PatientDetailsModal from './components/PatientDetailsModal';
+import { formatDate } from './utils/date.utils';
+import type { Patient } from './types/patient.types';
+import type { MedicalRecord } from './types/patient.types';
 
 export default function PatientListScreen() {
   const { user } = useAuth();
-  const [patients, setPatients] = useState<Patient[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
-  const [medicalRecords, setMedicalRecords] = useState<MedicalRecord[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newRecord, setNewRecord] = useState({
-    doctor_id: user?.id || '',
-    appointment_id: '',
-    visit_date: new Date().toISOString().split('T')[0],
-    chief_complaint: '',
-    diagnosis: '',
-    treatment_prescription: '',
-    lab_requests: '',
-    notes: ''
-  });
-  const [selectedFile, setSelectedFile] = useState<any>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [selectedPatientForDetails, setSelectedPatientForDetails] = useState<Patient | null>(null);
+  const [showRecordDetailsModal, setShowRecordDetailsModal] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<MedicalRecord | null>(null);
 
-  const fetchAllPatientsData = async () => {
-    try {
-      const data = await fetchAllPatients();
-      // data.patients is an array of all patients
-      const patientsList = (data.patients || []).map((patient: any) => ({
-        id: patient.id,
-        firstName: patient.firstName || '',
-        lastName: patient.lastName || '',
-        email: patient.email || '',
-        phoneNumber: patient.phoneNumber || '',
-        dateOfBirth: patient.dateOfBirth || '',
-        gender: patient.gender || '',
-        address: patient.address || '',
-        profilePictureUrl: patient.profilePictureUrl || undefined,
-      }));
-      setPatients(patientsList);
-    } catch (error) {
-      console.error('Error fetching all patients:', error);
-      setPatients([]);
-    }
-  };
+  const { patients, loading, loadingMore, hasMore, getFilteredPatients, loadMore, onRefresh: refreshPatients } = usePatients();
+  const { 
+    medicalRecords, 
+    loading: recordsLoading, 
+    loadingMore: recordsLoadingMore,
+    refreshing, 
+    submitting,
+    hasMore: recordsHasMore,
+    initialFetchComplete,
+    fetchRecords, 
+    loadMore: loadMoreRecords,
+    onRefresh, 
+    addRecord,
+  } = useMedicalRecords(selectedPatient?.id);
 
-  // Fetch all patients in the system
-  useEffect(() => {
-    fetchAllPatientsData();
-  }, []);
+  const filteredPatients = useMemo(() => getFilteredPatients(searchQuery), [patients, searchQuery, getFilteredPatients]);
+  const filteredRecords = useMemo(() => {
+    if (!searchQuery.trim()) return medicalRecords;
+    const query = searchQuery.toLowerCase();
+    return medicalRecords.filter(record => {
+      // Search in text fields
+      const matchesText = 
+        (record.chief_complaint || '').toLowerCase().includes(query) ||
+        (record.diagnosis || '').toLowerCase().includes(query) ||
+        (record.treatment_prescription || '').toLowerCase().includes(query) ||
+        (record.notes || '').toLowerCase().includes(query);
+      
+      // Search in date - format the date and check if query matches
+      if (record.visit_date) {
+        try {
+          const formattedDate = formatDate(record.visit_date).toLowerCase();
+          const rawDate = record.visit_date.toLowerCase();
+          const dateMatches = formattedDate.includes(query) || rawDate.includes(query);
+          return matchesText || dateMatches;
+        } catch (error) {
+          // If date parsing fails, just check text fields
+          return matchesText;
+        }
+      }
+      
+      return matchesText;
+    });
+  }, [medicalRecords, searchQuery]);
 
-  const searchPatients = async (query: string) => {
-    try {
-      setIsSearching(true);
-      const data = await fetchAllPatients(query);
-      const patientsList = (data.patients || []).map((patient: any) => ({
-        id: patient.id,
-        firstName: patient.firstName || '',
-        lastName: patient.lastName || '',
-        email: patient.email || '',
-        phoneNumber: patient.phoneNumber || '',
-        dateOfBirth: patient.dateOfBirth || '',
-        gender: patient.gender || '',
-        address: patient.address || '',
-        profilePictureUrl: patient.profilePictureUrl || undefined,
-      }));
-      setPatients(patientsList);
-    } catch (error) {
-      console.error('Error searching patients:', error);
-      setPatients([]);
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
-  const fetchRecords = async (patientId: string) => {
-    try {
-      setLoading(true);
-      console.log('Fetching medical records for patient:', patientId);
-      const records = await fetchPatientMedicalRecords(patientId);
-      console.log('Medical records received:', records);
-      setMedicalRecords(records);
-    } catch (error: any) {
-      console.error('Error fetching medical records:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to fetch medical records';
-      Alert.alert('Error', `Failed to fetch medical records: ${errorMessage}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onRefresh = async () => {
-    if (selectedPatient) {
-      setRefreshing(true);
-      await fetchRecords(selectedPatient.id);
-      setRefreshing(false);
-    }
-  };
-
-  const handlePatientSelect = (patient: Patient) => {
+  const handlePatientSelect = useCallback((patient: Patient) => {
+    // Direct synchronous state update for instant UI response
     setSelectedPatient(patient);
     setSearchQuery('');
-    fetchRecords(patient.id);
-  };
+  }, []);
 
   const handleSearchChange = (text: string) => {
     setSearchQuery(text);
-    if (text.trim()) {
-      // Debounce search to avoid too many API calls
-      const timeoutId = setTimeout(() => {
-        searchPatients(text);
-      }, 300);
-      return () => clearTimeout(timeoutId);
-    } else {
-      // If search is empty, fetch all patients
-      fetchAllPatientsData();
-    }
   };
 
-  const handleAddRecord = async () => {
-    if (!selectedPatient || !newRecord.chief_complaint.trim()) {
-      Alert.alert('Error', 'Please enter a chief complaint for the medical record');
+  const handleAddRecord = async (recordData: any, file: any) => {
+    if (!selectedPatient) {
+      Alert.alert('Error', 'No patient selected');
       return;
     }
-    try {
-      setSubmitting(true);
-      const recordData = {
-        ...newRecord,
-        doctor_id: user?.id || '',
-        document: selectedFile,
-      };
-      await addPatientMedicalRecord(selectedPatient.id, recordData);
-      await fetchRecords(selectedPatient.id);
-      setNewRecord({
-        doctor_id: user?.id || '',
-        appointment_id: '',
-        visit_date: new Date().toISOString().split('T')[0],
-        chief_complaint: '',
-        diagnosis: '',
-        treatment_prescription: '',
-        lab_requests: '',
-        notes: ''
-      });
-      setSelectedFile(null);
+    const success = await addRecord(selectedPatient.id, user?.id || '', recordData, file);
+    if (success) {
       setShowAddModal(false);
       Alert.alert('Success', 'Medical record added successfully');
-    } catch (error) {
-      console.error('Error adding medical record:', error);
-      Alert.alert('Error', 'Failed to add medical record');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const pickDocument = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'image/jpeg', 'image/png'],
-        copyToCacheDirectory: true,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        setSelectedFile(result.assets[0]);
-      }
-    } catch (error) {
-      console.error('Error picking document:', error);
-      Alert.alert('Error', 'Failed to pick document');
-    }
-  };
-
-  const pickImage = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 1,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        setSelectedFile(result.assets[0]);
-      }
-    } catch (error) {
-      console.error('Error picking image:', error);
-      Alert.alert('Error', 'Failed to pick image');
     }
   };
 
   const openDocument = (documentUrl: string) => {
-    // In a real app, you'd handle opening PDFs/images
     Alert.alert('Document', `Would open: ${documentUrl}`);
   };
 
+  const handleDetailsPress = (patient: Patient) => {
+    setSelectedPatientForDetails(patient);
+    setShowDetailsModal(true);
+  };
 
-  const filteredRecords = medicalRecords.filter(record =>
-    (record.chief_complaint || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (record.diagnosis || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (record.treatment_prescription || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (record.notes || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleMedicalRecordsPress = (patient: Patient) => {
+    // Navigate to medical records for this patient
+    handlePatientSelect(patient);
+  };
 
-  if (!selectedPatient) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Patient Medical Records</Text>
-          <Text style={styles.headerSubtitle}>Select a patient to view their medical records</Text>
-        </View>
+  const handleRecordPress = useCallback((record: MedicalRecord) => {
+    setSelectedRecord(record);
+    setShowRecordDetailsModal(true);
+  }, []);
 
-        <View style={styles.searchContainer}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search patients..."
-            value={searchQuery}
-            onChangeText={handleSearchChange}
-            placeholderTextColor="#9ca3af"
-          />
-          {isSearching && (
-            <ActivityIndicator size="small" color="#3b82f6" style={styles.searchLoader} />
-          )}
-        </View>
+  const handleCloseRecordDetails = useCallback(() => {
+    setShowRecordDetailsModal(false);
+    setSelectedRecord(null);
+  }, []);
 
-        <ScrollView style={styles.patientsList} showsVerticalScrollIndicator={false}>
-          {patients.map((patient) => (
-            <TouchableOpacity
-              key={patient.id}
-              style={styles.patientCard}
-              onPress={() => handlePatientSelect(patient)}
-            >
-              <View style={styles.patientInfo}>
-                <View style={styles.patientAvatar}>
-                  <Text style={styles.patientInitials}>
-                    {patient.firstName[0]}{patient.lastName[0]}
-                  </Text>
-                </View>
-                <View style={styles.patientDetails}>
-                  <Text style={styles.patientName}>
-                    {patient.firstName} {patient.lastName}
-                  </Text>
-                  <Text style={styles.patientEmail}>{patient.email}</Text>
-                  <Text style={styles.patientPhone}>{patient.phoneNumber}</Text>
-                </View>
-              </View>
-              <View style={styles.arrowContainer}>
-                <Text style={styles.arrow}>›</Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-    );
-  }
+  const renderPatientCard = useCallback(({ item }: { item: Patient }) => (
+    <PatientCard 
+      patient={item} 
+      onPress={handlePatientSelect}
+      onDetailsPress={handleDetailsPress}
+      onMedicalRecordsPress={handleMedicalRecordsPress}
+    />
+  ), [handlePatientSelect, handleDetailsPress, handleMedicalRecordsPress]);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => setSelectedPatient(null)}
-        >
-          <Text style={styles.backButtonText}>← Back</Text>
-        </TouchableOpacity>
-        <View style={styles.patientHeader}>
-          <Text style={styles.headerTitle}>
-            {selectedPatient.firstName} {selectedPatient.lastName}
-          </Text>
-          <Text style={styles.headerSubtitle}>Medical Records</Text>
-        </View>
-        <TouchableOpacity
-          style={styles.addButton}
-          onPress={() => setShowAddModal(true)}
-        >
-          <Text style={styles.addButtonText}>+ Add</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={styles.container}>
+        {/* Patient List View - Keep mounted but hidden when viewing records */}
+        <View style={[
+          styles.viewContainer,
+          selectedPatient && { opacity: 0, pointerEvents: 'none' as const, position: 'absolute' as const, zIndex: -1 }
+        ]}>
+            <View style={styles.header}>
+              <View style={styles.headerLeft}>
+                <View style={styles.headerIconContainer}>
+                  <MaterialIcons name="people" size={24} color="#3b82f6" />
+                </View>
+                <View style={styles.headerContent}>
+                  <Text style={styles.headerTitle}>Patients</Text>
+                  <Text style={styles.headerSubtitle}>Select a patient to view their medical records</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.searchContainer}>
+              <View style={styles.searchInputContainer}>
+                <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Search patients by name, email, or phone..."
+                  value={searchQuery}
+                  onChangeText={handleSearchChange}
+                  placeholderTextColor="#94a3b8"
+                />
+              </View>
+            </View>
+
+            {loading && patients.length === 0 ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color="#3b82f6" />
+                <Text style={styles.loadingText}>Loading patients...</Text>
+              </View>
+            ) : filteredPatients.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyStateIcon}>👥</Text>
+                <Text style={styles.emptyStateTitle}>No Patients Found</Text>
+                <Text style={styles.emptyStateText}>
+                  {searchQuery ? 'No patients match your search.' : 'No patients available.'}
+                </Text>
+              </View>
+            ) : (
+              <FlatList
+                data={filteredPatients}
+                renderItem={renderPatientCard}
+                keyExtractor={(item) => item.id}
+                style={styles.patientsList}
+                contentContainerStyle={styles.patientsListContent}
+                showsVerticalScrollIndicator={false}
+                initialNumToRender={10}
+                maxToRenderPerBatch={5}
+                windowSize={5}
+                removeClippedSubviews={true}
+                updateCellsBatchingPeriod={50}
+                onEndReached={loadMore}
+                onEndReachedThreshold={0.5}
+                ListFooterComponent={
+                  loadingMore ? (
+                    <View style={styles.loadMoreContainer}>
+                      <ActivityIndicator size="small" color="#3b82f6" />
+                      <Text style={styles.loadMoreText}>Loading more patients...</Text>
+                    </View>
+                  ) : null
+                }
+                refreshControl={
+                  <RefreshControl
+                    refreshing={loading && patients.length > 0}
+                    onRefresh={refreshPatients}
+                    colors={['#3b82f6']}
+                  />
+                }
+              />
+            )}
+          </View>
+
+        {/* Medical Records View - Keep mounted but hidden when viewing patients */}
+        <View style={[
+          styles.viewContainer,
+          !selectedPatient && { opacity: 0, pointerEvents: 'none' as const, position: 'absolute' as const, zIndex: -1 }
+        ]}>
+            <View style={styles.header}>
+              <View style={styles.headerLeft}>
+                <TouchableOpacity
+                  style={styles.backButton}
+                  onPress={() => {
+                    // Direct synchronous state update for instant UI response
+                    setSelectedPatient(null);
+                    setSearchQuery('');
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <MaterialIcons name="arrow-back" size={22} color="#3b82f6" />
+                </TouchableOpacity>
+                <View style={styles.headerIconContainer}>
+                  <MaterialIcons name="medical-services" size={22} color="#3b82f6" />
+                </View>
+                <View style={styles.patientHeader}>
+                  <Text style={styles.headerTitle} numberOfLines={1}>
+                    {selectedPatient?.firstName} {selectedPatient?.lastName}
+                  </Text>
+                  <Text style={styles.headerSubtitle}>Medical Records</Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                style={styles.addButton}
+                onPress={() => setShowAddModal(true)}
+                activeOpacity={0.8}
+              >
+                <MaterialIcons name="add" size={18} color="#ffffff" />
+                <Text style={styles.addButtonText}>Add</Text>
+              </TouchableOpacity>
+            </View>
 
       <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search medical records..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholderTextColor="#9ca3af"
-        />
+        <View style={styles.searchInputContainer}>
+          <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search medical records..."
+            value={searchQuery}
+            onChangeText={handleSearchChange}
+            placeholderTextColor="#94a3b8"
+          />
+        </View>
       </View>
 
-      {loading ? (
+      {recordsLoading && filteredRecords.length === 0 ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#3b82f6" />
           <Text style={styles.loadingText}>Loading medical records...</Text>
         </View>
       ) : (
-        <ScrollView
+        <FlatList
+          data={filteredRecords}
+          renderItem={({ item: record }) => (
+            <MedicalRecordCard
+              record={record}
+              patient={selectedPatient ? {
+                firstName: selectedPatient.firstName || '',
+                lastName: selectedPatient.lastName || '',
+                dateOfBirth: selectedPatient.dateOfBirth || '',
+                address: selectedPatient.address || '',
+              } : undefined}
+              onPress={() => handleRecordPress(record)}
+              onDocumentPress={openDocument}
+            />
+          )}
+          keyExtractor={(item) => item.record_id}
           style={styles.recordsList}
+          contentContainerStyle={styles.recordsListContent}
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
-        >
-          {filteredRecords.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyStateIcon}>📋</Text>
-              <Text style={styles.emptyStateTitle}>No Medical Records</Text>
-              <Text style={styles.emptyStateText}>
-                {searchQuery ? 'No records match your search.' : 'No medical records found for this patient.'}
-              </Text>
-              {!searchQuery && (
-                <TouchableOpacity
-                  style={styles.emptyStateButton}
-                  onPress={() => setShowAddModal(true)}
-                >
-                  <Text style={styles.emptyStateButtonText}>Add First Record</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          ) : (
-            filteredRecords.map((record) => (
-              <View key={record.record_id} style={styles.recordCard}>
-                <View style={styles.recordHeader}>
-                  <Text style={styles.recordTitle}>
-                    {record.chief_complaint || 'Medical Record'}
-                  </Text>
-                  <Text style={styles.recordDate}>
-                    {new Date(record.visit_date).toLocaleDateString()}
-                  </Text>
-                </View>
-                
-                {record.diagnosis && (
-                  <View style={styles.recordSection}>
-                    <Text style={styles.recordSectionTitle}>Diagnosis:</Text>
-                    <Text style={styles.recordSectionText}>{record.diagnosis}</Text>
-                  </View>
-                )}
-                
-                {record.treatment_prescription && (
-                  <View style={styles.recordSection}>
-                    <Text style={styles.recordSectionTitle}>Treatment:</Text>
-                    <Text style={styles.recordSectionText}>{record.treatment_prescription}</Text>
-                  </View>
-                )}
-                
-                {record.lab_requests && (
-                  <View style={styles.recordSection}>
-                    <Text style={styles.recordSectionTitle}>Lab Requests:</Text>
-                    <Text style={styles.recordSectionText}>{record.lab_requests}</Text>
-                  </View>
-                )}
-                
-                {record.notes && (
-                  <View style={styles.recordSection}>
-                    <Text style={styles.recordSectionTitle}>Notes:</Text>
-                    <Text style={styles.recordSectionText}>{record.notes}</Text>
-                  </View>
-                )}
-                
-                {record.document_url && (
+          initialNumToRender={3}
+          maxToRenderPerBatch={5}
+          windowSize={10}
+          removeClippedSubviews={false}
+          updateCellsBatchingPeriod={50}
+          onEndReached={loadMoreRecords}
+          onEndReachedThreshold={0.3}
+          maintainVisibleContentPosition={{
+            minIndexForVisible: 0,
+          }}
+          ListEmptyComponent={
+            // Only show empty state after initial fetch is complete
+            initialFetchComplete ? (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyStateIcon}>📋</Text>
+                <Text style={styles.emptyStateTitle}>No Medical Records</Text>
+                <Text style={styles.emptyStateText}>
+                  {searchQuery ? 'No records match your search.' : 'No medical records found for this patient.'}
+                </Text>
+                {!searchQuery && (
                   <TouchableOpacity
-                    style={styles.documentButton}
-                    onPress={() => openDocument(record.document_url!)}
+                    style={styles.emptyStateButton}
+                    onPress={() => setShowAddModal(true)}
                   >
-                    <Text style={styles.documentButtonText}>📎 View Document</Text>
+                    <Text style={styles.emptyStateButtonText}>Add First Record</Text>
                   </TouchableOpacity>
                 )}
               </View>
-            ))
-          )}
-        </ScrollView>
+            ) : null
+          }
+          ListFooterComponent={
+            // Only show loading indicator when actually loading MORE pages (page 2+), not initial load
+            recordsLoadingMore && medicalRecords.length > 0 ? (
+              <View style={styles.loadMoreContainer}>
+                <ActivityIndicator size="small" color="#3b82f6" />
+                <Text style={styles.loadMoreText}>Loading more records...</Text>
+              </View>
+            ) : null
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => selectedPatient && onRefresh(selectedPatient.id || '')}
+              colors={['#3b82f6']}
+            />
+          }
+        />
       )}
-
-      {/* Add Record Modal */}
-      <Modal
-        visible={showAddModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-      >
-        <View style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity
-              style={styles.modalCancelButton}
-              onPress={() => setShowAddModal(false)}
-            >
-              <Text style={styles.modalCancelText}>Cancel</Text>
-            </TouchableOpacity>
-            <Text style={styles.modalTitle}>Add Medical Record</Text>
-            <TouchableOpacity
-              style={styles.modalSaveButton}
-              onPress={handleAddRecord}
-              disabled={submitting || !newRecord.chief_complaint.trim()}
-            >
-              <Text style={[
-                styles.modalSaveText,
-                (!newRecord.chief_complaint.trim() || submitting) && styles.modalSaveTextDisabled
-              ]}>
-                {submitting ? 'Saving...' : 'Save'}
-              </Text>
-            </TouchableOpacity>
+            <MedicalRecordModal
+              visible={showAddModal}
+              onClose={() => setShowAddModal(false)}
+              onSubmit={handleAddRecord}
+              submitting={submitting}
+            />
           </View>
 
-          <ScrollView style={styles.modalContent}>
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Visit Date *</Text>
-              <TextInput
-                style={styles.textInput}
-                value={newRecord.visit_date}
-                onChangeText={(text) => setNewRecord({ ...newRecord, visit_date: text })}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor="#9ca3af"
-              />
-            </View>
+        <PatientDetailsModal
+          visible={showDetailsModal}
+          patient={selectedPatientForDetails}
+          onClose={() => {
+            setShowDetailsModal(false);
+            setSelectedPatientForDetails(null);
+          }}
+        />
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Chief Complaint *</Text>
-              <TextInput
-                style={[styles.textInput, styles.textArea]}
-                value={newRecord.chief_complaint}
-                onChangeText={(text) => setNewRecord({ ...newRecord, chief_complaint: text })}
-                placeholder="Enter chief complaint"
-                placeholderTextColor="#9ca3af"
-                multiline
-                numberOfLines={3}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Diagnosis</Text>
-              <TextInput
-                style={[styles.textInput, styles.textArea]}
-                value={newRecord.diagnosis}
-                onChangeText={(text) => setNewRecord({ ...newRecord, diagnosis: text })}
-                placeholder="Enter diagnosis"
-                placeholderTextColor="#9ca3af"
-                multiline
-                numberOfLines={3}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Treatment/Prescription</Text>
-              <TextInput
-                style={[styles.textInput, styles.textArea]}
-                value={newRecord.treatment_prescription}
-                onChangeText={(text) => setNewRecord({ ...newRecord, treatment_prescription: text })}
-                placeholder="Enter treatment or prescription details"
-                placeholderTextColor="#9ca3af"
-                multiline
-                numberOfLines={4}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Lab Requests</Text>
-              <TextInput
-                style={[styles.textInput, styles.textArea]}
-                value={newRecord.lab_requests}
-                onChangeText={(text) => setNewRecord({ ...newRecord, lab_requests: text })}
-                placeholder="Enter lab requests"
-                placeholderTextColor="#9ca3af"
-                multiline
-                numberOfLines={3}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Notes</Text>
-              <TextInput
-                style={[styles.textInput, styles.textArea]}
-                value={newRecord.notes}
-                onChangeText={(text) => setNewRecord({ ...newRecord, notes: text })}
-                placeholder="Enter additional notes"
-                placeholderTextColor="#9ca3af"
-                multiline
-                numberOfLines={4}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Document (Optional)</Text>
-              {selectedFile ? (
-                <View style={styles.selectedFileContainer}>
-                  <Text style={styles.selectedFileName}>{selectedFile.name}</Text>
-                  <TouchableOpacity
-                    style={styles.removeFileButton}
-                    onPress={() => setSelectedFile(null)}
-                  >
-                    <Text style={styles.removeFileText}>Remove</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View style={styles.fileButtonsContainer}>
-                  <TouchableOpacity style={styles.fileButton} onPress={pickDocument}>
-                    <Text style={styles.fileButtonText}>📄 Pick Document</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.fileButton} onPress={pickImage}>
-                    <Text style={styles.fileButtonText}>📷 Pick Image</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-          </ScrollView>
-        </View>
-      </Modal>
-    </View>
+        <MedicalRecordDetailsModal
+          visible={showRecordDetailsModal}
+          record={selectedRecord}
+          patient={selectedPatient ? {
+            firstName: selectedPatient.firstName || '',
+            lastName: selectedPatient.lastName || '',
+            dateOfBirth: selectedPatient.dateOfBirth || '',
+            address: selectedPatient.address || '',
+          } : undefined}
+          onClose={handleCloseRecordDetails}
+          onDocumentPress={openDocument}
+        />
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
   },
+  viewContainer: {
+    flex: 1,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
+    paddingTop: 12,
+    paddingBottom: 12,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
+    borderBottomColor: '#e2e8f0',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  headerIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   backButton: {
-    marginRight: 15,
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: 'transparent',
   },
-  backButtonText: {
-    fontSize: 16,
-    color: '#3b82f6',
-    fontWeight: '600',
-  },
-  patientHeader: {
+  headerContent: {
     flex: 1,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#111827',
-    marginBottom: 4,
+    color: '#1e293b',
+    marginBottom: 2,
+    letterSpacing: -0.3,
   },
   headerSubtitle: {
-    fontSize: 14,
-    color: '#6b7280',
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '500',
+    lineHeight: 18,
+  },
+  patientHeader: {
+    flex: 1,
+    marginLeft: 4,
   },
   addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#3b82f6',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+    gap: 6,
+    shadowColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
   },
   addButtonText: {
     color: '#ffffff',
@@ -601,82 +463,59 @@ const styles = StyleSheet.create({
   },
   searchContainer: {
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingTop: 16,
+    paddingBottom: 16,
     backgroundColor: '#ffffff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    borderRadius: 16,
+    marginHorizontal: 16,
+    marginTop: 8,
+  },
+  searchInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  searchIcon: {
+    marginRight: 12,
   },
   searchInput: {
-    backgroundColor: '#f9fafb',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#111827',
     flex: 1,
+    fontSize: 15,
+    color: '#0f172a',
+    fontWeight: '500',
+    padding: 0,
+    lineHeight: 20,
   },
   searchLoader: {
-    marginLeft: 12,
+    marginLeft: 10,
   },
   patientsList: {
     flex: 1,
+  },
+  patientsListContent: {
     paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
   },
-  patientCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    boxShadow: '0px 1px 4px rgba(0,0,0,0.05)',
-    elevation: 1,
-  },
-  patientInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  patientAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#3b82f6',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  patientInitials: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  patientDetails: {
+  recordsList: {
     flex: 1,
   },
-  patientName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 2,
-  },
-  patientEmail: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 2,
-  },
-  patientPhone: {
-    fontSize: 14,
-    color: '#6b7280',
-  },
-  arrowContainer: {
-    marginLeft: 12,
-  },
-  arrow: {
-    fontSize: 20,
-    color: '#9ca3af',
+  recordsListContent: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
   },
   loadingContainer: {
     flex: 1,
@@ -687,11 +526,8 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#6b7280',
-  },
-  recordsList: {
-    flex: 1,
-    paddingHorizontal: 20,
+    color: '#64748b',
+    fontWeight: '500',
   },
   emptyState: {
     alignItems: 'center',
@@ -704,185 +540,36 @@ const styles = StyleSheet.create({
   emptyStateTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#111827',
+    color: '#1e293b',
     marginBottom: 8,
   },
   emptyStateText: {
     fontSize: 16,
-    color: '#6b7280',
+    color: '#64748b',
     textAlign: 'center',
     marginBottom: 24,
+    paddingHorizontal: 40,
   },
   emptyStateButton: {
     backgroundColor: '#3b82f6',
     paddingHorizontal: 24,
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 12,
   },
   emptyStateButtonText: {
     color: '#ffffff',
     fontWeight: '600',
     fontSize: 16,
   },
-  recordCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    boxShadow: '0px 1px 4px rgba(0,0,0,0.05)',
-    elevation: 1,
-  },
-  recordHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  recordTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
-    flex: 1,
-    marginRight: 12,
-  },
-  recordDate: {
-    fontSize: 12,
-    color: '#6b7280',
-  },
-  recordDescription: {
-    fontSize: 14,
-    color: '#4b5563',
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  recordSection: {
-    marginBottom: 12,
-  },
-  recordSectionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 4,
-  },
-  recordSectionText: {
-    fontSize: 14,
-    color: '#6b7280',
-    lineHeight: 20,
-  },
-  documentButton: {
-    backgroundColor: '#f3f4f6',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-  },
-  documentButtonText: {
-    fontSize: 14,
-    color: '#3b82f6',
-    fontWeight: '500',
-  },
-  modalContainer: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  modalHeader: {
-    flexDirection: 'row',
+  loadMoreContainer: {
+    paddingVertical: 20,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
+    justifyContent: 'center',
   },
-  modalCancelButton: {
-    paddingVertical: 8,
-  },
-  modalCancelText: {
-    fontSize: 16,
-    color: '#6b7280',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  modalSaveButton: {
-    paddingVertical: 8,
-  },
-  modalSaveText: {
-    fontSize: 16,
-    color: '#3b82f6',
-    fontWeight: '600',
-  },
-  modalSaveTextDisabled: {
-    color: '#9ca3af',
-  },
-  modalContent: {
-    flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-  },
-  inputGroup: {
-    marginBottom: 24,
-  },
-  inputLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  textInput: {
-    backgroundColor: '#f9fafb',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#111827',
-  },
-  textArea: {
-    height: 100,
-    textAlignVertical: 'top',
-  },
-  selectedFileContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f3f4f6',
-    padding: 12,
-    borderRadius: 8,
-  },
-  selectedFileName: {
-    flex: 1,
+  loadMoreText: {
+    marginTop: 8,
     fontSize: 14,
-    color: '#111827',
-  },
-  removeFileButton: {
-    marginLeft: 12,
-  },
-  removeFileText: {
-    fontSize: 14,
-    color: '#ef4444',
-    fontWeight: '500',
-  },
-  fileButtonsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  fileButton: {
-    flex: 1,
-    backgroundColor: '#f3f4f6',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  fileButtonText: {
-    fontSize: 14,
-    color: '#111827',
+    color: '#64748b',
     fontWeight: '500',
   },
 });
-
-
