@@ -217,11 +217,12 @@ export default function ChatLayout({
             maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
             contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8 }}
             showsVerticalScrollIndicator={false}
-          removeClippedSubviews={true}
-          maxToRenderPerBatch={10}
-          windowSize={10}
-          initialNumToRender={15}
-          updateCellsBatchingPeriod={50}
+          removeClippedSubviews={Platform.OS === 'android'}
+          maxToRenderPerBatch={20}
+          windowSize={21}
+          initialNumToRender={25}
+          updateCellsBatchingPeriod={100}
+          legacyImplementation={false}
           />
       </Animated.View>
 
