@@ -145,13 +145,14 @@ router.get('/conversations', protect, async (req, res) => {
         COALESCE(d.last_name, p.last_name, s.last_name, '') as last_name,
         m.content as lastMessage, 
         m.created_at as lastMessageTime,
+        m.sender_id as lastMessageSenderId,
         COALESCE(un.unreadCount, 0) AS unreadCount
       FROM users u
       LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
       LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
       LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
       LEFT JOIN LATERAL (
-        SELECT content, created_at FROM messages
+        SELECT content, created_at, sender_id FROM messages
         WHERE (sender_id = u.id AND receiver_id = $1) OR (sender_id = $1 AND receiver_id = u.id)
         ORDER BY created_at DESC LIMIT 1
       ) m ON TRUE

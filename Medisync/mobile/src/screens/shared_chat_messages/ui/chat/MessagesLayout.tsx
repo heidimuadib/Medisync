@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, FlatList, Platform, StyleSheet, ScrollView, Image } from 'react-native';
 import type { Contact } from '../../types/chat.types';
 import ChatSettingsModal from '../settings/ChatSettingsModal';
@@ -14,14 +14,35 @@ interface Props {
   conversations: Contact[];
   onSelect: (c: Contact) => void;
   formatTimeAgo: (iso?: string) => string;
+  currentUserId?: string; // Current user ID to determine if last message was sent by current user
 }
 
 export default function MessagesLayout(props: Props) {
-  const { userName, initials, loading, searchQuery, onSearchChange, contacts, conversations, onSelect, formatTimeAgo } = props;
+  const { userName, initials, loading, searchQuery, onSearchChange, contacts, conversations, onSelect, formatTimeAgo, currentUserId } = props;
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0); // Force re-render when contacts update
+  const prevContactsHashRef = useRef<string>('');
+
   // Always show all contacts (doctors + staff), but sort so active conversations appear first
   const data = useMemo(() => {
-    const list = [...contacts];
+    // Deduplicate contacts by ID to prevent duplicate keys
+    const contactMap = new Map<string, any>();
+    contacts.forEach(contact => {
+      const key = `${contact.role || ''}_${contact.id}`;
+      if (!contactMap.has(key)) {
+        contactMap.set(key, contact);
+      } else {
+        // If duplicate exists, prefer the one with more recent lastMessageTime
+        const existing = contactMap.get(key);
+        const existingTime = existing?.lastMessageTime ? new Date(existing.lastMessageTime).getTime() : 0;
+        const newTime = contact?.lastMessageTime ? new Date(contact.lastMessageTime).getTime() : 0;
+        if (newTime > existingTime) {
+          contactMap.set(key, contact);
+        }
+      }
+    });
+    
+    const list = Array.from(contactMap.values());
     list.sort((a: any, b: any) => {
       const ta = a?.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
       const tb = b?.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
@@ -30,29 +51,58 @@ export default function MessagesLayout(props: Props) {
       const bn = `${b.first_name || ''} ${b.last_name || ''}`.trim().toLowerCase();
       return an.localeCompare(bn);
     });
+    // Filter out contacts with no messages (no lastMessage and no lastMessageTime)
+    // But keep them if they're in the contacts list (so users can still start new conversations)
     return list;
+  }, [contacts, refreshKey]);
+
+  // Force re-sort when contacts data changes
+  useEffect(() => {
+    // Create a hash of contact IDs and last message times to detect changes
+    const contactsHash = contacts.map(c => `${c.id}-${c.lastMessageTime || ''}-${c.lastMessage || ''}-${c.lastMessageSenderId || ''}-${c.unreadCount || 0}`).join('|');
+    
+    // Only update if hash actually changed
+    if (contactsHash !== prevContactsHashRef.current) {
+      prevContactsHashRef.current = contactsHash;
+      setRefreshKey(prev => prev + 1);
+    }
   }, [contacts]);
+
+  // Listen for contacts refresh events to force re-render
+  useEffect(() => {
+    const handleRefresh = () => {
+      setRefreshKey(prev => prev + 1);
+    };
+
+    // Web
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('contacts:refresh', handleRefresh);
+    }
+    // Native
+    try {
+      // @ts-ignore
+      const RN = require('react-native');
+      if (RN?.DeviceEventEmitter?.addListener) {
+        const sub = RN.DeviceEventEmitter.addListener('contacts:refresh', handleRefresh);
+        return () => {
+          if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            window.removeEventListener('contacts:refresh', handleRefresh);
+          }
+          sub?.remove?.();
+        };
+      }
+    } catch {}
+
+    return () => {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('contacts:refresh', handleRefresh);
+      }
+    };
+  }, []);
 
   // Quick carousel can still show the most recent 12 items from the sorted list
   const carousel = data.slice(0, 12);
 
-  useEffect(() => {
-    try {
-      console.log('[MessagesLayout] props summary:', {
-        loading,
-        searchQuery,
-        contacts: contacts.length,
-        conversations: conversations.length,
-        data: data.length,
-        firstData: data[0] ? {
-          id: (data[0] as any).id,
-          name: `${(data[0] as any).first_name} ${(data[0] as any).last_name}`,
-          lastMessage: (data[0] as any).lastMessage,
-          lastMessageTime: (data[0] as any).lastMessageTime,
-        } : null,
-      });
-    } catch {}
-  }, [loading, searchQuery, contacts, conversations]);
 
   // Force re-render every minute to keep relative time fresh (e.g., "Just now" → "2m ago")
   useEffect(() => {
@@ -111,28 +161,49 @@ export default function MessagesLayout(props: Props) {
         <FlatList
           data={data}
           keyExtractor={item => `${item.role || ''}_${item.id}`}
+          extraData={refreshKey}
           renderItem={({ item }) => (
             <TouchableOpacity onPress={() => onSelect(item)} style={styles.contactRow}>
               <View style={styles.contactAvatar}>
                 <Text style={styles.contactAvatarText}>{`${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase()}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.contactName, item.unreadCount ? styles.contactNameUnread : styles.contactNameRead]}>
+                {(() => {
+                  // Determine if last message was sent by current user
+                  const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
+                  // Apply bold only if: receiver sent it AND it's unread. If I sent it, always gray.
+                  const isUnread = !lastMessageByMe && item.unreadCount && item.unreadCount > 0;
+                  
+                  return (
+                    <>
+                      <Text style={[styles.contactName, isUnread ? styles.contactNameUnread : styles.contactNameRead]}>
                   {`${item.first_name || ''} ${item.last_name || ''}`.trim() || 'Unknown'}
                 </Text>
                 {item.lastMessage ? (
-                  <Text numberOfLines={1} style={item.unreadCount ? styles.contactLastMessageUnread : styles.contactLastMessageRead}>
+                        <Text numberOfLines={1} style={isUnread ? styles.contactLastMessageUnread : styles.contactLastMessageRead}>
                     {item.lastMessage}
                   </Text>
                 ) : (
                   <Text numberOfLines={1} style={styles.contactLastMessageRead}>No messages yet</Text>
                 )}
+                    </>
+                  );
+                })()}
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={item.unreadCount ? styles.timeAgoUnread : styles.timeAgo}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
-                {item.unreadCount ? (
+                {(() => {
+                  const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
+                  const isUnread = !lastMessageByMe && item.unreadCount && item.unreadCount > 0;
+                  
+                  return (
+                    <>
+                      <Text style={isUnread ? styles.timeAgoUnread : styles.timeAgo}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
+                      {item.unreadCount && item.unreadCount > 0 ? (
                   <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{item.unreadCount}</Text></View>
                 ) : null}
+                    </>
+                  );
+                })()}
               </View>
             </TouchableOpacity>
           )}

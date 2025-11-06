@@ -72,6 +72,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
             onSelect={handleSelect}
             formatTimeAgo={formatLastMessageTime}
             loading={loading}
+            currentUserId={user?.id}
           />
         </View>
       );
@@ -115,6 +116,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
           onSelect={handleSelect}
           formatTimeAgo={formatLastMessageTime}
           loading={loading}
+          currentUserId={user?.id}
         />
       </View>
       <View style={styles.rightPanel}>

@@ -26,18 +26,48 @@ export async function fetchMessages(otherUserId: string, page: number = 1, limit
 	
 	const data = res.data;
 	const messages = Array.isArray(data.messages) ? data.messages : [];
-	console.log('[fetchMessages] RAW:', messages.map((m: any) => ({id: m.id, sender: m.sender_id ?? m.senderId, receiver: m.receiver_id ?? m.receiverId, content: m.content})));
 	
 	return {
-		messages: messages.map((m: any) => ({
+		messages: messages.map((m: any) => {
+			// Get timestamp from various possible fields
+			let timestamp = m.created_at ?? m.timestamp ?? m.sent_at;
+			
+			// Ensure timestamp is in ISO string format
+			if (timestamp) {
+				try {
+					if (timestamp instanceof Date) {
+						timestamp = timestamp.toISOString();
+					} else if (typeof timestamp === 'string') {
+						// Validate it's a valid date string
+						const date = new Date(timestamp);
+						if (!isNaN(date.getTime())) {
+							timestamp = date.toISOString();
+						} else {
+							timestamp = new Date().toISOString(); // Fallback to current time
+						}
+					} else {
+						timestamp = new Date().toISOString(); // Fallback to current time
+					}
+				} catch (error) {
+					timestamp = new Date().toISOString(); // Fallback to current time
+				}
+			} else {
+				// No timestamp provided, use current time
+				timestamp = new Date().toISOString();
+			}
+			
+			return {
 			id: String(m.id),
 			senderId: String(m.sender_id ?? m.senderId),
 			receiverId: String(m.receiver_id ?? m.receiverId),
 			content: m.content ?? m.messageText,
-			timestamp: (m.created_at ?? m.timestamp ?? m.sent_at),
+				timestamp: timestamp,
 			isRead: Boolean(m.is_read ?? m.isRead),
 			status: 'read',
-		})),
+			senderName: m.sender_name ?? m.senderName,
+			senderAvatar: m.sender_avatar ?? m.senderAvatar,
+			};
+		}),
 		pagination: data.pagination || { hasMore: false }
 	};
 }

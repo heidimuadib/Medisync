@@ -13,6 +13,7 @@ export interface Contact {
 	// Conversation meta (optional)
 	lastMessage?: string;
 	lastMessageTime?: string; // ISO string
+	lastMessageSenderId?: string; // ID of who sent the last message
 	unreadCount?: number;
 	isOnline?: boolean;
 	lastSeen?: string;
@@ -28,6 +29,8 @@ export interface Message {
 	timestamp: string; // ISO string
 	isRead: boolean;
 	status?: MessageStatus;
+	senderName?: string; // Name of the sender
+	senderAvatar?: string; // Profile picture URL of the sender
 }
 
 export interface RoleConfig {

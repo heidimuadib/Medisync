@@ -21,13 +21,12 @@ export function useChat(contact: Contact | null) {
   const messagesEndRef = useRef<any>(null);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const markAsReadRef = useRef<Set<string>>(new Set());
+  const clearedUnreadRef = useRef<string | null>(null);
 
   // Stable room id for this chat (patient <-> doctor/staff)
   const roomId = useMemo(
     () => {
-      console.log('[chat] buildRoomId RAW:', { myUserObj: user, contactObj: contact });
       const rid = (user?.id && contact?.id ? buildRoomId(user.id, contact.id) : '');
-      console.log('[chat] buildRoomId:', { myUserId: user?.id, otherUserId: contact?.id, roomId: rid});
       return rid;
     },
     [user?.id, contact?.id]
@@ -50,21 +49,38 @@ export function useChat(contact: Contact | null) {
 		if (append) {
 			setLoadingMore(true);
 		} else {
-			setLoading(true);
+			// Don't set loading for initial load - let FlatList render progressively
+			setLoading(false);
 		}
 		
-		console.log('[chat] FETCH MESSAGES', { myUserId: user?.id, contactObj: contact, page, append });
 		try {
-			const result = await fetchMessages(contact.id, page, 50);
-			console.log('[chat] FETCH RESULT', { count: result?.messages?.length, sample: result?.messages?.[0] });
+			// Initial load: only fetch what's visible on screen (~20-25 messages)
+			// Subsequent loads: fetch more for pagination
+			const limit = append ? 50 : 25;
+			const result = await fetchMessages(contact.id, page, limit);
 			const newMessages = result.messages;
+			
+			const sortedMessages = dedupeAndSort(newMessages);
 			
 			if (append) {
 				// When loading more (older messages), prepend to existing messages
-				setMessages(prev => dedupeAndSort([...newMessages, ...prev]));
+				setMessages(prev => {
+					const combined = dedupeAndSort([...newMessages, ...prev]);
+					// Update session cache (keep last 100 messages max for performance)
+					const cacheKey = roomId;
+					const cacheLimit = 100;
+					const toCache = combined.slice(-cacheLimit);
+					sessionMessageCache.set(cacheKey, toCache);
+					return combined;
+				});
 			} else {
 				// Initial load or refresh - replace all messages
-				setMessages(dedupeAndSort(newMessages));
+				setMessages(sortedMessages);
+				// Update session cache (keep last 100 messages max for performance)
+				const cacheKey = roomId;
+				const cacheLimit = 100;
+				const toCache = sortedMessages.slice(-cacheLimit);
+				sessionMessageCache.set(cacheKey, toCache);
 			}
 			
 			setHasMoreMessages(result.pagination.hasMore);
@@ -99,11 +115,60 @@ export function useChat(contact: Contact | null) {
 	useEffect(() => {
 		setHasLoadedOnce(false);
 		markAsReadRef.current.clear();
-		setMessages([]); // Always clear, to ensure we trust only server next
-		setLoading(true);
-		if (!contact?.id || !roomId) { setMessages([]); setLoading(false); return; }
+		clearedUnreadRef.current = null;
+		
+		if (!contact?.id || !roomId) { 
+			setMessages([]); 
+			setLoading(false); 
+			setHasLoadedOnce(true);
+			return; 
+		}
+		
+		// Show cached messages immediately if available (for instant display)
+		const cacheKey = roomId;
+		const cached = sessionMessageCache.get(cacheKey);
+		if (cached && cached.length > 0) {
+			// Show last 25 messages from cache immediately
+			const recentCached = cached.slice(-25);
+			setMessages(recentCached);
+			setHasLoadedOnce(true);
+		} else {
+			setMessages([]);
+		}
+		
+		// Load fresh messages in background (only what's visible)
 		loadMessages();
 	}, [contact?.id, roomId, dedupeAndSort, loadMessages]);
+
+	// When messages become empty (all deleted), update contacts list to clear lastMessage
+	useEffect(() => {
+		// Only trigger if we've loaded once, have no messages, and have a contact
+		// Also check that we're not in initial loading state
+		if (hasLoadedOnce && !loading && messages.length === 0 && contact?.id) {
+			// Clear lastMessage for this contact in the conversation list
+			try {
+				if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+					window.dispatchEvent(new CustomEvent('chat:messages_cleared', { detail: { contactId: contact.id } }));
+				}
+				// @ts-ignore
+				const RN = require('react-native');
+				if (RN?.DeviceEventEmitter?.emit) {
+					RN.DeviceEventEmitter.emit('chat:messages_cleared', { contactId: contact.id });
+				}
+				// Also trigger a silent refresh to get updated data from backend
+				invalidateContactsCache();
+				if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+					window.dispatchEvent(new Event('contacts:refresh'));
+				}
+				if (RN?.DeviceEventEmitter?.emit) {
+					RN.DeviceEventEmitter.emit('contacts:refresh');
+				}
+			} catch {}
+		}
+	}, [hasLoadedOnce, loading, messages.length, contact?.id]);
+	
+	// Mark all unread messages as read when chat opens and messages are loaded
+	// This effect is moved after markAsRead is defined to avoid initialization error
 
 	useEffect(() => {
 		let mounted = true;
@@ -111,9 +176,6 @@ export function useChat(contact: Contact | null) {
 			const s = await createSocket();
 			if (!mounted || !s) return;
 			setSocketInstance(s);
-			if (s && roomId) {
-				console.log('[chat] socket attempting join:', { roomId, myUserId: user?.id });
-			}
 		})();
 		return () => { mounted = false; };
 	}, []);
@@ -123,14 +185,18 @@ export function useChat(contact: Contact | null) {
 		socketInstance.emit('chat:join', { roomId });
 
 		const onMessage = (msg: any) => {
+			// Ensure we have a valid timestamp - use sent_at, timestamp, or current time as fallback
+			const msgTimestamp = msg.sent_at || msg.timestamp || new Date().toISOString();
 			const mapped: Message = {
 				id: String(msg.id),
 				senderId: String(msg.senderId),
 				receiverId: String(msg.receiverId),
 				content: msg.messageText,
-				timestamp: msg.sent_at,
+				timestamp: msgTimestamp,
 				isRead: false,
 				status: 'delivered',
+				senderName: msg.senderName || msg.sender_name,
+				senderAvatar: msg.senderAvatar || msg.sender_avatar,
 			};
 			setMessages((prev) => {
 				// Prefer replacing a recent optimistic message from the same sender/content
@@ -214,11 +280,10 @@ export function useChat(contact: Contact | null) {
 		if (roomId) {
 			// Avoid overwriting a non-empty cache with an empty list during initial mount
 			if (messages.length === 0 && (sessionMessageCache.get(roomId)?.length || 0) > 0) {
-				console.log('[CACHE][SKIP_EMPTY] roomId:', roomId);
+				// Skip cache update
 			} else {
 				sessionMessageCache.set(roomId, messages);
 			}
-			console.log('[CACHE][UPDATE] roomId:', roomId, 'size:', messages.length, 'first3:', messages.slice(0,3).map(m=>m.id));
 		}
 	}, [messages, roomId]);
 
@@ -229,7 +294,6 @@ export function useChat(contact: Contact | null) {
 		function handleGlobalContactsRefresh() {
 			// Only reload if there's an active chat (contact && user)
 			if (contact?.id && user?.id) {
-				console.log('[useChat] contacts:refresh event - refetching chat messages...');
 				loadMessages();
 			}
 		}
@@ -284,7 +348,6 @@ export function useChat(contact: Contact | null) {
 		setMessages((prev) => [...prev, optimistic]);
 		setNewMessage('');
 		
-		console.log('[chat] Sending message:', { roomId, myUserId: user?.id, receiverId: contact.id, content: newMessage.trim() });
 		const emitData = { roomId, receiverId: contact.id, messageText: optimistic.content };
 		socketInstance.emit('chat:message', emitData);
 		
@@ -332,7 +395,102 @@ export function useChat(contact: Contact | null) {
     } catch {}
 	}, [socketInstance, roomId]);
 
-	const formatTime = (t: string) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+	// Mark all unread messages as read when chat opens and messages are loaded
+	useEffect(() => {
+		if (!hasLoadedOnce || !socketInstance || !contact?.id || !user?.id || messages.length === 0) {
+			return;
+		}
+		
+		// Only clear once per contact
+		if (clearedUnreadRef.current === contact.id) {
+			return;
+		}
+		
+		// Get all unread messages for this conversation
+		const unreadMessages = messages.filter(m => 
+			String(m.receiverId) === String(user.id) && 
+			!m.isRead && 
+			!markAsReadRef.current.has(m.id)
+		);
+		
+		// Mark each unread message as read
+		unreadMessages.forEach(m => {
+			markAsRead(m.id);
+			markAsReadRef.current.add(m.id);
+		});
+		
+		// Clear unread count for this contact immediately (even if no unread messages, to sync state)
+		clearedUnreadRef.current = contact.id;
+		try {
+			if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+				window.dispatchEvent(new CustomEvent('chat:opened', { detail: { contactId: contact.id } }));
+			}
+			// @ts-ignore
+			const RN = require('react-native');
+			if (RN?.DeviceEventEmitter?.emit) {
+				RN.DeviceEventEmitter.emit('chat:opened', { contactId: contact.id });
+			}
+		} catch {}
+	}, [hasLoadedOnce, messages, socketInstance, contact?.id, user?.id, markAsRead]);
+
+	const formatTime = (t: string | number | null | undefined) => {
+		// Handle empty, null, undefined, or invalid values
+		if (!t || t === '0' || t === '' || t === 'null' || t === 'undefined' || t === 0) {
+			return '';
+		}
+		
+		// Convert to string if it's a number
+		const timestampStr = typeof t === 'number' ? String(t) : t;
+		let msgTime: Date;
+		
+		// Handle if it's a numeric string (timestamp in milliseconds or seconds)
+		if (!isNaN(Number(timestampStr)) && !isNaN(parseFloat(timestampStr))) {
+			const numValue = Number(timestampStr);
+			// If it's a very small number (like 0), it's invalid
+			if (numValue === 0 || numValue < 1000000000) {
+				return '';
+			}
+			// If it's in seconds, convert to milliseconds
+			const timestamp = numValue < 1000000000000 ? numValue * 1000 : numValue;
+			msgTime = new Date(timestamp);
+			if (isNaN(msgTime.getTime())) {
+				return '';
+			}
+		} else {
+			try {
+				msgTime = new Date(timestampStr);
+				// Check if date is valid
+				if (isNaN(msgTime.getTime())) {
+					return '';
+				}
+			} catch (error) {
+				return '';
+			}
+		}
+		
+		// Check if message is from today
+		const today = new Date();
+		const isToday = msgTime.toDateString() === today.toDateString();
+		
+		if (isToday) {
+			// Show time for today's messages (e.g., "4:00 PM")
+			const hours = msgTime.getHours();
+			const minutes = msgTime.getMinutes();
+			if (isNaN(hours) || isNaN(minutes)) {
+				return '';
+			}
+			const ampm = hours >= 12 ? 'PM' : 'AM';
+			const displayHours = hours % 12 || 12;
+			const displayMinutes = minutes.toString().padStart(2, '0');
+			return `${displayHours}:${displayMinutes} ${ampm}`;
+		} else {
+			// Show date for messages from other days (e.g., "Nov 6")
+			const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+			const month = months[msgTime.getMonth()];
+			const day = msgTime.getDate();
+			return `${month} ${day}`;
+		}
+	};
 	const formatDate = (t: string) => { const d = new Date(t); const today = new Date(); const y = new Date(today); y.setDate(y.getDate() - 1); if (d.toDateString() === today.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday'; return d.toLocaleDateString(); };
 	const getInitials = (name: string) => name.split(' ').map(n => n[0]).join('').toUpperCase();
 

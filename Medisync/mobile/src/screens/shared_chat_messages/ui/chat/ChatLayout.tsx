@@ -17,6 +17,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { Message } from '../../types/chat.types';
+import MessageAvatar from './MessageAvatar';
 
 interface Props {
   contactName: string;
@@ -50,7 +51,6 @@ export default function ChatLayout({
   userId,
   messages,
   newMessage,
-  loading,
   isTyping,
   onBack,
   onCall,
@@ -73,8 +73,8 @@ export default function ChatLayout({
   const [inputHeight, setInputHeight] = useState(50);
   const keyboardHeightAnim = useRef(new Animated.Value(0)).current;
   const [isAtBottom, setIsAtBottom] = useState(true);
+  const [timeKey, setTimeKey] = useState(0);
 
-  // Reliable scroll to bottom: double scroll, with delay to handle layout timing
   const reliableScrollToBottom = (animated = true) => {
     requestAnimationFrame(() => {
       listRef.current?.scrollToOffset({ offset: 0, animated });
@@ -84,13 +84,11 @@ export default function ChatLayout({
     });
   };
 
-  // Track bottom position (for inverted list, offset ~0 means bottom)
   const handleListScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
-    setIsAtBottom(y < 80); // less strict buffer for isAtBottom
+    setIsAtBottom(y < 80);
   };
 
-  // Keyboard animate spacer and scroll if already bottom
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -115,20 +113,24 @@ export default function ChatLayout({
     return () => { showSub.remove(); hideSub.remove(); };
   }, [isAtBottom, keyboardHeightAnim]);
 
-  // New messages → only if at bottom
   useEffect(() => { if (messages.length > 0 && isAtBottom) reliableScrollToBottom(); }, [messages, isAtBottom]);
 
-  // After initial load completes, ensure we jump to the latest message
   useEffect(() => {
     if (hasLoadedOnce) reliableScrollToBottom(false);
   }, [hasLoadedOnce]);
 
-  // Handle content size change to reinforce auto-scroll reliability for FlatList
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimeKey(prev => prev + 1);
+    }, 60000);
+    
+    return () => clearInterval(interval);
+  }, []);
+
   const handleListContentSizeChange = (w: number, h: number) => {
     if (messages.length > 0 && isAtBottom) reliableScrollToBottom(false);
   };
 
-  // Handle TextInput content size (event-based signature)
   const handleInputContentSizeChange = (e: any) => {
     const h = Math.min(100, Math.max(40, e?.nativeEvent?.contentSize?.height ?? 40));
     setInputHeight(h);
@@ -164,42 +166,63 @@ export default function ChatLayout({
 
       {/* MESSAGES (inverted FlatList) */}
       <Animated.View style={{ flex: 1, paddingBottom: Animated.add(keyboardHeightAnim, new Animated.Value(70)) }}>
-        {!hasLoadedOnce && loading && messages.length === 0 ? (
-          <View style={styles.loading}><ActivityIndicator size="large" color="#3b82f6" /></View>
-        ) : (
           <FlatList
             ref={listRef}
-            data={[...messages].reverse()} // messages are already deduped/sorted in the hook
+          data={[...messages].reverse()}
             inverted
             keyExtractor={(m) => `${m.id}`}
             ListEmptyComponent={null}
             ListHeaderComponent={null}
-            renderItem={({ item: m, index }) => {
+          renderItem={({ item: m }) => {
               const mine = String(m.senderId) === String(userId);
+            const timeDisplay = formatTime(m.timestamp || '');
+            const senderName = (m.senderName && m.senderName.trim().length > 1) ? m.senderName : contactName;
+            const senderAvatar = m.senderAvatar || contactAvatar;
+            
               return (
-                <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginVertical: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginVertical: 4 }}>
+                {!mine && (
+                  <View style={{ marginLeft: 0, marginRight: -2, marginBottom: 4 }}>
+                    <MessageAvatar name={senderName} src={senderAvatar} size={32} />
+                  </View>
+                )}
+                <View style={{ flex: 1, alignItems: mine ? 'flex-end' : 'flex-start' }}>
                   <View style={[styles.bubble, { backgroundColor: mine ? '#0084ff' : '#f0f0f0', borderBottomRightRadius: mine ? 4 : 18, borderBottomLeftRadius: mine ? 18 : 4 }]}>
-                    <Text style={{ color: mine ? 'white' : '#000', fontSize: 15 }}>{m.content}</Text>
-                    <Text style={{ color: mine ? 'rgba(255,255,255,0.7)' : '#999', fontSize: 11, marginTop: 4 }}>{formatTime(m.timestamp)}</Text>
+                    <Text style={{ color: mine ? 'white' : '#000', fontSize: 15, lineHeight: 20 }}>{m.content}</Text>
+                    {timeDisplay ? (
+                      <Text style={{ 
+                        color: mine ? 'rgba(255,255,255,0.85)' : '#64748b', 
+                        fontSize: 11, 
+                        marginTop: 4,
+                        fontWeight: '500',
+                        textAlign: 'right'
+                      }}>{timeDisplay}</Text>
+                    ) : null}
+                  </View>
                   </View>
                 </View>
               );
             }}
+          extraData={timeKey}
             onScroll={handleListScroll}
             scrollEventThrottle={16}
             onContentSizeChange={handleListContentSizeChange}
-            ListFooterComponent={loadingMore ? (
-              <View style={{ paddingVertical: 10 }}><ActivityIndicator color="#3b82f6" /></View>
-            ) : null}
-            onEndReachedThreshold={0.1}
+          ListFooterComponent={null}
+          onEndReachedThreshold={0.5}
             onEndReached={() => {
-              if (hasMoreMessages && onLoadMore && !loadingMore) onLoadMore();
+            if (hasMoreMessages && onLoadMore && !loadingMore) {
+              onLoadMore();
+            }
             }}
             maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
             contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8 }}
             showsVerticalScrollIndicator={false}
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={10}
+          windowSize={10}
+          initialNumToRender={15}
+          updateCellsBatchingPeriod={50}
           />
-        )}
       </Animated.View>
 
       {/* INPUT BAR */}
@@ -276,7 +299,6 @@ const styles = StyleSheet.create({
   typingText: { color: '#00bcd4', fontSize: 12, marginTop: 2 },
   callBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
 
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyTitle: { fontWeight: '700', fontSize: 17, color: '#2563eb', marginTop: 8 },
 

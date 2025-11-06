@@ -68,6 +68,7 @@ export default function StaffMessagesScreen() {
             onSelect={handleSelect}
             formatTimeAgo={formatLastMessageTime}
             loading={loading}
+            currentUserId={user?.id}
           />
         </View>
       );
@@ -108,6 +109,7 @@ export default function StaffMessagesScreen() {
           onSelect={handleSelect}
           formatTimeAgo={formatLastMessageTime}
           loading={loading}
+          currentUserId={user?.id}
         />
       </View>
       <View style={styles.rightPanel}>

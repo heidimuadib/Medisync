@@ -109,10 +109,8 @@ export default function registerSocketHandlers(io: Server) {
     });
 
     socket.on('chat:join', ({ roomId }) => {
-      console.log('🔌 Socket joining room:', roomId);
       // Join only the standardized roomId to avoid duplicate deliveries
       socket.join(roomId);
-      console.log('✅ Socket joined:', roomId);
     });
 
     socket.on('chat:leave', ({ roomId }) => {
@@ -210,20 +208,52 @@ export default function registerSocketHandlers(io: Server) {
         
         const savedMessage = result.rows[0];
 
+        // Ensure timestamp is in ISO string format
+        const timestamp = savedMessage.created_at 
+          ? (savedMessage.created_at instanceof Date 
+              ? savedMessage.created_at.toISOString() 
+              : new Date(savedMessage.created_at).toISOString())
+          : new Date().toISOString();
+
+        // Get sender name and avatar
+        const senderQuery = `
+          SELECT 
+            u.id,
+            u.profile_picture_url,
+            CASE 
+              WHEN u.role = 'PATIENT' THEN COALESCE(p.first_name || ' ' || COALESCE(p.middle_name || ' ', '') || p.last_name, u.email)
+              WHEN u.role = 'DOCTOR' THEN COALESCE(d.first_name || ' ' || COALESCE(d.middle_name || ' ', '') || d.last_name, u.email)
+              WHEN u.role = 'STAFF' THEN COALESCE(s.first_name || ' ' || COALESCE(s.middle_name || ' ', '') || s.last_name, u.email)
+              ELSE u.email
+            END as sender_name
+          FROM users u
+          LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
+          LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
+          LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
+          WHERE u.id = $1
+        `;
+        const senderResult = await pool.query(senderQuery, [senderId]);
+        const senderInfo = senderResult.rows[0] || {};
+
         // Emit the saved message with correct format that mobile app expects
         const messageToEmit = {
           id: savedMessage.id,
           senderId: savedMessage.sender_id,
           receiverId: savedMessage.receiver_id,
           messageText: savedMessage.content,
-          sent_at: savedMessage.created_at,
+          sent_at: timestamp,
+          timestamp: timestamp,
+          senderName: senderInfo.sender_name,
+          senderAvatar: senderInfo.profile_picture_url,
           ts: Date.now()
         };
         
         // Emit to the single standardized room to prevent duplicates
-        console.log('📤 Broadcasting message to room:', roomId);
         io.to(roomId).emit('chat:message', messageToEmit);
-        console.log('✅ Message broadcasted to', roomId);
+        
+        // ALSO emit to user rooms so MessagesLayout can receive real-time updates
+        io.to(`user:${senderId}`).emit('chat:message', messageToEmit);
+        io.to(`user:${receiverId}`).emit('chat:message', messageToEmit);
         
         // Stop typing indicator after sending message
         const userStatus = onlineUsers.get(senderId);
@@ -268,6 +298,27 @@ export default function registerSocketHandlers(io: Server) {
           readBy: user.id,
           roomId
         });
+        
+        // Also emit to user rooms so contacts list can update unread counts
+        const messageQuery = await pool.query('SELECT sender_id, receiver_id FROM messages WHERE id = $1', [messageId]);
+        if (messageQuery.rows.length > 0) {
+          const { sender_id, receiver_id } = messageQuery.rows[0];
+          // Emit to both sender and receiver user rooms
+          io.to(`user:${sender_id}`).emit('chat:read_receipt', {
+            messageId,
+            readBy: user.id,
+            roomId,
+            senderId: sender_id,
+            receiverId: receiver_id
+          });
+          io.to(`user:${receiver_id}`).emit('chat:read_receipt', {
+            messageId,
+            readBy: user.id,
+            roomId,
+            senderId: sender_id,
+            receiverId: receiver_id
+          });
+        }
         
         // Message marked as read successfully
       } catch (error) {

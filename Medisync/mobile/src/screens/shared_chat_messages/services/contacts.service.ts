@@ -14,7 +14,6 @@ const cleanupCache = () => {
     // Remove oldest 20% of entries
     const toRemove = entries.slice(0, Math.floor(entries.length * 0.2));
     toRemove.forEach(([key]) => cache.delete(key));
-    console.log(`🧹 Cleaned up ${toRemove.length} cache entries`);
   }
 };
 
@@ -49,6 +48,7 @@ const mapToContact = (raw: any, role: ContactRole): Contact => ({
     profile_picture_url: raw.profile_picture_url,
     lastMessage: raw.lastMessage,
     lastMessageTime: raw.lastMessageTime,
+    lastMessageSenderId: raw.lastMessageSenderId,
     unreadCount: raw.unreadCount,
     isOnline: !!raw.isOnline,
     lastSeen: raw.lastSeen,
@@ -67,11 +67,8 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 	
 	// Return cached data if still valid
 	if (cached && (Date.now() - cached.timestamp) < CACHE_TTL) {
-		console.log('📦 Serving contacts from cache');
 		return cached.data;
 	}
-
-	console.log('🗄️ Fetching contacts from API');
 	
 	const token = await getToken();
 	if (!token) return { contacts: [], conversations: [] };
@@ -142,22 +139,19 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 		}
 	});
 
-	console.log('[contacts.service] RAW CONTACTS:', contacts.map((c) => ({id: c.id, first_name: c.first_name, last_name: c.last_name, email: c.email})));
-	console.log('[contacts.service] RAW CONVERSATIONS:', conversationsRaw.map((m) => ({id: m.id, first_name: m.first_name, last_name: m.last_name, lastMessage: m.lastMessage ?? m.lastmessage, lastMessageTime: m.lastMessageTime ?? m.lastmessagetime ?? m.last_message_time})));
 	// Merge conversation meta into contacts
 	const mapWithMeta = contacts.map(c => {
 		const meta = conversationsRaw.find((m: any) => String(m.id) === String(c.id));
 		// Normalize fields from backend (handle lowercased aliases)
 		const metaLastMessage = meta?.lastMessage ?? meta?.lastmessage;
 		const metaLastMessageTime = meta?.lastMessageTime ?? meta?.lastmessagetime ?? meta?.last_message_time;
+		const metaLastMessageSenderId = meta?.lastMessageSenderId ?? meta?.lastmessagesenderid ?? meta?.last_message_sender_id;
 		const metaUnread = meta?.unreadCount ?? meta?.unreadcount ?? 0;
-		if (metaLastMessage) {
-			console.log(`[contacts.service] Merged row: ${c.first_name} ${c.last_name} | lastMessage="${String(metaLastMessage).substring(0, 40)}..."`);
-		}
 		return {
 			...c,
 			lastMessage: metaLastMessage ?? c.lastMessage,
 			lastMessageTime: metaLastMessageTime ?? c.lastMessageTime,
+			lastMessageSenderId: metaLastMessageSenderId ?? c.lastMessageSenderId,
 			unreadCount: metaUnread ?? c.unreadCount ?? 0,
 		};
 	});
@@ -175,7 +169,6 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 // Invalidate cache when new messages are sent
 export function invalidateContactsCache(): void {
 	cache.clear();
-	console.log('🗑️ Contacts cache cleared');
 }
 
 

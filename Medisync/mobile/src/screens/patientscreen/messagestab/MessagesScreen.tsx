@@ -37,6 +37,7 @@ export default function MessagesScreen() {
       onSelect={handleSelectContact}
       formatTimeAgo={formatLastMessageTime}
       loading={loading}
+      currentUserId={user?.id}
     />
   );
 }

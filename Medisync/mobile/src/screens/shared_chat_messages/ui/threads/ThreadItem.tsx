@@ -18,7 +18,7 @@ export default function ThreadItem({ thread, selected, onSelect, formatTimeAgo }
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Text style={styles.timeAgo}>{formatTimeAgo(thread.lastMessageTime)}</Text>
-        {thread.unreadCount ? (
+        {thread.unreadCount && thread.unreadCount > 0 ? (
           <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{thread.unreadCount}</Text></View>
         ) : null}
       </View>
