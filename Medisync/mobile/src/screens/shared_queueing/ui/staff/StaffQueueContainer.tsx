@@ -96,12 +96,12 @@ export default function StaffQueueContainer() {
         entry.status === QueueStatus.WAITING ||
         entry.status === QueueStatus.ARRIVED ||
         entry.status === QueueStatus.CALLING ||
-        entry.status === QueueStatus.SERVING
+        entry.status === QueueStatus.SERVING ||
+        entry.status === QueueStatus.SKIPPED
       );
     } else if (activeTab === 'history') {
       filtered = filtered.filter((entry: any) =>
         entry.status === QueueStatus.DONE ||
-        entry.status === QueueStatus.SKIPPED ||
         entry.status === QueueStatus.CANCELLED
       );
     } else if (activeTab === 'consultation') {
