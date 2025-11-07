@@ -8,9 +8,12 @@ import * as doctorService from '../doctor/doctor.service';
 export const getAllAppointments = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (user.role !== 'STAFF') { return res.status(403).json({ message: 'Access denied. Staff role required.' }); }
+    // Allow both STAFF and ADMIN roles to access appointments
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN') { 
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' }); 
+    }
 
-    const { status, dateFrom, dateTo, doctorName, search, showUpcoming, showPast } = req.query;
+    const { status, dateFrom, dateTo, doctorName, doctorId, doctorUserId, search, showUpcoming, showPast } = req.query;
 
     let query = `
       SELECT 
@@ -77,7 +80,17 @@ export const getAllAppointments = async (req: Request, res: Response) => {
       queryParams.push(dateTo);
     }
 
-    if (doctorName) {
+    // Support filtering by doctor ID (from doctors table) or doctor user ID (from users table)
+    if (doctorId) {
+      paramCount++;
+      query += ` AND a.doctor_id = $${paramCount}`;
+      queryParams.push(doctorId);
+    } else if (doctorUserId) {
+      // Convert user ID to doctor ID
+      paramCount++;
+      query += ` AND d.user_id = $${paramCount}`;
+      queryParams.push(doctorUserId);
+    } else if (doctorName) {
       paramCount++;
       query += ` AND (d.first_name ILIKE $${paramCount} OR d.last_name ILIKE $${paramCount})`;
       queryParams.push(`%${doctorName}%`);
@@ -327,8 +340,9 @@ export const getAllAppointments = async (req: Request, res: Response) => {
 export const getAllQueueData = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
     const query = `
@@ -374,8 +388,9 @@ export const getAllQueueData = async (req: Request, res: Response) => {
 export const updateAppointmentStatus = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
     const { id } = req.params;
@@ -557,8 +572,9 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
 export const createAppointmentByStaff = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (!user || user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
+    // Allow both STAFF and ADMIN roles to create appointments
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN')) {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
     // New multi-form support: accept both primary and dependent blocks
@@ -786,8 +802,9 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
 export const addPatientToQueue = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
     const { patientId, doctorId, queueType, reasonForVisit } = req.body;
@@ -818,8 +835,9 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
     const { user } = req as any;
     const { queueEntryId } = req.params;
     
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
     // Update queue status from WAITING to ARRIVED using proper function to handle was_arrived_before_skip flag
@@ -889,8 +907,9 @@ export const callPatient = async (req: Request, res: Response) => {
   try {
     const { user } = (req as any);
     const { queueEntryId } = req.params;
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
     // Fetch queue entry status first
     const currentQueueResult = await pool.query(
@@ -1051,8 +1070,9 @@ export const recallPatient = async (req: Request, res: Response) => {
     const { user } = (req as any);
     const { queueEntryId } = req.params;
     
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
     // Get current queue entry
@@ -1146,8 +1166,9 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
     const { user } = req as any;
     const { queueEntryId } = req.params;
     
-    if (user.role !== 'STAFF') {
-      return res.status(403).json({ message: 'Access denied. Staff role required.' });
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
     // Update queue status from CALLING to CANCELLED using proper function to preserve was_arrived_before_skip flag
