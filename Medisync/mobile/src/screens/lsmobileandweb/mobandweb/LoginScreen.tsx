@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, Alert, View, Text } from 'react-native';
+import { Platform, Alert, View, Text, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
@@ -185,13 +185,13 @@ export default function LoginScreen() {
           onPress={handleGoogleSignIn}
           style={{ marginBottom: 16 }}
         />
-        
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 16 }}>
-          <View style={{ flex: 1, height: 1, backgroundColor: '#e0e0e0' }} />
-          <Text style={{ marginHorizontal: 16, color: '#666', fontSize: 14 }}>Or</Text>
-          <View style={{ flex: 1, height: 1, backgroundColor: '#e0e0e0' }} />
-        </View>
-        
+        <ContentSection variant="form" spacing="medium">
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>Or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+        </ContentSection>
         <Input
           placeholder="Email"
           value={formState.email}
@@ -200,17 +200,16 @@ export default function LoginScreen() {
           autoCapitalize="none"
           autoCorrect={false}
         />
-        
         <PasswordInput
           placeholder="Password"
           value={formState.password}
           onChangeText={(value) => updateField('password', value)}
         />
-        
         <Button
           title="Sign In"
           loading={loading}
           onPress={handleSubmit}
+          style={styles.signInBtn}
         />
       </ContentSection>
       
@@ -253,3 +252,29 @@ export default function LoginScreen() {
     </ScreenLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    marginVertical: 8,
+    justifyContent: 'center',
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e0e0e0',
+  },
+  dividerText: {
+    marginHorizontal: 16,
+    color: '#666',
+    fontSize: 14,
+  },
+  signInBtn: {
+    marginTop: 16,
+    width: '100%',
+  },
+});
+
+// Add more social login options or branding enhancement below if needed.

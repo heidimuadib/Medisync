@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Platform, Alert, View, Text } from 'react-native';
+import { Platform, Alert, View, Text, StyleSheet } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -424,10 +424,10 @@ export default function RegisterScreen() {
       />
       
       {/* Divider */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 16 }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: '#e0e0e0' }} />
-        <Text style={{ marginHorizontal: 16, color: '#666', fontSize: 14 }}>Or</Text>
-        <View style={{ flex: 1, height: 1, backgroundColor: '#e0e0e0' }} />
+      <View style={styles.dividerRow}>
+        <View style={styles.dividerLine} />
+        <Text style={styles.dividerText}>Or</Text>
+        <View style={styles.dividerLine} />
       </View>
       
       {/* Traditional Email Sign Up */}
@@ -438,6 +438,7 @@ export default function RegisterScreen() {
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
+        style={styles.emailInput}
       />
       
       
@@ -446,6 +447,7 @@ export default function RegisterScreen() {
         variant="secondary"
         onPress={() => handleRegister({ email })}
         disabled={loading || !email}
+        style={styles.buttonFullWidth}
       />
     </ContentSection>
   );
@@ -509,6 +511,36 @@ export default function RegisterScreen() {
       />
     </ContentSection>
   );
+
+  const styles = StyleSheet.create({
+    dividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      width: '100%',
+      marginVertical: 8,
+      justifyContent: 'center',
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: '#e0e0e0',
+    },
+    dividerText: {
+      marginHorizontal: 16,
+      color: '#666',
+      fontSize: 14,
+    },
+    emailInput: {
+      marginBottom: 20,
+      width: '100%',
+    },
+    buttonFullWidth: {
+      width: '100%',
+    },
+    footer: {
+      paddingBottom: 24, // Helps avoid keyboard overlay on smaller screens
+    },
+  });
 
   return (
     <ScreenLayout variant="form">

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, ViewProps, Platform, Dimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Logo from './Logo';
 
 interface ScreenLayoutProps extends ViewProps {
@@ -19,8 +20,9 @@ export default function ScreenLayout({
   style, 
   ...props 
 }: ScreenLayoutProps) {
+  const Wrapper = Platform.OS === 'web' ? View : SafeAreaView;
   return (
-    <View style={[styles.container, styles[variant], style]} {...props}>
+    <Wrapper style={[styles.container, styles[variant], style]} {...props}>
       {showLogo && (
         <View style={styles.logoContainer}>
           <Logo />
@@ -30,7 +32,7 @@ export default function ScreenLayout({
       <View style={styles.content}>
         {children}
       </View>
-    </View>
+    </Wrapper>
   );
 }
 
