@@ -1,5 +1,7 @@
 import api from './api';
 
+// Note: We can't use async/await inside .find() callback, so we'll handle missing emails differently
+
 export interface StaffQueueEntry {
   id: string;
   queueNumber: number;
@@ -185,6 +187,101 @@ class QueueService {
       `/queue/staff/queue/${queueId}/mark-no-show`
     );
     return response.data;
+  }
+
+  // Check if patient is already in queue (by email)
+  async checkPatientInQueue(patientEmail: string): Promise<{ inQueue: boolean; queueEntry?: StaffQueueEntry }> {
+    try {
+      console.log('🔍 Checking if patient is in queue:', patientEmail);
+      // Get all active queue entries (exclude CANCELLED and DONE) and check if email matches
+      const response = await this.getStaffQueue({
+        status: undefined, // Get all statuses first, then filter
+        page: 1,
+        limit: 1000, // Get enough to check
+      });
+      
+      console.log('📋 Total queue entries to check:', response.queue.length);
+      
+      const emailLower = patientEmail.toLowerCase().trim();
+      // Only check active queue entries (not CANCELLED or DONE)
+      const activeStatuses = ['WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED'];
+      
+      // First, try to find matches with existing email fields
+      let found = response.queue.find(entry => {
+        // Skip if status is CANCELLED or DONE
+        if (!activeStatuses.includes(entry.status)) {
+          return false;
+        }
+        
+        // Check if email matches the primary user's email
+        // For both SELF and DEPENDENT entries, the primary user's email is the account owner's email
+        // This email can be in either patient.email or patient.primaryUserEmail
+        let entryPatientEmail = entry.patient.email ? entry.patient.email.toLowerCase().trim() : null;
+        let entryPrimaryEmail = entry.patient.primaryUserEmail ? entry.patient.primaryUserEmail.toLowerCase().trim() : null;
+        
+        // Debug log for first few entries
+        if (response.queue.indexOf(entry) < 3) {
+          console.log('🔍 Checking entry:', {
+            queueNumber: entry.queueNumber,
+            patientName: `${entry.patient.firstName} ${entry.patient.lastName}`,
+            relationship: entry.patient.relationshipToUser,
+            entryPatientEmail,
+            entryPrimaryEmail,
+            searchEmail: emailLower,
+            patientUserId: entry.patient.userId,
+            hasEmail: !!entryPatientEmail,
+            hasPrimaryEmail: !!entryPrimaryEmail
+          });
+        }
+        
+        // Match if email is found in either field (both should contain primary user email)
+        const matches = (entryPatientEmail && entryPatientEmail === emailLower) || (entryPrimaryEmail && entryPrimaryEmail === emailLower);
+        
+        if (matches) {
+          console.log('✅ Queue check match found:', {
+            searchEmail: emailLower,
+            entryPatientEmail,
+            entryPrimaryEmail,
+            queueNumber: entry.queueNumber,
+            status: entry.status,
+            relationship: entry.patient.relationshipToUser,
+            patientName: `${entry.patient.firstName} ${entry.patient.lastName}`
+          });
+        }
+        
+        return matches;
+      });
+      
+      // If no match found and we have entries with userId but no email, log warning
+      if (!found) {
+        const entriesWithMissingEmail = response.queue.filter(entry => {
+          if (!activeStatuses.includes(entry.status)) return false;
+          const hasEmail = !!entry.patient.email || !!entry.patient.primaryUserEmail;
+          return !hasEmail && !!entry.patient.userId;
+        });
+        
+        if (entriesWithMissingEmail.length > 0) {
+          console.warn('⚠️ Found queue entries with missing email fields:', entriesWithMissingEmail.map(e => ({
+            queueNumber: e.queueNumber,
+            patientName: `${e.patient.firstName} ${e.patient.lastName}`,
+            userId: e.patient.userId,
+            relationship: e.patient.relationshipToUser
+          })));
+          console.warn('⚠️ Cannot check if patient is in queue - backend is not returning email fields. Please check backend query.');
+        }
+      }
+
+      console.log('📊 Queue check result:', { inQueue: !!found, foundEntry: found ? `${found.queueNumber} - ${found.patient.firstName} ${found.patient.lastName}` : null });
+
+      return {
+        inQueue: !!found,
+        queueEntry: found,
+      };
+    } catch (error) {
+      console.error('❌ Error checking if patient is in queue:', error);
+      // If check fails, allow submission (fail open)
+      return { inQueue: false };
+    }
   }
 }
 

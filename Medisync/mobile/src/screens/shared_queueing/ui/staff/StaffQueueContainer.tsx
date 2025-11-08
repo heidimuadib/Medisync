@@ -170,10 +170,6 @@ export default function StaffQueueContainer() {
     };
   }, [socket, isConnected, refreshQueue]);
 
-  // Debug state changes
-  useEffect(() => {
-    console.log('🔍 DEBUG: StaffQueueContainer state changed - showAddQueueModal:', showAddQueueModal, 'showPatientQueue:', showPatientQueue);
-  }, [showAddQueueModal, showPatientQueue]);
 
   // Handle refresh
   const handleRefresh = useCallback(async () => {
@@ -643,19 +639,16 @@ export default function StaffQueueContainer() {
 
       {/* Enhanced Queue Creation Modal with Email-First Approach */}
       {!showPatientQueue && (() => {
-        console.log('🔍 DEBUG: Rendering PatientInfoStepper, showAddQueueModal:', showAddQueueModal, 'showPatientQueue:', showPatientQueue);
         return (
     <PatientInfoStepper 
       mode="queue"
       visible={showAddQueueModal}
       onSuccess={() => {
-              console.log('🔍 DEBUG: PatientInfoStepper onSuccess called');
         refreshQueue();
         setShowAddQueueModal(false);
               setShowPatientQueue(false);
       }}
             onClose={() => {
-              console.log('🔍 DEBUG: PatientInfoStepper onClose called');
               setShowAddQueueModal(false);
               setShowPatientQueue(false);
             }}

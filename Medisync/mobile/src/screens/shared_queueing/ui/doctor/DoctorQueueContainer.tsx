@@ -113,26 +113,6 @@ export default function DoctorQueueContainer() {
     }
   }, [isExtraSmall, isSmall, isMedium, isLarge, isExtraLarge, is2XL, is3XL]);
 
-  // Socket connection for real-time updates
-  useEffect(() => {
-    if (!socket || !doctorId) {
-      return;
-    }
-    
-    socket.emit('queue:join', { doctorId });
-    
-    const handleUpdated = (updatedQueue: any[]) => {
-      setSocketQueue(Array.isArray(updatedQueue) ? updatedQueue : []);
-    };
-    
-    socket.on('queue:updated', handleUpdated);
-    
-    return () => {
-      socket.emit('queue:leave', { doctorId });
-      socket.off('queue:updated', handleUpdated);
-    };
-  }, [socket, doctorId]);
-
   // Handler functions for patient actions
   const handlePatientPress = (patient: any) => {
     setSelectedPatient(patient);
@@ -236,6 +216,42 @@ export default function DoctorQueueContainer() {
     refreshQueue,
     setFilters,
   } = useDoctorQueue({}, { autoRefresh: false });
+
+  // Socket connection for real-time updates
+  useEffect(() => {
+    if (!socket || !doctorId || !refreshQueue) {
+      return;
+    }
+    
+    socket.emit('queue:join', { doctorId });
+    
+    const handleUpdated = (updatedQueue: any[]) => {
+      setSocketQueue(Array.isArray(updatedQueue) ? updatedQueue : []);
+    };
+    
+    const handlePatientArrived = () => {
+      // When staff marks patient as arrived, refresh the queue
+      refreshQueue();
+    };
+    
+    const handleStatusUpdate = () => {
+      // When queue status changes, refresh the queue
+      refreshQueue();
+    };
+    
+    socket.on('queue:updated', handleUpdated);
+    socket.on('queue:patient_arrived', handlePatientArrived);
+    socket.on('queue:status_update', handleStatusUpdate);
+    socket.on('queue:status:changed', handleStatusUpdate);
+    
+    return () => {
+      socket.emit('queue:leave', { doctorId });
+      socket.off('queue:updated', handleUpdated);
+      socket.off('queue:patient_arrived', handlePatientArrived);
+      socket.off('queue:status_update', handleStatusUpdate);
+      socket.off('queue:status:changed', handleStatusUpdate);
+    };
+  }, [socket, doctorId, refreshQueue]);
 
   // Header filter states
   const [searchQuery, setSearchQuery] = useState('');

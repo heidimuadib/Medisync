@@ -335,6 +335,46 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
           throw new Error('Invalid target type. Must be SELF or DEPENDENT');
         }
         
+        // Check if patient is already in queue (check by email)
+        try {
+          const staffQueue = await queueService.getStaffQueue({
+            page: 1,
+            limit: 1000, // Get enough entries to check
+          });
+          
+          const emailLower = patientInfo.email.toLowerCase().trim();
+          const activeStatuses = ['WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED'];
+          
+          // Check if email matches any active queue entry (primary or dependent)
+          const foundInQueue = staffQueue.queue.find((entry: any) => {
+            if (!activeStatuses.includes(entry.status)) return false;
+            
+            // Check primary email
+            const primaryEmail = entry.patient?.email || entry.patient?.primaryUserEmail;
+            if (primaryEmail && primaryEmail.toLowerCase().trim() === emailLower) {
+              return true;
+            }
+            
+            // For dependent, also check if the dependent's email matches
+            // (Note: dependents might not have separate emails, but check primary email)
+            return false;
+          });
+          
+          if (foundInQueue) {
+            const patientName = foundInQueue.patient?.firstName && foundInQueue.patient?.lastName
+              ? `${foundInQueue.patient.firstName} ${foundInQueue.patient.lastName}`
+              : patientInfo.email;
+            throw new Error(`This patient (${patientName}) is already in queue. Queue #${foundInQueue.queueNumber || 'N/A'}`);
+          }
+        } catch (checkError: any) {
+          // If it's our custom error about already in queue, throw it
+          if (checkError.message && checkError.message.includes('already in queue')) {
+            throw checkError;
+          }
+          // Otherwise, log but continue (fail open - allow join if check fails)
+          console.warn('Warning: Could not check if patient is in queue:', checkError);
+        }
+        
         // Add primary patient fields (required by backend even if email exists)
         extraFields.primary_first_name = patientInfo.firstName || '';
         extraFields.primary_middle_name = patientInfo.middleName || '';

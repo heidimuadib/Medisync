@@ -44,8 +44,8 @@ const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, loadi
           onSubmitEditing={onCheck}
           blurOnSubmit={false}
           selectTextOnFocus={true}
-          onPressIn={() => console.log('Input pressed')}
-          onFocus={() => console.log('Input focused')}
+          onPressIn={() => {}}
+          onFocus={() => {}}
         />
       </View>
       

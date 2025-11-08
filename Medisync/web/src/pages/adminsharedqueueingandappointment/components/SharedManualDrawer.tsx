@@ -73,6 +73,10 @@ export default function ManualBookingDrawer({
   const [selectedDependentId, setSelectedDependentId] = useState<string>('');
   const [createNewDependent, setCreateNewDependent] = useState<boolean>(false);
   
+  // Queue check results (for queueing mode only)
+  const [queueChecked, setQueueChecked] = useState(false);
+  const [patientInQueue, setPatientInQueue] = useState<{ inQueue: boolean; queueEntry?: any } | null>(null);
+  
   // Primary patient info (for SELF or primary user for DEPENDENT)
   const [primaryFirstName, setPrimaryFirstName] = useState('');
   const [primaryLastName, setPrimaryLastName] = useState('');
@@ -118,6 +122,8 @@ export default function ManualBookingDrawer({
       setExistingDependents([]);
       setSelectedDependentId('');
       setCreateNewDependent(false);
+      setQueueChecked(false);
+      setPatientInQueue(null);
       setPrimaryFirstName('');
       setPrimaryLastName('');
       setPrimaryPhone('');
@@ -164,6 +170,8 @@ export default function ManualBookingDrawer({
       setSelectedDependentId('');
       setCreateNewDependent(false);
       setTarget('');
+      setQueueChecked(false);
+      setPatientInQueue(null);
       return;
     }
 
@@ -174,6 +182,8 @@ export default function ManualBookingDrawer({
       setEmailExists(null);
       setExistingPatient(null);
       setExistingDependents([]);
+      setQueueChecked(false);
+      setPatientInQueue(null);
       return;
     }
 
@@ -188,7 +198,10 @@ export default function ManualBookingDrawer({
         setExistingDependents([]);
         setSelectedDependentId('');
         setCreateNewDependent(false);
+        setQueueChecked(false);
+        setPatientInQueue(null);
 
+        // Check email first
         const { data } = await api.get('/patient/check-email', { params: { email } });
         const exists = !!data?.exists;
         setEmailExists(exists);
@@ -210,17 +223,42 @@ export default function ManualBookingDrawer({
             setDependentAutoAddress(data.patient.address);
           }
         }
+        
+        // Check if patient is in queue (only for queueing mode)
+        if (mode === 'queueing') {
+          try {
+            const queueCheck = await queueService.checkPatientInQueue(email);
+            setPatientInQueue(queueCheck);
+            setQueueChecked(true);
+            
+            if (queueCheck.inQueue && queueCheck.queueEntry) {
+              const entry = queueCheck.queueEntry;
+              const queueNumber = entry.queueNumber;
+              const status = entry.status;
+              const doctorName = `${entry.doctor.firstName} ${entry.doctor.lastName}`.trim();
+              setError(
+                `⚠️ This patient is already in the queue! Queue #${queueNumber} - Status: ${status.replace(/_/g, ' ')} - Doctor: ${doctorName}. Please check the queue list.`
+              );
+            }
+          } catch (queueError) {
+            console.error('Error checking queue status:', queueError);
+            setQueueChecked(true);
+            setPatientInQueue({ inQueue: false });
+          }
+        }
       } catch (e: any) {
         setError(e?.message || 'Failed to check email.');
         setEmailChecked(true);
         setEmailExists(false);
+        setQueueChecked(false);
+        setPatientInQueue(null);
       } finally {
         setLoading(false);
       }
     }, 500); // 500ms debounce
 
     return () => clearTimeout(timeoutId);
-  }, [patientEmail]);
+  }, [patientEmail, mode]);
 
   // Auto set gender from relationship (can be overridden by user)
   useEffect(() => {
@@ -376,6 +414,17 @@ export default function ManualBookingDrawer({
         setError('Please wait for email validation to complete.');
         return;
       }
+      // Block if patient is already in queue (queueing mode only)
+      if (mode === 'queueing') {
+        if (!queueChecked) {
+          setError('Please wait for queue status check to complete');
+          return;
+        }
+        if (patientInQueue?.inQueue === true) {
+          setError('Cannot proceed: Patient is already in the queue. Please check the queue list.');
+          return;
+        }
+      }
       if (!target) {
         setError('Please select who the appointment is for (Primary or Dependent).');
         return;
@@ -420,7 +469,7 @@ export default function ManualBookingDrawer({
         }
       }
       setCurrentStep('appointment');
-      } else if (currentStep === 'appointment') {
+    } else if (currentStep === 'appointment') {
       if (!doctorId) {
         setError('Doctor is required');
         return;
@@ -457,6 +506,19 @@ export default function ManualBookingDrawer({
       const resolvedPrimaryAddress = (emailExists && existingPatient ? (existingPatient.address || '') : (primaryAddressParts.addressString || '')).toString();
 
       if (mode === 'queueing') {
+        // Double-check if patient is already in queue (in case they were added after email check)
+        if (patientInQueue?.inQueue && patientInQueue?.queueEntry) {
+          const entry = patientInQueue.queueEntry;
+          const queueNumber = entry.queueNumber;
+          const status = entry.status;
+          const doctorName = `${entry.doctor.firstName} ${entry.doctor.lastName}`.trim();
+          setError(
+            `⚠️ This patient is already in the queue! Queue #${queueNumber} - Status: ${status.replace(/_/g, ' ')} - Doctor: ${doctorName}. Please check the queue list.`
+          );
+          setLoading(false);
+          return;
+        }
+
         // Queueing mode: use queue service
         const queuePayload: StaffQueueCreationPayload = {
           patientEmail: patientEmail.trim(),
@@ -544,92 +606,92 @@ export default function ManualBookingDrawer({
         await queueService.createStaffQueue(queuePayload);
       } else {
         // Appointment mode: use appointment service
-        const payload: StaffAppointmentCreationPayload = {
-          patientEmail: patientEmail.trim(),
-          target: (target as 'SELF' | 'DEPENDENT'),
-          appointmentDate,
-          // Pass doctor as userId (our UI uses user ids for doctors list)
-          doctorUserId: doctorId,
-          reasonForVisit: reasonForVisit.trim() || undefined,
-        };
+      const payload: StaffAppointmentCreationPayload = {
+        patientEmail: patientEmail.trim(),
+        target: (target as 'SELF' | 'DEPENDENT'),
+        appointmentDate,
+        // Pass doctor as userId (our UI uses user ids for doctors list)
+        doctorUserId: doctorId,
+        reasonForVisit: reasonForVisit.trim() || undefined,
+      };
 
-        if (target === 'SELF') {
-          if (!resolvedPrimaryFirst || !resolvedPrimaryLast) {
-            setError('Primary first name and last name are required.');
-            setLoading(false);
-            return;
-          }
+      if (target === 'SELF') {
+        if (!resolvedPrimaryFirst || !resolvedPrimaryLast) {
+          setError('Primary first name and last name are required.');
+          setLoading(false);
+          return;
+        }
+        payload.primary_first_name = resolvedPrimaryFirst;
+        payload.primary_last_name = resolvedPrimaryLast;
+        if (resolvedPrimaryPhone) payload.primary_phone = resolvedPrimaryPhone;
+        if (resolvedPrimaryGender) payload.primary_gender = resolvedPrimaryGender;
+        if (resolvedPrimaryDob) payload.primary_dob = resolvedPrimaryDob;
+        if (resolvedPrimaryAddress) payload.primary_address = resolvedPrimaryAddress;
+      } else {
+        // DEPENDENT flow: always include primary guardian info when available
+        if (resolvedPrimaryFirst && resolvedPrimaryLast) {
           payload.primary_first_name = resolvedPrimaryFirst;
           payload.primary_last_name = resolvedPrimaryLast;
           if (resolvedPrimaryPhone) payload.primary_phone = resolvedPrimaryPhone;
           if (resolvedPrimaryGender) payload.primary_gender = resolvedPrimaryGender;
           if (resolvedPrimaryDob) payload.primary_dob = resolvedPrimaryDob;
           if (resolvedPrimaryAddress) payload.primary_address = resolvedPrimaryAddress;
-        } else {
-          // DEPENDENT flow: always include primary guardian info when available
-          if (resolvedPrimaryFirst && resolvedPrimaryLast) {
-            payload.primary_first_name = resolvedPrimaryFirst;
-            payload.primary_last_name = resolvedPrimaryLast;
-            if (resolvedPrimaryPhone) payload.primary_phone = resolvedPrimaryPhone;
-            if (resolvedPrimaryGender) payload.primary_gender = resolvedPrimaryGender;
-            if (resolvedPrimaryDob) payload.primary_dob = resolvedPrimaryDob;
-            if (resolvedPrimaryAddress) payload.primary_address = resolvedPrimaryAddress;
-          }
+        }
 
-          if (!createNewDependent && existingDependents.length > 0 && selectedDependentId) {
-            // If selecting existing dependent, include full details required by backend
-            const dep = existingDependents.find((d) => String(d.id) === String(selectedDependentId));
-            if (dep) {
-              const depFirst = (dep.first_name || dep.firstName || '').trim();
-              const depLast = (dep.last_name || dep.lastName || '').trim();
-              const depRel = (dep.relationship_to_user || dep.relationship || '').trim();
-              const depGender = (dep.gender || '').trim();
-              const depDob = dep.date_of_birth || dep.dateOfBirth || '';
-              const depPhone = (dep.phone_number || dep.phone || '').trim();
-              const depAddr = (dep.address || '').trim();
+        if (!createNewDependent && existingDependents.length > 0 && selectedDependentId) {
+          // If selecting existing dependent, include full details required by backend
+          const dep = existingDependents.find((d) => String(d.id) === String(selectedDependentId));
+          if (dep) {
+            const depFirst = (dep.first_name || dep.firstName || '').trim();
+            const depLast = (dep.last_name || dep.lastName || '').trim();
+            const depRel = (dep.relationship_to_user || dep.relationship || '').trim();
+            const depGender = (dep.gender || '').trim();
+            const depDob = dep.date_of_birth || dep.dateOfBirth || '';
+            const depPhone = (dep.phone_number || dep.phone || '').trim();
+            const depAddr = (dep.address || '').trim();
 
-              // Backend requires: first_name, last_name, relationship, gender, dob
-              if (!depFirst || !depLast || !depRel || !depGender || !depDob) {
-                setError('Selected dependent is missing required info (name, relationship, gender, or date of birth).');
-                setLoading(false);
-                return;
-              }
-
-              payload.dependent_first_name = depFirst;
-              payload.dependent_last_name = depLast;
-              payload.dependent_relationship = depRel;
-              payload.dependent_gender = depGender;
-              payload.dependent_dob = depDob;
-              if (depPhone) payload.dependent_phone = depPhone;
-              if (depAddr) payload.dependent_address = depAddr;
-            }
-          } else {
-            // Creating new dependent
-            const depFirstName = dependentFirstName.trim();
-            const depLastName = dependentLastName.trim();
-            const depRelationship = dependentRelationship.trim();
-            
-            if (!depFirstName || !depLastName || !depRelationship) {
-              setError('Dependent first name, last name, and relationship are required.');
+            // Backend requires: first_name, last_name, relationship, gender, dob
+            if (!depFirst || !depLast || !depRel || !depGender || !depDob) {
+              setError('Selected dependent is missing required info (name, relationship, gender, or date of birth).');
               setLoading(false);
               return;
             }
-            
-            payload.dependent_first_name = depFirstName;
-            payload.dependent_last_name = depLastName;
-            payload.dependent_relationship = depRelationship;
-            if (dependentPhone.trim()) payload.dependent_phone = dependentPhone.trim();
-            if (dependentGender) payload.dependent_gender = dependentGender;
-            if (dependentDob && dependentDob.trim()) payload.dependent_dob = dependentDob.trim();
-            if (dependentAddressParts.addressString) {
-              payload.dependent_address = dependentAddressParts.addressString;
-            } else if (dependentAutoAddress) {
-              payload.dependent_address = dependentAutoAddress;
-            }
+
+            payload.dependent_first_name = depFirst;
+            payload.dependent_last_name = depLast;
+            payload.dependent_relationship = depRel;
+            payload.dependent_gender = depGender;
+            payload.dependent_dob = depDob;
+            if (depPhone) payload.dependent_phone = depPhone;
+            if (depAddr) payload.dependent_address = depAddr;
+          }
+        } else {
+          // Creating new dependent
+          const depFirstName = dependentFirstName.trim();
+          const depLastName = dependentLastName.trim();
+          const depRelationship = dependentRelationship.trim();
+          
+          if (!depFirstName || !depLastName || !depRelationship) {
+            setError('Dependent first name, last name, and relationship are required.');
+            setLoading(false);
+            return;
+          }
+          
+          payload.dependent_first_name = depFirstName;
+          payload.dependent_last_name = depLastName;
+          payload.dependent_relationship = depRelationship;
+          if (dependentPhone.trim()) payload.dependent_phone = dependentPhone.trim();
+          if (dependentGender) payload.dependent_gender = dependentGender;
+          if (dependentDob && dependentDob.trim()) payload.dependent_dob = dependentDob.trim();
+          if (dependentAddressParts.addressString) {
+            payload.dependent_address = dependentAddressParts.addressString;
+          } else if (dependentAutoAddress) {
+            payload.dependent_address = dependentAutoAddress;
           }
         }
+      }
 
-        await appointmentService.staffCreateAppointment(payload);
+      await appointmentService.staffCreateAppointment(payload);
       }
       
       // Success - close drawer and refresh
@@ -680,8 +742,32 @@ export default function ManualBookingDrawer({
               onChange={(e) => setPatientEmail(e.target.value)}
               fullWidth
               required
-              helperText={loading ? 'Checking email...' : emailChecked ? (emailExists ? 'Email found' : 'Email not found') : 'Enter email to check for existing account'}
+              error={mode === 'queueing' && queueChecked && patientInQueue?.inQueue === true}
+              helperText={
+                loading 
+                  ? 'Checking email and queue status...' 
+                  : mode === 'queueing' && queueChecked && patientInQueue?.inQueue === true
+                    ? '⚠️ Patient is already in queue!'
+                    : emailChecked 
+                      ? (emailExists ? 'Email found' : 'Email not found') 
+                      : 'Enter email to check for existing account'
+              }
             />
+            
+            {/* Show queue warning if patient is already in queue */}
+            {mode === 'queueing' && queueChecked && patientInQueue?.inQueue === true && patientInQueue?.queueEntry && (
+              <Alert severity="error" sx={{ mt: 1 }}>
+                <Typography variant="body2" fontWeight={600}>
+                  ⚠️ This email is already registered or joined in the queue!
+                </Typography>
+                <Typography variant="body2" sx={{ mt: 0.5 }}>
+                  <strong>Queue #{patientInQueue.queueEntry.queueNumber}</strong> - Status: <strong>{patientInQueue.queueEntry.status.replace(/_/g, ' ')}</strong> - Doctor: <strong>{patientInQueue.queueEntry.doctor.firstName} {patientInQueue.queueEntry.doctor.lastName}</strong>
+                </Typography>
+                <Typography variant="body2" sx={{ mt: 0.5, fontSize: '0.75rem', color: 'error.dark' }}>
+                  You cannot proceed. Please check the queue list or use a different email.
+                </Typography>
+              </Alert>
+            )}
 
             {/* After email check, choose SELF/DEPENDENT */}
             {emailChecked && (
@@ -829,37 +915,37 @@ export default function ManualBookingDrawer({
 
             {mode === 'appointment' ? (
               <>
-                <DatePicker
-                  year={appointmentYear}
-                  month={appointmentMonth}
-                  day={appointmentDay}
-                  onYearChange={(y) => {
-                    setAppointmentYear(y);
-                    const today = new Date();
-                    if (y === today.getFullYear() && appointmentMonth < today.getMonth() + 1) {
-                      setAppointmentMonth(today.getMonth() + 1);
-                    }
-                  }}
-                  onMonthChange={(m) => {
-                    setAppointmentMonth(m);
-                    const today = new Date();
-                    if (appointmentYear === today.getFullYear() && m === today.getMonth() + 1 && appointmentDay < today.getDate()) {
-                      setAppointmentDay(today.getDate());
-                    }
-                  }}
-                  onDayChange={setAppointmentDay}
-                  availableYears={appointmentDateHelpers.availableYears}
-                  availableMonths={appointmentDateHelpers.availableMonths}
-                  availableDays={appointmentDateHelpers.availableDays}
-                  label="Appointment Date *"
-                  variant="appointment"
-                />
+            <DatePicker
+              year={appointmentYear}
+              month={appointmentMonth}
+              day={appointmentDay}
+              onYearChange={(y) => {
+                setAppointmentYear(y);
+                const today = new Date();
+                if (y === today.getFullYear() && appointmentMonth < today.getMonth() + 1) {
+                  setAppointmentMonth(today.getMonth() + 1);
+                }
+              }}
+              onMonthChange={(m) => {
+                setAppointmentMonth(m);
+                const today = new Date();
+                if (appointmentYear === today.getFullYear() && m === today.getMonth() + 1 && appointmentDay < today.getDate()) {
+                  setAppointmentDay(today.getDate());
+                }
+              }}
+              onDayChange={setAppointmentDay}
+              availableYears={appointmentDateHelpers.availableYears}
+              availableMonths={appointmentDateHelpers.availableMonths}
+              availableDays={appointmentDateHelpers.availableDays}
+              label="Appointment Date *"
+              variant="appointment"
+            />
 
-                <Alert severity="info" sx={{ mt: 1 }}>
-                  <Typography variant="body2">
-                    This is a date-only appointment. Priority will be automatically assigned based on booking order.
-                  </Typography>
-                </Alert>
+            <Alert severity="info" sx={{ mt: 1 }}>
+              <Typography variant="body2">
+                This is a date-only appointment. Priority will be automatically assigned based on booking order.
+              </Typography>
+            </Alert>
               </>
             ) : (
               <Alert severity="info" sx={{ mt: 1 }}>
@@ -913,14 +999,24 @@ export default function ManualBookingDrawer({
             </Button>
           )}
           {currentStep !== 'confirm' ? (
-            <Button variant="contained" onClick={handleNext} disabled={loading}>
+            <Button 
+              variant="contained" 
+              onClick={handleNext} 
+              disabled={
+                loading || 
+                (mode === 'queueing' && queueChecked && patientInQueue?.inQueue === true)
+              }
+            >
               Next
             </Button>
           ) : (
             <Button
               variant="contained"
               onClick={handleSubmit}
-              disabled={loading}
+              disabled={
+                loading || 
+                (mode === 'queueing' && queueChecked && patientInQueue?.inQueue === true)
+              }
               startIcon={loading ? <CircularProgress size={20} /> : null}
             >
               {loading ? (mode === 'queueing' ? 'Adding...' : 'Creating...') : (mode === 'queueing' ? 'Add to Queue' : 'Create Appointment')}

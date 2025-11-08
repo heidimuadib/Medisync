@@ -143,8 +143,8 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
                         color={actionItem.action === 'skip' ? 'warning' : actionItem.action === 'finishConsultation' || actionItem.action === 'markAsDone' ? 'success' : 'default'}
                       >
                         {actionItem.icon}
-                      </IconButton>
-                    </Tooltip>
+                    </IconButton>
+                  </Tooltip>
                   ))}
                 </TableCell>
               </TableRow>

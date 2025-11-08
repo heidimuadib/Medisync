@@ -596,10 +596,45 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                   </Text>
                   <View style={styles.patientCard}>
                     <Text style={styles.patientName}>
-                      {[patientFirstName, patientLastName].filter(Boolean).join(' ')}
+                      {appointmentTarget === 'DEPENDENT'
+                        ? (() => {
+                            // If a dependent was selected from existing list
+                            if (selectedDependentId) {
+                              const selectedDep = existingDependents.find(d => d.id === selectedDependentId);
+                              if (selectedDep) {
+                                return [selectedDep.first_name, selectedDep.middle_name, selectedDep.last_name].filter(Boolean).join(' ');
+                              }
+                            }
+                            // If a new dependent was created (has dependent form data)
+                            if (depFirstName || depLastName) {
+                              return [depFirstName, depMiddleName, depLastName].filter(Boolean).join(' ');
+                            }
+                            // Fallback to primary name
+                            return [patientFirstName, patientLastName].filter(Boolean).join(' ');
+                          })()
+                        : [patientFirstName, patientLastName].filter(Boolean).join(' ')}
                     </Text>
                     <Text style={styles.patientEmail}>{patientEmail}</Text>
-                    {patientPhone && <Text style={styles.patientPhone}>{patientPhone}</Text>}
+                    {(() => {
+                      let phoneToShow = null;
+                      if (appointmentTarget === 'DEPENDENT') {
+                        // If a dependent was selected from existing list
+                        if (selectedDependentId) {
+                          const selectedDep = existingDependents.find(d => d.id === selectedDependentId);
+                          phoneToShow = selectedDep?.phone || depPhone || patientPhone;
+                        } else {
+                          // If a new dependent was created
+                          phoneToShow = depPhone || patientPhone;
+                        }
+                      } else {
+                        phoneToShow = patientPhone;
+                      }
+                      // Only render if phoneToShow is a non-empty string
+                      if (phoneToShow && typeof phoneToShow === 'string' && phoneToShow.trim().length > 0) {
+                        return <Text style={styles.patientPhone}>{phoneToShow}</Text>;
+                      }
+                      return null;
+                    })()}
                   </View>
                 </View>
               )}
@@ -621,7 +656,6 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                 patientName={[patientFirstName, patientLastName].filter(Boolean).join(' ')}
                 value={appointmentTarget}
                 onChange={(value) => {
-                  console.log('🔍 DEBUG: RelationSelection onChange:', value);
                   setAppointmentTarget(value);
                 }}
                 showLabels={false}

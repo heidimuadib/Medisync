@@ -320,6 +320,7 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'Patient not found in any queue' }); 
     }
     
+    // Handle both walk-in and appointment queues
     if (queueStatus.queue_type === 'walk-in') {
       console.log('Removing from walk-in queue...');
       // Use the specific patient_id from the queue status (the one who actually joined)
@@ -328,6 +329,19 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
       if (patientId) {
         await queueService.removePatientFromWalkInQueue(patientId);
         console.log('Successfully removed from walk-in queue');
+      }
+    } else if (queueStatus.queue_type === 'appointment') {
+      console.log('Removing from appointment queue...');
+      // For appointment queues, mark as CANCELLED
+      const queueId = queueStatus.id;
+      console.log('Queue ID from queue status:', queueId);
+      if (queueId) {
+        await pool.query(
+          `UPDATE queue SET status = 'CANCELLED', updated_at = NOW()
+           WHERE id = $1`,
+          [queueId]
+        );
+        console.log('Successfully removed from appointment queue');
       }
     }
     // Update doctor queue and send notifications
