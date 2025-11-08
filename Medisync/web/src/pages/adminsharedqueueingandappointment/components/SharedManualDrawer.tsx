@@ -17,28 +17,35 @@ import {
   FormHelperText,
   Paper,
 } from '@mui/material';
-import { AdminDoctorSummary } from '../logic/useAdminAppointments';
 import { appointmentService } from '../../../services/appointment.service';
 import { StaffAppointmentCreationPayload } from '../../../types/appointment.types';
+import { queueService, StaffQueueCreationPayload } from '../../../services/queue.service';
 import api from '../../../services/api';
 import PhilippineAddressSelector, { AddressValue } from '../../adminuser/Ui/PhilippineAddressSelector';
 import axios from 'axios';
-import DatePicker from './components/DatePicker';
-import GenderSelect from './components/GenderSelect';
-import PatientDetailCard from './components/PatientDetailCard';
-import PrimaryPatientForm from './components/PrimaryPatientForm';
-import DependentForm from './components/DependentForm';
-import DependentSelector from './components/DependentSelector';
-import ConfirmStep from './components/ConfirmStep';
-import { useDobDateHelpers, useAppointmentDateHelpers, getDaysInMonth } from './hooks/useDateHelpers';
+import DatePicker from './DatePicker';
+import GenderSelect from './GenderSelect';
+import PatientDetailCard from './PatientDetailCard';
+import PrimaryPatientForm from './PrimaryPatientForm';
+import DependentForm from './DependentForm';
+import DependentSelector from './DependentSelector';
+import ConfirmStep from './ConfirmStep';
+import { useDobDateHelpers, useAppointmentDateHelpers, getDaysInMonth } from '../hooks/useDateHelpers';
+
+interface DoctorSummary {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
 
 const PSGC_API = 'https://psgc.gitlab.io/api';
 
 interface ManualBookingDrawerProps {
   open: boolean;
   onClose: () => void;
-  doctors: AdminDoctorSummary[];
+  doctors: DoctorSummary[];
   onSuccess?: () => void;
+  mode?: 'appointment' | 'queueing'; // New prop to distinguish between appointment and queueing
 }
 
 type BookingStep = 'patient' | 'appointment' | 'confirm';
@@ -48,6 +55,7 @@ export default function ManualBookingDrawer({
   onClose,
   doctors,
   onSuccess,
+  mode = 'appointment', // Default to appointment mode
 }: ManualBookingDrawerProps) {
   const [currentStep, setCurrentStep] = useState<BookingStep>('patient');
   const [loading, setLoading] = useState(false);
@@ -412,9 +420,13 @@ export default function ManualBookingDrawer({
         }
       }
       setCurrentStep('appointment');
-    } else if (currentStep === 'appointment') {
-      if (!doctorId || !appointmentDate) {
-        setError('Doctor and appointment date are required');
+      } else if (currentStep === 'appointment') {
+      if (!doctorId) {
+        setError('Doctor is required');
+        return;
+      }
+      if (mode === 'appointment' && !appointmentDate) {
+        setError('Appointment date is required');
         return;
       }
       setCurrentStep('confirm');
@@ -436,15 +448,6 @@ export default function ManualBookingDrawer({
     setError(null);
 
     try {
-      const payload: StaffAppointmentCreationPayload = {
-        patientEmail: patientEmail.trim(),
-        target: (target as 'SELF' | 'DEPENDENT'),
-        appointmentDate,
-        // Pass doctor as userId (our UI uses user ids for doctors list)
-        doctorUserId: doctorId,
-        reasonForVisit: reasonForVisit.trim() || undefined,
-      };
-
       // Resolve primary guardian info (align with mobile flow)
       const resolvedPrimaryFirst = (emailExists && existingPatient ? (existingPatient.first_name || existingPatient.firstName) : primaryFirstName || '').trim();
       const resolvedPrimaryLast = (emailExists && existingPatient ? (existingPatient.last_name || existingPatient.lastName) : primaryLastName || '').trim();
@@ -453,83 +456,181 @@ export default function ManualBookingDrawer({
       const resolvedPrimaryDob = (emailExists && existingPatient ? (existingPatient.date_of_birth || existingPatient.dateOfBirth || '') : (primaryDob || '')).toString();
       const resolvedPrimaryAddress = (emailExists && existingPatient ? (existingPatient.address || '') : (primaryAddressParts.addressString || '')).toString();
 
-      if (target === 'SELF') {
-        if (!resolvedPrimaryFirst || !resolvedPrimaryLast) {
-          setError('Primary first name and last name are required.');
-          setLoading(false);
-          return;
+      if (mode === 'queueing') {
+        // Queueing mode: use queue service
+        const queuePayload: StaffQueueCreationPayload = {
+          patientEmail: patientEmail.trim(),
+          reasonForVisit: reasonForVisit.trim() || 'Walk-in consultation',
+          doctorId: doctorId, // user_id of doctor
+          target: (target as 'SELF' | 'DEPENDENT'),
+        };
+
+        if (target === 'SELF') {
+          if (!resolvedPrimaryFirst || !resolvedPrimaryLast) {
+            setError('Primary first name and last name are required.');
+            setLoading(false);
+            return;
+          }
+          queuePayload.primary_first_name = resolvedPrimaryFirst;
+          queuePayload.primary_last_name = resolvedPrimaryLast;
+          if (resolvedPrimaryPhone) queuePayload.primary_phone = resolvedPrimaryPhone;
+          if (resolvedPrimaryGender) queuePayload.primary_gender = resolvedPrimaryGender;
+          if (resolvedPrimaryDob) queuePayload.primary_dob = resolvedPrimaryDob;
+          if (resolvedPrimaryAddress) queuePayload.primary_address = resolvedPrimaryAddress;
+        } else {
+          // DEPENDENT flow: always include primary guardian info when available
+          if (resolvedPrimaryFirst && resolvedPrimaryLast) {
+            queuePayload.primary_first_name = resolvedPrimaryFirst;
+            queuePayload.primary_last_name = resolvedPrimaryLast;
+            if (resolvedPrimaryPhone) queuePayload.primary_phone = resolvedPrimaryPhone;
+            if (resolvedPrimaryGender) queuePayload.primary_gender = resolvedPrimaryGender;
+            if (resolvedPrimaryDob) queuePayload.primary_dob = resolvedPrimaryDob;
+            if (resolvedPrimaryAddress) queuePayload.primary_address = resolvedPrimaryAddress;
+          }
+
+          if (!createNewDependent && existingDependents.length > 0 && selectedDependentId) {
+            // If selecting existing dependent, include full details required by backend
+            const dep = existingDependents.find((d) => String(d.id) === String(selectedDependentId));
+            if (dep) {
+              const depFirst = (dep.first_name || dep.firstName || '').trim();
+              const depLast = (dep.last_name || dep.lastName || '').trim();
+              const depRel = (dep.relationship_to_user || dep.relationship || '').trim();
+              const depGender = (dep.gender || '').trim();
+              const depDob = dep.date_of_birth || dep.dateOfBirth || '';
+              const depPhone = (dep.phone_number || dep.phone || '').trim();
+              const depAddr = (dep.address || '').trim();
+
+              // Backend requires: first_name, last_name, relationship, gender, dob
+              if (!depFirst || !depLast || !depRel || !depGender || !depDob) {
+                setError('Selected dependent is missing required info (name, relationship, gender, or date of birth).');
+                setLoading(false);
+                return;
+              }
+
+              queuePayload.dependent_first_name = depFirst;
+              queuePayload.dependent_last_name = depLast;
+              queuePayload.dependent_relationship = depRel;
+              queuePayload.dependent_gender = depGender;
+              queuePayload.dependent_dob = depDob;
+              if (depPhone) queuePayload.dependent_phone = depPhone;
+              if (depAddr) queuePayload.dependent_address = depAddr;
+            }
+          } else {
+            // Creating new dependent
+            const depFirstName = dependentFirstName.trim();
+            const depLastName = dependentLastName.trim();
+            const depRelationship = dependentRelationship.trim();
+            
+            if (!depFirstName || !depLastName || !depRelationship) {
+              setError('Dependent first name, last name, and relationship are required.');
+              setLoading(false);
+              return;
+            }
+            
+            queuePayload.dependent_first_name = depFirstName;
+            queuePayload.dependent_last_name = depLastName;
+            queuePayload.dependent_relationship = depRelationship;
+            if (dependentPhone.trim()) queuePayload.dependent_phone = dependentPhone.trim();
+            if (dependentGender) queuePayload.dependent_gender = dependentGender;
+            if (dependentDob && dependentDob.trim()) queuePayload.dependent_dob = dependentDob.trim();
+            if (dependentAddressParts.addressString) {
+              queuePayload.dependent_address = dependentAddressParts.addressString;
+            } else if (dependentAutoAddress) {
+              queuePayload.dependent_address = dependentAutoAddress;
+            }
+          }
         }
-        payload.primary_first_name = resolvedPrimaryFirst;
-        payload.primary_last_name = resolvedPrimaryLast;
-        if (resolvedPrimaryPhone) payload.primary_phone = resolvedPrimaryPhone;
-        if (resolvedPrimaryGender) payload.primary_gender = resolvedPrimaryGender;
-        if (resolvedPrimaryDob) payload.primary_dob = resolvedPrimaryDob;
-        if (resolvedPrimaryAddress) payload.primary_address = resolvedPrimaryAddress;
+
+        await queueService.createStaffQueue(queuePayload);
       } else {
-        // DEPENDENT flow: always include primary guardian info when available
-        if (resolvedPrimaryFirst && resolvedPrimaryLast) {
+        // Appointment mode: use appointment service
+        const payload: StaffAppointmentCreationPayload = {
+          patientEmail: patientEmail.trim(),
+          target: (target as 'SELF' | 'DEPENDENT'),
+          appointmentDate,
+          // Pass doctor as userId (our UI uses user ids for doctors list)
+          doctorUserId: doctorId,
+          reasonForVisit: reasonForVisit.trim() || undefined,
+        };
+
+        if (target === 'SELF') {
+          if (!resolvedPrimaryFirst || !resolvedPrimaryLast) {
+            setError('Primary first name and last name are required.');
+            setLoading(false);
+            return;
+          }
           payload.primary_first_name = resolvedPrimaryFirst;
           payload.primary_last_name = resolvedPrimaryLast;
           if (resolvedPrimaryPhone) payload.primary_phone = resolvedPrimaryPhone;
           if (resolvedPrimaryGender) payload.primary_gender = resolvedPrimaryGender;
           if (resolvedPrimaryDob) payload.primary_dob = resolvedPrimaryDob;
           if (resolvedPrimaryAddress) payload.primary_address = resolvedPrimaryAddress;
-        }
+        } else {
+          // DEPENDENT flow: always include primary guardian info when available
+          if (resolvedPrimaryFirst && resolvedPrimaryLast) {
+            payload.primary_first_name = resolvedPrimaryFirst;
+            payload.primary_last_name = resolvedPrimaryLast;
+            if (resolvedPrimaryPhone) payload.primary_phone = resolvedPrimaryPhone;
+            if (resolvedPrimaryGender) payload.primary_gender = resolvedPrimaryGender;
+            if (resolvedPrimaryDob) payload.primary_dob = resolvedPrimaryDob;
+            if (resolvedPrimaryAddress) payload.primary_address = resolvedPrimaryAddress;
+          }
 
-        if (!createNewDependent && existingDependents.length > 0 && selectedDependentId) {
-          // If selecting existing dependent, include full details required by backend
-          const dep = existingDependents.find((d) => String(d.id) === String(selectedDependentId));
-          if (dep) {
-            const depFirst = (dep.first_name || dep.firstName || '').trim();
-            const depLast = (dep.last_name || dep.lastName || '').trim();
-            const depRel = (dep.relationship_to_user || dep.relationship || '').trim();
-            const depGender = (dep.gender || '').trim();
-            const depDob = dep.date_of_birth || dep.dateOfBirth || '';
-            const depPhone = (dep.phone_number || dep.phone || '').trim();
-            const depAddr = (dep.address || '').trim();
+          if (!createNewDependent && existingDependents.length > 0 && selectedDependentId) {
+            // If selecting existing dependent, include full details required by backend
+            const dep = existingDependents.find((d) => String(d.id) === String(selectedDependentId));
+            if (dep) {
+              const depFirst = (dep.first_name || dep.firstName || '').trim();
+              const depLast = (dep.last_name || dep.lastName || '').trim();
+              const depRel = (dep.relationship_to_user || dep.relationship || '').trim();
+              const depGender = (dep.gender || '').trim();
+              const depDob = dep.date_of_birth || dep.dateOfBirth || '';
+              const depPhone = (dep.phone_number || dep.phone || '').trim();
+              const depAddr = (dep.address || '').trim();
 
-            // Backend requires: first_name, last_name, relationship, gender, dob
-            if (!depFirst || !depLast || !depRel || !depGender || !depDob) {
-              setError('Selected dependent is missing required info (name, relationship, gender, or date of birth).');
+              // Backend requires: first_name, last_name, relationship, gender, dob
+              if (!depFirst || !depLast || !depRel || !depGender || !depDob) {
+                setError('Selected dependent is missing required info (name, relationship, gender, or date of birth).');
+                setLoading(false);
+                return;
+              }
+
+              payload.dependent_first_name = depFirst;
+              payload.dependent_last_name = depLast;
+              payload.dependent_relationship = depRel;
+              payload.dependent_gender = depGender;
+              payload.dependent_dob = depDob;
+              if (depPhone) payload.dependent_phone = depPhone;
+              if (depAddr) payload.dependent_address = depAddr;
+            }
+          } else {
+            // Creating new dependent
+            const depFirstName = dependentFirstName.trim();
+            const depLastName = dependentLastName.trim();
+            const depRelationship = dependentRelationship.trim();
+            
+            if (!depFirstName || !depLastName || !depRelationship) {
+              setError('Dependent first name, last name, and relationship are required.');
               setLoading(false);
               return;
             }
-
-            payload.dependent_first_name = depFirst;
-            payload.dependent_last_name = depLast;
-            payload.dependent_relationship = depRel;
-            payload.dependent_gender = depGender;
-            payload.dependent_dob = depDob;
-            if (depPhone) payload.dependent_phone = depPhone;
-            if (depAddr) payload.dependent_address = depAddr;
-          }
-        } else {
-          // Creating new dependent
-          const depFirstName = dependentFirstName.trim();
-          const depLastName = dependentLastName.trim();
-          const depRelationship = dependentRelationship.trim();
-          
-          if (!depFirstName || !depLastName || !depRelationship) {
-            setError('Dependent first name, last name, and relationship are required.');
-            setLoading(false);
-            return;
-          }
-          
-          payload.dependent_first_name = depFirstName;
-          payload.dependent_last_name = depLastName;
-          payload.dependent_relationship = depRelationship;
-          if (dependentPhone.trim()) payload.dependent_phone = dependentPhone.trim();
-          if (dependentGender) payload.dependent_gender = dependentGender;
-          if (dependentDob && dependentDob.trim()) payload.dependent_dob = dependentDob.trim();
-          if (dependentAddressParts.addressString) {
-            payload.dependent_address = dependentAddressParts.addressString;
-          } else if (dependentAutoAddress) {
-            payload.dependent_address = dependentAutoAddress;
+            
+            payload.dependent_first_name = depFirstName;
+            payload.dependent_last_name = depLastName;
+            payload.dependent_relationship = depRelationship;
+            if (dependentPhone.trim()) payload.dependent_phone = dependentPhone.trim();
+            if (dependentGender) payload.dependent_gender = dependentGender;
+            if (dependentDob && dependentDob.trim()) payload.dependent_dob = dependentDob.trim();
+            if (dependentAddressParts.addressString) {
+              payload.dependent_address = dependentAddressParts.addressString;
+            } else if (dependentAutoAddress) {
+              payload.dependent_address = dependentAutoAddress;
+            }
           }
         }
-      }
 
-      await appointmentService.staffCreateAppointment(payload);
+        await appointmentService.staffCreateAppointment(payload);
+      }
       
       // Success - close drawer and refresh
       onClose();
@@ -544,13 +645,15 @@ export default function ManualBookingDrawer({
   };
 
   const steps: BookingStep[] = ['patient', 'appointment', 'confirm'];
-  const stepLabels = ['Patient Information', 'Appointment Details', 'Confirm'];
+  const stepLabels = mode === 'queueing' 
+    ? ['Patient Information', 'Queueing Details', 'Confirm']
+    : ['Patient Information', 'Appointment Details', 'Confirm'];
 
   return (
     <Drawer anchor="right" open={open} onClose={loading ? undefined : onClose}>
       <Box sx={{ width: 500, p: 3, display: 'flex', flexDirection: 'column', gap: 2, maxHeight: '100vh', overflowY: 'auto' }}>
         <Typography variant="h6" sx={{ fontWeight: 600 }}>
-          Create Appointment
+          {mode === 'queueing' ? 'Add to Queue' : 'Create Appointment'}
         </Typography>
 
         <Stepper activeStep={steps.indexOf(currentStep)} sx={{ mb: 2 }}>
@@ -724,37 +827,47 @@ export default function ManualBookingDrawer({
           ))}
         </TextField>
 
-            <DatePicker
-              year={appointmentYear}
-              month={appointmentMonth}
-              day={appointmentDay}
-              onYearChange={(y) => {
-                setAppointmentYear(y);
-                const today = new Date();
-                if (y === today.getFullYear() && appointmentMonth < today.getMonth() + 1) {
-                  setAppointmentMonth(today.getMonth() + 1);
-                }
-              }}
-              onMonthChange={(m) => {
-                setAppointmentMonth(m);
-                const today = new Date();
-                if (appointmentYear === today.getFullYear() && m === today.getMonth() + 1 && appointmentDay < today.getDate()) {
-                  setAppointmentDay(today.getDate());
-                }
-              }}
-              onDayChange={setAppointmentDay}
-              availableYears={appointmentDateHelpers.availableYears}
-              availableMonths={appointmentDateHelpers.availableMonths}
-              availableDays={appointmentDateHelpers.availableDays}
-              label="Appointment Date *"
-              variant="appointment"
-            />
+            {mode === 'appointment' ? (
+              <>
+                <DatePicker
+                  year={appointmentYear}
+                  month={appointmentMonth}
+                  day={appointmentDay}
+                  onYearChange={(y) => {
+                    setAppointmentYear(y);
+                    const today = new Date();
+                    if (y === today.getFullYear() && appointmentMonth < today.getMonth() + 1) {
+                      setAppointmentMonth(today.getMonth() + 1);
+                    }
+                  }}
+                  onMonthChange={(m) => {
+                    setAppointmentMonth(m);
+                    const today = new Date();
+                    if (appointmentYear === today.getFullYear() && m === today.getMonth() + 1 && appointmentDay < today.getDate()) {
+                      setAppointmentDay(today.getDate());
+                    }
+                  }}
+                  onDayChange={setAppointmentDay}
+                  availableYears={appointmentDateHelpers.availableYears}
+                  availableMonths={appointmentDateHelpers.availableMonths}
+                  availableDays={appointmentDateHelpers.availableDays}
+                  label="Appointment Date *"
+                  variant="appointment"
+                />
 
-            <Alert severity="info" sx={{ mt: 1 }}>
-              <Typography variant="body2">
-                This is a date-only appointment. Priority will be automatically assigned based on booking order.
-              </Typography>
-            </Alert>
+                <Alert severity="info" sx={{ mt: 1 }}>
+                  <Typography variant="body2">
+                    This is a date-only appointment. Priority will be automatically assigned based on booking order.
+                  </Typography>
+                </Alert>
+              </>
+            ) : (
+              <Alert severity="info" sx={{ mt: 1 }}>
+                <Typography variant="body2">
+                  Patient will be added to today's queue. Queue number will be assigned automatically.
+                </Typography>
+              </Alert>
+            )}
 
             <TextField
               label="Reason for Visit"
@@ -763,7 +876,7 @@ export default function ManualBookingDrawer({
               fullWidth
               multiline
               rows={3}
-              placeholder="Optional: Describe the reason for this appointment"
+              placeholder={mode === 'queueing' ? "Describe the reason for this visit" : "Optional: Describe the reason for this appointment"}
             />
           </Box>
         )}
@@ -810,7 +923,7 @@ export default function ManualBookingDrawer({
               disabled={loading}
               startIcon={loading ? <CircularProgress size={20} /> : null}
             >
-              {loading ? 'Creating...' : 'Create Appointment'}
+              {loading ? (mode === 'queueing' ? 'Adding...' : 'Creating...') : (mode === 'queueing' ? 'Add to Queue' : 'Create Appointment')}
             </Button>
           )}
           <Button onClick={onClose} disabled={loading}>

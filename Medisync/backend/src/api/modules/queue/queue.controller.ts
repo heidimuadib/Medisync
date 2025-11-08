@@ -1242,8 +1242,8 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       query += ` AND qe.status IN ('WAITING', 'SERVING')`;
     }
 
-    // Add ordering
-    query += ` ORDER BY qe.created_at DESC`;
+    // Add ordering - sort by queue number only (skipped patients stay in their position)
+    query += ` ORDER BY qe.queue_number ASC`;
 
     // Add pagination
     const offset = (Number(page) - 1) * Number(limit);

@@ -28,6 +28,7 @@ const Sidebar: React.FC = () => {
     { path: '/admin/users', label: 'Users', icon: <PeopleIcon /> },
     { path: '/admin/schedule-management', label: 'Schedule Management', icon: <ScheduleIcon /> },
     { path: '/admin/appointments', label: 'Appointments', icon: <EventIcon /> },
+    { path: '/admin/queueing', label: 'Queueing', icon: <QueueIcon /> },
     { path: '/admin/medical-records', label: 'Medical Records', icon: <AssignmentIcon /> },
     { path: '/admin/payments', label: 'Payments', icon: <PaymentIcon /> },
   ];

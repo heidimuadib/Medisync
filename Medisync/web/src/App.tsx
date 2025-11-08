@@ -24,6 +24,7 @@ import POS from '../POS/pos/UI/POS';
 import POSDashboard from './pages/posadmin/dashboard/director/POSDashboard';
 import POSSales from './pages/posadmin/sales/POSSales';
 import POSReports from './pages/posadmin/reports/POSReports';
+import AdminQueueing from './pages/adminqueueing/AdminQueueing';
 
 function AppRoutes() {
   const { user } = useAuth();
@@ -59,6 +60,11 @@ function AppRoutes() {
           <Route path="/admin/appointments" element={
             <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
               <AdminAppointments />
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/queueing" element={
+            <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
+              <AdminQueueing />
             </ProtectedRoute>
           } />
           <Route path="/admin/medical-records" element={

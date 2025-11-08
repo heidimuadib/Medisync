@@ -3,13 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '../../../services/api';
 import { appointmentService } from '../../../services/appointment.service';
 import { AppointmentStatus } from '../../../types/appointment.types';
-
-export interface AdminDoctorSummary {
-  id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-}
+import { useAdminDoctors, AdminDoctorSummary } from '../../adminsharedqueueingandappointment/hooks/useAdminDoctors';
 
 export interface AdminAppointment {
   id: string;
@@ -30,13 +24,8 @@ export function useAdminAppointments() {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
 
   // Doctors for filters and reassignments
-  const { data: doctors = [], isLoading: loadingDoctors } = useQuery<AdminDoctorSummary[]>({
-    queryKey: ['admin-appt-doctors'],
-    queryFn: async () => {
-      const { data } = await api.get('/admin/users', { params: { role: 'DOCTOR' } });
-      return data as AdminDoctorSummary[];
-    }
-  });
+  const { doctors: doctorsFromHook, isLoading: loadingDoctors } = useAdminDoctors();
+  const doctors: AdminDoctorSummary[] = (doctorsFromHook ?? []) as AdminDoctorSummary[];
 
   // Calculate date range - for calendar view use current month, but we'll also fetch a wider range
   // to catch appointments outside the current month
@@ -177,7 +166,7 @@ export function useAdminAppointments() {
     return doctors.filter(d => 
       d.first_name.toLowerCase().includes(term) ||
       d.last_name.toLowerCase().includes(term) ||
-      d.email.toLowerCase().includes(term)
+      (d.email ?? '').toLowerCase().includes(term)
     );
   }, [doctors, searchTerm]);
 

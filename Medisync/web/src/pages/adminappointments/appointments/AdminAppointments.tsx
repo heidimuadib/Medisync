@@ -3,7 +3,7 @@ import { Container, Grid, Box, Typography, Tabs, Tab, Paper, Snackbar, Alert } f
 import { useQueryClient } from '@tanstack/react-query';
 import { useAdminAppointments } from '../logic/useAdminAppointments';
 import FiltersBar from '../UI/FiltersBar';
-import ManualBookingDrawer from '../UI/ManualBookingDrawer';
+import ManualBookingDrawer from '../../adminsharedqueueingandappointment/components/SharedManualDrawer';
 import AppointmentCalendar from '../UI/AppointmentCalendar';
 import AppointmentList from '../UI/AppointmentList';
 import AllAppointmentsList from '../UI/AllAppointmentsList';
