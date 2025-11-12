@@ -532,19 +532,48 @@ CREATE INDEX IF NOT EXISTS idx_doctor_schedule_blocks_doctor ON doctor_schedule_
 
 -- Table: messages
 -- Stores chat messages between users
+-- =============================
+-- Migration: Clean messages table with recipients approach
+-- Changes:
+-- - Create clean messages table with ONLY: id, sender_id, sent_via_staff_id, content, created_at
+-- - Create message_recipients table for who can see messages
+-- =============================
+
+-- Drop existing tables and recreate with clean structure
+DROP TABLE IF EXISTS message_recipients CASCADE;
+DROP TABLE IF EXISTS messages CASCADE;
+DROP TABLE IF EXISTS messages_backup CASCADE;
+
+-- Create clean messages table (EXACTLY as specified)
 CREATE TABLE messages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    sender_id UUID NOT NULL REFERENCES users(id),      -- Doctor or Staff
+    sent_via_staff_id UUID REFERENCES users(id),       -- Staff if doctor sent via staff
     content TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    is_read BOOLEAN DEFAULT false,
-    read_at TIMESTAMPTZ
+    created_at TIMESTAMPTZ DEFAULT NOW()
 );
--- Indexes for faster message queries
-CREATE INDEX idx_messages_sender_receiver ON messages(sender_id, receiver_id);
-CREATE INDEX idx_messages_created_at ON messages(created_at);
 
+-- Create message_recipients table (EXACTLY as specified)
+CREATE TABLE message_recipients (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    message_id UUID REFERENCES messages(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL,          -- patient, staff, doctor
+    role TEXT NOT NULL,             -- 'patient', 'staff', 'doctor'
+    is_read BOOLEAN DEFAULT FALSE,
+    read_at TIMESTAMPTZ,
+    is_deleted BOOLEAN DEFAULT FALSE
+);
+
+-- Create indexes for performance
+CREATE INDEX idx_messages_sender ON messages(sender_id);
+CREATE INDEX idx_messages_sent_via_staff ON messages(sent_via_staff_id);
+CREATE INDEX idx_messages_created_at ON messages(created_at);
+CREATE INDEX idx_message_recipients_message ON message_recipients(message_id);
+CREATE INDEX idx_message_recipients_user ON message_recipients(user_id);
+CREATE INDEX idx_message_recipients_role ON message_recipients(role);
+CREATE INDEX idx_message_recipients_deleted ON message_recipients(is_deleted);
+
+-- Clean messages and message_recipients tables created successfully
 
 -- -------------------------------------------
 -- TRANSACTIONAL TABLES
@@ -2244,3 +2273,5 @@ SELECT
 FROM inventory_products p
 LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
 LEFT JOIN inventory_stock_items si ON si.product_id = p.id;
+
+-- END OF FILE - Clean messages structure implemented above

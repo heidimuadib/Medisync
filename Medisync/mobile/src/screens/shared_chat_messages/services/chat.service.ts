@@ -15,13 +15,44 @@ const getToken = async (): Promise<string | null> => {
 	return null;
 };
 
-export async function fetchMessages(otherUserId: string, page: number = 1, limit: number = 50): Promise<{ messages: Message[], pagination: any }> {
+// HTTP API for sending messages with clean structure
+export async function sendMessageViaAPI(data: {
+	receiverId: string;
+	messageText: string;
+	sentViaStaffId?: string;
+}): Promise<any> {
+	const token = await getToken();
+	if (!token) throw new Error('No authentication token');
+	
+	const payload = {
+		receiver_id: data.receiverId,
+		content: data.messageText,
+		sent_via_staff_id: data.sentViaStaffId, // Clean structure - only this field
+	};
+	
+	try {
+		const response = await axios.post(getApiUrl('/chat/messages'), payload, {
+			headers: { Authorization: `Bearer ${token}` }
+		});
+		return response.data;
+	} catch (error) {
+		console.error('Failed to send message via API:', error);
+		throw error;
+	}
+}
+
+export async function fetchMessages(otherUserId: string, page: number = 1, limit: number = 50, sentViaStaffId?: string): Promise<{ messages: Message[], pagination: any }> {
 	const token = await getToken();
 	if (!token) return { messages: [], pagination: { hasMore: false } };
 	
+	const params: any = { page, limit };
+	if (sentViaStaffId) {
+		params.sentViaStaffId = sentViaStaffId;
+	}
+	
 	const res = await axios.get(getApiUrl(`/chat/messages/${otherUserId}`), {
 		headers: { Authorization: `Bearer ${token}` },
-		params: { page, limit }
+		params
 	});
 	
 	const data = res.data;
@@ -56,16 +87,20 @@ export async function fetchMessages(otherUserId: string, page: number = 1, limit
 				timestamp = new Date().toISOString();
 			}
 			
+			const computedIsRead = Boolean(m.is_read ?? m.isRead);
 			return {
-			id: String(m.id),
-			senderId: String(m.sender_id ?? m.senderId),
-			receiverId: String(m.receiver_id ?? m.receiverId),
-			content: m.content ?? m.messageText,
+				id: String(m.id),
+				senderId: String(m.sender_id ?? m.senderId),
+				receiverId: String(m.recipient_user_id ?? m.receiver_id ?? m.receiverId),
+				content: m.content ?? m.messageText,
 				timestamp: timestamp,
-			isRead: Boolean(m.is_read ?? m.isRead),
-			status: 'read',
-			senderName: m.sender_name ?? m.senderName,
-			senderAvatar: m.sender_avatar ?? m.senderAvatar,
+				isRead: computedIsRead,
+				status: computedIsRead ? 'read' : 'delivered',
+				senderName: m.sender_name ?? m.senderName,
+				senderAvatar: m.sender_avatar ?? m.senderAvatar,
+				// Clean structure - only sent_via_staff_id from messages table
+				sentViaStaffId: m.sent_via_staff_id,
+				recipientRole: m.recipient_role, // from message_recipients join
 			};
 		}),
 		pagination: data.pagination || { hasMore: false }
@@ -89,4 +124,20 @@ export function buildRoomId(a: string | number, b: string | number): string {
 	return `chat_${sorted[0]}_${sorted[1]}`;
 }
 
+// Soft delete for me
+export async function deleteMessageForMe(messageId: string): Promise<void> {
+	const token = await getToken();
+	if (!token) throw new Error('No authentication token');
+	await axios.delete(getApiUrl(`/chat/messages/${messageId}/me`), {
+		headers: { Authorization: `Bearer ${token}` }
+	});
+}
 
+// Soft delete for everyone (sender only)
+export async function deleteMessageForEveryone(messageId: string): Promise<void> {
+	const token = await getToken();
+	if (!token) throw new Error('No authentication token');
+	await axios.delete(getApiUrl(`/chat/messages/${messageId}/everyone`), {
+		headers: { Authorization: `Bearer ${token}` }
+	});
+}

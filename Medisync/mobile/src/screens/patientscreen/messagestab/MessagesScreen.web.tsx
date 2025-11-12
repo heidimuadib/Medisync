@@ -20,7 +20,7 @@ export default function MessagesScreen() {
       }
     : null;
 
-  if (fixedContact) console.log('👤 Patient Web - fixedContact:', fixedContact);
+  
   
   const {
     loading,

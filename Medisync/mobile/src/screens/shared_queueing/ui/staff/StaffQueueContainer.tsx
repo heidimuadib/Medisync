@@ -429,13 +429,15 @@ export default function StaffQueueContainer() {
                     const notSkipped = [...filteredQueue].filter(e => e.status !== QueueStatus.SKIPPED).sort((a, b) => a.queueNumber - b.queueNumber);
                     const skipped = [...filteredQueue].filter(e => e.status === QueueStatus.SKIPPED).sort((a, b) => a.queueNumber - b.queueNumber);
                     const allEntries = notSkipped.concat(skipped);
-                    return allEntries.map((entry, index) => (
-                      <TouchableOpacity 
-                        key={entry.id} 
-                        style={[styles.queueCard, index < allEntries.length - 1 && styles.queueCardSpacing]}
-                        onPress={() => handleEntryPress(entry)}
-                        activeOpacity={0.7}
-                      >
+                    return (
+                      <>
+                        {allEntries.map((entry, index) => (
+                          <TouchableOpacity 
+                            key={entry.id} 
+                            style={[styles.queueCard, index < allEntries.length - 1 && styles.queueCardSpacing]}
+                            onPress={() => handleEntryPress(entry)}
+                            activeOpacity={0.7}
+                          >
                         <View style={styles.cardHeader}>
                           <View style={styles.queueNumberContainer}>
                             <Text style={styles.queueNumberLabel}>#</Text>
@@ -482,33 +484,18 @@ export default function StaffQueueContainer() {
                                   <Text style={styles.dependentInfoText}>
                                     {getRelationshipLabel(entry.patient.relationshipToUser)}
                                     {entry.patient.primaryUserFirstName && entry.patient.primaryUserLastName && (
-                                      <Text style={styles.linkedToText}>
-                                        {' • Linked to: '}
-                                        <Text style={styles.primaryNameText}>
-                                          {entry.patient.primaryUserFirstName} {entry.patient.primaryUserLastName}
+                                      <View style={styles.linkedToContainer}>
+                                        <MaterialIcons name="link" size={12} color="#8B5CF6" />
+                                        <Text style={styles.linkedToText}>
+                                          Linked to: {entry.patient.primaryUserFirstName} {entry.patient.primaryUserLastName}
                                         </Text>
-                                      </Text>
+                                      </View>
                                     )}
-                            </Text>
-                          </View>
-                              )}
-                              {entry.doctor && (
-                                <View style={styles.doctorMetaRow}>
-                                  <MaterialIcons name="medical-services" size={12} color="#8B5CF6" />
-                                  <Text style={styles.doctorName}>
-                                    Dr. {entry.doctor.firstName || entry.doctor.first_name || ''} {entry.doctor.lastName || entry.doctor.last_name || ''}
-                            </Text>
-                                  {entry.doctor.specialization && (
-                                    <Text style={styles.doctorSpecialization}>
-                                      • {entry.doctor.specialization}
-                                    </Text>
-                                  )}
-                          </View>
+                                  </Text>
+                                </View>
                               )}
                             </View>
                           </View>
-
-                          {/* Divider */}
                           <View style={styles.cardDivider} />
 
                           {/* Details Grid */}
@@ -548,7 +535,9 @@ export default function StaffQueueContainer() {
                           )}
                         </View>
                       </TouchableOpacity>
-                    ));
+                    ))}
+                      </>
+                    );
                   })()}
                 </View>
               )}
@@ -950,6 +939,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 2,
   },
+  linkedToContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+    marginBottom: 2,
+  },
   dependentInfoText: {
     fontSize: appointmentTheme.typography.sizes.xs,
     color: appointmentTheme.colors.text.secondary,
@@ -957,11 +953,8 @@ const styles = StyleSheet.create({
   },
   linkedToText: {
     fontSize: appointmentTheme.typography.sizes.xs,
-    color: appointmentTheme.colors.text.secondary,
-  },
-  primaryNameText: {
-    fontWeight: appointmentTheme.typography.weights.semibold,
     color: appointmentTheme.colors.primary,
+    fontWeight: appointmentTheme.typography.weights.semibold,
   },
   patientMetaRow: {
     flexDirection: 'row',

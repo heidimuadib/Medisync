@@ -1,4 +1,5 @@
 import { Server } from 'socket.io';
+import { pool } from '../config/database';
 
 class SocketService {
   private io: Server | null = null;
@@ -132,14 +133,13 @@ class SocketService {
     }
   }
 
-  // Optimized message broadcasting - only to relevant room members
-  broadcastNewMessage(message: {
+  // Optimized message broadcasting - only to relevant room members (NEW CLEAN STRUCTURE)
+  async broadcastNewMessage(message: {
     id: string;
     sender_id: string;
-    receiver_id: string;
+    sent_via_staff_id?: string;
     content: string;
     created_at: string;
-    is_read: boolean;
   }) {
     if (!this.io) {
       // Socket.IO not initialized
@@ -147,33 +147,37 @@ class SocketService {
     }
 
     try {
-      // Create the message object that matches what the mobile app expects
+      // Look up recipients so we can include receiverId and emit to correct rooms
+      const recRes = await pool.query(
+        'SELECT user_id, role FROM message_recipients WHERE message_id = $1',
+        [message.id]
+      );
+      const recipientIds: string[] = recRes.rows.map((r: any) => String(r.user_id));
+      const recipientsWithRoles: Array<{ user_id: string; role: string }> = recRes.rows.map((r: any) => ({ user_id: String(r.user_id), role: String(r.role || '').toLowerCase() }));
+      const senderIdStr = String(message.sender_id);
+      // Prefer patient as primary other participant; else any non-sender
+      const patientRecipient = recipientsWithRoles.find(r => r.role === 'patient' && r.user_id !== senderIdStr)?.user_id;
+      const firstOther = patientRecipient || recipientIds.find((rid) => rid !== senderIdStr) || recipientIds[0] || '';
+
+      // Create the message object that matches what the mobile app expects (NEW CLEAN STRUCTURE)
       const messageToEmit = {
         id: message.id,
         content: message.content,
-        senderId: message.sender_id,
-        receiverId: message.receiver_id,
+        messageText: message.content,
+        senderId: senderIdStr,
+        receiverId: firstOther,
+        sentViaStaffId: message.sent_via_staff_id,
         timestamp: message.created_at,
-        isRead: message.is_read,
-        ts: Date.now()
-      };
+        ts: Date.now(),
+      } as any;
 
-      // Standardized room ID using sorted user IDs
-      const sortedIds = [String(message.sender_id), String(message.receiver_id)].sort();
-      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
-      
-      // Only emit to the specific chat room (not globally)
-      this.io.to(roomId).emit('chat:message', {
-        id: messageToEmit.id,
-        senderId: messageToEmit.senderId,
-        receiverId: messageToEmit.receiverId,
-        messageText: messageToEmit.content,
-        sent_at: messageToEmit.timestamp,
-        ts: messageToEmit.ts
-      });
-      // NEW: also emit directly to user rooms
-      this.io.to(`user:${message.sender_id}`).emit('chat:message', messageToEmit);
-      this.io.to(`user:${message.receiver_id}`).emit('chat:message', messageToEmit);
+      // Emit to sender
+      this.io.to(`user:${senderIdStr}`).emit('chat:message', messageToEmit);
+
+      // Emit to all recipients
+      for (const rid of recipientIds) {
+        this.io.to(`user:${rid}`).emit('chat:message', messageToEmit);
+      }
 
     } catch (error) {
       console.error('❌ Error broadcasting message via Socket.IO:', error);

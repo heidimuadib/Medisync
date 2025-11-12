@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import type { Contact, ContactsResult } from '../types/chat.types';
-import { fetchContactsAndConversations, type ContactsFetchOptions } from '../services/contacts.service';
+import type { Contact, ContactsResult, ContactRole } from '../types/chat.types';
+import { fetchContactsAndConversations, invalidateContactsCache, type ContactsFetchOptions } from '../services/contacts.service';
 import { useSocket } from '../../../context/SocketContext';
 import { useAuth } from '../../../context/AuthContext';
 
@@ -18,32 +18,73 @@ export function useContacts(options: ContactsFetchOptions) {
 	const [searchQuery, setSearchQuery] = useState<string>('');
 
 	const load = useCallback(async (silent: boolean = false) => {
-		// If we already have preloaded data, use it immediately
-		if (preloadedData) {
+		// Only hydrate from preloaded data on non-silent loads to avoid overwriting
+		// recent socket-driven updates during background refreshes.
+		if (!silent && preloadedData) {
 			setContacts(preloadedData.contacts);
 			setConversations(preloadedData.conversations);
-			return;
 		}
 
-		// If preload is in progress, wait for it
-		if (preloadPromise) {
-			const result = await preloadPromise;
-			setContacts(result.contacts);
-			setConversations(result.conversations);
-			return;
+		// Only hydrate from an in-flight preload on non-silent loads.
+		if (!silent && preloadPromise) {
+			try {
+				const result = await preloadPromise;
+				setContacts(result.contacts);
+				setConversations(result.conversations);
+			} catch {}
 		}
 
 		// Otherwise, fetch normally
 		if (!silent) {
-		setLoading(true);
+			setLoading(true);
 		}
 		try {
 			const res: ContactsResult = await fetchContactsAndConversations(options);
-			setContacts(res.contacts);
-			setConversations(res.conversations);
+			const mergeLists = (prev: Contact[], incoming: Contact[]) => {
+				const mapPrev = new Map<string, Contact>();
+				prev.forEach(c => mapPrev.set(String(c.id), c));
+				const mapNext = new Map<string, Contact>();
+				incoming.forEach(c => mapNext.set(String(c.id), c));
+				const ids = new Set<string>([...Array.from(mapPrev.keys()), ...Array.from(mapNext.keys())]);
+				const merged: Contact[] = [];
+				ids.forEach(id => {
+					const a = mapPrev.get(id);
+					const b = mapNext.get(id);
+					if (a && b) {
+						const aTime = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
+						const bTime = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+						// Start from previous (may contain optimistic placeholder), then overlay fetched identity/meta
+						const combined: Contact = {
+							...a,
+							...b,
+							sentViaStaffId: b.sentViaStaffId || a.sentViaStaffId,
+							unreadCount: Number((b as any)?.unreadCount ?? (a as any)?.unreadCount ?? 0),
+						};
+						// Preserve the newest lastMessage fields between prev and incoming
+						if (bTime > aTime) {
+							combined.lastMessage = b.lastMessage;
+							combined.lastMessageTime = b.lastMessageTime;
+							combined.lastMessageSenderId = b.lastMessageSenderId;
+						} else {
+							combined.lastMessage = a.lastMessage;
+							combined.lastMessageTime = a.lastMessageTime;
+							combined.lastMessageSenderId = a.lastMessageSenderId;
+						}
+						merged.push(combined);
+					} else {
+						merged.push((a || b)!);
+					}
+				});
+				return merged;
+			};
+			setContacts(prev => mergeLists(prev, res.contacts));
+			setConversations(prev => mergeLists(prev, res.conversations));
+		} catch (error) {
+			// Don't clear existing data on error - keep the previous data
+			// This prevents the UI from becoming empty on network errors
 		} finally {
 			if (!silent) {
-			setLoading(false);
+				setLoading(false);
 			}
 		}
 	}, [JSON.stringify(options)]);
@@ -56,13 +97,17 @@ export function useContacts(options: ContactsFetchOptions) {
 			return;
 		}
 
-		// Join user room when socket connects
 		const handleConnect = () => {
 			if (socket && socket.connected && user?.id) {
 				try {
 					socket.emit('join', { room: `user:${user.id}` });
 				} catch (error) {
-					// Silently handle join errors
+				}
+				if (String(user.role).toUpperCase() === 'DOCTOR' && options?.selectedStaffId) {
+					try {
+						socket.emit('join', { room: `user:${options.selectedStaffId}` });
+					} catch (error) {
+					}
 				}
 			}
 		};
@@ -73,10 +118,11 @@ export function useContacts(options: ContactsFetchOptions) {
 		}
 
 		const handleNewMessage = (msg: any) => {
+			
 			// Handle different message formats from backend
 			// User room emits: { content, senderId, receiverId, timestamp }
 			// Chat room emits: { messageText, senderId, receiverId, sent_at }
-			const messageContent = msg.messageText || msg.content;
+			const messageContent = msg.messageText || msg.content || '';
 			if (!msg || !msg.senderId || !msg.receiverId || !messageContent) {
 				return;
 			}
@@ -85,21 +131,63 @@ export function useContacts(options: ContactsFetchOptions) {
 			const receiverId = String(msg.receiverId);
 			const currentUserId = String(user.id);
 			const messageTime = msg.sent_at || msg.timestamp || new Date().toISOString();
+			const viaStaffId = String(msg.sentViaStaffId || msg.sent_via_staff_id || '');
+			const role = String(user.role).toUpperCase();
+			const selectedStaffId = options?.selectedStaffId ? String(options.selectedStaffId) : '';
+			
+			
 
-			// Determine the other user (the one we're chatting with)
-			const otherUserId = senderId === currentUserId ? receiverId : senderId;
+			let otherUserId = senderId === currentUserId ? receiverId : senderId;
+			if (role === 'DOCTOR' && selectedStaffId) {
+				if (senderId === selectedStaffId) {
+					otherUserId = receiverId;
+				} else if (receiverId === selectedStaffId) {
+					otherUserId = senderId;
+				} else if (viaStaffId === selectedStaffId && (senderId === currentUserId || receiverId === currentUserId)) {
+					otherUserId = senderId === currentUserId ? receiverId : senderId;
+				} else if (senderId !== currentUserId && receiverId !== currentUserId) {
+					// FIXED: Check if this message involves the selected staff
+					// If patient↔staff conversation involves doctor's selected staff, show it
+					if (senderId === selectedStaffId || receiverId === selectedStaffId || viaStaffId === selectedStaffId) {
+						// Determine who the "other user" is in this conversation
+						if (senderId === selectedStaffId) {
+							otherUserId = receiverId; // Staff sent to patient
+						} else if (receiverId === selectedStaffId) {
+							otherUserId = senderId; // Patient sent to staff
+						} else {
+							// Via staff but not directly to/from staff - shouldn't happen but safety check
+							return;
+						}
+					} else {
+						return;
+					}
+				}
+			}
+			if (role === 'STAFF' && viaStaffId && viaStaffId === currentUserId && receiverId !== currentUserId) {
+				otherUserId = receiverId;
+			} else if (role === 'STAFF') {
+			}
 
-			// Update function to modify contacts
+			
 			const updateContact = (contact: Contact) => {
 				if (String(contact.id) === otherUserId) {
-					return {
+					const newSentViaStaffId = msg.sentViaStaffId || msg.sent_via_staff_id || msg.sentviastaffid;
+					let inferredSentViaStaffId = newSentViaStaffId;
+					if (!inferredSentViaStaffId && role === 'DOCTOR' && selectedStaffId) {
+						if (senderId === selectedStaffId || receiverId === selectedStaffId || viaStaffId === selectedStaffId) {
+							inferredSentViaStaffId = selectedStaffId;
+						}
+					}
+					const finalSentViaStaffId = inferredSentViaStaffId || contact.sentViaStaffId;
+					const updated = {
 						...contact,
 						lastMessage: messageContent,
 						lastMessageTime: messageTime,
-						lastMessageSenderId: senderId, // Track who sent the last message
-						// If current user sent the message, unreadCount is 0. Otherwise, increment it.
-						unreadCount: senderId === currentUserId ? 0 : ((contact.unreadCount || 0) + 1),
+						lastMessageSenderId: senderId,
+						sentViaStaffId: finalSentViaStaffId,
+						unreadCount: senderId === currentUserId ? 0 : (Number(contact.unreadCount ?? 0) + 1),
 					};
+					return updated;
 				}
 				return contact;
 			};
@@ -108,10 +196,42 @@ export function useContacts(options: ContactsFetchOptions) {
 			setContacts(prev => {
 				const contactExists = prev.some(c => String(c.id) === otherUserId);
 				
-				// If contact doesn't exist, trigger refresh to get updated contact list (but don't show loading)
+				// If contact doesn't exist, create a placeholder and trigger background refresh
 				if (!contactExists) {
+					// Create optimistic placeholder contact with message info
+					const newSentViaStaffId = msg.sentViaStaffId || msg.sent_via_staff_id || msg.sentviastaffid;
+					let inferredSentViaStaffId = newSentViaStaffId;
+					if (!inferredSentViaStaffId && role === 'DOCTOR' && selectedStaffId) {
+						if (senderId === selectedStaffId || receiverId === selectedStaffId || viaStaffId === selectedStaffId) {
+							inferredSentViaStaffId = selectedStaffId;
+						}
+					}
+					
+					const placeholderContact: Contact = {
+						id: otherUserId,
+						first_name: 'Loading',
+						last_name: '...',
+						email: '',
+						role: 'PATIENT' as ContactRole,
+						lastMessage: messageContent,
+						lastMessageTime: messageTime,
+						lastMessageSenderId: senderId,
+						sentViaStaffId: inferredSentViaStaffId,
+						unreadCount: senderId === currentUserId ? 0 : 1,
+					};
+					
+					// Invalidate cache to force fresh fetch and then refresh in background
+					try { invalidateContactsCache(); } catch {}
 					load(true).catch(() => {});
-					return prev;
+					
+					// Add placeholder and sort immediately to ensure newest at top
+					const updatedList = [placeholderContact, ...prev].sort((a, b) => {
+						const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
+						const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+						return timeB - timeA; // Most recent first
+					});
+					
+					return updatedList;
 				}
 
 				// Create new array with updated contact to ensure React detects the change
@@ -128,10 +248,19 @@ export function useContacts(options: ContactsFetchOptions) {
 				const changed = updatedContact.lastMessage !== oldContact.lastMessage ||
 					updatedContact.lastMessageTime !== oldContact.lastMessageTime ||
 					updatedContact.lastMessageSenderId !== oldContact.lastMessageSenderId ||
+					updatedContact.sentViaStaffId !== oldContact.sentViaStaffId || // NEW: Check sentViaStaffId change
 					updatedContact.unreadCount !== oldContact.unreadCount;
 
-				// Only return new array if something changed
-				return changed ? updated : prev;
+				// Sort by lastMessageTime to keep most recent at top
+				if (changed) {
+					return updated.sort((a, b) => {
+						const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
+						const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+						return timeB - timeA; // Most recent first
+					});
+				}
+				
+				return prev;
 			});
 
 			// Also update conversations (they're the same as contacts in this case)
@@ -139,9 +268,40 @@ export function useContacts(options: ContactsFetchOptions) {
 				const contactExists = prev.some(c => String(c.id) === otherUserId);
 				
 				if (!contactExists) {
-					// Load in background without showing loading state
+					// Create optimistic placeholder contact with message info
+					const newSentViaStaffId = msg.sentViaStaffId || msg.sent_via_staff_id || msg.sentviastaffid;
+					let inferredSentViaStaffId = newSentViaStaffId;
+					if (!inferredSentViaStaffId && role === 'DOCTOR' && selectedStaffId) {
+						if (senderId === selectedStaffId || receiverId === selectedStaffId || viaStaffId === selectedStaffId) {
+							inferredSentViaStaffId = selectedStaffId;
+						}
+					}
+					
+					const placeholderContact: Contact = {
+						id: otherUserId,
+						first_name: 'Loading',
+						last_name: '...',
+						email: '',
+						role: 'PATIENT' as ContactRole,
+						lastMessage: messageContent,
+						lastMessageTime: messageTime,
+						lastMessageSenderId: senderId,
+						sentViaStaffId: inferredSentViaStaffId,
+						unreadCount: senderId === currentUserId ? 0 : 1,
+					};
+					
+					// Invalidate cache to force fresh fetch and then load in background without showing loading state
+					try { invalidateContactsCache(); } catch {}
 					load(true).catch(() => {}); // Silent background refresh
-					return prev;
+					
+					// Add placeholder and sort immediately to ensure newest at top
+					const updatedList = [placeholderContact, ...prev].sort((a, b) => {
+						const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
+						const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+						return timeB - timeA; // Most recent first
+					});
+					
+					return updatedList;
 				}
 
 				const updated = prev.map(updateContact);
@@ -157,9 +317,19 @@ export function useContacts(options: ContactsFetchOptions) {
 				const changed = updatedContact.lastMessage !== oldContact.lastMessage ||
 					updatedContact.lastMessageTime !== oldContact.lastMessageTime ||
 					updatedContact.lastMessageSenderId !== oldContact.lastMessageSenderId ||
+					updatedContact.sentViaStaffId !== oldContact.sentViaStaffId || // NEW: Check sentViaStaffId change
 					updatedContact.unreadCount !== oldContact.unreadCount;
 
-				return changed ? updated : prev;
+				// Sort by lastMessageTime to keep most recent at top
+				if (changed) {
+					return updated.sort((a, b) => {
+						const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
+						const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+						return timeB - timeA; // Most recent first
+					});
+				}
+
+				return prev;
 			});
 		};
 
@@ -172,48 +342,30 @@ export function useContacts(options: ContactsFetchOptions) {
 			handleConnect();
 		};
 
-		const handleReadReceipt = (data: any) => {
-			// When a message is read, decrement unread count for the sender
-			const senderId = String(data.senderId);
-			const receiverId = String(data.receiverId);
-			const currentUserId = String(user.id);
-			const readBy = String(data.readBy);
+		const handleReadReceipt = (data: { messageId: string; roomId: string, markedForUsers?: string[] }) => {
 			
-			// Only update if the current user read a message (they are the receiver)
-			// If we read a message, it means we received it, so senderId is the other person
-			if (readBy === currentUserId && receiverId === currentUserId && senderId !== currentUserId) {
-				// Decrement unread count for the contact who sent the message
-				const otherUserId = senderId;
-				
-				const updateUnreadCount = (prev: Contact[]) => {
-					const contactExists = prev.some(c => String(c.id) === otherUserId);
-					if (!contactExists) {
-						return prev;
-					}
-					
-					const updated = prev.map(contact => {
-						if (String(contact.id) === otherUserId) {
-							const newUnreadCount = Math.max(0, (contact.unreadCount || 0) - 1);
+			// For doctor/staff shared read state, always update regardless of conversations count
+			// The conversations might be empty due to timing, but we still need to trigger refresh
+			if (user.role === 'DOCTOR' || user.role === 'STAFF') {
+				// If we have conversations, update them
+				if (conversations.length > 0) {
+					// Immediately update state without waiting for API
+					setConversations(prev => {
+						const updated = prev.map(conv => {
 							return {
-								...contact,
-								unreadCount: newUnreadCount
+								...conv,
+								unreadCount: 0 // Force all to 0 since they're shared read state
 							};
-						}
-						return contact;
-					});
-					
-					// Check if unread count actually changed
-					const updatedContact = updated.find(c => String(c.id) === otherUserId);
-					const oldContact = prev.find(c => String(c.id) === otherUserId);
-					
-					if (updatedContact && oldContact && updatedContact.unreadCount !== oldContact.unreadCount) {
+						});
 						return updated;
-					}
-					return prev;
-				};
-				
-				setContacts(updateUnreadCount);
-				setConversations(updateUnreadCount);
+					});
+					// Mirror the same update for contacts list to avoid stale bold UI
+					setContacts(prev => prev.map(c => ({ ...c, unreadCount: 0 })));
+				} else {
+				}
+				// Force refresh to get accurate data from backend
+				load(false).catch(() => {});
+			} else {
 			}
 		};
 
@@ -226,7 +378,7 @@ export function useContacts(options: ContactsFetchOptions) {
 			socket.off('chat:message', handleNewMessage);
 			socket.off('chat:read_receipt', handleReadReceipt);
 		};
-	}, [socket, user?.id]); // Removed 'load' from dependencies to prevent constant re-setup
+	}, [socket, user?.id, user?.role, options?.selectedStaffId]);
 
 	// Listen for chat opened events to clear unread count
 	useEffect(() => {

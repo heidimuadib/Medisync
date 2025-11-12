@@ -49,23 +49,24 @@ const mapToContact = (raw: any, role: ContactRole): Contact => ({
     lastMessage: raw.lastMessage,
     lastMessageTime: raw.lastMessageTime,
     lastMessageSenderId: raw.lastMessageSenderId,
-    unreadCount: raw.unreadCount,
+    sentViaStaffId: raw.sentViaStaffId ?? raw.sent_via_staff_id ?? raw.sentviastaffid, // Handle all possible casings
+    unreadCount: Number(raw.unreadCount ?? 0),
     isOnline: !!raw.isOnline,
     lastSeen: raw.lastSeen,
+    conversation_id: raw.conversation_id // Add conversation_id for staff-patient pair identification
 });
 
 export type ContactsFetchOptions = {
 	includePatients?: boolean;
 	includeDoctors?: boolean;
 	includeStaff?: boolean;
+	selectedStaffId?: string; // Add this to force different cache keys per staff
 };
 
 export async function fetchContactsAndConversations(options: ContactsFetchOptions, page: number = 1, search?: string): Promise<ContactsResult> {
-	// Create cache key
 	const cacheKey = JSON.stringify({ options, page, search });
 	const cached = cache.get(cacheKey);
 	
-	// Return cached data if still valid
 	if (cached && (Date.now() - cached.timestamp) < CACHE_TTL) {
 		return cached.data;
 	}
@@ -111,7 +112,7 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 		roles.push('STAFF');
 	}
 
-	const convReq = axios.get(getApiUrl('/conversations'), headers).catch(() => ({ data: [] }));
+	const convReq = axios.get(getApiUrl(`/conversations${options.selectedStaffId ? `?selectedStaffId=${options.selectedStaffId}` : ''}`), headers).catch(() => ({ data: [] }));
 	const settled = await Promise.allSettled([...requests, convReq]);
 
 	const contacts: Contact[] = [];
@@ -146,16 +147,46 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 		const metaLastMessage = meta?.lastMessage ?? meta?.lastmessage;
 		const metaLastMessageTime = meta?.lastMessageTime ?? meta?.lastmessagetime ?? meta?.last_message_time;
 		const metaLastMessageSenderId = meta?.lastMessageSenderId ?? meta?.lastmessagesenderid ?? meta?.last_message_sender_id;
+		const metaSentViaStaffId = meta?.sentViaStaffId ?? meta?.sent_via_staff_id ?? meta?.sentviastaffid; // Handle all possible casings
 		const metaUnread = meta?.unreadCount ?? meta?.unreadcount ?? 0;
 		return {
 			...c,
 			lastMessage: metaLastMessage ?? c.lastMessage,
 			lastMessageTime: metaLastMessageTime ?? c.lastMessageTime,
 			lastMessageSenderId: metaLastMessageSenderId ?? c.lastMessageSenderId,
-			unreadCount: metaUnread ?? c.unreadCount ?? 0,
+			sentViaStaffId: metaSentViaStaffId ?? c.sentViaStaffId, // NEW: Include sentViaStaffId
+			unreadCount: Number(metaUnread ?? c.unreadCount ?? 0),
 		};
 	});
-	const result = { contacts: mapWithMeta, conversations: mapWithMeta };
+    // Prefer using backend conversations directly to ensure lastMessage is present
+    const conversationsDirect: Contact[] = (Array.isArray(conversationsRaw) ? conversationsRaw : []).map((row: any) => {
+        const roleFromRaw = String(row.role || 'PATIENT').toUpperCase() as ContactRole;
+        const mapped = mapToContact(row, roleFromRaw);
+        // Normalize backend field casings explicitly
+        const lastMessage = row.lastMessage ?? row.lastmessage ?? row.content;
+        const lastMessageTime = row.lastMessageTime ?? row.lastmessagetime ?? row.last_message_time ?? row.created_at;
+        const lastMessageSenderId = row.lastMessageSenderId ?? row.lastmessagesenderid ?? row.last_message_sender_id ?? row.sender_id;
+        const sentViaStaffId = row.sentViaStaffId ?? row.sent_via_staff_id ?? row.sentviastaffid;
+        const unreadCount = Number(row.unreadCount ?? row.unreadcount ?? 0);
+        return {
+            ...mapped,
+            lastMessage: lastMessage ?? mapped.lastMessage,
+            lastMessageTime: lastMessageTime ?? mapped.lastMessageTime,
+            lastMessageSenderId: lastMessageSenderId ?? mapped.lastMessageSenderId,
+            sentViaStaffId: sentViaStaffId ?? mapped.sentViaStaffId,
+            unreadCount: Number(unreadCount ?? mapped.unreadCount ?? 0),
+        } as Contact;
+    });
+
+    // Fallback to merged contacts when backend conversations are empty
+    const conversationsOnly = conversationsDirect.length > 0
+        ? conversationsDirect
+        : mapWithMeta.filter(c => {
+            const lm = (c.lastMessage || '').toString().trim();
+            return (lm.length > 0) || !!c.lastMessageTime;
+        });
+
+    const result = { contacts: mapWithMeta, conversations: conversationsOnly };
 	
 	// Cache the result
 	cache.set(cacheKey, { data: result, timestamp: Date.now() });

@@ -18,10 +18,12 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons';
 import type { Message } from '../../types/chat.types';
 import MessageAvatar from './MessageAvatar';
+import { useAuth } from '../../../../context/AuthContext';
 
 interface Props {
   contactName: string;
   contactAvatar?: string;
+  contactEmail?: string;
   initials?: string;
   userId?: string | number;
   messages: Message[];
@@ -37,16 +39,20 @@ interface Props {
   onVoice?: () => void;
   onCamera?: () => void;
   formatTime: (iso: string) => string;
+  formatDate?: (t: string) => string;
   // Optional pagination (non-breaking)
   loadingMore?: boolean;
   hasMoreMessages?: boolean;
   onLoadMore?: () => void;
   hasLoadedOnce?: boolean;
+  messagesEndRef?: any;
+  selectedStaffId?: string; // For doctor: ID of selected staff member
 }
 
 export default function ChatLayout({
   contactName,
   contactAvatar,
+  contactEmail,
   initials,
   userId,
   messages,
@@ -61,11 +67,15 @@ export default function ChatLayout({
   onVoice,
   onCamera,
   formatTime,
+  formatDate,
   loadingMore,
   hasMoreMessages,
   onLoadMore,
   hasLoadedOnce,
+  messagesEndRef,
+  selectedStaffId,
 }: Props) {
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<Message>>(null);
   const inputRef = useRef<TextInput | null>(null);
@@ -119,6 +129,16 @@ export default function ChatLayout({
     if (hasLoadedOnce) reliableScrollToBottom(false);
   }, [hasLoadedOnce]);
 
+  // Auto-focus input on mount for native mobile to ensure keyboard shows
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      const timer = setTimeout(() => {
+        inputRef.current?.focus();
+      }, 300); // Small delay to ensure component is fully mounted
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
   useEffect(() => {
     const interval = setInterval(() => {
       setTimeKey(prev => prev + 1);
@@ -140,7 +160,7 @@ export default function ChatLayout({
   const handleSend = () => { if (newMessage.trim()) onSend(); };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* HEADER */}
       <View style={styles.header}>
         <TouchableOpacity onPress={onBack} style={styles.backBtn}>
@@ -166,18 +186,43 @@ export default function ChatLayout({
 
       {/* MESSAGES (inverted FlatList) */}
       <Animated.View style={{ flex: 1, paddingBottom: Animated.add(keyboardHeightAnim, new Animated.Value(70)) }}>
-          <FlatList
+            <FlatList
             ref={listRef}
           data={[...messages].reverse()}
             inverted
             keyExtractor={(m) => `${m.id}`}
             ListEmptyComponent={null}
             ListHeaderComponent={null}
-          renderItem={({ item: m }) => {
-              const mine = String(m.senderId) === String(userId);
+            renderItem={({ item: m }) => {
+              const isDoctor = user?.role === 'DOCTOR';
+              const isStaff = user?.role === 'STAFF';
+              const isPatient = user?.role === 'PATIENT';
+              
+              // Determine if message is "mine" (right side) using simple rules:
+              // - Right if I sent it
+              // - Doctor view: right if selected staff sent it (acting on my behalf)
+              // - Staff view: right if doctor sent to patient via me (viaStaff = me AND receiver is NOT me)
+              const mine = (
+                String(m.senderId) === String(userId)
+                || (isDoctor && selectedStaffId && String(m.senderId) === String(selectedStaffId))
+                || (isStaff && !!m.sentViaStaffId && String(m.sentViaStaffId) === String(userId) && String(m.receiverId) !== String(userId))
+              );
+              
             const timeDisplay = formatTime(m.timestamp || '');
-            const senderName = (m.senderName && m.senderName.trim().length > 1) ? m.senderName : contactName;
-            const senderAvatar = m.senderAvatar || contactAvatar;
+            
+            // For patients: hide doctor identity, show staff name even if sent by doctor
+            // For staff/doctors: show actual sender information
+            let senderName = contactName;
+            let senderAvatar = contactAvatar;
+
+            if (!mine && isPatient && m.sentViaStaffId) {
+              senderName = m.senderName || contactName;
+              senderAvatar = m.senderAvatar || contactAvatar;
+            } else if (!mine) {
+              // Staff/doctor sees actual sender
+              senderName = (m.senderName && m.senderName.trim().length > 1) ? m.senderName : contactName;
+              senderAvatar = m.senderAvatar || contactAvatar;
+            }
             
               return (
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginVertical: 4 }}>
@@ -188,16 +233,43 @@ export default function ChatLayout({
                 )}
                 <View style={{ flex: 1, alignItems: mine ? 'flex-end' : 'flex-start' }}>
                   <View style={[styles.bubble, { backgroundColor: mine ? '#0084ff' : '#f0f0f0', borderBottomRightRadius: mine ? 4 : 18, borderBottomLeftRadius: mine ? 18 : 4 }]}>
-                    <Text style={{ color: mine ? 'white' : '#000', fontSize: 15, lineHeight: 20 }}>{m.content}</Text>
-                    {timeDisplay ? (
-                      <Text style={{ 
-                        color: mine ? 'rgba(255,255,255,0.85)' : '#64748b', 
-                        fontSize: 11, 
-                        marginTop: 4,
-                        fontWeight: '500',
-                        textAlign: 'right'
-                      }}>{timeDisplay}</Text>
-                    ) : null}
+                    <Text style={{ color: mine ? 'white' : '#374151', fontSize: 15, lineHeight: 20 }}>{m.content}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 4 }}>
+                      {timeDisplay ? (
+                        <Text style={{ 
+                          color: mine ? 'rgba(255,255,255,0.85)' : '#64748b', 
+                          fontSize: 11, 
+                          fontWeight: '500',
+                          marginRight: 4
+                        }}>{timeDisplay}</Text>
+                      ) : null}
+                      {/* Show read status for sent messages */}
+                      {mine && m.status && (
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                          {m.status === 'sending' && (
+                            <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.6)" />
+                          )}
+                          {m.status === 'sent' && (
+                            <Ionicons name="checkmark-outline" size={12} color="rgba(255,255,255,0.6)" />
+                          )}
+                          {m.status === 'delivered' && (
+                            <Ionicons name="checkmark-done-outline" size={12} color="rgba(255,255,255,0.6)" />
+                          )}
+                          {m.status === 'read' && (
+                            <Ionicons name="checkmark-done" size={12} color="rgba(255,255,255,0.9)" />
+                          )}
+                        </View>
+                      )}
+                      {/* Show "Read" indicator for received messages that have been read */}
+                      {!mine && m.isRead && (
+                        <Text style={{
+                          color: '#64748b',
+                          fontSize: 10,
+                          fontWeight: '500',
+                          fontStyle: 'italic'
+                        }}>Read</Text>
+                      )}
+                    </View>
                   </View>
                   </View>
                 </View>
@@ -273,7 +345,7 @@ export default function ChatLayout({
 
 /* ---------- STYLES ---------- */
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+  container: { flex: 1, backgroundColor: '#fff', marginBottom: 0, paddingBottom: 0 },
 
   header: {
     flexDirection: 'row',

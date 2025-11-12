@@ -80,18 +80,18 @@ const Stack = createNativeStackNavigator();
                        {user?.role === 'DOCTOR' ? (
                          <>
                            <Stack.Screen name="DoctorTabs" component={DoctorBottomTabNavigator} />
-                           <Stack.Screen name="DoctorChat" component={DoctorChatScreen} />
+                           <Stack.Screen name="DoctorChat" component={DoctorChatScreen} options={{ headerShown: false }} />
                          </>
                        ) : user?.role === 'PATIENT' ? (
                          <>
                            <Stack.Screen name="PatientTabs" component={PatientBottomTabNavigator} />
-                           <Stack.Screen name="Chat" component={ChatScreen} />
+                           <Stack.Screen name="Chat" component={ChatScreen} options={{ headerShown: false }} />
                            <Stack.Screen name="PatientProfileSettingsScreen" component={PatientProfileSettingsScreen} />
                          </>
                        ) : user?.role === 'STAFF' ? (
                          <>
                            <Stack.Screen name="StaffTabs" component={StaffBottomTabNavigator} />
-                           <Stack.Screen name="StaffChat" component={StaffChatScreen} />
+                           <Stack.Screen name="StaffChat" component={StaffChatScreen} options={{ headerShown: false }} />
                          </>
                        ) : (
                          // Fallback for any other roles

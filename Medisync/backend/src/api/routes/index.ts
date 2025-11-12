@@ -125,47 +125,303 @@ router.use('/users', usersRoutes);
 router.use('/chat', chatRoutes);
 router.use('/notifications', notificationsRoutes);
 
-// Conversations endpoint - returns conversations for current user
+// Conversations endpoint - returns conversations for current user (NEW CLEAN STRUCTURE)
 router.get('/conversations', protect, async (req, res) => {
   try {
     const userId = req.user?.id;
+    const userRole = req.user?.role;
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
     
-    console.log('Fetching conversations for user:', userId);
+    const { selectedStaffId } = req.query; // Add selectedStaffId parameter
     
-    // Get ALL users (with or without messages) - this way users can always find contacts to message
-    const { rows } = await pool.query(`
-      SELECT 
-        u.id, 
-        u.email, 
-        u.profile_picture_url,
-        u.role,
-        COALESCE(d.first_name || ' ' || d.last_name, p.first_name || ' ' || p.last_name, s.first_name || ' ' || s.last_name, '') as name,
-        COALESCE(d.first_name, p.first_name, s.first_name, '') as first_name,
-        COALESCE(d.last_name, p.last_name, s.last_name, '') as last_name,
-        m.content as lastMessage, 
-        m.created_at as lastMessageTime,
-        m.sender_id as lastMessageSenderId,
-        COALESCE(un.unreadCount, 0) AS unreadCount
-      FROM users u
-      LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
-      LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
-      LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
-      LEFT JOIN LATERAL (
-        SELECT content, created_at, sender_id FROM messages
-        WHERE (sender_id = u.id AND receiver_id = $1) OR (sender_id = $1 AND receiver_id = u.id)
-        ORDER BY created_at DESC LIMIT 1
-      ) m ON TRUE
-      LEFT JOIN LATERAL (
-        SELECT COUNT(*) as unreadCount FROM messages
-        WHERE sender_id = u.id AND receiver_id = $1 AND is_read = false
-      ) un ON TRUE
-      WHERE u.id != $1 AND (u.role = 'DOCTOR' OR u.role = 'PATIENT' OR u.role = 'STAFF')
-      ORDER BY COALESCE(m.created_at, '1970-01-01'::timestamp) DESC, COALESCE(d.first_name, p.first_name, s.first_name, '') ASC
-    `, [userId]);
+    // Different logic for different user roles
+    if (userRole === 'STAFF') {
+      // STAFF: Only see patients, never doctors - find patients who have messages with this staff
+      const { rows } = await pool.query(`
+        SELECT
+          u.id,
+          u.email,
+          u.profile_picture_url,
+          u.role,
+          p.first_name,
+          p.last_name,
+          lm.content AS "lastMessage",
+          lm.created_at AS "lastMessageTime",
+          lm.sender_id AS "lastMessageSenderId",
+          lm.sent_via_staff_id AS "sentViaStaffId",
+          COALESCE(un.unread_count, 0)::int AS "unreadCount"
+        FROM users u
+        JOIN patients p ON u.id = p.user_id
+        -- Latest message between this staff and patient (direct or via staff)
+        LEFT JOIN LATERAL (
+          SELECT m2.content, m2.created_at, m2.sender_id, m2.sent_via_staff_id
+          FROM messages m2
+          WHERE
+            EXISTS (
+              SELECT 1 FROM message_recipients mrp2
+              WHERE mrp2.message_id = m2.id AND mrp2.user_id = u.id
+            )
+            AND (
+              EXISTS (
+                SELECT 1 FROM message_recipients mrs2
+                WHERE mrs2.message_id = m2.id AND mrs2.user_id = $1
+              )
+              OR m2.sent_via_staff_id = $1
+            )
+          ORDER BY m2.created_at DESC
+          LIMIT 1
+        ) lm ON TRUE
+        -- Unread count of messages relevant to this staff–patient pair
+        -- Count ONLY staff's unread rows (shared read is handled by sockets marking doctor/staff together)
+        LEFT JOIN LATERAL (
+          SELECT COUNT(*) AS unread_count
+          FROM message_recipients mr_me
+          JOIN messages m3 ON m3.id = mr_me.message_id
+          WHERE mr_me.user_id = $1
+            AND mr_me.is_read = false
+            AND mr_me.is_deleted = false
+            AND EXISTS (
+              SELECT 1 FROM message_recipients mrp3
+              WHERE mrp3.message_id = m3.id AND mrp3.user_id = u.id
+            )
+            AND (
+              EXISTS (
+                SELECT 1 FROM message_recipients mrs3
+                WHERE mrs3.message_id = m3.id AND mrs3.user_id = $1
+              )
+              OR m3.sent_via_staff_id = $1
+            )
+        ) un ON TRUE
+        WHERE u.role = 'PATIENT' AND u.is_active = true
+          AND EXISTS (
+            SELECT 1
+            FROM messages m
+            WHERE
+              EXISTS (
+                SELECT 1 FROM message_recipients mrp
+                WHERE mrp.message_id = m.id AND mrp.user_id = u.id
+              )
+              AND (
+                EXISTS (
+                  SELECT 1 FROM message_recipients mrs
+                  WHERE mrs.message_id = m.id AND mrs.user_id = $1
+                )
+                OR m.sent_via_staff_id = $1
+              )
+          )
+        ORDER BY lm.created_at DESC NULLS LAST, p.first_name ASC
+      `, [userId]);
+      
+      return res.json(rows);
+    }
     
-    console.log(`Returning ${rows.length} contacts/conversations`);
-    res.json(rows);
+    // DOCTOR: Get patient conversations (grouped by patient). Doctor sees ONE conversation per patient.
+    // IMPORTANT: Doctors are not guaranteed to be explicit recipients of staff↔patient messages.
+    // Therefore, when selectedStaffId is provided, derive conversations by staff involvement, not doctor recipient rows.
+    if (userRole === 'DOCTOR') {
+      let query: string;
+      let params: any[];
+
+      if (selectedStaffId) {
+        // Specific staff selected: show patients that have messages involving this staff (as recipient OR via sent_via_staff_id)
+        query = `
+          WITH patient_conversations AS (
+            SELECT DISTINCT mr_patient.user_id AS patient_id
+            FROM messages m
+            JOIN message_recipients mr_staff ON mr_staff.message_id = m.id AND mr_staff.user_id = $1
+            JOIN message_recipients mr_patient ON mr_patient.message_id = m.id
+            JOIN users u_patient ON u_patient.id = mr_patient.user_id AND u_patient.role = 'PATIENT'
+          )
+          SELECT
+            u.id,
+            u.email,
+            u.profile_picture_url,
+            u.role,
+            COALESCE(p.first_name || ' ' || p.last_name, '') as name,
+            COALESCE(p.first_name, '') as first_name,
+            COALESCE(p.last_name, '') as last_name,
+            lm.content as "lastMessage",
+            lm.created_at as "lastMessageTime",
+            lm.sender_id as "lastMessageSenderId",
+            $1 as "sentViaStaffId",
+            COALESCE(un.unreadCount, 0)::int AS "unreadCount"
+          FROM patient_conversations pc
+          JOIN users u ON u.id = pc.patient_id
+          LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
+          -- Last message between this patient and the selected staff (direct or via staff)
+          LEFT JOIN LATERAL (
+            SELECT m.id, m.content, m.created_at, m.sender_id, m.sent_via_staff_id
+            FROM messages m
+            WHERE EXISTS (
+              SELECT 1 FROM message_recipients mr_patient
+              WHERE mr_patient.message_id = m.id AND mr_patient.user_id = pc.patient_id
+            )
+            AND (
+              EXISTS (
+                SELECT 1 FROM message_recipients mr_staff
+                WHERE mr_staff.message_id = m.id AND mr_staff.user_id = $1
+              )
+              OR m.sent_via_staff_id = $1
+            )
+            ORDER BY m.created_at DESC
+            LIMIT 1
+          ) lm ON TRUE
+          -- Unread from doctor perspective (shared read state with staff)
+          -- Message is unread only if BOTH doctor AND staff haven't read it
+          LEFT JOIN LATERAL (
+            SELECT COUNT(*) AS unreadCount
+            FROM message_recipients mr_staff
+            JOIN messages m2 ON m2.id = mr_staff.message_id
+            LEFT JOIN message_recipients mr_doctor ON mr_doctor.message_id = m2.id AND mr_doctor.user_id = $2
+            WHERE mr_staff.user_id = $1
+              AND mr_staff.is_read = false
+              AND mr_staff.is_deleted = false
+              -- Only count as unread if staff hasn't read it OR (staff read it AND doctor also hasn't read it)
+              -- But since staff reading should mark doctor as read too, we simplify: count only if staff hasn't read
+              AND EXISTS (
+                SELECT 1 FROM message_recipients mr_p
+                WHERE mr_p.message_id = m2.id AND mr_p.user_id = pc.patient_id
+              )
+          ) un ON TRUE
+          ORDER BY lm.created_at DESC NULLS LAST, COALESCE(p.first_name, '') ASC
+        `;
+        params = [selectedStaffId, userId]; // staffId, doctorId
+      } else {
+        // No staff selected: show patients that have any messages involving any staff
+        query = `
+          WITH patient_conversations AS (
+            SELECT DISTINCT mr_patient.user_id AS patient_id
+            FROM messages m
+            JOIN message_recipients mr_patient ON mr_patient.message_id = m.id
+            JOIN users u_patient ON u_patient.id = mr_patient.user_id AND u_patient.role = 'PATIENT'
+            WHERE EXISTS (
+              SELECT 1 FROM message_recipients mr_staff_any
+              JOIN users u_staff ON u_staff.id = mr_staff_any.user_id AND u_staff.role = 'STAFF'
+              WHERE mr_staff_any.message_id = m.id
+            )
+          )
+          SELECT
+            u.id,
+            u.email,
+            u.profile_picture_url,
+            u.role,
+            COALESCE(p.first_name || ' ' || p.last_name, '') as name,
+            COALESCE(p.first_name, '') as first_name,
+            COALESCE(p.last_name, '') as last_name,
+            lm.content as "lastMessage",
+            lm.created_at as "lastMessageTime",
+            lm.sender_id as "lastMessageSenderId",
+            lm.sent_via_staff_id as "sentViaStaffId",
+            0::int AS "unreadCount"
+          FROM patient_conversations pc
+          JOIN users u ON u.id = pc.patient_id
+          LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
+          LEFT JOIN LATERAL (
+            SELECT m.id, m.content, m.created_at, m.sender_id, m.sent_via_staff_id
+            FROM messages m
+            WHERE EXISTS (
+              SELECT 1 FROM message_recipients mr_patient
+              WHERE mr_patient.message_id = m.id AND mr_patient.user_id = pc.patient_id
+            )
+            AND (
+              EXISTS (
+                SELECT 1 FROM message_recipients mr_staff_any
+                JOIN users u_staff ON u_staff.id = mr_staff_any.user_id AND u_staff.role = 'STAFF'
+                WHERE mr_staff_any.message_id = m.id
+              )
+              OR m.sent_via_staff_id IS NOT NULL
+            )
+            ORDER BY m.created_at DESC
+            LIMIT 1
+          ) lm ON TRUE
+          ORDER BY lm.created_at DESC NULLS LAST, COALESCE(p.first_name, '') ASC
+        `;
+        params = []; // No parameters needed since query has no placeholders
+      }
+
+      const { rows } = await pool.query(query, params);
+
+      return res.json(rows);
+    }
+    
+    if (userRole === 'PATIENT') {
+      const { rows } = await pool.query(`
+        SELECT
+          u.id,
+          u.email,
+          u.profile_picture_url,
+          u.role,
+          s.first_name,
+          s.last_name,
+          lm.content AS "lastMessage",
+          lm.created_at AS "lastMessageTime",
+          lm.sender_id AS "lastMessageSenderId",
+          lm.sent_via_staff_id AS "sentViaStaffId",
+          COALESCE(un.unread_count, 0)::int AS "unreadCount"
+        FROM users u
+        JOIN staff s ON u.id = s.user_id
+        -- Latest message between this patient and staff
+        LEFT JOIN LATERAL (
+          SELECT m2.content, m2.created_at, m2.sender_id, m2.sent_via_staff_id
+          FROM messages m2
+          WHERE
+            EXISTS (
+              SELECT 1 FROM message_recipients mrp2
+              WHERE mrp2.message_id = m2.id AND mrp2.user_id = $1
+            )
+            AND (
+              EXISTS (
+                SELECT 1 FROM message_recipients mrs2
+                WHERE mrs2.message_id = m2.id AND mrs2.user_id = u.id
+              )
+              OR m2.sent_via_staff_id = u.id
+            )
+          ORDER BY m2.created_at DESC
+          LIMIT 1
+        ) lm ON TRUE
+        -- Unread count
+        LEFT JOIN LATERAL (
+          SELECT COUNT(*) AS unread_count
+          FROM message_recipients mr_me
+          JOIN messages m3 ON m3.id = mr_me.message_id
+          WHERE mr_me.user_id = $1
+            AND mr_me.is_read = false
+            AND mr_me.is_deleted = false
+            AND (
+              EXISTS (
+                SELECT 1 FROM message_recipients mrs3
+                WHERE mrs3.message_id = m3.id AND mrs3.user_id = u.id
+              )
+              OR m3.sent_via_staff_id = u.id
+            )
+        ) un ON TRUE
+        WHERE u.role = 'STAFF' AND u.is_active = true
+          AND EXISTS (
+            SELECT 1
+            FROM messages m
+            WHERE
+              EXISTS (
+                SELECT 1 FROM message_recipients mrp
+                WHERE mrp.message_id = m.id AND mrp.user_id = $1
+              )
+              AND (
+                -- Direct staff-patient messages
+                EXISTS (
+                  SELECT 1 FROM message_recipients mrs
+                  WHERE mrs.message_id = m.id AND mrs.user_id = u.id
+                )
+                -- OR doctor-patient messages via this staff
+                OR m.sent_via_staff_id = u.id
+              )
+          )
+        ORDER BY lm.created_at DESC NULLS LAST, s.first_name ASC
+      `, [userId]);
+      
+      return res.json(rows);
+    }
+    
+    // Fallback: return empty array for unknown roles
+    res.json([]);
   } catch (error) {
     console.error('Error fetching conversations:', error);
     res.status(500).json({ 

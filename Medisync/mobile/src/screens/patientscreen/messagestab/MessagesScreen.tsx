@@ -16,10 +16,21 @@ export default function MessagesScreen() {
     filteredConversations,
     getInitials,
     formatLastMessageTime,
-  } = useContacts({ includeDoctors: true, includeStaff: true });
+  } = useContacts({ includeDoctors: false, includeStaff: true });
 
   const userName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : 'User';
   const initials = user ? getInitials(user.first_name || '', user.last_name || '') : 'U';
+
+  // Filter out doctors from contacts and conversations - patients should only see staff
+  const staffOnlyContacts = React.useMemo(() => 
+    filteredContacts.filter((c: any) => String(c.role || '').toUpperCase() === 'STAFF'),
+    [filteredContacts]
+  );
+  
+  const staffOnlyConversations = React.useMemo(() => 
+    filteredConversations.filter((c: any) => String(c.role || '').toUpperCase() === 'STAFF'),
+    [filteredConversations]
+  );
 
   const handleSelectContact = (contact: any) => {
     // Navigate to chat screen with contact as parameter
@@ -32,8 +43,8 @@ export default function MessagesScreen() {
       initials={initials}
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
-      contacts={filteredContacts}
-      conversations={filteredConversations}
+      contacts={staffOnlyContacts}
+      conversations={staffOnlyConversations}
       onSelect={handleSelectContact}
       formatTimeAgo={formatLastMessageTime}
       loading={loading}

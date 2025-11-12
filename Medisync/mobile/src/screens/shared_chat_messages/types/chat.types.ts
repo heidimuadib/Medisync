@@ -14,9 +14,11 @@ export interface Contact {
 	lastMessage?: string;
 	lastMessageTime?: string; // ISO string
 	lastMessageSenderId?: string; // ID of who sent the last message
+	sentViaStaffId?: string; // NEW: Staff account message is sent through (for doctor->staff->patient filtering)
 	unreadCount?: number;
 	isOnline?: boolean;
 	lastSeen?: string;
+	conversation_id?: string; // Unique identifier for staff-patient conversation pairs
 }
 
 export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
@@ -31,6 +33,10 @@ export interface Message {
 	status?: MessageStatus;
 	senderName?: string; // Name of the sender
 	senderAvatar?: string; // Profile picture URL of the sender
+	// Clean structure - only sent_via_staff_id from messages table
+	sentViaStaffId?: string; // Staff account message is sent through (if doctor sent via staff)
+	sentByDoctorId?: string; // Doctor who authored the message (if sent via staff)
+	recipientRole?: 'doctor' | 'staff' | 'patient'; // Role of the recipient (from message_recipients)
 }
 
 export interface RoleConfig {
@@ -48,4 +54,7 @@ export interface ContactsResult {
 export interface SendMessagePayload {
 	receiverId: string;
 	messageText: string;
+	// Doctor messaging via staff fields
+	sentViaStaffId?: string; // Staff account message is sent through
+	sentByDoctorId?: string; // Doctor who authored the message
 }

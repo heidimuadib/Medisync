@@ -149,7 +149,7 @@ router.get('/doctors/:id/schedule', protect, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching doctor schedule:', error);
-    res.status(500).json({ message: 'Failed to fetch doctor schedule', error: error.message });
+    res.status(500).json({ message: 'Failed to fetch doctor schedule', error: (error as Error).message });
   }
 });
 
@@ -231,7 +231,7 @@ router.put('/doctors/:id/exception-blocks', protect, async (req, res) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
-    const { exceptions } = req.body as { exceptions: Array<{ exception_date: string; is_closed: boolean; start_time?: string; end_time?: string; capacity_per_block?: number }> };
+    const { exceptions } = req.body as { exceptions: Array<{ exception_date: string; is_closed: boolean; start_time?: string; end_time?: string; capacity_per_block?: number; reason?: string }> };
     const docResult = await client.query(`SELECT d.id FROM doctors d JOIN users u ON u.id = d.user_id WHERE u.id = $1 AND u.role = 'DOCTOR'`, [id]);
     if (!docResult.rows.length) return res.status(404).json({ message: 'Doctor not found' });
     const doctorId = docResult.rows[0].id;
@@ -349,22 +349,27 @@ router.get('/staff', protect, async (req, res) => {
   }
 });
 
-// Get doctors with conversations for a specific user (patient)
+// Get doctors with conversations for a specific user (patient) - NEW CLEAN STRUCTURE
 router.get('/doctors/conversations', protect, async (req, res) => {
   try {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
-    // This is a sample query. Adjust to your schema for real conversations.
+    
+    // Updated to use NEW clean database structure with message_recipients
     const { rows } = await pool.query(`
-      SELECT d.id, d.first_name, d.last_name, d.email, d.profile_picture_url,
-        m.content as lastMessage, m.created_at as lastMessageTime
-      FROM users d
+      SELECT d.id, d.first_name, d.last_name, u.email, u.profile_picture_url,
+        m.content as lastMessage, m.created_at as lastMessageTime, 
+        m.sender_id as lastMessageSenderId, m.sent_via_staff_id
+      FROM users u
+      JOIN doctors d ON u.id = d.user_id
+      WHERE u.role = 'DOCTOR' AND u.is_active = true
       LEFT JOIN LATERAL (
-        SELECT content, created_at FROM messages
-        WHERE (sender_id = d.id AND receiver_id = $1) OR (sender_id = $1 AND receiver_id = d.id)
-        ORDER BY created_at DESC LIMIT 1
+        SELECT content, created_at, sender_id, sent_via_staff_id FROM messages m
+        JOIN message_recipients mr ON m.id = mr.message_id
+        WHERE (m.sender_id = u.id AND mr.user_id = $1) 
+           OR (m.sender_id = $1 AND mr.user_id = u.id)
+        ORDER BY m.created_at DESC LIMIT 1
       ) m ON TRUE
-      WHERE d.role = 'DOCTOR'
       ORDER BY m.created_at DESC NULLS LAST
     `, [userId]);
     res.json(rows);
@@ -458,31 +463,49 @@ router.get('/patients', protect, async (req, res) => {
   }
 });
 
-// Get patients with conversations for current user (staff)
+// Get patients with conversations for current user (staff) - UPDATED TO INCLUDE DOCTOR-VIA-STAFF MESSAGES
 router.get('/patients/conversations', protect, async (req, res) => {
   try {
     const userId = (req as any).user?.id;
     if (!userId) { return res.status(401).json({ message: 'Unauthorized' }); }
 
+    // Get conversations with patients only (exclude doctors from contact list)
+    // Include messages where doctor sent via this staff (sent_via_staff_id = userId)
     const { rows } = await pool.query(
-      `SELECT p.id, p.first_name, p.last_name, p.email, p.profile_picture_url,
+      `SELECT p.id, p.first_name, p.last_name, u.email, u.profile_picture_url,
               lm.content AS lastMessage, lm.created_at AS lastMessageTime,
+              lm.sender_id AS lastMessageSenderId,
+              lm.sent_via_staff_id, lm.sent_by_doctor_id, lm.last_sender_name,
               COALESCE(un.unread_count, 0) AS unreadCount
-       FROM users p
+       FROM users u
+       JOIN patients p ON u.id = p.user_id
+       WHERE u.role = 'PATIENT' AND u.is_active = true
        LEFT JOIN LATERAL (
-         SELECT m.content, m.created_at
+         SELECT m.content, m.created_at, m.sender_id, m.sent_via_staff_id, m.sent_by_doctor_id,
+                CASE
+                  WHEN m.sent_by_doctor_id IS NOT NULL THEN s.first_name || ' ' || s.last_name
+                  ELSE NULL
+                END as last_sender_name
          FROM messages m
-         WHERE (m.sender_id = p.id AND m.receiver_id = $1)
-            OR (m.sender_id = $1 AND m.receiver_id = p.id)
+         JOIN message_recipients mr ON m.id = mr.message_id
+         LEFT JOIN staff s ON s.user_id = m.sent_via_staff_id
+         WHERE ((m.sender_id = u.id AND mr.user_id = $1)  -- patient sent to staff
+             OR (m.sender_id = $1 AND mr.user_id = u.id)  -- staff sent to patient
+             OR (m.sent_via_staff_id = $1))               -- doctor sent via this staff
+           AND m.sent_by_doctor_id IS NULL                 -- exclude doctor-to-staff direct messages
          ORDER BY m.created_at DESC
          LIMIT 1
        ) lm ON TRUE
        LEFT JOIN LATERAL (
          SELECT COUNT(*) AS unread_count
-         FROM messages m2
-         WHERE m2.sender_id = p.id AND m2.receiver_id = $1 AND m2.is_read = false
+         FROM message_recipients mr
+         JOIN messages m2 ON mr.message_id = m2.id
+         WHERE ((m2.sender_id = u.id AND mr.user_id = $1)   -- patient sent to staff
+             OR m2.sent_via_staff_id = $1)                  -- doctor sent via staff
+           AND mr.is_read = false
        ) un ON TRUE
-       WHERE p.role = 'PATIENT'
+       -- Only include patients who have actual conversations
+       WHERE lm.content IS NOT NULL
        ORDER BY lm.created_at DESC NULLS LAST`,
       [userId]
     );

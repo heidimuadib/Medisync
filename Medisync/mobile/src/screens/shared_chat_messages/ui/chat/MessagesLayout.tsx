@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, FlatList, Platform, StyleSheet, ScrollView, Image } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Contact } from '../../types/chat.types';
 import ChatSettingsModal from '../settings/ChatSettingsModal';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,20 +16,24 @@ interface Props {
   onSelect: (c: Contact) => void;
   formatTimeAgo: (iso?: string) => string;
   currentUserId?: string; // Current user ID to determine if last message was sent by current user
+  staffSelector?: React.ReactNode; // Optional staff selector component for header
+  selectedStaffId?: string; // For doctor: ID of selected staff member to treat as ONE entity
 }
 
 export default function MessagesLayout(props: Props) {
-  const { userName, initials, loading, searchQuery, onSearchChange, contacts, conversations, onSelect, formatTimeAgo, currentUserId } = props;
+  const { userName, initials, loading, searchQuery, onSearchChange, contacts, conversations, onSelect, formatTimeAgo, currentUserId, staffSelector, selectedStaffId } = props;
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0); // Force re-render when contacts update
   const prevContactsHashRef = useRef<string>('');
 
-  // Always show all contacts (doctors + staff), but sort so active conversations appear first
+  // Always show both conversations and contacts, prioritizing conversations first
   const data = useMemo(() => {
-    // Deduplicate contacts by ID to prevent duplicate keys
+    const allItems = [...(conversations || []), ...(contacts || [])];
+    // Deduplicate contacts by role_id to prevent duplicate keys
     const contactMap = new Map<string, any>();
-    contacts.forEach(contact => {
-      const key = `${contact.role || ''}_${contact.id}`;
+    allItems.forEach(contact => {
+      // Use role_id as key - each patient should appear once
+      const key = `${contact.role || 'PATIENT'}_${contact.id}`;
       if (!contactMap.has(key)) {
         contactMap.set(key, contact);
       } else {
@@ -51,22 +56,23 @@ export default function MessagesLayout(props: Props) {
       const bn = `${b.first_name || ''} ${b.last_name || ''}`.trim().toLowerCase();
       return an.localeCompare(bn);
     });
-    // Filter out contacts with no messages (no lastMessage and no lastMessageTime)
+    // Filter out contacts with no messages AND no lastMessageTime (but keep all patients for doctors)
     // But keep them if they're in the contacts list (so users can still start new conversations)
     return list;
-  }, [contacts, refreshKey]);
+  }, [contacts, conversations, refreshKey]);
 
   // Force re-sort when contacts data changes
   useEffect(() => {
+    const src = (conversations && conversations.length ? conversations : contacts);
     // Create a hash of contact IDs and last message times to detect changes
-    const contactsHash = contacts.map(c => `${c.id}-${c.lastMessageTime || ''}-${c.lastMessage || ''}-${c.lastMessageSenderId || ''}-${c.unreadCount || 0}`).join('|');
+    const contactsHash = src.map(c => `${c.id}-${c.lastMessageTime || ''}-${c.lastMessage || ''}-${c.lastMessageSenderId || ''}-${c.unreadCount || 0}`).join('|');
     
     // Only update if hash actually changed
     if (contactsHash !== prevContactsHashRef.current) {
       prevContactsHashRef.current = contactsHash;
       setRefreshKey(prev => prev + 1);
     }
-  }, [contacts]);
+  }, [contacts, conversations]);
 
   // Listen for contacts refresh events to force re-render
   useEffect(() => {
@@ -115,99 +121,125 @@ export default function MessagesLayout(props: Props) {
   }, []);
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.menuButton} onPress={() => setSettingsVisible(true)}>
           <Text style={styles.menuIcon}>☰</Text>
         </TouchableOpacity>
+        {staffSelector && (
+          <View style={styles.staffSelectorContainer}>
+            {staffSelector}
+          </View>
+        )}
         <View style={styles.titleContainer}>
           <Text style={styles.title}>Messages</Text>
         </View>
       </View>
 
-      {/* Search */}
-      <View style={styles.searchWrap}>
-        <TextInput
-          value={searchQuery}
-          onChangeText={onSearchChange}
-          placeholder="Search"
-          placeholderTextColor="#64748b"
-          style={styles.searchInput}
-        />
-      </View>
+      {/* Search - Only show when there are contacts */}
+      {data.length > 0 && (
+        <View style={styles.searchWrap}>
+          <TextInput
+            value={searchQuery}
+            onChangeText={onSearchChange}
+            placeholder="Search"
+            placeholderTextColor="#64748b"
+            style={styles.searchInput}
+          />
+        </View>
+      )}
 
-      {/* Quick Carousel */}
-      <View style={styles.carouselWrap}>
-        {carousel.length ? <Text style={styles.recentTitle}>Recent</Text> : null}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carouselContent}>
-          {carousel.map((item) => (
-            <TouchableOpacity key={`${item.role || 'ANY'}_${item.id}`} onPress={() => onSelect(item)} style={styles.carouselItem}>
-              <View style={styles.carouselAvatar}>
-                <Text style={styles.carouselAvatarText}>{`${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase() || '?'}</Text>
-              </View>
-              <Text numberOfLines={1} style={styles.carouselName}>{item.first_name || 'Unknown'}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-      {/* Body */}
-      {loading ? (
+      {/* Quick Carousel - Only show when there are contacts */}
+      {data.length > 0 && (
+        <View style={styles.carouselWrap}>
+          {carousel.length ? <Text style={styles.recentTitle}>Recent</Text> : null}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carouselContent}>
+            {carousel.map((item) => (
+              <TouchableOpacity key={`${item.role || 'PATIENT'}_${item.id}`} onPress={() => onSelect(item)} style={styles.carouselItem}>
+                <View style={styles.carouselAvatar}>
+                  <Text style={styles.carouselAvatarText}>{`${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase() || '?'}</Text>
+                </View>
+                <Text numberOfLines={1} style={styles.carouselName}>{item.first_name || 'Unknown'}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Loading state when staff is selected */}
+      {loading && staffSelector && (
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="large" color="#3b82f6" />
-          <Text style={styles.loadingText}>Loading…</Text>
+          <Text style={styles.loadingText}>Loading conversations...</Text>
         </View>
-      ) : (
+      )}
+
+      {/* Empty state when no contacts */}
+      {!loading && data.length === 0 && (
+        <View style={styles.emptyStateContainer}>
+          <Text style={styles.emptyStateText}>
+            {staffSelector ? 'Select a staff member to view patient conversations' : 'No conversations yet'}
+          </Text>
+        </View>
+      )}
+      {/* Body - Only show when there are contacts */}
+      {!loading && data.length > 0 && (
         <FlatList
           data={data}
-          keyExtractor={item => `${item.role || ''}_${item.id}`}
+          keyExtractor={item => `${item.role || 'PATIENT'}_${item.id}`}
           extraData={refreshKey}
           renderItem={({ item }) => (
             <TouchableOpacity onPress={() => onSelect(item)} style={styles.contactRow}>
               <View style={styles.contactAvatar}>
-                <Text style={styles.contactAvatarText}>{`${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase()}</Text>
+                <Text style={styles.contactAvatarText}>{`${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase() || '?'}</Text>
               </View>
-              <View style={{ flex: 1 }}>
-                {(() => {
-                  // Determine if last message was sent by current user
-                  const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
-                  // Apply bold only if: receiver sent it AND it's unread. If I sent it, always gray.
-                  const isUnread = !lastMessageByMe && item.unreadCount && item.unreadCount > 0;
-                  
-                  return (
-                    <>
-                      <Text style={[styles.contactName, isUnread ? styles.contactNameUnread : styles.contactNameRead]}>
-                  {`${item.first_name || ''} ${item.last_name || ''}`.trim() || 'Unknown'}
-                </Text>
+              <View style={styles.rowContent}>
+                <Text style={styles.name}>{item.first_name || 'Unknown'} {item.last_name || ''}</Text>
                 {item.lastMessage ? (
-                        <Text numberOfLines={1} style={isUnread ? styles.contactLastMessageUnread : styles.contactLastMessageRead}>
+                  <Text style={(() => {
+                    // 🔑 Use unreadCount to determine read status
+                    // If unreadCount > 0 = black bold, if unreadCount = 0 = gray normal
+                    const isUnread = item.unreadCount && item.unreadCount > 0;
+                    return isUnread ? styles.contactLastMessageUnread : styles.contactLastMessageRead;
+                  })()} numberOfLines={1}>
                     {item.lastMessage}
                   </Text>
                 ) : (
-                  <Text numberOfLines={1} style={styles.contactLastMessageRead}>No messages yet</Text>
+                  <Text style={styles.preview} numberOfLines={1}>No messages yet</Text>
                 )}
-                    </>
-                  );
-                })()}
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                {(() => {
+                <Text style={(() => {
+                  const isPatientContact = String(item.role || '').toUpperCase() === 'PATIENT';
                   const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
-                  const isUnread = !lastMessageByMe && item.unreadCount && item.unreadCount > 0;
-                  
-                  return (
-                    <>
-                      <Text style={isUnread ? styles.timeAgoUnread : styles.timeAgo}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
-                      {item.unreadCount && item.unreadCount > 0 ? (
-                  <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{item.unreadCount}</Text></View>
-                ) : null}
-                    </>
-                  );
+                  const sentViaMe = currentUserId && item.sentViaStaffId && String(item.sentViaStaffId) === String(currentUserId) && item.sentByDoctorId;
+                  const sentByMyStaff = selectedStaffId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(selectedStaffId);
+                  const sentToPatient = isPatientContact && (lastMessageByMe || sentViaMe || sentByMyStaff);
+                  const isUnread = !sentToPatient && item.unreadCount && item.unreadCount > 0;
+                  return isUnread ? styles.timeAgoUnread : styles.timeAgo;
+                })()}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
+                {(() => {
+                  // Only show unread badge if message was NOT sent TO patient by doctor/staff
+                  const isPatientContact = String(item.role || '').toUpperCase() === 'PATIENT';
+                  const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
+                  const sentViaMe = currentUserId && item.sentViaStaffId && String(item.sentViaStaffId) === String(currentUserId) && item.sentByDoctorId;
+                  const sentByMyStaff = selectedStaffId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(selectedStaffId);
+                  const sentToPatient = isPatientContact && (lastMessageByMe || sentViaMe || sentByMyStaff);
+                  const showBadge = !sentToPatient && item.unreadCount && item.unreadCount > 0;
+
+                  return showBadge ? (
+                    <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{item.unreadCount}</Text></View>
+                  ) : null;
                 })()}
               </View>
+              {!item.lastMessageReadBy?.includes(currentUserId || '') && item.lastMessage && (
+                <View style={styles.unreadDot} />
+              )}
             </TouchableOpacity>
           )}
-          style={{ flex: 1 }}
+          style={styles.contactsList}
         />
       )}
 
@@ -216,18 +248,25 @@ export default function MessagesLayout(props: Props) {
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
       />
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    paddingTop: -8,
+  },
   container: {
     flex: 1,
     backgroundColor: 'rgba(255,255,255,0.25)',
     borderRadius: 0,
     borderWidth: 0,
     borderColor: 'transparent',
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     margin: 0,
     shadowColor: 'transparent',
     shadowOpacity: 0,
@@ -237,20 +276,20 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    paddingVertical: 8,
+    justifyContent: 'flex-start',
+    marginBottom: 8,
+    paddingVertical: 6,
   },
   menuButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(59, 130, 246, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   menuIcon: {
-    fontSize: 18,
+    fontSize: 16,
     color: '#3b82f6',
     fontWeight: '600',
   },
@@ -258,6 +297,24 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'flex-end',
     paddingRight: 8,
+  },
+  staffSelectorContainer: {
+    minWidth: 140,
+    maxWidth: 180,
+    marginHorizontal: 8,
+  },
+  emptyStateContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 60,
+  },
+  emptyStateText: {
+    color: '#64748b',
+    fontSize: 16,
+    textAlign: 'center',
+    lineHeight: 24,
   },
   title: {
     color: '#0f172a',
@@ -472,5 +529,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#3b82f6',
     marginLeft: 8,
+  },
+  contactsList: {
+    flex: 1,
   },
 });

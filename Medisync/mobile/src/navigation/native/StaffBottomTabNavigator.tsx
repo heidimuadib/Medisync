@@ -40,7 +40,7 @@ export default function StaffBottomTabNavigator() {
       <Stack.Screen
         name="StaffChat"
         component={StaffChatScreen}
-        options={{ title: 'Chat' }}
+        options={{ headerShown: false }}
       />
     </Stack.Navigator>
   ), []);

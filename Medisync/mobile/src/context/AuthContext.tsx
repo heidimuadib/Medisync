@@ -61,9 +61,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const token = await secureStorage.getItem('access_token');
         if (token) {
-          // Do not set optimistic/fake user! Wait to fetch real user from backend.
-          // setUser({ id: 'temp', email: 'loading...', role: 'PATIENT', profile_completed: false } as User);
-          // setIsInitializing(false);
           try {
             const response = await axios.get(getApiUrl('/auth/me'), {
               headers: { Authorization: `Bearer ${token}` }
@@ -71,6 +68,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const realUser = response.data as User;
             if (realUser) {
               setUser(realUser);
+              // Connect to socket with the restored user's ID
+              connectSocket(realUser.id);
               // Ensure push token is sent to backend
               try {
                 await notificationService.ensureTokenSent();
@@ -90,7 +89,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
             setIsInitializing(false);
           } catch (error) {
-            // Token is invalid, clear it and show login
             console.log('Token verification failed, clearing session');
             await secureStorage.removeItem('access_token');
             setUser(null);
@@ -106,7 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     initializeAuth();
-  }, []);
+  }, [connectSocket]);
 
   // Handle socket profile updates
   useEffect(() => {
@@ -144,9 +142,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Helper function to handle authentication success
   const handleAuthSuccess = async (loggedInUser: User, token: string) => {
+    if (!loggedInUser) return; // Safety check
     await storeToken(token);
     setUser(loggedInUser);
-    if (!socket?.connected) await connectSocket();
+    // Pass userId to connectSocket to break circular dependency
+    await connectSocket(loggedInUser.id);
     
     // Ensure push token is sent to backend after successful authentication
     try {

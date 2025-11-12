@@ -65,3 +65,8 @@ export class SecureStorage {
 
 // Export singleton instance
 export const secureStorage = SecureStorage.getInstance();
+
+// Export convenience function for getting token
+export async function getToken(): Promise<string | null> {
+  return await secureStorage.getItem('access_token');
+}

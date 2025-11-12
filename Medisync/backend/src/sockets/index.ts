@@ -52,6 +52,9 @@ export default function registerSocketHandlers(io: Server) {
         // Patient joined room
       }
 
+      // Always join a unified user room for cross-role events
+      socket.join(`user:${user.id}`);
+
       // Broadcast online status to all connected clients
       io.emit('user:online_status', {
         userId: user.id,
@@ -113,6 +116,13 @@ export default function registerSocketHandlers(io: Server) {
       socket.join(roomId);
     });
 
+    // Generic join used by some clients (e.g., useContacts) to join user:<id>
+    socket.on('join', ({ room }) => {
+      if (typeof room === 'string' && room.length > 0 && room.length < 128) {
+        socket.join(room);
+      }
+    });
+
     socket.on('chat:leave', ({ roomId }) => {
       // Leave only the standardized roomId
       socket.leave(roomId);
@@ -168,7 +178,7 @@ export default function registerSocketHandlers(io: Server) {
       });
     });
 
-    socket.on('chat:message', async ({ roomId, receiverId, messageText }) => {
+    socket.on('chat:message', async ({ roomId, receiverId, messageText, sentViaStaffId, forDoctorId }) => {
       try {
         // chat:message event received
         
@@ -196,17 +206,121 @@ export default function registerSocketHandlers(io: Server) {
 
         // Authenticated user, proceeding to save message
 
-        // Save message to database
-        const query = `
-          INSERT INTO messages (sender_id, receiver_id, content, created_at, is_read)
-          VALUES ($1, $2, $3, NOW(), false)
-          RETURNING id, sender_id, receiver_id, content, created_at, is_read
-        `;
+        // Get sender's and receiver's roles for proper recipient logic (declare outside transaction)
+        const rolesQuery = await pool.query('SELECT id, role FROM users WHERE id = ANY($1::uuid[])', [[senderId, receiverId]]);
+        const senderRole = rolesQuery.rows.find((r: any) => r.id === senderId)?.role;
+        const receiverRole = rolesQuery.rows.find((r: any) => r.id === receiverId)?.role;
+
+        // Save message to database using NEW clean structure
+        const client = await pool.connect();
+        let savedMessage;
         
-        
-        const result = await pool.query(query, [senderId, receiverId, messageText]);
-        
-        const savedMessage = result.rows[0];
+        try {
+          await client.query('BEGIN');
+          
+          // senderRole and receiverRole are already declared above
+          
+          // ✅ CORRECT LOGIC: sent_via_staff_id should ONLY be set when DOCTOR sends via staff
+          // - Doctor → Patient (via Staff): sent_via_staff_id = staff_id ✅
+          // - Staff → Patient: sent_via_staff_id = NULL ✅
+          // - Patient → Staff: sent_via_staff_id = NULL ✅
+          const finalSentViaStaffId = sentViaStaffId || null;
+          
+          // Insert into clean messages table
+          const messageQuery = `
+            INSERT INTO messages (sender_id, sent_via_staff_id, content, created_at)
+            VALUES ($1, $2, $3, NOW())
+            RETURNING id, sender_id, sent_via_staff_id, content, created_at
+          `;
+          
+          const messageResult = await client.query(messageQuery, [senderId, finalSentViaStaffId || null, messageText]);
+          savedMessage = messageResult.rows[0];
+          
+          // ✅ CORRECT RECIPIENT LOGIC: Each participant gets their proper role
+          // Patient sends to Staff: patient (read), staff (unread), doctor (unread)
+          // Staff sends to Patient: staff (read), patient (unread), doctor (unread)
+          // Doctor sends via Staff: doctor (read), staff (unread), patient (unread)
+          
+          const recipients = [];
+          
+          // Always add sender (they've read their own message)
+          recipients.push({
+            user_id: senderId,
+            role: senderRole.toLowerCase(),
+            is_read: true
+          });
+          
+          // Add receiver with their correct role
+          recipients.push({
+            user_id: receiverId,
+            role: receiverRole.toLowerCase(),
+            is_read: false
+          });
+          
+          // If sent via staff, add staff as recipient (unless they're already added)
+          if (finalSentViaStaffId && finalSentViaStaffId !== senderId && finalSentViaStaffId !== receiverId) {
+            recipients.push({
+              user_id: finalSentViaStaffId,
+              role: 'staff',
+              is_read: false
+            });
+          }
+          
+          // For staff↔patient conversations, always include the doctor
+          // This ensures doctor can see all messages in staff conversations
+          if ((senderRole === 'STAFF' && receiverRole === 'PATIENT') ||
+              (senderRole === 'PATIENT' && receiverRole === 'STAFF')) {
+            
+            // Find the doctor associated with this staff
+            const doctorQuery = await client.query(`
+              SELECT DISTINCT u.id
+              FROM users u
+              WHERE u.role = 'DOCTOR'
+              LIMIT 1
+            `);
+            
+            if (doctorQuery.rows.length > 0) {
+              const doctorId = doctorQuery.rows[0].id;
+              // Only add if not already in recipients
+              if (!recipients.some(r => r.user_id === doctorId)) {
+                recipients.push({
+                  user_id: doctorId,
+                  role: 'doctor',
+                  is_read: false
+                });
+              } else {
+                
+              }
+            } else {
+              
+            }
+          }
+          
+          // Insert all recipients with correct roles
+          const recipientQuery = `
+            INSERT INTO message_recipients (message_id, user_id, role, is_read)
+            VALUES ($1, $2, $3, $4)
+          `;
+          
+          for (const recipient of recipients) {
+            await client.query(recipientQuery, [
+              savedMessage.id,
+              recipient.user_id,
+              recipient.role,
+              recipient.is_read
+            ]);
+            
+          }
+          
+          await client.query('COMMIT');
+          
+          
+        } catch (error) {
+          await client.query('ROLLBACK');
+          throw error;
+        } finally {
+          client.release();
+        }
 
         // Ensure timestamp is in ISO string format
         const timestamp = savedMessage.created_at 
@@ -235,16 +349,17 @@ export default function registerSocketHandlers(io: Server) {
         const senderResult = await pool.query(senderQuery, [senderId]);
         const senderInfo = senderResult.rows[0] || {};
 
-        // Emit the saved message with correct format that mobile app expects
+        // Emit the saved message with correct format that mobile app expects (NEW CLEAN STRUCTURE)
         const messageToEmit = {
           id: savedMessage.id,
           senderId: savedMessage.sender_id,
-          receiverId: savedMessage.receiver_id,
+          receiverId: receiverId, // Use the receiverId from the event data
           messageText: savedMessage.content,
           sent_at: timestamp,
           timestamp: timestamp,
           senderName: senderInfo.sender_name,
           senderAvatar: senderInfo.profile_picture_url,
+          sentViaStaffId: savedMessage.sent_via_staff_id, // NEW: Include sent_via_staff_id
           ts: Date.now()
         };
         
@@ -254,6 +369,52 @@ export default function registerSocketHandlers(io: Server) {
         // ALSO emit to user rooms so MessagesLayout can receive real-time updates
         io.to(`user:${senderId}`).emit('chat:message', messageToEmit);
         io.to(`user:${receiverId}`).emit('chat:message', messageToEmit);
+        
+        // IMPORTANT: Notify doctors when staff or patient sends messages in their conversations
+        // This handles both: staff→patient AND patient→staff messages
+        
+        // Get sender and receiver roles (already declared above)
+        // senderRole and receiverRole are already available from above
+        
+        // Case 1: STAFF sends to PATIENT - notify doctors who are recipients of this message
+        if (senderRole === 'STAFF' && receiverRole === 'PATIENT') {
+          // Get all doctors who are recipients of this message (we added them as recipients above)
+          const doctorsResult = await pool.query(`
+            SELECT DISTINCT mr.user_id as doctor_id
+            FROM message_recipients mr
+            JOIN users u ON u.id = mr.user_id AND u.role = 'DOCTOR'
+            WHERE mr.message_id = $1
+          `, [savedMessage.id]);
+
+          for (const row of doctorsResult.rows) {
+            io.to(`user:${row.doctor_id}`).emit('chat:message', messageToEmit);
+          }
+        }
+        
+        // Case 2: PATIENT sends to STAFF - notify doctors who are recipients of this message
+        if (senderRole === 'PATIENT' && receiverRole === 'STAFF') {
+          // Get all doctors who are recipients of this message (we added them as recipients above)
+          const doctorsResult = await pool.query(`
+            SELECT DISTINCT mr.user_id as doctor_id
+            FROM message_recipients mr
+            JOIN users u ON u.id = mr.user_id AND u.role = 'DOCTOR'
+            WHERE mr.message_id = $1
+          `, [savedMessage.id]);
+
+          for (const row of doctorsResult.rows) {
+            io.to(`user:${row.doctor_id}`).emit('chat:message', messageToEmit);
+          }
+        }
+        
+        // Case 3: DOCTOR sends via staff - notify the staff member
+        if (senderRole === 'DOCTOR' && savedMessage.sent_via_staff_id) {
+          io.to(`user:${savedMessage.sent_via_staff_id}`).emit('chat:message', messageToEmit);
+        }
+        
+        // Case 4: If forDoctorId is set (legacy support)
+        if (forDoctorId) {
+          io.to(`user:${forDoctorId}`).emit('chat:message', messageToEmit);
+        }
         
         // Stop typing indicator after sending message
         const userStatus = onlineUsers.get(senderId);
@@ -276,51 +437,132 @@ export default function registerSocketHandlers(io: Server) {
       }
     });
 
-    // Handle message read receipts
+    // Handle message read receipts with SHARED DOCTOR-STAFF READ STATE
     socket.on('chat:read', async ({ messageId, roomId }) => {
       if (!user) return;
       
       try {
-      // Marking message as read
         
-        // Update message as read in database
-        const query = `
-          UPDATE messages 
-          SET is_read = true, read_at = NOW() 
-          WHERE id = $1 AND receiver_id = $2
-        `;
         
-        await pool.query(query, [messageId, user.id]);
+        // Get user's role to determine shared read logic
+        const userRoleQuery = await pool.query('SELECT role FROM users WHERE id = $1', [user.id]);
+        const userRole = userRoleQuery.rows[0]?.role;
         
-        // Broadcast read receipt to room
-        io.to(`chat:dm:${roomId}`).emit('chat:read_receipt', {
-          messageId,
-          readBy: user.id,
-          roomId
-        });
+        // Get message details including sent_via_staff_id
+        const messageQuery = await pool.query(`
+          SELECT m.id, m.sender_id, m.sent_via_staff_id
+          FROM messages m
+          WHERE m.id = $1
+        `, [messageId]);
         
-        // Also emit to user rooms so contacts list can update unread counts
-        const messageQuery = await pool.query('SELECT sender_id, receiver_id FROM messages WHERE id = $1', [messageId]);
-        if (messageQuery.rows.length > 0) {
-          const { sender_id, receiver_id } = messageQuery.rows[0];
-          // Emit to both sender and receiver user rooms
-          io.to(`user:${sender_id}`).emit('chat:read_receipt', {
-            messageId,
-            readBy: user.id,
-            roomId,
-            senderId: sender_id,
-            receiverId: receiver_id
-          });
-          io.to(`user:${receiver_id}`).emit('chat:read_receipt', {
-            messageId,
-            readBy: user.id,
-            roomId,
-            senderId: sender_id,
-            receiverId: receiver_id
-          });
+        if (messageQuery.rows.length === 0) {
+          console.error('Message not found:', messageId);
+          return;
         }
         
-        // Message marked as read successfully
+        const message = messageQuery.rows[0];
+        
+        
+        // Check current recipients and their read status
+        const currentRecipients = await pool.query(`
+          SELECT mr.user_id, mr.role, mr.is_read, u.email
+          FROM message_recipients mr
+          JOIN users u ON u.id = mr.user_id
+          WHERE mr.message_id = $1
+        `, [messageId]);
+        
+        
+        
+        const usersToMarkAsRead: string[] = [user.id]; // Always include the current user
+        
+        // 🔑 SHARED READ STATE LOGIC: Doctor and Staff act as one
+        if (userRole === 'DOCTOR') {
+          // If message has an explicit sent_via_staff_id link, mark that staff
+          if (message.sent_via_staff_id) {
+            usersToMarkAsRead.push(message.sent_via_staff_id);
+          }
+          // Also mark ALL staff recipients of this message (covers patient→staff messages without sent_via_staff_id)
+          const staffRecipients = await pool.query(`
+            SELECT mr.user_id
+            FROM message_recipients mr
+            JOIN users u ON u.id = mr.user_id AND u.role = 'STAFF'
+            WHERE mr.message_id = $1
+          `, [messageId]);
+          for (const row of staffRecipients.rows) {
+            if (!usersToMarkAsRead.includes(row.user_id)) {
+              usersToMarkAsRead.push(row.user_id);
+            }
+          }
+        } else if (userRole === 'STAFF') {
+          // Staff is reading - find all doctors linked to this conversation via this staff
+          // This includes doctors who:
+          // 1. Sent messages via this staff (sent_via_staff_id = staff.id)
+          // 2. Are recipients of messages in this staff's conversations
+          const doctorsQuery = await pool.query(`
+            SELECT DISTINCT u.id as doctor_id
+            FROM message_recipients mr
+            JOIN users u ON u.id = mr.user_id AND u.role = 'DOCTOR'
+            WHERE mr.message_id = $1
+          `, [messageId]);
+          
+          for (const row of doctorsQuery.rows) {
+            usersToMarkAsRead.push(row.doctor_id);
+          }
+        }
+        
+        
+        
+        // Update message as read for all relevant users (doctor + staff shared state)
+        const updateQuery = `
+          UPDATE message_recipients 
+          SET is_read = true, read_at = NOW() 
+          WHERE message_id = $1 AND user_id = ANY($2::uuid[])
+        `;
+        
+        const updateResult = await pool.query(updateQuery, [messageId, usersToMarkAsRead]);
+        
+        // Verify the update worked
+        const verifyRecipients = await pool.query(`
+          SELECT mr.user_id, mr.role, mr.is_read, u.email
+          FROM message_recipients mr
+          JOIN users u ON u.id = mr.user_id
+          WHERE mr.message_id = $1
+        `, [messageId]);
+        
+        
+        
+        // Get all recipients for this message to emit to correct rooms
+        const recipientsQuery = await pool.query(`
+          SELECT DISTINCT mr.user_id, m.sender_id
+          FROM message_recipients mr
+          JOIN messages m ON m.id = mr.message_id
+          WHERE mr.message_id = $1
+        `, [messageId]);
+        
+        const allUserIds = new Set<string>();
+        recipientsQuery.rows.forEach((row: any) => {
+          allUserIds.add(String(row.user_id));
+          allUserIds.add(String(row.sender_id));
+        });
+        
+        // Broadcast read receipt to all involved users (including shared doctor-staff)
+        const readReceiptPayload = {
+          messageId,
+          readBy: user.id,
+          roomId,
+          markedForUsers: usersToMarkAsRead, // NEW: indicates which users got marked as read
+          sharedRead: usersToMarkAsRead.length > 1 // NEW: flag indicating shared read state
+        };
+        
+        // Emit to all user rooms (doctor, staff, patient)
+        for (const userId of allUserIds) {
+          io.to(`user:${userId}`).emit('chat:read_receipt', readReceiptPayload);
+        }
+        
+        // Also emit to the chat room itself
+        io.to(roomId).emit('chat:read_receipt', readReceiptPayload);
+        
+        
       } catch (error) {
         console.error('Error marking message as read:', error);
       }

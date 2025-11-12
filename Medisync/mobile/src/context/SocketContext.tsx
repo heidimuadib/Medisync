@@ -6,18 +6,16 @@ import { Platform } from 'react-native';
 
 interface SocketContextType {
   socket: Socket | null;
-  connectSocket: () => Promise<void>;
+  connectSocket: (userId: string) => Promise<void>;
   isConnected: boolean;
   connectionError: string | null;
-  retryConnection: () => Promise<void>;
 }
 
 const SocketContext = createContext<SocketContextType>({ 
   socket: null, 
-  connectSocket: async () => {}, 
+  connectSocket: async (userId: string) => {}, 
   isConnected: false,
   connectionError: null,
-  retryConnection: async () => {}
 });
 
 export function SocketProvider({ children }: { children: ReactNode }) {
@@ -25,9 +23,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const createSocketConnection = async (): Promise<Socket | null> => {
+  const createSocketConnection = async (userId: string): Promise<Socket | null> => {
     try {
       const token = await secureStorage.getItem('access_token');
       if (!token) {
@@ -40,8 +38,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       try {
         const testUrl = `${SOCKET_URL}/api/health`;
         const response = await fetch(testUrl, { 
-          method: 'GET',
-          timeout: 5000 
+          method: 'GET'
         });
       } catch (testError) {
       }
@@ -75,35 +72,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           reconnectTimeoutRef.current = null;
         }
         
-        try {
-          // Try to get userId from AuthContext
-          const { getUser } = require('./AuthContext');
-          let currUser = null;
-          if (getUser) {
-            currUser = getUser();
-          } else if (typeof window !== 'undefined' && window.__authUser) {
-            currUser = window.__authUser;
-          }
-          if (currUser && currUser.id) {
-            newSocket.emit('join', { room: `user:${currUser.id}` });
-            console.log('[SocketContext] Joined user room:', `user:${currUser.id}`);
-          } else {
-            // If not available sync (sometimes AuthContext isn't populated), retry after small delay
-            setTimeout(async () => {
-              try {
-                const userInfo = await import('./AuthContext');
-                const auth = userInfo?.useAuth ? userInfo.useAuth() : null;
-                const uid = auth?.user?.id;
-                if (uid) {
-                  newSocket.emit('join', { room: `user:${uid}` });
-                  console.log('[SocketContext] [DELAYED] Joined user room:', `user:${uid}`);
-                }
-              } catch {}
-            }, 1500);
-          }
-        } catch(e){
-          console.error('[SocketContext] Could not join user room:', e);
-        }
+        // Join the user-specific room
+        newSocket.emit('join', { room: `user:${userId}` });
       });
 
       newSocket.on('connect_error', (error) => {
@@ -188,14 +158,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
       // 🔥 REAL-TIME: Listen for staff-created appointments
       newSocket.on('appointment:staff_created', (data) => {
-        console.log('🔥 Staff created appointment:', data);
         // This will trigger a refresh for all connected clients
         // The appointment data will be automatically updated in real-time
       });
 
       // 🔥 REAL-TIME: Listen for patient updates
       newSocket.on('patient:updated', (data) => {
-        console.log('🔥 Patient updated:', data);
         // This will trigger a refresh of patient data
       });
 
@@ -209,25 +177,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       });
 
       newSocket.on('chat:message', (data) => {
-        try {
-          // Globally refresh conversations & unread badges
-          const { invalidateContactsCache } = require('../screens/shared_chat_messages/services/contacts.service');
-          if (invalidateContactsCache) invalidateContactsCache();
-          // For web: notify listeners
-          if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-            window.dispatchEvent(new Event('contacts:refresh'));
-          }
-          // For React Native: DeviceEventEmitter
-          try {
-            // @ts-ignore
-            const RN = require('react-native');
-            if (RN?.DeviceEventEmitter?.emit) {
-              RN.DeviceEventEmitter.emit('contacts:refresh');
-            }
-          } catch {}
-        } catch (e) {
-          console.error('SocketContext: Error in global chat:message handler', e);
-        }
       });
 
       return newSocket;
@@ -238,20 +187,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const initializeSocket = async () => {
-      try {
-        const newSocket = await createSocketConnection();
-        if (newSocket) {
-          socketRef.current = newSocket;
-          setSocket(newSocket);
-        }
-      } catch (error) {
-        setConnectionError(`Initialization failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
-      }
-    };
-
-    initializeSocket();
-
+    // The socket connection is now initiated by AuthContext after login.
+    // This effect only handles cleanup.
     return () => {
       if (socketRef.current) {
         socketRef.current.disconnect();
@@ -262,25 +199,24 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const connectSocket = async () => {
+  const connectSocket = async (userId: string) => {
+    if (!userId) return;
+
     try {
-      const token = await secureStorage.getItem('access_token');
-      if (!token) {
+      // If a socket already exists and is connected, just join the room.
+      if (socketRef.current && socketRef.current.connected) {
+        socketRef.current.emit('join', { room: `user:${userId}` });
         return;
       }
 
-      // If a socket already exists, ensure it's connected
+      // If socket exists but is not connected, just connect.
       if (socketRef.current) {
-        if (!socketRef.current.connected) {
-          socketRef.current.connect();
-        }
+        socketRef.current.connect();
         return;
       }
 
-      // Otherwise create a new socket
-      const SOCKET_URL = getSocketUrl();
-      
-      const newSocket = await createSocketConnection();
+      // Otherwise, create a new socket connection.
+      const newSocket = await createSocketConnection(userId);
       if (newSocket) {
         socketRef.current = newSocket;
         setSocket(newSocket);
@@ -290,29 +226,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const retryConnection = async () => {
-    setConnectionError('Retrying connection...');
-    
-    // Clean up existing socket
-    if (socketRef.current) {
-      socketRef.current.disconnect();
-      socketRef.current = null;
-      setSocket(null);
-    }
-    
-    // Wait a bit before retrying
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    // Try to connect again
-    await connectSocket();
-  };
 
   const value = {
     socket,
     connectSocket,
     isConnected,
     connectionError,
-    retryConnection
   };
 
   return (
