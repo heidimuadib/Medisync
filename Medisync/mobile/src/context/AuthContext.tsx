@@ -14,7 +14,7 @@ GoogleSignin.configure({
   offlineAccess: true,
 });
 
-type Role = 'PATIENT' | 'DOCTOR';
+type Role = 'PATIENT' | 'DOCTOR' | 'STAFF';
 type User = {
   id: string;
   email: string;

@@ -4,7 +4,7 @@ import { getSocketUrl, getDebugInfo } from '../utils/networkConfig';
 
 interface SocketContextType {
   socket: Socket | null;
-  connectSocket: () => Promise<void>;
+  connectSocket: (userId?: string) => Promise<void>;
   isConnected: boolean;
   connectionError: string | null;
   retryConnection: () => Promise<void>;
@@ -12,7 +12,7 @@ interface SocketContextType {
 
 const SocketContext = createContext<SocketContextType>({ 
   socket: null, 
-  connectSocket: async () => {}, 
+  connectSocket: async (_userId?: string) => {}, 
   isConnected: false,
   connectionError: null,
   retryConnection: async () => {}
@@ -23,7 +23,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const createSocketConnection = async (): Promise<Socket | null> => {
     try {
@@ -143,7 +143,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const connectSocket = async () => {
+  const connectSocket = async (_userId?: string) => {
     try {
       const token = localStorage.getItem('access_token');
       if (!token) {

@@ -6,14 +6,14 @@ import { Platform } from 'react-native';
 
 interface SocketContextType {
   socket: Socket | null;
-  connectSocket: (userId: string) => Promise<void>;
+  connectSocket: (userId?: string) => Promise<void>;
   isConnected: boolean;
   connectionError: string | null;
 }
 
 const SocketContext = createContext<SocketContextType>({ 
   socket: null, 
-  connectSocket: async (userId: string) => {}, 
+  connectSocket: async (_userId?: string) => {}, 
   isConnected: false,
   connectionError: null,
 });
@@ -199,7 +199,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const connectSocket = async (userId: string) => {
+  const connectSocket = async (userId?: string) => {
     if (!userId) return;
 
     try {
