@@ -4,7 +4,6 @@ import { PatientAppointment, Patient } from '../../types/appointment.types';
 import AppointmentDetailsModalBase, { AppointmentAction } from '../shared/AppointmentDetailsModalBase';
 import ReasonPromptModal from '../shared/ReasonPromptModal';
 import { usePatient } from '../../../../context/PatientContext';
-import { fetchLatestPatientVitalsForPatient } from '../../../../services/patientService';
 
 interface AppointmentDetailsModalProps {
   appointment: PatientAppointment | null;
@@ -101,15 +100,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
         actions={actions}
         title="Appointment Details"
         subtitle="Review appointment information"
-        showLatestVitals={true}
-        fetchLatestVitals={async (patientId: string) => {
-          try {
-            const res = await fetchLatestPatientVitalsForPatient(patientId);
-            return res?.vitals || null;
-          } catch {
-            return null;
-          }
-        }}
+        showLatestVitals={false}
       />
       
       {/* Cancel Reason Modal */}
