@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
 import { usePatients } from './hooks/usePatients';
 import { useMedicalRecords } from './hooks/useMedicalRecords';
@@ -25,11 +26,10 @@ import PatientDetailsModal from './components/PatientDetailsModal';
 import { formatDate } from './utils/date.utils';
 import type { Patient } from './types/patient.types';
 import type { MedicalRecord } from './types/patient.types';
-import VitalsModal from './components/VitalsModal';
-import { createPatientVitals } from '../../../services/staffService';
 
 export default function PatientListScreen() {
   const { user } = useAuth();
+  const navigation = useNavigation();
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
@@ -37,9 +37,6 @@ export default function PatientListScreen() {
   const [selectedPatientForDetails, setSelectedPatientForDetails] = useState<Patient | null>(null);
   const [showRecordDetailsModal, setShowRecordDetailsModal] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<MedicalRecord | null>(null);
-  const [showVitalsModal, setShowVitalsModal] = useState(false);
-  const [selectedPatientForVitals, setSelectedPatientForVitals] = useState<Patient | null>(null);
-  const [submittingVitals, setSubmittingVitals] = useState(false);
 
   const { patients, loading, loadingMore, hasMore, getFilteredPatients, loadMore, onRefresh: refreshPatients } = usePatients();
   const { 
@@ -86,9 +83,10 @@ export default function PatientListScreen() {
   }, [medicalRecords, searchQuery]);
 
   const handleVitalsPress = useCallback((patient: Patient) => {
-    setSelectedPatientForVitals(patient);
-    setShowVitalsModal(true);
-  }, []);
+    if (user?.role === 'STAFF') {
+      (navigation as any).navigate('StaffPatientVitals', { patient });
+    }
+  }, [navigation, user]);
 
   const handlePatientSelect = useCallback((patient: Patient) => {
     if (user?.role === 'DOCTOR') {
@@ -96,10 +94,9 @@ export default function PatientListScreen() {
       setSelectedPatient(patient);
       setSearchQuery('');
     } else {
-      setSelectedPatientForVitals(patient);
-      setShowVitalsModal(true);
+      (navigation as any).navigate('StaffPatientVitals', { patient });
     }
-  }, [user]);
+  }, [navigation, user]);
 
   const handleSearchChange = (text: string) => {
     setSearchQuery(text);
@@ -387,30 +384,6 @@ export default function PatientListScreen() {
           onDocumentPress={openDocument}
         />
 
-        {/* Vitals Modal (Staff) */}
-        <VitalsModal
-          visible={showVitalsModal}
-          onClose={() => { setShowVitalsModal(false); setSelectedPatientForVitals(null); }}
-          submitting={submittingVitals}
-          patient={selectedPatientForVitals}
-          onSubmit={async (payload) => {
-            if (!selectedPatientForVitals) return;
-            try {
-              setSubmittingVitals(true);
-              await createPatientVitals(selectedPatientForVitals.id, payload);
-              Alert.alert('Success', 'Vitals recorded');
-              setShowVitalsModal(false);
-              setSelectedPatientForVitals(null);
-            } catch (e: any) {
-              console.error('Vitals save error:', e);
-              console.error('Response data:', e?.response?.data);
-              console.error('Response status:', e?.response?.status);
-              Alert.alert('Error', e?.response?.data?.message || e?.message || 'Failed to record vitals');
-            } finally {
-              setSubmittingVitals(false);
-            }
-          }}
-        />
       </View>
     </SafeAreaView>
   );

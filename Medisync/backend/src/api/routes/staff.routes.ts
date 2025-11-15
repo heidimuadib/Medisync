@@ -10,7 +10,8 @@ import {
   recallPatient,
   markPatientAsNoShow,
   createPatientVitalsByStaff,
-  getLatestPatientVitalsForStaff
+  getLatestPatientVitalsForStaff,
+  getPatientVitalsHistoryForStaff
 } from '../modules/staff/staff.controller';
 import { protect } from '../middleware/auth.middleware';
 
@@ -33,5 +34,6 @@ router.patch('/appointments/:id', protect, updateAppointmentStatus);
 // Patient vitals (staff)
 router.post('/patients/:patientId/vitals', protect, createPatientVitalsByStaff);
 router.get('/patients/:patientId/vitals/latest', protect, getLatestPatientVitalsForStaff);
+router.get('/patients/:patientId/vitals', protect, getPatientVitalsHistoryForStaff);
 
 export default router;

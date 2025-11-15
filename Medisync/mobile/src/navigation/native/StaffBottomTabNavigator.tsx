@@ -12,6 +12,7 @@ import { StaffMessagesScreen, StaffChatScreen } from '../../screens/STAFF/messag
 import { StaffProfileScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
 import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
+import StaffPatientVitalsScreen from '../../screens/STAFF/patients/StaffPatientVitalsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -32,16 +33,27 @@ const tabBarStyle = {
 
 export default function StaffBottomTabNavigator() {
   const MessagesStack = useMemo(() => () => (
-    <Stack.Navigator>
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen
         name="StaffMessagesHome"
         component={StaffMessagesScreen}
-        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="StaffChat"
         component={StaffChatScreen}
-        options={{ headerShown: false }}
+      />
+    </Stack.Navigator>
+  ), []);
+
+  const PatientsStack = useMemo(() => () => (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen
+        name="StaffPatientsHome"
+        component={PatientListScreen}
+      />
+      <Stack.Screen
+        name="StaffPatientVitals"
+        component={StaffPatientVitalsScreen}
       />
     </Stack.Navigator>
   ), []);
@@ -84,7 +96,7 @@ export default function StaffBottomTabNavigator() {
       />
       <Tab.Screen 
         name="Patients" 
-        component={PatientListScreen}
+        component={PatientsStack}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🧑‍🤝‍🧑" focused={focused} />,
           tabBarLabel: 'Patients',

@@ -34,3 +34,9 @@ export const fetchLatestPatientVitals = async (patientId: string) => {
   const response = await axios.get(getApiUrl(`/staff/patients/${patientId}/vitals/latest`), headers);
   return response.data;
 };
+
+export const fetchPatientVitalsHistory = async (patientId: string) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.get(getApiUrl(`/staff/patients/${patientId}/vitals`), headers);
+  return response.data;
+};

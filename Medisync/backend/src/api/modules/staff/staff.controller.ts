@@ -390,6 +390,53 @@ export const getLatestPatientVitalsForStaff = async (req: Request, res: Response
   }
 };
 
+export const getPatientVitalsHistoryForStaff = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN')) {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    const { patientId } = req.params as { patientId: string };
+    if (!patientId) {
+      return res.status(400).json({ message: 'patientId is required' });
+    }
+
+    const result = await pool.query(
+      `SELECT 
+         pv.id,
+         pv.patient_id,
+         pv.recorded_by_user_id,
+         pv.weight_kg,
+         pv.height_cm,
+         pv.systolic_bp,
+         pv.diastolic_bp,
+         pv.temperature_c,
+         pv.heart_rate_bpm,
+         pv.respiratory_rate_bpm,
+         pv.oxygen_saturation_pct,
+         pv.notes,
+         pv.recorded_at,
+         pv.created_at,
+         pv.updated_at,
+         s.first_name AS recorded_by_first_name,
+         s.last_name AS recorded_by_last_name,
+         u.role AS recorded_by_role
+       FROM patient_vitals pv
+       LEFT JOIN users u ON pv.recorded_by_user_id = u.id
+       LEFT JOIN staff s ON u.id = s.user_id
+       WHERE pv.patient_id = $1
+       ORDER BY pv.recorded_at DESC NULLS LAST, pv.created_at DESC`,
+      [patientId]
+    );
+
+    return res.json({ vitals: result.rows });
+  } catch (error: any) {
+    console.error('Error fetching patient vitals history:', error);
+    return res.status(500).json({ message: 'Failed to fetch patient vitals history', error: error.message });
+  }
+};
+
 export const getAllQueueData = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
