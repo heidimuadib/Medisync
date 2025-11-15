@@ -45,7 +45,8 @@ export function usePatients() {
     }
 
     const normalized = {
-      id: patient.id,
+      // Prefer actual patients.id when available (e.g., from /users/patients which returns patient_id)
+      id: patient.patient_id || patient.id,
       firstName: patient.first_name || patient.firstName || '',
       lastName: patient.last_name || patient.lastName || '',
       email: patient.email || patient.patient_email || patient.patient_email_direct || '',

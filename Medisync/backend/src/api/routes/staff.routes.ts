@@ -8,7 +8,9 @@ import {
   markPatientAsArrived,
   callPatient,
   recallPatient,
-  markPatientAsNoShow
+  markPatientAsNoShow,
+  createPatientVitalsByStaff,
+  getLatestPatientVitalsForStaff
 } from '../modules/staff/staff.controller';
 import { protect } from '../middleware/auth.middleware';
 
@@ -27,5 +29,9 @@ router.post('/queue/:queueEntryId/recall', protect, recallPatient);
 router.post('/queue/:queueEntryId/mark-no-show', protect, markPatientAsNoShow);
 
 router.patch('/appointments/:id', protect, updateAppointmentStatus);
+
+// Patient vitals (staff)
+router.post('/patients/:patientId/vitals', protect, createPatientVitalsByStaff);
+router.get('/patients/:patientId/vitals/latest', protect, getLatestPatientVitalsForStaff);
 
 export default router;

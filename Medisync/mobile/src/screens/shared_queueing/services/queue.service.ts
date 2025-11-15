@@ -569,6 +569,7 @@ class QueueService {
       primaryUserAddress: patientRaw.primaryUserAddress || patientRaw.primary_user_address,
       primaryUserDOB: patientRaw.primaryUserDOB || patientRaw.primary_user_dob,
       primaryUserGender: patientRaw.primaryUserGender || patientRaw.primary_user_gender,
+      primaryPatientId: patientRaw.primaryPatientId || patientRaw.primary_patient_id,
     };
 
     const doctor: Doctor = {

@@ -10,9 +10,10 @@ interface PatientCardProps {
   onPress: (patient: Patient) => void;
   onDetailsPress?: (patient: Patient) => void;
   onMedicalRecordsPress?: (patient: Patient) => void;
+  onVitalsPress?: (patient: Patient) => void;
 }
 
-export default function PatientCard({ patient, onPress, onDetailsPress, onMedicalRecordsPress }: PatientCardProps) {
+export default function PatientCard({ patient, onPress, onDetailsPress, onMedicalRecordsPress, onVitalsPress }: PatientCardProps) {
   const age = calculateAge(patient.dateOfBirth);
   const { isPrimary, relationshipLabel } = getRelationshipInfo(patient);
 
@@ -24,6 +25,11 @@ export default function PatientCard({ patient, onPress, onDetailsPress, onMedica
   const handleMedicalRecordsPress = (e: any) => {
     e.stopPropagation();
     onMedicalRecordsPress?.(patient);
+  };
+
+  const handleVitalsPress = (e: any) => {
+    e.stopPropagation();
+    onVitalsPress?.(patient);
   };
 
   return (
@@ -116,7 +122,7 @@ export default function PatientCard({ patient, onPress, onDetailsPress, onMedica
         </View>
       </View>
       
-      {(onDetailsPress || onMedicalRecordsPress) && (
+      {(onDetailsPress || onMedicalRecordsPress || onVitalsPress) && (
         <View style={styles.actionsContainer}>
           {onDetailsPress && (
             <TouchableOpacity
@@ -136,6 +142,16 @@ export default function PatientCard({ patient, onPress, onDetailsPress, onMedica
             >
               <MaterialIcons name="medical-services" size={16} color="#10b981" />
               <Text style={styles.recordsButtonText}>Records</Text>
+            </TouchableOpacity>
+          )}
+          {onVitalsPress && (
+            <TouchableOpacity
+              style={styles.vitalsButton}
+              onPress={handleVitalsPress}
+              activeOpacity={0.8}
+            >
+              <MaterialIcons name="monitor-heart" size={16} color="#0ea5e9" />
+              <Text style={styles.vitalsButtonText}>Vitals</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -339,6 +355,24 @@ const styles = StyleSheet.create({
   },
   recordsButtonText: {
     color: '#10b981',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  vitalsButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F0F9FF',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    gap: 6,
+  },
+  vitalsButtonText: {
+    color: '#0ea5e9',
     fontSize: 13,
     fontWeight: '600',
   },

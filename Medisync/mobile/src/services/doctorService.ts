@@ -59,9 +59,18 @@ export const fetchAllPatients = async (search?: string, page: number = 1, limit:
   if (search) params.append('search', search);
   params.append('page', page.toString());
   params.append('limit', limit.toString());
-  
-  const response = await axios.get(getApiUrl(`/doctor/patients?${params.toString()}`), headers);
-  return response.data;
+
+  try {
+    const response = await axios.get(getApiUrl(`/doctor/patients?${params.toString()}`), headers);
+    return response.data;
+  } catch (err: any) {
+    const status = err?.response?.status;
+    if (status === 403 || status === 404) {
+      const fallback = await axios.get(getApiUrl(`/users/patients?${params.toString()}`), headers);
+      return fallback.data;
+    }
+    throw err;
+  }
 };
 
 export const fetchPatientMedicalRecords = async (patientId: string, page: number = 1, limit: number = 20) => {

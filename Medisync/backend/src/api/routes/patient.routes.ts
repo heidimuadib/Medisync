@@ -17,7 +17,8 @@ import {
   updatePatient,
   deletePatient,
   checkPatientProfileCompletion,
-  getPrimaryPatient
+  getPrimaryPatient,
+  getLatestPatientVitalsForPatient
 } from '../modules/patient/patient.controller';
 import { protect } from '../middleware/auth.middleware';
 
@@ -29,6 +30,7 @@ router.get('/appointments', protect, getPatientAppointments);
 router.post('/appointments', protect, bookAppointment);
 router.delete('/appointments/:id', protect, cancelAppointment);
 router.get('/check-email', checkPatientEmail);
+router.get('/patients/:patientId/vitals/latest', protect, getLatestPatientVitalsForPatient);
 
 // Patient-facing alias for doctor time slots
 // Get available doctors for patients
@@ -84,8 +86,6 @@ router.get('/doctors', protect, async (req, res) => {
     
     // Check if it's a database connection error
     if (error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND' || error.message.includes('connect ECONNREFUSED')) {
-      console.log('🔄 Database not available, returning mock data for development...');
-      
       // Return mock data when database is not available - normalized format
       const mockDoctors = [
         {

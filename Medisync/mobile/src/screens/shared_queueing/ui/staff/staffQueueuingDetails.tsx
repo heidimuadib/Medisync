@@ -3,6 +3,7 @@ import { QueueStatus, QueueType } from '../../types/queue.types';
 import QueueDetailsModalBase, { QueueAction } from '../shared/QueueDetailsModalBase';
 import { appointmentTheme } from '../../../shared_appointments/theme';
 import { MaterialIcons } from '@expo/vector-icons';
+import { fetchLatestPatientVitals } from '../../../../services/staffService';
 
 interface QueueEntry {
   id: string;
@@ -11,6 +12,7 @@ interface QueueEntry {
   type: QueueType;
   reasonForVisit?: string;
   createdAt: string;
+  patientId?: string;
   patient: {
     firstName: string;
     lastName: string;
@@ -71,8 +73,9 @@ export default function StaffQueueuingDetails({
     if (!selectedEntry.patient) return undefined;
     const p = selectedEntry.patient;
     return {
-      id: '',
-      userId: '',
+      id: (selectedEntry as any).patientId || (p as any).id || '',
+      userId: (p as any).userId || (p as any).id || (selectedEntry as any).patientId || '',
+      primaryPatientId: (p as any).primaryPatientId,
       firstName: p.firstName || '',
       lastName: p.lastName || '',
       email: p.email || '',
@@ -213,6 +216,15 @@ export default function StaffQueueuingDetails({
       actions={actions}
       title="Queue Entry Details"
       subtitle="Review patient information and queue status"
+      showLatestVitals={true}
+      fetchLatestVitals={async (patientId: string) => {
+        try {
+          const res = await fetchLatestPatientVitals(patientId);
+          return res?.vitals || null;
+        } catch {
+          return null;
+        }
+      }}
     />
   );
 }

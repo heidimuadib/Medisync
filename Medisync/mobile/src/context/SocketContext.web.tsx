@@ -29,13 +29,10 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     try {
       const token = localStorage.getItem('access_token');
       if (!token) {
-        console.log('SocketContext (web) - No token available, skipping socket initialization');
         return null;
       }
 
       const SOCKET_URL = getSocketUrl();
-      console.log('SocketContext (web) - Initializing socket connection to:', SOCKET_URL);
-      console.log('SocketContext (web) - Debug info:', getDebugInfo());
 
       const newSocket = io(SOCKET_URL, { 
         auth: { token },
@@ -54,11 +51,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
       // Add connection event listeners
       newSocket.on('connect', () => {
-        console.log('SocketContext (web) - Socket connected successfully');
         setIsConnected(true);
         setConnectionError(null);
         
-        // Clear any pending reconnect timeout
         if (reconnectTimeoutRef.current) {
           clearTimeout(reconnectTimeoutRef.current);
           reconnectTimeoutRef.current = null;
@@ -75,19 +70,16 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       });
 
       newSocket.on('disconnect', (reason) => {
-        console.log('SocketContext (web) - Socket disconnected:', reason);
         setIsConnected(false);
         setConnectionError(`Disconnected: ${reason}`);
       });
 
       newSocket.on('reconnect', (attemptNumber) => {
-        console.log('SocketContext (web) - Socket reconnected after', attemptNumber, 'attempts');
         setIsConnected(true);
         setConnectionError(null);
       });
 
       newSocket.on('reconnect_attempt', (attemptNumber) => {
-        console.log('SocketContext (web) - Attempting reconnection:', attemptNumber);
         setConnectionError(`Reconnecting... Attempt ${attemptNumber}`);
       });
 
@@ -104,7 +96,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
       // Listen for profile updates
       newSocket.on('user:profile_update', (data) => {
-        console.log('SocketContext (web) - Profile update received:', data);
         // This will be handled by the AuthContext
       });
 
@@ -134,7 +125,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     return () => {
       if (socketRef.current) {
-        console.log('SocketContext (web) - Cleaning up socket connection');
         socketRef.current.disconnect();
       }
       if (reconnectTimeoutRef.current) {
@@ -147,14 +137,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     try {
       const token = localStorage.getItem('access_token');
       if (!token) {
-        console.log('SocketContext (web) - No token available for manual connection');
         return;
       }
 
       // If a socket already exists, ensure it's connected
       if (socketRef.current) {
         if (!socketRef.current.connected) {
-          console.log('SocketContext (web) - Reconnecting existing socket');
           socketRef.current.connect();
         }
         return;
@@ -162,12 +150,11 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
       // Otherwise create a new socket
       const SOCKET_URL = getSocketUrl();
-      console.log('SocketContext (web) - Manually connecting socket to:', SOCKET_URL);
       
       const newSocket = await createSocketConnection();
       if (newSocket) {
-        socketRef.current = newSocket;
-        setSocket(newSocket);
+        setConnectionError(null);
+        setIsConnected(newSocket.connected);
       }
     } catch (error) {
       console.error('SocketContext (web) - Failed to manually connect socket:', error);
@@ -176,7 +163,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   };
 
   const retryConnection = async () => {
-    console.log('SocketContext (web) - Retrying connection...');
     setConnectionError('Retrying connection...');
     
     // Clean up existing socket

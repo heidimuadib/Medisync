@@ -72,6 +72,9 @@ export interface AppointmentDetailsModalBaseProps {
   // Header
   title?: string;
   subtitle?: string;
+  // Vitals
+  showLatestVitals?: boolean;
+  fetchLatestVitals?: (patientId: string) => Promise<any>;
 }
 
 const getRelationshipLabel = (relationship: string): string => {
@@ -139,6 +142,8 @@ const AppointmentDetailsModalBase: React.FC<AppointmentDetailsModalBaseProps> = 
   customSections,
   title = 'Appointment Details',
   subtitle = 'Review appointment information',
+  showLatestVitals = false,
+  fetchLatestVitals,
 }) => {
   const formatDate = useMemo(() => (date: string) => {
     const [year, month, day] = date.split('-');
@@ -205,6 +210,26 @@ const AppointmentDetailsModalBase: React.FC<AppointmentDetailsModalBaseProps> = 
 
   const statusColor = getStatusColor(appointment.status);
   const statusText = getStatusText(appointment.status);
+
+  const [latestVitals, setLatestVitals] = useState<any | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadVitals = async () => {
+      if (!visible || !showLatestVitals || !patient?.id || !fetchLatestVitals) {
+        if (!cancelled) setLatestVitals(null);
+        return;
+      }
+      try {
+        const v = await fetchLatestVitals(patient.id);
+        if (!cancelled) setLatestVitals(v || null);
+      } catch {
+        if (!cancelled) setLatestVitals(null);
+      }
+    };
+    loadVitals();
+    return () => { cancelled = true; };
+  }, [visible, showLatestVitals, patient?.id, fetchLatestVitals]);
 
   const getActionButtonStyle = (variant: AppointmentAction['variant']) => {
     switch (variant) {
@@ -384,6 +409,116 @@ const AppointmentDetailsModalBase: React.FC<AppointmentDetailsModalBaseProps> = 
                     </View>
                   )}
                 </View>
+
+                {showLatestVitals && (
+                  <View style={styles.detailsCard}>
+                    <View style={styles.cardHeader}>
+                      <Text style={styles.cardTitle}>Latest Vitals</Text>
+                    </View>
+                    {latestVitals ? (
+                      <>
+                        {latestVitals.weight_kg != null && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, styles.detailIconWeight]}>
+                              <IconWrapper name="fitness-center" size={16} color="#059669" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Weight</Text>
+                              <Text style={styles.detailValue}>{String(latestVitals.weight_kg)} kg</Text>
+                            </View>
+                          </View>
+                        )}
+                        {latestVitals.height_cm != null && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, styles.detailIconHeight]}>
+                              <IconWrapper name="straighten" size={16} color="#8B5CF6" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Height</Text>
+                              <Text style={styles.detailValue}>{String(latestVitals.height_cm)} cm</Text>
+                            </View>
+                          </View>
+                        )}
+                        {(latestVitals.systolic_bp != null || latestVitals.diastolic_bp != null) && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, styles.detailIconBP]}>
+                              <IconWrapper name="bloodtype" size={16} color="#EF4444" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Blood Pressure</Text>
+                              <Text style={styles.detailValue}>
+                                {latestVitals.systolic_bp != null ? String(latestVitals.systolic_bp) : '-'} / {latestVitals.diastolic_bp != null ? String(latestVitals.diastolic_bp) : '-'} mmHg
+                              </Text>
+                            </View>
+                          </View>
+                        )}
+                        {latestVitals.temperature_c != null && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, styles.detailIconTemp]}>
+                              <IconWrapper name="thermostat" size={16} color="#F59E0B" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Temperature</Text>
+                              <Text style={styles.detailValue}>{String(latestVitals.temperature_c)} °C</Text>
+                            </View>
+                          </View>
+                        )}
+                        {latestVitals.heart_rate_bpm != null && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, styles.detailIconHR]}>
+                              <IconWrapper name="favorite" size={16} color="#EC4899" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Heart Rate</Text>
+                              <Text style={styles.detailValue}>{String(latestVitals.heart_rate_bpm)} bpm</Text>
+                            </View>
+                          </View>
+                        )}
+                        {latestVitals.respiratory_rate_bpm != null && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, styles.detailIconRR]}>
+                              <IconWrapper name="speed" size={16} color="#3B82F6" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Respiratory Rate</Text>
+                              <Text style={styles.detailValue}>{String(latestVitals.respiratory_rate_bpm)} breaths/min</Text>
+                            </View>
+                          </View>
+                        )}
+                        {latestVitals.oxygen_saturation_pct != null && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, styles.detailIconO2]}>
+                              <IconWrapper name="opacity" size={16} color="#0EA5E9" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Oxygen Saturation</Text>
+                              <Text style={styles.detailValue}>{String(latestVitals.oxygen_saturation_pct)} %</Text>
+                            </View>
+                          </View>
+                        )}
+                        {(latestVitals.recorded_at || latestVitals.created_at) && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, styles.detailIconClock]}>
+                              <IconWrapper name="schedule" size={16} color="#64748B" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Recorded At</Text>
+                              <Text style={styles.detailValue}>{new Date(latestVitals.recorded_at || latestVitals.created_at).toLocaleString()}</Text>
+                            </View>
+                          </View>
+                        )}
+                      </>
+                    ) : (
+                      <View style={styles.detailRow}>
+                        <View style={styles.detailContent}>
+                          <Text style={[styles.detailValue, { fontStyle: 'italic', color: appointmentTheme.colors.text.secondary }]}>
+                            No vitals recorded
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                )}
               </View>
             )}
 
@@ -900,6 +1035,30 @@ const styles = StyleSheet.create({
   },
   detailIconNote: {
     backgroundColor: '#6366F115',
+  },
+  detailIconWeight: {
+    backgroundColor: '#10B98115',
+  },
+  detailIconHeight: {
+    backgroundColor: '#8B5CF615',
+  },
+  detailIconBP: {
+    backgroundColor: '#EF444415',
+  },
+  detailIconTemp: {
+    backgroundColor: '#F59E0B15',
+  },
+  detailIconHR: {
+    backgroundColor: '#EC489915',
+  },
+  detailIconRR: {
+    backgroundColor: '#3B82F615',
+  },
+  detailIconO2: {
+    backgroundColor: '#0EA5E915',
+  },
+  detailIconClock: {
+    backgroundColor: '#64748B15',
   },
   detailContent: {
     flex: 1,

@@ -202,6 +202,19 @@ class PatientService {
       throw error;
     }
   }
+
+  async fetchLatestPatientVitals(patientId: string): Promise<{ vitals: any | null }> {
+    try {
+      const response = await axios.get(
+        getApiUrl(`/patient/patients/${patientId}/vitals/latest`),
+        { headers: await this.getAuthHeaders() }
+      );
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching latest patient vitals:', error);
+      throw error;
+    }
+  }
 }
 
 export default new PatientService();
@@ -210,4 +223,9 @@ export const patientService = new PatientService();
 // Add non-class (legacy) export for fetchDoctors for import style parity with .web
 export const fetchDoctors = async () => {
   return patientService.fetchDoctors();
+};
+
+// Convenience export matching existing import style in UI
+export const fetchLatestPatientVitalsForPatient = async (patientId: string) => {
+  return patientService.fetchLatestPatientVitals(patientId);
 };

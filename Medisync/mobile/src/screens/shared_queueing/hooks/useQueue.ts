@@ -263,6 +263,7 @@ export const usePatientQueue = (
           etaMinutes: queueStatus.etaMinutes || 0,
           isNext: queueStatus.peopleAhead === 0,
           nowServing: queueStatus.nowServing ? parseInt(queueStatus.nowServing.replace('MS-', '')) : null,
+          patientId: queueStatus.patientId || null,
           patient: queueStatus.patient || null,
           // Next/upcoming from full list
           nextPatient: (() => {

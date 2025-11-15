@@ -8,7 +8,6 @@ export function getProfilePictureUrl(relativeUrl?: string): string | undefined {
   if (!relativeUrl) return undefined;
   if (relativeUrl.startsWith('http')) return relativeUrl;
   const fullUrl = `${getApiUrl('').replace('/api', '')}${relativeUrl}`;
-  console.log('Profile picture URL:', { relativeUrl, fullUrl });
   return fullUrl;
 }
 
@@ -20,14 +19,12 @@ const getAuthToken = async (): Promise<string | null> => {
   try {
     return await secureStorage.getItem('access_token');
   } catch (error) {
-    console.warn('Failed to get token from SecureStore:', error);
     return null;
   }
 };
 
 export async function uploadProfilePicture(uri: string): Promise<{ profile_picture_url: string; user: any }> {
   const token = await getAuthToken();
-  console.log('Uploading profile picture:', { uri: uri.substring(0, 50) + '...', hasToken: !!token });
 
   let formData: FormData;
   let filename: string;
@@ -58,7 +55,6 @@ export async function uploadProfilePicture(uri: string): Promise<{ profile_pictu
   }
 
   const uploadUrl = getApiUrl('/users/me/profile-picture');
-  console.log('Upload URL:', uploadUrl);
 
   const response = await axios.post(uploadUrl, formData, {
     headers: {
@@ -67,7 +63,6 @@ export async function uploadProfilePicture(uri: string): Promise<{ profile_pictu
     },
   });
 
-  console.log('Upload response:', response.data);
   return response.data as { profile_picture_url: string; user: any };
 }
 

@@ -5,9 +5,10 @@ import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
 import { StaffMessagesScreen } from '../../screens/STAFF/messages';
 import { StaffProfileScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
+import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
 
 interface MenuItem {
-  id: 'appointments' | 'queue' | 'messages' | 'profile';
+  id: 'appointments' | 'queue' | 'messages' | 'profile' | 'patients';
   label: string;
   icon: string;
   component: React.ComponentType;
@@ -17,6 +18,7 @@ const allMenuItems: MenuItem[] = [
   { id: 'queue', label: 'Queue', icon: '🎫', component: StaffQueueScreen },
   { id: 'appointments', label: 'Appointments', icon: '📅', component: StaffAppointmentScreen },
   { id: 'messages', label: 'Messages', icon: '💬', component: StaffMessagesScreen },
+  { id: 'patients', label: 'Patients', icon: '🧑‍🤝‍🧑', component: PatientListScreen },
   { id: 'profile', label: 'Profile', icon: '👤', component: StaffProfileScreen },
 ];
 

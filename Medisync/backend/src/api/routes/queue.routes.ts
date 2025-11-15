@@ -99,23 +99,17 @@ router.get('/debug-doctor/:doctorUserId', async (req, res) => {
     const { pool } = await import('../../config/database');
     const { doctorUserId } = req.params;
     
-    console.log('Debugging doctor user ID:', doctorUserId);
-    
     // Check if doctor exists
     const doctorResult = await pool.query('SELECT * FROM doctors WHERE user_id = $1', [doctorUserId]);
-    console.log('Doctor query result:', doctorResult.rows);
     
     // Check if user exists
     const userResult = await pool.query('SELECT * FROM users WHERE id = $1', [doctorUserId]);
-    console.log('User query result:', userResult.rows);
     
     // Get all doctors to see what exists
     const allDoctorsResult = await pool.query('SELECT user_id, first_name, last_name FROM doctors');
-    console.log('All doctors:', allDoctorsResult.rows);
     
     // Get all users with DOCTOR role
     const allDoctorUsersResult = await pool.query('SELECT id, email, role FROM users WHERE role = $1', ['DOCTOR']);
-    console.log('All doctor users:', allDoctorUsersResult.rows);
     
     res.json({
       doctorUserId,
@@ -222,7 +216,6 @@ router.post('/migrate-sample-doctors', async (req, res) => {
           [user.id, user.email, user.role, user.profile_picture_url, user.is_active, user.is_email_verified, user.profile_completed]
         );
         createdUsers++;
-        console.log(`Created user: ${user.email}`);
       } catch (error) {
         console.error(`Failed to create user ${user.email}:`, error);
       }
@@ -236,7 +229,6 @@ router.post('/migrate-sample-doctors', async (req, res) => {
           [doctor.user_id, doctor.first_name, doctor.last_name, doctor.phone_number, doctor.specialization, doctor.license_number, doctor.bio, doctor.consultation_fee]
         );
         createdDoctors++;
-        console.log(`Created doctor: ${doctor.first_name} ${doctor.last_name}`);
       } catch (error) {
         console.error(`Failed to create doctor ${doctor.first_name} ${doctor.last_name}:`, error);
       }
@@ -276,7 +268,6 @@ router.post('/migrate-patient-profiles', async (req, res) => {
           [user.id, '1990-01-01', 'OTHER', 'Address not provided']
         );
         migratedCount++;
-        console.log(`Created patient profile for user: ${user.email}`);
       } catch (error) {
         console.error(`Failed to create patient profile for user ${user.email}:`, error);
       }
@@ -299,16 +290,11 @@ router.get('/debug-user/:userId', async (req, res) => {
     const { pool } = await import('../../config/database');
     const { userId } = req.params;
     
-    console.log('Debugging user ID:', userId);
-    console.log('User ID type:', typeof userId);
-    
     // Check if user exists
     const userResult = await pool.query('SELECT * FROM users WHERE id = $1', [userId]);
-    console.log('User query result:', userResult.rows);
     
     // Check if patient exists
     const patientResult = await pool.query('SELECT * FROM patients WHERE user_id = $1', [userId]);
-    console.log('Patient query result:', patientResult.rows);
     
     res.json({
       userId,
@@ -709,14 +695,11 @@ router.get('/test-staff-queue', async (req, res) => {
     
     // Update existing queue entry to today's date for testing
     const todayFormatted = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
-    console.log('Updating queue entry date from yesterday to:', todayFormatted);
-    
     // Update the specific queue entry we found
     const updateResult = await pool.query(
       'UPDATE queue SET queue_date = $1 WHERE id = $2', 
       [todayFormatted, result.rows[0]?.id]
     );
-    console.log('Update result:', updateResult.rowCount, 'rows affected');
     
     // Query again after the update
     const updatedResult = await pool.query(`
@@ -806,8 +789,6 @@ router.post('/auto-join-appointments', async (req, res) => {
     // Get today's date in YYYY-MM-DD format (application timezone)
     const today = new Date().toISOString().split('T')[0];
     
-    console.log('🔄 Auto-joining appointments for today:', today);
-    
     // Find appointments scheduled for today that are not yet in queue
     const appointmentsResult = await pool.query(`
       SELECT 
@@ -833,8 +814,6 @@ router.post('/auto-join-appointments', async (req, res) => {
         )
       ORDER BY a.appointment_date ASC
     `, [today]);
-    
-    console.log(`📅 Found ${appointmentsResult.rowCount} appointments to auto-join for today`);
     
     const autoJoinedAppointments = [];
     
@@ -871,8 +850,6 @@ router.post('/auto-join-appointments', async (req, res) => {
           queueNumber: nextQueueNumber,
           queueEntry: queueResult.rows[0]
         });
-        
-        console.log(`✅ Auto-joined appointment ${appointment.appointment_id} to queue #${nextQueueNumber}`);
         
       } catch (error: any) {
         console.error(`❌ Failed to auto-join appointment ${appointment.appointment_id}:`, error.message);
@@ -1486,19 +1463,14 @@ router.post('/test-direct-update/:queueId', async (req, res) => {
     // Get today's date in YYYY-MM-DD format
     const today = new Date().toISOString().split('T')[0];
     
-    console.log('Updating queue entry:', queueId, 'to date:', today);
-    
     // First, check current date
     const currentResult = await pool.query('SELECT queue_date FROM queue WHERE id = $1', [queueId]);
-    console.log('Current queue_date:', currentResult.rows[0]?.queue_date);
     
     // Update the date
     const result = await pool.query(
       'UPDATE queue SET queue_date = $1::date WHERE id = $2 RETURNING *',
       [today, queueId]
     );
-    
-    console.log('Update result:', result.rows[0]);
     
     if (result.rowCount === 0) {
       return res.status(404).json({ message: 'Queue entry not found' });
@@ -1523,8 +1495,6 @@ router.post('/test-create-today-queue', async (req, res) => {
     
     // Get today's date in YYYY-MM-DD format
     const today = new Date().toISOString().split('T')[0];
-    
-    console.log('Creating new queue entry for today:', today);
     
     // Get the existing patient and doctor IDs
     const patientResult = await pool.query('SELECT id FROM patients WHERE first_name = $1 AND last_name = $2', ['Alice', 'Brown']);

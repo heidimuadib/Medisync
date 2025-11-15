@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 import { PatientAppointment, Patient } from '../../types/appointment.types';
 import AppointmentDetailsModalBase, { AppointmentAction } from '../shared/AppointmentDetailsModalBase';
 import ReasonPromptModal from '../shared/ReasonPromptModal';
+import { usePatient } from '../../../../context/PatientContext';
+import { fetchLatestPatientVitalsForPatient } from '../../../../services/patientService';
 
 interface AppointmentDetailsModalProps {
   appointment: PatientAppointment | null;
@@ -21,14 +23,20 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
 }) => {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
+  const { patients, selectedPatient, getPrimaryPatient } = usePatient();
   
   // Convert PatientAppointment patient format to Patient format for base component
   const patient = useMemo((): Patient | undefined => {
     if (!appointment?.patient) return undefined;
     
     const p = appointment.patient;
+    const match = (patients || []).find(pt => 
+      (pt.first_name || '').toLowerCase() === (p.first_name || '').toLowerCase() &&
+      (pt.last_name || '').toLowerCase() === (p.last_name || '').toLowerCase()
+    );
+    const resolvedId = match?.id || selectedPatient?.id || getPrimaryPatient()?.id || '';
     return {
-      id: '',
+      id: resolvedId,
       userId: '',
       firstName: p.first_name || '',
       lastName: p.last_name || '',
@@ -41,7 +49,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
       primaryUserFirstName: p.primaryUserFirstName,
       primaryUserLastName: p.primaryUserLastName,
     };
-  }, [appointment]);
+  }, [appointment, patients, selectedPatient, getPrimaryPatient]);
 
   const handleCancelAppointment = async (reason: string) => {
     setCancelLoading(true);
@@ -93,6 +101,15 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
         actions={actions}
         title="Appointment Details"
         subtitle="Review appointment information"
+        showLatestVitals={true}
+        fetchLatestVitals={async (patientId: string) => {
+          try {
+            const res = await fetchLatestPatientVitalsForPatient(patientId);
+            return res?.vitals || null;
+          } catch {
+            return null;
+          }
+        }}
       />
       
       {/* Cancel Reason Modal */}

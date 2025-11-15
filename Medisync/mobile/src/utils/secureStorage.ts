@@ -31,7 +31,6 @@ export class SecureStorage {
       if (SecureStore && typeof (SecureStore as any).getItemAsync === 'function') {
         this.secureStore = SecureStore as any;
       } else {
-        console.warn('expo-secure-store not available, using AsyncStorage fallback');
         this.secureStore = {
           getItemAsync: AsyncStorage.getItem,
           setItemAsync: AsyncStorage.setItem,

@@ -185,15 +185,37 @@ class PatientService {
       throw error;
     }
   }
+
+  /**
+   * Fetch latest vitals for a specific patient owned by the authenticated user (web)
+   */
+  async fetchLatestPatientVitals(patientId: string): Promise<{ vitals: any | null }> {
+    try {
+      const token = localStorage.getItem('access_token');
+      const headers = { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } } as any;
+      const response = await axios.get(
+        getApiUrl(`/patient/patients/${patientId}/vitals/latest`),
+        headers
+      );
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching latest patient vitals (web):', error);
+      throw error;
+    }
+  }
 }
 
 export default new PatientService();
 export const patientService = new PatientService();
 
+// Convenience export matching existing import style in UI
+export const fetchLatestPatientVitalsForPatient = async (patientId: string) => {
+  return patientService.fetchLatestPatientVitals(patientId);
+};
+
 // Legacy functions for backward compatibility
 const getAuthHeaders = async () => {
   const token = localStorage.getItem('access_token');
-  console.log('Getting auth headers, token:', token ? 'exists' : 'missing');
   
   if (!token) {
     throw new Error('No access token found. Please log in again.');
@@ -219,10 +241,8 @@ const handleApiError = (error: any) => {
 
 export const fetchPatientActivity = async () => {
   try {
-    console.log('Fetching patient activity from:', getApiUrl('/patient/activity'));
     const headers = await getAuthHeaders();
     const response = await axios.get(getApiUrl('/patient/activity'), headers);
-    console.log('Patient activity response:', response.data);
     return response.data;
   } catch (error) {
     console.error('Error fetching patient activity:', error);
@@ -283,10 +303,8 @@ export const fetchDoctors = async () => {
   try {
     const headers = await getAuthHeaders();
     const response = await axios.get(getApiUrl('/patient/doctors'), headers);
-    console.log('fetchDoctors (web): Raw response:', response.data);
     // Backend returns { doctors: [...] }, extract the doctors array
     const doctors = response.data.doctors || [];
-    console.log('fetchDoctors (web): Extracted doctors:', doctors);
     return doctors;
   } catch (error) {
     console.error('Error fetching doctors:', error);

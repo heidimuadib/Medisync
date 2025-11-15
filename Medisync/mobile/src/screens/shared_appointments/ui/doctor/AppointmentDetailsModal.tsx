@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { DoctorAppointment } from '../../types/appointment.types';
 import AppointmentDetailsModalBase, { AppointmentAction } from '../shared/AppointmentDetailsModalBase';
 import ReasonPromptModal from '../shared/ReasonPromptModal';
+import { fetchLatestPatientVitals } from '../../../../services/staffService';
 
 interface AppointmentDetailsModalProps {
   appointment: DoctorAppointment | null;
@@ -135,6 +136,15 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
         actions={actions}
         title="Appointment Details"
         subtitle="Patient consultation information"
+        showLatestVitals={true}
+        fetchLatestVitals={async (patientId: string) => {
+          try {
+            const res = await fetchLatestPatientVitals(patientId);
+            return res?.vitals || null;
+          } catch {
+            return null;
+          }
+        }}
       />
       
       {/* Cancel Reason Modal */}

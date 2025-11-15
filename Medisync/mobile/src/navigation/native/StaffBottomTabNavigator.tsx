@@ -11,6 +11,7 @@ import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
 import { StaffMessagesScreen, StaffChatScreen } from '../../screens/STAFF/messages';
 import { StaffProfileScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
+import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -79,6 +80,14 @@ export default function StaffBottomTabNavigator() {
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="📅" focused={focused} />,
           tabBarLabel: 'Appointments',
+        }}
+      />
+      <Tab.Screen 
+        name="Patients" 
+        component={PatientListScreen}
+        options={{
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🧑‍🤝‍🧑" focused={focused} />,
+          tabBarLabel: 'Patients',
         }}
       />
       <Tab.Screen 

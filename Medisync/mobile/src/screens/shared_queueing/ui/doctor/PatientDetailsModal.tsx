@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Alert, Platform } from 'react-native';
 import { QueueStatus, QueueType, Patient } from '../../types/queue.types';
 import QueueDetailsModalBase, { QueueAction } from '../shared/QueueDetailsModalBase';
+import { fetchLatestPatientVitals } from '../../../../services/staffService';
 
 interface PatientDetailsModalProps {
   visible: boolean;
@@ -27,8 +28,9 @@ export default function PatientDetailsModal({
     if (!patient?.patient) return undefined;
     const p = patient.patient;
     return {
-      id: patient.patient_id || '',
-      userId: '',
+      id: patient.patientId || p.id || '',
+      userId: (p as any).userId || patient.patientId || p.id || '',
+      primaryPatientId: (p as any).primaryPatientId,
       firstName: p.firstName || '',
       lastName: p.lastName || '',
       email: p.email || '',
@@ -182,6 +184,15 @@ export default function PatientDetailsModal({
       actions={actions}
       title="Patient Details"
       subtitle="Patient consultation information"
+      showLatestVitals={true}
+      fetchLatestVitals={async (patientId: string) => {
+        try {
+          const res = await fetchLatestPatientVitals(patientId);
+          return res?.vitals || null;
+        } catch {
+          return null;
+        }
+      }}
     />
   );
 }

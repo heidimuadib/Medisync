@@ -40,7 +40,6 @@ export const syncAppointmentStatusWithQueue = async (queueId: string, queueStatu
       [appointmentStatus, appointmentId]
     );
     
-    console.log(`Synced appointment ${appointmentId} status to ${appointmentStatus} based on queue status ${queueStatus}`);
   } catch (error) {
     console.error('Error syncing appointment status with queue:', error);
   }
@@ -202,7 +201,6 @@ export const removeFromQueueIfCancelled = async (appointmentId: string) => {
 
 export const autoJoinQueueIfToday = async (appointmentId: string) => {
   try {
-    console.log('🔍 Auto-join queue check for appointment:', appointmentId);
     
     // Simple check: DATE(appointment_date) = CURRENT_DATE AND status = 'APPROVED'
   const { rows } = await pool.query(
@@ -214,8 +212,7 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
     [appointmentId]
   );
   if (!rows.length) {
-      console.log('❌ Appointment not found or not eligible:', appointmentId);
-    return;
+      return;
   }
   const a = rows[0];
   
@@ -223,14 +220,6 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
     const todayResult = await pool.query('SELECT CURRENT_DATE as today');
     const todayStr = todayResult.rows[0].today;
     
-    console.log('📅 Auto-joining appointment:', {
-      appointmentId: a.id,
-      appointmentDate: a.appointment_date,
-      status: a.status,
-      patientId: a.patient_id,
-      doctorId: a.doctor_id,
-      today: todayStr
-    });
   
     // Appointment is already confirmed to be APPROVED and for today from the query
     // No need to check again
@@ -241,19 +230,14 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
       [appointmentId, todayStr]
   );
   if ((exists?.rowCount || 0) > 0) {
-      console.log('⏭️ Already in queue, skipping');
-    return; // already in queue
+      return; // already in queue
   }
-
-    console.log('➕ Inserting into queue...');
 
   // Insert into queue
   const getQueueNum = await pool.query(
       `SELECT get_next_queue_number($1, $2) as n`, [a.doctor_id, todayStr]
   );
   const num = getQueueNum.rows[0].n;
-    
-    console.log('🔢 Got queue number:', num);
   
   const queueInsert = await pool.query(
     `INSERT INTO queue
@@ -262,8 +246,6 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
       RETURNING id`,
       [a.patient_id, a.doctor_id, appointmentId, todayStr, num, a.reason_for_visit || 'Appointment today']
   );
-
-    console.log('✅ Successfully added to queue:', queueInsert.rows[0].id);
 
   // Emit real-time queue addition event
   const { socketService } = await import('../../../services/socket.service');
@@ -284,7 +266,6 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
       ts: Date.now()
     });
       
-      console.log('📡 Emitted queue:patient_joined event');
     }
   } catch (error: any) {
     console.error('❌ Error in autoJoinQueueIfToday:', error);
@@ -295,8 +276,6 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
 // Auto-join all approved appointments for today that aren't in queue yet
 export const autoJoinAllApprovedTodayAppointments = async () => {
   try {
-    console.log('🔄 Checking for approved appointments for today to auto-join...');
-    
     // Find all APPROVED appointments where DATE(appointment_date) = CURRENT_DATE
     // and they're not already in queue
     const { rows: approvedAppointments } = await pool.query(
@@ -321,8 +300,6 @@ export const autoJoinAllApprovedTodayAppointments = async () => {
       []
     );
 
-    console.log(`📋 Found ${approvedAppointments.length} approved appointments for today not in queue`);
-
     if (approvedAppointments.length === 0) {
       return { joined: 0, skipped: 0 };
     }
@@ -341,7 +318,6 @@ export const autoJoinAllApprovedTodayAppointments = async () => {
       }
     }
 
-    console.log(`✅ Auto-join completed: ${joined} joined, ${skipped} skipped`);
     return { joined, skipped };
   } catch (error: any) {
     console.error('❌ Error in autoJoinAllApprovedTodayAppointments:', error);

@@ -15,6 +15,60 @@ export const getPatientActivity = async (req: Request, res: Response) => {
   }
 };
 
+// Get latest patient vitals (patient-facing; verifies ownership)
+export const getLatestPatientVitalsForPatient = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user?.id;
+    const { patientId } = req.params as { patientId: string };
+    if (!userId) { return res.status(401).json({ message: 'Unauthorized' }); }
+    if (!patientId) { return res.status(400).json({ message: 'patientId is required' }); }
+
+    // Verify the requested patient belongs to the authenticated user (SELF or dependent)
+    const verify = await pool.query(
+      `SELECT id, user_id FROM patients WHERE id = $1 AND (user_id = $2 OR user_id IS NULL) LIMIT 1`,
+      [patientId, userId]
+    );
+    if (!verify.rowCount || verify.rowCount === 0) {
+      return res.status(403).json({ message: 'Access denied to this patient' });
+    }
+
+    // Try direct patient id first
+    const direct = await pool.query(
+      `SELECT * FROM latest_patient_vitals WHERE patient_id = $1 LIMIT 1`,
+      [patientId]
+    );
+    if (direct.rowCount && direct.rowCount > 0) {
+      return res.json({ vitals: direct.rows[0] });
+    }
+
+    // Fallback: find an alternative patient record for the same user (prefer SELF)
+    const alt = await pool.query(
+      `SELECT id FROM patients 
+       WHERE user_id = $1 
+       ORDER BY (relationship_to_user = 'SELF') DESC, created_at DESC 
+       LIMIT 1`,
+      [userId]
+    );
+    if (alt.rowCount && alt.rowCount > 0) {
+      const altId = alt.rows[0].id as string;
+      if (altId && altId !== patientId) {
+        const altVitals = await pool.query(
+          `SELECT * FROM latest_patient_vitals WHERE patient_id = $1 LIMIT 1`,
+          [altId]
+        );
+        if (altVitals.rowCount && altVitals.rowCount > 0) {
+          return res.json({ vitals: altVitals.rows[0] });
+        }
+      }
+    }
+
+    return res.json({ vitals: null });
+  } catch (error: any) {
+    console.error('Error fetching latest vitals (patient):', error);
+    return res.status(500).json({ message: 'Failed to fetch latest vitals', error: error.message });
+  }
+};
+
 export const getPatientHealthTips = async (req: Request, res: Response) => {
   try {
     const healthTips = await patientService.getPatientHealthTips();

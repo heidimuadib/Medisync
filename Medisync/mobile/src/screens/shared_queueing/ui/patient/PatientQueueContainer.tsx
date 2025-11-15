@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity, RefreshControl, Alert, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePatientQueue, useQueueActions } from '../../hooks/useQueue';
@@ -21,6 +21,7 @@ import notificationService from '../../../../services/notificationService';
 import axios from 'axios';
 import { getApiUrl } from '../../../../utils/networkConfig';
 import { secureStorage } from '../../../../utils/secureStorage';
+ 
 
 interface Doctor {
   id: string;
@@ -154,6 +155,8 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   );
   const [publicNext, setPublicNext] = useState<{ queueNumber: number } | null>(null);
   const [publicUpcoming, setPublicUpcoming] = useState<Array<{ queueNumber: number }>>([]);
+
+  
   
   // When not joined, fetch doctor's public queue and derive next/upcoming
   // Note: This is now handled by NextAndUpcomingPublicCard component with caching
@@ -337,10 +340,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         
         // Check if patient is already in queue (check by email)
         try {
-          const staffQueue = await queueService.getStaffQueue({
-            page: 1,
-            limit: 1000, // Get enough entries to check
-          });
+          const staffQueue = await queueService.getStaffQueue({}, 1, 1000);
           
           const emailLower = patientInfo.email.toLowerCase().trim();
           const activeStatuses = ['WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED'];
@@ -735,6 +735,8 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
           actionType="queue"
           onCompleteProfile={() => {}} 
         />
+
+        
       
         <QueueToast toast={toast} hideToast={hideToast} />
     </View>

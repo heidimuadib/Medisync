@@ -776,6 +776,54 @@ CREATE INDEX idx_medical_records_doctor_id ON medical_records(doctor_id);
 CREATE INDEX idx_medical_records_appointment_id ON medical_records(appointment_id);
 CREATE INDEX idx_medical_records_visit_date ON medical_records(visit_date);
 
+-- Table: patient_vitals
+-- Stores vital sign entries for patients, recorded by staff or doctors
+CREATE TABLE IF NOT EXISTS patient_vitals (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    recorded_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    weight_kg NUMERIC(5,2) CHECK (weight_kg >= 0 AND weight_kg <= 500),
+    height_cm NUMERIC(5,2) CHECK (height_cm >= 0 AND height_cm <= 300),
+    systolic_bp INT CHECK (systolic_bp >= 50 AND systolic_bp <= 300),
+    diastolic_bp INT CHECK (diastolic_bp >= 30 AND diastolic_bp <= 200),
+    temperature_c NUMERIC(4,1) CHECK (temperature_c >= 30.0 AND temperature_c <= 45.0),
+    heart_rate_bpm INT CHECK (heart_rate_bpm >= 0 AND heart_rate_bpm <= 300),
+    respiratory_rate_bpm INT CHECK (respiratory_rate_bpm >= 0 AND respiratory_rate_bpm <= 100),
+    oxygen_saturation_pct NUMERIC(5,2) CHECK (oxygen_saturation_pct >= 0 AND oxygen_saturation_pct <= 100),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes for common vitals queries
+CREATE INDEX IF NOT EXISTS idx_patient_vitals_patient_id ON patient_vitals(patient_id);
+CREATE INDEX IF NOT EXISTS idx_patient_vitals_recorded_at ON patient_vitals(recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_patient_vitals_recorded_by ON patient_vitals(recorded_by_user_id);
+
+-- View: latest_patient_vitals (most recent vitals per patient with computed BMI)
+CREATE OR REPLACE VIEW latest_patient_vitals AS
+SELECT DISTINCT ON (pv.patient_id)
+    pv.patient_id,
+    pv.id AS vital_id,
+    pv.recorded_at,
+    pv.weight_kg,
+    pv.height_cm,
+    CASE 
+      WHEN pv.weight_kg IS NOT NULL AND pv.height_cm IS NOT NULL AND pv.height_cm > 0
+      THEN ROUND((pv.weight_kg / ((pv.height_cm/100.0)^2))::numeric, 2)
+      ELSE NULL
+    END AS bmi,
+    pv.systolic_bp,
+    pv.diastolic_bp,
+    pv.temperature_c,
+    pv.heart_rate_bpm,
+    pv.respiratory_rate_bpm,
+    pv.oxygen_saturation_pct,
+    pv.notes,
+    pv.recorded_by_user_id
+FROM patient_vitals pv
+ORDER BY pv.patient_id, pv.recorded_at DESC;
 
 -- Table: prescriptions
 -- Stores prescriptions issued by doctors for a specific appointment.

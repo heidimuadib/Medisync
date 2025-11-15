@@ -56,15 +56,10 @@ const calculateQueueStats = (queue: any[]) => {
 export const getDoctorQueue = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
-    console.log('🔍 Queue Controller - getDoctorQueue called with doctorId:', doctorId);
     
     // The doctorId parameter is actually the user_id, which is what doctorService.getDoctorQueue expects
     const queue = await doctorService.getDoctorQueue(doctorId);
     
-    console.log('📊 Queue Controller - Retrieved queue:', {
-      totalItems: queue.length,
-      items: queue.map(q => ({ id: q.id, status: q.status, queueNumber: q.queue_number }))
-    });
     
     // Return in the format expected by the mobile app
     const response = {
@@ -72,14 +67,10 @@ export const getDoctorQueue = async (req: Request, res: Response) => {
       stats: calculateQueueStats(queue)
     };
     
-    console.log('📤 Queue Controller - Sending response:', {
-      queueLength: response.queue.length,
-      stats: response.stats
-    });
     
     res.status(200).json(response);
   } catch (error: any) {
-    console.error('❌ Queue Controller - Error:', error);
+    console.error('Queue Controller - Error:', error);
     res.status(500).json({ message: 'Failed to fetch queue', error: error.message });
   }
 };
@@ -149,9 +140,6 @@ export const getPatientWalkInHistory = async (req: Request, res: Response) => {
 
 export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
   try {
-    console.log('=== addPatientToWalkInQueue called ===');
-    console.log('Request body:', req.body);
-    console.log('User from JWT:', (req as any).user);
     const { doctorUserId, reasonForVisit, patientId } = req.body;
     const patientUserId = (req as any).user?.id;
     if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
@@ -190,8 +178,6 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
             });
           }
           
-          console.log('Creating patient profile for user:', patientUserId);
-          console.log('User details:', userCheck.rows[0]);
           
           try {
             await pool.query(
@@ -200,7 +186,7 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
             );
             // Re-query to get the patient ID
             patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
-            console.log('Patient profile created successfully');
+            
           } catch (error: any) {
             console.error('Failed to create patient profile:', error);
             return res.status(500).json({ message: 'Failed to create patient profile', error: error.message });
@@ -209,25 +195,16 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
       }
       targetPatientId = patientResult.rows[0].id;
     }
-    console.log('Target Patient ID:', targetPatientId);
-    
-    console.log('Looking for doctor with user_id:', doctorUserId);
     const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
-    console.log('Doctor query result:', doctorResult.rows);
-    console.log('Doctor query row count:', doctorResult.rowCount);
     
     if (!doctorResult.rowCount || doctorResult.rowCount === 0) { 
-      console.log('❌ Doctor not found in database!');
       return res.status(404).json({ message: 'Doctor not found' }); 
     }
     const doctorId = doctorResult.rows[0].id;
-    console.log('Doctor ID found:', doctorId);
     try { const existingQueue = await queueService.getPatientQueueStatus(patientUserId); if (existingQueue) { return res.status(400).json({ message: 'Patient is already in a queue', currentQueue: existingQueue }); } } catch {}
-    console.log('About to create queue entry with:', { patientId: targetPatientId, doctorId, queueType: 'walk-in', reasonForVisit });
     let queueEntry;
     try {
       queueEntry = await queueService.addPatientToQueue(targetPatientId, doctorId, 'walk-in', reasonForVisit);
-      console.log('Queue entry created successfully:', queueEntry);
     } catch (queueError: any) {
       console.error('Error creating queue entry:', queueError);
       console.error('Queue error details:', {
@@ -246,7 +223,6 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     let updatedQueue: any[] = [];
     try {
       updatedQueue = await doctorService.getDoctorQueue(doctorUserId);
-      console.log('Doctor queue fetched successfully:', updatedQueue.length, 'patients');
     } catch (error) {
       console.error('Error fetching doctor queue:', error);
       // Continue without the updated queue - the queue entry was still created successfully
@@ -260,7 +236,6 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
         io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
         io.emit('queue:patient:joined', { patientUserId, doctorUserId, queueEntry }); // Specific event
       }
-      console.log('Socket emission sent successfully');
     } catch (error) {
       console.error('Error sending socket emission:', error);
       // Continue - the queue entry was still created successfully
@@ -291,7 +266,6 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
         nowServing: nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null,
         peopleAhead: updatedQueue.filter(p => p.status === 'WAITING' && p.queue_number < queueEntry.queue_number).length
       });
-      console.log('Patient socket emission sent successfully');
     } catch (error) {
       console.error('Error sending patient socket emission:', error);
       // Continue - the queue entry was still created successfully
@@ -299,7 +273,6 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     
     res.status(201).json({ message: 'Successfully joined walk-in queue', queueEntry });
   } catch (error: any) {
-    console.error('=== ERROR in addPatientToWalkInQueue ===');
     console.error('Error details:', { message: error.message, stack: error.stack, name: error.name });
     res.status(500).json({ message: 'Failed to join walk-in queue', error: error.message, details: process.env.NODE_ENV === 'development' ? error.stack : undefined });
   }
@@ -307,41 +280,31 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
 
 export const removePatientFromQueue = async (req: Request, res: Response) => {
   try {
-    console.log('=== removePatientFromQueue called ===');
     const patientUserId = (req as any).user?.id;
     if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
     
-    console.log('Patient user ID:', patientUserId);
     const queueStatus = await queueService.getPatientQueueStatus(patientUserId);
-    console.log('Current queue status:', queueStatus);
     
     if (!queueStatus) { 
-      console.log('Patient not found in any queue');
       return res.status(404).json({ message: 'Patient not found in any queue' }); 
     }
     
     // Handle both walk-in and appointment queues
     if (queueStatus.queue_type === 'walk-in') {
-      console.log('Removing from walk-in queue...');
       // Use the specific patient_id from the queue status (the one who actually joined)
       const patientId = queueStatus.patient_id;
-      console.log('Patient ID from queue status:', patientId);
       if (patientId) {
         await queueService.removePatientFromWalkInQueue(patientId);
-        console.log('Successfully removed from walk-in queue');
       }
     } else if (queueStatus.queue_type === 'appointment') {
-      console.log('Removing from appointment queue...');
       // For appointment queues, mark as CANCELLED
       const queueId = queueStatus.id;
-      console.log('Queue ID from queue status:', queueId);
       if (queueId) {
         await pool.query(
           `UPDATE queue SET status = 'CANCELLED', updated_at = NOW()
            WHERE id = $1`,
           [queueId]
         );
-        console.log('Successfully removed from appointment queue');
       }
     }
     // Update doctor queue and send notifications
@@ -349,11 +312,9 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
       const doctorResult = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [queueStatus.doctor_id]);
       if (doctorResult.rowCount && doctorResult.rowCount > 0) {
         const doctorUserId = doctorResult.rows[0].user_id;
-        console.log('Doctor user ID:', doctorUserId);
         
         try {
           const updatedQueue = await doctorService.getDoctorQueue(doctorUserId);
-          console.log('Updated doctor queue:', updatedQueue.length, 'patients');
           
           // Send socket updates
           try {
@@ -363,7 +324,6 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
               io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
               io.emit('queue:patient:left', { patientUserId, doctorUserId }); // Specific event
             }
-            console.log('Doctor socket update sent');
           } catch (socketError) {
             console.error('Error sending doctor socket update:', socketError);
           }
@@ -376,7 +336,6 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
               nowServing: nowServingPatient ? `MS-${nowServingPatient.queue_number}` : null, 
               peopleAhead: 0 
             });
-            console.log('Patient socket update sent');
           } catch (socketError) {
             console.error('Error sending patient socket update:', socketError);
           }
@@ -410,7 +369,6 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
       // Continue - the patient was still removed successfully
     }
     
-    console.log('Successfully completed leave queue operation');
     res.status(200).json({ message: 'Successfully left queue' });
   } catch (error: any) {
     console.error('Error removing patient from queue:', error);
@@ -469,6 +427,13 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       );
       if (nowServingResult.rows.length > 0) { nowServing = `MS-${nowServingResult.rows[0].queue_number}`; }
     } catch {}
+    // Resolve patient_id for the current queue entry
+    let patientIdVal: string | null = null;
+    try {
+      const pidRes = await pool.query(`SELECT patient_id FROM queue WHERE id = $1`, [queueStatus.id]);
+      if ((pidRes.rowCount || 0) > 0) { patientIdVal = pidRes.rows[0].patient_id as string; }
+    } catch {}
+
     const response = {
       joined: true,
       id: queueStatus.id, // ensure mobile receives the queue entry id
@@ -483,6 +448,7 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       peopleAhead,
       nowServing,
       etaMinutes: peopleAhead * 15,
+      patientId: patientIdVal,
       patient: {
         firstName: queueStatus.patient_first_name,
         lastName: queueStatus.patient_last_name,
@@ -506,19 +472,14 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
     const patientUserId = (req as any).user?.id;
     if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
     
-    console.log('=== getPatientQueueList called ===');
-    console.log('Patient user ID:', patientUserId);
     
     // First get the patient's queue status to find their doctor
     const queueStatus = await queueService.getPatientQueueStatus(patientUserId);
-    console.log('Queue status for patient:', queueStatus);
     
     if (!queueStatus) { 
-      console.log('No queue status found for patient');
       return res.status(200).json({ queue: [], message: 'Patient not in any queue' }); 
     }
     
-    console.log('Getting queue for doctor ID:', queueStatus.doctor_id);
     
     // Resolve doctor identifier: accept either internal doctor.id or user_id
     const actualDoctorId2 = await resolveDoctorId(queueStatus.doctor_id);
@@ -558,10 +519,6 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
        WHERE doctor_id = $1 AND queue_date = CURRENT_DATE`,
       [actualDoctorId2]
     );
-    console.log('🔍 Total patients for this doctor today:', testResult.rows[0].total_patients);
-    
-    console.log('Raw queue result rows:', queueResult.rows.length);
-    console.log('Raw queue result:', queueResult.rows);
     
     const queue = queueResult.rows.map(row => ({
       id: row.id,
@@ -580,7 +537,6 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
       isCurrentPatient: row.patient_user_id === patientUserId
     }));
     
-    console.log('Processed queue:', queue);
     
     res.status(200).json({ queue });
   } catch (error: any) {
@@ -598,9 +554,6 @@ export const getDoctorQueueForPatients = async (req: Request, res: Response) => 
     if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
     if (!doctorId) { return res.status(400).json({ message: 'Doctor ID is required' }); }
     
-    console.log('=== getDoctorQueueForPatients called ===');
-    console.log('Patient user ID:', patientUserId);
-    console.log('Doctor ID:', doctorId);
     
     // Resolve doctor identifier: accept either internal doctor.id or user_id
     const actualDoctorId = await resolveDoctorId(doctorId);
@@ -633,8 +586,6 @@ export const getDoctorQueueForPatients = async (req: Request, res: Response) => 
       [actualDoctorId]
     );
     
-    console.log('Raw queue result rows:', queueResult.rows.length);
-    console.log('Raw queue result:', queueResult.rows);
     
     const queue = queueResult.rows.map(row => ({
       id: row.id,
@@ -652,8 +603,6 @@ export const getDoctorQueueForPatients = async (req: Request, res: Response) => 
       isCurrentPatient: row.patient_user_id === patientUserId
     }));
     
-    console.log('Processed queue for patients:', queue);
-
     // Derive next and upcoming with SKIPPED de-prioritized
     const nextCandidate = queue.find((p:any)=> p.status !== 'SERVING' && p.status !== 'SKIPPED')
                        || queue.find((p:any)=> p.status === 'SKIPPED');
@@ -1168,6 +1117,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         primary_patient.address as primary_user_address,
         primary_patient.date_of_birth as primary_user_dob,
         primary_patient.gender as primary_user_gender,
+        primary_patient.id as primary_patient_id,
         primary_pu.email as primary_user_email_from_users,
         qe.created_by_staff_id,
         d.first_name as doctor_first_name,
@@ -1433,6 +1383,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
         id: row.patient_id,
         firstName: row.patient_first_name,
         lastName: row.patient_last_name,
+        primaryPatientId: row.primary_patient_id,
         // For dependents (relationship_to_user != 'SELF'), use primary patient's email
         // For primary patients (SELF), use their own email
         // If primary patient email not found but this is a dependent, try to find primary patient by querying again

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Alert } from 'react-native';
 import { StaffAppointment } from '../../types/appointment.types';
 import AppointmentDetailsModalBase, { AppointmentAction } from '../shared/AppointmentDetailsModalBase';
+import { fetchLatestPatientVitals } from '../../../../services/staffService';
 import ReasonPromptModal from '../shared/ReasonPromptModal';
 
 interface AppointmentDetailsModalProps {
@@ -94,6 +95,15 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
         actions={actions}
         title="Appointment Details"
         subtitle="Review appointment information"
+        showLatestVitals={true}
+        fetchLatestVitals={async (patientId: string) => {
+          try {
+            const res = await fetchLatestPatientVitals(patientId);
+            return res?.vitals || null;
+          } catch {
+            return null;
+          }
+        }}
       />
       
       {/* Cancel Confirmation Modal */}
