@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { 
   getAllAppointments,
+  getAllPatientsForStaff,
   getAllQueueData,
   updateAppointmentStatus,
   createAppointmentByStaff,
@@ -17,7 +18,8 @@ import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
 
-// Staff routes - staff can see all appointments and queues
+// Staff routes - staff can see patient lists, appointments, and queues
+router.get('/patients', protect, getAllPatientsForStaff);
 router.get('/appointments', protect, getAllAppointments);
 router.get('/queue', protect, getAllQueueData);
 router.post('/appointments', protect, createAppointmentByStaff);

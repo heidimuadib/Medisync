@@ -38,7 +38,16 @@ export default function PatientListScreen() {
   const [showRecordDetailsModal, setShowRecordDetailsModal] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<MedicalRecord | null>(null);
 
-  const { patients, loading, loadingMore, hasMore, getFilteredPatients, loadMore, onRefresh: refreshPatients } = usePatients();
+  const accountRole = user?.role === 'STAFF' ? 'staff' : 'doctor';
+  const {
+    patients,
+    loading,
+    loadingMore,
+    hasMore,
+    getFilteredPatients,
+    loadMore,
+    onRefresh: refreshPatients,
+  } = usePatients({ mode: accountRole });
   const { 
     medicalRecords, 
     loading: recordsLoading, 
@@ -148,6 +157,10 @@ export default function PatientListScreen() {
     />
   ), [handlePatientSelect, handleDetailsPress, handleMedicalRecordsPress, handleVitalsPress, user]);
 
+  const listContentPadding = accountRole === 'staff'
+    ? { paddingTop: 4, paddingBottom: 6 }
+    : { paddingTop: 6, paddingBottom: 8 };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.container}>
@@ -200,7 +213,7 @@ export default function PatientListScreen() {
                 renderItem={renderPatientCard}
                 keyExtractor={(item) => item.id}
                 style={styles.patientsList}
-                contentContainerStyle={styles.patientsListContent}
+                contentContainerStyle={[styles.patientsListContent, listContentPadding]}
                 showsVerticalScrollIndicator={false}
                 initialNumToRender={10}
                 maxToRenderPerBatch={5}
@@ -411,13 +424,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
     elevation: 2,
+    marginHorizontal: 16,
+    marginTop: 16,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -478,15 +495,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   searchContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 16,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 12,
     backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-    borderRadius: 16,
-    marginHorizontal: 16,
-    marginTop: 8,
+    borderWidth: 1.5,
+    borderColor: '#cbd5f5',
+    borderRadius: 20,
+    marginHorizontal: 18,
+    marginTop: 12,
+    marginBottom: 10,
+    shadowColor: '#2563eb',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    borderBottomColor: '#cbd5f5',
+    borderBottomWidth: 1.5,
   },
   searchInputContainer: {
     flexDirection: 'row',
@@ -494,7 +518,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 14,
+    borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 14,
     shadowColor: '#000',

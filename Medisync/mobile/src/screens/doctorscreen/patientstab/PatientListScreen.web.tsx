@@ -26,6 +26,12 @@ import type { Patient } from './types/patient.types';
 import type { MedicalRecord } from './types/patient.types';
 import VitalsModal from './components/VitalsModal';
 import { createPatientVitals } from '../../../services/staffService';
+import { StaffPatientVitalsContent } from '../../STAFF/patients/StaffPatientVitalsScreen';
+
+type StaffVitalsViewState = {
+  visible: boolean;
+  patient: Patient | null;
+};
 
 export default function PatientListScreen() {
   const { user } = useAuth();
@@ -39,8 +45,18 @@ export default function PatientListScreen() {
   const [showVitalsModal, setShowVitalsModal] = useState(false);
   const [selectedPatientForVitals, setSelectedPatientForVitals] = useState<Patient | null>(null);
   const [submittingVitals, setSubmittingVitals] = useState(false);
+  const [staffVitalsView, setStaffVitalsView] = useState<StaffVitalsViewState>({ visible: false, patient: null });
 
-  const { patients, loading, loadingMore, hasMore, getFilteredPatients, loadMore, onRefresh: refreshPatients } = usePatients();
+  const accountRole = user?.role === 'STAFF' ? 'staff' : 'doctor';
+  const {
+    patients,
+    loading,
+    loadingMore,
+    hasMore,
+    getFilteredPatients,
+    loadMore,
+    onRefresh: refreshPatients,
+  } = usePatients({ mode: accountRole });
   const { 
     medicalRecords, 
     loading: recordsLoading, 
@@ -84,10 +100,22 @@ export default function PatientListScreen() {
     });
   }, [medicalRecords, searchQuery]);
 
-  const handleVitalsPress = useCallback((patient: Patient) => {
-    setSelectedPatientForVitals(patient);
-    setShowVitalsModal(true);
+  const openStaffVitals = useCallback((patient: Patient) => {
+    setStaffVitalsView({ visible: true, patient });
   }, []);
+
+  const closeStaffVitals = useCallback(() => {
+    setStaffVitalsView({ visible: false, patient: null });
+  }, []);
+
+  const handleVitalsPress = useCallback((patient: Patient) => {
+    if (user?.role === 'STAFF') {
+      openStaffVitals(patient);
+    } else {
+      setSelectedPatientForVitals(patient);
+      setShowVitalsModal(true);
+    }
+  }, [openStaffVitals, user]);
 
   const handlePatientSelect = useCallback((patient: Patient) => {
     if (user?.role === 'DOCTOR') {
@@ -95,10 +123,9 @@ export default function PatientListScreen() {
       setSelectedPatient(patient);
       setSearchQuery('');
     } else {
-      setSelectedPatientForVitals(patient);
-      setShowVitalsModal(true);
+      openStaffVitals(patient);
     }
-  }, [user]);
+  }, [openStaffVitals, user]);
 
   const handleSearchChange = useCallback((text: string) => {
     setSearchQuery(text);
@@ -202,7 +229,7 @@ export default function PatientListScreen() {
                 renderItem={renderPatientCard}
                 keyExtractor={(item: Patient) => item.id}
                 style={styles.patientsList}
-                contentContainerStyle={styles.patientsListContent}
+                contentContainerStyle={[styles.patientsListContent, accountRole === 'staff' ? { paddingTop: 6, paddingBottom: 8 } : { paddingTop: 8, paddingBottom: 10 }]}
                 showsVerticalScrollIndicator={false}
                 initialNumToRender={10}
                 maxToRenderPerBatch={5}
@@ -390,7 +417,7 @@ export default function PatientListScreen() {
 
         {/* Vitals Modal (Staff) */}
         <VitalsModal
-          visible={showVitalsModal}
+          visible={showVitalsModal && user?.role !== 'STAFF'}
           onClose={() => { setShowVitalsModal(false); setSelectedPatientForVitals(null); }}
           submitting={submittingVitals}
           patient={selectedPatientForVitals}
@@ -412,6 +439,20 @@ export default function PatientListScreen() {
             }
           }}
         />
+        {staffVitalsView.visible && staffVitalsView.patient ? (
+          <View style={styles.staffVitalsOverlay}>
+            <View style={styles.staffVitalsContainer}>
+              <View style={styles.staffVitalsHeader}>
+                <TouchableOpacity onPress={closeStaffVitals} style={styles.staffVitalsCloseButton}>
+                  <Text style={styles.staffVitalsCloseText}>Back</Text>
+                </TouchableOpacity>
+                <Text style={styles.staffVitalsTitle}>Patient Vitals</Text>
+                <View style={styles.staffVitalsHeaderSpacer} />
+              </View>
+              <StaffPatientVitalsContent patient={staffVitalsView.patient} onBack={closeStaffVitals} />
+            </View>
+          </View>
+        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -439,13 +480,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 2,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    boxShadow: '0 3px 6px rgba(15, 23, 42, 0.08)',
+    marginHorizontal: 16,
+    marginTop: 16,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -510,11 +551,14 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 16,
     backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#cbd5f5',
+    borderRadius: 20,
     marginHorizontal: 16,
     marginTop: 8,
+    boxShadow: '0 10px 24px rgba(37, 99, 235, 0.12)',
+    borderBottomColor: '#cbd5f5',
+    borderBottomWidth: 1.5,
   },
   searchInputContainer: {
     flexDirection: 'row',
@@ -522,15 +566,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 14,
+    borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
+    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)',
   },
+  // ... (rest of the styles remain the same)
+
   searchIcon: {
     marginRight: 12,
   },
@@ -615,5 +657,59 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#64748b',
     fontWeight: '500',
+  },
+  staffVitalsOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#f1f5f9',
+    padding: 16,
+    zIndex: 20,
+  },
+  staffVitalsContainer: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  staffVitalsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+  },
+  staffVitalsCloseButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(148, 163, 184, 0.18)',
+  },
+  staffVitalsCloseText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1e293b',
+    letterSpacing: 0.4,
+  },
+  staffVitalsTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+    letterSpacing: -0.2,
+  },
+  staffVitalsHeaderSpacer: {
+    width: 44,
   },
 });

@@ -219,6 +219,202 @@ export const getAllAppointments = async (req: Request, res: Response) => {
   }
 };
 
+export const getAllPatientsForStaff = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    const { search, page = 1, limit = 100 } = req.query;
+    const pageNumber = Number(page) || 1;
+    const limitNumber = Math.min(Number(limit) || 100, 200);
+    const offset = (pageNumber - 1) * limitNumber;
+
+    let query = `
+      SELECT 
+        p.id,
+        p.first_name,
+        p.middle_name,
+        p.last_name,
+        p.phone_number,
+        p.date_of_birth,
+        p.gender,
+        p.address,
+        p.relationship_to_user,
+        p.user_id as patient_user_id,
+        p.email as patient_email_direct,
+        p.created_at,
+        p.updated_at,
+        pu.email as patient_email,
+        pu.profile_picture_url,
+        pu.created_at as user_created_at,
+        pu.is_active,
+        pu.profile_completed,
+        primary_patient.first_name as primary_first_name,
+        primary_patient.last_name as primary_last_name,
+        primary_patient.email as primary_email_direct,
+        primary_pu.email as primary_email,
+        primary_patient.phone_number as primary_phone,
+        primary_patient.address as primary_address,
+        primary_patient.date_of_birth as primary_date_of_birth,
+        primary_patient.gender as primary_gender
+      FROM patients p
+      LEFT JOIN users pu ON p.user_id = pu.id
+      LEFT JOIN patients primary_patient ON (
+        (p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+        OR
+        (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
+      )
+      LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
+      WHERE 1=1
+    `;
+
+    const queryParams: any[] = [];
+    let paramIndex = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      paramIndex++;
+      query += ` AND (
+        p.first_name ILIKE $${paramIndex} OR
+        p.last_name ILIKE $${paramIndex} OR
+        p.middle_name ILIKE $${paramIndex} OR
+        COALESCE(pu.email, p.email) ILIKE $${paramIndex} OR
+        p.phone_number ILIKE $${paramIndex}
+      )`;
+      queryParams.push(`%${search.trim()}%`);
+    }
+
+    query += `
+      ORDER BY p.relationship_to_user = 'SELF' DESC, p.first_name ASC, p.last_name ASC
+      LIMIT $${paramIndex + 1} OFFSET $${paramIndex + 2}
+    `;
+    queryParams.push(limitNumber, offset);
+
+    const result = await pool.query(query, queryParams);
+
+    let countQuery = `
+      SELECT COUNT(*) as total
+      FROM patients p
+      LEFT JOIN users pu ON p.user_id = pu.id
+      WHERE 1=1
+    `;
+    const countParams: any[] = [];
+    let countIndex = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      countIndex++;
+      countQuery += ` AND (
+        p.first_name ILIKE $${countIndex} OR
+        p.last_name ILIKE $${countIndex} OR
+        p.middle_name ILIKE $${countIndex} OR
+        COALESCE(pu.email, p.email) ILIKE $${countIndex} OR
+        p.phone_number ILIKE $${countIndex}
+      )`;
+      countParams.push(`%${search.trim()}%`);
+    }
+
+    const countResult = await pool.query(countQuery, countParams);
+    const total = parseInt(countResult.rows[0]?.total ?? '0', 10);
+
+    const processedRows = await Promise.all(result.rows.map(async (row: any) => {
+      if (
+        row.relationship_to_user &&
+        row.relationship_to_user !== 'SELF' &&
+        (!row.primary_first_name || !row.primary_email)
+      ) {
+        const applyPrimary = async (primary: any) => {
+          if (!primary) return;
+          let primaryEmail = primary.email;
+          if (primary.user_id) {
+            const userRes = await pool.query('SELECT email FROM users WHERE id = $1 LIMIT 1', [primary.user_id]);
+            if (userRes.rowCount && userRes.rowCount > 0) {
+              primaryEmail = userRes.rows[0].email;
+            }
+          }
+          row.primary_first_name = primary.first_name;
+          row.primary_last_name = primary.last_name;
+          row.primary_email = primaryEmail || primary.email;
+          row.primary_phone = primary.phone_number;
+          row.primary_address = primary.address;
+          row.primary_date_of_birth = primary.date_of_birth;
+          row.primary_gender = primary.gender;
+        };
+
+        if (row.patient_user_id) {
+          const primaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+             FROM patients
+             WHERE user_id = $1 AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+            [row.patient_user_id]
+          );
+          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+            await applyPrimary(primaryRes.rows[0]);
+          }
+        } else if (row.patient_email_direct || row.patient_email) {
+          const emailToSearch = row.patient_email || row.patient_email_direct;
+          const primaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+             FROM patients
+             WHERE email = $1 AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+            [emailToSearch]
+          );
+          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+            await applyPrimary(primaryRes.rows[0]);
+          }
+        }
+      }
+
+      return row;
+    }));
+
+    const patients = processedRows.map((row: any) => ({
+      id: row.id,
+      firstName: row.first_name,
+      middleName: row.middle_name,
+      lastName: row.last_name,
+      email: row.patient_email || row.patient_email_direct || null,
+      phoneNumber: row.phone_number,
+      dateOfBirth: row.date_of_birth,
+      gender: row.gender,
+      address: row.address,
+      profilePictureUrl: row.profile_picture_url,
+      relationshipToUser: row.relationship_to_user,
+      userId: row.patient_user_id,
+      primaryPatient: (row.primary_first_name || row.primary_last_name || row.primary_email || row.primary_email_direct || row.primary_phone)
+        ? {
+            firstName: row.primary_first_name,
+            lastName: row.primary_last_name,
+            email: row.primary_email || row.primary_email_direct || null,
+            phoneNumber: row.primary_phone,
+            address: row.primary_address,
+            dateOfBirth: row.primary_date_of_birth,
+            gender: row.primary_gender,
+          }
+        : undefined,
+      userCreatedAt: row.user_created_at,
+      isActive: row.is_active,
+      profileCompleted: row.profile_completed,
+      fullName: `${row.first_name || ''}${row.middle_name ? ` ${row.middle_name}` : ''} ${row.last_name || ''}`.trim(),
+    }));
+
+    return res.status(200).json({
+      patients,
+      pagination: {
+        page: pageNumber,
+        limit: limitNumber,
+        total,
+        totalPages: limitNumber > 0 ? Math.ceil(total / limitNumber) : 1,
+      },
+    });
+  } catch (error: any) {
+    console.error('Error fetching patients for staff:', error);
+    return res.status(500).json({ message: 'Failed to fetch patients', error: error.message });
+  }
+};
+
 // Create patient vitals by staff
 export const createPatientVitalsByStaff = async (req: Request, res: Response) => {
   try {

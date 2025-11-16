@@ -1,15 +1,21 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { InteractionManager } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchAllPatients } from '../../../../services/doctorService';
+import { fetchStaffPatients } from '../../../../services/staffService';
 import type { Patient } from '../types/patient.types';
 
-const CACHE_KEY = 'doctor_patients_cache';
+const DOCTOR_CACHE_KEY = 'doctor_patients_cache';
+const STAFF_CACHE_KEY = 'staff_patients_cache';
 const CACHE_EXPIRY = 5 * 60 * 1000; // 5 minutes
 const INITIAL_PAGE_SIZE = 20; // Initial load
 const PAGE_SIZE = 20; // Load more when scrolling
 
-export function usePatients() {
+type UsePatientsMode = 'doctor' | 'staff';
+
+export function usePatients(config?: { mode?: UsePatientsMode }) {
+  const mode: UsePatientsMode = config?.mode ?? 'doctor';
+  const cacheKey = mode === 'staff' ? STAFF_CACHE_KEY : DOCTOR_CACHE_KEY;
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -63,12 +69,19 @@ export function usePatients() {
     return normalized;
   }, []);
 
+  const fetchPatientsApi = useCallback(async (searchValue: string | undefined, pageValue: number, limitValue: number) => {
+    if (mode === 'staff') {
+      return fetchStaffPatients(searchValue, pageValue, limitValue);
+    }
+    return fetchAllPatients(searchValue, pageValue, limitValue);
+  }, [mode]);
+
   const fetchAllPatientsData = useCallback(async (page: number = 1, reset: boolean = true, useCache: boolean = true) => {
     try {
       // Check cache first (only on initial load)
       if (useCache && page === 1 && reset) {
         try {
-          const cachedData = await AsyncStorage.getItem(CACHE_KEY);
+          const cachedData = await AsyncStorage.getItem(cacheKey);
           if (cachedData) {
             const { data, timestamp } = JSON.parse(cachedData);
             if (Date.now() - timestamp < CACHE_EXPIRY) {
@@ -93,7 +106,7 @@ export function usePatients() {
       }
 
       const pageSize = page === 1 ? INITIAL_PAGE_SIZE : PAGE_SIZE;
-      const data = await fetchAllPatients('', page, pageSize);
+      const data = await fetchPatientsApi(undefined, page, pageSize);
       const patientsList = (data.patients || []).map(normalizePatient);
       
       if (reset || page === 1) {
@@ -110,7 +123,7 @@ export function usePatients() {
       // Update cache (only for first page)
       if (page === 1) {
         try {
-          await AsyncStorage.setItem(CACHE_KEY, JSON.stringify({
+          await AsyncStorage.setItem(cacheKey, JSON.stringify({
             data: patientsList,
             timestamp: Date.now()
           }));
@@ -133,7 +146,7 @@ export function usePatients() {
         setLoadingMore(false);
       }
     }
-  }, [normalizePatient]);
+  }, [cacheKey, fetchPatientsApi, normalizePatient]);
 
   const loadMore = useCallback(() => {
     if (!loadingMore && hasMore && !loading) {
@@ -144,16 +157,17 @@ export function usePatients() {
   const searchPatients = useCallback(async (query: string) => {
     try {
       setIsSearching(true);
-      const data = await fetchAllPatients(query);
+      const searchValue = query.trim() ? query : undefined;
+      const data = await fetchPatientsApi(searchValue, 1, INITIAL_PAGE_SIZE);
       const patientsList = (data.patients || []).map(normalizePatient);
       setPatients(patientsList);
+      setHasMore(false);
     } catch (error) {
       console.error('Error searching patients:', error);
-      setPatients([]);
     } finally {
       setIsSearching(false);
     }
-  }, [normalizePatient]);
+  }, [normalizePatient, fetchPatientsApi]);
 
   // Filter patients based on search query (client-side)
   const getFilteredPatients = useCallback((searchQuery: string) => {
@@ -162,6 +176,7 @@ export function usePatients() {
     return patients.filter(patient =>
       patient.firstName.toLowerCase().includes(query) ||
       patient.lastName.toLowerCase().includes(query) ||
+      `${patient.firstName.toLowerCase()} ${patient.lastName.toLowerCase()}`.includes(query) ||
       patient.email.toLowerCase().includes(query) ||
       patient.phoneNumber.includes(query)
     );

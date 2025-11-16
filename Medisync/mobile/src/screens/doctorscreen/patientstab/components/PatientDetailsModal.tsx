@@ -91,10 +91,10 @@ export default function PatientDetailsModal({ visible, patient, onClose }: Patie
             <View style={styles.headerContent}>
               <View style={styles.headerTextContainer}>
                 <Text style={styles.headerTitle}>Patient Details</Text>
-                <Text style={styles.headerSubtitle}>Complete patient information</Text>
+                <Text style={styles.headerSubtitle}>Profile overview & latest vitals</Text>
               </View>
               <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-                <IconWrapper name="close" size={24} color="#64748b" />
+                <IconWrapper name="close" size={22} color="#475569" />
               </TouchableOpacity>
             </View>
           </View>
@@ -121,7 +121,7 @@ export default function PatientDetailsModal({ visible, patient, onClose }: Patie
               <View style={styles.patientInfo}>
                 <ProfileImage 
                   user={patient} 
-                  size={56} 
+                  size={48} 
                   backgroundColor={isPrimary ? '#3b82f6' : '#f59e0b'}
                   textColor="#ffffff"
                   showBorder={true}
@@ -480,8 +480,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 20,
     width: Platform.OS === 'web' ? Math.min(screenWidth * 0.9, 600) : screenWidth * 0.95,
-    height: Platform.OS === 'web' ? Math.min(screenHeight * 0.85, 700) : screenHeight * 0.9,
-    maxHeight: Platform.OS === 'web' ? Math.min(screenHeight * 0.85, 700) : screenHeight * 0.9,
+    height: Platform.OS === 'web' ? Math.min(screenHeight * 0.8, 640) : screenHeight * 0.86,
+    maxHeight: Platform.OS === 'web' ? Math.min(screenHeight * 0.8, 640) : screenHeight * 0.86,
     overflow: 'hidden',
     display: 'flex',
     flexDirection: 'column',
@@ -494,11 +494,11 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   headerSection: {
-    paddingVertical: Platform.OS === 'web' ? 16 : 12,
-    paddingHorizontal: Platform.OS === 'web' ? 20 : 16,
+    paddingVertical: Platform.OS === 'web' ? 14 : 10,
+    paddingHorizontal: Platform.OS === 'web' ? 18 : 14,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
-    backgroundColor: '#f9fafb',
+    backgroundColor: '#f8fafc',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     flexShrink: 0,
@@ -515,37 +515,58 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: Platform.OS === 'web' ? 24 : 22,
+    fontSize: Platform.OS === 'web' ? 22 : 20,
     fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: 4,
-    letterSpacing: -0.3,
+    color: '#0f172a',
+    marginBottom: 2,
+    letterSpacing: -0.2,
   },
   headerSubtitle: {
-    fontSize: Platform.OS === 'web' ? 14 : 13,
-    color: '#64748b',
+    fontSize: Platform.OS === 'web' ? 13 : 12,
+    color: '#475569',
     fontWeight: '500',
   },
   closeButton: {
-    padding: 4,
+    padding: 6,
     marginLeft: 12,
     ...(Platform.OS === 'web' && { cursor: 'pointer' }),
+  },
+  headerAccent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    padding: 10,
+    backgroundColor: '#eef2ff',
+    borderRadius: 12,
+  },
+  headerAccentDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#4f46e5',
+  },
+  headerAccentText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#4338ca',
+    fontWeight: '500',
   },
   scrollView: {
     flex: 1,
     minHeight: 0,
   },
   scrollContent: {
-    padding: Platform.OS === 'web' ? 20 : 16,
-    paddingTop: Platform.OS === 'web' ? 20 : 12,
-    paddingBottom: Platform.OS === 'web' ? 40 : 20,
+    padding: Platform.OS === 'web' ? 18 : 14,
+    paddingTop: Platform.OS === 'web' ? 18 : 10,
+    paddingBottom: Platform.OS === 'web' ? 26 : 16,
     flexGrow: 1,
   },
   patientCard: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
+    padding: 16,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     shadowColor: '#000',
@@ -558,18 +579,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   cardTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
-    color: '#1e293b',
-    letterSpacing: -0.3,
+    color: '#0f172a',
+    letterSpacing: -0.2,
   },
   badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
     borderWidth: 1,
   },
   primaryBadge: {
@@ -581,9 +602,9 @@ const styles = StyleSheet.create({
     borderColor: '#f59e0b',
   },
   badgeText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
-    letterSpacing: 0.3,
+    letterSpacing: 0.25,
   },
   primaryBadgeText: {
     color: '#1e40af',
@@ -600,35 +621,37 @@ const styles = StyleSheet.create({
   patientInfo: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: 20,
+    marginBottom: 16,
   },
   patientDetails: {
     flex: 1,
-    marginLeft: 16,
+    marginLeft: 12,
   },
   patientName: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: 4,
-    letterSpacing: -0.3,
+    color: '#0f172a',
+    marginBottom: 3,
+    letterSpacing: -0.25,
   },
   patientType: {
-    fontSize: 13,
-    color: '#64748b',
+    fontSize: 12,
+    color: '#475569',
     fontWeight: '500',
-    marginBottom: 4,
+    marginBottom: 3,
   },
   patientSubtitle: {
-    fontSize: 13,
-    color: '#64748b',
+    fontSize: 12,
+    color: '#475569',
     fontWeight: '500',
   },
   detailsCard: {
     backgroundColor: '#f8fafc',
     borderRadius: 12,
-    padding: 16,
-    marginTop: 8,
+    padding: 14,
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   detailsCardContent: {
     gap: 0,
@@ -636,13 +659,13 @@ const styles = StyleSheet.create({
   detailRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: 16,
-    gap: 12,
+    marginBottom: 12,
+    gap: 10,
   },
   detailIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -696,14 +719,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: '#64748b',
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-    marginBottom: 4,
+    letterSpacing: 0.15,
+    marginBottom: 2,
   },
   detailValue: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '600',
-    color: '#1e293b',
+    color: '#0f172a',
     lineHeight: 20,
   },
 });

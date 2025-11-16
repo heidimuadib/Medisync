@@ -52,11 +52,12 @@ const formatRelativeTime = (date: Date) => {
   return `${diffYears} yr${diffYears > 1 ? 's' : ''} ago`;
 };
 
-export default function StaffPatientVitalsScreen() {
-  const navigation = useNavigation();
-  const route = useRoute();
-  const patient = (route.params as RouteParams | undefined)?.patient;
+type StaffPatientVitalsContentProps = {
+  patient?: Patient;
+  onBack?: () => void;
+};
 
+export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVitalsContentProps) {
   const [history, setHistory] = useState<PatientVitalsHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -127,14 +128,25 @@ export default function StaffPatientVitalsScreen() {
       .filter(Boolean)
       .join(' ');
 
-    const measurementDetails: Array<{ label: string; value?: number | null | string; unit?: string; icon: keyof typeof MaterialIcons.glyphMap }> = [
-      { label: 'Weight', value: item.weight_kg, unit: item.weight_kg != null ? 'kg' : undefined, icon: 'fitness-center' },
-      { label: 'Height', value: item.height_cm, unit: item.height_cm != null ? 'cm' : undefined, icon: 'accessibility' },
-      { label: 'Blood Pressure', value: item.systolic_bp != null && item.diastolic_bp != null ? `${item.systolic_bp}/${item.diastolic_bp}` : null, unit: item.systolic_bp != null && item.diastolic_bp != null ? 'mmHg' : undefined, icon: 'monitor-heart' },
-      { label: 'Temperature', value: item.temperature_c, unit: item.temperature_c != null ? '°C' : undefined, icon: 'thermostat' },
-      { label: 'Heart Rate', value: item.heart_rate_bpm, unit: item.heart_rate_bpm != null ? 'bpm' : undefined, icon: 'favorite' },
-      { label: 'Respiratory Rate', value: item.respiratory_rate_bpm, unit: item.respiratory_rate_bpm != null ? 'bpm' : undefined, icon: 'air' },
-      { label: 'Oxygen Saturation', value: item.oxygen_saturation_pct, unit: item.oxygen_saturation_pct != null ? '%' : undefined, icon: 'water-drop' },
+    const roleLabel = item.recorded_by_role && item.recorded_by_role.toUpperCase() !== 'STAFF'
+      ? item.recorded_by_role
+      : null;
+
+    const measurementDetails: Array<{
+      label: string;
+      value?: number | null | string;
+      unit?: string;
+      icon: keyof typeof MaterialIcons.glyphMap;
+      iconColor: string;
+      iconBg: string;
+    }> = [
+      { label: 'Weight', value: item.weight_kg, unit: item.weight_kg != null ? 'kg' : undefined, icon: 'fitness-center', iconColor: '#2563eb', iconBg: 'rgba(37, 99, 235, 0.12)' },
+      { label: 'Height', value: item.height_cm, unit: item.height_cm != null ? 'cm' : undefined, icon: 'accessibility', iconColor: '#f97316', iconBg: 'rgba(249, 115, 22, 0.12)' },
+      { label: 'Blood Pressure', value: item.systolic_bp != null && item.diastolic_bp != null ? `${item.systolic_bp}/${item.diastolic_bp}` : null, unit: item.systolic_bp != null && item.diastolic_bp != null ? 'mmHg' : undefined, icon: 'monitor-heart', iconColor: '#ec4899', iconBg: 'rgba(236, 72, 153, 0.12)' },
+      { label: 'Temperature', value: item.temperature_c, unit: item.temperature_c != null ? '°C' : undefined, icon: 'thermostat', iconColor: '#f59e0b', iconBg: 'rgba(245, 158, 11, 0.12)' },
+      { label: 'Heart Rate', value: item.heart_rate_bpm, unit: item.heart_rate_bpm != null ? 'bpm' : undefined, icon: 'favorite', iconColor: '#ef4444', iconBg: 'rgba(239, 68, 68, 0.12)' },
+      { label: 'Respiratory Rate', value: item.respiratory_rate_bpm, unit: item.respiratory_rate_bpm != null ? 'bpm' : undefined, icon: 'air', iconColor: '#0ea5e9', iconBg: 'rgba(14, 165, 233, 0.12)' },
+      { label: 'Oxygen Saturation', value: item.oxygen_saturation_pct, unit: item.oxygen_saturation_pct != null ? '%' : undefined, icon: 'water-drop', iconColor: '#10b981', iconBg: 'rgba(16, 185, 129, 0.12)' },
     ];
 
     const metricsToDisplay = measurementDetails
@@ -143,26 +155,25 @@ export default function StaffPatientVitalsScreen() {
     return (
       <View style={styles.card}>
         <View style={styles.cardTopRow}>
-          <View style={styles.cardHeaderLeft}>
-            <View style={styles.cardAvatar}>
-              <MaterialIcons name="monitor-heart" size={18} color="#1d4ed8" />
-            </View>
-            <View style={styles.cardInfo}>
-              <Text style={styles.cardTitle}>Recorded {formattedDate}</Text>
-              {recorderName.length > 0 && (
-                <Text style={styles.cardSubtitle}>
-                  By {recorderName}
-                  {item.recorded_by_role ? ` (${item.recorded_by_role})` : ''}
-                </Text>
-              )}
-            </View>
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardTitle}>Recorded {formattedDate}</Text>
+            {recorderName.length > 0 && (
+              <View style={styles.cardSubtitleRow}>
+                <Text style={styles.cardSubtitleLabel}>By</Text>
+                <View style={styles.recorderBadge}>
+                  <Text style={styles.recorderBadgeText}>{recorderName}</Text>
+                </View>
+                {roleLabel ? (
+                  <Text style={styles.cardRoleText}>{roleLabel}</Text>
+                ) : null}
+                {relativeTime ? (
+                  <View style={styles.cardTimeWrap}>
+                    <Text style={styles.cardTimeText}>{relativeTime}</Text>
+                  </View>
+                ) : null}
+              </View>
+            )}
           </View>
-          {relativeTime ? (
-            <View style={styles.cardMetaPill}>
-              <MaterialIcons name="schedule" size={12} color="#1f2937" />
-              <Text style={styles.cardMetaText}>{relativeTime}</Text>
-            </View>
-          ) : null}
         </View>
 
         {metricsToDisplay.length > 0 ? (
@@ -178,8 +189,8 @@ export default function StaffPatientVitalsScreen() {
               <View key={`metric-row-${rowIndex}`} style={styles.metricRowGroup}>
                 {row.map(metric => (
                   <View key={metric.label} style={styles.metricItem}>
-                    <View style={styles.metricIconWrap}>
-                      <MaterialIcons name={metric.icon} size={14} color="#2563eb" />
+                    <View style={[styles.metricIconWrap, { backgroundColor: metric.iconBg }]}>
+                      <MaterialIcons name={metric.icon} size={14} color={metric.iconColor} />
                     </View>
                     <View style={styles.metricContent}>
                       <Text style={styles.metricLabel}>{metric.label}</Text>
@@ -228,9 +239,11 @@ export default function StaffPatientVitalsScreen() {
     return (
       <View style={styles.fallbackContainer}>
         <Text style={styles.fallbackText}>Patient information is unavailable.</Text>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => navigation.goBack()}>
-          <Text style={styles.secondaryButtonText}>Go Back</Text>
-        </TouchableOpacity>
+        {onBack ? (
+          <TouchableOpacity style={styles.secondaryButton} onPress={onBack}>
+            <Text style={styles.secondaryButtonText}>Go Back</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -238,9 +251,11 @@ export default function StaffPatientVitalsScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <MaterialIcons name="arrow-back" size={22} color="#2563eb" />
-        </TouchableOpacity>
+        {onBack ? (
+          <TouchableOpacity style={styles.backButton} onPress={onBack}>
+            <MaterialIcons name="arrow-back" size={22} color="#2563eb" />
+          </TouchableOpacity>
+        ) : <View style={{ width: 40 }} />}
         <View style={styles.headerInfo}>
           <Text style={styles.headerTitle}>{patientName}</Text>
           {patient.relationshipToUser && patient.relationshipToUser !== 'SELF' ? (
@@ -280,6 +295,19 @@ export default function StaffPatientVitalsScreen() {
       />
 
     </View>
+  );
+}
+
+export default function StaffPatientVitalsScreen() {
+  const navigation = useNavigation();
+  const route = useRoute();
+  const patient = (route?.params as RouteParams | undefined)?.patient;
+
+  return (
+    <StaffPatientVitalsContent
+      patient={patient}
+      onBack={navigation?.goBack ? () => navigation.goBack() : undefined}
+    />
   );
 }
 
@@ -390,60 +418,69 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 8,
   },
-  cardHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  cardAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: 'rgba(37, 99, 235, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
   cardInfo: {
     flex: 1,
     gap: 2,
   },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#0f172a',
   },
-  cardSubtitle: {
-    fontSize: 12,
-    color: '#64748b',
-    marginTop: 2,
-  },
-  cardMetaPill: {
+  cardSubtitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(15, 23, 42, 0.06)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    gap: 8,
+    marginTop: 2,
+  },
+  cardSubtitleLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  recorderBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
   },
-  cardMetaText: {
+  recorderBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1d4ed8',
+    letterSpacing: 0.3,
+  },
+  cardRoleText: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  cardTimeWrap: {
+    marginLeft: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  cardTimeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#1f2937',
+    color: '#475569',
   },
   metricsRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     flexWrap: 'wrap',
-    alignItems: 'flex-start',
-    gap: 10,
+    width: '100%',
     marginBottom: 8,
-    marginLeft: 44,
   },
   metricRowGroup: {
     flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: 12,
+    justifyContent: 'space-between',
     width: '100%',
     marginBottom: 6,
   },
@@ -451,13 +488,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    flex: 1,
+    flexBasis: '48%',
+    maxWidth: '48%',
   },
   metricIconWrap: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(37, 99, 235, 0.12)',
+    backgroundColor: '#e2e8f0',
     alignItems: 'center',
     justifyContent: 'center',
   },
