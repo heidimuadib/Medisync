@@ -260,9 +260,6 @@ export default function PatientListScreen() {
                 >
                   <MaterialIcons name="arrow-back" size={22} color="#3b82f6" />
                 </TouchableOpacity>
-                <View style={styles.headerIconContainer}>
-                  <MaterialIcons name="medical-services" size={22} color="#3b82f6" />
-                </View>
                 <View style={styles.patientHeader}>
                   <Text style={styles.headerTitle} numberOfLines={1}>
                     {selectedPatient?.firstName} {selectedPatient?.lastName}
@@ -419,8 +416,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingTop: 10,
+    paddingBottom: 10,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
@@ -434,7 +431,8 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 2,
     marginHorizontal: 16,
-    marginTop: 16,
+    marginTop: 12,
+    marginBottom: 6,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -503,8 +501,8 @@ const styles = StyleSheet.create({
     borderColor: '#cbd5f5',
     borderRadius: 20,
     marginHorizontal: 18,
-    marginTop: 12,
-    marginBottom: 10,
+    marginTop: 6,
+    marginBottom: 4,
     shadowColor: '#2563eb',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
@@ -554,8 +552,8 @@ const styles = StyleSheet.create({
   },
   recordsListContent: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 20,
+    paddingTop: 10,
+    paddingBottom: 6,
   },
   loadingContainer: {
     flex: 1,

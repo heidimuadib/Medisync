@@ -59,6 +59,73 @@ export default function MedicalRecordDetailsModal({
     }
   };
 
+  const visitDateLabel = record.visit_date ? formatDate(record.visit_date) : 'Not specified';
+  const visitTimeLabel = record.created_at
+    ? new Date(record.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : null;
+
+  type DetailSection = {
+    key: string;
+    label: string;
+    value: string;
+    icon: keyof typeof MaterialIcons.glyphMap;
+    iconColor: string;
+    iconBg: string;
+  };
+
+  const detailSections: DetailSection[] = [
+    record.chief_complaint
+      ? {
+          key: 'chief',
+          label: 'Chief Complaint',
+          value: record.chief_complaint,
+          icon: 'psychology',
+          iconColor: '#2563eb',
+          iconBg: 'rgba(37, 99, 235, 0.14)',
+        }
+      : null,
+    record.diagnosis
+      ? {
+          key: 'diagnosis',
+          label: 'Diagnosis',
+          value: record.diagnosis,
+          icon: 'healing',
+          iconColor: '#0ea5e9',
+          iconBg: 'rgba(14, 165, 233, 0.14)',
+        }
+      : null,
+    record.treatment_prescription
+      ? {
+          key: 'treatment',
+          label: 'Treatment / Prescription',
+          value: record.treatment_prescription,
+          icon: 'medication',
+          iconColor: '#10b981',
+          iconBg: 'rgba(16, 185, 129, 0.14)',
+        }
+      : null,
+    record.lab_requests
+      ? {
+          key: 'labs',
+          label: 'Lab Requests',
+          value: record.lab_requests,
+          icon: 'science',
+          iconColor: '#f97316',
+          iconBg: 'rgba(249, 115, 22, 0.14)',
+        }
+      : null,
+    record.notes
+      ? {
+          key: 'notes',
+          label: 'Additional Notes',
+          value: record.notes,
+          icon: 'sticky-note-2',
+          iconColor: '#8b5cf6',
+          iconBg: 'rgba(139, 92, 246, 0.14)',
+        }
+      : null,
+  ].filter((section): section is DetailSection => Boolean(section));
+
   return (
     <Modal
       visible={visible}
@@ -97,157 +164,97 @@ export default function MedicalRecordDetailsModal({
             <View style={styles.recordCard}>
               <View style={styles.cardHeader}>
                 <View style={styles.recordIconContainer}>
-                  <MaterialIcons name="medical-services" size={24} color="#3b82f6" />
+                  <MaterialIcons name="medical-services" size={22} color="#3b82f6" />
                 </View>
                 <View style={styles.recordTitleContainer}>
-                  <Text style={styles.recordTitle}>
-                    {record.chief_complaint || 'Medical Record'}
+                  <Text style={styles.recordTitle}>Encounter Details</Text>
+                  <Text style={styles.recordSubtitle}>
+                    Visit Date · {visitDateLabel}
+                    {visitTimeLabel ? ` • ${visitTimeLabel}` : ''}
                   </Text>
-                  <View style={styles.recordMetaRow}>
-                    <View style={styles.metaItem}>
-                      <IconWrapper name="event" size={16} color="#64748b" />
-                      <Text style={styles.metaText}>
-                        {formatDate(record.visit_date)}
-                      </Text>
-                    </View>
-                    {record.appointment_id && (
+                  {record.appointment_id ? (
+                    <View style={styles.recordMetaRow}>
                       <View style={styles.metaItem}>
                         <IconWrapper name="calendar-today" size={16} color="#64748b" />
                         <Text style={styles.metaText}>Appt #{record.appointment_id}</Text>
                       </View>
-                    )}
-                  </View>
+                    </View>
+                  ) : null}
                 </View>
               </View>
             </View>
 
-            {/* Patient Information (if available) */}
-            {patient && (patient.firstName || patient.address || patient.age) && (
-              <View style={styles.patientCard}>
-                <View style={styles.cardHeader}>
-                  <Text style={styles.cardTitle}>Patient Information</Text>
-                </View>
-                <View style={styles.detailsGrid}>
-                  {patient.firstName && (
-                    <View style={styles.detailRow}>
-                      <IconWrapper name="person" size={16} color="#64748b" />
-                      <Text style={styles.detailLabel}>Name:</Text>
-                      <Text style={styles.detailValue}>
-                        {patient.firstName} {patient.lastName || ''}
-                      </Text>
+            {detailSections.length > 0 && (
+              <View style={styles.detailsCard}>
+                {detailSections.map((section, index) => (
+                  <View
+                    key={section.key}
+                    style={[
+                      styles.detailBlock,
+                      index !== 0 && styles.detailBlockDivider,
+                    ]}
+                  >
+                    <View style={styles.detailHeader}>
+                      <View
+                        style={[
+                          styles.detailIcon,
+                          { backgroundColor: section.iconBg },
+                        ]}
+                      >
+                        <MaterialIcons
+                          name={section.icon}
+                          size={16}
+                          color={section.iconColor}
+                        />
+                      </View>
+                      <Text style={styles.detailLabel}>{section.label}</Text>
                     </View>
-                  )}
-                  {patient.age !== undefined && patient.age !== null && (
-                    <View style={styles.detailRow}>
-                      <IconWrapper name="cake" size={16} color="#64748b" />
-                      <Text style={styles.detailLabel}>Age:</Text>
-                      <Text style={styles.detailValue}>{patient.age} years old</Text>
-                    </View>
-                  )}
-                  {patient.address && (
-                    <View style={styles.detailRow}>
-                      <IconWrapper name="location-on" size={16} color="#64748b" />
-                      <Text style={styles.detailLabel}>Address:</Text>
-                      <Text style={styles.detailValue}>{patient.address}</Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-            )}
-
-            {/* Chief Complaint */}
-            {record.chief_complaint && (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <IconWrapper name="info" size={20} color="#3b82f6" />
-                  <Text style={styles.sectionTitle}>Chief Complaint</Text>
-                </View>
-                <Text style={styles.sectionContent}>{record.chief_complaint}</Text>
-              </View>
-            )}
-
-            {/* Diagnosis */}
-            {record.diagnosis && (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <IconWrapper name="healing" size={20} color="#3b82f6" />
-                  <Text style={styles.sectionTitle}>Diagnosis</Text>
-                </View>
-                <Text style={styles.sectionContent}>{record.diagnosis}</Text>
-              </View>
-            )}
-
-            {/* Treatment/Prescription */}
-            {record.treatment_prescription && (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <IconWrapper name="medication" size={20} color="#3b82f6" />
-                  <Text style={styles.sectionTitle}>Treatment/Prescription</Text>
-                </View>
-                <Text style={styles.sectionContent}>{record.treatment_prescription}</Text>
-              </View>
-            )}
-
-            {/* Lab Requests */}
-            {record.lab_requests && (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <IconWrapper name="science" size={20} color="#3b82f6" />
-                  <Text style={styles.sectionTitle}>Lab Requests</Text>
-                </View>
-                <Text style={styles.sectionContent}>{record.lab_requests}</Text>
-              </View>
-            )}
-
-            {/* Additional Notes */}
-            {record.notes && (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <IconWrapper name="notes" size={20} color="#3b82f6" />
-                  <Text style={styles.sectionTitle}>Additional Notes</Text>
-                </View>
-                <Text style={styles.sectionContent}>{record.notes}</Text>
+                    <Text style={styles.detailValue}>{section.value}</Text>
+                  </View>
+                ))}
               </View>
             )}
 
             {/* Document */}
             {record.document_url && (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <IconWrapper name="attachment" size={20} color="#3b82f6" />
-                  <Text style={styles.sectionTitle}>Attached Document</Text>
+              <View style={styles.detailsCard}>
+                <View style={styles.detailBlock}>
+                  <View style={styles.detailHeader}>
+                    <View
+                      style={[
+                        styles.detailIcon,
+                        { backgroundColor: 'rgba(59, 130, 246, 0.14)' },
+                      ]}
+                    >
+                      <MaterialIcons name="attachment" size={16} color="#3b82f6" />
+                    </View>
+                    <Text style={styles.detailLabel}>Attached Document</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.documentButton}
+                    onPress={handleDocumentPress}
+                    activeOpacity={0.7}
+                  >
+                    <MaterialIcons name="description" size={18} color="#3b82f6" />
+                    <Text style={styles.documentButtonText}>View Document</Text>
+                    <MaterialIcons name="open-in-new" size={14} color="#3b82f6" />
+                  </TouchableOpacity>
                 </View>
-                <TouchableOpacity
-                  style={styles.documentButton}
-                  onPress={handleDocumentPress}
-                  activeOpacity={0.7}
-                >
-                  <MaterialIcons name="description" size={20} color="#3b82f6" />
-                  <Text style={styles.documentButtonText}>View Document</Text>
-                  <MaterialIcons name="open-in-new" size={16} color="#3b82f6" />
-                </TouchableOpacity>
               </View>
             )}
 
             {/* Metadata Footer */}
-            <View style={styles.metadataCard}>
-              <View style={styles.metadataRow}>
-                <IconWrapper name="add-circle" size={16} color="#94a3b8" />
-                <Text style={styles.metadataLabel}>Created:</Text>
-                <Text style={styles.metadataValue}>
-                  {formatDateTime(record.created_at)}
-                </Text>
-              </View>
-              {record.updated_at && record.updated_at !== record.created_at && (
+            {record.updated_at && record.updated_at !== record.created_at ? (
+              <View style={styles.metadataCard}>
                 <View style={styles.metadataRow}>
-                  <IconWrapper name="edit" size={16} color="#94a3b8" />
-                  <Text style={styles.metadataLabel}>Updated:</Text>
+                  <IconWrapper name="edit" size={14} color="#94a3b8" />
+                  <Text style={styles.metadataLabel}>Updated at:</Text>
                   <Text style={styles.metadataValue}>
                     {formatDateTime(record.updated_at)}
                   </Text>
                 </View>
-              )}
-            </View>
+              </View>
+            ) : null}
           </ScrollView>
         </View>
       </View>
@@ -261,15 +268,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: Platform.OS === 'web' ? 20 : 16,
+    padding: Platform.OS === 'web' ? 16 : 12,
   },
   modalContent: {
     backgroundColor: '#ffffff',
     borderRadius: 20,
-    width: Platform.OS === 'web' ? '90%' : screenWidth - 32,
-    maxWidth: 600,
-    height: Platform.OS === 'web' ? '85%' : screenHeight * 0.85,
-    maxHeight: Platform.OS === 'web' ? 700 : screenHeight * 0.85,
+    width: Platform.OS === 'web' ? '82%' : screenWidth - 48,
+    maxWidth: 520,
+    height: Platform.OS === 'web' ? '78%' : screenHeight * 0.78,
+    maxHeight: Platform.OS === 'web' ? 640 : screenHeight * 0.78,
     overflow: 'hidden',
     ...Platform.select({
       ios: {
@@ -287,10 +294,10 @@ const styles = StyleSheet.create({
     }),
   },
   headerSection: {
-    backgroundColor: '#f9fafb',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#e5e7eb',
   },
@@ -303,33 +310,34 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: 4,
+    color: '#0f172a',
+    marginBottom: 2,
   },
   headerSubtitle: {
-    fontSize: 14,
-    color: '#64748b',
+    fontSize: 12,
+    color: '#475569',
     fontWeight: '500',
   },
   closeButton: {
-    padding: 8,
+    padding: 6,
     borderRadius: 8,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#e2e8f0',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
-    paddingBottom: 40,
+    padding: 16,
+    paddingBottom: 8,
   },
   recordCard: {
     backgroundColor: '#ffffff',
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: '#e5e7eb',
   },
@@ -339,22 +347,28 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   recordIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 11,
     backgroundColor: '#EFF6FF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   recordTitleContainer: {
     flex: 1,
   },
   recordTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: 8,
+    color: '#0f172a',
+    marginBottom: 4,
+  },
+  recordSubtitle: {
+    fontSize: 13,
+    color: '#475569',
+    fontWeight: '600',
+    marginBottom: 6,
   },
   recordMetaRow: {
     flexDirection: 'row',
@@ -368,84 +382,88 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   metaText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#64748b',
     fontWeight: '500',
-  },
-  patientCard: {
-    backgroundColor: '#f9fafb',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: 12,
-  },
-  detailsGrid: {
-    gap: 12,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  detailLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#64748b',
-    minWidth: 80,
-  },
-  detailValue: {
-    fontSize: 14,
-    color: '#1e293b',
-    fontWeight: '500',
-    flex: 1,
   },
   sectionCard: {
     backgroundColor: '#ffffff',
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
+    padding: 14,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#e5e7eb',
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
+    gap: 6,
+    marginBottom: 8,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#1e293b',
+    color: '#0f172a',
   },
   sectionContent: {
-    fontSize: 14,
-    color: '#475569',
-    lineHeight: 22,
+    fontSize: 13,
+    color: '#4b5563',
+    lineHeight: 20,
     fontWeight: '400',
+  },
+  detailsCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    marginBottom: 12,
+  },
+  detailBlock: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  detailBlockDivider: {
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+  },
+  detailHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  detailIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  detailValue: {
+    marginTop: 6,
+    fontSize: 13,
+    lineHeight: 20,
+    color: '#475569',
+    fontWeight: '500',
   },
   documentButton: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#EFF6FF',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 10,
-    gap: 8,
-    marginTop: 8,
+    gap: 6,
+    marginTop: 6,
     borderWidth: 1,
     borderColor: '#DBEAFE',
   },
   documentButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#3b82f6',
     fontWeight: '600',
     flex: 1,
@@ -453,8 +471,8 @@ const styles = StyleSheet.create({
   metadataCard: {
     backgroundColor: '#f9fafb',
     borderRadius: 12,
-    padding: 16,
-    marginTop: 8,
+    padding: 14,
+    marginTop: 6,
     borderWidth: 1,
     borderColor: '#e5e7eb',
     gap: 12,
@@ -462,16 +480,16 @@ const styles = StyleSheet.create({
   metadataRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   metadataLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     color: '#94a3b8',
-    minWidth: 70,
+    minWidth: 64,
   },
   metadataValue: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#64748b',
     fontWeight: '500',
   },

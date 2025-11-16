@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import type { MedicalRecord } from '../types/patient.types';
@@ -20,58 +20,145 @@ interface MedicalRecordCardProps {
 }
 
 export default function MedicalRecordCard({ record, patient, onPress, onDocumentPress }: MedicalRecordCardProps) {
-  // Format date for display
   const displayDate = formatDate(record.visit_date);
-  
-  // Doctor name - placeholder for now (can be enhanced to fetch from doctor_id)
+  const visitTime = useMemo(() => {
+    if (!record.visit_date) return null;
+    try {
+      return new Date(record.visit_date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    } catch (e) {
+      return null;
+    }
+  }, [record.visit_date]);
+
   const doctorName = 'Dr. Maria Santos'; // TODO: Fetch from doctor_id if needed
 
+  const summarySections = useMemo(() => {
+    const sections: {
+      key: string;
+      label: string;
+      value: string;
+      icon: keyof typeof MaterialIcons.glyphMap;
+      iconColor: string;
+      iconBg: string;
+    }[] = [];
+
+    if (record.diagnosis) {
+      sections.push({
+        key: 'diagnosis',
+        label: 'Diagnosis',
+        value: record.diagnosis,
+        icon: 'healing',
+        iconColor: '#2563eb',
+        iconBg: 'rgba(37, 99, 235, 0.12)',
+      });
+    }
+
+    if (record.chief_complaint) {
+      sections.push({
+        key: 'complaint',
+        label: 'Chief Complaint',
+        value: record.chief_complaint,
+        icon: 'forum',
+        iconColor: '#6366f1',
+        iconBg: 'rgba(99, 102, 241, 0.14)',
+      });
+    }
+
+    if (record.treatment_prescription) {
+      sections.push({
+        key: 'treatment',
+        label: 'Treatment',
+        value: record.treatment_prescription,
+        icon: 'medication',
+        iconColor: '#0ea5e9',
+        iconBg: 'rgba(14, 165, 233, 0.16)',
+      });
+    }
+
+    if (record.lab_requests) {
+      sections.push({
+        key: 'labs',
+        label: 'Lab Requests',
+        value: record.lab_requests,
+        icon: 'science',
+        iconColor: '#f97316',
+        iconBg: 'rgba(249, 115, 22, 0.16)',
+      });
+    }
+
+    if (record.notes) {
+      sections.push({
+        key: 'notes',
+        label: 'Notes',
+        value: record.notes,
+        icon: 'notes',
+        iconColor: '#10b981',
+        iconBg: 'rgba(16, 185, 129, 0.16)',
+      });
+    }
+
+    return sections;
+  }, [record]);
+
   return (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={styles.recordCard}
-      activeOpacity={0.7}
+      activeOpacity={0.72}
       onPress={onPress}
     >
-      {/* Header: Icon, Date, and Doctor Name */}
-      <View style={styles.cardHeader}>
-        <View style={styles.headerTop}>
-          <View style={styles.iconContainer}>
-            <Text style={styles.medicalIcon}>🩺</Text>
-          </View>
-          <Text style={styles.visitDate}>{displayDate}</Text>
+      <View style={styles.cardTopRow}>
+        <View style={styles.cardIconWrap}>
+          <MaterialIcons name="event-available" size={18} color="#2563eb" />
         </View>
-        <Text style={styles.doctorName}>{doctorName}</Text>
+        <View style={styles.cardMeta}>
+          <Text style={styles.cardTitle}>{displayDate}</Text>
+          {visitTime ? (
+            <Text style={styles.cardSubtitle}>Visited at {visitTime}</Text>
+          ) : null}
+        </View>
+        <View style={styles.doctorBadge}>
+          <MaterialIcons name="medical-services" size={14} color="#1d4ed8" />
+          <Text style={styles.doctorBadgeText} numberOfLines={1}>{doctorName}</Text>
+        </View>
       </View>
 
-      {/* Divider */}
       <View style={styles.divider} />
 
-      {/* Summary Content */}
       <View style={styles.summaryContent}>
-        {record.diagnosis && (
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Diagnosis:</Text>
-            <Text style={styles.summaryValue}>{record.diagnosis}</Text>
-          </View>
-        )}
-        
-        {record.chief_complaint && (
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Complaint:</Text>
-            <Text style={styles.summaryValue}>{record.chief_complaint}</Text>
-          </View>
+        {summarySections.length > 0 ? (
+          summarySections.slice(0, 3).map(section => (
+            <View key={section.key} style={styles.summaryRow}>
+              <View style={[styles.summaryIconWrap, { backgroundColor: section.iconBg }]}>
+                <MaterialIcons name={section.icon} size={16} color={section.iconColor} />
+              </View>
+              <View style={styles.summaryDetails}>
+                <Text style={styles.summaryLabel}>{section.label}</Text>
+                <Text style={styles.summaryValue} numberOfLines={3}>{section.value}</Text>
+              </View>
+            </View>
+          ))
+        ) : (
+          <Text style={styles.emptySummaryText}>No details recorded for this visit.</Text>
         )}
       </View>
 
-      {/* View Details Button */}
-      <TouchableOpacity 
-        style={styles.viewDetailsButton}
-        onPress={onPress}
-        activeOpacity={0.8}
-      >
-        <MaterialIcons name="search" size={18} color="#3b82f6" />
-        <Text style={styles.viewDetailsButtonText}>View Details</Text>
-      </TouchableOpacity>
+      <View style={styles.footerRow}>
+        {record.document_url ? (
+          <TouchableOpacity
+            style={styles.documentChip}
+            onPress={onDocumentPress ? () => onDocumentPress(record.document_url as string) : undefined}
+            activeOpacity={0.8}
+          >
+            <MaterialIcons name="attach-file" size={16} color="#1d4ed8" />
+            <Text style={styles.documentChipText}>View Attachment</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <View style={styles.tapHint}>
+          <MaterialIcons name="touch-app" size={16} color="#94a3b8" />
+          <Text style={styles.tapHintText}>Tap card for full details</Text>
+        </View>
+      </View>
     </TouchableOpacity>
   );
 }
@@ -79,88 +166,146 @@ export default function MedicalRecordCard({ record, patient, onPress, onDocument
 const styles = StyleSheet.create({
   recordCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowRadius: 12,
+    elevation: 3,
+    overflow: 'hidden',
   },
-  cardHeader: {
-    marginBottom: 12,
-  },
-  headerTop: {
+  cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  iconContainer: {
-    width: 32,
-    height: 32,
+  cardIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(37, 99, 235, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  medicalIcon: {
-    fontSize: 24,
+  cardMeta: {
+    flex: 1,
+    minWidth: 0,
   },
-  visitDate: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1e293b',
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
+    letterSpacing: -0.1,
   },
-  doctorName: {
-    fontSize: 14,
-    fontWeight: '500',
+  cardSubtitle: {
+    marginTop: 2,
+    fontSize: 12,
     color: '#64748b',
-    marginLeft: 40,
+    fontWeight: '500',
+  },
+  doctorBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#eef2ff',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: '#c7d2fe',
+    maxWidth: 160,
+  },
+  doctorBadgeText: {
+    fontSize: 12,
+    color: '#1d4ed8',
+    fontWeight: '600',
   },
   divider: {
     height: 1,
     backgroundColor: '#e2e8f0',
-    marginVertical: 12,
+    marginVertical: 14,
   },
   summaryContent: {
-    marginBottom: 16,
+    marginTop: 4,
   },
   summaryRow: {
     flexDirection: 'row',
-    marginBottom: 10,
-    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    marginBottom: 12,
   },
-  summaryLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
-    minWidth: 80,
-    marginRight: 8,
-  },
-  summaryValue: {
-    fontSize: 14,
-    fontWeight: '400',
-    color: '#1e293b',
-    flex: 1,
-  },
-  viewDetailsButton: {
-    flexDirection: 'row',
+  summaryIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#EFF6FF',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#DBEAFE',
+    marginRight: 12,
   },
-  viewDetailsButtonText: {
-    fontSize: 14,
+  summaryDetails: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  summaryLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+    letterSpacing: 0.2,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  summaryValue: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#0f172a',
+    lineHeight: 20,
+  },
+  emptySummaryText: {
+    fontSize: 13,
+    color: '#94a3b8',
+    fontStyle: 'italic',
+  },
+  footerRow: {
+    marginTop: 12,
+    alignItems: 'center',
+  },
+  documentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#eef2ff',
+    borderWidth: 1,
+    borderColor: '#c7d2fe',
+    marginBottom: 8,
+  },
+  documentChipText: {
+    fontSize: 12,
+    color: '#1d4ed8',
     fontWeight: '600',
-    color: '#3b82f6',
+  },
+  tapHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  tapHintText: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
   },
 });
 
