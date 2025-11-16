@@ -780,8 +780,8 @@ const styles = StyleSheet.create({
   modalContent: {
     backgroundColor: appointmentTheme.colors.white,
     borderRadius: appointmentTheme.borderRadius.lg || 20,
-    width: Platform.OS === 'web' ? '85%' : '96%',
-    maxWidth: Platform.OS === 'web' ? 600 : '100%',
+    width: Platform.OS === 'web' ? Math.min(screenWidth * 0.9, 600) : screenWidth * 0.95,
+    maxWidth: Platform.OS === 'web' ? Math.min(screenWidth * 0.9, 600) : screenWidth * 0.95,
     height: Platform.OS === 'web' ? Math.min(screenHeight * 0.85, 700) : screenHeight * 0.9,
     maxHeight: Platform.OS === 'web' ? Math.min(screenHeight * 0.85, 700) : screenHeight * 0.9,
     ...appointmentTheme.shadows.xl,
