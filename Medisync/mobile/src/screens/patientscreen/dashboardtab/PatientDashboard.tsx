@@ -10,7 +10,6 @@ import QueueStatus from '../sharedUI/dashboard/mobileUI/QueueStatus';
 import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 import PatientSelectorModal from '../../sharedprofile/PatientSelectorModal';
-import ProfileScreen from '../../sharedprofile/ProfileScreen';
 import axios from 'axios';
 import { getApiUrl } from '../../../utils/networkConfig';
 import { secureStorage } from '../../../utils/secureStorage';
@@ -24,12 +23,6 @@ export default function PatientDashboard() {
   const [showPatientSelector, setShowPatientSelector] = useState(false);
   const [modalActionType, setModalActionType] = useState<'queue' | 'booking'>('queue');
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
-  const [showProfile, setShowProfile] = useState(false);
-
-  const handleProfilePress = () => {
-    setShowProfile(true);
-  };
-
   const handleNotificationsPress = () => {
     // TODO: Implement notifications
     console.log('Notifications pressed');
@@ -165,70 +158,62 @@ export default function PatientDashboard() {
 
   return (
     <View style={styles.container}>
-      {showProfile ? (
-        <ProfileScreen onClose={() => setShowProfile(false)} />
-      ) : (
-        <>
-        <Header 
-          userName={user?.first_name}
-          onProfilePress={handleProfilePress}
-          onNotificationsPress={handleNotificationsPress}
+      <Header 
+        userName={user?.first_name}
+        onNotificationsPress={handleNotificationsPress}
+      />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Patient Selection Info */}
+        {hasMultiplePatients() && selectedPatient && (
+          <View style={styles.patientInfoContainer}>
+            <Text style={styles.patientInfoLabel}>Managing:</Text>
+            <TouchableOpacity 
+              style={styles.patientInfoCard}
+              onPress={() => setShowPatientSelector(true)}
+            >
+              <Text style={styles.patientInfoText}>
+                {selectedPatient.first_name} {selectedPatient.last_name}
+                {selectedPatient.relationship_to_user !== 'SELF' && 
+                  ` (${selectedPatient.relationship_to_user.toLowerCase()})`
+                }
+              </Text>
+              <Text style={styles.changePatientText}>Tap to change</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Patient Management Link */}
+        {hasMultiplePatients() && (
+          <TouchableOpacity 
+            style={styles.managePatientsButton}
+            onPress={() => (navigation as any).navigate('PatientManagementScreen')}
+          >
+            <Text style={styles.managePatientsText}>👥 Manage Patients</Text>
+          </TouchableOpacity>
+        )}
+        
+        <Greeting name={user?.first_name} />
+        <TodayMedications 
+          meds={[
+            { id: '1', name: 'Amoxicillin 500mg', time: '8:00 AM', status: 'taken' },
+            { id: '2', name: 'Vitamin D3 1000IU', time: '12:00 PM', status: 'upcoming' },
+          ]}
+          onLogMedicine={handleLogMedicine}
         />
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {/* Patient Selection Info */}
-          {hasMultiplePatients() && selectedPatient && (
-            <View style={styles.patientInfoContainer}>
-              <Text style={styles.patientInfoLabel}>Managing:</Text>
-              <TouchableOpacity 
-                style={styles.patientInfoCard}
-                onPress={() => setShowPatientSelector(true)}
-              >
-                <Text style={styles.patientInfoText}>
-                  {selectedPatient.first_name} {selectedPatient.last_name}
-                  {selectedPatient.relationship_to_user !== 'SELF' && 
-                    ` (${selectedPatient.relationship_to_user.toLowerCase()})`
-                  }
-                </Text>
-                <Text style={styles.changePatientText}>Tap to change</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          <>
-            {/* Patient Management Link */}
-            {hasMultiplePatients() && (
-              <TouchableOpacity 
-                style={styles.managePatientsButton}
-                onPress={() => (navigation as any).navigate('PatientManagementScreen')}
-              >
-                <Text style={styles.managePatientsText}>👥 Manage Patients</Text>
-              </TouchableOpacity>
-            )}
-          </>
-          
-          <Greeting name={user?.first_name} />
-          <TodayMedications 
-            meds={[
-              { id: '1', name: 'Amoxicillin 500mg', time: '8:00 AM', status: 'taken' },
-              { id: '2', name: 'Vitamin D3 1000IU', time: '12:00 PM', status: 'upcoming' },
-            ]}
-            onLogMedicine={handleLogMedicine}
-          />
-          <QueueStatus 
-            joined={false}
-            onJoin={handleJoinQueue}
-            onView={handleViewQueue}
-          />
-          <NextAppointment 
-            doctor="Dr. Smith" 
-            date="Mon, Sep 30" 
-            time="10:30 AM"
-            onReschedule={handleReschedule}
-            onView={handleViewAppointment}
-          />
-        </ScrollView>
-        </>
-      )}
-      
+        <QueueStatus 
+          joined={false}
+          onJoin={handleJoinQueue}
+          onView={handleViewQueue}
+        />
+        <NextAppointment 
+          doctor="Dr. Smith" 
+          date="Mon, Sep 30" 
+          time="10:30 AM"
+          onReschedule={handleReschedule}
+          onView={handleViewAppointment}
+        />
+      </ScrollView>
+
       {/* Patient Selector Modal */}
       <PatientSelectorModal
         visible={showPatientSelector}

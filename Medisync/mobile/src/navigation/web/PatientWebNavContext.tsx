@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 import type { Contact } from '../../screens/shared_chat_messages/types';
 
-type ActiveScreen = 'home' | 'appointments' | 'messages' | 'profile' | 'chat' | 'queue' | 'payments' | 'vitals';
+type ActiveScreen = 'home' | 'appointments' | 'messages' | 'profile' | 'chat' | 'queue' | 'vitals';
 
 // Type alias for doctor contacts to maintain compatibility
 type Doctor = Contact & { role: 'DOCTOR' };

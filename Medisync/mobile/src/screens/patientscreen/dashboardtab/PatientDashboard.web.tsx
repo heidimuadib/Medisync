@@ -16,11 +16,6 @@ export default function PatientDashboard() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [modalActionType, setModalActionType] = useState<'queue' | 'booking'>('queue');
 
-  const handleProfilePress = () => {
-    // Navigate to a web route that renders ProfileScreen within proper router context
-    navigate('/profile');
-  };
-
   const handleNotificationsPress = () => {
     // TODO: Implement notifications
     console.log('Notifications pressed');
@@ -69,11 +64,15 @@ export default function PatientDashboard() {
     console.log('Log medicine pressed');
   };
 
+  const handleCompleteProfile = () => {
+    navigate('/profile');
+    setShowProfileModal(false);
+  };
+
   return (
     <View style={styles.container}>
       <Header 
         userName={user?.first_name}
-        onProfilePress={handleProfilePress}
         onNotificationsPress={handleNotificationsPress}
       />
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -104,6 +103,7 @@ export default function PatientDashboard() {
         visible={showProfileModal}
         onClose={() => setShowProfileModal(false)}
         actionType={modalActionType}
+        onCompleteProfile={handleCompleteProfile}
       />
     </View>
   );

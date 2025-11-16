@@ -8,8 +8,8 @@ import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDa
 import QueueScreen from '../../screens/patientscreen/queuetab/QueueScreen';
 import AppointmentsScreenBaseWeb from '../../screens/patientscreen/appointmentstab/AppointmentsScreenBase.web';
 import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScreen.web';
-import PaymentsScreen from '../../screens/patientscreen/paymentstab/PaymentsScreen';
 import PatientChatScreen from '../../screens/patientscreen/messagestab/ChatScreen.web';
+import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
 
 interface MenuItem {
   id: string;
@@ -23,10 +23,9 @@ const allMenuItems: MenuItem[] = [
   { id: 'queue', label: 'Queue', icon: '🎫', component: QueueScreen },
   { id: 'messages', label: 'Messages', icon: '💬', component: MessagesScreen },
   { id: 'appointments', label: 'Appointments', icon: '🗓️', component: AppointmentsScreenBaseWeb },
-  { id: 'payments', label: 'Payments', icon: '💳', component: PaymentsScreen },
+  { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
 ];
 
-// Bottom nav items (Profile removed; profile is accessed via dashboard avatar inline)
 const bottomNavItems: MenuItem[] = allMenuItems;
 
 function NavigatorInner() {

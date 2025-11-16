@@ -12,7 +12,7 @@ import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScre
 import AppointmentsScreenBase from '../../screens/patientscreen/appointmentstab/AppointmentsScreenBase';
 import { BookingFlow } from '../../screens/shared_appointments';
 import DoctorProfile from '../../screens/shared_appointments/ui/patient/DoctorProfile';
-import PaymentsScreen from '../../screens/patientscreen/paymentstab/PaymentsScreen';
+import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -26,6 +26,8 @@ type PatientBookingScreenProps = {
     };
   };
 };
+
+const PatientProfileTab = () => <ProfileScreen />;
 
 const PatientBookingScreen = ({ route }: PatientBookingScreenProps) => {
   const navigation = useNavigation();
@@ -167,11 +169,11 @@ export default function PatientBottomTabNavigator() {
         }}
       />
       <Tab.Screen 
-        name="Payments" 
-        component={PaymentsScreen}
+        name="Profile" 
+        component={PatientProfileTab}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="💳" focused={focused} />,
-          tabBarLabel: 'Payments',
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="👤" focused={focused} />,
+          tabBarLabel: 'Profile',
         }}
       />
     </Tab.Navigator>

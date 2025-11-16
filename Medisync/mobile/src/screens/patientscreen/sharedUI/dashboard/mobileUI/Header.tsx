@@ -1,15 +1,14 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NotificationPopover } from '../NotificationPopover';
 
 type Props = {
   userName?: string;
-  onProfilePress?: () => void;
   onNotificationsPress?: () => void;
 };
 
-export default function Header({ userName = 'Maria', onProfilePress, onNotificationsPress }: Props) {
+export default function Header({ userName = 'Maria', onNotificationsPress }: Props) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
@@ -19,9 +18,6 @@ export default function Header({ userName = 'Maria', onProfilePress, onNotificat
         </View>
         <View style={styles.actions}>
           <NotificationPopover />
-          <TouchableOpacity style={styles.avatar} onPress={onProfilePress} activeOpacity={1.0}>
-            <Text style={styles.avatarText}>👤</Text>
-          </TouchableOpacity>
         </View>
       </View>
     </SafeAreaView>
@@ -46,8 +42,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center' },
   iconButton: { padding: 8, marginRight: 8 },
   icon: { fontSize: 18 },
-  avatar: { width: 50, height: 50, borderRadius: 30, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 16 },
 });
 
 
