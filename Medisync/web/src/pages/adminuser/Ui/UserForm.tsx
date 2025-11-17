@@ -5,6 +5,7 @@ import { AdminUser, CreateUserData, UpdateUserData } from '../logic/useAdminUser
 import PhilippineAddressSelector, { AddressValue } from './PhilippineAddressSelector';
 import UserBasicInfoStep from './UserBasicInfoStep';
 import DoctorProfessionalStep from './DoctorProfessionalStep';
+import StaffProfessionalStep from './StaffProfessionalStep';
 import BirthDatePickerModal from './BirthDatePickerModal';
 
 export default function UserForm({ 
@@ -33,7 +34,7 @@ export default function UserForm({
     date_of_birth: '',
     address: '' as string,
     addressParts: { province: '', city: '', barangay: '', addressString: '' } as AddressValue,
-    role: 'PATIENT' as 'ADMIN' | 'DOCTOR' | 'PATIENT',
+    role: 'PATIENT' as 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF',
     // Doctor-only
     specialization: '',
     license_number: '',
@@ -41,6 +42,12 @@ export default function UserForm({
     fee: '' as number | string,
     bio: '',
     education: '',
+    // Staff-only
+    employee_id: '',
+    department: '',
+    job_title: '',
+    hire_date: '',
+    salary: '' as number | string,
   });
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -78,13 +85,18 @@ export default function UserForm({
         date_of_birth: '',
         address: '',
         addressParts: { province: '', city: '', barangay: '', addressString: '' },
-        role: 'PATIENT',
+        role: 'PATIENT' as 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF',
         specialization: '',
         license_number: '',
         clinic: '',
         fee: '',
         bio: '',
         education: '',
+        employee_id: '',
+        department: '',
+        job_title: '',
+        hire_date: '',
+        salary: '',
       });
       setErrors([]);
     }
@@ -133,6 +145,11 @@ export default function UserForm({
         fee: ((user as any).fee as any) ?? '',
         bio: (user as any).bio || '',
         education: (user as any).education || '',
+        employee_id: (user as any).employee_id || '',
+        department: (user as any).department || '',
+        job_title: (user as any).job_title || '',
+        hire_date: (user as any).hire_date || '',
+        salary: ((user as any).salary as any) ?? '',
       });
     } else {
       setFormData({
@@ -146,13 +163,18 @@ export default function UserForm({
         date_of_birth: '',
         address: '',
         addressParts: { province: '', city: '', barangay: '', addressString: '' },
-        role: 'PATIENT',
+        role: 'PATIENT' as 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF',
         specialization: '',
         license_number: '',
         clinic: '',
         fee: '',
         bio: '',
         education: '',
+        employee_id: '',
+        department: '',
+        job_title: '',
+        hire_date: '',
+        salary: '',
       });
     }
   }, [user]);
@@ -179,6 +201,12 @@ export default function UserForm({
         // Address is required for doctors
         const addrOk = !!(formData.addressParts.addressString || (formData.address && formData.address.trim() !== ''));
         if (!addrOk) basicErrors.push('Address (Province, City, Barangay) is required for doctors.');
+      } else if (formData.role === 'STAFF') {
+        // Staff validation for step 2
+        if (activeStep === 1) {
+          if (!formData.employee_id) basicErrors.push('Employee ID is required for staff.');
+          if (!formData.hire_date) basicErrors.push('Hire date is required for staff.');
+        }
       }
       if (basicErrors.length) {
         setErrors(basicErrors);
@@ -212,10 +240,19 @@ export default function UserForm({
         education: formData.education || undefined,
       } : {};
 
+      const staffData = formData.role === 'STAFF' ? {
+        employee_id: formData.employee_id || undefined,
+        department: formData.department || undefined,
+        job_title: formData.job_title || undefined,
+        hire_date: formData.hire_date || undefined,
+        salary: formData.salary === '' ? undefined : Number(formData.salary),
+      } : {};
+
       if (isEditing && user) {
         const updateData = {
           ...baseData,
           ...doctorData,
+          ...staffData,
         } as any;
         await onSubmit(updateData);
       } else {
@@ -223,6 +260,7 @@ export default function UserForm({
           ...baseData,
           password: formData.password,
           ...doctorData,
+          ...staffData,
         } as any;
         await onSubmit(createData);
       }
@@ -260,6 +298,8 @@ export default function UserForm({
       // Address is required for doctors
       const addrOk = !!(formData.addressParts.addressString || (formData.address && formData.address.trim() !== ''));
       if (!addrOk) basicErrors.push('Address (Province, City, Barangay) is required for doctors.');
+    } else if (formData.role === 'STAFF') {
+      // Staff validation will be in step 2
     }
     
     if (basicErrors.length) {
@@ -331,28 +371,51 @@ export default function UserForm({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Only submit if we're on the final step or not a doctor
-    if (formData.role !== 'DOCTOR' || activeStep === 1) {
+    // Only submit if we're on the final step or not a doctor/staff
+    if ((formData.role !== 'DOCTOR' && formData.role !== 'STAFF') || activeStep === 1) {
       handleSubmit(e);
     }
   };
 
   return (
     <>
-    <Dialog open={open} onClose={handleDialogClose as any} maxWidth="md" fullWidth>
-      <DialogTitle>
-        {isEditing ? 'Edit User' : 'Create New User'}
+    <Dialog 
+      open={open} 
+      onClose={handleDialogClose as any} 
+      maxWidth="md" 
+      fullWidth
+      PaperProps={{
+        sx: {
+          borderRadius: 3,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.08)'
+        }
+      }}
+    >
+      <DialogTitle sx={{ 
+        bgcolor: '#f8fafc', 
+        borderBottom: '1px solid #e5e7eb',
+        pb: 2.5,
+        pt: 3
+      }}>
+        <Box component="span" sx={{ 
+          fontWeight: 700, 
+          color: '#0f172a',
+          fontSize: '1.5rem',
+          display: 'block'
+        }}>
+          {isEditing ? 'Edit User' : 'Create New User'}
+        </Box>
       </DialogTitle>
       <form onSubmit={handleFormSubmit} autoComplete="off">
-        <DialogContent>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 1 }}>
+        <DialogContent sx={{ pt: 3, pb: 2 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <Stepper activeStep={activeStep} alternativeLabel>
               <Step>
                 <StepLabel>Basic Information</StepLabel>
               </Step>
-              {formData.role === 'DOCTOR' && (
+              {(formData.role === 'DOCTOR' || formData.role === 'STAFF') && (
                 <Step>
-                  <StepLabel>Doctor Details</StepLabel>
+                  <StepLabel>{formData.role === 'DOCTOR' ? 'Doctor Details' : 'Staff Details'}</StepLabel>
                 </Step>
               )}
             </Stepper>
@@ -378,43 +441,144 @@ export default function UserForm({
 
             {/* Step 2 - Doctor Details (kept mounted) */}
             <Box sx={{ display: activeStep === 1 && formData.role === 'DOCTOR' ? 'block' : 'none' }}>
-              <DoctorProfessionalStep
-                formData={formData}
-                onChange={handleChange}
-                setFormData={setFormData}
-              />
+              <Box sx={{ 
+                p: 2.5, 
+                bgcolor: '#f8fafc', 
+                borderRadius: 2, 
+                border: '1px solid #e5e7eb' 
+              }}>
+                <DoctorProfessionalStep
+                  formData={formData}
+                  onChange={handleChange}
+                  setFormData={setFormData}
+                />
+              </Box>
             </Box>
 
-            {/* Step 2 - Finish for non-doctor (kept mounted) */}
-            <Box sx={{ display: activeStep === 1 && formData.role !== 'DOCTOR' ? 'block' : 'none' }}>
-              <>
-                <Typography variant="subtitle1">Finish</Typography>
+            {/* Step 2 - Staff Details (kept mounted) */}
+            <Box sx={{ display: activeStep === 1 && formData.role === 'STAFF' ? 'block' : 'none' }}>
+              <Box sx={{ 
+                p: 2.5, 
+                bgcolor: '#f8fafc', 
+                borderRadius: 2, 
+                border: '1px solid #e5e7eb' 
+              }}>
+                <StaffProfessionalStep
+                  formData={formData}
+                  onChange={handleChange}
+                  setFormData={setFormData}
+                />
+              </Box>
+            </Box>
+
+            {/* Step 2 - Finish for non-doctor/non-staff (kept mounted) */}
+            <Box sx={{ display: activeStep === 1 && formData.role !== 'DOCTOR' && formData.role !== 'STAFF' ? 'block' : 'none' }}>
+              <Box sx={{ 
+                p: 2.5, 
+                bgcolor: '#f8fafc', 
+                borderRadius: 2, 
+                border: '1px solid #e5e7eb' 
+              }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Review</Typography>
                 <Typography variant="body2" sx={{ color: '#64748b' }}>
                   Review the details and click {isEditing ? 'Update' : 'Create'} to proceed.
                 </Typography>
-              </>
+              </Box>
             </Box>
           </Box>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ 
+          p: 3, 
+          pt: 2,
+          bgcolor: '#f8fafc',
+          borderTop: '1px solid #e5e7eb',
+          gap: 1.5
+        }}>
           {activeStep > 0 && (
-            <Button onClick={handleBack} disabled={loading}>
+            <Button 
+              onClick={handleBack} 
+              disabled={loading}
+              sx={{
+                textTransform: 'none',
+                fontWeight: 600,
+                borderRadius: 2,
+                px: 3
+              }}
+            >
               Back
             </Button>
           )}
-          <Button onClick={onClose} disabled={loading}>
+          <Button 
+            onClick={onClose} 
+            disabled={loading}
+            sx={{
+              textTransform: 'none',
+              fontWeight: 600,
+              borderRadius: 2,
+              px: 3
+            }}
+          >
             Cancel
           </Button>
-          {formData.role === 'DOCTOR' && activeStep === 0 ? (
-            <Button type="button" onClick={(e) => handleNext(e)} variant="contained" disabled={loading}>
+          {(formData.role === 'DOCTOR' || formData.role === 'STAFF') && activeStep === 0 ? (
+            <Button 
+              type="button" 
+              onClick={(e) => handleNext(e)} 
+              variant="contained" 
+              disabled={loading}
+              sx={{
+                bgcolor: '#0ea5e9',
+                textTransform: 'none',
+                fontWeight: 600,
+                borderRadius: 2,
+                px: 3,
+                boxShadow: '0 2px 8px rgba(14, 165, 233, 0.3)',
+                '&:hover': {
+                  bgcolor: '#0284c7',
+                  boxShadow: '0 4px 12px rgba(14, 165, 233, 0.4)'
+                }
+              }}
+            >
               Next
             </Button>
-          ) : formData.role === 'DOCTOR' && activeStep === 1 ? (
-            <Button type="submit" variant="contained" disabled={loading}>
+          ) : (formData.role === 'DOCTOR' || formData.role === 'STAFF') && activeStep === 1 ? (
+            <Button 
+              type="submit" 
+              variant="contained" 
+              disabled={loading}
+              sx={{
+                bgcolor: '#0ea5e9',
+                textTransform: 'none',
+                fontWeight: 600,
+                borderRadius: 2,
+                px: 3,
+                boxShadow: '0 2px 8px rgba(14, 165, 233, 0.3)',
+                '&:hover': {
+                  bgcolor: '#0284c7',
+                  boxShadow: '0 4px 12px rgba(14, 165, 233, 0.4)'
+                }
+              }}
+            >
               {loading ? 'Saving...' : (isEditing ? 'Update' : 'Create')}
             </Button>
           ) : (
-            <Button type="submit" variant="contained" disabled={loading}>
+            <Button 
+              type="submit" 
+              variant="contained" 
+              disabled={loading}
+              sx={{
+                bgcolor: '#0ea5e9',
+                textTransform: 'none',
+                fontWeight: 600,
+                borderRadius: 2,
+                px: 3,
+                boxShadow: '0 2px 8px rgba(14, 165, 233, 0.3)',
+                '&:hover': {
+                  bgcolor: '#0284c7',
+                  boxShadow: '0 4px 12px rgba(14, 165, 233, 0.4)'
+                }
+              }}
+            >
               {loading ? 'Saving...' : (isEditing ? 'Update' : 'Create')}
             </Button>
           )}

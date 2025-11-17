@@ -8,7 +8,6 @@ export const getDashboardStats = async (req: Request, res: Response) => {
   try {
     // --- Status filter variables ---
     const { doctorId, month, year, gender } = req.query as { doctorId?: string, month?: string, year?: string, gender?: string };
-    console.log('Dashboard stats request params:', { doctorId, month, year, gender });
     
     let parsedMonth: number | null = null;
     if (month) {
@@ -149,18 +148,29 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     doctors = await pool.query(`SELECT COUNT(*) as count FROM users WHERE role = 'DOCTOR' AND is_active = true`);
     
     // Queue statistics with filters
+    // Get all queue entries for the month (for joined count)
     let queueStatsQuery = `
       SELECT 
-        COUNT(*) as total_served,
-        COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled,
-        AVG(EXTRACT(EPOCH FROM (consultation_end_time - check_in_time))/60) as avg_waiting_time_minutes
+        COUNT(*) as total_joined,
+        COUNT(CASE WHEN q.status = 'DONE' THEN 1 END) as total_served,
+        COUNT(CASE WHEN q.status IN ('CANCELLED', 'SKIPPED') THEN 1 END) as no_shows,
+        AVG(CASE WHEN q.status = 'DONE' AND q.consultation_end_time IS NOT NULL AND q.check_in_time IS NOT NULL 
+            THEN EXTRACT(EPOCH FROM (q.consultation_end_time - q.check_in_time))/60 
+            ELSE NULL END) as avg_waiting_time_minutes
       FROM queue q
-      LEFT JOIN doctors d ON q.doctor_id = d.id
       WHERE 1=1
     `;
     
     let queueStatsParams: any[] = [];
     let queueParamCount = 1;
+
+    // Apply doctor filter first (if provided)
+    // doctorId is doctors.id, which matches queue.doctor_id
+    if (doctorId) {
+      queueStatsQuery += ` AND q.doctor_id = $${queueParamCount}`;
+      queueStatsParams.push(doctorId);
+      queueParamCount++;
+    }
 
     // Apply month/year filters
     if (parsedMonth !== null) {
@@ -173,30 +183,27 @@ export const getDashboardStats = async (req: Request, res: Response) => {
       queueStatsParams.push(parsedYear);
       queueParamCount++;
     }
-    
-    // Apply doctor filter
-    if (doctorId) {
-      queueStatsQuery += ` AND d.user_id = $${queueParamCount}`;
-      queueStatsParams.push(doctorId);
-      queueParamCount++;
-    }
-    
-    queueStatsQuery += ` AND q.status = 'DONE'`;
 
     const queueStats = await pool.query(queueStatsQuery, queueStatsParams);
 
-    // Peak queue day with filters
+    // Peak queue day with filters (day with most joined patients)
     let peakQueueQuery = `
       SELECT 
         q.queue_date,
         COUNT(*) as patient_count
       FROM queue q
-      LEFT JOIN doctors d ON q.doctor_id = d.id
       WHERE 1=1
     `;
     
     let peakQueueParams: any[] = [];
     let peakParamCount = 1;
+
+    // Apply doctor filter first (if provided)
+    if (doctorId) {
+      peakQueueQuery += ` AND q.doctor_id = $${peakParamCount}`;
+      peakQueueParams.push(doctorId);
+      peakParamCount++;
+    }
 
     // Apply month/year filters
     if (parsedMonth !== null) {
@@ -207,13 +214,6 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     if (parsedYear !== null) {
       peakQueueQuery += ` AND EXTRACT(YEAR FROM q.queue_date) = $${peakParamCount}`;
       peakQueueParams.push(parsedYear);
-      peakParamCount++;
-    }
-    
-    // Apply doctor filter
-    if (doctorId) {
-      peakQueueQuery += ` AND d.user_id = $${peakParamCount}`;
-      peakQueueParams.push(doctorId);
       peakParamCount++;
     }
     
@@ -239,14 +239,69 @@ export const getDashboardStats = async (req: Request, res: Response) => {
       avgLeadTime = parseFloat(leadTimeResult.rows[0].avg_lead_time) || 0;
     }
 
-    // Trend: Appointments per day in filter month
-    let trend: Array<{ date: string; count: number }> = [];
+    // Trend: Appointments per day in filter month with status breakdown
+    let trend: Array<{ date: string; count: number; completed: number; cancelled: number }> = [];
     if (parsedMonth && parsedYear) {
       const dailies = await pool.query(
-        `SELECT appointment_date::date as date, COUNT(*) as count FROM appointments WHERE ${appWhere} GROUP BY appointment_date ORDER BY date`,
+        `SELECT 
+          appointment_date::date as date, 
+          COUNT(*) as count,
+          COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) as completed,
+          COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled
+        FROM appointments 
+        WHERE ${appWhere} 
+        GROUP BY appointment_date 
+        ORDER BY date`,
         appParams
       );
-      trend = dailies.rows.map(row => ({ date: row.date, count: parseInt(row.count) }));
+      trend = dailies.rows.map(row => ({ 
+        date: row.date, 
+        count: parseInt(row.count),
+        completed: parseInt(row.completed || 0),
+        cancelled: parseInt(row.cancelled || 0)
+      }));
+    }
+
+    // Queue Trend: Queue activity per day in filter month
+    let queueTrend: Array<{ date: string; joined: number; served: number }> = [];
+    if (parsedMonth && parsedYear) {
+      let queueTrendQuery = `
+        SELECT 
+          q.queue_date::date as date,
+          COUNT(*) as joined,
+          COUNT(CASE WHEN q.status = 'DONE' THEN 1 END) as served
+        FROM queue q
+        WHERE 1=1
+      `;
+      
+      let queueTrendParams: any[] = [];
+      let queueTrendParamCount = 1;
+
+      // Apply doctor filter first (if provided)
+      // doctorId is doctors.id, which matches queue.doctor_id
+      if (doctorId) {
+        queueTrendQuery += ` AND q.doctor_id = $${queueTrendParamCount}`;
+        queueTrendParams.push(doctorId);
+        queueTrendParamCount++;
+      }
+
+      // Apply month/year filters
+      queueTrendQuery += ` AND EXTRACT(MONTH FROM q.queue_date) = $${queueTrendParamCount}`;
+      queueTrendParams.push(parsedMonth);
+      queueTrendParamCount++;
+      
+      queueTrendQuery += ` AND EXTRACT(YEAR FROM q.queue_date) = $${queueTrendParamCount}`;
+      queueTrendParams.push(parsedYear);
+      queueTrendParamCount++;
+
+      queueTrendQuery += ` GROUP BY q.queue_date ORDER BY q.queue_date`;
+
+      const queueTrendResult = await pool.query(queueTrendQuery, queueTrendParams);
+      queueTrend = queueTrendResult.rows.map(row => ({
+        date: row.date,
+        joined: parseInt(row.joined || 0),
+        served: parseInt(row.served || 0)
+      }));
     }
 
     // ---
@@ -262,8 +317,9 @@ export const getDashboardStats = async (req: Request, res: Response) => {
       thisMonthAppointments: parseInt(thisMonthAppointments.rows[0].count),
       appointmentsByStatus: statusSummary,
       queueStats: {
+        joinedQueue: parseInt(queueStats.rows[0].total_joined || 0),
         servedPatients: parseInt(queueStats.rows[0].total_served || 0),
-        cancelled: parseInt(queueStats.rows[0].cancelled || 0),
+        noShows: parseInt(queueStats.rows[0].no_shows || 0),
         avgWaitingTime: Math.round(parseFloat(queueStats.rows[0].avg_waiting_time_minutes || 0)),
         peakQueueDay: peakQueueDay.rows[0] ? {
           date: peakQueueDay.rows[0].queue_date,
@@ -273,6 +329,7 @@ export const getDashboardStats = async (req: Request, res: Response) => {
       approvalRate,
       avgLeadTime,
       trend,
+      queueTrend,
     });
   } catch (error) {
     console.error('Error fetching dashboard stats:', error);
@@ -326,6 +383,8 @@ export const getRecentUsers = async (req: Request, res: Response) => {
 export const getAllUsers = async (req: Request, res: Response) => {
   try {
     const { role } = req.query as { role?: string };
+    
+    // Use subqueries to get only one record per user from each table
     let query = `
       SELECT 
         u.id, 
@@ -334,18 +393,30 @@ export const getAllUsers = async (req: Request, res: Response) => {
         u.created_at,
         u.updated_at,
         COALESCE(
-          CASE 
-            WHEN u.role = 'DOCTOR' THEN d.first_name || ' ' || d.last_name
-            WHEN u.role = 'PATIENT' THEN p.first_name || ' ' || p.last_name
-            WHEN u.role = 'STAFF' THEN s.first_name || ' ' || s.last_name
-            ELSE u.email
-          END, 
-          u.email
-        ) as full_name
+          (SELECT d.first_name FROM doctors d WHERE d.user_id = u.id LIMIT 1),
+          (SELECT p.first_name FROM patients p WHERE p.user_id = u.id AND p.relationship_to_user = 'SELF' LIMIT 1),
+          (SELECT s.first_name FROM staff s WHERE s.user_id = u.id LIMIT 1),
+          NULL
+        ) as first_name,
+        COALESCE(
+          (SELECT d.middle_name FROM doctors d WHERE d.user_id = u.id LIMIT 1),
+          (SELECT p.middle_name FROM patients p WHERE p.user_id = u.id AND p.relationship_to_user = 'SELF' LIMIT 1),
+          (SELECT s.middle_name FROM staff s WHERE s.user_id = u.id LIMIT 1),
+          NULL
+        ) as middle_name,
+        COALESCE(
+          (SELECT d.last_name FROM doctors d WHERE d.user_id = u.id LIMIT 1),
+          (SELECT p.last_name FROM patients p WHERE p.user_id = u.id AND p.relationship_to_user = 'SELF' LIMIT 1),
+          (SELECT s.last_name FROM staff s WHERE s.user_id = u.id LIMIT 1),
+          NULL
+        ) as last_name,
+        COALESCE(
+          (SELECT d.phone_number FROM doctors d WHERE d.user_id = u.id LIMIT 1),
+          (SELECT p.phone_number FROM patients p WHERE p.user_id = u.id AND p.relationship_to_user = 'SELF' LIMIT 1),
+          (SELECT s.phone_number FROM staff s WHERE s.user_id = u.id LIMIT 1),
+          NULL
+        ) as phone
       FROM users u
-      LEFT JOIN doctors d ON u.id = d.user_id
-      LEFT JOIN patients p ON u.id = p.user_id
-      LEFT JOIN staff s ON u.id = s.user_id
     `;
 
     const values: any[] = [];
@@ -361,15 +432,25 @@ export const getAllUsers = async (req: Request, res: Response) => {
     const result = await pool.query(query, values);
     
     // Format the response to match the expected frontend structure
-    const formattedUsers = result.rows.map(user => ({
-      id: user.id,
-      email: user.email,
-      first_name: user.full_name.split(' ')[0] || '',
-      last_name: user.full_name.split(' ').slice(1).join(' ') || '',
-      role: user.role,
-      created_at: user.created_at,
-      updated_at: user.updated_at
-    }));
+    // Also remove duplicates by id as a safety measure
+    const userMap = new Map();
+    result.rows.forEach(user => {
+      if (!userMap.has(user.id)) {
+        userMap.set(user.id, {
+          id: user.id,
+          email: user.email,
+          first_name: user.first_name || '',
+          middle_name: user.middle_name || null,
+          last_name: user.last_name || '',
+          phone: user.phone || null,
+          role: user.role,
+          created_at: user.created_at,
+          updated_at: user.updated_at
+        });
+      }
+    });
+    
+    const formattedUsers = Array.from(userMap.values());
     
     res.json(formattedUsers);
   } catch (error) {
@@ -441,9 +522,12 @@ export const createUser = async (req: Request, res: Response) => {
           [user.id, first_name, last_name]
         );
       } else if (role === 'STAFF') {
+        // Staff requires employee_id and hire_date (NOT NULL)
+        const employeeId = (req.body as any).employee_id || `EMP-${Date.now()}`;
+        const hireDate = (req.body as any).hire_date || new Date().toISOString().split('T')[0];
         await client.query(
-          'INSERT INTO staff (user_id, first_name, last_name) VALUES ($1, $2, $3)',
-          [user.id, first_name, last_name]
+          'INSERT INTO staff (user_id, first_name, last_name, employee_id, hire_date) VALUES ($1, $2, $3, $4, $5)',
+          [user.id, first_name, last_name, employeeId, hireDate]
         );
       }
       
@@ -520,9 +604,16 @@ export const createUser = async (req: Request, res: Response) => {
         };
         add('middle_name', middle_name ?? null);
         add('phone_number', phone ?? null);
-        add('gender', gender ?? null);
-        add('date_of_birth', date_of_birth ?? null);
-        add('address', address ?? null);
+        add('department', (req.body as any).department ?? null);
+        add('job_title', (req.body as any).job_title ?? null);
+        add('salary', (req.body as any).salary ?? null);
+        // Note: employee_id and hire_date are set in initial insert, but can be updated here if provided
+        if ((req.body as any).employee_id) {
+          add('employee_id', (req.body as any).employee_id);
+        }
+        if ((req.body as any).hire_date) {
+          add('hire_date', (req.body as any).hire_date);
+        }
         if (sets.length) {
           const sql = `UPDATE staff SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
           await pool.query(sql, [...values, createdUserId]);

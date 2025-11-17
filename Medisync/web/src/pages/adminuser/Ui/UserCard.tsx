@@ -2,7 +2,8 @@ import React from 'react';
 import { Card, CardContent, Box, Typography, Avatar, Chip, IconButton, Tooltip } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import VisibilityIcon from '@mui/icons-material/Visibility';
+import EmailIcon from '@mui/icons-material/Email';
+import PhoneIcon from '@mui/icons-material/Phone';
 import { AdminUser, getRoleColor } from '../logic/useAdminUser';
 
 export default function UserCard({ user, onEdit, onDelete, onView }: {
@@ -12,45 +13,126 @@ export default function UserCard({ user, onEdit, onDelete, onView }: {
   onView: (user: AdminUser) => void;
 }) {
   return (
-    <Card className="border border-slate-200 hover:shadow-lg transition-all duration-200 hover:-translate-y-1">
-      <CardContent className="p-4">
+    <Card sx={{
+      border: '1px solid #e5e7eb',
+      borderRadius: 2,
+      boxShadow: '0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06)',
+      transition: 'all 0.3s ease',
+      height: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      '&:hover': {
+        boxShadow: '0 4px 12px rgba(0,0,0,0.12), 0 2px 4px rgba(0,0,0,0.08)',
+        transform: 'translateY(-2px)'
+      }
+    }}>
+      <CardContent sx={{ p: 2.5, flex: 1, display: 'flex', flexDirection: 'column' }}>
+        {/* Header with Avatar and Name */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-          <Avatar sx={{ bgcolor: getRoleColor(user.role), width: 48, height: 48 }}>
-            {user.first_name.charAt(0)}
+          <Avatar sx={{ 
+            bgcolor: getRoleColor(user.role), 
+            width: 56, 
+            height: 56,
+            fontWeight: 600,
+            fontSize: '1.25rem',
+            boxShadow: `0 2px 8px ${getRoleColor(user.role)}40`
+          }}>
+            {user.first_name?.charAt(0)?.toUpperCase() || user.email?.charAt(0)?.toUpperCase() || 'U'}
           </Avatar>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="h6" sx={{ fontWeight: 600 }}>
-              {user.first_name} {user.last_name}
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant="h6" sx={{ 
+              fontWeight: 700,
+              fontSize: '1rem',
+              color: '#0f172a',
+              mb: 0.25,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}>
+              {user.first_name || ''} {user.middle_name ? `${user.middle_name} ` : ''}{user.last_name || ''}
             </Typography>
-            <Typography variant="body2" sx={{ color: '#64748b' }}>
-              {user.email}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Tooltip title="View Details">
-              <IconButton size="small" onClick={() => onView(user)}>
-                <VisibilityIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Edit User">
-              <IconButton size="small" onClick={() => onEdit(user)}>
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Delete User">
-              <IconButton size="small" onClick={() => onDelete(user)} color="error">
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
+            <Chip 
+              label={user.role} 
+              size="small" 
+              sx={{ 
+                bgcolor: getRoleColor(user.role), 
+                color: 'white', 
+                fontWeight: 600,
+                fontSize: '0.7rem',
+                height: 20,
+                boxShadow: `0 2px 4px ${getRoleColor(user.role)}40`
+              }}
+            />
           </Box>
         </Box>
         
-        <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
-          <Chip 
-            label={user.role} 
-            size="small" 
-            sx={{ bgcolor: getRoleColor(user.role), color: 'white', fontWeight: 500 }}
-          />
+        {/* User Info */}
+        <Box sx={{ flex: 1, mb: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+            <EmailIcon sx={{ fontSize: 16, color: '#64748b' }} />
+            <Typography variant="body2" sx={{ 
+              color: '#475569',
+              fontSize: '0.8125rem',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}>
+              {user.email}
+            </Typography>
+          </Box>
+          {user.phone && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <PhoneIcon sx={{ fontSize: 16, color: '#64748b' }} />
+              <Typography variant="body2" sx={{ 
+                color: '#475569',
+                fontSize: '0.8125rem'
+              }}>
+                {user.phone}
+              </Typography>
+            </Box>
+          )}
+        </Box>
+        
+        {/* Actions */}
+        <Box sx={{ 
+          display: 'flex', 
+          gap: 0.5, 
+          justifyContent: 'flex-end',
+          pt: 1.5,
+          borderTop: '1px solid #f1f5f9'
+        }}>
+          <Tooltip title="Edit User" arrow>
+            <IconButton 
+              size="small" 
+              onClick={() => onEdit(user)}
+              sx={{
+                color: '#3b82f6',
+                '&:hover': {
+                  bgcolor: '#eff6ff',
+                  transform: 'scale(1.1)'
+                },
+                transition: 'all 0.2s ease'
+              }}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Delete User" arrow>
+            <IconButton 
+              size="small" 
+              onClick={() => onDelete(user)} 
+              sx={{
+                color: '#ef4444',
+                '&:hover': {
+                  bgcolor: '#fef2f2',
+                  transform: 'scale(1.1)'
+                },
+                transition: 'all 0.2s ease'
+              }}
+            >
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
         </Box>
       </CardContent>
     </Card>

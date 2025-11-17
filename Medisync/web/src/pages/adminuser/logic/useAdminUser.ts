@@ -7,7 +7,9 @@ export interface AdminUser {
   email: string;
   first_name: string;
   last_name: string;
-  role: 'ADMIN' | 'DOCTOR' | 'PATIENT';
+  middle_name?: string;
+  phone?: string;
+  role: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF';
   created_at: string;
   updated_at: string;
 }
@@ -17,14 +19,14 @@ export interface CreateUserData {
   password: string;
   first_name: string;
   last_name: string;
-  role: 'ADMIN' | 'DOCTOR' | 'PATIENT';
+  role: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF';
 }
 
 export interface UpdateUserData {
   email?: string;
   first_name?: string;
   last_name?: string;
-  role?: 'ADMIN' | 'DOCTOR' | 'PATIENT';
+  role?: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF';
 }
 
 export function useAdminUser() {
@@ -46,11 +48,19 @@ export function useAdminUser() {
   });
 
   // Filter users based on search term and role filter
-  const users = allUsers.filter((user: AdminUser) => {
+  // Remove duplicates by id first
+  const uniqueUsers = Array.from(
+    new Map(allUsers.map((user: AdminUser) => [user.id, user])).values()
+  );
+  
+  const users = uniqueUsers.filter((user: AdminUser) => {
+    const searchLower = searchTerm.toLowerCase();
     const matchesSearch = searchTerm === '' || 
-      user.first_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.last_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase());
+      user.first_name?.toLowerCase().includes(searchLower) ||
+      user.last_name?.toLowerCase().includes(searchLower) ||
+      user.middle_name?.toLowerCase().includes(searchLower) ||
+      user.email?.toLowerCase().includes(searchLower) ||
+      user.phone?.toLowerCase().includes(searchLower);
     
     const matchesRole = roleFilter === 'all' || user.role === roleFilter;
     
@@ -180,6 +190,7 @@ export function getRoleColor(role: string): string {
     case 'ADMIN': return '#ef4444';
     case 'DOCTOR': return '#10b981';
     case 'PATIENT': return '#3b82f6';
+    case 'STAFF': return '#8b5cf6';
     default: return '#64748b';
   }
 }
@@ -189,6 +200,7 @@ export function getRoleChipColor(role: string): string {
     case 'ADMIN': return '#ef4444';
     case 'DOCTOR': return '#10b981';
     case 'PATIENT': return '#3b82f6';
+    case 'STAFF': return '#8b5cf6';
     default: return '#64748b';
   }
 }

@@ -15,60 +15,6 @@ export const getPatientActivity = async (req: Request, res: Response) => {
   }
 };
 
-// Get latest patient vitals (patient-facing; verifies ownership)
-export const getLatestPatientVitalsForPatient = async (req: Request, res: Response) => {
-  try {
-    const userId = (req as any).user?.id;
-    const { patientId } = req.params as { patientId: string };
-    if (!userId) { return res.status(401).json({ message: 'Unauthorized' }); }
-    if (!patientId) { return res.status(400).json({ message: 'patientId is required' }); }
-
-    // Verify the requested patient belongs to the authenticated user (SELF or dependent)
-    const verify = await pool.query(
-      `SELECT id, user_id FROM patients WHERE id = $1 AND (user_id = $2 OR user_id IS NULL) LIMIT 1`,
-      [patientId, userId]
-    );
-    if (!verify.rowCount || verify.rowCount === 0) {
-      return res.status(403).json({ message: 'Access denied to this patient' });
-    }
-
-    // Try direct patient id first
-    const direct = await pool.query(
-      `SELECT * FROM latest_patient_vitals WHERE patient_id = $1 LIMIT 1`,
-      [patientId]
-    );
-    if (direct.rowCount && direct.rowCount > 0) {
-      return res.json({ vitals: direct.rows[0] });
-    }
-
-    // Fallback: find an alternative patient record for the same user (prefer SELF)
-    const alt = await pool.query(
-      `SELECT id FROM patients 
-       WHERE user_id = $1 
-       ORDER BY (relationship_to_user = 'SELF') DESC, created_at DESC 
-       LIMIT 1`,
-      [userId]
-    );
-    if (alt.rowCount && alt.rowCount > 0) {
-      const altId = alt.rows[0].id as string;
-      if (altId && altId !== patientId) {
-        const altVitals = await pool.query(
-          `SELECT * FROM latest_patient_vitals WHERE patient_id = $1 LIMIT 1`,
-          [altId]
-        );
-        if (altVitals.rowCount && altVitals.rowCount > 0) {
-          return res.json({ vitals: altVitals.rows[0] });
-        }
-      }
-    }
-
-    return res.json({ vitals: null });
-  } catch (error: any) {
-    console.error('Error fetching latest vitals (patient):', error);
-    return res.status(500).json({ message: 'Failed to fetch latest vitals', error: error.message });
-  }
-};
-
 export const getPatientHealthTips = async (req: Request, res: Response) => {
   try {
     const healthTips = await patientService.getPatientHealthTips();
@@ -454,10 +400,35 @@ export const checkPatientEmail = async (req: Request, res: Response) => {
     
     if (userRes && userRes.rowCount && userRes.rowCount > 0) {
       const userId = userRes.rows[0].id;
-      // Get user-linked patient
-      const mainRes = await pool.query('SELECT * FROM patients WHERE user_id = $1 LIMIT 1', [userId]);
+      
+      // CRITICAL: ALWAYS get PRIMARY patient (SELF) first - this is the account owner
+      // Directly query for SELF relationship first
+      let mainRes = await pool.query(
+        'SELECT * FROM patients WHERE user_id = $1 AND relationship_to_user = $2 LIMIT 1',
+        [userId, 'SELF']
+      );
+      
+      // If no SELF patient found, fallback to any patient (edge case)
+      if (!mainRes || !mainRes.rowCount || mainRes.rowCount === 0) {
+        mainRes = await pool.query(
+          'SELECT * FROM patients WHERE user_id = $1 ORDER BY created_at ASC LIMIT 1',
+          [userId]
+        );
+      }
+      
       if (mainRes && mainRes.rowCount && mainRes.rowCount > 0) {
         userLinked = mainRes.rows[0];
+        
+        // FINAL SAFETY CHECK: If we still don't have SELF, explicitly search again
+        if (userLinked.relationship_to_user !== 'SELF') {
+          const selfRes = await pool.query(
+            'SELECT * FROM patients WHERE user_id = $1 AND relationship_to_user = $2 LIMIT 1',
+            [userId, 'SELF']
+          );
+          if (selfRes && selfRes.rowCount && selfRes.rowCount > 0) {
+            userLinked = selfRes.rows[0];
+          }
+        }
       }
     }
     
@@ -809,5 +780,48 @@ export const getPrimaryPatient = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error fetching primary patient:', error);
     res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+/**
+ * Get latest patient vitals for a patient (patient-facing endpoint)
+ */
+export const getLatestPatientVitalsForPatient = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const { patientId } = req.params as { patientId: string };
+    if (!patientId) {
+      return res.status(400).json({ message: 'patientId is required' });
+    }
+
+    // Verify that the patient belongs to the authenticated user
+    const patientCheck = await pool.query(
+      `SELECT id, user_id FROM patients WHERE id = $1 AND user_id = $2`,
+      [patientId, userId]
+    );
+
+    if (patientCheck.rowCount === 0) {
+      return res.status(403).json({ message: 'Access denied. Patient not found or does not belong to you.' });
+    }
+
+    // Get latest vitals for this patient
+    const result = await pool.query(
+      `SELECT * FROM latest_patient_vitals WHERE patient_id = $1 LIMIT 1`,
+      [patientId]
+    );
+
+    if (result.rowCount && result.rowCount > 0) {
+      return res.json({ vitals: result.rows[0] });
+    }
+
+    // Return null if no vitals found
+    return res.json({ vitals: null });
+  } catch (error: any) {
+    console.error('Error fetching latest vitals:', error);
+    return res.status(500).json({ message: 'Failed to fetch latest vitals', error: error.message });
   }
 };

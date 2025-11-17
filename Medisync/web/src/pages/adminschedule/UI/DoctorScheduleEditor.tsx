@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Box, Typography, Card, CardContent, Grid, TextField, Button, FormControl, InputLabel, Select, MenuItem, Checkbox, FormControlLabel, CircularProgress, IconButton, Paper, Collapse, Tabs, Tab } from '@mui/material';
+import { Box, Typography, Card, CardContent, Grid, TextField, Button, FormControl, InputLabel, Select, MenuItem, Checkbox, FormControlLabel, CircularProgress, IconButton, Paper, Collapse, Tabs, Tab, Alert } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { Doctor, ScheduleBlock, ExceptionBlock } from '../logic/useScheduleManagement';
@@ -33,7 +33,8 @@ const DoctorScheduleEditor: React.FC<Props> = ({
   isDisabled = false,
   selectDoctorProps,
 }) => {
-  const disabled = isDisabled || !doctor?.id;
+  const doctorUserId = doctor?.user_id || doctor?.id;
+  const disabled = isLoading || isDisabled || !doctorUserId;
   const [basicSchedule, setBasicSchedule] = useState({
     schedule_start_time: doctor?.schedule_start_time || '',
     schedule_end_time: doctor?.schedule_end_time || '',
@@ -45,6 +46,24 @@ const DoctorScheduleEditor: React.FC<Props> = ({
   const [localExceptionBlocks, setLocalExceptionBlocks] = useState<ExceptionBlock[]>(exceptionBlocks);
   const [doctorInfoOpen, setDoctorInfoOpen] = useState(true);
   const [tab, setTab] = useState(0);
+
+  React.useEffect(() => {
+    setBasicSchedule({
+      schedule_start_time: doctor?.schedule_start_time || '',
+      schedule_end_time: doctor?.schedule_end_time || '',
+      days_open: doctor?.days_open || ([] as string[]),
+      max_appointments_per_day: (doctor?.max_appointments_per_day as any) || '',
+      blackout_dates_input: (doctor?.blackout_dates || []).join(', '),
+    });
+  }, [doctor?.id, doctor?.user_id, doctor?.schedule_start_time, doctor?.schedule_end_time, doctor?.days_open, doctor?.max_appointments_per_day, doctor?.blackout_dates]);
+
+  React.useEffect(() => {
+    setLocalScheduleBlocks(scheduleBlocks);
+  }, [scheduleBlocks]);
+
+  React.useEffect(() => {
+    setLocalExceptionBlocks(exceptionBlocks);
+  }, [exceptionBlocks]);
 
   const WEEKDAY_OPTIONS = [
     { value: 'MON', label: 'Monday' },
@@ -124,96 +143,189 @@ const DoctorScheduleEditor: React.FC<Props> = ({
     onScheduleUpdate('exceptions', localExceptionBlocks);
   };
 
+  const doctorDetails = [
+    {
+      label: 'Name',
+      value:
+        doctor?.first_name || doctor?.last_name
+          ? `Dr. ${doctor.first_name || ''} ${doctor.middle_name || ''} ${doctor.last_name || ''}`.replace(/\s+/g, ' ').trim()
+          : '—',
+    },
+    {
+      label: 'Specialization',
+      value: doctor?.specialization || '—',
+    },
+    {
+      label: 'License Number',
+      value: doctor?.license_number || '—',
+    },
+    {
+      label: 'Clinic',
+      value: doctor?.clinic || '—',
+    },
+  ];
+
   return (
     <Box>
       {/* Dedicated Doctor Info Card with picker on the right */}
-      <Paper elevation={2} sx={{ mb: 3, borderRadius: 3, transition: 'box-shadow 0.2s', boxShadow: doctorInfoOpen ? 3 : 1 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 3, py: 2, borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }} onClick={() => setDoctorInfoOpen(v => !v)}>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: '#334155' }}>
-              Doctor Information
-            </Typography>
-            <IconButton size="small">
+      <Paper
+        elevation={2}
+        sx={{
+          mb: 3,
+          borderRadius: 3,
+          transition: 'box-shadow 0.2s',
+          boxShadow: doctorInfoOpen ? 3 : 1,
+        }}
+      >
+        <Box
+          sx={{
+            px: { xs: 2, md: 3 },
+            py: 2,
+            borderBottom: '1px solid #f1f5f9',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box
+              sx={{
+                width: 48,
+                height: 48,
+                borderRadius: 2.5,
+                background: 'linear-gradient(135deg,#38bdf8 0%,#0ea5e9 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                fontSize: 24,
+                boxShadow: '0 8px 18px rgba(14,165,233,0.25)',
+              }}
+            >
+              🩺
+            </Box>
+            <Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                Doctor Information
+              </Typography>
+              <Typography variant="body2" sx={{ color: '#64748b' }}>
+                Select a doctor to view credentials & schedules
+              </Typography>
+            </Box>
+            <IconButton size="small" onClick={() => setDoctorInfoOpen((v) => !v)}>
               {doctorInfoOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
             </IconButton>
           </Box>
-          {/* Doctor picker right of info */}
+
           {selectDoctorProps && (
-            <FormControl sx={{ minWidth: 240, ml: 2 }} size="small" disabled={isLoading}>
-              <InputLabel>Choose a doctor</InputLabel>
-              <Select
-                value={selectDoctorProps.selectedDoctorId}
-                onChange={e => selectDoctorProps.handleDoctorChange(e.target.value)}
-                label="Choose a doctor"
-                displayEmpty
-                sx={{
-                  bgcolor: 'white', borderRadius: 2,
-                  '& .MuiOutlinedInput-notchedOutline': { borderColor: '#e2e8f0' },
-                  '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#94a3b8' },
-                  '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#3b82f6' },
-                  boxShadow: '0 4px 16px rgba(2, 6, 23, 0.05)'
-                }}
-                renderValue={val => {
-                  if (!val) return 'Select a doctor…';
-                  const d = selectDoctorProps.doctors?.find((x: any) => x.id === val);
-                  return d ? `Dr. ${d.first_name} ${d.last_name} • ${d.specialization}` : 'Select a doctor…';
-                }}
-              >
-                {selectDoctorProps.doctorsLoading && (
-                  <MenuItem value="" disabled>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <CircularProgress size={16} />
-                      <Typography variant="body2">Loading doctors...</Typography>
-                    </Box>
-                  </MenuItem>
-                )}
-                {(!selectDoctorProps.doctorsLoading && Array.isArray(selectDoctorProps.doctors) && selectDoctorProps.doctors.length === 0) && (
-                  <MenuItem value="" disabled>
-                    <Typography variant="body2" color="text.secondary">No doctors found</Typography>
-                  </MenuItem>
-                )}
-                {selectDoctorProps.doctorsError && (
-                  <MenuItem value="" disabled>
-                    <Typography variant="body2" color="error">Failed to load doctors</Typography>
-                  </MenuItem>
-                )}
-                {selectDoctorProps.doctors?.map((doctor: any) => (
-                  <MenuItem key={doctor.id} value={doctor.id} sx={{ py: 1.25 }}>
-                    <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                      <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>Dr. {doctor.first_name} {doctor.last_name}</Typography>
-                      <Typography variant="caption" sx={{ color: '#64748b' }}>{doctor.specialization} • {doctor.license_number}</Typography>
-                    </Box>
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <Box sx={{ flex: '0 0 auto', width: { xs: '100%', sm: 200 } }}>
+              <FormControl size="small" fullWidth disabled={isLoading}>
+                <InputLabel sx={{ fontWeight: 600 }}>Choose a doctor</InputLabel>
+                <Select
+                  value={selectDoctorProps.selectedDoctorId}
+                  onChange={(e) => selectDoctorProps.handleDoctorChange(e.target.value)}
+                  label="Choose a doctor"
+                  displayEmpty
+                  sx={{
+                    bgcolor: 'white',
+                    borderRadius: 2,
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: '#e2e8f0' },
+                    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#94a3b8' },
+                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#3b82f6', borderWidth: '2px' },
+                    boxShadow: '0 4px 16px rgba(2, 6, 23, 0.05)',
+                  }}
+                  renderValue={(val) => {
+                    if (!val) return '';
+                    const d = selectDoctorProps.doctors?.find((x: any) => (x.user_id || x.id) === val);
+                    return d ? `Dr. ${d.first_name} ${d.last_name} • ${d.specialization}` : '';
+                  }}
+                >
+                  {selectDoctorProps.doctorsLoading && (
+                    <MenuItem value="" disabled>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <CircularProgress size={16} />
+                        <Typography variant="body2">Loading doctors...</Typography>
+                      </Box>
+                    </MenuItem>
+                  )}
+                  {!selectDoctorProps.doctorsLoading &&
+                    Array.isArray(selectDoctorProps.doctors) &&
+                    selectDoctorProps.doctors.length === 0 && (
+                      <MenuItem value="" disabled>
+                        <Typography variant="body2" color="text.secondary">
+                          No doctors found
+                        </Typography>
+                      </MenuItem>
+                    )}
+                  {selectDoctorProps.doctorsError && (
+                    <MenuItem value="" disabled>
+                      <Typography variant="body2" color="error">
+                        Failed to load doctors
+                      </Typography>
+                    </MenuItem>
+                  )}
+                  {selectDoctorProps.doctors?.map((doctor: any) => (
+                    <MenuItem key={doctor.user_id || doctor.id} value={doctor.user_id || doctor.id} sx={{ py: 1.25 }}>
+                      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                        <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>
+                          Dr. {doctor.first_name} {doctor.last_name}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#64748b' }}>
+                          {doctor.specialization} • {doctor.license_number}
+                        </Typography>
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
           )}
         </Box>
         <Collapse in={doctorInfoOpen} timeout="auto" unmountOnExit>
-          <CardContent sx={{ pt: 1 }}>
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={6}>
-                <Typography variant="body2" color="text.secondary">Name</Typography>
-                <Typography variant="body1">
-                  {doctor?.first_name || doctor?.last_name ? (
-                    <>Dr. {doctor.first_name || ''} {doctor.middle_name || ''} {doctor.last_name || ''}</>
-                  ) : (
-                    <>&nbsp;</>
-                  )}
-                </Typography>
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <Typography variant="body2" color="text.secondary">Specialization</Typography>
-                <Typography variant="body1">{doctor?.specialization || ''}</Typography>
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <Typography variant="body2" color="text.secondary">License Number</Typography>
-                <Typography variant="body1">{doctor?.license_number || ''}</Typography>
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <Typography variant="body2" color="text.secondary">Clinic</Typography>
-                <Typography variant="body1">{doctor?.clinic || ''}</Typography>
-              </Grid>
+          <CardContent sx={{ pt: 1.5, pb: 1.5 }}>
+            <Grid container spacing={1.5}>
+              {doctorDetails.map((detail) => (
+                <Grid item xs={12} sm={6} key={detail.label}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 0.25,
+                    }}
+                  >
+                    <Typography
+                      variant="caption"
+                      sx={{ 
+                        color: '#64748b', 
+                        fontSize: '0.7rem',
+                        fontWeight: 600, 
+                        letterSpacing: '0.02em'
+                      }}
+                    >
+                      {detail.label}
+                    </Typography>
+                    <Typography 
+                      variant="body2" 
+                      sx={{ 
+                        fontWeight: 500, 
+                        color: '#0f172a',
+                        fontSize: '0.875rem'
+                      }}
+                    >
+                      {detail.value}
+                    </Typography>
+                  </Box>
+                </Grid>
+              ))}
+              {!doctor?.first_name && (
+                <Grid item xs={12}>
+                  <Alert severity="info" sx={{ borderRadius: 1.5, py: 0.75 }}>
+                    Select a doctor to view their profile and schedule.
+                  </Alert>
+                </Grid>
+              )}
             </Grid>
           </CardContent>
         </Collapse>
@@ -356,7 +468,7 @@ const DoctorScheduleEditor: React.FC<Props> = ({
           exceptions={localExceptionBlocks}
           onChange={(exceptions) => setLocalExceptionBlocks(exceptions as any)}
           disabled={disabled}
-          doctorId={doctor?.id}
+          doctorId={doctorUserId}
           onSave={(exceptions) => onScheduleUpdate('exceptions', exceptions)}
         />
       )}

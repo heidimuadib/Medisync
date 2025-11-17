@@ -1,5 +1,5 @@
 import React from 'react';
-import { Container, Typography, Box, Alert, Grid, Paper } from '@mui/material';
+import { Typography, Box, Alert, LinearProgress } from '@mui/material';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminUser, AdminUser as AdminUserType, CreateUserData } from '../logic/useAdminUser';
 import UserToolbar from '../Ui/UserToolbar';
@@ -36,60 +36,78 @@ export default function AdminUserPage() {
 
   if (!currentUser || currentUser.role !== 'ADMIN') {
     return (
-      <Container>
+      <Box sx={{ width: '100%', p: 3 }}>
         <Alert severity="error">Access denied. Only administrators can view this page.</Alert>
-      </Container>
+      </Box>
     );
   }
 
   if (loading) {
     return (
-      <Container maxWidth="xl" sx={{ py: 3 }}>
-        <Typography>Loading users...</Typography>
-      </Container>
+      <Box sx={{ width: '100%', p: 3 }}>
+        <LinearProgress />
+        <Typography variant="h6" sx={{ mt: 2 }}>Loading users...</Typography>
+      </Box>
     );
   }
 
   if (error) {
     return (
-      <Container maxWidth="xl" sx={{ py: 3 }}>
+      <Box sx={{ width: '100%', p: 3 }}>
         <Alert severity="error">Error loading users: {error.message}</Alert>
-      </Container>
+      </Box>
     );
   }
 
   return (
-    <Container maxWidth="xl" sx={{ py: 3 }}>
-      {/* Removed page heading per request */}
-      
-      <Grid container spacing={3}>
-        {/* Toolbar */}
-        <Grid item xs={12}>
-          <UserToolbar
-            searchTerm={searchTerm}
-            roleFilter={roleFilter}
-            viewMode={viewMode}
-            totalUsers={allUsers.length}
-            filteredUsers={users.length}
-            onSearch={handleSearch}
-            onRoleFilter={handleRoleFilter}
-            onViewModeChange={handleViewModeChange}
-            onCreateUser={handleCreateUser}
-          />
-        </Grid>
+    <Box sx={{ 
+      bgcolor: '#f8fafc', 
+      minHeight: '100vh', 
+      height: '100%',
+      display: 'flex', 
+      flexDirection: 'column',
+      position: 'relative',
+      overflow: 'hidden'
+    }}>
+      {/* Fixed Header - Not Scrollable */}
+      <Box sx={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 1000,
+        mx: 3,
+        mt: 2,
+        mb: 1.5,
+        flexShrink: 0
+      }}>
+        <UserToolbar
+          searchTerm={searchTerm}
+          roleFilter={roleFilter}
+          viewMode={viewMode}
+          totalUsers={allUsers.length}
+          filteredUsers={users.length}
+          onSearch={handleSearch}
+          onRoleFilter={handleRoleFilter}
+          onViewModeChange={handleViewModeChange}
+          onCreateUser={handleCreateUser}
+        />
+      </Box>
 
-        {/* User Table/Grid */}
-        <Grid item xs={12}>
-          <Paper sx={{ p: 2 }}>
-            <UserTable
-              users={users}
-              viewMode={viewMode}
-              onEditUser={handleEditUser}
-              onDeleteUser={handleDeleteUser}
-            />
-          </Paper>
-        </Grid>
-      </Grid>
+      {/* Scrollable Content Area */}
+      <Box sx={{
+        flex: 1,
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        px: 3,
+        pb: 3,
+        minHeight: 0
+      }}>
+        <UserTable
+          users={users as AdminUserType[]}
+          viewMode={viewMode}
+          onEditUser={handleEditUser}
+          onDeleteUser={handleDeleteUser}
+        />
+      </Box>
 
       {/* User Form Dialog */}
       <UserForm
@@ -113,6 +131,6 @@ export default function AdminUserPage() {
         onClose={handleCloseDeleteDialog}
         onConfirm={handleConfirmDelete}
       />
-    </Container>
+    </Box>
   );
 }

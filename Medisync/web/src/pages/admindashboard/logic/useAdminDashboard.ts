@@ -13,8 +13,9 @@ export interface DashboardStats {
   thisMonthAppointments: number;
   appointmentsByStatus?: Record<string, number>;
   queueStats?: {
+    joinedQueue: number;
     servedPatients: number;
-    cancelled: number;
+    noShows: number;
     avgWaitingTime: number;
     peakQueueDay: {
       date: string;
@@ -23,7 +24,8 @@ export interface DashboardStats {
   };
   approvalRate?: number | null;
   avgLeadTime?: number | null;
-  trend?: Array<{date: string, count: number}>;
+  trend?: Array<{date: string, count: number, completed?: number, cancelled?: number}>;
+  queueTrend?: Array<{date: string, joined: number, served: number}>;
 }
 
 export interface AdminUserRow {
@@ -60,14 +62,27 @@ export function useAdminDashboard(filters: {doctorId?: string, month?: number, y
       const doctorsData = await getAllDoctors();
       
       // Map doctor data to AdminUserRow interface
-      const mappedDoctors: AdminUserRow[] = doctorsData.map((doctor: any) => ({
-        id: doctor.doctor_id, // Fix! Use the true doctor_id from doctors table
-        email: doctor.email,
-        first_name: doctor.first_name,
-        last_name: doctor.last_name,
+      // IMPORTANT: Use doctor.id (doctors.id) NOT userId (users.id) for filtering appointments
+      // The appointments table uses doctor_id which references doctors.id, not users.id
+      const mappedDoctors: AdminUserRow[] = (doctorsData || []).map((doctor: any) => {
+        const doctorId = doctor.id || doctor.doctor_id;
+        const firstName = doctor.firstName || doctor.first_name || '';
+        const lastName = doctor.lastName || doctor.last_name || '';
+        const email = doctor.email || '';
+        
+        if (!doctorId) {
+          return null;
+        }
+        
+        return {
+          id: String(doctorId),
+          email: email,
+          first_name: firstName,
+          last_name: lastName,
         role: 'DOCTOR',
         is_active: true
-      }));
+        };
+      }).filter((doc: AdminUserRow | null): doc is AdminUserRow => doc !== null && doc.id !== '');
       
       setStats(statsData);
       setRecentUsers(recentUsersData);

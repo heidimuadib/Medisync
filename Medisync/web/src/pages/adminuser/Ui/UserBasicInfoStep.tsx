@@ -1,5 +1,5 @@
 import React from 'react';
-import { Grid, TextField, Typography, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
+import { Grid, TextField, Typography, FormControl, InputLabel, Select, MenuItem, Box } from '@mui/material';
 import PhilippineAddressSelector, { AddressValue } from './PhilippineAddressSelector';
 
 interface Props {
@@ -20,8 +20,22 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
 
   return (
     <>
-      <Typography variant="subtitle1">Basic Information</Typography>
-      <Grid container spacing={2}>
+      <Box sx={{ 
+        mb: 3, 
+        p: 2.5, 
+        bgcolor: '#f8fafc', 
+        borderRadius: 2, 
+        border: '1px solid #e5e7eb' 
+      }}>
+        <Typography variant="subtitle1" sx={{ 
+          fontWeight: 700, 
+          color: '#0f172a',
+          mb: 2.5,
+          fontSize: '1rem'
+        }}>
+          Basic Information
+        </Typography>
+        <Grid container spacing={2}>
         <Grid item xs={12} md={6}>
           <TextField
             label="Email"
@@ -31,6 +45,23 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
             required
             autoComplete="off"
             fullWidth
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                bgcolor: 'white',
+                borderRadius: 2,
+                '&:hover': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9'
+                  }
+                },
+                '&.Mui-focused': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9',
+                    borderWidth: '2px'
+                  }
+                }
+              }
+            }}
           />
         </Grid>
         <Grid item xs={12} md={6}>
@@ -43,6 +74,23 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
               required
               autoComplete="new-password"
               fullWidth
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'white',
+                  borderRadius: 2,
+                  '&:hover': {
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      borderColor: '#0ea5e9'
+                    }
+                  },
+                  '&.Mui-focused': {
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      borderColor: '#0ea5e9',
+                      borderWidth: '2px'
+                    }
+                  }
+                }
+              }}
             />
           )}
         </Grid>
@@ -53,14 +101,48 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
             onChange={onChange('first_name')}
             required
             fullWidth
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                bgcolor: 'white',
+                borderRadius: 2,
+                '&:hover': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9'
+                  }
+                },
+                '&.Mui-focused': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9',
+                    borderWidth: '2px'
+                  }
+                }
+              }
+            }}
           />
         </Grid>
         <Grid item xs={12} md={4}>
           <TextField
-            label={formData.role === 'DOCTOR' ? 'Middle Name (optional)' : 'Middle Name'}
+            label={formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Middle Name (optional)' : 'Middle Name'}
             value={formData.middle_name}
             onChange={onChange('middle_name')}
             fullWidth
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                bgcolor: 'white',
+                borderRadius: 2,
+                '&:hover': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9'
+                  }
+                },
+                '&.Mui-focused': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9',
+                    borderWidth: '2px'
+                  }
+                }
+              }
+            }}
           />
         </Grid>
         <Grid item xs={12} md={4}>
@@ -70,22 +152,77 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
             onChange={onChange('last_name')}
             required
             fullWidth
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                bgcolor: 'white',
+                borderRadius: 2,
+                '&:hover': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9'
+                  }
+                },
+                '&.Mui-focused': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9',
+                    borderWidth: '2px'
+                  }
+                }
+              }
+            }}
           />
         </Grid>
         <Grid item xs={12} md={6}>
           <TextField
-            label={formData.role === 'DOCTOR' ? 'Phone (optional)' : 'Phone'}
+            label={formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Phone (optional)' : 'Phone'}
             value={formData.phone}
             onChange={onChange('phone')}
             fullWidth
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                bgcolor: 'white',
+                borderRadius: 2,
+                '&:hover': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9'
+                  }
+                },
+                '&.Mui-focused': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9',
+                    borderWidth: '2px'
+                  }
+                }
+              }
+            }}
           />
         </Grid>
         <Grid item xs={12} md={6}>
-          <FormControl fullWidth>
-            <InputLabel>{formData.role === 'DOCTOR' ? 'Gender (optional)' : 'Gender'}</InputLabel>
+          <FormControl 
+            fullWidth
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                bgcolor: 'white',
+                borderRadius: 2,
+                '&:hover': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9'
+                  }
+                },
+                '&.Mui-focused': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9',
+                    borderWidth: '2px'
+                  }
+                }
+              }
+            }}
+          >
+            <InputLabel sx={{ fontWeight: 600 }}>
+              {formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Gender (optional)' : 'Gender'}
+            </InputLabel>
             <Select
               value={formData.gender}
-              label={formData.role === 'DOCTOR' ? 'Gender (optional)' : 'Gender'}
+              label={formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Gender (optional)' : 'Gender'}
               onChange={onChange('gender')}
             >
               <MenuItem value="MALE">Male</MenuItem>
@@ -94,19 +231,45 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
             </Select>
           </FormControl>
         </Grid>
-        <Grid item xs={12} md={6}>
+        <Grid item xs={12} sx={{ 
+          display: 'flex', 
+          justifyContent: 'center'
+        }}>
           <TextField
-            label={formData.role === 'DOCTOR' ? 'Birth Date (optional)' : 'Birth Date'}
+            label={formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Birth Date (optional)' : 'Birth Date'}
             value={formatDobForDisplay(formData.date_of_birth)}
             onClick={() => setDobModalOpen(true)}
-            fullWidth
             InputLabelProps={{ shrink: true }}
             placeholder="Select Birth Date"
             inputProps={{ readOnly: true }}
+            sx={{
+              width: '100%',
+              maxWidth: '400px',
+              '& .MuiOutlinedInput-root': {
+                bgcolor: 'white',
+                borderRadius: 2,
+                cursor: 'pointer',
+                '&:hover': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9'
+                  }
+                },
+                '&.Mui-focused': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9',
+                    borderWidth: '2px'
+                  }
+                }
+              }
+            }}
           />
         </Grid>
         <Grid item xs={12}>
-          <Typography variant="subtitle2" sx={{ mt: 1 }}>
+          <Typography variant="subtitle2" sx={{ 
+            mb: 1.5,
+            fontWeight: 600,
+            color: '#475569'
+          }}>
             Address {formData.role === 'DOCTOR' ? '(required)' : formData.role === 'PATIENT' ? '(required)' : '(optional)'}
           </Typography>
           <PhilippineAddressSelector
@@ -116,23 +279,55 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
           />
         </Grid>
       </Grid>
-      <Typography variant="subtitle1">Account Details</Typography>
-      <Grid container spacing={2}>
-        <Grid item xs={12} md={6}>
-          <FormControl fullWidth>
-            <InputLabel>Role</InputLabel>
-            <Select
-              value={formData.role}
-              onChange={onChange('role')}
-              label="Role"
-            >
-              <MenuItem value="ADMIN">Admin</MenuItem>
-              <MenuItem value="DOCTOR">Doctor</MenuItem>
-              <MenuItem value="PATIENT">Patient</MenuItem>
-            </Select>
-          </FormControl>
+      </Box>
+      <Box sx={{ 
+        mt: 3, 
+        p: 2.5, 
+        bgcolor: '#f8fafc', 
+        borderRadius: 2, 
+        border: '1px solid #e5e7eb' 
+      }}>
+        <Typography variant="subtitle1" sx={{ 
+          fontWeight: 700, 
+          color: '#0f172a',
+          mb: 2,
+          fontSize: '1rem'
+        }}>
+          Account Details
+        </Typography>
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={6}>
+            <FormControl fullWidth>
+              <InputLabel sx={{ fontWeight: 600 }}>Role *</InputLabel>
+              <Select
+                value={formData.role}
+                onChange={onChange('role')}
+                label="Role *"
+                sx={{
+                  bgcolor: 'white',
+                  borderRadius: 2,
+                  '&:hover': {
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      borderColor: '#0ea5e9'
+                    }
+                  },
+                  '&.Mui-focused': {
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      borderColor: '#0ea5e9',
+                      borderWidth: '2px'
+                    }
+                  }
+                }}
+              >
+                <MenuItem value="ADMIN">Admin</MenuItem>
+                <MenuItem value="DOCTOR">Doctor</MenuItem>
+                <MenuItem value="PATIENT">Patient</MenuItem>
+                <MenuItem value="STAFF">Staff</MenuItem>
+              </Select>
+            </FormControl>
+          </Grid>
         </Grid>
-      </Grid>
+      </Box>
     </>
   );
 };
