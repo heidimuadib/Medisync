@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability } from '../modules/admin/admin.controller';
+import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability, getAllPatients, getAdminPatientMedicalRecords, createAdminPatientMedicalRecord, updateAdminPatientMedicalRecord, deleteAdminPatientMedicalRecord } from '../modules/admin/admin.controller';
 import { protect } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -13,6 +13,15 @@ router.get('/users/:id', protect, getUserById);
 router.post('/users', protect, createUser);
 router.put('/users/:id', protect, updateUser);
 router.delete('/users/:id', protect, deleteUser);
+
+// Patient management routes
+router.get('/patients', protect, getAllPatients);
+
+// Medical records routes
+router.get('/medical-records/patients/:patientId/records', protect, getAdminPatientMedicalRecords);
+router.post('/medical-records/patients/:patientId/records', protect, createAdminPatientMedicalRecord);
+router.put('/medical-records/patients/:patientId/records/:recordId', protect, updateAdminPatientMedicalRecord);
+router.delete('/medical-records/patients/:patientId/records/:recordId', protect, deleteAdminPatientMedicalRecord);
 
 // Doctor availability management routes
 router.get('/doctor-availability/:doctorId', protect, getDoctorAvailability);

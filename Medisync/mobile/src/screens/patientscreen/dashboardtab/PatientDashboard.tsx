@@ -1,160 +1,92 @@
-import React, { useState } from 'react';
+import React, { useMemo } from 'react';
 import { View, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { useAuth } from '../../../context/AuthContext';
-import { usePatient } from '../../../context/PatientContext';
 import Header from '../sharedUI/dashboard/mobileUI/Header';
-import Greeting from '../sharedUI/dashboard/mobileUI/Greeting';
 import TodayMedications from '../sharedUI/dashboard/mobileUI/TodayMedications';
 import QueueStatus from '../sharedUI/dashboard/mobileUI/QueueStatus';
 import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 import PatientSelectorModal from '../../sharedprofile/PatientSelectorModal';
-import axios from 'axios';
-import { getApiUrl } from '../../../utils/networkConfig';
-import { secureStorage } from '../../../utils/secureStorage';
+import { usePatientDashboard } from './usePatientDashboard';
+
+type QuickAction = {
+  id: string;
+  icon: string;
+  label: string;
+  description: string;
+  onPress: () => void;
+  highlight?: boolean;
+};
+
+const QuickActionCard: React.FC<QuickAction> = ({ icon, label, description, onPress, highlight }) => (
+  <TouchableOpacity
+    style={[styles.quickActionCard, highlight && styles.quickActionCardHighlight]}
+    onPress={onPress}
+    activeOpacity={0.92}
+  >
+    <Text style={[styles.quickActionIcon, highlight && styles.quickActionIconHighlight]}>{icon}</Text>
+    <Text style={[styles.quickActionLabel, highlight && styles.quickActionLabelHighlight]}>{label}</Text>
+    <Text style={[styles.quickActionDescription, highlight && styles.quickActionDescriptionHighlight]}>{description}</Text>
+  </TouchableOpacity>
+);
 
 export default function PatientDashboard() {
-  const navigation = useNavigation();
-  const { user } = useAuth();
-  const { selectedPatient, hasMultiplePatients, checkProfileCompletion: checkPatientProfileCompletion } = usePatient();
+  const {
+    user,
+    selectedPatient,
+    multiplePatients,
+    showProfileModal,
+    closeProfileModal,
+    modalActionType,
+    showPatientSelector,
+    openPatientSelector,
+    closePatientSelector,
+    handlePatientSelected,
+    handleNotificationsPress,
+    handleJoinQueue,
+    handleViewQueue,
+    handleReschedule,
+    handleViewAppointment,
+    handleCompleteProfile,
+    handleLogMedicine,
+    navigateToPatientManagement,
+    medications,
+  } = usePatientDashboard();
 
-  const [showProfileModal, setShowProfileModal] = useState(false);
-  const [showPatientSelector, setShowPatientSelector] = useState(false);
-  const [modalActionType, setModalActionType] = useState<'queue' | 'booking'>('queue');
-  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
-  const handleNotificationsPress = () => {
-    // TODO: Implement notifications
-    console.log('Notifications pressed');
-  };
+  const quickActions = useMemo<QuickAction[]>(() => {
+    const actions: QuickAction[] = [
+      {
+        id: 'joinQueue',
+        icon: '🎫',
+        label: 'Join Queue',
+        description: 'Check in for today’s visit',
+        onPress: handleJoinQueue,
+        highlight: true,
+      },
+      {
+        id: 'viewQueue',
+        icon: '📍',
+        label: 'View Queue',
+        description: 'Track your real-time status',
+        onPress: handleViewQueue,
+      },
+      {
+        id: 'appointments',
+        icon: '📅',
+        label: 'Appointments',
+        description: 'Review or reschedule visits',
+        onPress: handleReschedule,
+      },
+      {
+        id: 'profile',
+        icon: '👤',
+        label: 'Profile',
+        description: 'Update personal information',
+        onPress: handleCompleteProfile,
+      },
+    ];
 
-  const checkProfileCompletion = async (actionType: 'queue' | 'booking') => {
-    if (!selectedPatient) {
-      console.error('No patient selected');
-      return false;
-    }
-
-    try {
-      const isComplete = await checkPatientProfileCompletion(selectedPatient.id);
-      if (!isComplete) {
-        setModalActionType(actionType);
-        setShowProfileModal(true);
-        return false;
-      }
-      return true;
-    } catch (error) {
-      console.error('Error checking profile completion:', error);
-      setModalActionType(actionType);
-      setShowProfileModal(true);
-      return false;
-    }
-  };
-
-  const handleActionWithPatientSelection = (actionType: 'queue' | 'booking', action: () => void) => {
-    if (hasMultiplePatients()) {
-      // Show patient selector first
-      setModalActionType(actionType);
-      setPendingAction(action);
-      setShowPatientSelector(true);
-    } else {
-      // Direct action if only one patient
-      action();
-    }
-  };
-
-  const handlePatientSelected = async (patient: any) => {
-    setShowPatientSelector(false);
-    
-    // Check if selected patient's profile is complete
-    try {
-      const isComplete = await checkPatientProfileCompletion(patient.id);
-      if (!isComplete) {
-        setShowProfileModal(true);
-        return;
-      }
-      
-      // Execute pending action
-      if (pendingAction) {
-        pendingAction();
-        setPendingAction(null);
-      }
-    } catch (error) {
-      console.error('Error checking profile completion:', error);
-      setShowProfileModal(true);
-    }
-  };
-
-  const handleJoinQueue = async () => {
-    const action = async () => {
-      try {
-        const token = await secureStorage.getItem('access_token');
-        const { data } = await axios.get(getApiUrl('/auth/me'), {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!data?.profile_completed) {
-          setModalActionType('queue');
-          setShowProfileModal(true);
-          return;
-        }
-        (navigation as any).navigate('Queue');
-      } catch (err) {
-        setModalActionType('queue');
-        setShowProfileModal(true);
-      }
-    };
-
-    handleActionWithPatientSelection('queue', action);
-  };
-
-  const handleViewQueue = async () => {
-    const action = async () => {
-      try {
-        const token = await secureStorage.getItem('access_token');
-        const { data } = await axios.get(getApiUrl('/auth/me'), {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!data?.profile_completed) {
-          setModalActionType('queue');
-          setShowProfileModal(true);
-          return;
-        }
-        (navigation as any).navigate('Queue');
-      } catch (err) {
-        setModalActionType('queue');
-        setShowProfileModal(true);
-      }
-    };
-
-    handleActionWithPatientSelection('queue', action);
-  };
-
-  const handleReschedule = () => {
-    const action = () => {
-      (navigation as any).navigate('Appointments');
-    };
-
-    handleActionWithPatientSelection('booking', action);
-  };
-
-  const handleViewAppointment = async () => {
-    const isComplete = await checkProfileCompletion('booking');
-    if (isComplete) {
-      (navigation as any).navigate('Appointments');
-    }
-  };
-
-  const handleLogMedicine = () => {
-    // TODO: Implement medicine logging
-    console.log('Log medicine pressed');
-  };
-
-  const handleCompleteProfile = () => {
-    if (!selectedPatient) return;
-    navigation.navigate('PatientProfileSettingsScreen', {
-      patientId: selectedPatient.id,
-      patientName: `${selectedPatient.first_name} ${selectedPatient.last_name}`,
-    });
-  };
+    return actions;
+  }, [handleJoinQueue, handleViewQueue, handleReschedule, handleCompleteProfile]);
 
   return (
     <View style={styles.container}>
@@ -163,41 +95,62 @@ export default function PatientDashboard() {
         onNotificationsPress={handleNotificationsPress}
       />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Patient Selection Info */}
-        {hasMultiplePatients() && selectedPatient && (
-          <View style={styles.patientInfoContainer}>
-            <Text style={styles.patientInfoLabel}>Managing:</Text>
-            <TouchableOpacity 
-              style={styles.patientInfoCard}
-              onPress={() => setShowPatientSelector(true)}
+        <View style={styles.heroCard}>
+          <Text style={styles.heroGreeting}>Hi {user?.first_name || 'there'} 👋</Text>
+          <Text style={styles.heroSubtitle}>Here’s a quick snapshot of your MediSync health activity.</Text>
+
+          {selectedPatient && (
+            <View style={styles.heroPatientChip}>
+              <View style={styles.heroPatientInfo}>
+                <Text style={styles.heroPatientLabel}>Currently managing</Text>
+                <Text style={styles.heroPatientName}>
+                  {selectedPatient.first_name} {selectedPatient.last_name}
+                  {selectedPatient.relationship_to_user !== 'SELF' ? ` (${selectedPatient.relationship_to_user.toLowerCase()})` : ''}
+                </Text>
+              </View>
+              <TouchableOpacity style={styles.switchButton} onPress={openPatientSelector}>
+                <Text style={styles.switchButtonText}>Switch</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <View style={styles.heroStatsRow}>
+            <View style={[styles.heroStatCard, styles.heroStatCardMuted]}>
+              <Text style={styles.heroStatLabelMuted}>Medications today</Text>
+              <Text style={styles.heroStatValueLight}>{medications.length}</Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.heroStatCard, styles.heroStatAction]}
+              onPress={handleJoinQueue}
+              activeOpacity={0.92}
             >
-              <Text style={styles.patientInfoText}>
-                {selectedPatient.first_name} {selectedPatient.last_name}
-                {selectedPatient.relationship_to_user !== 'SELF' && 
-                  ` (${selectedPatient.relationship_to_user.toLowerCase()})`
-                }
-              </Text>
-              <Text style={styles.changePatientText}>Tap to change</Text>
+              <Text style={styles.heroStatLabelDark}>Queue</Text>
+              <Text style={styles.heroStatValueDark}>Join now</Text>
+              <Text style={styles.heroStatLink}>Tap to check-in</Text>
             </TouchableOpacity>
           </View>
-        )}
 
-        {/* Patient Management Link */}
-        {hasMultiplePatients() && (
-          <TouchableOpacity 
-            style={styles.managePatientsButton}
-            onPress={() => (navigation as any).navigate('PatientManagementScreen')}
-          >
-            <Text style={styles.managePatientsText}>👥 Manage Patients</Text>
-          </TouchableOpacity>
-        )}
-        
-        <Greeting name={user?.first_name} />
+          {multiplePatients && (
+            <TouchableOpacity style={styles.heroManageButton} onPress={navigateToPatientManagement}>
+              <Text style={styles.heroManageText}>👥 Manage dependents</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Quick actions</Text>
+          <View style={styles.quickActionsGrid}>
+            {quickActions.map((action) => (
+              <QuickActionCard key={action.id} {...action} />
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Today’s care</Text>
+        </View>
         <TodayMedications 
-          meds={[
-            { id: '1', name: 'Amoxicillin 500mg', time: '8:00 AM', status: 'taken' },
-            { id: '2', name: 'Vitamin D3 1000IU', time: '12:00 PM', status: 'upcoming' },
-          ]}
+          meds={medications}
           onLogMedicine={handleLogMedicine}
         />
         <QueueStatus 
@@ -217,10 +170,7 @@ export default function PatientDashboard() {
       {/* Patient Selector Modal */}
       <PatientSelectorModal
         visible={showPatientSelector}
-        onClose={() => {
-          setShowPatientSelector(false);
-          setPendingAction(null);
-        }}
+        onClose={closePatientSelector}
         onSelectPatient={handlePatientSelected}
         title={modalActionType === 'queue' ? 'Select Patient for Queue' : 'Select Patient for Appointment'}
         subtitle="Choose which patient this is for"
@@ -229,7 +179,7 @@ export default function PatientDashboard() {
       {/* Profile Completion Modal */}
       <ProfileCompletionModal
         visible={showProfileModal}
-        onClose={() => setShowProfileModal(false)}
+        onClose={closeProfileModal}
         actionType={modalActionType}
         onCompleteProfile={handleCompleteProfile}
       />
@@ -239,51 +189,97 @@ export default function PatientDashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
-  scrollContent: { paddingBottom: 24 },
-  patientInfoContainer: {
+  scrollContent: { paddingBottom: 32 },
+  heroCard: {
     marginHorizontal: 16,
     marginTop: 16,
-    marginBottom: 8,
+    marginBottom: 20,
+    padding: 20,
+    borderRadius: 18,
+    backgroundColor: '#1d4ed8',
+    overflow: 'hidden',
+    shadowColor: '#1d4ed8',
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
   },
-  patientInfoLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#6B7280',
-    marginBottom: 8,
-  },
-  patientInfoCard: {
-    backgroundColor: 'white',
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+  heroGreeting: { fontSize: 22, fontWeight: '700', color: '#ffffff' },
+  heroSubtitle: { fontSize: 14, color: 'rgba(255,255,255,0.78)', marginTop: 6, lineHeight: 20 },
+  heroPatientChip: {
+    marginTop: 18,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderRadius: 14,
+    padding: 14,
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
   },
-  patientInfoText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#1F2937',
+  heroPatientInfo: { flexShrink: 1, paddingRight: 12 },
+  heroPatientLabel: { fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
+  heroPatientName: { fontSize: 16, fontWeight: '700', color: '#ffffff', marginTop: 6, lineHeight: 22 },
+  switchButton: {
+    backgroundColor: '#ffffff',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 999,
   },
-  changePatientText: {
-    fontSize: 12,
-    color: '#3B82F6',
-    fontWeight: '500',
+  switchButtonText: { color: '#1d4ed8', fontWeight: '700' },
+  heroStatsRow: { flexDirection: 'row', marginTop: 18, gap: 12 },
+  heroStatCard: {
+    flex: 1,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
-  managePatientsButton: {
-    backgroundColor: 'white',
+  heroStatCardMuted: { backgroundColor: 'rgba(15, 23, 42, 0.25)' },
+  heroStatAction: {
+    backgroundColor: '#ffffff',
+    shadowColor: '#0f172a',
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  heroStatLabelMuted: { color: 'rgba(255,255,255,0.72)', fontSize: 12, textTransform: 'uppercase', fontWeight: '600' },
+  heroStatLabelDark: { color: '#0f172a', fontSize: 12, textTransform: 'uppercase', fontWeight: '700' },
+  heroStatValueLight: { color: '#ffffff', fontSize: 24, fontWeight: '800', marginTop: 6 },
+  heroStatValueDark: { color: '#1d4ed8', fontSize: 22, fontWeight: '800', marginTop: 6 },
+  heroStatLink: { color: '#1d4ed8', fontSize: 13, fontWeight: '600', marginTop: 8 },
+  heroManageButton: {
+    marginTop: 16,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    alignSelf: 'flex-start',
+  },
+  heroManageText: { color: '#ffffff', fontWeight: '600', fontSize: 14 },
+  section: { marginHorizontal: 16, marginBottom: 12 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginBottom: 12 },
+  quickActionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: -6,
+  },
+  quickActionCard: {
+    width: '48%',
+    marginHorizontal: 6,
+    marginBottom: 12,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
     padding: 16,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    alignItems: 'center',
+    shadowColor: '#0f172a',
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 3,
   },
-  managePatientsText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#3B82F6',
-  },
+  quickActionCardHighlight: { backgroundColor: '#1d4ed8' },
+  quickActionIcon: { fontSize: 20, marginBottom: 12 },
+  quickActionIconHighlight: { color: '#ffffff' },
+  quickActionLabel: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
+  quickActionLabelHighlight: { color: '#ffffff' },
+  quickActionDescription: { fontSize: 13, color: '#64748b', marginTop: 6, lineHeight: 18 },
+  quickActionDescriptionHighlight: { color: 'rgba(255,255,255,0.82)' },
 });

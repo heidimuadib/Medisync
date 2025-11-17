@@ -1,5 +1,5 @@
 import React from 'react';
-import { Grid, Container, Paper } from '@mui/material';
+import { Box, Container } from '@mui/material';
 import { useAdminMedicalRecords, CreateRecordData } from '../logic/useAdminMedicalRecords';
 import PatientsList from '../UI/PatientsList';
 import RecordsList from '../UI/RecordsList';
@@ -9,16 +9,23 @@ export default function AdminMedicalRecords() {
   const {
     patients,
     loadingPatients,
+    rawRecords,
     records,
     loadingRecords,
     selectedPatientId,
+    selectedPatient,
     isFormOpen,
     editingRecord,
-    searchTerm,
+    patientSearchTerm,
+    recordSearchTerm,
+    recordSortOrder,
     createRecordMutation,
     updateRecordMutation,
     deleteRecordMutation,
-    setSearchTerm,
+    setPatientSearchTerm,
+    handleRecordSearch,
+    handleRecordSortChange,
+    handleClearSelection,
     handleSelectPatient,
     handleOpenCreate,
     handleOpenEdit,
@@ -26,26 +33,68 @@ export default function AdminMedicalRecords() {
   } = useAdminMedicalRecords();
 
   return (
-    <Container maxWidth="xl" sx={{ py: 3 }}>
-      <Grid container spacing={3}>
-        <Grid item xs={12} md={4} lg={3}>
+    <Container
+      maxWidth="xl"
+      disableGutters
+      sx={{
+        py: 3,
+        px: { xs: 2, lg: 3 },
+        height: '100%',
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+        overflow: 'hidden',
+      }}
+    >
+      <Box
+        sx={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: { xs: 'column', md: 'row' },
+          gap: { xs: 2.5, md: 0 },
+          height: '100%',
+          overflow: 'hidden',
+        }}
+      >
+        <Box
+          sx={{
+            flexShrink: 0,
+            width: { xs: '100%', md: 380, lg: 420 },
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100%',
+            minHeight: 0,
+            overflow: 'hidden',
+          }}
+        >
           <PatientsList
             patients={patients}
             selectedPatientId={selectedPatientId}
-            searchTerm={searchTerm}
-            onSearch={setSearchTerm}
+            searchTerm={patientSearchTerm}
+            onSearch={setPatientSearchTerm}
             onSelect={handleSelectPatient}
+            onClearSelection={handleClearSelection}
+            loading={loadingPatients}
           />
-        </Grid>
-        <Grid item xs={12} md={8} lg={9}>
+        </Box>
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           <RecordsList
             records={records}
+            rawRecordsCount={rawRecords.length}
+            selectedPatientName={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : undefined}
+            selectedPatient={selectedPatient}
             onCreate={handleOpenCreate}
             onEdit={handleOpenEdit}
-            onDelete={(r) => deleteRecordMutation.mutate({ patientId: r.patient_id, recordId: r.id })}
+            onDelete={(r) => deleteRecordMutation.mutate({ patientId: r.patient_id, recordId: r.record_id })}
+            onSearch={handleRecordSearch}
+            searchTerm={recordSearchTerm}
+            sortOrder={recordSortOrder}
+            onSortChange={handleRecordSortChange}
+            loading={loadingRecords}
           />
-        </Grid>
-      </Grid>
+        </Box>
+      </Box>
 
       <RecordForm
         open={isFormOpen}
@@ -54,11 +103,9 @@ export default function AdminMedicalRecords() {
         onSubmit={async (data) => {
           if (!selectedPatientId) return;
           if (editingRecord) {
-            updateRecordMutation.mutate({ patientId: selectedPatientId, recordId: editingRecord.id, data });
+            updateRecordMutation.mutate({ patientId: selectedPatientId, recordId: editingRecord.record_id, data });
           } else {
-            if (data.title) {
-              createRecordMutation.mutate({ patientId: selectedPatientId, data: data as CreateRecordData });
-            }
+            createRecordMutation.mutate({ patientId: selectedPatientId, data: data as CreateRecordData });
           }
         }}
       />

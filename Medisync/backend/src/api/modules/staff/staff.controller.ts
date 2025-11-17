@@ -365,6 +365,43 @@ export const getAllPatientsForStaff = async (req: Request, res: Response) => {
             await applyPrimary(primaryRes.rows[0]);
           }
         }
+
+        // Additional fallbacks for partial dependents (NULL user_id and often no email)
+        if (!row.primary_first_name) {
+          // Strategy: created-at day heuristic similar to queue/doctor flows
+          if (!row.patient_user_id && row.created_at) {
+            const primaryByTimeRes = await pool.query(
+              `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+               FROM patients
+               WHERE user_id IS NULL
+                 AND relationship_to_user = 'SELF'
+                 AND email IS NOT NULL
+                 AND DATE(created_at) = DATE($1)
+               ORDER BY created_at DESC
+               LIMIT 5`,
+              [row.created_at]
+            );
+            if (primaryByTimeRes.rowCount && primaryByTimeRes.rowCount > 0) {
+              await applyPrimary(primaryByTimeRes.rows[0]);
+            }
+          }
+
+          // Last resort: pick any recent primary with email (best-effort association for display purposes)
+          if (!row.primary_first_name) {
+            const anyPrimaryRes = await pool.query(
+              `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+               FROM patients
+               WHERE user_id IS NULL
+                 AND relationship_to_user = 'SELF'
+                 AND email IS NOT NULL
+               ORDER BY created_at DESC
+               LIMIT 1`
+            );
+            if (anyPrimaryRes.rowCount && anyPrimaryRes.rowCount > 0) {
+              await applyPrimary(anyPrimaryRes.rows[0]);
+            }
+          }
+        }
       }
 
       return row;

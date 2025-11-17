@@ -13,14 +13,35 @@ export default function RecordForm({
   onSubmit: (data: CreateRecordData | UpdateRecordData) => Promise<void>;
   record: MedicalRecord | null;
 }) {
-  const [form, setForm] = useState<CreateRecordData>({ title: '', description: '' });
+  const [form, setForm] = useState<CreateRecordData>({
+    doctor_id: '',
+    appointment_id: '',
+    visit_date: '',
+    chief_complaint: '',
+    diagnosis: '',
+    treatment_prescription: '',
+    lab_requests: '',
+    notes: ''
+  });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (record) {
-      setForm({ title: record.title, description: record.description });
+      setForm({
+        chief_complaint: record.chief_complaint || '',
+        diagnosis: record.diagnosis || '',
+        treatment_prescription: record.treatment_prescription || '',
+        lab_requests: record.lab_requests || '',
+        notes: record.notes || ''
+      });
     } else {
-      setForm({ title: '', description: '' });
+      setForm({
+        chief_complaint: '',
+        diagnosis: '',
+        treatment_prescription: '',
+        lab_requests: '',
+        notes: ''
+      });
     }
   }, [record]);
 
@@ -41,17 +62,44 @@ export default function RecordForm({
       <form onSubmit={handleSubmit}>
         <DialogContent>
           <TextField
-            label="Title"
-            value={form.title}
-            onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value }))}
+            label="Chief Complaint"
+            value={form.chief_complaint}
+            onChange={(e) => setForm(prev => ({ ...prev, chief_complaint: e.target.value }))}
             required
             fullWidth
             sx={{ mb: 2 }}
           />
           <TextField
-            label="Description"
-            value={form.description}
-            onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))}
+            label="Diagnosis"
+            value={form.diagnosis}
+            onChange={(e) => setForm(prev => ({ ...prev, diagnosis: e.target.value }))}
+            multiline
+            minRows={2}
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Treatment/Prescription"
+            value={form.treatment_prescription}
+            onChange={(e) => setForm(prev => ({ ...prev, treatment_prescription: e.target.value }))}
+            multiline
+            minRows={2}
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Lab Requests"
+            value={form.lab_requests}
+            onChange={(e) => setForm(prev => ({ ...prev, lab_requests: e.target.value }))}
+            multiline
+            minRows={2}
+            fullWidth
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Notes"
+            value={form.notes}
+            onChange={(e) => setForm(prev => ({ ...prev, notes: e.target.value }))}
             multiline
             minRows={3}
             fullWidth

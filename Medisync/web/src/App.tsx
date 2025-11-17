@@ -6,7 +6,7 @@ import AdminUserPage from './pages/adminuser/user/AdminUser';
 import ProtectedRoute from './routing/ProtectedRoute';
 import AdminMedicalRecords from './pages/adminmedicalrecords/medicalrecords/AdminMedicalRecords';
 import AdminAppointments from './pages/adminappointments/appointments/AdminAppointments';
-import AdminPayment from './pages/adminpayment/payment/AdminPayment';
+import AdminVitals from './pages/adminvitals/AdminVitals';
 import AdminScheduleManagement from './pages/adminschedule/schedule/AdminScheduleManagement';
 import Sidebar from './sidebar/Sidebar';
 import { useAuth } from './context/AuthContext';
@@ -36,7 +36,17 @@ function AppRoutes() {
       {/* Sidebar - only show for authenticated users and not POS */}
       {user && !isPOS && <Sidebar />}
       {/* Main content area */}
-      <Box sx={{ flex: 1, ml: user && !isPOS ? 'var(--sidebar-width, 280px)' : 0, transition: 'margin-left 0.2s ease' }}>
+      <Box
+        sx={{
+          flex: 1,
+          ml: user && !isPOS ? 'var(--sidebar-width, 280px)' : 0,
+          transition: 'margin-left 0.2s ease',
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: '100vh',
+          height: '100vh',
+        }}
+      >
         <Routes>
           {/* Landing route: always send to login to avoid auto-jumping to any panel */}
           <Route path="/" element={<Navigate to="/login" replace />} />
@@ -72,9 +82,9 @@ function AppRoutes() {
               <AdminMedicalRecords />
             </ProtectedRoute>
           } />
-          <Route path="/admin/payments" element={
+          <Route path="/admin/vitals" element={
             <ProtectedRoute roles={['ADMIN','INVENTORY_ADMIN']}>
-              <AdminPayment />
+              <AdminVitals />
             </ProtectedRoute>
           } />
           {/* Inventory Routes */}

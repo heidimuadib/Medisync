@@ -7,7 +7,7 @@ import DashboardIcon from '@mui/icons-material/Dashboard';
 import PeopleIcon from '@mui/icons-material/People';
 import EventIcon from '@mui/icons-material/Event';
 import AssignmentIcon from '@mui/icons-material/Assignment';
-import PaymentIcon from '@mui/icons-material/Payment';
+import FavoriteIcon from '@mui/icons-material/Favorite';
 import ChatIcon from '@mui/icons-material/Chat';
 import QueueIcon from '@mui/icons-material/Queue';
 import PersonIcon from '@mui/icons-material/Person';
@@ -30,7 +30,7 @@ const Sidebar: React.FC = () => {
     { path: '/admin/appointments', label: 'Appointments', icon: <EventIcon /> },
     { path: '/admin/queueing', label: 'Queueing', icon: <QueueIcon /> },
     { path: '/admin/medical-records', label: 'Medical Records', icon: <AssignmentIcon /> },
-    { path: '/admin/payments', label: 'Payments', icon: <PaymentIcon /> },
+    { path: '/admin/vitals', label: 'Vitals', icon: <FavoriteIcon /> },
   ];
 
   const inventoryNavItems = [
