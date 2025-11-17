@@ -1,11 +1,13 @@
 ﻿import React from "react";
-import { Box, Chip, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, IconButton, Tooltip } from "@mui/material";
+import { Box, Chip, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, IconButton, Tooltip, Fade, Avatar } from "@mui/material";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SkipNextIcon from "@mui/icons-material/SkipNext";
 import ReplayIcon from "@mui/icons-material/Replay";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import PhoneIcon from "@mui/icons-material/Phone";
 import DoneIcon from "@mui/icons-material/Done";
+import PersonIcon from "@mui/icons-material/Person";
+import InboxIcon from "@mui/icons-material/Inbox";
 
 interface QueueEntry {
   id: string;
@@ -87,67 +89,179 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
     return actions;
   };
   return (
-    <TableContainer component={Paper} sx={{ borderRadius: 3, boxShadow: "0 12px 40px rgba(59,130,246,0.08)" }}>
+    <TableContainer 
+      component={Paper} 
+      sx={{ 
+        borderRadius: 3, 
+        boxShadow: "0 12px 40px rgba(59,130,246,0.08)",
+        overflow: 'hidden',
+      }}
+    >
       <Table>
         <TableHead>
-          <TableRow>
-            <TableCell sx={{ fontWeight: 700 }}>Queue No.</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>Patient</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>Type</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>Doctor</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-            <TableCell sx={{ fontWeight: 700 }}>Arrival</TableCell>
-            <TableCell sx={{ fontWeight: 700, textAlign: "right" }}>Actions</TableCell>
+          <TableRow sx={{ 
+            backgroundColor: 'grey.50',
+            '& .MuiTableCell-head': {
+              fontWeight: 600,
+              fontSize: '0.875rem',
+              color: 'text.primary',
+              borderBottom: '2px solid',
+              borderColor: 'divider',
+            }
+          }}>
+            <TableCell>Queue No.</TableCell>
+            <TableCell>Patient</TableCell>
+            <TableCell>Type</TableCell>
+            <TableCell>Doctor</TableCell>
+            <TableCell>Status</TableCell>
+            <TableCell>Arrival</TableCell>
+            <TableCell sx={{ textAlign: "right" }}>Actions</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {queue.length === 0 ? (
             <TableRow>
               <TableCell colSpan={7}>
-                <Box sx={{ textAlign: "center", py: 4 }}>
-                  <Typography color="text.secondary">No patients in queue right now.</Typography>
+                <Box sx={{ textAlign: "center", py: 8 }}>
+                  <Fade in={true} timeout={500}>
+                    <Box>
+                      <InboxIcon sx={{ fontSize: 64, color: 'text.disabled', mb: 2, opacity: 0.5 }} />
+                      <Typography variant="h6" color="text.secondary" sx={{ fontWeight: 500 }}>
+                        No patients in queue right now
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                        Patients will appear here when added to the queue
+                      </Typography>
+                    </Box>
+                  </Fade>
                 </Box>
               </TableCell>
             </TableRow>
           ) : (
-            queue.map((entry) => (
-              <TableRow key={entry.id} hover>
-                <TableCell>#{entry.queueNo}</TableCell>
+            queue.map((entry, index) => (
+              <Fade in={true} timeout={300 + index * 50} key={entry.id}>
+                <TableRow 
+                  hover
+                  sx={{
+                    transition: 'all 0.2s ease',
+                    '&:hover': {
+                      transform: 'scale(1.01)',
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                    },
+                    '& .MuiTableCell-root': {
+                      borderBottom: '1px solid rgba(0,0,0,0.08)',
+                    }
+                  }}
+                >
+                  <TableCell>
+                    <Box sx={{ 
+                      display: 'inline-flex', 
+                      alignItems: 'center', 
+                      justifyContent: 'center',
+                      width: 36,
+                      height: 36,
+                      borderRadius: 1.5,
+                      backgroundColor: 'primary.main',
+                      color: 'white',
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                    }}>
+                      #{entry.queueNo}
+                    </Box>
+                  </TableCell>
                 <TableCell>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <Avatar 
+                        sx={{ 
+                          width: 40, 
+                          height: 40,
+                          backgroundColor: 'primary.main',
+                        }}
+                      >
+                        <PersonIcon />
+                      </Avatar>
                   <Box>
-                    <Typography fontWeight={600}>{entry.patientName}</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {entry.type === "SELF" ? "Primary" : "Dependent"}
+                        <Typography fontWeight={600} sx={{ mb: 0.25 }}>
+                          {entry.patientName}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.75rem' }}>
+                          {entry.type === "SELF" ? "Primary Patient" : "Dependent"}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      label={entry.type}
+                      size="small"
+                      variant="outlined"
+                      sx={{
+                        fontWeight: 500,
+                        fontSize: '0.75rem',
+                      }}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                      {entry.doctorName}
                     </Typography>
-                  </Box>
                 </TableCell>
-                <TableCell>{entry.type}</TableCell>
-                <TableCell>{entry.doctorName}</TableCell>
                 <TableCell>
                   <Chip
                     label={entry.status.replace(/_/g, " ")}
                     color={statusColors[entry.status] ?? "default"}
                     size="small"
+                      sx={{
+                        fontWeight: 500,
+                        fontSize: '0.75rem',
+                        animation: entry.status === 'CALLING' ? 'pulse 2s infinite' : 'none',
+                        '@keyframes pulse': {
+                          '0%, 100%': { opacity: 1 },
+                          '50%': { opacity: 0.6 },
+                        },
+                      }}
                   />
                 </TableCell>
                 <TableCell>
-                  <Typography variant="body2">{entry.arrivalTime}</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem' }}>
+                      {entry.arrivalTime}
+                    </Typography>
                 </TableCell>
                 <TableCell align="right">
+                    <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
                   {getActionsForStatus(entry).map((actionItem) => (
-                    <Tooltip key={actionItem.action} title={actionItem.tooltip}>
+                        <Tooltip key={actionItem.action} title={actionItem.tooltip} arrow>
                       <IconButton
                         size="small"
                         onClick={() => handleAction(actionItem.action as any, entry)}
                         disabled={actionItem.disabled}
-                        color={actionItem.action === 'skip' ? 'warning' : actionItem.action === 'finishConsultation' || actionItem.action === 'markAsDone' ? 'success' : 'default'}
+                            sx={{
+                              transition: 'all 0.2s ease',
+                              '&:hover': {
+                                transform: 'scale(1.1)',
+                              },
+                              ...(actionItem.action === 'skip' && {
+                                color: 'warning.main',
+                                '&:hover': { backgroundColor: 'warning.light', color: 'warning.dark' }
+                              }),
+                              ...((actionItem.action === 'finishConsultation' || actionItem.action === 'markAsDone') && {
+                                color: 'success.main',
+                                '&:hover': { backgroundColor: 'success.light', color: 'success.dark' }
+                              }),
+                              ...(actionItem.action === 'callPatient' && {
+                                color: 'primary.main',
+                                '&:hover': { backgroundColor: 'primary.light', color: 'primary.dark' }
+                              }),
+                            }}
                       >
                         {actionItem.icon}
                     </IconButton>
                   </Tooltip>
                   ))}
+                    </Box>
                 </TableCell>
               </TableRow>
+              </Fade>
             ))
           )}
         </TableBody>

@@ -96,6 +96,7 @@ class QueueService {
     dateFrom?: string;
     dateTo?: string;
     patientName?: string;
+    doctorId?: string;
     doctorName?: string;
     search?: string;
     showPendingOnly?: boolean;
@@ -109,6 +110,7 @@ class QueueService {
     if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
     if (filters.dateTo) params.append('dateTo', filters.dateTo);
     if (filters.patientName) params.append('patientName', filters.patientName);
+    if (filters.doctorId) params.append('doctorId', filters.doctorId);
     if (filters.doctorName) params.append('doctorName', filters.doctorName);
     if (filters.search) params.append('search', filters.search);
     if (filters.showPendingOnly) params.append('showPendingOnly', 'true');

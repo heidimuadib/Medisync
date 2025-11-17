@@ -513,13 +513,6 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
       [actualDoctorId2]
     );
     
-    // Also log a test query to see ALL patients for this doctor (for debugging)
-    const testResult = await pool.query(
-      `SELECT COUNT(*) as total_patients FROM queue 
-       WHERE doctor_id = $1 AND queue_date = CURRENT_DATE`,
-      [actualDoctorId2]
-    );
-    
     const queue = queueResult.rows.map(row => ({
       id: row.id,
       queueNumber: row.queue_number,
@@ -1074,11 +1067,12 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       dateTo,
       patientName,
       doctorName,
+      doctorId,
       search,
       showPendingOnly,
       page = 1,
       limit = 20
-    } = req.query;
+    } = req.query as any;
 
     // Use database CURRENT_DATE for all queries (avoid timezone mismatches)
     
@@ -1173,17 +1167,22 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     }
 
     if (patientName) {
-      query += ` AND (p.first_name ILIKE $${paramCount} OR p.last_name ILIKE $${paramCount})`;
-      queryParams.push(`%${patientName}%`);
-      queryParams.push(`%${patientName}%`);
+      query += ` AND (p.first_name ILIKE $${paramCount} OR p.last_name ILIKE $${paramCount + 1})`;
+      queryParams.push(`%${patientName}%`, `%${patientName}%`);
       paramCount += 2;
     }
 
-    if (doctorName) {
-      query += ` AND (d.first_name ILIKE $${paramCount} OR d.last_name ILIKE $${paramCount})`;
-      queryParams.push(`%${doctorName}%`);
-      queryParams.push(`%${doctorName}%`);
-      paramCount += 2;
+    if (!doctorId && doctorName) {
+      query += ` AND ((d.first_name ILIKE $${paramCount} OR d.last_name ILIKE $${paramCount + 1}) OR (du.first_name ILIKE $${paramCount + 2} OR du.last_name ILIKE $${paramCount + 3}))`;
+      queryParams.push(`%${doctorName}%`, `%${doctorName}%`, `%${doctorName}%`, `%${doctorName}%`);
+      paramCount += 4;
+    }
+
+    if (doctorId) {
+      // Support both doctor record ID and user ID (frontend sends user IDs)
+      query += ` AND (qe.doctor_id = $${paramCount} OR qe.doctor_id IN (SELECT id FROM doctors WHERE user_id = $${paramCount}))`;
+      queryParams.push(doctorId);
+      paramCount++;
     }
 
     if (search) {
@@ -1257,17 +1256,22 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     }
 
     if (patientName) {
-      countQuery += ` AND (pu.first_name ILIKE $${countParamCount} OR pu.last_name ILIKE $${countParamCount})`;
-      countParams.push(`%${patientName}%`);
-      countParams.push(`%${patientName}%`);
+      countQuery += ` AND (pu.first_name ILIKE $${countParamCount} OR pu.last_name ILIKE $${countParamCount + 1})`;
+      countParams.push(`%${patientName}%`, `%${patientName}%`);
       countParamCount += 2;
     }
 
-    if (doctorName) {
-      countQuery += ` AND (du.first_name ILIKE $${countParamCount} OR du.last_name ILIKE $${countParamCount})`;
-      countParams.push(`%${doctorName}%`);
-      countParams.push(`%${doctorName}%`);
-      countParamCount += 2;
+    if (!doctorId && doctorName) {
+      countQuery += ` AND ((d.first_name ILIKE $${countParamCount} OR d.last_name ILIKE $${countParamCount + 1}) OR (du.first_name ILIKE $${countParamCount + 2} OR du.last_name ILIKE $${countParamCount + 3}))`;
+      countParams.push(`%${doctorName}%`, `%${doctorName}%`, `%${doctorName}%`, `%${doctorName}%`);
+      countParamCount += 4;
+    }
+
+    if (doctorId) {
+      // Support both doctor record ID and user ID (frontend sends user IDs)
+      countQuery += ` AND (qe.doctor_id = $${countParamCount} OR qe.doctor_id IN (SELECT id FROM doctors WHERE user_id = $${countParamCount}))`;
+      countParams.push(doctorId);
+      countParamCount++;
     }
 
     if (search) {

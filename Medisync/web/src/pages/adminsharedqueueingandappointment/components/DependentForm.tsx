@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, TextField, MenuItem, Typography, Alert } from '@mui/material';
+import { Box, TextField, MenuItem, Typography, Alert, Paper } from '@mui/material';
 import DatePicker from './DatePicker';
 import GenderSelect from './GenderSelect';
 import PhilippineAddressSelector, { AddressValue } from '../../adminuser/Ui/PhilippineAddressSelector';
@@ -59,51 +59,77 @@ export default function DependentForm({
         <TextField label="First Name *" value={firstName} onChange={(e) => onFirstNameChange(e.target.value)} fullWidth required />
         <TextField label="Last Name *" value={lastName} onChange={(e) => onLastNameChange(e.target.value)} fullWidth required />
       </Box>
-      <TextField label="Relationship *" select value={relationship} onChange={(e) => onRelationshipChange(e.target.value)} fullWidth required>
-        <MenuItem value="">Select</MenuItem>
-        <MenuItem value="SON">Son</MenuItem>
-        <MenuItem value="DAUGHTER">Daughter</MenuItem>
-        <MenuItem value="SPOUSE">Spouse</MenuItem>
-        <MenuItem value="PARENT">Parent</MenuItem>
-        <MenuItem value="SIBLING">Sibling</MenuItem>
-        <MenuItem value="OTHER">Other</MenuItem>
-      </TextField>
-      <TextField label="Phone" value={phone} onChange={(e) => onPhoneChange(e.target.value)} fullWidth />
       <Box sx={{ display: 'flex', gap: 2 }}>
+        <TextField label="Relationship *" select value={relationship} onChange={(e) => onRelationshipChange(e.target.value)} fullWidth required>
+          <MenuItem value="">Select</MenuItem>
+          <MenuItem value="SON">Son</MenuItem>
+          <MenuItem value="DAUGHTER">Daughter</MenuItem>
+          <MenuItem value="SPOUSE">Spouse</MenuItem>
+          <MenuItem value="PARENT">Parent</MenuItem>
+          <MenuItem value="SIBLING">Sibling</MenuItem>
+          <MenuItem value="OTHER">Other</MenuItem>
+        </TextField>
         <GenderSelect value={gender} onChange={onGenderChange} />
-        <DatePicker
-          year={dobYear}
-          month={dobMonth}
-          day={dobDay}
-          onYearChange={(y) => {
-            onDobYearChange(y);
-            const months = dobHelpers.availableMonths;
-            if (dobMonth > months.length) {
-              onDobMonthChange(months[months.length - 1]);
-            }
-          }}
-          onMonthChange={(m) => {
-            onDobMonthChange(m);
-            const days = dobHelpers.availableDays;
-            if (dobDay > days.length) {
-              onDobDayChange(days[days.length - 1]);
-            }
-          }}
-          onDayChange={onDobDayChange}
-          availableYears={dobHelpers.availableYears}
-          availableMonths={dobHelpers.availableMonths}
-          availableDays={dobHelpers.availableDays}
-          label="Date of Birth"
-          variant="dob"
-        />
       </Box>
-      <Typography variant="body2" color="text.secondary">Address</Typography>
-      {emailExists && autoAddress && (
-        <Alert severity="info" sx={{ mb: 1 }}>
-          Using primary address by default: {autoAddress}
-        </Alert>
-      )}
-      <PhilippineAddressSelector value={addressParts} onChange={onAddressChange} required={false} />
+      <TextField label="Phone" value={phone} onChange={(e) => onPhoneChange(e.target.value)} fullWidth />
+      <DatePicker
+        year={dobYear}
+        month={dobMonth}
+        day={dobDay}
+        onYearChange={(y) => {
+          onDobYearChange(y);
+          const months = dobHelpers.availableMonths;
+          if (dobMonth > months.length) {
+            onDobMonthChange(months[months.length - 1]);
+          }
+        }}
+        onMonthChange={(m) => {
+          onDobMonthChange(m);
+          const days = dobHelpers.availableDays;
+          if (dobDay > days.length) {
+            onDobDayChange(days[days.length - 1]);
+          }
+        }}
+        onDayChange={onDobDayChange}
+        availableYears={dobHelpers.availableYears}
+        availableMonths={dobHelpers.availableMonths}
+        availableDays={dobHelpers.availableDays}
+        label="Date of Birth"
+        variant="dob"
+      />
+      <Box sx={{ mt: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
+            Address
+          </Typography>
+        </Box>
+        {emailExists && autoAddress && (
+          <Alert 
+            severity="info" 
+            sx={{ 
+              mb: 1.5,
+              borderRadius: 1.5,
+              '& .MuiAlert-message': {
+                fontSize: '0.875rem',
+              }
+            }}
+          >
+            Using primary address by default: <strong>{autoAddress}</strong>
+          </Alert>
+        )}
+        <Paper 
+          elevation={0}
+          sx={{ 
+            p: 2,
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 2,
+            backgroundColor: 'grey.50',
+          }}
+        >
+          <PhilippineAddressSelector value={addressParts} onChange={onAddressChange} required={false} compact={true} />
+        </Paper>
+      </Box>
     </>
   );
 }

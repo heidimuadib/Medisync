@@ -1,10 +1,14 @@
-﻿import React, { useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import QueueFilters from "./QueueFilters";
 import QueueList from "./QueueList";
 import ManualBookingDrawer from "../adminsharedqueueingandappointment/components/SharedManualDrawer";
-import { Box, Container } from "@mui/material";
+import { Box, Container, Grid, Typography, Card, CardContent, CircularProgress, Fade } from "@mui/material";
 import { useAdminDoctors } from "../adminsharedqueueingandappointment/hooks/useAdminDoctors";
 import { useAdminQueue } from "../adminsharedqueueingandappointment/hooks/useAdminQueue";
+import PeopleIcon from "@mui/icons-material/People";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import LocalHospitalIcon from "@mui/icons-material/LocalHospital";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 
 export default function AdminQueueing() {
   const [isManualDrawerOpen, setIsManualDrawerOpen] = useState(false);
@@ -17,7 +21,10 @@ export default function AdminQueueing() {
   // Fetch queue data with filters
   const queueFilters = useMemo(() => ({
     status: selectedStatus !== "ALL" ? selectedStatus : undefined,
-    doctorName: selectedDoctor !== "ALL" ? doctors.find(d => d.id === selectedDoctor)?.first_name + " " + doctors.find(d => d.id === selectedDoctor)?.last_name : undefined,
+    doctorId: selectedDoctor !== "ALL" ? selectedDoctor : undefined,
+    doctorName: selectedDoctor !== "ALL" ? (
+      (doctors.find(d => d.id === selectedDoctor)?.first_name || '') + ' ' + (doctors.find(d => d.id === selectedDoctor)?.last_name || '')
+    ).trim() || undefined : undefined,
   }), [selectedDoctor, selectedStatus, doctors]);
 
   const { queue, isLoading: loadingQueue, refetch, skipQueue, startConsultation, finishConsultation, recallQueue, markArrived, callPatient, markAsNoShow } = useAdminQueue(queueFilters);
@@ -81,9 +88,18 @@ export default function AdminQueueing() {
     return result;
   }, [queue]);
 
+  // Calculate statistics
+  const stats = useMemo(() => {
+    const total = transformedQueue.length;
+    const waiting = transformedQueue.filter(q => q.status === 'WAITING').length;
+    const inProgress = transformedQueue.filter(q => ['ARRIVED', 'CALLING', 'SERVING'].includes(q.status)).length;
+    const completed = transformedQueue.filter(q => q.status === 'DONE').length;
+    return { total, waiting, inProgress, completed };
+  }, [transformedQueue]);
+
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Box sx={{ mb: 3 }}>
+    <Container maxWidth="xl" sx={{ py: 4 }}>
+      <Box sx={{ mb: 4 }}>
         <QueueFilters
           selectedDoctor={selectedDoctor}
           setSelectedDoctor={setSelectedDoctor}
@@ -94,7 +110,149 @@ export default function AdminQueueing() {
           doctors={doctors}
         />
       </Box>
+
+      {/* Statistics Cards */}
+      <Grid container spacing={3} sx={{ mb: 4 }}>
+        <Grid item xs={12} sm={6} md={3}>
+          <Fade in={true} timeout={300}>
+            <Card
+              sx={{
+                backgroundColor: 'background.paper',
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                transition: 'all 0.2s',
+                '&:hover': {
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
+                  borderColor: 'primary.main',
+                },
+              }}
+            >
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5, color: 'text.primary' }}>
+                      {stats.total}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Total in Queue
+                    </Typography>
+                  </Box>
+                  <PeopleIcon sx={{ fontSize: 40, color: 'primary.main', opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Fade>
+        </Grid>
+
+        <Grid item xs={12} sm={6} md={3}>
+          <Fade in={true} timeout={400}>
+            <Card
+              sx={{
+                backgroundColor: 'background.paper',
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                transition: 'all 0.2s',
+                '&:hover': {
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
+                  borderColor: 'warning.main',
+                },
+              }}
+            >
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5, color: 'text.primary' }}>
+                      {stats.waiting}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Waiting
+                    </Typography>
+                  </Box>
+                  <AccessTimeIcon sx={{ fontSize: 40, color: 'warning.main', opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Fade>
+        </Grid>
+
+        <Grid item xs={12} sm={6} md={3}>
+          <Fade in={true} timeout={500}>
+            <Card
+              sx={{
+                backgroundColor: 'background.paper',
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                transition: 'all 0.2s',
+                '&:hover': {
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
+                  borderColor: 'info.main',
+                },
+              }}
+            >
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5, color: 'text.primary' }}>
+                      {stats.inProgress}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      In Progress
+                    </Typography>
+                  </Box>
+                  <LocalHospitalIcon sx={{ fontSize: 40, color: 'info.main', opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Fade>
+        </Grid>
+
+        <Grid item xs={12} sm={6} md={3}>
+          <Fade in={true} timeout={600}>
+            <Card
+              sx={{
+                backgroundColor: 'background.paper',
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 2,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+                transition: 'all 0.2s',
+                '&:hover': {
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
+                  borderColor: 'success.main',
+                },
+              }}
+            >
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5, color: 'text.primary' }}>
+                      {stats.completed}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Completed
+                    </Typography>
+                  </Box>
+                  <CheckCircleIcon sx={{ fontSize: 40, color: 'success.main', opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Fade>
+        </Grid>
+      </Grid>
+
+      {/* Queue List */}
       <Box>
+        {loadingQueue ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+            <CircularProgress size={48} />
+          </Box>
+        ) : (
         <QueueList queue={transformedQueue} onAction={async (action, entry) => {
           try {
             switch (action) {
@@ -126,7 +284,9 @@ export default function AdminQueueing() {
             console.error('Error performing queue action:', error);
           }
         }} />
+        )}
       </Box>
+
       <ManualBookingDrawer
         open={isManualDrawerOpen}
         onClose={() => setIsManualDrawerOpen(false)}

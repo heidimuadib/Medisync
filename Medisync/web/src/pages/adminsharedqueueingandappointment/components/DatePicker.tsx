@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Typography, Paper } from '@mui/material';
+import { Box, Typography, Paper, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 
 interface DatePickerProps {
   year: number;
@@ -15,6 +16,11 @@ interface DatePickerProps {
   variant?: 'dob' | 'appointment';
 }
 
+const monthNames = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+];
+
 export default function DatePicker({
   year,
   month,
@@ -28,98 +34,87 @@ export default function DatePicker({
   label,
   variant = 'dob',
 }: DatePickerProps) {
-  const isDob = variant === 'dob';
-  const headerVariant = isDob ? 'caption' : 'subtitle2';
-  const itemVariant = isDob ? 'caption' : 'body2';
-  const padding = isDob ? 0.75 : 1;
-  const maxHeight = isDob ? 120 : 150;
-  const paperPadding = isDob ? 1.5 : 2;
-  const gap = isDob ? 0.5 : 1;
-
   return (
     <Box sx={{ flex: 1 }}>
       {label && (
-        <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
-          {label}
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+          <CalendarTodayIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+          <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
+            {label}
+          </Typography>
+        </Box>
       )}
-      <Paper sx={{ p: paperPadding, display: 'flex', gap, maxHeight: isDob ? 150 : 200 }}>
-        {/* Year Column */}
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <Typography variant={headerVariant} sx={{ textAlign: 'center', fontWeight: 'bold', mb: isDob ? 0.5 : 1 }}>
-            Year
-          </Typography>
-          <Box sx={{ overflowY: 'auto', maxHeight, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+      <Paper 
+        elevation={0}
+        sx={{ 
+          p: 2, 
+          display: 'flex', 
+          gap: 1.5,
+          border: '1px solid',
+          borderColor: 'divider',
+          borderRadius: 2,
+          backgroundColor: 'background.paper',
+        }}
+      >
+        {/* Year Select */}
+        <FormControl size="small" sx={{ flex: 1, minWidth: 100 }}>
+          <InputLabel id="year-label">Year</InputLabel>
+          <Select
+            labelId="year-label"
+            value={year}
+            label="Year"
+            onChange={(e) => onYearChange(Number(e.target.value))}
+            sx={{
+              borderRadius: 1.5,
+            }}
+          >
             {availableYears.map((y: number) => (
-              <Box
-                key={y}
-                onClick={() => onYearChange(y)}
-                sx={{
-                  p: padding,
-                  textAlign: 'center',
-                  cursor: 'pointer',
-                  backgroundColor: year === y ? 'primary.light' : 'transparent',
-                  color: year === y ? 'primary.main' : 'text.primary',
-                  '&:hover': { backgroundColor: year === y ? 'primary.light' : 'action.hover' },
-                }}
-              >
-                <Typography variant={itemVariant}>{y}</Typography>
-              </Box>
+              <MenuItem key={y} value={y}>
+                {y}
+              </MenuItem>
             ))}
-          </Box>
-        </Box>
+          </Select>
+        </FormControl>
 
-        {/* Month Column */}
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <Typography variant={headerVariant} sx={{ textAlign: 'center', fontWeight: 'bold', mb: isDob ? 0.5 : 1 }}>
-            Month
-          </Typography>
-          <Box sx={{ overflowY: 'auto', maxHeight, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+        {/* Month Select */}
+        <FormControl size="small" sx={{ flex: 1, minWidth: 100 }}>
+          <InputLabel id="month-label">Month</InputLabel>
+          <Select
+            labelId="month-label"
+            value={month}
+            label="Month"
+            onChange={(e) => onMonthChange(Number(e.target.value))}
+            sx={{
+              borderRadius: 1.5,
+            }}
+          >
             {availableMonths.map((m: number) => (
-              <Box
-                key={m}
-                onClick={() => onMonthChange(m)}
-                sx={{
-                  p: padding,
-                  textAlign: 'center',
-                  cursor: 'pointer',
-                  backgroundColor: month === m ? 'primary.light' : 'transparent',
-                  color: month === m ? 'primary.main' : 'text.primary',
-                  '&:hover': { backgroundColor: month === m ? 'primary.light' : 'action.hover' },
-                }}
-              >
-                <Typography variant={itemVariant}>
-                  {new Date(2000, m - 1, 1).toLocaleDateString('en-US', { month: 'short' })}
-                </Typography>
-              </Box>
+              <MenuItem key={m} value={m}>
+                {monthNames[m - 1]}
+              </MenuItem>
             ))}
-          </Box>
-        </Box>
+          </Select>
+        </FormControl>
 
-        {/* Day Column */}
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <Typography variant={headerVariant} sx={{ textAlign: 'center', fontWeight: 'bold', mb: isDob ? 0.5 : 1 }}>
-            Day
-          </Typography>
-          <Box sx={{ overflowY: 'auto', maxHeight, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+        {/* Day Select */}
+        <FormControl size="small" sx={{ flex: 1, minWidth: 80 }}>
+          <InputLabel id="day-label">Day</InputLabel>
+          <Select
+            labelId="day-label"
+            value={day}
+            label="Day"
+            onChange={(e) => onDayChange(Number(e.target.value))}
+            sx={{
+              borderRadius: 1.5,
+            }}
+          >
             {availableDays.map((d: number) => (
-              <Box
-                key={d}
-                onClick={() => onDayChange(d)}
-                sx={{
-                  p: padding,
-                  textAlign: 'center',
-                  cursor: 'pointer',
-                  backgroundColor: day === d ? 'primary.light' : 'transparent',
-                  color: day === d ? 'primary.main' : 'text.primary',
-                  '&:hover': { backgroundColor: day === d ? 'primary.light' : 'action.hover' },
-                }}
-              >
-                <Typography variant={itemVariant}>{d}</Typography>
-              </Box>
+              <MenuItem key={d} value={d}>
+                {d}
+              </MenuItem>
             ))}
-          </Box>
-        </Box>
+          </Select>
+        </FormControl>
       </Paper>
     </Box>
   );

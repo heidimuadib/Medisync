@@ -19,9 +19,10 @@ interface Props {
   value: AddressValue;
   onChange: (val: AddressValue) => void;
   required?: boolean;
+  compact?: boolean; // When true, Province and City are on same row
 }
 
-export default function PhilippineAddressSelector({ value, onChange, required }: Props) {
+export default function PhilippineAddressSelector({ value, onChange, required, compact = false }: Props) {
   const [provinces, setProvinces] = useState<Province[]>([]);
   const [cities, setCities] = useState<City[]>([]);
   const [barangays, setBarangays] = useState<Barangay[]>([]);
@@ -103,6 +104,59 @@ export default function PhilippineAddressSelector({ value, onChange, required }:
     const addressString = `${barangayName}, ${cityName}, ${provinceName}`;
     onChange({ province: selectedProvince, city: selectedCity, barangay: barangayCode, addressString });
   };
+
+  if (compact) {
+    return (
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', gap: 2 }}>
+          <FormControl sx={{ flex: 1 }} required={required}>
+            <InputLabel>Province</InputLabel>
+            <Select
+              label="Province"
+              value={selectedProvince}
+              onChange={(e) => handleProvince(e.target.value as string)}
+            >
+              {provinces.map((prov) => (
+                <MenuItem key={prov.code} value={prov.code}>
+                  {prov.name}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControl sx={{ flex: 1 }} required={required}>
+            <InputLabel>City / Municipality</InputLabel>
+            <Select
+              label="City / Municipality"
+              value={selectedCity}
+              onChange={(e) => handleCity(e.target.value as string)}
+              disabled={!selectedProvince}
+            >
+              {cities.map((city) => (
+                <MenuItem key={city.code} value={city.code}>
+                  {city.name}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Box>
+        <FormControl fullWidth required={required}>
+          <InputLabel>Barangay</InputLabel>
+          <Select
+            label="Barangay"
+            value={selectedBarangay}
+            onChange={(e) => handleBarangay(e.target.value as string)}
+            disabled={!selectedCity}
+          >
+            {barangays.map((bgy) => (
+              <MenuItem key={bgy.code} value={bgy.code}>
+                {bgy.name}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>

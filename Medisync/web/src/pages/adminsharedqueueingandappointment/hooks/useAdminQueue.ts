@@ -7,6 +7,7 @@ export interface UseAdminQueueFilters {
   dateFrom?: string;
   dateTo?: string;
   patientName?: string;
+  doctorId?: string;
   doctorName?: string;
   search?: string;
   showPendingOnly?: boolean;

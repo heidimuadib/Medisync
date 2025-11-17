@@ -708,7 +708,7 @@ export default function ManualBookingDrawer({
 
   const steps: BookingStep[] = ['patient', 'appointment', 'confirm'];
   const stepLabels = mode === 'queueing' 
-    ? ['Patient Information', 'Queueing Details', 'Confirm']
+    ? ['Patient Information', 'Queue Details', 'Confirm']
     : ['Patient Information', 'Appointment Details', 'Confirm'];
 
   return (
@@ -772,10 +772,10 @@ export default function ManualBookingDrawer({
             {/* After email check, choose SELF/DEPENDENT */}
             {emailChecked && (
               <FormControl fullWidth>
-                <InputLabel>Appointment For *</InputLabel>
+                <InputLabel>{mode === 'queueing' ? 'Queue Entry For *' : 'Appointment For *'}</InputLabel>
                 <Select
                   value={target}
-                  label="Appointment For *"
+                  label={mode === 'queueing' ? 'Queue Entry For *' : 'Appointment For *'}
                   onChange={(e) => {
                     const val = e.target.value as 'SELF' | 'DEPENDENT';
                     setTarget(val);
@@ -788,7 +788,13 @@ export default function ManualBookingDrawer({
                   <MenuItem value="DEPENDENT">Dependent</MenuItem>
                 </Select>
                 <FormHelperText>
-                  {emailExists ? 'Email found. Please confirm the patient details below.' : 'Email not found. You will need to provide details.'}
+                  {emailExists
+                    ? mode === 'queueing'
+                      ? 'Email found. Choose who will be added to the queue.'
+                      : 'Email found. Please confirm the patient details below.'
+                    : mode === 'queueing'
+                      ? 'Email not found. Provide details to add this person to the queue.'
+                      : 'Email not found. You will need to provide details.'}
                 </FormHelperText>
               </FormControl>
             )}

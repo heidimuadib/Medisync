@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, TextField, Typography } from '@mui/material';
+import { Box, TextField, Typography, Paper } from '@mui/material';
 import DatePicker from './DatePicker';
 import GenderSelect from './GenderSelect';
 import PhilippineAddressSelector, { AddressValue } from '../../adminuser/Ui/PhilippineAddressSelector';
@@ -82,8 +82,25 @@ export default function PrimaryPatientForm({
           variant="dob"
         />
       </Box>
-      <Typography variant="body2" color="text.secondary">Address</Typography>
-      <PhilippineAddressSelector value={addressParts} onChange={onAddressChange} required={false} />
+      <Box sx={{ mt: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
+            Address
+          </Typography>
+        </Box>
+        <Paper 
+          elevation={0}
+          sx={{ 
+            p: 2,
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 2,
+            backgroundColor: 'grey.50',
+          }}
+        >
+          <PhilippineAddressSelector value={addressParts} onChange={onAddressChange} required={false} compact={true} />
+        </Paper>
+      </Box>
     </>
   );
 }
