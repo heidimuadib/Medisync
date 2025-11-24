@@ -78,7 +78,7 @@ export default function AppointmentCalendar({
           // Set as all-day events (start at midnight, end at end of day)
           const startTime = new Date(appointmentDate);
           startTime.setHours(0, 0, 0, 0); // Start of day
-          
+
           const endTime = new Date(appointmentDate);
           endTime.setHours(23, 59, 59, 999); // End of day
 
@@ -260,8 +260,17 @@ export default function AppointmentCalendar({
   }
 
   return (
-    <Paper sx={{ display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ flex: 1, minHeight: '600px' }}>
+    <Paper sx={{
+      display: 'flex',
+      flexDirection: 'column',
+      borderRadius: '24px',
+      background: 'rgba(255, 255, 255, 0.8)',
+      backdropFilter: 'blur(20px)',
+      border: '1px solid rgba(255, 255, 255, 0.5)',
+      boxShadow: '0 20px 50px rgba(0,0,0,0.05)',
+      overflow: 'hidden'
+    }}>
+      <Box sx={{ flex: 1, minHeight: '600px', p: 2 }}>
         <Calendar
           localizer={localizer}
           events={events}
@@ -303,9 +312,8 @@ export default function AppointmentCalendar({
           alignItems: 'center',
           gap: 3,
           p: 2,
-          borderTop: 1,
-          borderColor: 'divider',
-          bgcolor: 'background.paper',
+          borderTop: '1px solid rgba(226, 232, 240, 0.8)',
+          background: 'linear-gradient(180deg, rgba(248,250,252,0.8) 0%, rgba(241,245,249,0.8) 100%)'
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -316,9 +324,10 @@ export default function AppointmentCalendar({
               borderRadius: '50%',
               bgcolor: '#10B981', // Green for approved
               border: '1px solid #059669',
+              boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.2)'
             }}
           />
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ fontWeight: 600, color: '#1e293b' }}>
             Approved
           </Typography>
         </Box>
@@ -330,9 +339,10 @@ export default function AppointmentCalendar({
               borderRadius: '50%',
               bgcolor: '#FBBF24', // Yellow for pending
               border: '1px solid #F59E0B',
+              boxShadow: '0 0 0 2px rgba(251, 191, 36, 0.2)'
             }}
           />
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ fontWeight: 600, color: '#1e293b' }}>
             Pending
           </Typography>
         </Box>
@@ -344,9 +354,10 @@ export default function AppointmentCalendar({
               borderRadius: '50%',
               bgcolor: '#EF4444', // Red for cancelled
               border: '1px solid #DC2626',
+              boxShadow: '0 0 0 2px rgba(239, 68, 68, 0.2)'
             }}
           />
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ fontWeight: 600, color: '#1e293b' }}>
             Cancelled
           </Typography>
         </Box>

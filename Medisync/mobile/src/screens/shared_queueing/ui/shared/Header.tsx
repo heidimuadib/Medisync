@@ -6,11 +6,11 @@ interface HeaderProps {
   showDateTime?: boolean;
 }
 
-export default function Header({ title = 'MediSync', showDateTime = true }: HeaderProps) {
+export default function Header({ title = 'Queueing', showDateTime = true }: HeaderProps) {
   return (
     <View style={styles.header}>
-      <Text style={styles.leftTitle}>Medisync</Text>
-      <Text style={styles.rightTitle}>Queueing</Text>
+      <Text style={styles.leftTitle}>Queueing</Text>
+      <Text style={styles.rightTitle}>Quick • Reliable • Secure</Text>
     </View>
   );
 }

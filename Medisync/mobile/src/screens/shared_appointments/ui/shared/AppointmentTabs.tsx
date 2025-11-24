@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, memo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { RefreshCw, Plus } from 'lucide-react-native';
 import { appointmentTheme } from '../../theme';
 
 export interface AppointmentTab {
@@ -117,9 +118,7 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
             onPress={handleSwitchPress}
             activeOpacity={0.7}
           >
-            <Text style={styles.switchButtonText}>
-              🔄
-            </Text>
+            <RefreshCw size={18} {...({ color: '#6B7280' } as any)} />
           </TouchableOpacity>
 
           {/* Add (+) button */}
@@ -129,7 +128,7 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
               onPress={onAdd}
               activeOpacity={0.7}
             >
-              <Text style={styles.addButtonText}>+</Text>
+              <Plus size={24} {...({ color: '#fff' } as any)} />
             </TouchableOpacity>
           )}
         </View>

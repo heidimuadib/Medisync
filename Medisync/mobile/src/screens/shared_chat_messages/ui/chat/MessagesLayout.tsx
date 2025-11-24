@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Contact } from '../../types/chat.types';
 import ChatSettingsModal from '../settings/ChatSettingsModal';
 import { Ionicons } from '@expo/vector-icons';
+import { User } from 'lucide-react-native';
 
 interface Props {
   userName?: string;
@@ -46,7 +47,7 @@ export default function MessagesLayout(props: Props) {
         }
       }
     });
-    
+
     const list = Array.from(contactMap.values());
     list.sort((a: any, b: any) => {
       const ta = a?.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
@@ -66,7 +67,7 @@ export default function MessagesLayout(props: Props) {
     const src = (conversations && conversations.length ? conversations : contacts);
     // Create a hash of contact IDs and last message times to detect changes
     const contactsHash = src.map(c => `${c.id}-${c.lastMessageTime || ''}-${c.lastMessage || ''}-${c.lastMessageSenderId || ''}-${c.unreadCount || 0}`).join('|');
-    
+
     // Only update if hash actually changed
     if (contactsHash !== prevContactsHashRef.current) {
       prevContactsHashRef.current = contactsHash;
@@ -97,7 +98,7 @@ export default function MessagesLayout(props: Props) {
           sub?.remove?.();
         };
       }
-    } catch {}
+    } catch { }
 
     return () => {
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
@@ -123,131 +124,141 @@ export default function MessagesLayout(props: Props) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.menuButton} onPress={() => setSettingsVisible(true)}>
-          <Text style={styles.menuIcon}>☰</Text>
-        </TouchableOpacity>
-        {staffSelector && (
-          <View style={styles.staffSelectorContainer}>
-            {staffSelector}
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.menuButton} onPress={() => setSettingsVisible(true)}>
+            <Text style={styles.menuIcon}>☰</Text>
+          </TouchableOpacity>
+          {staffSelector && (
+            <View style={styles.staffSelectorContainer}>
+              {staffSelector}
+            </View>
+          )}
+          <View style={styles.titleContainer}>
+            <Text style={styles.title}>Messages</Text>
+          </View>
+        </View>
+
+        {/* Search - Only show when there are contacts */}
+        {data.length > 0 && (
+          <View style={styles.searchWrap}>
+            <TextInput
+              value={searchQuery}
+              onChangeText={onSearchChange}
+              placeholder="Search"
+              placeholderTextColor="#64748b"
+              style={styles.searchInput}
+            />
           </View>
         )}
-        <View style={styles.titleContainer}>
-          <Text style={styles.title}>Messages</Text>
-        </View>
-      </View>
 
-      {/* Search - Only show when there are contacts */}
-      {data.length > 0 && (
-        <View style={styles.searchWrap}>
-          <TextInput
-            value={searchQuery}
-            onChangeText={onSearchChange}
-            placeholder="Search"
-            placeholderTextColor="#64748b"
-            style={styles.searchInput}
-          />
-        </View>
-      )}
+        {/* Quick Carousel - Only show when there are contacts */}
+        {data.length > 0 && (
+          <View style={styles.carouselWrap}>
+            {carousel.length ? <Text style={styles.recentTitle}>Recent</Text> : null}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carouselContent}>
+              {carousel.map((item) => (
+                <TouchableOpacity key={`${item.role || 'PATIENT'}_${item.id}`} onPress={() => onSelect(item)} style={styles.carouselItem}>
+                  <View style={styles.carouselAvatar}>
+                    <View style={{ marginTop: 54 * 0.15 }}>
+                      <User
+                        size={54 * 0.85}
+                        {...({ color: '#FFFFFF', fill: '#FFFFFF', strokeWidth: 0 } as any)}
+                      />
+                    </View>
+                  </View>
+                  <Text numberOfLines={1} style={styles.carouselName}>{item.first_name || 'Unknown'}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
-      {/* Quick Carousel - Only show when there are contacts */}
-      {data.length > 0 && (
-        <View style={styles.carouselWrap}>
-          {carousel.length ? <Text style={styles.recentTitle}>Recent</Text> : null}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carouselContent}>
-            {carousel.map((item) => (
-              <TouchableOpacity key={`${item.role || 'PATIENT'}_${item.id}`} onPress={() => onSelect(item)} style={styles.carouselItem}>
-                <View style={styles.carouselAvatar}>
-                  <Text style={styles.carouselAvatarText}>{`${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase() || '?'}</Text>
+        {/* Loading state when staff is selected */}
+        {loading && staffSelector && (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="large" color="#3b82f6" />
+            <Text style={styles.loadingText}>Loading conversations...</Text>
+          </View>
+        )}
+
+        {/* Empty state when no contacts */}
+        {!loading && data.length === 0 && (
+          <View style={styles.emptyStateContainer}>
+            <Text style={styles.emptyStateText}>
+              {staffSelector ? 'Select a staff member to view patient conversations' : 'No conversations yet'}
+            </Text>
+          </View>
+        )}
+        {/* Body - Only show when there are contacts */}
+        {!loading && data.length > 0 && (
+          <FlatList
+            data={data}
+            keyExtractor={item => `${item.role || 'PATIENT'}_${item.id}`}
+            extraData={refreshKey}
+            renderItem={({ item }) => (
+              <TouchableOpacity onPress={() => onSelect(item)} style={styles.contactRow}>
+                <View style={styles.contactAvatar}>
+                  <View style={{ marginTop: 40 * 0.15 }}>
+                    <User
+                      size={40 * 0.85}
+                      {...({ color: '#FFFFFF', fill: '#FFFFFF', strokeWidth: 0 } as any)}
+                    />
+                  </View>
                 </View>
-                <Text numberOfLines={1} style={styles.carouselName}>{item.first_name || 'Unknown'}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* Loading state when staff is selected */}
-      {loading && staffSelector && (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color="#3b82f6" />
-          <Text style={styles.loadingText}>Loading conversations...</Text>
-        </View>
-      )}
-
-      {/* Empty state when no contacts */}
-      {!loading && data.length === 0 && (
-        <View style={styles.emptyStateContainer}>
-          <Text style={styles.emptyStateText}>
-            {staffSelector ? 'Select a staff member to view patient conversations' : 'No conversations yet'}
-          </Text>
-        </View>
-      )}
-      {/* Body - Only show when there are contacts */}
-      {!loading && data.length > 0 && (
-        <FlatList
-          data={data}
-          keyExtractor={item => `${item.role || 'PATIENT'}_${item.id}`}
-          extraData={refreshKey}
-          renderItem={({ item }) => (
-            <TouchableOpacity onPress={() => onSelect(item)} style={styles.contactRow}>
-              <View style={styles.contactAvatar}>
-                <Text style={styles.contactAvatarText}>{`${item.first_name?.[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase() || '?'}</Text>
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={styles.name}>{item.first_name || 'Unknown'} {item.last_name || ''}</Text>
-                {item.lastMessage ? (
+                <View style={styles.rowContent}>
+                  <Text style={styles.name}>{item.first_name || 'Unknown'} {item.last_name || ''}</Text>
+                  {item.lastMessage ? (
+                    <Text style={(() => {
+                      // 🔑 Use unreadCount to determine read status
+                      // If unreadCount > 0 = black bold, if unreadCount = 0 = gray normal
+                      const isUnread = item.unreadCount && item.unreadCount > 0;
+                      return isUnread ? styles.contactLastMessageUnread : styles.contactLastMessageRead;
+                    })()} numberOfLines={1}>
+                      {item.lastMessage}
+                    </Text>
+                  ) : (
+                    <Text style={styles.preview} numberOfLines={1}>No messages yet</Text>
+                  )}
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
                   <Text style={(() => {
-                    // 🔑 Use unreadCount to determine read status
-                    // If unreadCount > 0 = black bold, if unreadCount = 0 = gray normal
-                    const isUnread = item.unreadCount && item.unreadCount > 0;
-                    return isUnread ? styles.contactLastMessageUnread : styles.contactLastMessageRead;
-                  })()} numberOfLines={1}>
-                    {item.lastMessage}
-                  </Text>
-                ) : (
-                  <Text style={styles.preview} numberOfLines={1}>No messages yet</Text>
+                    const isPatientContact = String(item.role || '').toUpperCase() === 'PATIENT';
+                    const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
+                    const sentViaMe = currentUserId && item.sentViaStaffId && String(item.sentViaStaffId) === String(currentUserId) && item.sentByDoctorId;
+                    const sentByMyStaff = selectedStaffId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(selectedStaffId);
+                    const sentToPatient = isPatientContact && (lastMessageByMe || sentViaMe || sentByMyStaff);
+                    const isUnread = !sentToPatient && item.unreadCount && item.unreadCount > 0;
+                    return isUnread ? styles.timeAgoUnread : styles.timeAgo;
+                  })()}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
+                  {(() => {
+                    // Only show unread badge if message was NOT sent TO patient by doctor/staff
+                    const isPatientContact = String(item.role || '').toUpperCase() === 'PATIENT';
+                    const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
+                    const sentViaMe = currentUserId && item.sentViaStaffId && String(item.sentViaStaffId) === String(currentUserId) && item.sentByDoctorId;
+                    const sentByMyStaff = selectedStaffId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(selectedStaffId);
+                    const sentToPatient = isPatientContact && (lastMessageByMe || sentViaMe || sentByMyStaff);
+                    const showBadge = !sentToPatient && item.unreadCount && item.unreadCount > 0;
+
+                    return showBadge ? (
+                      <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{item.unreadCount}</Text></View>
+                    ) : null;
+                  })()}
+                </View>
+                {!item.lastMessageReadBy?.includes(currentUserId || '') && item.lastMessage && (
+                  <View style={styles.unreadDot} />
                 )}
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={(() => {
-                  const isPatientContact = String(item.role || '').toUpperCase() === 'PATIENT';
-                  const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
-                  const sentViaMe = currentUserId && item.sentViaStaffId && String(item.sentViaStaffId) === String(currentUserId) && item.sentByDoctorId;
-                  const sentByMyStaff = selectedStaffId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(selectedStaffId);
-                  const sentToPatient = isPatientContact && (lastMessageByMe || sentViaMe || sentByMyStaff);
-                  const isUnread = !sentToPatient && item.unreadCount && item.unreadCount > 0;
-                  return isUnread ? styles.timeAgoUnread : styles.timeAgo;
-                })()}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
-                {(() => {
-                  // Only show unread badge if message was NOT sent TO patient by doctor/staff
-                  const isPatientContact = String(item.role || '').toUpperCase() === 'PATIENT';
-                  const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
-                  const sentViaMe = currentUserId && item.sentViaStaffId && String(item.sentViaStaffId) === String(currentUserId) && item.sentByDoctorId;
-                  const sentByMyStaff = selectedStaffId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(selectedStaffId);
-                  const sentToPatient = isPatientContact && (lastMessageByMe || sentViaMe || sentByMyStaff);
-                  const showBadge = !sentToPatient && item.unreadCount && item.unreadCount > 0;
+              </TouchableOpacity>
+            )}
+            style={styles.contactsList}
+          />
+        )}
 
-                  return showBadge ? (
-                    <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{item.unreadCount}</Text></View>
-                  ) : null;
-                })()}
-              </View>
-              {!item.lastMessageReadBy?.includes(currentUserId || '') && item.lastMessage && (
-                <View style={styles.unreadDot} />
-              )}
-            </TouchableOpacity>
-          )}
-          style={styles.contactsList}
+        {/* Settings Modal */}
+        <ChatSettingsModal
+          visible={settingsVisible}
+          onClose={() => setSettingsVisible(false)}
         />
-      )}
-
-      {/* Settings Modal */}
-      <ChatSettingsModal
-        visible={settingsVisible}
-        onClose={() => setSettingsVisible(false)}
-      />
       </View>
     </SafeAreaView>
   );
@@ -348,9 +359,10 @@ const styles = StyleSheet.create({
     width: 54,
     height: 54,
     borderRadius: 27,
-    backgroundColor: '#1d4ed8',
+    backgroundColor: '#D1D5DB',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     shadowColor: '#3b82f6',
     shadowOpacity: 0.12,
     shadowRadius: 6,
@@ -401,9 +413,10 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1d4ed8',
+    backgroundColor: '#D1D5DB',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     marginRight: 10,
     shadowColor: '#3b82f6',
     shadowOpacity: 0.12,

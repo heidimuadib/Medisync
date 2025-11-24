@@ -9,13 +9,13 @@ import { getApiUrl } from '../../../utils/networkConfig';
 const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavigate : () => null;
 
 // Import shared UI components (Lego pieces)
-import { 
-  ScreenLayout, 
-  ContentSection, 
-  Typography, 
-  Input, 
-  PasswordInput, 
-  Button, 
+import {
+  ScreenLayout,
+  ContentSection,
+  Typography,
+  Input,
+  PasswordInput,
+  Button,
   LinkButton,
   AccountNotExistsModal
 } from '../sharedUI';
@@ -41,11 +41,11 @@ export default function LoginScreen() {
   // Account not exists modal state
   const [showAccountNotExistsModal, setShowAccountNotExistsModal] = useState(false);
   const [userEmail, setUserEmail] = useState('');
-  
+
   // Platform-specific navigation
   const navigation = isWeb ? null : useNavigation();
   const navigate = isWeb ? useNavigate() : null;
-  
+
   // Use shared logic hooks
   const { formState, updateField, validateForm, getFormData } = useAuthForm('login');
   const { loading, error, handleLogin } = useAuthActions();
@@ -114,17 +114,17 @@ export default function LoginScreen() {
       } else {
         // Use mobile Google Sign-In
         await GoogleSignin.signOut();
-        
+
         const userInfo = await GoogleSignin.signIn();
         const idToken = (userInfo as any).data?.idToken;
-        
+
         if (!idToken) {
           console.log('ℹ️ User canceled Google Sign-In');
           return;
         }
 
         const email = (userInfo as any).data?.user?.email;
-        
+
         try {
           const response = await axios.post(getApiUrl('/auth/google'), { idToken });
           const { user: loggedInUser, token, isNewUser } = response.data;
@@ -136,7 +136,7 @@ export default function LoginScreen() {
             await GoogleSignin.signOut();
           } else {
             console.log('✅ Google Sign-In completed successfully');
-            
+
             const { secureStorage } = require('../../../utils/secureStorage');
             await secureStorage.setItem('access_token', token);
             setUserState(loggedInUser);
@@ -159,7 +159,7 @@ export default function LoginScreen() {
         console.log('ℹ️ User canceled Google Sign-In');
         return; // Don't show error for user cancellation
       }
-      
+
       console.error('❌ Google Sign-In error:', error);
       if (!isWeb) {
         Alert.alert('Error', error.message || 'Google Sign-In failed');
@@ -177,7 +177,7 @@ export default function LoginScreen() {
           Sign in to your MediSync account
         </Typography>
       </ContentSection>
-      
+
       <ContentSection variant="form" spacing="large">
         <Button
           title="Continue with Google"
@@ -212,7 +212,7 @@ export default function LoginScreen() {
           style={styles.signInBtn}
         />
       </ContentSection>
-      
+
       <ContentSection variant="actions" spacing="medium">
         <LinkButton
           title="Forgot Password?"
@@ -220,7 +220,7 @@ export default function LoginScreen() {
           onPress={() => handleNavigate('ForgotPassword')}
         />
       </ContentSection>
-      
+
       <ContentSection variant="footer" spacing="medium">
         <Typography variant="caption" color="secondary" align="center">
           Don't have an account? Sign Up
@@ -231,7 +231,7 @@ export default function LoginScreen() {
           onPress={() => handleNavigate('Register')}
         />
       </ContentSection>
-      
+
       {error && (
         <ContentSection variant="footer" spacing="medium">
           <Typography variant="caption" color="muted" align="center">
@@ -239,7 +239,7 @@ export default function LoginScreen() {
           </Typography>
         </ContentSection>
       )}
-      
+
       {/* Account Not Exists Modal */}
       <AccountNotExistsModal
         visible={showAccountNotExistsModal}
@@ -248,7 +248,7 @@ export default function LoginScreen() {
         onTryDifferentAccount={handleTryDifferentAccount}
         userEmail={userEmail}
       />
-      
+
     </ScreenLayout>
   );
 }

@@ -263,6 +263,11 @@ export const usePatientQueue = (
           etaMinutes: queueStatus.etaMinutes || 0,
           isNext: queueStatus.peopleAhead === 0,
           nowServing: queueStatus.nowServing ? parseInt(queueStatus.nowServing.replace('MS-', '')) : null,
+          nowServingConsultationStartTime: (() => {
+            if (!queueListData.queue || queueListData.queue.length === 0) return null;
+            const serving = queueListData.queue.find((p:any)=>p.status==="SERVING");
+            return serving ? (serving.consultationStartTime || serving.consultation_start_time) : null;
+          })(),
           patientId: queueStatus.patientId || null,
           patient: queueStatus.patient || null,
           // Next/upcoming from full list

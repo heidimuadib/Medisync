@@ -351,6 +351,7 @@ export default function MetricGroup({
               borderRadius: 3,
               bgcolor: 'white',
               border: '1px solid #e5e7eb',
+              borderTop: 'none',
               overflow: 'hidden',
               boxShadow: '0 2px 8px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04)',
               height: '100%',
@@ -364,7 +365,6 @@ export default function MetricGroup({
             <Box sx={{ 
               p: 3, 
               background: 'linear-gradient(135deg, #fffbeb 0%, #ffffff 100%)',
-              borderBottom: '1px solid #e5e7eb',
               flexShrink: 0
             }}>
               <Typography variant="h6" sx={{ 
@@ -419,16 +419,6 @@ export default function MetricGroup({
                   minHeight: 140,
                   position: 'relative',
                   overflow: 'hidden',
-                  '&::before': {
-                    content: '""',
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: '3px',
-                    background: `linear-gradient(90deg, ${colorPalette.info} 0%, ${colorPalette.info}80 100%)`,
-                    opacity: 0.6
-                  },
                   '&:hover': {
                     transform: 'translateY(-3px)',
                     boxShadow: `0 8px 20px ${colorPalette.info}25, 0 2px 8px ${colorPalette.info}15`,
@@ -480,16 +470,6 @@ export default function MetricGroup({
                   minHeight: 140,
                   position: 'relative',
                   overflow: 'hidden',
-                  '&::before': {
-                    content: '""',
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: '3px',
-                    background: `linear-gradient(90deg, ${colorPalette.success} 0%, ${colorPalette.success}80 100%)`,
-                    opacity: 0.6
-                  },
                   '&:hover': {
                     transform: 'translateY(-3px)',
                     boxShadow: `0 8px 20px ${colorPalette.success}25, 0 2px 8px ${colorPalette.success}15`,
@@ -541,16 +521,6 @@ export default function MetricGroup({
                   minHeight: 140,
                   position: 'relative',
                   overflow: 'hidden',
-                  '&::before': {
-                    content: '""',
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: '3px',
-                    background: `linear-gradient(90deg, ${colorPalette.error} 0%, ${colorPalette.error}80 100%)`,
-                    opacity: 0.6
-                  },
                   '&:hover': {
                     transform: 'translateY(-3px)',
                     boxShadow: `0 8px 20px ${colorPalette.error}25, 0 2px 8px ${colorPalette.error}15`,
@@ -602,16 +572,6 @@ export default function MetricGroup({
                   minHeight: 140,
                   position: 'relative',
                   overflow: 'hidden',
-                  '&::before': {
-                    content: '""',
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: '3px',
-                    background: `linear-gradient(90deg, ${colorPalette.warning} 0%, ${colorPalette.warning}80 100%)`,
-                    opacity: 0.6
-                  },
                   '&:hover': {
                     transform: 'translateY(-3px)',
                     boxShadow: `0 8px 20px ${colorPalette.warning}25, 0 2px 8px ${colorPalette.warning}15`,

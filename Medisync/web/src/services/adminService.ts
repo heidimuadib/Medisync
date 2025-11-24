@@ -1,6 +1,9 @@
 import api from './api';
 
-export const getDashboardStats = async (filter = {}, userFilter = {}) => {
+export const getDashboardStats = async (
+  filter: { doctorId?: string; month?: number; year?: number } = {},
+  userFilter: { gender?: string } = {}
+) => {
   // filter: { doctorId?: string, month?: number, year?: number }
   // userFilter: { gender?: string }
   const params = new URLSearchParams();

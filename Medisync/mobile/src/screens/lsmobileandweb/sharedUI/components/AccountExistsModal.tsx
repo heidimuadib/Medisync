@@ -53,16 +53,16 @@ export default function AccountExistsModal({
 
               {/* Actions */}
               <View style={styles.actions}>
-                <TouchableOpacity 
-                  style={[styles.button, styles.secondaryButton]} 
+                <TouchableOpacity
+                  style={[styles.button, styles.secondaryButton]}
                   onPress={onTryDifferentAccount}
                 >
                   <Ionicons name="refresh" size={20} color="#6b7280" />
                   <Text style={styles.secondaryButtonText}>Try Different Account</Text>
                 </TouchableOpacity>
-                
-                <TouchableOpacity 
-                  style={[styles.button, styles.primaryButton]} 
+
+                <TouchableOpacity
+                  style={[styles.button, styles.primaryButton]}
                   onPress={onLogin}
                 >
                   <Ionicons name="log-in" size={20} color="#ffffff" />

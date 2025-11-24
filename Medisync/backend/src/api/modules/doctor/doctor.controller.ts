@@ -34,18 +34,31 @@ export const startServingPatient = async (req: Request, res: Response) => {
     }
     
     const doctorId = doctorResult.rows[0].id;
-    
+    console.log('👨‍⚕️ Doctor lookup result:', { doctorUserId, doctorId, queueEntryId });
+
+    // Check if the queue entry exists and has the correct doctor_id
+    const queueCheck = await pool.query('SELECT id, doctor_id, status FROM queue WHERE id = $1', [queueEntryId]);
+    console.log('📋 Queue entry check:', queueCheck.rows?.[0]);
+
     // Update queue status from CALLING to SERVING using proper function to preserve was_arrived_before_skip flag
     const { updateQueueStatus } = await import('../queue/queue.model');
     await updateQueueStatus(queueEntryId, 'SERVING', 'walk-in');
     
     // Update consultation start time separately
+    console.log('🔄 Updating consultation_start_time for queueEntryId:', queueEntryId, 'doctorId:', doctorId);
     const result = await pool.query(
       'UPDATE queue SET consultation_start_time = NOW(), updated_at = NOW() WHERE id = $1 AND doctor_id = $2 RETURNING *',
       [queueEntryId, doctorId]
     );
 
+    console.log('🔄 Consultation start time update result:', {
+      rowCount: result.rowCount,
+      updatedId: result.rows?.[0]?.id,
+      consultationStartTime: result.rows?.[0]?.consultation_start_time
+    });
+
     if (result.rowCount === 0) {
+      console.error('❌ Queue entry not found for consultation_start_time update:', { queueEntryId, doctorId });
       return res.status(404).json({ message: 'Queue entry not found or not authorized' });
     }
 

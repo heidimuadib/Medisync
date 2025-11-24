@@ -34,13 +34,13 @@ export default function AccountNotExistsModal({
               No account found for {userEmail || 'this email address'}
             </Text>
           </View>
-          
+
           <View style={styles.content}>
             <Text style={styles.message}>
               It looks like you don't have a MediSync account yet. Would you like to create one?
             </Text>
           </View>
-          
+
           <View style={styles.actions}>
             <TouchableOpacity
               style={[styles.button, styles.primaryButton]}
@@ -48,14 +48,14 @@ export default function AccountNotExistsModal({
             >
               <Text style={styles.primaryButtonText}>Create Account</Text>
             </TouchableOpacity>
-            
+
             <TouchableOpacity
               style={[styles.button, styles.secondaryButton]}
               onPress={onTryDifferentAccount}
             >
               <Text style={styles.secondaryButtonText}>Try Different Account</Text>
             </TouchableOpacity>
-            
+
             <TouchableOpacity
               style={[styles.button, styles.cancelButton]}
               onPress={onClose}

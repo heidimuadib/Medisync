@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Box, Typography, List, ListItem, ListItemButton, ListItemText, Button, IconButton, Tooltip, Collapse, Divider } from '@mui/material';
+import { Box, Typography, List, ListItem, ListItemButton, ListItemText, Button, IconButton, Tooltip, Collapse, Divider, Avatar } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import PeopleIcon from '@mui/icons-material/People';
@@ -15,6 +15,7 @@ import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
+import LogoutIcon from '@mui/icons-material/Logout';
 
 const Sidebar: React.FC = () => {
   const { user } = useAuth();
@@ -81,12 +82,20 @@ const Sidebar: React.FC = () => {
     if (isActiveStartsWith('/pos')) setOpenPOS(true);
   }, [location.pathname]);
 
+  const sidebarBg = '#ffffff';
+  const sidebarBorder = '1px solid rgba(0, 0, 0, 0.08)';
+  const activeItemBg = 'linear-gradient(90deg, rgba(59, 130, 246, 0.15), rgba(59, 130, 246, 0.05))';
+  const activeItemColor = '#2563eb';
+  const hoverItemBg = 'rgba(241, 245, 249, 0.8)';
+  const textColor = '#475569';
+  const activeBorderLeft = '4px solid #2563eb';
+
   return (
     <Box
       sx={{
         width: collapsed ? 80 : 280,
-        transition: 'width 200ms ease',
-        color: '#0f172a',
+        transition: 'all 300ms cubic-bezier(0.4, 0, 0.2, 1)',
+        color: textColor,
         height: '100vh',
         position: 'fixed',
         left: 0,
@@ -94,78 +103,212 @@ const Sidebar: React.FC = () => {
         zIndex: 1200,
         display: 'flex',
         flexDirection: 'column',
-        p: 1.5,
-        borderRadius: 0,
-        borderRight: '1px solid rgba(255,255,255,0.25)',
-        bgcolor: 'rgba(255,255,255,0.35)',
-        backdropFilter: 'blur(18px)',
-        boxShadow: '0 12px 40px rgba(59,130,246,0.25)'
+        background: sidebarBg,
+        borderRight: sidebarBorder,
+        boxShadow: '4px 0 24px rgba(0, 0, 0, 0.02)',
+        backdropFilter: 'blur(8px)',
       }}
     >
       {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', px: 1, py: 1 }}>
-        {!collapsed && (
-          <Box>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>
-              MediSync
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#64748b', mt: 0.25 }}>
-              {user?.role === 'DOCTOR' ? 'Doctor Panel' : user?.role === 'INVENTORY_ADMIN' ? 'Inventory Panel' : user?.role === 'POS_ADMIN' ? 'POS Panel' : 'Admin Panel'}
-            </Typography>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: collapsed ? 'center' : 'space-between',
+          px: collapsed ? 0 : 3,
+          py: 3,
+          mb: 1,
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box
+            sx={{
+              width: 40,
+              height: 40,
+              borderRadius: '12px',
+              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 8px 16px rgba(37, 99, 235, 0.2)',
+              flexShrink: 0,
+            }}
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M2 17L12 22L22 17" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M2 12L12 17L22 12" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </Box>
-        )}
-        <Tooltip title={collapsed ? 'Expand' : 'Collapse'}>
-          <IconButton onClick={() => setCollapsed(v => !v)} size="small" sx={{ color: '#0f172a' }}>
-            <MenuIcon />
+
+          {!collapsed && (
+            <Typography
+              variant="h6"
+              sx={{
+                fontWeight: 800,
+                background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                letterSpacing: '-0.02em',
+                fontSize: '1.25rem',
+              }}
+            >
+              Medisync
+            </Typography>
+          )}
+        </Box>
+
+        {!collapsed && (
+          <IconButton
+            onClick={() => setCollapsed(!collapsed)}
+            size="small"
+            sx={{
+              color: '#94a3b8',
+              '&:hover': { color: '#3b82f6', bgcolor: 'rgba(59, 130, 246, 0.1)' }
+            }}
+          >
+            <MenuIcon fontSize="small" />
           </IconButton>
-        </Tooltip>
+        )}
       </Box>
 
+      {collapsed && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
+          <IconButton
+            onClick={() => setCollapsed(!collapsed)}
+            size="small"
+            sx={{
+              color: '#94a3b8',
+              '&:hover': { color: '#3b82f6', bgcolor: 'rgba(59, 130, 246, 0.1)' }
+            }}
+          >
+            <MenuIcon />
+          </IconButton>
+        </Box>
+      )}
+
       {/* Navigation */}
-      <Box sx={{ flex: 1, overflow: 'auto', py: 1 }}>
-        <List sx={{ px: 0.5 }}>
-          {/* Admin (MediSync) Section - visible for ADMIN and INVENTORY_ADMIN */}
+      <Box sx={{
+        flex: 1,
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        px: 2,
+        '&::-webkit-scrollbar': { display: 'none' },
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none'
+      }}>
+        <List disablePadding>
+          {/* Admin (MediSync) Section */}
           {(user?.role === 'ADMIN' || user?.role === 'INVENTORY_ADMIN') && (
-            <Box sx={{ mb: 1.5 }}>
+            <Box sx={{ mb: 2 }}>
+              {!collapsed && (
+                <Typography
+                  variant="caption"
+                  sx={{
+                    pl: 2,
+                    mb: 1,
+                    display: 'block',
+                    color: '#94a3b8',
+                    fontWeight: 700,
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase',
+                    fontSize: '0.7rem'
+                  }}
+                >
+                  Main Menu
+                </Typography>
+              )}
               <ListItem disablePadding sx={{ mb: 0.5 }}>
-                <ListItemButton onClick={() => setOpenMedisync(v => !v)} sx={{ borderRadius: 2, py: 1, px: 1.25 }}>
-                  <Box sx={{ mr: collapsed ? 0 : 2, display: 'flex', alignItems: 'center', color: '#3b82f6' }}>
-                    <DashboardIcon />
+                <ListItemButton
+                  onClick={() => setOpenMedisync(v => !v)}
+                  sx={{
+                    borderRadius: '12px',
+                    py: 1.5,
+                    px: 2,
+                    justifyContent: collapsed ? 'center' : 'flex-start',
+                    color: '#64748b',
+                    '&:hover': {
+                      bgcolor: hoverItemBg,
+                      color: '#334155',
+                    }
+                  }}
+                >
+                  <Box sx={{
+                    minWidth: collapsed ? 0 : 32,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    color: 'inherit'
+                  }}>
+                    <DashboardIcon sx={{ fontSize: 22 }} />
                   </Box>
                   {!collapsed && (
-                    <ListItemText primary="Medisync" primaryTypographyProps={{ fontWeight: 800 }} />
+                    <>
+                      <ListItemText
+                        primary="Medisync"
+                        primaryTypographyProps={{ fontWeight: 600, fontSize: '0.9rem' }}
+                      />
+                      {openMedisync ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
+                    </>
                   )}
-                  {!collapsed && (openMedisync ? <ExpandLess /> : <ExpandMore />)}
                 </ListItemButton>
               </ListItem>
+
               <Collapse in={openMedisync && !collapsed} timeout="auto" unmountOnExit>
-                <List sx={{ pl: 0.5 }}>
+                <List component="div" disablePadding>
                   {adminNavItems.map((item) => (
-                    <ListItem key={item.path} disablePadding sx={{ mb: 0.75 }}>
+                    <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
                       <ListItemButton
                         component={Link}
                         to={item.path}
+                        selected={isActive(item.path)}
                         sx={{
-                          borderRadius: 2,
-                          py: 1,
-                          px: 1.25,
-                          bgcolor: isActive(item.path) ? 'rgba(59,130,246,0.15)' : 'transparent',
-                          color: isActive(item.path) ? '#0f172a' : '#475569',
-                          '&:hover': {
-                            bgcolor: 'rgba(59,130,246,0.1)',
-                            boxShadow: '0 0 12px rgba(59,130,246,0.35)'
-                          },
+                          borderRadius: '12px',
+                          py: 1.2,
+                          pl: 6,
+                          pr: 2,
+                          color: isActive(item.path) ? activeItemColor : '#64748b',
+                          bgcolor: isActive(item.path) ? activeItemBg : 'transparent',
+                          position: 'relative',
                           transition: 'all 0.2s ease',
+                          '&:hover': {
+                            bgcolor: isActive(item.path) ? activeItemBg : hoverItemBg,
+                            color: isActive(item.path) ? activeItemColor : '#334155',
+                            transform: 'translateX(4px)',
+                          },
+                          '&.Mui-selected': {
+                            bgcolor: activeItemBg,
+                            color: activeItemColor,
+                            '&:hover': {
+                              bgcolor: activeItemBg,
+                            }
+                          },
+                          '&::before': isActive(item.path) ? {
+                            content: '""',
+                            position: 'absolute',
+                            left: 0,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            height: '20px',
+                            width: '3px',
+                            backgroundColor: activeItemColor,
+                            borderTopRightRadius: '4px',
+                            borderBottomRightRadius: '4px',
+                          } : {}
                         }}
                       >
-                        <Box sx={{ mr: 2, display: 'flex', alignItems: 'center', color: '#3b82f6' }}>
-                          {item.icon}
+                        <Box sx={{
+                          minWidth: 28,
+                          display: 'flex',
+                          alignItems: 'center',
+                          color: 'inherit'
+                        }}>
+                          {React.cloneElement(item.icon as React.ReactElement, { sx: { fontSize: 20 } })}
                         </Box>
-                        <ListItemText 
+                        <ListItemText
                           primary={item.label}
                           primaryTypographyProps={{
-                            fontWeight: isActive(item.path) ? 700 : 600,
-                            fontSize: '0.95rem',
+                            fontWeight: isActive(item.path) ? 600 : 500,
+                            fontSize: '0.875rem',
                           }}
                         />
                       </ListItemButton>
@@ -176,48 +319,117 @@ const Sidebar: React.FC = () => {
             </Box>
           )}
 
-          {/* Inventory Section - visible for ADMIN and INVENTORY_ADMIN */}
+          {/* Inventory Section */}
           {(user?.role === 'ADMIN' || user?.role === 'INVENTORY_ADMIN') && (
-            <Box sx={{ mb: 1.5 }}>
+            <Box sx={{ mb: 2 }}>
+              {!collapsed && (
+                <Typography
+                  variant="caption"
+                  sx={{
+                    pl: 2,
+                    mb: 1,
+                    mt: 2,
+                    display: 'block',
+                    color: '#94a3b8',
+                    fontWeight: 700,
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase',
+                    fontSize: '0.7rem'
+                  }}
+                >
+                  Inventory
+                </Typography>
+              )}
               <ListItem disablePadding sx={{ mb: 0.5 }}>
-                <ListItemButton onClick={() => setOpenInventory(v => !v)} sx={{ borderRadius: 2, py: 1, px: 1.25 }}>
-                  <Box sx={{ mr: collapsed ? 0 : 2, display: 'flex', alignItems: 'center', color: '#3b82f6' }}>
-                    <AssignmentIcon />
+                <ListItemButton
+                  onClick={() => setOpenInventory(v => !v)}
+                  sx={{
+                    borderRadius: '12px',
+                    py: 1.5,
+                    px: 2,
+                    justifyContent: collapsed ? 'center' : 'flex-start',
+                    color: '#64748b',
+                    '&:hover': {
+                      bgcolor: hoverItemBg,
+                      color: '#334155',
+                    }
+                  }}
+                >
+                  <Box sx={{
+                    minWidth: collapsed ? 0 : 32,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    color: 'inherit'
+                  }}>
+                    <AssignmentIcon sx={{ fontSize: 22 }} />
                   </Box>
                   {!collapsed && (
-                    <ListItemText primary="Inventory" primaryTypographyProps={{ fontWeight: 800 }} />
+                    <>
+                      <ListItemText
+                        primary="Inventory"
+                        primaryTypographyProps={{ fontWeight: 600, fontSize: '0.9rem' }}
+                      />
+                      {openInventory ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
+                    </>
                   )}
-                  {!collapsed && (openInventory ? <ExpandLess /> : <ExpandMore />)}
                 </ListItemButton>
               </ListItem>
               <Collapse in={openInventory && !collapsed} timeout="auto" unmountOnExit>
-                <List sx={{ pl: 0.5 }}>
+                <List component="div" disablePadding>
                   {inventoryNavItems.map((item) => (
-                    <ListItem key={item.path} disablePadding sx={{ mb: 0.75 }}>
+                    <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
                       <ListItemButton
                         component={Link}
                         to={item.path}
+                        selected={isActive(item.path)}
                         sx={{
-                          borderRadius: 2,
-                          py: 1,
-                          px: 1.25,
-                          bgcolor: isActive(item.path) ? 'rgba(59,130,246,0.15)' : 'transparent',
-                          color: isActive(item.path) ? '#0f172a' : '#475569',
-                          '&:hover': {
-                            bgcolor: 'rgba(59,130,246,0.1)',
-                            boxShadow: '0 0 12px rgba(59,130,246,0.35)'
-                          },
+                          borderRadius: '12px',
+                          py: 1.2,
+                          pl: 6,
+                          pr: 2,
+                          color: isActive(item.path) ? activeItemColor : '#64748b',
+                          bgcolor: isActive(item.path) ? activeItemBg : 'transparent',
+                          position: 'relative',
                           transition: 'all 0.2s ease',
+                          '&:hover': {
+                            bgcolor: isActive(item.path) ? activeItemBg : hoverItemBg,
+                            color: isActive(item.path) ? activeItemColor : '#334155',
+                            transform: 'translateX(4px)',
+                          },
+                          '&.Mui-selected': {
+                            bgcolor: activeItemBg,
+                            color: activeItemColor,
+                            '&:hover': {
+                              bgcolor: activeItemBg,
+                            }
+                          },
+                          '&::before': isActive(item.path) ? {
+                            content: '""',
+                            position: 'absolute',
+                            left: 0,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            height: '20px',
+                            width: '3px',
+                            backgroundColor: activeItemColor,
+                            borderTopRightRadius: '4px',
+                            borderBottomRightRadius: '4px',
+                          } : {}
                         }}
                       >
-                        <Box sx={{ mr: 2, display: 'flex', alignItems: 'center', color: '#3b82f6' }}>
-                          {item.icon}
+                        <Box sx={{
+                          minWidth: 28,
+                          display: 'flex',
+                          alignItems: 'center',
+                          color: 'inherit'
+                        }}>
+                          {React.cloneElement(item.icon as React.ReactElement, { sx: { fontSize: 20 } })}
                         </Box>
-                        <ListItemText 
+                        <ListItemText
                           primary={item.label}
                           primaryTypographyProps={{
-                            fontWeight: isActive(item.path) ? 700 : 600,
-                            fontSize: '0.95rem',
+                            fontWeight: isActive(item.path) ? 600 : 500,
+                            fontSize: '0.875rem',
                           }}
                         />
                       </ListItemButton>
@@ -228,48 +440,117 @@ const Sidebar: React.FC = () => {
             </Box>
           )}
 
-          {/* POS Section - visible for ADMIN and POS_ADMIN (though POS route hides sidebar) */}
+          {/* POS Section */}
           {(user?.role === 'ADMIN' || user?.role === 'POS_ADMIN') && (
-            <Box sx={{ mb: 1.5 }}>
+            <Box sx={{ mb: 2 }}>
+              {!collapsed && (
+                <Typography
+                  variant="caption"
+                  sx={{
+                    pl: 2,
+                    mb: 1,
+                    mt: 2,
+                    display: 'block',
+                    color: '#94a3b8',
+                    fontWeight: 700,
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase',
+                    fontSize: '0.7rem'
+                  }}
+                >
+                  Point of Sale
+                </Typography>
+              )}
               <ListItem disablePadding sx={{ mb: 0.5 }}>
-                <ListItemButton onClick={() => setOpenPOS(v => !v)} sx={{ borderRadius: 2, py: 1, px: 1.25 }}>
-                  <Box sx={{ mr: collapsed ? 0 : 2, display: 'flex', alignItems: 'center', color: '#3b82f6' }}>
-                    <PointOfSaleIcon />
+                <ListItemButton
+                  onClick={() => setOpenPOS(v => !v)}
+                  sx={{
+                    borderRadius: '12px',
+                    py: 1.5,
+                    px: 2,
+                    justifyContent: collapsed ? 'center' : 'flex-start',
+                    color: '#64748b',
+                    '&:hover': {
+                      bgcolor: hoverItemBg,
+                      color: '#334155',
+                    }
+                  }}
+                >
+                  <Box sx={{
+                    minWidth: collapsed ? 0 : 32,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    color: 'inherit'
+                  }}>
+                    <PointOfSaleIcon sx={{ fontSize: 22 }} />
                   </Box>
                   {!collapsed && (
-                    <ListItemText primary="POS" primaryTypographyProps={{ fontWeight: 800 }} />
+                    <>
+                      <ListItemText
+                        primary="POS"
+                        primaryTypographyProps={{ fontWeight: 600, fontSize: '0.9rem' }}
+                      />
+                      {openPOS ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
+                    </>
                   )}
-                  {!collapsed && (openPOS ? <ExpandLess /> : <ExpandMore />)}
                 </ListItemButton>
               </ListItem>
               <Collapse in={openPOS && !collapsed} timeout="auto" unmountOnExit>
-                <List sx={{ pl: 0.5 }}>
+                <List component="div" disablePadding>
                   {posNavItems.map((item) => (
-                    <ListItem key={item.path} disablePadding sx={{ mb: 0.75 }}>
+                    <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
                       <ListItemButton
                         component={Link}
                         to={item.path}
+                        selected={isActive(item.path)}
                         sx={{
-                          borderRadius: 2,
-                          py: 1,
-                          px: 1.25,
-                          bgcolor: isActive(item.path) ? 'rgba(59,130,246,0.15)' : 'transparent',
-                          color: isActive(item.path) ? '#0f172a' : '#475569',
-                          '&:hover': {
-                            bgcolor: 'rgba(59,130,246,0.1)',
-                            boxShadow: '0 0 12px rgba(59,130,246,0.35)'
-                          },
+                          borderRadius: '12px',
+                          py: 1.2,
+                          pl: 6,
+                          pr: 2,
+                          color: isActive(item.path) ? activeItemColor : '#64748b',
+                          bgcolor: isActive(item.path) ? activeItemBg : 'transparent',
+                          position: 'relative',
                           transition: 'all 0.2s ease',
+                          '&:hover': {
+                            bgcolor: isActive(item.path) ? activeItemBg : hoverItemBg,
+                            color: isActive(item.path) ? activeItemColor : '#334155',
+                            transform: 'translateX(4px)',
+                          },
+                          '&.Mui-selected': {
+                            bgcolor: activeItemBg,
+                            color: activeItemColor,
+                            '&:hover': {
+                              bgcolor: activeItemBg,
+                            }
+                          },
+                          '&::before': isActive(item.path) ? {
+                            content: '""',
+                            position: 'absolute',
+                            left: 0,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            height: '20px',
+                            width: '3px',
+                            backgroundColor: activeItemColor,
+                            borderTopRightRadius: '4px',
+                            borderBottomRightRadius: '4px',
+                          } : {}
                         }}
                       >
-                        <Box sx={{ mr: 2, display: 'flex', alignItems: 'center', color: '#3b82f6' }}>
-                          {item.icon}
+                        <Box sx={{
+                          minWidth: 28,
+                          display: 'flex',
+                          alignItems: 'center',
+                          color: 'inherit'
+                        }}>
+                          {React.cloneElement(item.icon as React.ReactElement, { sx: { fontSize: 20 } })}
                         </Box>
-                        <ListItemText 
+                        <ListItemText
                           primary={item.label}
                           primaryTypographyProps={{
-                            fontWeight: isActive(item.path) ? 700 : 600,
-                            fontSize: '0.95rem',
+                            fontWeight: isActive(item.path) ? 600 : 500,
+                            fontSize: '0.875rem',
                           }}
                         />
                       </ListItemButton>
@@ -280,36 +561,81 @@ const Sidebar: React.FC = () => {
             </Box>
           )}
 
-          {/* Doctor role keeps flat items */}
+          {/* Doctor role */}
           {user?.role === 'DOCTOR' && (
             <Box>
+              {!collapsed && (
+                <Typography
+                  variant="caption"
+                  sx={{
+                    pl: 2,
+                    mb: 1,
+                    display: 'block',
+                    color: '#94a3b8',
+                    fontWeight: 700,
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase',
+                    fontSize: '0.7rem'
+                  }}
+                >
+                  Doctor Portal
+                </Typography>
+              )}
               {doctorNavItems.map((item) => (
-                <ListItem key={item.path} disablePadding sx={{ mb: 1 }}>
+                <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
                   <ListItemButton
                     component={Link}
                     to={item.path}
+                    selected={isActive(item.path)}
                     sx={{
-                      borderRadius: 2,
-                      py: 1.25,
-                      px: 1.25,
-                      bgcolor: isActive(item.path) ? 'rgba(59,130,246,0.15)' : 'transparent',
-                      color: isActive(item.path) ? '#0f172a' : '#475569',
-                      '&:hover': {
-                        bgcolor: 'rgba(59,130,246,0.1)',
-                        boxShadow: '0 0 12px rgba(59,130,246,0.35)'
-                      },
+                      borderRadius: '12px',
+                      py: 1.5,
+                      px: 2,
+                      justifyContent: collapsed ? 'center' : 'flex-start',
+                      color: isActive(item.path) ? activeItemColor : '#64748b',
+                      bgcolor: isActive(item.path) ? activeItemBg : 'transparent',
+                      position: 'relative',
                       transition: 'all 0.2s ease',
+                      '&:hover': {
+                        bgcolor: isActive(item.path) ? activeItemBg : hoverItemBg,
+                        color: isActive(item.path) ? activeItemColor : '#334155',
+                        transform: 'translateX(4px)',
+                      },
+                      '&.Mui-selected': {
+                        bgcolor: activeItemBg,
+                        color: activeItemColor,
+                        '&:hover': {
+                          bgcolor: activeItemBg,
+                        }
+                      },
+                      '&::before': isActive(item.path) ? {
+                        content: '""',
+                        position: 'absolute',
+                        left: 0,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        height: '24px',
+                        width: '4px',
+                        backgroundColor: activeItemColor,
+                        borderTopRightRadius: '4px',
+                        borderBottomRightRadius: '4px',
+                      } : {}
                     }}
                   >
-                    <Box sx={{ mr: 2, display: 'flex', alignItems: 'center', color: '#3b82f6' }}>
-                      {item.icon}
+                    <Box sx={{
+                      minWidth: collapsed ? 0 : 32,
+                      display: 'flex',
+                      justifyContent: 'center',
+                      color: 'inherit'
+                    }}>
+                      {React.cloneElement(item.icon as React.ReactElement, { sx: { fontSize: 22 } })}
                     </Box>
                     {!collapsed && (
-                      <ListItemText 
+                      <ListItemText
                         primary={item.label}
                         primaryTypographyProps={{
-                          fontWeight: isActive(item.path) ? 700 : 600,
-                          fontSize: '0.95rem',
+                          fontWeight: isActive(item.path) ? 600 : 500,
+                          fontSize: '0.9rem',
                         }}
                       />
                     )}
@@ -322,13 +648,44 @@ const Sidebar: React.FC = () => {
       </Box>
 
       {/* Footer */}
-      <Box sx={{ px: 1, pb: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <Button variant="outlined" color="primary" size="small" sx={{ borderRadius: 2 }} onClick={() => { localStorage.clear(); window.location.assign('/login'); }}>
-          Logout
+      <Box sx={{ p: 2, borderTop: '1px solid #f1f5f9' }}>
+        <Button
+          fullWidth
+          variant="outlined"
+          startIcon={<LogoutIcon />}
+          onClick={() => { localStorage.clear(); window.location.assign('/login'); }}
+          sx={{
+            borderRadius: '12px',
+            py: 1.2,
+            textTransform: 'none',
+            fontWeight: 600,
+            color: '#64748b',
+            borderColor: '#e2e8f0',
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            '&:hover': {
+              bgcolor: '#fee2e2',
+              borderColor: '#fecaca',
+              color: '#ef4444',
+            },
+            '& .MuiButton-startIcon': {
+              margin: collapsed ? 0 : undefined
+            }
+          }}
+        >
+          {!collapsed && "Logout"}
         </Button>
         {!collapsed && (
-          <Typography variant="body2" sx={{ color: '#64748b', textAlign: 'center' }}>
-            © 2024 MediSync
+          <Typography
+            variant="caption"
+            sx={{
+              display: 'block',
+              textAlign: 'center',
+              mt: 2,
+              color: '#cbd5e1',
+              fontSize: '0.7rem'
+            }}
+          >
+            © 2024 MediSync v1.0
           </Typography>
         )}
       </Box>

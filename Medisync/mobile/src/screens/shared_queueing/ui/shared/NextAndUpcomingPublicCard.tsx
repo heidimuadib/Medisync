@@ -1,11 +1,99 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, AccessibilityInfo, findNodeHandle, TouchableOpacity } from 'react-native';
+import { Clock, Users, CheckCircle, Loader } from 'lucide-react-native';
 import { queueService } from '../../services/queue.service';
 import { MediSyncColors } from '../../theme';
 
+/*
+Global CSS animations for enhanced interactions (add to your global styles):
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes shimmer {
+  0% { opacity: 0.5; }
+  50% { opacity: 1; }
+  100% { opacity: 0.5; }
+}
+
+@keyframes queueItemFocus {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes fadeInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+*/
+
 interface Props {
   doctorId: string; // prefer doctor user_id; fallback internal id
+  loading?: boolean;
+  error?: string | null;
+  retryCount?: number;
+  highContrast?: boolean;
+  onQueueItemPress?: (queueNumber: string | number) => void;
 }
+
+// Error Boundary Component
+class NextAndUpcomingCardErrorBoundary extends React.Component<
+  { children: React.ReactNode; fallback?: React.ComponentType<{ error: Error }> },
+  { hasError: boolean; error?: Error }
+> {
+  constructor(props: any) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error('NextAndUpcomingCard Error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      const FallbackComponent = this.props.fallback || DefaultErrorFallback;
+      return <FallbackComponent error={this.state.error!} />;
+    }
+
+    return this.props.children;
+  }
+}
+
+const DefaultErrorFallback = ({ error }: { error: Error }) => (
+  <View style={[styles.container, styles.errorContainer]}>
+    <View style={styles.errorFallback}>
+      <Text style={styles.errorFallbackTitle}>⚠️ Component Error</Text>
+      <Text style={styles.errorFallbackText}>
+        Unable to display queue status
+      </Text>
+    </View>
+  </View>
+);
 
 // Module-level cache to prevent flickering - shared across component instances
 interface CacheEntry {
@@ -74,14 +162,82 @@ export const prefetchQueueData = async (doctorId: string): Promise<void> => {
   }
 };
 
-const NextAndUpcomingPublicCard = React.memo(({ doctorId }: Props) => {
+const NextAndUpcomingCardComponent = React.memo(({
+  doctorId,
+  loading: externalLoading = false,
+  error: externalError = null,
+  retryCount = 0,
+  highContrast = false,
+  onQueueItemPress
+}: Props) => {
   // Try to get cached data immediately (synchronous, no flicker)
   const cachedData = useMemo(() => getCachedData(doctorId), [doctorId]);
-  
-  const [loading, setLoading] = useState(!cachedData); // Only show loading if no cache
-  const [error, setError] = useState<string | null>(null);
+
+  const [loading, setLoading] = useState(!cachedData && !externalLoading); // Only show loading if no cache
+  const [error, setError] = useState<string | null>(externalError);
   const [next, setNext] = useState<{ queueNumber: number | string } | null>(cachedData?.next || null);
   const [upcoming, setUpcoming] = useState<Array<{ queueNumber: number | string }>>(cachedData?.upcoming || []);
+
+  // Memoized computed values for performance
+  const cardState = useMemo(() => {
+    if (externalLoading || loading) return 'loading';
+    if (externalError || error) return 'error';
+    if (next || (upcoming && upcoming.length > 0)) return 'active';
+    return 'empty';
+  }, [loading, externalLoading, error, externalError, next, upcoming]);
+
+  const queueCount = useMemo(() => (next ? 1 : 0) + (upcoming?.length || 0), [next, upcoming]);
+
+  const accessibilityLabel = useMemo(() => {
+    switch (cardState) {
+      case 'loading':
+        return `Loading queue status for doctor ${doctorId}`;
+      case 'error':
+        return `Error loading queue status: ${error || externalError}`;
+      case 'active':
+        return `Queue status: ${queueCount} patients waiting. ${next ? `Next patient: ${next.queueNumber}` : ''} ${upcoming?.length ? `${upcoming.length} patients waiting` : ''}`;
+      case 'empty':
+        return 'Queue status: No patients waiting. All patients have been served.';
+      default:
+        return 'Doctor queue status card';
+    }
+  }, [cardState, doctorId, error, externalError, queueCount, next, upcoming]);
+
+  // High contrast mode adjustments
+  const themeColors = useMemo(() => {
+    if (highContrast) {
+      return {
+        primary: '#FFFFFF',
+        secondary: '#000000',
+        accent: '#FFFF00',
+        background: '#000000',
+        text: '#FFFFFF',
+        border: '#FFFFFF',
+      };
+    }
+    return {
+      primary: '#3B82F6', // Medical blue - professional and trustworthy
+      secondary: '#64748B',
+      accent: '#10B981', // Medical green - ready status
+      background: '#FFFFFF',
+      text: '#0F172A',
+      border: 'rgba(59, 130, 246, 0.15)',
+    };
+  }, [highContrast]);
+
+  // Accessibility announcements for state changes
+  useEffect(() => {
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(accessibilityLabel);
+    }
+  }, [accessibilityLabel]);
+
+  // Enhanced queue item press handler
+  const handleQueueItemPress = useCallback((queueNumber: string | number) => {
+    if (onQueueItemPress) {
+      onQueueItemPress(queueNumber);
+    }
+  }, [onQueueItemPress]);
   
   // Track if we're currently loading to prevent duplicate requests
   const loadingRef = useRef(false);
@@ -152,21 +308,57 @@ const NextAndUpcomingPublicCard = React.memo(({ doctorId }: Props) => {
   const displayUpcoming = useMemo(() => hasUpcoming ? upcoming.slice(0,3) : [], [hasUpcoming, upcoming]);
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.iconContainer}>
-          <Text style={styles.icon}>⏳</Text>
-        </View>
-        <View style={styles.titleContainer}>
-          <Text style={styles.title}>Queue Status</Text>
-          <Text style={styles.subtitle}>Patients waiting in line</Text>
-        </View>
-        <View style={styles.countBadge}>
-          <Text style={styles.countBadgeText}>
-            {(hasNext ? 1 : 0) + (upcoming?.length || 0)}
+    <View
+      style={[styles.container, highContrast && { borderColor: themeColors.border, borderWidth: 2 }]}
+      accessible={true}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="text"
+      accessibilityState={{
+        busy: cardState === 'loading',
+        disabled: cardState === 'error',
+      }}
+    >
+      {/* Error State Overlay */}
+      {(externalError || error) && retryCount > 0 && (
+        <View style={[styles.errorOverlay, { backgroundColor: themeColors.primary }]}>
+          <Text style={[styles.errorText, { color: '#FFFFFF' }]}>
+            Connection issue • Retrying ({retryCount}/3)
           </Text>
         </View>
+      )}
+
+      {/* Gradient Overlay */}
+      <View style={styles.gradientOverlay} />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={[styles.iconContainer, {
+          backgroundColor: themeColors.primary,
+          shadowColor: themeColors.primary
+        }]}>
+          <Loader size={16} {...({ color: '#FFFFFF' } as any)} />
+        </View>
+        <View style={styles.titleContainer}>
+          <Text style={[styles.title, { color: themeColors.text }]}>
+            Queue Status
+          </Text>
+          <Text style={[styles.subtitle, { color: themeColors.secondary }]}>
+            {cardState === 'active' ? 'Patients waiting in line' :
+             cardState === 'empty' ? 'No patients waiting' :
+             cardState === 'loading' ? 'Loading queue status...' :
+             'Unable to load queue status'}
+          </Text>
+        </View>
+        {cardState === 'active' && (
+          <View style={[styles.countBadge, {
+            backgroundColor: themeColors.primary,
+            shadowColor: themeColors.primary
+          }]}>
+            <Text style={[styles.countBadgeText, { color: '#FFFFFF' }]}>
+              {queueCount}
+            </Text>
+          </View>
+        )}
       </View>
 
       {loading ? (
@@ -194,10 +386,10 @@ const NextAndUpcomingPublicCard = React.memo(({ doctorId }: Props) => {
               <View style={styles.nextPatientCard}>
                 <View style={styles.queueNumberContainer}>
                   <Text style={styles.queueNumberLabel}>Queue #</Text>
-                  <Text style={styles.queueNumber}>{String(next?.queueNumber)}</Text>
                 </View>
+                <Text style={styles.queueNumber}>{String(next?.queueNumber)}</Text>
                 <View style={styles.statusIndicator}>
-                  <View style={styles.statusDot} />
+                  <Clock size={11} {...({ color: '#0EA5E9' } as any)} style={{ marginRight: 4 }} />
                   <Text style={styles.statusText}>Ready to be called</Text>
                 </View>
               </View>
@@ -209,16 +401,46 @@ const NextAndUpcomingPublicCard = React.memo(({ doctorId }: Props) => {
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Waiting ({upcoming.length})</Text>
               </View>
-              <ScrollView 
-                horizontal 
-                showsHorizontalScrollIndicator={false} 
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
+                accessible={true}
+                accessibilityLabel={`Upcoming patients: ${upcoming.length} patients waiting`}
               >
                 {displayUpcoming.map((item, idx) => (
-                  <View key={idx} style={styles.queueItem}>
-                    <Text style={styles.queueItemNumber}>{String(item.queueNumber)}</Text>
-                    <Text style={styles.queueItemLabel}>#{idx + 2}</Text>
-                  </View>
+                  <TouchableOpacity
+                    key={idx}
+                    style={[styles.queueItem, {
+                      borderColor: themeColors.border,
+                      shadowColor: themeColors.primary
+                    }]}
+                    onPress={() => handleQueueItemPress(item.queueNumber)}
+                    accessible={true}
+                    accessibilityLabel={`Patient ${item.queueNumber}, position ${idx + 2} in queue`}
+                    accessibilityHint="Double tap to view patient details"
+                    activeOpacity={0.8}
+                    {...Platform.select({
+                      web: {
+                        tabIndex: 0,
+                        onFocus: (e: any) => e.currentTarget.style.transform = 'scale(1.05)',
+                        onBlur: (e: any) => e.currentTarget.style.transform = 'scale(1)',
+                        onKeyDown: (e: any) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleQueueItemPress(item.queueNumber);
+                          }
+                        },
+                      },
+                    })}
+                  >
+                    <Text style={[styles.queueItemNumber, { color: themeColors.primary }]}>
+                      {String(item.queueNumber)}
+                    </Text>
+                    <Text style={[styles.queueItemLabel, { color: themeColors.secondary }]}>
+                      #{idx + 2}
+                    </Text>
+                  </TouchableOpacity>
                 ))}
                 {upcoming.length > 4 && (
                   <View style={styles.moreItem}>
@@ -231,13 +453,13 @@ const NextAndUpcomingPublicCard = React.memo(({ doctorId }: Props) => {
         </View>
       ) : (
         <View style={styles.emptyStateContainer}>
-          <View style={styles.emptyState}>
-            <View style={styles.emptyIconContainer}>
-              <Text style={styles.emptyIcon}>✅</Text>
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIconContainer}>
+                <CheckCircle size={20} {...({ color: '#10B981' } as any)} />
+              </View>
+              <Text style={styles.emptyTitle}>No Queue Activity</Text>
+              <Text style={styles.emptyDescription}>All patients have been served</Text>
             </View>
-            <Text style={styles.emptyTitle}>No Queue Activity</Text>
-            <Text style={styles.emptyDescription}>All patients have been served</Text>
-          </View>
         </View>
       )}
     </View>
@@ -247,72 +469,141 @@ const NextAndUpcomingPublicCard = React.memo(({ doctorId }: Props) => {
   return prevProps.doctorId === nextProps.doctorId;
 });
 
+NextAndUpcomingCardComponent.displayName = 'NextAndUpcomingCardComponent';
+
+// Main export with error boundary
+function NextAndUpcomingPublicCard(props: Props) {
+  return (
+    <NextAndUpcomingCardErrorBoundary>
+      <NextAndUpcomingCardComponent {...props} />
+    </NextAndUpcomingCardErrorBoundary>
+  );
+}
+
 NextAndUpcomingPublicCard.displayName = 'NextAndUpcomingPublicCard';
+
 export default NextAndUpcomingPublicCard;
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: MediSyncColors.background.card,
-    borderRadius: 10,
-    padding: 10,
-    marginHorizontal: 8,
-    marginBottom: 8,
-    shadowColor: MediSyncColors.shadow.primary,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 16,
+    padding: 12,
+    marginHorizontal: 16,
+    marginBottom: 10,
+    shadowColor: '#3B82F6',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 1,
-    borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
+    shadowRadius: 10,
+    elevation: 3,
+    overflow: 'hidden',
+    position: 'relative',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 50%, #DBEAFE 100%)',
+        backdropFilter: 'blur(20px) saturate(150%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(150%)',
+        border: '1px solid rgba(59, 130, 246, 0.1)',
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        boxShadow: '0 2px 12px rgba(59, 130, 246, 0.06), 0 1px 6px rgba(59, 130, 246, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.8)',
+        ':hover': {
+          transform: 'translateY(-2px)',
+          boxShadow: '0 4px 20px rgba(59, 130, 246, 0.1), 0 2px 12px rgba(59, 130, 246, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+          background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 45%, #DBEAFE 95%)',
+        },
+      },
+    }),
+  },
+  gradientOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '100%',
+    backgroundColor: 'transparent',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(96, 165, 250, 0.05) 25%, rgba(147, 197, 253, 0.03) 50%, transparent 100%)',
+      },
+    }),
   },
   
-  header: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    marginBottom: 8,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    position: 'relative',
+    zIndex: 1,
   },
-  iconContainer: { 
-    width: 28, 
-    height: 28, 
-    borderRadius: 14, 
-    backgroundColor: MediSyncColors.primary.main, 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    marginRight: 8,
-    shadowColor: MediSyncColors.primary.main,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  icon: { 
-    fontSize: 14,
-    color: MediSyncColors.neutral.white,
+  iconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3B82F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+    shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 3,
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #60A5FA 0%, #3B82F6 50%, #2563EB 100%)',
+        boxShadow: '0 2px 10px rgba(59, 130, 246, 0.2), 0 0 0 2px rgba(59, 130, 246, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.4)',
+        animation: 'pulse-glow 2s ease-in-out infinite',
+      },
+    }),
   },
   titleContainer: { 
     flex: 1 
   },
-  title: { 
-    fontSize: 14, 
-    fontWeight: '700', 
-    color: MediSyncColors.neutral.gray900, 
+  title: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
     marginBottom: 2,
+    letterSpacing: -0.4,
+    lineHeight: 20,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)',
+        WebkitBackgroundClip: 'text',
+        WebkitTextFillColor: 'transparent',
+        backgroundClip: 'text',
+      },
+    }),
   },
   subtitle: { 
     fontSize: 11, 
-    color: MediSyncColors.neutral.gray500, 
-    fontWeight: '500' 
+    color: '#64748B', 
+    fontWeight: '600',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   countBadge: {
-    backgroundColor: MediSyncColors.primary.main,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    backgroundColor: '#3B82F6',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 16,
+    minWidth: 32,
+    alignItems: 'center',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #60A5FA 0%, #3B82F6 50%, #2563EB 100%)',
+        border: '1px solid rgba(255, 255, 255, 0.5)',
+        boxShadow: '0 2px 8px rgba(59, 130, 246, 0.25), 0 0 0 2px rgba(59, 130, 246, 0.06)',
+      },
+    }),
   },
   countBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: MediSyncColors.neutral.white,
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   loadingWrap: { 
     alignItems: 'center', 
@@ -324,21 +615,66 @@ const styles = StyleSheet.create({
     color: MediSyncColors.neutral.gray500, 
     fontWeight: '500' 
   },
-  content: { 
+  // Error States
+  errorOverlay: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    zIndex: 10,
+  },
+  errorText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  errorContainer: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FCA5A5',
+    borderWidth: 2,
+  },
+  errorFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  errorFallbackTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#DC2626',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  errorFallbackText: {
+    fontSize: 12,
+    color: '#991B1B',
+    textAlign: 'center',
+    opacity: 0.8,
+  },
+  content: {
     marginTop: 2,
   },
-  queueInfo: { 
-    backgroundColor: MediSyncColors.neutral.gray100, 
-    borderRadius: 8, 
+  queueInfo: {
+    backgroundColor: 'rgba(239, 246, 255, 0.5)',
+    borderRadius: 14,
     padding: 10, 
-    borderWidth: 1, 
-    borderColor: MediSyncColors.border.light,
+    position: 'relative',
+    zIndex: 1,
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, rgba(239, 246, 255, 0.6) 0%, rgba(219, 234, 254, 0.4) 100%)',
+        border: '1px solid rgba(255, 255, 255, 0.6)',
+        boxShadow: '0 2px 12px rgba(59, 130, 246, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8)',
+      },
+    }),
   },
   nextSection: { 
-    marginBottom: 10, 
-    paddingBottom: 10, 
+    marginBottom: 12, 
+    paddingBottom: 12, 
     borderBottomWidth: 1, 
-    borderBottomColor: MediSyncColors.border.light 
+    borderBottomColor: 'rgba(59, 130, 246, 0.15)' 
   },
   upcomingSection: {},
   sectionHeader: { 
@@ -349,149 +685,212 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { 
     fontSize: 13, 
-    fontWeight: '600', 
-    color: MediSyncColors.neutral.gray700,
+    fontWeight: '700', 
+    color: '#475569',
+    letterSpacing: -0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   nextBadge: {
-    backgroundColor: MediSyncColors.status.warning,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    backgroundColor: '#0EA5E9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 16,
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%)',
+        border: '1px solid rgba(255, 255, 255, 0.5)',
+        boxShadow: '0 2px 8px rgba(14, 165, 233, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4)',
+      },
+    }),
   },
   nextBadgeText: {
     fontSize: 9,
-    fontWeight: '700',
-    color: MediSyncColors.neutral.white,
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   nextPatientCard: {
-    backgroundColor: MediSyncColors.neutral.white,
-    borderRadius: 8,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
-    shadowColor: MediSyncColors.shadow.secondary,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 14,
+    padding: 14,
+    shadowColor: '#0EA5E9',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #FFFFFF 0%, #F0F9FF 100%)',
+        border: '1px solid rgba(14, 165, 233, 0.12)',
+        boxShadow: '0 2px 12px rgba(14, 165, 233, 0.08), 0 0 0 2px rgba(14, 165, 233, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+      },
+    }),
   },
   queueNumberContainer: { 
     flexDirection: 'row', 
-    alignItems: 'baseline', 
-    marginBottom: 8 
+    alignItems: 'center', 
+    justifyContent: 'center',
+    marginBottom: 4 
   },
   queueNumberLabel: { 
-    fontSize: 11, 
-    color: MediSyncColors.neutral.gray500, 
-    fontWeight: '600', 
-    marginRight: 6,
+    fontSize: 10, 
+    color: '#64748B', 
+    fontWeight: '700', 
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.8,
+    textAlign: 'center',
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   queueNumber: { 
-    fontSize: 20, 
-    fontWeight: '800', 
-    color: MediSyncColors.primary.main, 
-    letterSpacing: -0.5 
+    fontSize: 36, 
+    fontWeight: '900', 
+    color: '#0EA5E9', 
+    letterSpacing: -1.5,
+    lineHeight: 40,
+    marginVertical: 4,
+    textAlign: 'center',
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #7DD3FC 0%, #38BDF8 25%, #0EA5E9 50%, #0284C7 75%, #0369A1 100%)',
+        WebkitBackgroundClip: 'text',
+        WebkitTextFillColor: 'transparent',
+        backgroundClip: 'text',
+        textShadow: '0 2px 10px rgba(14, 165, 233, 0.2)',
+        filter: 'drop-shadow(0 0 5px rgba(14, 165, 233, 0.25))',
+      },
+    }),
   },
   statusIndicator: { 
     flexDirection: 'row', 
-    alignItems: 'center' 
-  },
-  statusDot: { 
-    width: 6, 
-    height: 6, 
-    borderRadius: 3, 
-    backgroundColor: MediSyncColors.primary.main, 
-    marginRight: 6 
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
   },
   statusText: { 
     fontSize: 12, 
-    color: MediSyncColors.primary.main, 
-    fontWeight: '600' 
+    color: '#0284C7', 
+    fontWeight: '700',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   scrollContent: { 
     paddingRight: 16 
   },
   queueItem: { 
-    backgroundColor: MediSyncColors.neutral.white, 
-    paddingHorizontal: 10, 
-    paddingVertical: 8, 
-    borderRadius: 8, 
-    marginRight: 6, 
-    borderWidth: 1, 
-    borderColor: MediSyncColors.border.light, 
+    backgroundColor: 'rgba(255, 255, 255, 0.95)', 
+    paddingHorizontal: 12, 
+    paddingVertical: 10, 
+    borderRadius: 12, 
+    marginRight: 8, 
     alignItems: 'center',
-    minWidth: 48,
-    shadowColor: MediSyncColors.shadow.secondary,
+    minWidth: 52,
+    shadowColor: '#3B82F6',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%)',
+        border: '1px solid rgba(59, 130, 246, 0.1)',
+        boxShadow: '0 1px 8px rgba(59, 130, 246, 0.08), 0 0 0 1px rgba(59, 130, 246, 0.04)',
+        transition: 'all 0.2s ease',
+      },
+    }),
   },
   queueItemNumber: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: MediSyncColors.neutral.gray700,
-    marginBottom: 1,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#3B82F6',
+    marginBottom: 2,
+    letterSpacing: -0.4,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   queueItemLabel: {
     fontSize: 9,
-    color: MediSyncColors.neutral.gray500,
-    fontWeight: '500',
+    color: '#64748B',
+    fontWeight: '700',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   moreItem: { 
-    backgroundColor: MediSyncColors.neutral.gray200, 
-    paddingHorizontal: 10, 
-    paddingVertical: 8, 
-    borderRadius: 8, 
-    marginRight: 6, 
-    borderWidth: 1, 
-    borderColor: MediSyncColors.border.medium, 
+    backgroundColor: '#F1F5F9', 
+    paddingHorizontal: 14, 
+    paddingVertical: 10, 
+    borderRadius: 12, 
+    marginRight: 10, 
+    borderWidth: 1.5, 
+    borderColor: '#CBD5E1', 
     alignItems: 'center', 
     justifyContent: 'center',
-    minWidth: 40,
+    minWidth: 56,
   },
   moreText: { 
-    fontSize: 10, 
-    fontWeight: '600', 
-    color: MediSyncColors.neutral.gray600 
+    fontSize: 12, 
+    fontWeight: '700', 
+    color: '#64748B',
+    letterSpacing: 0.2,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   emptyStateContainer: { 
-    backgroundColor: MediSyncColors.neutral.gray100, 
-    borderRadius: 10, 
-    padding: 14, 
-    borderWidth: 1, 
-    borderColor: MediSyncColors.border.light,
+    backgroundColor: 'rgba(239, 246, 255, 0.5)', 
+    borderRadius: 14, 
+    padding: 16, 
+    position: 'relative',
+    zIndex: 1,
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, rgba(239, 246, 255, 0.6) 0%, rgba(219, 234, 254, 0.4) 100%)',
+        border: '1px solid rgba(255, 255, 255, 0.6)',
+        boxShadow: '0 2px 12px rgba(59, 130, 246, 0.06)',
+      },
+    }),
   },
   emptyState: { 
     alignItems: 'center', 
   },
-  emptyIconContainer: { 
-    width: 36, 
-    height: 36, 
-    borderRadius: 18, 
-    backgroundColor: MediSyncColors.status.success, 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    marginBottom: 8 
+  emptyIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(236, 253, 245, 0.8)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%)',
+        border: '1px solid rgba(16, 185, 129, 0.1)',
+        boxShadow: '0 1px 8px rgba(16, 185, 129, 0.08)',
+      },
+    }),
   },
-  emptyIcon: { 
-    fontSize: 16,
-    color: MediSyncColors.neutral.white,
-  },
-  emptyTitle: { 
-    fontSize: 14, 
-    fontWeight: '600', 
-    color: MediSyncColors.neutral.gray700, 
-    marginBottom: 4 
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#047857',
+    marginBottom: 4,
+    letterSpacing: -0.2,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   emptyDescription: { 
-    fontSize: 11, 
-    color: MediSyncColors.neutral.gray500, 
+    fontSize: 12, 
+    color: '#64748B', 
     textAlign: 'center', 
-    lineHeight: 14 
+    lineHeight: 18,
+    fontWeight: '500',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
 });
 

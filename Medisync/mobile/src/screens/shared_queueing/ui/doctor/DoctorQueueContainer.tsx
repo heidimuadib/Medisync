@@ -367,6 +367,12 @@ export default function DoctorQueueContainer() {
                 nowServing={nowServing?.queueNumber || nowServing?.queue_number}
                 showMockup={false}
                 onPress={nowServing ? () => handleFinishConsultationClick(nowServing) : undefined}
+                consultationStartTime={
+                  nowServing?.consultation_start_time || 
+                  nowServing?.consultationStartTime || 
+                  nowServing?.started_at || 
+                  nowServing?.startedAt
+                }
               />
             </View>
             {/* Filters card below Now Serving */}

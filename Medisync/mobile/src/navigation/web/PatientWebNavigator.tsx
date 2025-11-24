@@ -1,5 +1,7 @@
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
+import { Home, Ticket, MessageCircle, Calendar, User, LogOut } from 'lucide-react-native';
+import { LucideIcon } from 'lucide-react-native';
 import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
 
@@ -14,16 +16,16 @@ import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
 interface MenuItem {
   id: string;
   label: string;
-  icon: string;
+  icon: LucideIcon;
   component: React.ComponentType;
 }
 
 const allMenuItems: MenuItem[] = [
-  { id: 'home', label: 'Home', icon: '🏠', component: PatientDashboard },
-  { id: 'queue', label: 'Queue', icon: '🎫', component: QueueScreen },
-  { id: 'messages', label: 'Messages', icon: '💬', component: MessagesScreen },
-  { id: 'appointments', label: 'Appointments', icon: '🗓️', component: AppointmentsScreenBaseWeb },
-  { id: 'profile', label: 'Profile', icon: '👤', component: ProfileScreen },
+  { id: 'home', label: 'Home', icon: Home, component: PatientDashboard },
+  { id: 'queue', label: 'Queue', icon: Ticket, component: QueueScreen },
+  { id: 'messages', label: 'Messages', icon: MessageCircle, component: MessagesScreen },
+  { id: 'appointments', label: 'Appointments', icon: Calendar, component: AppointmentsScreenBaseWeb },
+  { id: 'profile', label: 'Profile', icon: User, component: ProfileScreen },
 ];
 
 const bottomNavItems: MenuItem[] = allMenuItems;
@@ -60,21 +62,28 @@ function NavigatorInner() {
           </div>
           
           <div className="top-nav-menu">
-            {allMenuItems.map((item) => (
+            {allMenuItems.map((item) => {
+              const Icon = item.icon;
+              return (
               <button
                 key={item.id}
                 className={`top-nav-item ${activeScreen === item.id ? 'active' : ''}`}
                 onClick={() => setActiveScreen(item.id as any)}
               >
-                <span className="top-nav-icon">{item.icon}</span>
+                  <span className="top-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon size={14} {...({ color: activeScreen === item.id ? '#ffffff' : '#1e293b' } as any)} />
+                  </span>
                 <span className="top-nav-label">{item.label}</span>
               </button>
-            ))}
+              );
+            })}
           </div>
 
           <div className="top-nav-actions">
             <button className="logout-button" onClick={handleLogout}>
-              <span className="logout-icon">🚪</span>
+              <span className="logout-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <LogOut size={14} {...({ color: '#e74c3c' } as any)} />
+              </span>
               <span className="logout-text">Logout</span>
             </button>
           </div>
@@ -89,16 +98,21 @@ function NavigatorInner() {
       {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
       {isMobile && activeScreen !== 'chat' && (
         <div className="bottom-nav">
-          {bottomNavItems.map((item) => (
+          {bottomNavItems.map((item) => {
+            const Icon = item.icon;
+            return (
             <button
               key={item.id}
               className={`bottom-nav-item ${activeScreen === item.id ? 'active' : ''}`}
               onClick={() => setActiveScreen(item.id as any)}
             >
-              <span className="bottom-nav-icon">{item.icon}</span>
+                <span className="bottom-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon size={20} {...({ color: activeScreen === item.id ? '#3b82f6' : '#64748b' } as any)} />
+                </span>
               <span className="bottom-nav-label">{item.label}</span>
             </button>
-          ))}
+            );
+          })}
           
         </div>
       )}

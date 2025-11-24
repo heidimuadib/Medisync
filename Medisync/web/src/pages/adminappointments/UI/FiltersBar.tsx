@@ -44,14 +44,60 @@ export default function FiltersBar({
   const showMonthYearFilters = viewTab === 1;
 
   return (
-    <Paper sx={{ p: 2, border: '1px solid #e2e8f0', display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center' }}>
-      <TextField select size="small" label="Doctor" value={selectedDoctorId} onChange={(e) => onChangeDoctor(e.target.value as any)} sx={{ minWidth: 220 }}>
+    <Paper
+      elevation={0}
+      sx={{
+        p: 2.5,
+        borderRadius: '24px',
+        bgcolor: 'rgba(255, 255, 255, 0.5)',
+        backdropFilter: 'blur(12px)',
+        border: '1px solid rgba(255, 255, 255, 0.6)',
+        boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
+        display: 'flex',
+        gap: 2,
+        flexWrap: 'wrap',
+        alignItems: 'center'
+      }}
+    >
+      <TextField
+        select
+        size="small"
+        label="Doctor"
+        value={selectedDoctorId}
+        onChange={(e) => onChangeDoctor(e.target.value as any)}
+        sx={{
+          minWidth: 220,
+          '& .MuiOutlinedInput-root': {
+            borderRadius: '12px',
+            bgcolor: 'rgba(255, 255, 255, 0.6)',
+            '& fieldset': { borderColor: 'rgba(226, 232, 240, 0.8)' },
+            '&:hover fieldset': { borderColor: '#cbd5e1' },
+            '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
+          }
+        }}
+      >
         <MenuItem value="ALL">All Doctors</MenuItem>
         {doctors.map(d => (
           <MenuItem key={d.id} value={d.id}>{d.first_name} {d.last_name}</MenuItem>
         ))}
       </TextField>
-      <TextField select size="small" label="Status" value={selectedStatus} onChange={(e) => onChangeStatus(e.target.value as AppointmentStatus | 'ALL')} sx={{ minWidth: 180 }}>
+      <TextField
+        select
+        size="small"
+        label="Status"
+        value={selectedStatus}
+        onChange={(e) => onChangeStatus(e.target.value as AppointmentStatus | 'ALL')}
+        sx={{
+          minWidth: 180,
+          '& .MuiOutlinedInput-root': {
+            borderRadius: '12px',
+            bgcolor: 'rgba(255, 255, 255, 0.6)',
+            '& fieldset': { borderColor: 'rgba(226, 232, 240, 0.8)' },
+            '&:hover fieldset': { borderColor: '#cbd5e1' },
+            '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
+          }
+        }}
+      >
         <MenuItem value="ALL">All Statuses</MenuItem>
         <MenuItem value={AppointmentStatus.PENDING}>Pending</MenuItem>
         <MenuItem value={AppointmentStatus.APPROVED}>Approved</MenuItem>
@@ -62,7 +108,7 @@ export default function FiltersBar({
         <MenuItem value={AppointmentStatus.REJECTED}>Rejected</MenuItem>
         <MenuItem value={AppointmentStatus.NO_SHOW}>No Show</MenuItem>
       </TextField>
-      
+
       {/* Month and Year filters - only show on All Appointments tab */}
       {showMonthYearFilters && (
         <>
@@ -72,7 +118,16 @@ export default function FiltersBar({
             label="Month"
             value={selectedMonth}
             onChange={(e) => onChangeMonth(e.target.value)}
-            sx={{ minWidth: 180 }}
+            sx={{
+              minWidth: 180,
+              '& .MuiOutlinedInput-root': {
+                borderRadius: '12px',
+                bgcolor: 'rgba(255, 255, 255, 0.6)',
+                '& fieldset': { borderColor: 'rgba(226, 232, 240, 0.8)' },
+                '&:hover fieldset': { borderColor: '#cbd5e1' },
+                '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
+              }
+            }}
           >
             <MenuItem value="ALL">All Months</MenuItem>
             {availableMonths.map((month) => (
@@ -88,7 +143,16 @@ export default function FiltersBar({
             value={selectedYear}
             onChange={(e) => onChangeYear(e.target.value)}
             disabled={selectedMonth !== 'ALL'}
-            sx={{ minWidth: 150 }}
+            sx={{
+              minWidth: 150,
+              '& .MuiOutlinedInput-root': {
+                borderRadius: '12px',
+                bgcolor: 'rgba(255, 255, 255, 0.6)',
+                '& fieldset': { borderColor: 'rgba(226, 232, 240, 0.8)' },
+                '&:hover fieldset': { borderColor: '#cbd5e1' },
+                '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
+              }
+            }}
           >
             <MenuItem value="ALL">All Years</MenuItem>
             {availableYears.map((year) => (
@@ -99,16 +163,66 @@ export default function FiltersBar({
           </TextField>
         </>
       )}
-      
+
       <Box sx={{ flex: 1 }} />
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mx: 'auto', justifyContent: 'center' }}>
-        <TextField size="small" label="Search" value={searchTerm} onChange={(e) => onSearch(e.target.value)} sx={{ minWidth: 240 }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <TextField
+          size="small"
+          placeholder="Search appointments..."
+          value={searchTerm}
+          onChange={(e) => onSearch(e.target.value)}
+          sx={{
+            minWidth: 240,
+            '& .MuiOutlinedInput-root': {
+              borderRadius: '12px',
+              bgcolor: 'rgba(255, 255, 255, 0.6)',
+              '& fieldset': { borderColor: 'rgba(226, 232, 240, 0.8)' },
+              '&:hover fieldset': { borderColor: '#cbd5e1' },
+              '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
+            }
+          }}
+        />
         {onRefresh && (
-          <Button variant="outlined" onClick={onRefresh} size="small">
+          <Button
+            variant="outlined"
+            onClick={onRefresh}
+            size="small"
+            sx={{
+              borderRadius: '12px',
+              textTransform: 'none',
+              fontWeight: 600,
+              borderColor: 'rgba(203, 213, 225, 0.8)',
+              color: '#64748b',
+              bgcolor: 'rgba(255, 255, 255, 0.5)',
+              height: 40,
+              '&:hover': {
+                bgcolor: 'rgba(255, 255, 255, 0.8)',
+                borderColor: '#94a3b8'
+              }
+            }}
+          >
             Refresh
           </Button>
         )}
-        <Button variant="contained" onClick={onAddBooking}>Add Booking</Button>
+        <Button
+          variant="contained"
+          onClick={onAddBooking}
+          sx={{
+            borderRadius: '12px',
+            background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+            boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
+            textTransform: 'none',
+            fontWeight: 700,
+            height: 40,
+            px: 3,
+            '&:hover': {
+              boxShadow: '0 8px 20px rgba(59, 130, 246, 0.4)',
+              transform: 'translateY(-1px)'
+            }
+          }}
+        >
+          Add Booking
+        </Button>
       </Box>
     </Paper>
   );

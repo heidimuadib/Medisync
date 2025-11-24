@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert, Platform } from 'react-native';
 import { useWindowDimensions } from 'react-native';
+import { Home, Ticket, Calendar, Users, MessageCircle, LogOut } from 'lucide-react-native';
+import { LucideIcon } from 'lucide-react-native';
 import { DoctorWebNavProvider, useDoctorWebNav } from './DoctorWebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
 
@@ -15,16 +17,16 @@ import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
 interface MenuItem {
   id: 'dashboard' | 'queue' | 'appointments' | 'patients' | 'messages' | 'profile';
   label: string;
-  icon: string;
+  icon: LucideIcon;
   component: React.ComponentType;
 }
 
 const allMenuItems: MenuItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '🏠', component: DoctorDashboard },
-  { id: 'queue', label: 'Queue', icon: '🎫', component: DoctorQueueScreen },
-  { id: 'appointments', label: 'Appointments', icon: '📅', component: DoctorScheduleScreen },
-  { id: 'patients', label: 'Patients', icon: '👨‍⚕️👩‍⚕️', component: PatientListScreen },
-  { id: 'messages', label: 'Messages', icon: '💬', component: DoctorMessagesScreen },
+  { id: 'dashboard', label: 'Dashboard', icon: Home, component: DoctorDashboard },
+  { id: 'queue', label: 'Queue', icon: Ticket, component: DoctorQueueScreen },
+  { id: 'appointments', label: 'Appointments', icon: Calendar, component: DoctorScheduleScreen },
+  { id: 'patients', label: 'Patients', icon: Users, component: PatientListScreen },
+  { id: 'messages', label: 'Messages', icon: MessageCircle, component: DoctorMessagesScreen },
 ];
 
 // Bottom nav items (Profile is now only accessible via dashboard avatar)
@@ -87,7 +89,9 @@ function NavigatorInner() {
           </View>
           
           <View style={styles.topNavMenu}>
-            {allMenuItems.map((item) => (
+            {allMenuItems.map((item) => {
+              const Icon = item.icon;
+              return (
               <TouchableOpacity
                 key={item.id}
                 style={[
@@ -96,7 +100,11 @@ function NavigatorInner() {
                 ]}
                 onPress={() => setActiveScreen(item.id)}
               >
-                <Text style={styles.topNavIcon}>{item.icon}</Text>
+                  <Icon 
+                    size={14} 
+                    {...({ color: activeScreen === item.id ? '#ffffff' : '#ecf0f1' } as any)}
+                    style={styles.topNavIcon}
+                  />
                 <Text style={[
                   styles.topNavLabel,
                   activeScreen === item.id && styles.activeTopNavLabel
@@ -104,7 +112,8 @@ function NavigatorInner() {
                   {item.label}
                 </Text>
               </TouchableOpacity>
-            ))}
+              );
+            })}
           </View>
 
           {/* Logout button on top nav for desktop */}
@@ -113,7 +122,7 @@ function NavigatorInner() {
               style={styles.logoutButton}
               onPress={handleLogout}
             >
-              <Text style={styles.logoutIcon}>🚪</Text>
+              <LogOut size={14} {...({ color: '#e74c3c' } as any)} style={styles.logoutIcon} />
               <Text style={styles.logoutText}>Logout</Text>
             </TouchableOpacity>
           </View>
@@ -137,7 +146,9 @@ function NavigatorInner() {
       {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
       {isMobile && !isChatActive && (
         <View style={styles.bottomNav}>
-          {bottomNavItems.map((item) => (
+          {bottomNavItems.map((item) => {
+            const Icon = item.icon;
+            return (
             <TouchableOpacity
               key={item.id}
               style={[
@@ -146,12 +157,11 @@ function NavigatorInner() {
               ]}
               onPress={() => setActiveScreen(item.id)}
             >
-              <Text style={[
-                styles.bottomNavIcon,
-                activeScreen === item.id && styles.activeBottomNavIcon
-              ]}>
-                {item.icon}
-              </Text>
+                <Icon 
+                  size={20} 
+                  {...({ color: activeScreen === item.id ? '#27ae60' : '#7f8c8d' } as any)}
+                  style={styles.bottomNavIcon}
+                />
               <Text style={[
                 styles.bottomNavLabel,
                 activeScreen === item.id && styles.activeBottomNavLabel
@@ -159,7 +169,8 @@ function NavigatorInner() {
                 {item.label}
               </Text>
             </TouchableOpacity>
-          ))}
+            );
+          })}
           
         </View>
       )}
@@ -223,10 +234,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#27ae60',
   },
   topNavIcon: {
-    fontSize: 14,
     marginRight: 6,
-    width: 14,
-    textAlign: 'center',
   },
   topNavLabel: {
     fontSize: 13,
@@ -252,7 +260,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(231, 76, 60, 0.3)',
   },
   logoutIcon: {
-    fontSize: 14,
     marginRight: 6,
   },
   logoutText: {
@@ -299,12 +306,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   bottomNavIcon: {
-    fontSize: 20,
-    color: '#7f8c8d',
     marginBottom: 2,
-  },
-  activeBottomNavIcon: {
-    color: '#27ae60',
   },
   bottomNavLabel: {
     fontSize: 12,

@@ -13,12 +13,12 @@ const { width: screenWidth } = Dimensions.get('window');
 const isWeb = Platform.OS === 'web';
 const isLargeScreen = screenWidth > 768;
 
-export default function ScreenLayout({ 
-  children, 
-  showLogo = true, 
+export default function ScreenLayout({
+  children,
+  showLogo = true,
   variant = 'auth',
-  style, 
-  ...props 
+  style,
+  ...props
 }: ScreenLayoutProps) {
   const Wrapper = Platform.OS === 'web' ? View : SafeAreaView;
   return (
@@ -28,7 +28,7 @@ export default function ScreenLayout({
           <Logo />
         </View>
       )}
-      
+
       <View style={styles.content}>
         {children}
       </View>

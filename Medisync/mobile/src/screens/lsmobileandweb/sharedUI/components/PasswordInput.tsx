@@ -7,11 +7,11 @@ interface PasswordInputProps extends TextInputProps {
   containerStyle?: any;
 }
 
-export default function PasswordInput({ 
-  error, 
-  containerStyle, 
-  style, 
-  ...props 
+export default function PasswordInput({
+  error,
+  containerStyle,
+  style,
+  ...props
 }: PasswordInputProps) {
   const [showPassword, setShowPassword] = useState(false);
 

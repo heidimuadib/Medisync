@@ -14,7 +14,7 @@ export const deleteMessageForMe = async (req: Request, res: Response) => {
     // Notify only this user to remove the message from UI
     try {
       socketService.emitToRoom(`user:${userId}`, 'chat:deleted', { messageId, scope: 'me' });
-    } catch {}
+    } catch { }
 
     return res.json({ ok: true });
   } catch (error) {
@@ -45,7 +45,7 @@ export const deleteMessageForEveryone = async (req: Request, res: Response) => {
       for (const uid of notifyIds) {
         socketService.emitToRoom(`user:${uid}`, 'chat:deleted', { messageId, scope: 'everyone' });
       }
-    } catch {}
+    } catch { }
 
     return res.json({ ok: true });
   } catch (error) {
@@ -63,7 +63,7 @@ export const getMessages = async (req: Request, res: Response) => {
     const { page = 1, limit = 50, sentViaStaffId } = req.query;
     const currentUserId = (req as any).user.id;
     const currentUserRole = (req as any).user.role;
-    
+
     if (!otherUserId) {
       return res.status(400).json({ message: 'otherUserId is required' });
     }
@@ -75,7 +75,7 @@ export const getMessages = async (req: Request, res: Response) => {
       // Build query based on whether we need to filter by staff
       let query: string;
       let queryParams: any[];
-      
+
       if (currentUserRole === 'DOCTOR' && sentViaStaffId) {
         // Doctor viewing messages: filter by sent_via_staff_id
         query = `
@@ -111,7 +111,7 @@ export const getMessages = async (req: Request, res: Response) => {
           FROM messages m
           JOIN message_recipients mr ON m.id = mr.message_id
           JOIN users u_sender ON m.sender_id = u_sender.id
-          LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT'
+          LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT' AND p_sender.relationship_to_user = 'SELF'
           LEFT JOIN doctors d_sender ON u_sender.id = d_sender.user_id AND u_sender.role = 'DOCTOR'
           LEFT JOIN staff s_sender ON u_sender.id = s_sender.user_id AND u_sender.role = 'STAFF'
           WHERE (
@@ -157,7 +157,7 @@ export const getMessages = async (req: Request, res: Response) => {
             u_sender.profile_picture_url as sender_avatar
           FROM messages m
           JOIN users u_sender ON m.sender_id = u_sender.id
-          LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT'
+          LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT' AND p_sender.relationship_to_user = 'SELF'
           LEFT JOIN doctors d_sender ON u_sender.id = d_sender.user_id AND u_sender.role = 'DOCTOR'
           LEFT JOIN staff s_sender ON u_sender.id = s_sender.user_id AND u_sender.role = 'STAFF'
           -- Staff recipient row (for read flags)
@@ -206,7 +206,7 @@ export const getMessages = async (req: Request, res: Response) => {
             u_sender.profile_picture_url as sender_avatar
           FROM messages m
           JOIN users u_sender ON m.sender_id = u_sender.id
-          LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT'
+          LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT' AND p_sender.relationship_to_user = 'SELF'
           LEFT JOIN doctors d_sender ON u_sender.id = d_sender.user_id AND u_sender.role = 'DOCTOR'
           LEFT JOIN staff s_sender ON u_sender.id = s_sender.user_id AND u_sender.role = 'STAFF'
           -- Patient recipient row (for read flags)
@@ -253,7 +253,7 @@ export const getMessages = async (req: Request, res: Response) => {
           FROM messages m
           JOIN message_recipients mr ON m.id = mr.message_id
           JOIN users u_sender ON m.sender_id = u_sender.id
-          LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT'
+          LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT' AND p_sender.relationship_to_user = 'SELF'
           LEFT JOIN doctors d_sender ON u_sender.id = d_sender.user_id AND u_sender.role = 'DOCTOR'
           LEFT JOIN staff s_sender ON u_sender.id = s_sender.user_id AND u_sender.role = 'STAFF'
           WHERE (
@@ -266,13 +266,13 @@ export const getMessages = async (req: Request, res: Response) => {
         `;
         queryParams = [currentUserId, otherUserId, maxLimit, offset];
       }
-      
+
       const result = await pool.query(query, queryParams);
 
       // Get total count for pagination info
       let countQuery: string;
       let countParams: any[];
-      
+
       if (currentUserRole === 'DOCTOR' && sentViaStaffId) {
         countQuery = `
           SELECT COUNT(*) as total
@@ -342,7 +342,7 @@ export const getMessages = async (req: Request, res: Response) => {
         `;
         countParams = [currentUserId, otherUserId];
       }
-      
+
       const countResult = await pool.query(countQuery, countParams);
 
       const total = parseInt(countResult.rows[0].total);
@@ -382,38 +382,38 @@ export const sendMessage = async (req: Request, res: Response) => {
     const content = (req.body.content || req.body.messageText) as string;
     const sent_via_staff_id = (req.body.sent_via_staff_id || req.body.sentViaStaffId) as string | undefined;
     const senderId = (req as any).user.id;
-    
+
     if (!receiverId || !content) {
       console.error('❌ Missing required fields:', { receiverId, content });
       return res.status(400).json({ message: 'Receiver ID and content are required' });
     }
-    
+
     try {
       // Use transaction for NEW clean structure
       const client = await pool.connect();
       let savedMessage;
-      
+
       try {
         await client.query('BEGIN');
-        
+
         // Insert into clean messages table
         const messageQuery = `
           INSERT INTO messages (sender_id, sent_via_staff_id, content, created_at)
           VALUES ($1, $2, $3, NOW())
           RETURNING id, sender_id, sent_via_staff_id, content, created_at
         `;
-        
+
         const messageResult = await client.query(messageQuery, [senderId, sent_via_staff_id || null, content]);
         savedMessage = messageResult.rows[0];
-        
+
         // Insert recipients into message_recipients table
         const recipientQuery = `
           INSERT INTO message_recipients (message_id, user_id, role, is_read)
           VALUES ($1, $2, $3, $4)
         `;
-        
+
         const recipients = [];
-        
+
         // Always add sender (they've read their own message)
         const senderRoleQuery = await client.query('SELECT role FROM users WHERE id = $1', [senderId]);
         const senderRole = senderRoleQuery.rows[0]?.role;
@@ -422,7 +422,7 @@ export const sendMessage = async (req: Request, res: Response) => {
           role: senderRole.toLowerCase(),
           is_read: true
         });
-        
+
         // Add receiver with their correct role
         const receiverRoleQuery = await client.query('SELECT role FROM users WHERE id = $1', [receiverId]);
         const receiverRole = receiverRoleQuery.rows[0]?.role;
@@ -431,7 +431,7 @@ export const sendMessage = async (req: Request, res: Response) => {
           role: receiverRole.toLowerCase(),
           is_read: false
         });
-        
+
         // If sent via staff, add staff as recipient (unless they're already added)
         if (sent_via_staff_id && sent_via_staff_id !== senderId && sent_via_staff_id !== receiverId) {
           recipients.push({
@@ -440,11 +440,11 @@ export const sendMessage = async (req: Request, res: Response) => {
             is_read: false
           });
         }
-        
+
         // For staff↔patient conversations, always include the doctor
         // This ensures doctor can see all messages in staff conversations
         if ((senderRole === 'STAFF' && receiverRole === 'PATIENT') ||
-            (senderRole === 'PATIENT' && receiverRole === 'STAFF')) {
+          (senderRole === 'PATIENT' && receiverRole === 'STAFF')) {
           // Find the doctor associated with this staff
           const doctorQuery = await client.query(`
             SELECT DISTINCT u.id
@@ -452,7 +452,7 @@ export const sendMessage = async (req: Request, res: Response) => {
             WHERE u.role = 'DOCTOR'
             LIMIT 1  -- For now, just get first doctor (you might want to link staff to specific doctors)
           `);
-          
+
           if (doctorQuery.rows.length > 0) {
             const doctorId = doctorQuery.rows[0].id;
             // Only add if not already in recipients
@@ -465,7 +465,7 @@ export const sendMessage = async (req: Request, res: Response) => {
             }
           }
         }
-        
+
         // Insert all recipients with correct roles
         for (const recipient of recipients) {
           await client.query(recipientQuery, [
@@ -475,19 +475,19 @@ export const sendMessage = async (req: Request, res: Response) => {
             recipient.is_read
           ]);
         }
-        
+
         await client.query('COMMIT');
-        
+
       } catch (error) {
         await client.query('ROLLBACK');
         throw error;
       } finally {
         client.release();
       }
-      
+
       socketService.broadcastNewMessage(savedMessage);
       res.status(201).json(savedMessage);
-      
+
     } catch (dbError) {
       console.error('❌ Database error:', dbError);
       const mockMessage = {
@@ -502,9 +502,9 @@ export const sendMessage = async (req: Request, res: Response) => {
     }
   } catch (error) {
     console.error('❌ Error sending message:', error);
-    res.status(500).json({ 
-      message: 'Failed to send message', 
-      error: (error as any)?.message || String(error) 
+    res.status(500).json({
+      message: 'Failed to send message',
+      error: (error as any)?.message || String(error)
     });
   }
 };

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { getProfilePictureUrl } from '../../../../services/userService';
+import { User } from 'lucide-react-native';
 
 interface ProfileImageProps {
   user: any; // Can be Doctor, Patient, or any user object
@@ -37,18 +38,18 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
   // Get profile image URL using shared pattern
   const getProfileImageUrl = (userObj: any): string | undefined => {
     // Check multiple possible field names for profile picture
-    const profileUrl = userObj?.profilePictureUrl || 
-                      userObj?.profile_picture_url ||
-                      userObj?.avatarUrl || 
-                      userObj?.profileImageUrl || 
-                      userObj?.avatar || 
-                      userObj?.profileImage;
-    
+    const profileUrl = userObj?.profilePictureUrl ||
+      userObj?.profile_picture_url ||
+      userObj?.avatarUrl ||
+      userObj?.profileImageUrl ||
+      userObj?.avatar ||
+      userObj?.profileImage;
+
     return getProfilePictureUrl(profileUrl);
   };
 
   const profileImageUrl = useMemo(() => getProfileImageUrl(user), [user]);
-  
+
   // Generate initials following shared pattern
   const getInitials = useMemo(() => {
     // Handle both camelCase (from types) and snake_case (from backend)
@@ -100,8 +101,8 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
             </Text>
           </View>
         )}
-        <Image 
-          source={{ uri: profileImageUrl }} 
+        <Image
+          source={{ uri: profileImageUrl }}
           style={[
             styles.image,
             {
@@ -121,7 +122,11 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
     );
   }
 
-  // Fallback: Show initials in colored circle
+  // Fallback: Show Facebook-style silhouette (like social media default avatars)
+  // Facebook-style default colors
+  const fbBgColor = '#D1D5DB'; // Gray-300 (Classic placeholder gray)
+  const fbIconColor = '#FFFFFF';
+
   return (
     <View style={[
       styles.initialsContainer,
@@ -129,7 +134,8 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor,
+        backgroundColor: fbBgColor,
+        overflow: 'hidden', // Clip the icon at the bottom
         ...(showBorder && {
           borderWidth: 2,
           borderColor: borderColor,
@@ -137,15 +143,12 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
       },
       style,
     ]}>
-      <Text style={[
-        styles.initialsText,
-        {
-          color: textColor,
-          fontSize: size * 0.4,
-        },
-      ]}>
-        {initials}
-      </Text>
+      <View style={{ marginTop: size * 0.15 }}> {/* Push icon down slightly for head/shoulders look */}
+        <User
+          size={size * 0.85}
+          {...({ color: fbIconColor, fill: fbIconColor, strokeWidth: 0 } as any)}
+        />
+      </View>
     </View>
   );
 };

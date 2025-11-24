@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, Alert } from 'react-native';
+import { Calendar, Stethoscope, User, Cake, Users, MapPin, MessageCircle, FileText, Mail, Phone, Baby, RefreshCw, Play, X, Check } from 'lucide-react-native';
 import { BaseAppointment, UserRole, AppointmentStatus, StaffAppointment, DoctorAppointment } from '../../types/appointment.types';
 import { appointmentTheme, getStatusColor, getRoleTheme, commonStyles } from '../../theme';
 import { canPerformAction, AppointmentAction } from '../../permissions/rolePermissions';
@@ -231,13 +232,19 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             {isDependentPatient && (
               <View style={styles.dependentHeader}>
                 <View style={styles.dependentInfoRow}>
-                  <Text style={styles.dependentLabel}>👶 For:</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
+                    <Baby size={14} {...({ color: '#92400E' } as any)} />
+                    <Text style={styles.dependentLabel}> For:</Text>
+                  </View>
                   <Text style={styles.dependentValue}>
                     {patient.firstName} {patient.lastName} ({getRelationshipLabel(patient.relationshipToUser)}, {calculateAge(patient.dateOfBirth || '')})
                   </Text>
                 </View>
                 <View style={styles.dependentInfoRow}>
-                  <Text style={styles.dependentLabel}>👤 Managed by:</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
+                    <User size={14} {...({ color: '#92400E' } as any)} />
+                    <Text style={styles.dependentLabel}> Managed by:</Text>
+                  </View>
                   <Text style={styles.dependentValue}>
                     {patient.primaryUserFirstName && patient.primaryUserLastName
                       ? `${patient.primaryUserFirstName} ${patient.primaryUserLastName}`
@@ -247,7 +254,10 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                 </View>
                 {patient.gender && (
                   <View style={styles.dependentInfoRow}>
-                    <Text style={styles.dependentLabel}>⚥ Gender:</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
+                    <Users size={14} {...({ color: '#92400E' } as any)} />
+                    <Text style={styles.dependentLabel}> Gender:</Text>
+                  </View>
                     <Text style={styles.dependentValue}>
                       {patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase()}
                     </Text>
@@ -346,12 +356,15 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                 Dr. {doctorName}
               </Text>
               <View style={styles.modernMetaRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Calendar size={14} {...({ color: isPending ? '#A16207' : '#6B7280' } as any)} style={{ marginRight: 4 }} />
                 <Text style={[
                   styles.modernMetaText,
                   { color: isPending ? '#A16207' : '#6B7280', fontWeight: '700' }
                 ]}>
-                  🗓️ {dateStr}
+                    {dateStr}
                 </Text>
+                </View>
                 {appointment.queueNumber && (
                   <>
                     <View style={styles.modernDot} />
@@ -600,13 +613,23 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               </View>
             </View>
             {!!appointmentP.doctor?.specialization && (
-              <Text style={{ fontSize: 13, color: '#475569', marginTop: 2, fontWeight: '500', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>🩺 {appointmentP.doctor.specialization}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                <Stethoscope size={14} {...({ color: '#475569' } as any)} style={{ marginRight: 4 }} />
+                <Text style={{ fontSize: 13, color: '#475569', fontWeight: '500', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
+                  {appointmentP.doctor.specialization}
+                </Text>
+              </View>
             )}
           </View>
         </View>
         {/* Meta row with date+year and primary/dependent chip */}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap:10 }}>
-          <Text style={{ fontSize: 13, color: '#334155', fontWeight:'700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>🗓️ {new Date(appointmentP.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year:'numeric' })}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Calendar size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+            <Text style={{ fontSize: 13, color: '#334155', fontWeight:'700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
+              {new Date(appointmentP.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year:'numeric' })}
+            </Text>
+          </View>
           {!!appointmentP.queueNumber && <Text style={{ backgroundColor: '#fef9c3', borderRadius: 8, paddingHorizontal: 8, fontSize: 11, color: '#b45309', fontWeight: 'bold', marginLeft: 0 }}>Queue #{appointmentP.queueNumber}</Text>}
           {/* Primary/Dependent chip instead of ID */}
           <Text style={{ backgroundColor: appointmentP.patient?.relationship_to_user === 'SELF' ? '#dbeafe' : '#fef3c7',
@@ -618,43 +641,68 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         {/* Patient */}
         {appointmentP.patient && (
           <View style={{ borderRadius: 13, backgroundColor: '#e0f2fe', padding: 14, marginBottom: 9, borderWidth: 1, borderColor: '#bae6fd' }}>
-            <Text style={{ fontSize: 15, color: '#000000', fontWeight: '700', marginBottom: 2, letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
-              👤 {appointmentP.patient.first_name} {appointmentP.patient.last_name}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+              <User size={16} {...({ color: '#000000' } as any)} style={{ marginRight: 6 }} />
+              <Text style={{ fontSize: 15, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
+                {appointmentP.patient.first_name} {appointmentP.patient.last_name}
             </Text>
+            </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
               {appointmentP.patient.date_of_birth && (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Cake size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{ fontSize: 13, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'}}>
-                  🎂 {calculateAge(appointmentP.patient.date_of_birth)} yrs
+                    {calculateAge(appointmentP.patient.date_of_birth)} yrs
                 </Text>
+                </View>
               )}
               {appointmentP.patient.gender && (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Users size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{ fontSize: 13, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'}}>
-                  ⚥ {appointmentP.patient.gender}
+                    {appointmentP.patient.gender}
                 </Text>
+                </View>
               )}
               {appointmentP.patient.relationship_to_user && appointmentP.patient.relationship_to_user !== 'SELF' && (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Users size={12} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600'}}>
-                  🧑‍🤝‍🧑 {appointmentP.patient.relationship_to_user}
+                    {appointmentP.patient.relationship_to_user}
                 </Text>
+                </View>
               )}
             </View>
             {/* Address line if present */}
             {appointmentP.patient.address && (
-              <Text style={{ fontSize: 12, color: '#334155', marginTop: 3, fontWeight:'500', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'}}>
-                📍 {appointmentP.patient.address}
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+                <MapPin size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+                <Text style={{ fontSize: 12, color: '#334155', fontWeight:'500', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'}}>
+                  {appointmentP.patient.address}
               </Text>
+              </View>
             )}
           </View>
         )}
         {/* Reason and notes */}
         {!!appointmentP.reasonForVisit && (
           <View style={{ backgroundColor: '#e0e7ef', borderRadius: 8, padding: 11, marginBottom: 4, borderColor:'#dbeafe', borderWidth:1 }}>
-            <Text style={{ fontSize: 13, color: '#334155', fontStyle: 'italic', fontWeight:'600', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>💬 {appointmentP.reasonForVisit}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <MessageCircle size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+              <Text style={{ fontSize: 13, color: '#334155', fontStyle: 'italic', fontWeight:'600', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
+                {appointmentP.reasonForVisit}
+              </Text>
+            </View>
           </View>
         )}
         {!!appointmentP.notes && (
           <View style={{ backgroundColor: '#f9fafb', borderRadius: 8, padding: 9, marginTop: 2, borderColor: '#e0e7ef', borderWidth: 1 }}>
-            <Text style={{ fontSize: 12, color: '#64748B', fontStyle: 'italic', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>📝 {appointmentP.notes}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <FileText size={12} {...({ color: '#64748B' } as any)} style={{ marginRight: 4 }} />
+              <Text style={{ fontSize: 12, color: '#64748B', fontStyle: 'italic', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
+                {appointmentP.notes}
+              </Text>
+            </View>
           </View>
         )}
       </TouchableOpacity>
@@ -765,22 +813,26 @@ if (userRole === UserRole.STAFF) {
           </View>
         </View>
           {doctorSpecialization && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+              <Stethoscope size={14} {...({ color: '#475569' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ 
               fontSize: 13, 
               color: '#475569', 
-              marginTop: 2, 
               fontWeight: '500', 
               letterSpacing: 0.1, 
               fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
             }}>
-              🩺 {doctorSpecialization}
+                {doctorSpecialization}
             </Text>
+            </View>
           )}
         </View>
       </View>
       
       {/* Meta row with date and primary/dependent chip */}
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Calendar size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
         <Text style={{ 
           fontSize: 13, 
           color: '#334155', 
@@ -788,8 +840,9 @@ if (userRole === UserRole.STAFF) {
           letterSpacing: 0.1, 
           fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
         }}>
-          🗓️ {staffDateStr}
+            {staffDateStr}
         </Text>
+        </View>
         {/* Primary/Dependent chip */}
         <Text style={{ 
           backgroundColor: isSelf ? '#dbeafe' : '#fef3c7',
@@ -814,18 +867,22 @@ if (userRole === UserRole.STAFF) {
         borderWidth: 1, 
         borderColor: '#bae6fd' 
       }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+          <User size={16} {...({ color: '#000000' } as any)} style={{ marginRight: 6 }} />
         <Text style={{ 
           fontSize: 15, 
           color: '#000000', 
           fontWeight: '700', 
-          marginBottom: 2, 
           letterSpacing: 0.1, 
           fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
         }}>
-          👤 {fullName}
+            {fullName}
         </Text>
+        </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
           {age && (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Cake size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ 
               fontSize: 13, 
               color: '#000000', 
@@ -833,10 +890,13 @@ if (userRole === UserRole.STAFF) {
               letterSpacing: 0.1, 
               fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
             }}>
-              🎂 {age} yrs
+                {age} yrs
             </Text>
+            </View>
           )}
             {genderDisplay && (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Users size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ 
               fontSize: 13, 
               color: '#000000', 
@@ -844,40 +904,52 @@ if (userRole === UserRole.STAFF) {
               letterSpacing: 0.1, 
               fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
             }}>
-              ⚥ {genderDisplay}
+                {genderDisplay}
             </Text>
+            </View>
           )}
           {!isSelf && (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Users size={12} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600' }}>
-              🧑‍🤝‍🧑 {relationshipLabel}
+                {relationshipLabel}
             </Text>
+            </View>
           )}
             </View>
         {/* Contact info row */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 4 }}>
           {email && (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Mail size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1 }}>
-              📧 {email}
+                {email}
             </Text>
+            </View>
       )}
           {phone && (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Phone size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1 }}>
-              📱 {phone}
+                {phone}
             </Text>
+            </View>
           )}
         </View>
         {/* Address line if present */}
         {address && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+            <MapPin size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
           <Text style={{ 
             fontSize: 12, 
             color: '#334155', 
-            marginTop: 3, 
             fontWeight: '500', 
             letterSpacing: 0.1, 
             fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
           }}>
-            📍 {address}
+              {address}
           </Text>
+          </View>
         )}
         </View>
 
@@ -891,15 +963,17 @@ if (userRole === UserRole.STAFF) {
           borderWidth: 1, 
           borderColor: '#fde68a' 
         }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+            <User size={14} {...({ color: '#92400e' } as any)} style={{ marginRight: 6 }} />
           <Text style={{ 
             fontSize: 13, 
             color: '#92400e', 
             fontWeight: '700', 
-            marginBottom: 4, 
             letterSpacing: 0.1 
           }}>
-            👤 Managed by: {patient.primaryUserFirstName || (patient as any).primary_user_first_name} {patient.primaryUserLastName || (patient as any).primary_user_last_name}
+              Managed by: {patient.primaryUserFirstName || (patient as any).primary_user_first_name} {patient.primaryUserLastName || (patient as any).primary_user_last_name}
           </Text>
+          </View>
       </View>
       )}
 
@@ -913,6 +987,8 @@ if (userRole === UserRole.STAFF) {
           borderColor: '#dbeafe', 
           borderWidth: 1 
         }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <MessageCircle size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
           <Text style={{ 
             fontSize: 13, 
             color: '#334155', 
@@ -921,8 +997,9 @@ if (userRole === UserRole.STAFF) {
             letterSpacing: 0.1, 
             fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
           }}>
-            💬 {reason}
+              {reason}
           </Text>
+          </View>
         </View>
       )}
     </TouchableOpacity>
@@ -1025,22 +1102,26 @@ if (userRole === UserRole.STAFF) {
                 </View>
               </View>
             {email && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                <Mail size={14} {...({ color: '#475569' } as any)} style={{ marginRight: 4 }} />
               <Text style={{ 
                 fontSize: 13, 
                 color: '#475569', 
-                marginTop: 2, 
                 fontWeight: '500', 
                 letterSpacing: 0.1, 
                 fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
               }}>
-                📧 {email}
+                  {email}
               </Text>
+              </View>
             )}
             </View>
           </View>
           
         {/* Meta row with date and primary/dependent chip */}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Calendar size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
           <Text style={{ 
             fontSize: 13, 
             color: '#334155', 
@@ -1048,8 +1129,9 @@ if (userRole === UserRole.STAFF) {
             letterSpacing: 0.1, 
             fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
           }}>
-            🗓️ {new Date(appointment.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+              {new Date(appointment.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
           </Text>
+          </View>
           {appointment.queueNumber && (
             <Text style={{ 
               backgroundColor: '#fef9c3', 
@@ -1087,18 +1169,22 @@ if (userRole === UserRole.STAFF) {
           borderWidth: 1, 
           borderColor: '#bae6fd' 
         }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+            <User size={16} {...({ color: '#000000' } as any)} style={{ marginRight: 6 }} />
           <Text style={{ 
             fontSize: 15, 
             color: '#000000', 
             fontWeight: '700', 
-            marginBottom: 2, 
             letterSpacing: 0.1, 
             fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
           }}>
-            👤 Patient Information
+              Patient Information
                 </Text>
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
             {age && (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Cake size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
               <Text style={{ 
                 fontSize: 13, 
                 color: '#000000', 
@@ -1106,10 +1192,13 @@ if (userRole === UserRole.STAFF) {
                 letterSpacing: 0.1, 
                 fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
               }}>
-                🎂 {age} yrs
+                  {age} yrs
               </Text>
+              </View>
             )}
             {genderDisplay && (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Users size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
               <Text style={{ 
                 fontSize: 13, 
                 color: '#000000', 
@@ -1117,35 +1206,44 @@ if (userRole === UserRole.STAFF) {
                 letterSpacing: 0.1, 
                 fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
               }}>
-                ⚥ {genderDisplay}
+                  {genderDisplay}
               </Text>
+              </View>
             )}
             {!isSelf && (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Users size={12} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
               <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600' }}>
-                🧑‍🤝‍🧑 {relationshipLabel}
+                  {relationshipLabel}
               </Text>
+              </View>
             )}
               </View>
           {/* Contact info row */}
           {phone && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Phone size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
               <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1 }}>
-                📱 {phone}
+                  {phone}
               </Text>
+              </View>
             </View>
           )}
           {/* Address line if present */}
           {address && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+              <MapPin size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ 
               fontSize: 12, 
               color: '#334155', 
-              marginTop: 3, 
               fontWeight: '500', 
               letterSpacing: 0.1, 
               fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
             }}>
-              📍 {address}
+                {address}
                 </Text>
+            </View>
           )}
         </View>
 
@@ -1159,15 +1257,17 @@ if (userRole === UserRole.STAFF) {
             borderWidth: 1, 
             borderColor: '#fde68a' 
           }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+              <User size={14} {...({ color: '#92400e' } as any)} style={{ marginRight: 6 }} />
             <Text style={{ 
               fontSize: 13, 
               color: '#92400e', 
               fontWeight: '700', 
-              marginBottom: 4, 
               letterSpacing: 0.1 
             }}>
-              👤 Managed by: {patient?.primaryUserFirstName || (patient as any)?.primary_user_first_name} {patient?.primaryUserLastName || (patient as any)?.primary_user_last_name}
+                Managed by: {patient?.primaryUserFirstName || (patient as any)?.primary_user_first_name} {patient?.primaryUserLastName || (patient as any)?.primary_user_last_name}
             </Text>
+            </View>
             </View>
         )}
           
@@ -1181,6 +1281,8 @@ if (userRole === UserRole.STAFF) {
             borderColor: '#dbeafe', 
             borderWidth: 1 
           }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <MessageCircle size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ 
               fontSize: 13, 
               color: '#334155', 
@@ -1189,8 +1291,9 @@ if (userRole === UserRole.STAFF) {
               letterSpacing: 0.1, 
               fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
             }}>
-              💬 {reason}
+                {reason}
             </Text>
+            </View>
             </View>
           )}
 
@@ -1204,6 +1307,8 @@ if (userRole === UserRole.STAFF) {
             borderColor: '#e0e7ef', 
             borderWidth: 1 
           }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <FileText size={12} {...({ color: '#64748B' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ 
               fontSize: 12, 
               color: '#64748B', 
@@ -1211,8 +1316,9 @@ if (userRole === UserRole.STAFF) {
               letterSpacing: 0.1, 
               fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
             }}>
-              📝 {appointment.notes}
+                {appointment.notes}
             </Text>
+            </View>
           </View>
         )}
 
@@ -1233,9 +1339,12 @@ if (userRole === UserRole.STAFF) {
                   }}
                   onPress={() => handleAction('start')}
                 >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Play size={14} {...({ color: '#FFFFFF' } as any)} style={{ marginRight: 6 }} />
                   <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>
-                    ▶️ Start Consultation
+                      Start Consultation
                   </Text>
+                  </View>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={{
@@ -1251,9 +1360,12 @@ if (userRole === UserRole.STAFF) {
                   }}
                   onPress={() => handleAction('cancel')}
                 >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <X size={14} {...({ color: '#374151' } as any)} style={{ marginRight: 6 }} />
                   <Text style={{ color: '#374151', fontWeight: '600', fontSize: 13 }}>
-                    ❌ Cancel
+                      Cancel
                   </Text>
+                  </View>
                 </TouchableOpacity>
               </>
             )}
@@ -1271,9 +1383,12 @@ if (userRole === UserRole.STAFF) {
                   }}
                   onPress={() => handleAction('complete')}
                 >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Check size={14} {...({ color: '#FFFFFF' } as any)} style={{ marginRight: 6 }} />
                   <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>
-                    ✅ Complete
+                      Complete
                   </Text>
+                  </View>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={{
@@ -1289,9 +1404,12 @@ if (userRole === UserRole.STAFF) {
                   }}
                   onPress={() => handleAction('notes')}
                 >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <FileText size={14} {...({ color: '#374151' } as any)} style={{ marginRight: 6 }} />
                   <Text style={{ color: '#374151', fontWeight: '600', fontSize: 13 }}>
-                    📝 Add Notes
+                      Add Notes
                   </Text>
+                  </View>
                 </TouchableOpacity>
               </>
             )}

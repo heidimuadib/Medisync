@@ -89,24 +89,27 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
     return actions;
   };
   return (
-    <TableContainer 
-      component={Paper} 
-      sx={{ 
-        borderRadius: 3, 
-        boxShadow: "0 12px 40px rgba(59,130,246,0.08)",
+    <TableContainer
+      component={Paper}
+      sx={{
+        borderRadius: '24px',
+        boxShadow: "0 20px 50px rgba(0,0,0,0.05)",
         overflow: 'hidden',
+        background: 'rgba(255, 255, 255, 0.8)',
+        backdropFilter: 'blur(20px)',
+        border: '1px solid rgba(255, 255, 255, 0.5)'
       }}
     >
       <Table>
         <TableHead>
-          <TableRow sx={{ 
-            backgroundColor: 'grey.50',
+          <TableRow sx={{
+            background: 'linear-gradient(180deg, rgba(248,250,252,0.8) 0%, rgba(241,245,249,0.8) 100%)',
             '& .MuiTableCell-head': {
-              fontWeight: 600,
+              fontWeight: 700,
               fontSize: '0.875rem',
-              color: 'text.primary',
-              borderBottom: '2px solid',
-              borderColor: 'divider',
+              color: '#475569',
+              borderBottom: '1px solid rgba(226, 232, 240, 0.8)',
+              py: 2
             }
           }}>
             <TableCell>Queue No.</TableCell>
@@ -140,7 +143,7 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
           ) : (
             queue.map((entry, index) => (
               <Fade in={true} timeout={300 + index * 50} key={entry.id}>
-                <TableRow 
+                <TableRow
                   hover
                   sx={{
                     transition: 'all 0.2s ease',
@@ -154,9 +157,9 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
                   }}
                 >
                   <TableCell>
-                    <Box sx={{ 
-                      display: 'inline-flex', 
-                      alignItems: 'center', 
+                    <Box sx={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
                       justifyContent: 'center',
                       width: 36,
                       height: 36,
@@ -169,18 +172,18 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
                       #{entry.queueNo}
                     </Box>
                   </TableCell>
-                <TableCell>
+                  <TableCell>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                      <Avatar 
-                        sx={{ 
-                          width: 40, 
+                      <Avatar
+                        sx={{
+                          width: 40,
                           height: 40,
                           backgroundColor: 'primary.main',
                         }}
                       >
                         <PersonIcon />
                       </Avatar>
-                  <Box>
+                      <Box>
                         <Typography fontWeight={600} sx={{ mb: 0.25 }}>
                           {entry.patientName}
                         </Typography>
@@ -205,12 +208,12 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
                     <Typography variant="body2" sx={{ fontWeight: 500 }}>
                       {entry.doctorName}
                     </Typography>
-                </TableCell>
-                <TableCell>
-                  <Chip
-                    label={entry.status.replace(/_/g, " ")}
-                    color={statusColors[entry.status] ?? "default"}
-                    size="small"
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      label={entry.status.replace(/_/g, " ")}
+                      color={statusColors[entry.status] ?? "default"}
+                      size="small"
                       sx={{
                         fontWeight: 500,
                         fontSize: '0.75rem',
@@ -220,21 +223,21 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
                           '50%': { opacity: 0.6 },
                         },
                       }}
-                  />
-                </TableCell>
-                <TableCell>
+                    />
+                  </TableCell>
+                  <TableCell>
                     <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem' }}>
                       {entry.arrivalTime}
                     </Typography>
-                </TableCell>
-                <TableCell align="right">
+                  </TableCell>
+                  <TableCell align="right">
                     <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
-                  {getActionsForStatus(entry).map((actionItem) => (
+                      {getActionsForStatus(entry).map((actionItem) => (
                         <Tooltip key={actionItem.action} title={actionItem.tooltip} arrow>
-                      <IconButton
-                        size="small"
-                        onClick={() => handleAction(actionItem.action as any, entry)}
-                        disabled={actionItem.disabled}
+                          <IconButton
+                            size="small"
+                            onClick={() => handleAction(actionItem.action as any, entry)}
+                            disabled={actionItem.disabled}
                             sx={{
                               transition: 'all 0.2s ease',
                               '&:hover': {
@@ -253,14 +256,14 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
                                 '&:hover': { backgroundColor: 'primary.light', color: 'primary.dark' }
                               }),
                             }}
-                      >
-                        {actionItem.icon}
-                    </IconButton>
-                  </Tooltip>
-                  ))}
+                          >
+                            {actionItem.icon}
+                          </IconButton>
+                        </Tooltip>
+                      ))}
                     </Box>
-                </TableCell>
-              </TableRow>
+                  </TableCell>
+                </TableRow>
               </Fade>
             ))
           )}

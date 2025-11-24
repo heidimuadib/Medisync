@@ -26,6 +26,7 @@ type Doctor = {
 
 interface DoctorSelectionScreenProps {
   onDoctorSelected: (doctor: Doctor) => void;
+  onDoctorView?: (doctor: Doctor) => void; // For viewing doctor details
   hideHeader?: boolean; // For staff mode: hide HeaderCard
 }
 
@@ -53,41 +54,41 @@ const normalizeDoctor = (d: any): Doctor => {
   };
 };
 
-export default function DoctorSelectionScreen({ onDoctorSelected, hideHeader = false }: DoctorSelectionScreenProps) {
+export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, hideHeader = false }: DoctorSelectionScreenProps) {
   // Get safe area insets and lock them on first render to prevent recalculation
   const insets = useSafeAreaInsets();
   const insetsRef = useRef<{ top: number; bottom: number } | null>(null);
-  
+
   if (!insetsRef.current) {
     insetsRef.current = { top: insets.top, bottom: insets.bottom };
   }
-  
+
   const topInset = insetsRef.current.top;
   const bottomInset = insetsRef.current.bottom;
-  
+
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  
+
   // Stable load function with useCallback
   const loadDoctors = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
       const raw = await fetchDoctors() as any[];
-      
+
       // Normalize identifiers so downstream queue components can use consistent ids
       const data: Doctor[] = (raw || []).map(normalizeDoctor);
-      
+
       if (!Array.isArray(data)) {
         setError('Invalid data format received from server');
         return;
       }
-      
+
       setDoctors(data);
-      
+
       if (data.length === 0) {
         setError('No doctors available at the moment. Please try again later.');
       }
@@ -106,6 +107,16 @@ export default function DoctorSelectionScreen({ onDoctorSelected, hideHeader = f
   const handleDoctorSelect = useCallback((doctor: Doctor) => {
     onDoctorSelected(doctor);
   }, [onDoctorSelected]);
+
+  // Handler for viewing doctor details - use provided handler or console.log as fallback
+  const handleDoctorView = useCallback((doctor: Doctor) => {
+    if (onDoctorView) {
+      onDoctorView(doctor);
+    } else {
+      // Default behavior - can be replaced with modal/navigation later
+      console.log('View doctor:', doctor);
+    }
+  }, [onDoctorView]);
 
   // Stable search handlers
   const handleSearchChange = useCallback((query: string) => {
@@ -126,28 +137,28 @@ export default function DoctorSelectionScreen({ onDoctorSelected, hideHeader = f
     const lowerCategory = selectedCategory.toLowerCase();
 
     return doctors.filter(doctor => {
-    // Get name values with fallbacks - handle all possible formats
-    const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
-    const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
+      // Get name values with fallbacks - handle all possible formats
+      const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
+      const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
       const specialization = doctor.specialization || '';
-    
-      const matchesSearch = 
+
+      const matchesSearch =
         firstName.toLowerCase().includes(lowerSearchQuery) ||
         lastName.toLowerCase().includes(lowerSearchQuery) ||
         specialization.toLowerCase().includes(lowerSearchQuery);
-    
-      const matchesCategory = 
-        selectedCategory === 'All' || 
+
+      const matchesCategory =
+        selectedCategory === 'All' ||
         specialization.toLowerCase().includes(lowerCategory);
-    
-    return matchesSearch && matchesCategory;
-  });
+
+      return matchesSearch && matchesCategory;
+    });
   }, [doctors, searchQuery, selectedCategory]);
 
   return (
-    <View 
+    <View
       style={[
-        styles.container, 
+        styles.container,
         {
           backgroundColor: '#fff',
           paddingTop: topInset,
@@ -165,9 +176,10 @@ export default function DoctorSelectionScreen({ onDoctorSelected, hideHeader = f
           onCategoryChange={handleCategoryChange}
           categories={CATEGORIES}
         />
-        <DoctorGrid 
+        <DoctorGrid
           doctors={filteredDoctors as any}
           onDoctorSelect={handleDoctorSelect}
+          onDoctorView={handleDoctorView}
           loading={loading}
           error={error}
           onRetry={loadDoctors}

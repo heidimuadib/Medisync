@@ -184,42 +184,116 @@ export default function AdminAppointments() {
   };
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', position: 'relative', background: '#f0f4f8' }}>
+      {/* Futuristic Animated Background */}
+      <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+        <Box sx={{
+          position: 'absolute',
+          top: '-20%',
+          left: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(59,130,246,0.15) 0%, rgba(59,130,246,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 20s infinite ease-in-out',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          bottom: '-20%',
+          right: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(14,165,233,0.15) 0%, rgba(14,165,233,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 25s infinite ease-in-out reverse',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          top: '40%',
+          left: '40%',
+          width: '40%',
+          height: '40%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(139,92,246,0.1) 0%, rgba(139,92,246,0) 70%)',
+          filter: 'blur(50px)',
+          animation: 'pulse 15s infinite ease-in-out',
+        }} />
+      </Box>
+
+      <style>
+        {`
+          @keyframes float {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(30px, 20px); }
+          }
+          @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+          }
+        `}
+      </style>
+
       {/* Sticky Header - Filters and Tabs */}
-      <Box sx={{ position: 'sticky', top: 0, zIndex: 1100, bgcolor: 'background.default', borderBottom: 1, borderColor: 'divider' }}>
+      <Box sx={{ position: 'sticky', top: 0, zIndex: 1100, bgcolor: 'rgba(255, 255, 255, 0.8)', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(255,255,255,0.3)' }}>
         <Container maxWidth="xl" sx={{ py: 2 }}>
-      <FiltersBar
-        doctors={doctors}
-        selectedDoctorId={selectedDoctorId}
+          <FiltersBar
+            doctors={doctors}
+            selectedDoctorId={selectedDoctorId}
             selectedStatus={selectedStatus}
             selectedMonth={selectedMonth}
             selectedYear={selectedYear}
-        searchTerm={searchTerm}
+            searchTerm={searchTerm}
             viewTab={viewTab}
             availableMonths={availableMonthsYears.months}
             availableYears={availableMonthsYears.years}
-        onChangeDoctor={handleChangeDoctor}
+            onChangeDoctor={handleChangeDoctor}
             onChangeStatus={handleChangeStatus}
             onChangeMonth={(month) => {
               setSelectedMonth(month);
-              setSelectedYear('ALL'); // Reset year when month is selected
+              setSelectedYear('ALL');
             }}
             onChangeYear={(year) => {
               setSelectedYear(year);
-              setSelectedMonth('ALL'); // Reset month when year is selected
+              setSelectedMonth('ALL');
             }}
-        onSearch={setSearchTerm}
-        onAddBooking={() => setIsBookingOpen(true)}
+            onSearch={setSearchTerm}
+            onAddBooking={() => setIsBookingOpen(true)}
             onRefresh={handleRefresh}
           />
-          
+
           {/* View Tabs - Sticky with header */}
-          <Paper sx={{ mt: 2, border: '1px solid #e2e8f0' }}>
+          <Paper sx={{
+            mt: 2,
+            borderRadius: '16px',
+            bgcolor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.6)',
+            boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
+            overflow: 'hidden'
+          }}>
             <Tabs
               value={viewTab}
               onChange={(_, newValue) => setViewTab(newValue)}
               indicatorColor="primary"
               textColor="primary"
+              sx={{
+                '& .MuiTab-root': {
+                  fontWeight: 600,
+                  textTransform: 'none',
+                  fontSize: '0.95rem',
+                  minHeight: 48,
+                  transition: 'all 0.2s',
+                  '&:hover': { color: '#3b82f6', bgcolor: 'rgba(59, 130, 246, 0.05)' },
+                  '&.Mui-selected': { color: '#2563eb', fontWeight: 700 }
+                },
+                '& .MuiTabs-indicator': {
+                  height: 3,
+                  borderRadius: '3px 3px 0 0',
+                  background: 'linear-gradient(90deg, #3b82f6 0%, #2563eb 100%)'
+                }
+              }}
             >
               <Tab label="Calendar View" />
               <Tab label="All Appointments" />
@@ -230,76 +304,82 @@ export default function AdminAppointments() {
       </Box>
 
       {/* Scrollable Content */}
-      <Box sx={{ flex: 1, overflow: 'auto' }}>
+      <Box sx={{
+        flex: 1,
+        overflow: 'auto',
+        '&::-webkit-scrollbar': { display: 'none' },
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none'
+      }}>
         <Container maxWidth="xl" sx={{ py: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
 
-      {/* Tab Content */}
-      {viewTab === 0 && (
-      <Grid container spacing={2}>
-        <Grid item xs={12} md={8}>
-              <AppointmentCalendar
-                appointments={calendarFilteredAppointments}
-                selectedDate={calendarDate}
-                onDateSelect={handleCalendarDateSelect}
-                onEventSelect={handleCalendarEventSelect}
-                onNavigate={handleCalendarNavigate}
-                loading={loadingAppointments}
-              />
-        </Grid>
-        <Grid item xs={12} md={4}>
-              <AppointmentList
-                appointments={calendarFilteredAppointments}
-                selectedDate={selectedDate}
-                loading={loadingAppointments}
-                onAppointmentClick={handleAppointmentClick}
-                onApproveAppointment={async (appt) => {
-                  try {
-                    await handleRefresh();
-                    setSelectedAppointment(null);
-                    setIsDetailsModalOpen(false);
-                  } catch (err) {
-                    console.error('Failed to approve appointment', err);
-                  }
-                }}
-              />
-        </Grid>
-      </Grid>
-      )}
+          {/* Tab Content */}
+          {viewTab === 0 && (
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={8}>
+                <AppointmentCalendar
+                  appointments={calendarFilteredAppointments}
+                  selectedDate={calendarDate}
+                  onDateSelect={handleCalendarDateSelect}
+                  onEventSelect={handleCalendarEventSelect}
+                  onNavigate={handleCalendarNavigate}
+                  loading={loadingAppointments}
+                />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <AppointmentList
+                  appointments={calendarFilteredAppointments}
+                  selectedDate={selectedDate}
+                  loading={loadingAppointments}
+                  onAppointmentClick={handleAppointmentClick}
+                  onApproveAppointment={async (appt) => {
+                    try {
+                      await handleRefresh();
+                      setSelectedAppointment(null);
+                      setIsDetailsModalOpen(false);
+                    } catch (err) {
+                      console.error('Failed to approve appointment', err);
+                    }
+                  }}
+                />
+              </Grid>
+            </Grid>
+          )}
 
-      {viewTab === 1 && (
-        <AllAppointmentsList
-          appointments={allFilteredAppointments}
-          loading={loadingAppointments}
-          onAppointmentClick={handleAppointmentClick}
-          onApproveAppointment={async (appt) => {
-            try {
-              await handleRefresh();
-              setSelectedAppointment(null);
-              setIsDetailsModalOpen(false);
-            } catch (err) {
-              console.error('Failed to approve appointment', err);
-            }
-          }}
-        />
-      )}
+          {viewTab === 1 && (
+            <AllAppointmentsList
+              appointments={allFilteredAppointments}
+              loading={loadingAppointments}
+              onAppointmentClick={handleAppointmentClick}
+              onApproveAppointment={async (appt) => {
+                try {
+                  await handleRefresh();
+                  setSelectedAppointment(null);
+                  setIsDetailsModalOpen(false);
+                } catch (err) {
+                  console.error('Failed to approve appointment', err);
+                }
+              }}
+            />
+          )}
 
-      {viewTab === 2 && (
-        <AppointmentsSummary
-          appointments={allFilteredAppointments}
-          loading={loadingAppointments}
-        />
-      )}
+          {viewTab === 2 && (
+            <AppointmentsSummary
+              appointments={allFilteredAppointments}
+              loading={loadingAppointments}
+            />
+          )}
 
-      <ManualBookingDrawer
-        open={isBookingOpen}
-        onClose={() => setIsBookingOpen(false)}
-        doctors={doctors}
+          <ManualBookingDrawer
+            open={isBookingOpen}
+            onClose={() => setIsBookingOpen(false)}
+            doctors={doctors}
             onSuccess={() => {
               handleRefresh();
               setToast('Appointment created successfully');
               setIsBookingOpen(false);
             }}
-      />
+          />
 
           <Snackbar open={!!toast} autoHideDuration={2500} onClose={() => setToast(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
             <Alert onClose={() => setToast(null)} severity="success" variant="filled">
@@ -315,8 +395,8 @@ export default function AdminAppointments() {
               setSelectedAppointment(null);
             }}
             onUpdate={handleRefresh}
-      />
-    </Container>
+          />
+        </Container>
       </Box>
     </Box>
   );

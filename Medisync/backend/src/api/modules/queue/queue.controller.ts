@@ -443,6 +443,7 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       status: queueStatus.status || 'WAITING',
       reasonForVisit: queueStatus.reason_for_visit || null,
       checkInTime: queueStatus.check_in_time || new Date().toISOString(),
+      consultationStartTime: queueStatus.consultation_start_time || null, // Add consultation start time
       doctorName,
       department,
       peopleAhead,

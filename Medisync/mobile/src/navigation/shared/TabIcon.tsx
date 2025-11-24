@@ -1,31 +1,31 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { LucideIcon } from 'lucide-react-native';
 
 interface TabIconProps {
-  name: string;
+  icon: LucideIcon;
   focused: boolean;
   color?: string;
   inactiveColor?: string;
+  size?: number;
 }
 
 export const TabIcon: React.FC<TabIconProps> = ({ 
-  name, 
+  icon: Icon, 
   focused, 
   color = '#3b82f6', 
-  inactiveColor = '#64748b' 
+  inactiveColor = '#64748b',
+  size = 22
 }) => (
   <View style={{ 
     alignItems: 'center', 
     justifyContent: 'center',
     paddingVertical: 2
   }}>
-    <Text style={{ 
-      fontSize: 20, 
-      color: focused ? color : inactiveColor,
-      marginBottom: 2
-    }}>
-      {name}
-    </Text>
+    <Icon 
+      size={size} 
+      {...({ color: focused ? color : inactiveColor } as any)}
+    />
   </View>
 );
 

@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { User } from 'lucide-react-native';
 import type { Message } from '../../types/chat.types';
 import MessageAvatar from './MessageAvatar';
 import { useAuth } from '../../../../context/AuthContext';
@@ -84,13 +85,11 @@ export default function ChatLayout({
   const keyboardHeightAnim = useRef(new Animated.Value(0)).current;
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [timeKey, setTimeKey] = useState(0);
+  const [messagesKey, setMessagesKey] = useState(0);
 
-  const reliableScrollToBottom = (animated = true) => {
+  const reliableScrollToBottom = (animated = false) => {
     requestAnimationFrame(() => {
-      listRef.current?.scrollToOffset({ offset: 0, animated });
-      setTimeout(() => {
-        listRef.current?.scrollToOffset({ offset: 0, animated: false });
-      }, 80);
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
     });
   };
 
@@ -125,6 +124,15 @@ export default function ChatLayout({
 
   useEffect(() => { if (messages.length > 0 && isAtBottom) reliableScrollToBottom(); }, [messages, isAtBottom]);
 
+  // Update messagesKey when messages count changes to force FlatList re-render for real-time updates
+  const prevMessagesLengthRef = useRef(messages.length);
+  useEffect(() => {
+    if (messages.length !== prevMessagesLengthRef.current) {
+      setMessagesKey(prev => prev + 1);
+      prevMessagesLengthRef.current = messages.length;
+    }
+  }, [messages]);
+
   useEffect(() => {
     if (hasLoadedOnce) reliableScrollToBottom(false);
   }, [hasLoadedOnce]);
@@ -143,7 +151,7 @@ export default function ChatLayout({
     const interval = setInterval(() => {
       setTimeKey(prev => prev + 1);
     }, 60000);
-    
+
     return () => clearInterval(interval);
   }, []);
 
@@ -170,7 +178,12 @@ export default function ChatLayout({
           {contactAvatar ? (
             <Image source={{ uri: contactAvatar }} style={styles.avatarImage} />
           ) : (
-            <Text style={styles.avatarText}>{initials || contactName[0]}</Text>
+            <View style={{ marginTop: 40 * 0.15 }}>
+              <User
+                size={40 * 0.85}
+                {...({ color: '#FFFFFF', fill: '#FFFFFF', strokeWidth: 0 } as any)}
+              />
+            </View>
           )}
         </View>
         <View style={{ flex: 1, marginLeft: 8 }}>
@@ -186,30 +199,30 @@ export default function ChatLayout({
 
       {/* MESSAGES (inverted FlatList) */}
       <Animated.View style={{ flex: 1, paddingBottom: Animated.add(keyboardHeightAnim, new Animated.Value(70)) }}>
-            <FlatList
-            ref={listRef}
+        <FlatList
+          ref={listRef}
           data={[...messages].reverse()}
-            inverted
-            keyExtractor={(m) => `${m.id}`}
-            ListEmptyComponent={null}
-            ListHeaderComponent={null}
-            renderItem={({ item: m }) => {
-              const isDoctor = user?.role === 'DOCTOR';
-              const isStaff = user?.role === 'STAFF';
-              const isPatient = user?.role === 'PATIENT';
-              
-              // Determine if message is "mine" (right side) using simple rules:
-              // - Right if I sent it
-              // - Doctor view: right if selected staff sent it (acting on my behalf)
-              // - Staff view: right if doctor sent to patient via me (viaStaff = me AND receiver is NOT me)
-              const mine = (
-                String(m.senderId) === String(userId)
-                || (isDoctor && selectedStaffId && String(m.senderId) === String(selectedStaffId))
-                || (isStaff && !!m.sentViaStaffId && String(m.sentViaStaffId) === String(userId) && String(m.receiverId) !== String(userId))
-              );
-              
+          inverted
+          keyExtractor={(m) => `${m.id}`}
+          ListEmptyComponent={null}
+          ListHeaderComponent={null}
+          renderItem={({ item: m }) => {
+            const isDoctor = user?.role === 'DOCTOR';
+            const isStaff = user?.role === 'STAFF';
+            const isPatient = user?.role === 'PATIENT';
+
+            // Determine if message is "mine" (right side) using simple rules:
+            // - Right if I sent it
+            // - Doctor view: right if selected staff sent it (acting on my behalf)
+            // - Staff view: right if doctor sent to patient via me (viaStaff = me AND receiver is NOT me)
+            const mine = (
+              String(m.senderId) === String(userId)
+              || (isDoctor && selectedStaffId && String(m.senderId) === String(selectedStaffId))
+              || (isStaff && !!m.sentViaStaffId && String(m.sentViaStaffId) === String(userId) && String(m.receiverId) !== String(userId))
+            );
+
             const timeDisplay = formatTime(m.timestamp || '');
-            
+
             // For patients: hide doctor identity, show staff name even if sent by doctor
             // For staff/doctors: show actual sender information
             let senderName = contactName;
@@ -223,8 +236,8 @@ export default function ChatLayout({
               senderName = (m.senderName && m.senderName.trim().length > 1) ? m.senderName : contactName;
               senderAvatar = m.senderAvatar || contactAvatar;
             }
-            
-              return (
+
+            return (
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginVertical: 4 }}>
                 {!mine && (
                   <View style={{ marginLeft: 0, marginRight: -2, marginBottom: 4 }}>
@@ -236,9 +249,9 @@ export default function ChatLayout({
                     <Text style={{ color: mine ? 'white' : '#374151', fontSize: 15, lineHeight: 20 }}>{m.content}</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 4 }}>
                       {timeDisplay ? (
-                        <Text style={{ 
-                          color: mine ? 'rgba(255,255,255,0.85)' : '#64748b', 
-                          fontSize: 11, 
+                        <Text style={{
+                          color: mine ? 'rgba(255,255,255,0.85)' : '#64748b',
+                          fontSize: 11,
                           fontWeight: '500',
                           marginRight: 4
                         }}>{timeDisplay}</Text>
@@ -271,31 +284,36 @@ export default function ChatLayout({
                       )}
                     </View>
                   </View>
-                  </View>
                 </View>
-              );
-            }}
-          extraData={timeKey}
-            onScroll={handleListScroll}
-            scrollEventThrottle={16}
-            onContentSizeChange={handleListContentSizeChange}
+              </View>
+            );
+          }}
+          extraData={messagesKey}
+          onScroll={handleListScroll}
+          scrollEventThrottle={16}
+          onContentSizeChange={handleListContentSizeChange}
           ListFooterComponent={null}
           onEndReachedThreshold={0.5}
-            onEndReached={() => {
+          onEndReached={() => {
             if (hasMoreMessages && onLoadMore && !loadingMore) {
               onLoadMore();
             }
-            }}
-            maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
-            contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8 }}
-            showsVerticalScrollIndicator={false}
+          }}
+          maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8 }}
+          showsVerticalScrollIndicator={false}
           removeClippedSubviews={Platform.OS === 'android'}
-          maxToRenderPerBatch={20}
-          windowSize={21}
-          initialNumToRender={25}
-          updateCellsBatchingPeriod={100}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          initialNumToRender={15}
+          updateCellsBatchingPeriod={50}
           legacyImplementation={false}
-          />
+          getItemLayout={(data, index) => ({
+            length: 80, // Approximate item height
+            offset: 80 * index,
+            index,
+          })}
+        />
       </Animated.View>
 
       {/* INPUT BAR */}
@@ -361,9 +379,10 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#0084ff',
+    backgroundColor: '#D1D5DB',
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
     marginHorizontal: 12,
   },
   avatarImage: { width: 40, height: 40, borderRadius: 20 },

@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text, View } from 'react-native';
 // @ts-ignore - getFocusedRouteNameFromRoute is deprecated but still used
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import { Ticket, Calendar, Users, MessageCircle, User } from 'lucide-react-native';
 import { TabIcon } from '../shared';
 
 // Import STAFF screens
@@ -82,7 +83,7 @@ export default function StaffBottomTabNavigator() {
         name="Queue" 
         component={StaffQueueScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🎫" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Ticket} focused={focused} />,
           tabBarLabel: 'Queue',
         }}
       />
@@ -90,7 +91,7 @@ export default function StaffBottomTabNavigator() {
         name="Appointments" 
         component={StaffAppointmentScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="📅" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Calendar} focused={focused} />,
           tabBarLabel: 'Appointments',
         }}
       />
@@ -98,7 +99,7 @@ export default function StaffBottomTabNavigator() {
         name="Patients" 
         component={PatientsStack}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🧑‍🤝‍🧑" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Users} focused={focused} />,
           tabBarLabel: 'Patients',
         }}
       />
@@ -109,7 +110,7 @@ export default function StaffBottomTabNavigator() {
           const routeName = getFocusedRouteNameFromRoute(route) ?? 'StaffMessagesHome';
           const shouldHide = routeName === 'StaffChat';
           return {
-            tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="💬" focused={focused} />,
+            tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={MessageCircle} focused={focused} />,
             tabBarLabel: 'Messages',
             tabBarStyle: shouldHide ? { display: 'none' } as any : tabBarStyle,
           };
@@ -119,7 +120,7 @@ export default function StaffBottomTabNavigator() {
         name="Profile" 
         component={StaffProfileScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="👤" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={User} focused={focused} />,
           tabBarLabel: 'Profile',
         }}
       />

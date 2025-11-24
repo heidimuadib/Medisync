@@ -78,23 +78,23 @@ type SubcategoryReport = {
 export default function POSReports() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
-  
+
   const [activeTab, setActiveTab] = useState(0);
   const [loading, setLoading] = useState(false);
-  
+
   // Date filters
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  
+
   // Product reports
   const [products, setProducts] = useState<ProductReport[]>([]);
   const [productLimit, setProductLimit] = useState(50);
-  
+
   // Category reports
   const [categories, setCategories] = useState<CategoryReport[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [subcategories, setSubcategories] = useState<SubcategoryReport[]>([]);
-  
+
   // Time period reports
   const [timePeriod, setTimePeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [timePeriods, setTimePeriods] = useState<TimePeriodReport[]>([]);
@@ -106,7 +106,7 @@ export default function POSReports() {
       const params: any = { limit: productLimit };
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
-      
+
       const response = await api.get('/pos/reports/sales-by-product', { params });
       setProducts(response.data || []);
     } catch (error: any) {
@@ -126,7 +126,7 @@ export default function POSReports() {
       const params: any = {};
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
-      
+
       const response = await api.get('/pos/reports/sales-by-category', { params });
       setCategories(response.data || []);
     } catch (error: any) {
@@ -146,7 +146,7 @@ export default function POSReports() {
       const params: any = { category };
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
-      
+
       const response = await api.get('/pos/reports/sales-by-subcategory', { params });
       setSubcategories(response.data || []);
     } catch (error: any) {
@@ -166,7 +166,7 @@ export default function POSReports() {
       const params: any = { period: timePeriod };
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
-      
+
       const response = await api.get('/pos/reports/sales-by-time-period', { params });
       setTimePeriods(response.data || []);
     } catch (error: any) {
@@ -207,13 +207,13 @@ export default function POSReports() {
     alert('Export feature coming soon!');
   };
 
-  const totalRevenue = (items: any[]) => 
+  const totalRevenue = (items: any[]) =>
     items.reduce((sum, item) => sum + (item.totalRevenue || 0), 0);
 
   return (
-    <Box sx={{ 
-      height: '100vh', 
-      display: 'flex', 
+    <Box sx={{
+      height: '100vh',
+      display: 'flex',
       flexDirection: 'column',
       bgcolor: '#f8fafc',
       overflow: 'hidden'
@@ -249,7 +249,7 @@ export default function POSReports() {
               </Typography>
             </Box>
           </Box>
-          
+
           <Box sx={{ display: 'flex', gap: 1.5 }}>
             <IconButton
               onClick={handleRefresh}
@@ -290,7 +290,7 @@ export default function POSReports() {
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
             InputLabelProps={{ shrink: true }}
-            sx={{ 
+            sx={{
               minWidth: 180,
               '& .MuiOutlinedInput-root': {
                 bgcolor: 'rgba(255, 255, 255, 0.9)',
@@ -305,7 +305,7 @@ export default function POSReports() {
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
             InputLabelProps={{ shrink: true }}
-            sx={{ 
+            sx={{
               minWidth: 180,
               '& .MuiOutlinedInput-root': {
                 bgcolor: 'rgba(255, 255, 255, 0.9)',
@@ -380,7 +380,14 @@ export default function POSReports() {
       </Box>
 
       {/* Content */}
-      <Box sx={{ flex: 1, overflow: 'auto', p: 3 }}>
+      <Box sx={{
+        flex: 1,
+        overflow: 'auto',
+        p: 3,
+        '&::-webkit-scrollbar': { display: 'none' },
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none'
+      }}>
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
             <CircularProgress sx={{ color: '#3b82f6' }} />
@@ -407,8 +414,8 @@ export default function POSReports() {
                     </Select>
                   </FormControl>
                 </Box>
-                
-                <TableContainer 
+
+                <TableContainer
                   component={Paper}
                   sx={{
                     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
@@ -438,7 +445,7 @@ export default function POSReports() {
                         </TableRow>
                       ) : (
                         products.map((product, index) => (
-                          <TableRow 
+                          <TableRow
                             key={product.productId}
                             hover
                             sx={{
@@ -495,7 +502,7 @@ export default function POSReports() {
                     </TableBody>
                   </Table>
                 </TableContainer>
-                
+
                 {products.length > 0 && (
                   <Box sx={{ mt: 2, textAlign: 'right' }}>
                     <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e293b' }}>
@@ -510,7 +517,7 @@ export default function POSReports() {
             {activeTab === 1 && (
               <Grid container spacing={2}>
                 <Grid item xs={12} md={6}>
-                  <TableContainer 
+                  <TableContainer
                     component={Paper}
                     sx={{
                       boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
@@ -544,8 +551,8 @@ export default function POSReports() {
                               onClick={() => setSelectedCategory(category.category === selectedCategory ? '' : category.category)}
                               sx={{
                                 cursor: 'pointer',
-                                bgcolor: selectedCategory === category.category 
-                                  ? 'rgba(59, 130, 246, 0.1)' 
+                                bgcolor: selectedCategory === category.category
+                                  ? 'rgba(59, 130, 246, 0.1)'
                                   : index % 2 === 0 ? 'white' : 'rgba(248, 250, 252, 0.5)',
                               }}
                             >
@@ -574,7 +581,7 @@ export default function POSReports() {
                     </Table>
                   </TableContainer>
                 </Grid>
-                
+
                 {selectedCategory && (
                   <Grid item xs={12} md={6}>
                     <Card sx={{
@@ -631,7 +638,7 @@ export default function POSReports() {
 
             {/* Sales by Time Period */}
             {activeTab === 2 && (
-              <TableContainer 
+              <TableContainer
                 component={Paper}
                 sx={{
                   boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',

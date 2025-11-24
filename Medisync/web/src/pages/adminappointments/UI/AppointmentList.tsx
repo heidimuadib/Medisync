@@ -50,10 +50,10 @@ export default function AppointmentList({
       const apptDate = appt.appointmentDate || appt.start_time || appt.date;
       if (!apptDate) return false;
 
-      const dateStr = typeof apptDate === 'string' 
-        ? apptDate.split('T')[0] 
+      const dateStr = typeof apptDate === 'string'
+        ? apptDate.split('T')[0]
         : format(new Date(apptDate), 'yyyy-MM-dd');
-      
+
       return dateStr === selectedDateStr;
     });
   }, [appointments, selectedDate]);
@@ -153,125 +153,184 @@ export default function AppointmentList({
   }
 
   return (
-    <Paper sx={{ height: '600px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
-        <Typography variant="h6" sx={{ fontWeight: 600 }}>
+    <Paper sx={{
+      height: '600px',
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden',
+      borderRadius: '24px',
+      background: 'rgba(255, 255, 255, 0.8)',
+      backdropFilter: 'blur(20px)',
+      border: '1px solid rgba(255, 255, 255, 0.5)',
+      boxShadow: '0 20px 50px rgba(0,0,0,0.05)'
+    }}>
+      <Box sx={{
+        p: 3,
+        borderBottom: '1px solid rgba(226, 232, 240, 0.8)',
+        background: 'linear-gradient(180deg, rgba(248,250,252,0.8) 0%, rgba(241,245,249,0.8) 100%)'
+      }}>
+        <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b' }}>
           Appointments for {format(selectedDate, 'MMMM d, yyyy')}
         </Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{ color: '#64748b', mt: 0.5 }}>
           {sortedAppointments.length} appointment{sortedAppointments.length !== 1 ? 's' : ''}
         </Typography>
       </Box>
 
-      <Box sx={{ flex: 1, overflow: 'auto' }}>
-        <List>
-          {sortedAppointments.map((appointment, index) => {
-            const doctorName = appointment.doctor
-              ? `${appointment.doctor.firstName || appointment.doctor.first_name || ''} ${appointment.doctor.lastName || appointment.doctor.last_name || ''}`
-              : appointment.doctor_name || 'Unknown Doctor';
-            const patientName = appointment.patient
-              ? `${appointment.patient.firstName || appointment.patient.first_name || ''} ${appointment.patient.lastName || appointment.patient.last_name || ''}`
-              : appointment.patient_name || 'Unknown Patient';
+      <Box sx={{
+        flex: 1,
+        overflow: 'auto',
+        '&::-webkit-scrollbar': { display: 'none' },
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none',
+        p: 2,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.5
+      }}>
+        {sortedAppointments.map((appointment, index) => {
+          const doctorName = appointment.doctor
+            ? `${appointment.doctor.firstName || appointment.doctor.first_name || ''} ${appointment.doctor.lastName || appointment.doctor.last_name || ''}`
+            : appointment.doctor_name || 'Unknown Doctor';
+          const patientName = appointment.patient
+            ? `${appointment.patient.firstName || appointment.patient.first_name || ''} ${appointment.patient.lastName || appointment.patient.last_name || ''}`
+            : appointment.patient_name || 'Unknown Patient';
 
-            // Date-only appointments - show queue number/priority instead of time
-            const queueNumber = appointment.queueNumber;
-            const status = appointment.status || AppointmentStatus.SCHEDULED;
+          const queueNumber = appointment.queueNumber;
+          const status = appointment.status || AppointmentStatus.SCHEDULED;
 
-            return (
-              <React.Fragment key={appointment.id}>
-                <ListItem
-                  disablePadding
-                  secondaryAction={
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                      {status === AppointmentStatus.PENDING && onApproveAppointment && (
-                        <IconButton
-                          size="small"
-                          color="success"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onApproveAppointment(appointment);
-                          }}
-                        >
-                          <CheckCircleIcon fontSize="small" />
-                        </IconButton>
-                      )}
-                      {onEditAppointment && (
-                        <IconButton
-                          size="small"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onEditAppointment(appointment);
-                          }}
-                        >
-                          <EditIcon fontSize="small" />
-                        </IconButton>
-                      )}
-                      {onCancelAppointment && status !== AppointmentStatus.CANCELLED && status !== AppointmentStatus.COMPLETED && (
-                        <IconButton
-                          size="small"
-                          color="error"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onCancelAppointment(appointment);
-                          }}
-                        >
-                          <CancelIcon fontSize="small" />
-                        </IconButton>
-                      )}
-                    </Box>
-                  }
+          return (
+            <Paper
+              key={appointment.id}
+              elevation={0}
+              onClick={() => onAppointmentClick?.(appointment)}
+              sx={{
+                p: 2,
+                borderRadius: '16px',
+                border: '1px solid rgba(226, 232, 240, 0.8)',
+                bgcolor: 'rgba(255, 255, 255, 0.6)',
+                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                cursor: 'pointer',
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: '0 10px 20px rgba(0,0,0,0.05)',
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderColor: 'rgba(59, 130, 246, 0.3)'
+                }
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+                <Avatar
+                  sx={{
+                    bgcolor: 'transparent',
+                    background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                    width: 48,
+                    height: 48,
+                    fontSize: '1.1rem',
+                    fontWeight: 700,
+                    boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)'
+                  }}
                 >
-                  <ListItemButton onClick={() => onAppointmentClick?.(appointment)}>
-                    <Avatar sx={{ bgcolor: 'primary.main', mr: 2 }}>
-                      {patientName.charAt(0).toUpperCase()}
-                    </Avatar>
-                    <ListItemText
-                      primary={
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                          <Typography variant="subtitle1" component="span" sx={{ fontWeight: 600 }}>
-                            {patientName}
-                          </Typography>
-                          <Chip
-                            label={getStatusLabel(status)}
-                            color={getStatusColor(status) as any}
-                            size="small"
-                          />
-                        </Box>
-                      }
-                      primaryTypographyProps={{ component: 'div' }}
-                      secondary={
-                        <Box>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
-                            {queueNumber !== undefined && (
-                              <Typography variant="body2" component="span" color="primary" sx={{ fontWeight: 600 }}>
-                                Priority #{queueNumber}
-                              </Typography>
-                            )}
-                            {!queueNumber && (
-                              <Typography variant="body2" component="span" color="text.secondary">
-                                Date-only appointment
-                              </Typography>
-                            )}
-                          </Box>
-                          <Typography variant="body2" component="span" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                            Dr. {doctorName}
-                          </Typography>
-                          {appointment.reasonForVisit && (
-                            <Typography variant="caption" component="span" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                              {appointment.reasonForVisit}
-                            </Typography>
-                          )}
-                        </Box>
-                      }
-                      secondaryTypographyProps={{ component: 'div' }}
+                  {patientName.charAt(0).toUpperCase()}
+                </Avatar>
+
+                <Box sx={{ flex: 1 }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 0.5 }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1e293b' }}>
+                      {patientName}
+                    </Typography>
+                    <Chip
+                      label={getStatusLabel(status)}
+                      size="small"
+                      sx={{
+                        height: 24,
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        borderRadius: '6px',
+                        ...(status === AppointmentStatus.APPROVED || status === AppointmentStatus.SCHEDULED ? {
+                          bgcolor: 'rgba(34, 197, 94, 0.1)', color: '#16a34a'
+                        } : status === AppointmentStatus.PENDING ? {
+                          bgcolor: 'rgba(245, 158, 11, 0.1)', color: '#d97706'
+                        } : status === AppointmentStatus.CANCELLED || status === AppointmentStatus.REJECTED ? {
+                          bgcolor: 'rgba(239, 68, 68, 0.1)', color: '#ef4444'
+                        } : {
+                          bgcolor: 'rgba(148, 163, 184, 0.1)', color: '#64748b'
+                        })
+                      }}
                     />
-                  </ListItemButton>
-                </ListItem>
-                {index < sortedAppointments.length - 1 && <Divider />}
-              </React.Fragment>
-            );
-          })}
-        </List>
+                  </Box>
+
+                  <Typography variant="body2" sx={{ color: '#64748b', mb: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <span style={{ fontWeight: 500 }}>Dr. {doctorName}</span>
+                    {queueNumber !== undefined && (
+                      <span style={{
+                        background: 'rgba(59, 130, 246, 0.1)',
+                        color: '#3b82f6',
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700
+                      }}>
+                        #{queueNumber}
+                      </span>
+                    )}
+                  </Typography>
+
+                  {appointment.reasonForVisit && (
+                    <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mt: 1, fontStyle: 'italic' }}>
+                      "{appointment.reasonForVisit}"
+                    </Typography>
+                  )}
+                </Box>
+              </Box>
+
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2, pt: 2, borderTop: '1px solid rgba(226, 232, 240, 0.6)' }}>
+                {status === AppointmentStatus.PENDING && onApproveAppointment && (
+                  <Button
+                    size="small"
+                    startIcon={<CheckCircleIcon />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onApproveAppointment(appointment);
+                    }}
+                    sx={{
+                      color: '#16a34a',
+                      borderColor: 'rgba(22, 163, 74, 0.2)',
+                      '&:hover': { bgcolor: 'rgba(22, 163, 74, 0.05)', borderColor: '#16a34a' }
+                    }}
+                    variant="outlined"
+                  >
+                    Approve
+                  </Button>
+                )}
+                {onEditAppointment && (
+                  <IconButton
+                    size="small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditAppointment(appointment);
+                    }}
+                    sx={{ color: '#64748b', '&:hover': { color: '#3b82f6', bgcolor: 'rgba(59, 130, 246, 0.1)' } }}
+                  >
+                    <EditIcon fontSize="small" />
+                  </IconButton>
+                )}
+                {onCancelAppointment && status !== AppointmentStatus.CANCELLED && status !== AppointmentStatus.COMPLETED && (
+                  <IconButton
+                    size="small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCancelAppointment(appointment);
+                    }}
+                    sx={{ color: '#94a3b8', '&:hover': { color: '#ef4444', bgcolor: 'rgba(239, 68, 68, 0.1)' } }}
+                  >
+                    <CancelIcon fontSize="small" />
+                  </IconButton>
+                )}
+              </Box>
+            </Paper>
+          );
+        })}
       </Box>
     </Paper>
   );

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, Platform } from 'react-native';
+import { Bell, Clock, Users, User, Baby, AlertCircle, Plus, SkipForward, Loader } from 'lucide-react-native';
 import { QueueStatus } from '../../types/queue.types';
 import { MediSyncColors } from '../../theme';
 
@@ -119,9 +120,9 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   };
 
   const getWaitTimeColor = (minutes: number) => {
-    if (minutes <= 15) return '#10b981'; // Green - short wait
-    if (minutes <= 30) return '#f59e0b'; // Orange - medium wait
-    return '#ef4444'; // Red - long wait
+    if (minutes <= 15) return MediSyncColors.status.success; // Green - short wait
+    if (minutes <= 30) return MediSyncColors.status.warning; // Orange - medium wait
+    return MediSyncColors.status.error; // Red - long wait
   };
 
   const getWaitTimeMessage = (minutes: number) => {
@@ -158,51 +159,49 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
     // PRIORITY 1: If SKIPPED, ALWAYS show skip status (regardless of joined state)
     if (isSkipped) {
       return {
-        icon: '⏭️',
-        title: 'You have been skipped',
-        subtitle: 'Please wait to be called again',
-        color: '#F59E0B',
-        bgColor: '#FFFBEB',
-        borderColor: '#FED7AA',
+        icon: AlertCircle,
+        title: 'Skipped for Now',
+        subtitle: 'Please wait to be called again or rejoin the queue',
+        color: MediSyncColors.status.warning,
+        borderColor: `${MediSyncColors.status.warning}33`, // 20% opacity
       };
     }
     
-    // PRIORITY 2: If SERVING/CALLED, show serving status
+    // PRIORITY 2: If SERVING/CALLED, show serving status - Medical teal for active consultation
     if (isCalled || isServing) {
+      const medicalTeal = '#06B6D4'; // Medical teal - professional and calming
       return {
-        icon: '🔔',
-        title: 'You\'re Up Next!',
-        subtitle: 'Please proceed to the doctor',
-        color: '#059669',
-        bgColor: '#ECFDF5',
-        borderColor: '#D1FAE5',
+        icon: Bell,
+        title: 'Now Serving',
+        subtitle: 'You are currently with the doctor',
+        color: medicalTeal,
+        borderColor: `${medicalTeal}33`, // 20% opacity
       };
     }
     
-    // PRIORITY 3: If in queue (WAITING), show queue status
+    // PRIORITY 3: If in queue (WAITING), show queue status - Calming blue for waiting
     if (isInQueue && !isSkipped) {
       return {
-        icon: '⏳',
-        title: 'In Queue',
-        subtitle: `Position ${computedPosition ?? 'N/A'} in line`,
-        color: '#3B82F6',
-        bgColor: '#EFF6FF',
-        borderColor: '#DBEAFE',
+        icon: Clock,
+        title: 'Waiting in Queue',
+        subtitle: `Position ${computedPosition ?? 'N/A'} • Please wait to be called`,
+        color: MediSyncColors.primary.main,
+        borderColor: `${MediSyncColors.primary.main}26`, // 15% opacity
       };
     }
     
-    // PRIORITY 4: Not in queue
+    // PRIORITY 4: Not in queue - Professional blue for ready state
     return {
-      icon: '➕',
-      title: 'Not in Queue',
-      subtitle: 'Join a queue to see your position',
-      color: '#6B7280',
-      bgColor: '#F9FAFB',
-      borderColor: '#E5E7EB',
+      icon: Plus,
+      title: 'Ready to Join',
+      subtitle: 'Tap below to join the queue',
+      color: MediSyncColors.primary.main,
+      borderColor: `${MediSyncColors.primary.main}26`, // 15% opacity
     };
   };
 
   const statusInfo = getStatusInfo();
+  const StatusIcon = statusInfo.icon;
 
   // Leave button logic
   const handlePressLeave = () => {
@@ -214,10 +213,13 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.mainContainer, { 
+      borderColor: statusInfo.borderColor,
+    }]}>
+      {/* Header Section */}
       <View style={styles.header}>
-        <View style={styles.iconContainer}>
-          <Text style={styles.icon}>{statusInfo.icon}</Text>
+        <View style={[styles.iconContainer, { backgroundColor: statusInfo.color }]}>
+          <StatusIcon size={18} {...({ color: MediSyncColors.neutral.white } as any)} />
         </View>
         <View style={styles.titleContainer}>
           <Text style={styles.title}>My Queue Status</Text>
@@ -225,109 +227,116 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
         </View>
       </View>
       
-      <View style={styles.content}>
-        <View style={[styles.statusCard, { backgroundColor: statusInfo.bgColor, borderColor: statusInfo.borderColor }]}>
-          <View style={styles.statusHeader}>
-            <Text style={[styles.statusTitle, { color: statusInfo.color }]}>{statusInfo.title}</Text>
-            {isInQueue && displayQueueNumber && (
-              <View style={styles.queueNumberBadge}>
-                <Text style={styles.queueNumberText}>Q-{displayQueueNumber}</Text>
-              </View>
-            )}
+      {/* Status Section */}
+      <View style={styles.statusHeader}>
+        <Text style={[styles.statusTitle, { color: statusInfo.color }]}>{statusInfo.title}</Text>
+        {isInQueue && displayQueueNumber && (
+          <View style={[styles.queueNumberBadge, { backgroundColor: statusInfo.color }]}>
+            <Text style={styles.queueNumberText}>Q-{displayQueueNumber}</Text>
           </View>
-          
-          <Text style={styles.statusSubtitle}>{statusInfo.subtitle}</Text>
-          
-          {isInQueue && displayDoctorName && (
-            <View style={styles.doctorInfo}>
-              <Text style={styles.doctorLabel}>Doctor:</Text>
-              <Text style={styles.doctorName}>Dr. {displayDoctorName}</Text>
-            </View>
-          )}
+        )}
+      </View>
+      
+      <Text style={styles.statusSubtitle}>{statusInfo.subtitle}</Text>
+      
+      {isInQueue && displayDoctorName && (
+        <View style={styles.doctorInfo}>
+          <User size={14} {...({ color: MediSyncColors.neutral.gray500 } as any)} style={{ marginRight: 6 }} />
+          <Text style={styles.doctorLabel}>Doctor:</Text>
+          <Text style={styles.doctorName}>Dr. {displayDoctorName}</Text>
+        </View>
+      )}
 
-          {/* Enhanced Patient Information for Dependent Patients */}
-          {isInQueue && isDependentPatient && patient && (
-            <View style={styles.patientInfoSection}>
-              <View style={styles.patientInfoHeader}>
-                <Text style={styles.patientInfoTitle}>👶 For:</Text>
-                <Text style={styles.patientInfoValue}>
-                  {patient.firstName} {patient.lastName} ({getRelationshipLabel(patient.relationshipToUser || 'SELF')}, {patient.dateOfBirth ? calculateAge(patient.dateOfBirth) : 'N/A'} years old)
-                </Text>
-              </View>
-              <View style={styles.patientInfoRow}>
-                <Text style={styles.patientInfoLabel}>👤 Managed by:</Text>
-                <Text style={styles.patientInfoValue}>
-                  {patient.primaryUserFirstName && patient.primaryUserLastName
-                    ? `${patient.primaryUserFirstName} ${patient.primaryUserLastName}`
-                    : 'Primary Account Holder'
-                  }
-                </Text>
-              </View>
-              {patient.gender && (
-                <View style={styles.patientInfoRow}>
-                  <Text style={styles.patientInfoLabel}>⚥ Gender:</Text>
-                  <Text style={styles.patientInfoValue}>
-                    {patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase()}
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
-
-          {/* Estimated Wait Time */}
-          {isInQueue && estimatedWait && (
-            <View style={styles.waitTimeSection}>
-              <View style={styles.waitTimeHeader}>
-                <Text style={styles.waitTimeLabel}>⏱️ Estimated Wait</Text>
-                <View style={[styles.waitTimeBadge, { backgroundColor: getWaitTimeColor(estimatedWait) }]}>
-                  <Text style={styles.waitTimeText}>{formatTime(estimatedWait)}</Text>
-                </View>
-              </View>
-              <Text style={styles.waitTimeMessage}>{getWaitTimeMessage(estimatedWait)}</Text>
-              {displayPeopleAhead !== undefined && displayPeopleAhead > 0 && (
-                <Text style={styles.queuePositionText}>
-                  {displayPeopleAhead} {displayPeopleAhead === 1 ? 'person' : 'people'} ahead of you
-                </Text>
-              )}
-              <Text style={styles.lastUpdatedText}>
-                Updated: {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+      {/* Enhanced Patient Information for Dependent Patients */}
+      {isInQueue && isDependentPatient && patient && (
+        <>
+          <View style={styles.patientInfoHeader}>
+            <Baby size={14} {...({ color: MediSyncColors.secondary.dark } as any)} style={{ marginRight: 6 }} />
+            <Text style={styles.patientInfoTitle}>For:</Text>
+            <Text style={styles.patientInfoValue}>
+              {patient.firstName} {patient.lastName} ({getRelationshipLabel(patient.relationshipToUser || 'SELF')}, {patient.dateOfBirth ? calculateAge(patient.dateOfBirth) : 'N/A'} years old)
+            </Text>
+          </View>
+          <View style={styles.patientInfoRow}>
+            <User size={12} {...({ color: MediSyncColors.secondary.dark } as any)} style={{ marginRight: 6 }} />
+            <Text style={styles.patientInfoLabel}>Managed by:</Text>
+            <Text style={styles.patientInfoValue}>
+              {patient.primaryUserFirstName && patient.primaryUserLastName
+                ? `${patient.primaryUserFirstName} ${patient.primaryUserLastName}`
+                : 'Primary Account Holder'
+              }
+            </Text>
+          </View>
+          {patient.gender && (
+            <View style={styles.patientInfoRow}>
+              <Users size={12} {...({ color: MediSyncColors.secondary.dark } as any)} style={{ marginRight: 6 }} />
+              <Text style={styles.patientInfoLabel}>Gender:</Text>
+              <Text style={styles.patientInfoValue}>
+                {patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase()}
               </Text>
             </View>
           )}
-          
-          {!isInQueue && !isSkipped && (
-            <View style={styles.emptyStateContainer}>
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyText}>You are not currently in a queue.</Text>
-                <Text style={styles.emptySubtext}>Join a queue to see your position and status.</Text>
+        </>
+      )}
+
+      {/* Estimated Wait Time */}
+      {isInQueue && estimatedWait && (
+        <View style={styles.waitTimeSection}>
+            <View style={styles.waitTimeHeader}>
+              <View style={styles.waitTimeLabelContainer}>
+                <Clock size={14} {...({ color: MediSyncColors.neutral.gray500 } as any)} style={{ marginRight: 6 }} />
+                <Text style={styles.waitTimeLabel}>Estimated Wait</Text>
+              </View>
+              <View style={[styles.waitTimeBadge, { backgroundColor: getWaitTimeColor(estimatedWait) }]}>
+                <Text style={styles.waitTimeText}>{formatTime(estimatedWait)}</Text>
               </View>
             </View>
-          )}
-        </View>
-        
-        <View style={styles.actionContainer}>
-          {(() => {
-            // FIXED: Show "Leave Queue" button for skipped patients (they're still in queue)
-            if (isInQueue || isSkipped) {
-              return (
-                <TouchableOpacity
-                  style={[styles.leaveButton, isServing && styles.leaveButtonDisabled]}
-                  onPress={handlePressLeave}
-                  disabled={false}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.leaveButtonText}>Leave Queue</Text>
-                </TouchableOpacity>
-              );
-            }
-            return (
-              <TouchableOpacity style={styles.joinButton} onPress={onJoinQueue}>
-                <Text style={styles.joinButtonText}>{isStaffMode ? 'Create Entry' : 'Join Queue'}</Text>
-              </TouchableOpacity>
-            );
-          })()}
-        </View>
-      </View>
+            <Text style={styles.waitTimeMessage}>{getWaitTimeMessage(estimatedWait)}</Text>
+            {displayPeopleAhead !== undefined && displayPeopleAhead > 0 && (
+              <View style={styles.queuePositionRow}>
+                <Users size={12} {...({ color: MediSyncColors.neutral.gray400 } as any)} style={{ marginRight: 4 }} />
+                <Text style={styles.queuePositionText}>
+                  {displayPeopleAhead} {displayPeopleAhead === 1 ? 'person' : 'people'} ahead of you
+                </Text>
+              </View>
+            )}
+            <Text style={styles.waitTimeDisclaimer}>
+              * Actual wait time may vary depending on consultation duration
+            </Text>
+            <Text style={styles.lastUpdatedText}>
+              Updated: {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </Text>
+          </View>
+        )}
+      
+      {!isInQueue && !isSkipped && (
+        <>
+          <Text style={styles.emptyText}>You are not currently in a queue.</Text>
+          <Text style={styles.emptySubtext}>Join a queue to see your position and status.</Text>
+        </>
+      )}
+      
+      {/* Action Button */}
+      {(() => {
+        // FIXED: Show "Leave Queue" button for skipped patients (they're still in queue)
+        if (isInQueue || isSkipped) {
+          return (
+            <TouchableOpacity
+              style={[styles.leaveButton, isServing && styles.leaveButtonDisabled]}
+              onPress={handlePressLeave}
+              disabled={false}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.leaveButtonText}>Leave Queue</Text>
+            </TouchableOpacity>
+          );
+        }
+        return (
+          <TouchableOpacity style={styles.joinButton} onPress={onJoinQueue}>
+            <Text style={styles.joinButtonText}>{isStaffMode ? 'Create Entry' : 'Join Queue'}</Text>
+          </TouchableOpacity>
+        );
+      })()}
       {/* Modal for leave warning if serving */}
       <Modal transparent visible={showLeaveWarning} animationType="fade" onRequestClose={() => setShowLeaveWarning(false)}>
         <View style={styles.modalOverlay}>
@@ -347,307 +356,496 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
 };
 
 const styles = StyleSheet.create({
+  mainContainer: {
+    backgroundColor: 'transparent',
+    borderRadius: 20,
+    padding: 18,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderWidth: 1.5,
+    shadowColor: MediSyncColors.shadow.secondary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 4,
+    overflow: 'hidden',
+    ...Platform.select({
+      web: {
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        boxShadow: `0 4px 16px ${MediSyncColors.shadow.secondary}`,
+        ':hover': {
+          boxShadow: `0 6px 20px ${MediSyncColors.shadow.secondary}`,
+        },
+      },
+    }),
+  },
   container: {
-    backgroundColor: MediSyncColors.background.card,
-    borderRadius: 12,
+    backgroundColor: 'transparent',
+    borderRadius: 18,
     padding: 14,
-    marginHorizontal: 8,
-    marginBottom: 10,
-    borderWidth: 2,
-    borderColor: MediSyncColors.primary.main,
-    shadowColor: MediSyncColors.shadow.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 3,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    shadowColor: 'transparent',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
+    overflow: 'visible',
+    position: 'relative',
+    borderWidth: 0,
+    ...Platform.select({
+      web: {
+        background: 'transparent',
+        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+      },
+    }),
+  },
+  gradientOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '100%',
+    backgroundColor: 'transparent',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.04) 0%, rgba(96, 165, 250, 0.02) 25%, transparent 50%)',
+      },
+    }),
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   iconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: MediSyncColors.primary.main,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 12,
     shadowColor: MediSyncColors.primary.main,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  icon: {
-    fontSize: 16,
-    color: MediSyncColors.neutral.white,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+    ...Platform.select({
+      web: {
+        background: `linear-gradient(135deg, ${MediSyncColors.primary.light} 0%, ${MediSyncColors.primary.main} 50%, ${MediSyncColors.primary.dark} 100%)`,
+        boxShadow: `0 4px 16px ${MediSyncColors.shadow.primary}, 0 0 0 3px ${MediSyncColors.shadow.light}, inset 0 1px 0 rgba(255, 255, 255, 0.5)`,
+      },
+    }),
   },
   titleContainer: { flex: 1 },
   title: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: MediSyncColors.neutral.gray900,
-    marginBottom: 2,
+    marginBottom: 3,
+    letterSpacing: -0.5,
+    lineHeight: 24,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    ...Platform.select({
+      web: {
+        background: `linear-gradient(135deg, ${MediSyncColors.primary.dark} 0%, ${MediSyncColors.primary.main} 50%, ${MediSyncColors.primary.light} 100%)`,
+        WebkitBackgroundClip: 'text',
+        WebkitTextFillColor: 'transparent',
+        backgroundClip: 'text',
+      },
+    }),
   },
   subtitle: {
     fontSize: 11,
     color: MediSyncColors.neutral.gray500,
-    fontWeight: '500',
+    fontWeight: '600',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   content: {
     paddingLeft: 0,
+    position: 'relative',
+    zIndex: 1,
   },
   statusCard: {
-    borderRadius: 8,
-    padding: 10,
-    borderWidth: 1,
-    marginBottom: 6,
-    backgroundColor: MediSyncColors.neutral.gray100,
-    borderColor: MediSyncColors.border.light,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
+    ...Platform.select({
+      web: {
+        background: 'transparent',
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+      },
+    }),
   },
   statusHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 10,
   },
   statusTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: MediSyncColors.neutral.gray700,
-    letterSpacing: -0.1,
+    fontSize: 20,
+    fontWeight: '900',
+    letterSpacing: -0.5,
+    lineHeight: 24,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   queueNumberBadge: {
-    backgroundColor: MediSyncColors.primary.main,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 18,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4,
+    ...Platform.select({
+      web: {
+        border: '1px solid rgba(255, 255, 255, 0.4)',
+        boxShadow: '0 3px 12px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.4)',
+      },
+    }),
   },
   queueNumberText: {
     color: MediSyncColors.neutral.white,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: -0.1,
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   statusSubtitle: {
-    fontSize: 11,
-    color: MediSyncColors.neutral.gray500,
-    fontWeight: '500',
-    marginBottom: 6,
-    marginTop: 0,
+    fontSize: 14,
+    color: MediSyncColors.neutral.gray600,
+    fontWeight: '600',
+    marginBottom: 12,
+    marginTop: 2,
+    letterSpacing: 0.2,
+    lineHeight: 20,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   doctorInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
-    marginBottom: 4,
+    marginTop: 8,
+    marginBottom: 12,
   },
   doctorLabel: {
-    fontSize: 12,
-    color: '#6B7280',
-    fontWeight: '500',
-    marginRight: 6,
+    fontSize: 13,
+    color: MediSyncColors.neutral.gray500,
+    fontWeight: '600',
+    marginRight: 8,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   doctorName: {
-    fontSize: 12,
-    color: '#111827',
-    fontWeight: '600',
-  },
-  emptyStateContainer: {
-    backgroundColor: '#F9FAFB',
-    borderRadius: 8,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 8,
+    fontSize: 14,
+    color: MediSyncColors.neutral.gray800,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   emptyText: {
-    fontSize: 13,
-    color: '#374151',
-    fontWeight: '500',
-    textAlign: 'center',
+    fontSize: 14,
+    color: MediSyncColors.neutral.gray600,
+    fontWeight: '600',
+    textAlign: 'left',
+    marginTop: 8,
     marginBottom: 4,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   emptySubtext: {
-    fontSize: 11,
-    color: '#6B7280',
-    textAlign: 'center',
-    lineHeight: 16,
+    fontSize: 12,
+    color: MediSyncColors.neutral.gray500,
+    textAlign: 'left',
+    lineHeight: 18,
+    marginBottom: 12,
+    fontWeight: '500',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   actionContainer: {
     alignItems: 'center',
-    marginTop: 4,
-    marginBottom: 4,
+    marginTop: 12,
   },
   joinButton: {
-    backgroundColor: '#374151',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
+    backgroundColor: MediSyncColors.primary.main,
+    paddingHorizontal: 32,
+    paddingVertical: 16,
+    borderRadius: 16,
+    marginTop: 12,
+    alignSelf: 'center',
+    shadowColor: MediSyncColors.primary.main,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+    ...Platform.select({
+      web: {
+        background: `linear-gradient(135deg, ${MediSyncColors.primary.light} 0%, ${MediSyncColors.primary.main} 50%, ${MediSyncColors.primary.dark} 100%)`,
+        border: '1px solid rgba(255, 255, 255, 0.3)',
+        boxShadow: `0 4px 20px ${MediSyncColors.shadow.primary}, inset 0 1px 0 rgba(255, 255, 255, 0.4)`,
+        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+        ':hover': {
+          transform: 'translateY(-2px)',
+          boxShadow: `0 6px 28px ${MediSyncColors.shadow.primary}, inset 0 1px 0 rgba(255, 255, 255, 0.5)`,
+        },
+        ':active': {
+          transform: 'translateY(0px)',
+          boxShadow: `0 3px 12px ${MediSyncColors.shadow.primary}, inset 0 1px 0 rgba(255, 255, 255, 0.3)`,
+        },
+      },
+    }),
   },
   joinButtonText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: -0.1,
+    color: MediSyncColors.neutral.white,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    textAlign: 'center',
   },
   leaveButton: {
-    backgroundColor: '#DC2626',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-    marginTop: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
+    backgroundColor: MediSyncColors.status.error,
+    paddingHorizontal: 32,
+    paddingVertical: 16,
+    borderRadius: 16,
+    marginTop: 12,
+    alignSelf: 'center',
+    shadowColor: MediSyncColors.status.error,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    ...Platform.select({
+      web: {
+        background: `linear-gradient(135deg, ${MediSyncColors.status.error} 0%, #DC2626 50%, #B91C1C 100%)`,
+        boxShadow: `0 6px 20px ${MediSyncColors.shadow.dark}, inset 0 1px 0 rgba(255, 255, 255, 0.2)`,
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        ':hover': {
+          transform: 'translateY(-1px)',
+          boxShadow: `0 8px 24px ${MediSyncColors.shadow.dark}, inset 0 1px 0 rgba(255, 255, 255, 0.3)`,
+        },
+        ':active': {
+          transform: 'translateY(0px)',
+          boxShadow: `0 4px 12px ${MediSyncColors.shadow.dark}, inset 0 1px 0 rgba(255, 255, 255, 0.2)`,
+        },
+      },
+    }),
   },
   leaveButtonText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: -0.1,
+    color: MediSyncColors.neutral.white,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    textAlign: 'center',
   },
   waitTimeSection: {
-    marginTop: 12,
-    padding: 12,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+    marginTop: 8,
+    marginBottom: 12,
+    padding: 14,
+    backgroundColor: MediSyncColors.primary.lightest,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: `${MediSyncColors.primary.main}33`, // 20% opacity
+    ...Platform.select({
+      web: {
+        background: MediSyncColors.primary.lightest,
+      },
+    }),
   },
   waitTimeHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
+  },
+  waitTimeLabelContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   waitTimeLabel: {
-    fontSize: 11,
-    color: '#6B7280',
-    fontWeight: '500',
+    fontSize: 12,
+    color: MediSyncColors.neutral.gray600,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   waitTimeBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 2,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 1px 6px rgba(0, 0, 0, 0.15)',
+      },
+    }),
   },
   waitTimeText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '600',
+    color: MediSyncColors.neutral.white,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   waitTimeMessage: {
-    fontSize: 10,
-    color: '#6B7280',
-    fontWeight: '500',
-    marginBottom: 4,
+    fontSize: 11,
+    color: MediSyncColors.neutral.gray500,
+    fontWeight: '600',
+    marginBottom: 6,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+  },
+  queuePositionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
   },
   queuePositionText: {
-    fontSize: 9,
-    color: '#9CA3AF',
-    fontWeight: '500',
-    marginBottom: 4,
+    fontSize: 10,
+    color: MediSyncColors.neutral.gray400,
+    fontWeight: '600',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   lastUpdatedText: {
-    fontSize: 8,
-    color: '#9CA3AF',
-    fontWeight: '400',
+    fontSize: 9,
+    color: MediSyncColors.neutral.gray400,
+    fontWeight: '500',
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
-  // Enhanced Patient Information Styles
-  patientInfoSection: {
-    marginTop: 12,
-    padding: 12,
-    backgroundColor: '#FEF3C7',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FCD34D',
+  waitTimeDisclaimer: {
+    fontSize: 9,
+    color: MediSyncColors.neutral.gray500,
+    fontWeight: '500',
+    fontStyle: 'italic',
+    marginTop: 4,
+    marginBottom: 4,
+    letterSpacing: 0.1,
+    lineHeight: 13,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
+  // Enhanced Patient Information Styles - Medical green theme for patient info
   patientInfoHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    marginTop: 8,
+    marginBottom: 6,
   },
   patientInfoTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#92400E',
+    fontSize: 13,
+    fontWeight: '700',
+    color: MediSyncColors.secondary.dark,
     marginRight: 8,
-    minWidth: 40,
+    letterSpacing: 0.2,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   patientInfoValue: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#B45309',
+    fontSize: 13,
+    fontWeight: '600',
+    color: MediSyncColors.secondary.dark,
     flex: 1,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   patientInfoRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginTop: 4,
     marginBottom: 4,
+    paddingLeft: 20,
   },
   patientInfoLabel: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#92400E',
+    fontWeight: '700',
+    color: MediSyncColors.secondary.dark,
     marginRight: 8,
-    minWidth: 100,
+    letterSpacing: 0.1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   leaveButtonDisabled: {
     opacity: 0.4,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.3)',
+    backgroundColor: MediSyncColors.background.overlay,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Platform.select({
+      web: {
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
+      },
+    }),
   },
   modalContentWarning: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
+    backgroundColor: MediSyncColors.background.card,
+    borderRadius: 16,
     padding: 24,
-    maxWidth: 320,
+    marginHorizontal: 20,
+    maxWidth: 340,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: MediSyncColors.neutral.black,
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowRadius: 12,
+    elevation: 6,
+    borderWidth: 1,
+    borderColor: MediSyncColors.border.light,
+    ...Platform.select({
+      web: {
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        boxShadow: `0 4px 24px ${MediSyncColors.shadow.dark}, inset 0 1px 0 ${MediSyncColors.neutral.white}`,
+      },
+    }),
   },
   modalWarningTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#DC2626',
+    color: MediSyncColors.status.error,
     marginBottom: 8
   },
   modalWarningText: {
     fontSize: 14,
-    color: '#374151',
+    color: MediSyncColors.neutral.gray700,
     marginBottom: 16,
     textAlign: 'center',
   },
   modalWarningButton: {
-    backgroundColor: '#374151',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 6,
+    backgroundColor: MediSyncColors.primary.main,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    shadowColor: MediSyncColors.primary.main,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 3,
+    ...Platform.select({
+      web: {
+        background: `linear-gradient(135deg, ${MediSyncColors.primary.light} 0%, ${MediSyncColors.primary.main} 50%, ${MediSyncColors.primary.dark} 100%)`,
+        boxShadow: `0 2px 10px ${MediSyncColors.shadow.primary}`,
+      },
+    }),
   },
   modalWarningButtonText: {
-    color: '#fff',
+    color: MediSyncColors.neutral.white,
     fontWeight: '600',
     fontSize: 14,
   },
 });
 
 export default MyQueueCard;
+

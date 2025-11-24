@@ -8,13 +8,13 @@ interface TypographyProps extends TextProps {
   children: React.ReactNode;
 }
 
-export default function Typography({ 
+export default function Typography({
   variant = 'body',
   color = 'primary',
   align = 'left',
-  style, 
-  children, 
-  ...props 
+  style,
+  children,
+  ...props
 }: TypographyProps) {
   return (
     <Text style={[styles[variant], styles[color], styles[align], style]} {...props}>

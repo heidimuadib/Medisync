@@ -4,6 +4,7 @@ import api from '../../../services/api';
 import { appointmentService } from '../../../services/appointment.service';
 import { AppointmentStatus } from '../../../types/appointment.types';
 import { useAdminDoctors, AdminDoctorSummary } from '../../adminsharedqueueingandappointment/hooks/useAdminDoctors';
+export type { AdminDoctorSummary };
 
 export interface AdminAppointment {
   id: string;
@@ -37,7 +38,7 @@ export function useAdminAppointments() {
     // Get start of current month
     start.setDate(1);
     start.setHours(0, 0, 0, 0);
-    
+
     // Get end of current month
     end.setMonth(today.getMonth() + 1);
     end.setDate(0); // Last day of month
@@ -115,7 +116,7 @@ export function useAdminAppointments() {
           }
 
           const { data } = await api.get('/staff/appointments', { params });
-          
+
           // Handle both array and object response formats
           if (Array.isArray(data)) {
             // If array, normalize each appointment
@@ -133,7 +134,7 @@ export function useAdminAppointments() {
                 lastName: appt.doctor_last_name,
                 specialization: appt.doctor_specialization,
                 id: appt.doctor_id,
-        },
+              },
             }));
             return normalized;
           } else if (data.appointments) {
@@ -145,7 +146,7 @@ export function useAdminAppointments() {
               return appointments;
             }
           }
-          
+
           return [];
         } catch (fallbackError: any) {
           console.error('Fallback fetch also failed:', fallbackError);
@@ -163,7 +164,7 @@ export function useAdminAppointments() {
   const filteredDoctors = useMemo(() => {
     if (!searchTerm) return doctors;
     const term = searchTerm.toLowerCase();
-    return doctors.filter(d => 
+    return doctors.filter(d =>
       d.first_name.toLowerCase().includes(term) ||
       d.last_name.toLowerCase().includes(term) ||
       (d.email ?? '').toLowerCase().includes(term)
@@ -196,7 +197,7 @@ export function useAdminAppointments() {
     handleChangeDate,
     handleChangeDoctor,
     handleChangeStatus,
-    
+
     // refetch function for manual refresh
     refetchAppointments,
   };

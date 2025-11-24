@@ -8,13 +8,13 @@ interface LowStockKPIProps {
 
 export default function LowStockKPI({ count, loading = false }: LowStockKPIProps) {
   return (
-    <GlassyKPI 
-      title="Low Stock" 
-      value={count} 
-      color="#ef4444" 
-      loading={loading} 
+    <GlassyKPI
+      title="Low Stock"
+      value={count}
+      color="#ef4444"
+      loading={loading}
       graphData={[10, 20, 15, 30, 25, 18, 22]}
-      cardHeight={300}
+      cardHeight={160}
     />
   );
 }

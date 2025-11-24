@@ -3,7 +3,7 @@ import { protect } from '../middleware/auth.middleware';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { 
+import {
   getUserById,
   updateProfilePicture
 } from '../modules/users/users.controller';
@@ -55,7 +55,7 @@ router.get('/doctors', protect, async (req, res) => {
       JOIN doctors d ON u.id = d.user_id
       WHERE u.role = 'DOCTOR' AND u.is_active = true
     `;
-    
+
     const queryParams: any[] = [];
     let paramCount = 0;
 
@@ -84,7 +84,7 @@ router.get('/doctors', protect, async (req, res) => {
       JOIN doctors d ON u.id = d.user_id
       WHERE u.role = 'DOCTOR' AND u.is_active = true
     `;
-    
+
     const countParams: any[] = [];
     let countParamCount = 0;
 
@@ -128,7 +128,7 @@ router.get('/doctors/:id/schedule', protect, async (req, res) => {
       FROM doctors d
       JOIN users u ON u.id = d.user_id
       WHERE u.id = $1 AND u.role = 'DOCTOR'
-    `,[id]);
+    `, [id]);
     if (!docResult.rows.length) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
@@ -288,7 +288,7 @@ router.get('/staff', protect, async (req, res) => {
       JOIN staff s ON u.id = s.user_id
       WHERE u.role = 'STAFF' AND u.is_active = true
     `;
-    
+
     const queryParams: any[] = [];
     let paramCount = 0;
 
@@ -316,7 +316,7 @@ router.get('/staff', protect, async (req, res) => {
       JOIN staff s ON u.id = s.user_id
       WHERE u.role = 'STAFF' AND u.is_active = true
     `;
-    
+
     const countParams: any[] = [];
     let countParamCount = 0;
 
@@ -355,7 +355,7 @@ router.get('/doctors/conversations', protect, async (req, res) => {
   try {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
-    
+
     // Updated to use NEW clean database structure with message_recipients
     const { rows } = await pool.query(`
       SELECT d.id, d.first_name, d.last_name, u.email, u.profile_picture_url,
@@ -400,10 +400,10 @@ router.get('/patients', protect, async (req, res) => {
         p.gender,
         p.address
       FROM users u
-      JOIN patients p ON u.id = p.user_id
+      JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
       WHERE u.role = 'PATIENT' AND u.is_active = true
     `;
-    
+
     const queryParams: any[] = [];
     let paramCount = 0;
 
@@ -428,10 +428,10 @@ router.get('/patients', protect, async (req, res) => {
     let countQuery = `
       SELECT COUNT(*) as total
       FROM users u
-      JOIN patients p ON u.id = p.user_id
+      JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
       WHERE u.role = 'PATIENT' AND u.is_active = true
     `;
-    
+
     const countParams: any[] = [];
     let countParamCount = 0;
 
@@ -471,8 +471,8 @@ router.get('/patients/conversations', protect, async (req, res) => {
     const userId = (req as any).user?.id;
     if (!userId) { return res.status(401).json({ message: 'Unauthorized' }); }
 
-    // Get conversations with patients only (exclude doctors from contact list)
-    // Include messages where doctor sent via this staff (sent_via_staff_id = userId)
+    // Get conversations with PRIMARY patients only (relationship_to_user = 'SELF')
+    // This ensures we show the account holder's name, not dependent names
     const { rows } = await pool.query(
       `SELECT p.id, p.first_name, p.last_name, u.email, u.profile_picture_url,
               lm.content AS lastMessage, lm.created_at AS lastMessageTime,
@@ -480,20 +480,28 @@ router.get('/patients/conversations', protect, async (req, res) => {
               lm.sent_via_staff_id, lm.sent_by_doctor_id, lm.last_sender_name,
               COALESCE(un.unread_count, 0) AS unreadCount
        FROM users u
-       JOIN patients p ON u.id = p.user_id
+       JOIN LATERAL (
+         SELECT id, first_name, last_name
+         FROM patients
+         WHERE user_id = u.id AND relationship_to_user = 'SELF'
+         ORDER BY created_at ASC
+         LIMIT 1
+       ) p ON TRUE
        WHERE u.role = 'PATIENT' AND u.is_active = true
        LEFT JOIN LATERAL (
          SELECT m.content, m.created_at, m.sender_id, m.sent_via_staff_id, m.sent_by_doctor_id,
                 CASE
-                  WHEN m.sent_by_doctor_id IS NOT NULL THEN s.first_name || ' ' || s.last_name
+                  WHEN m.sent_by_doctor_id IS NOT NULL THEN 
+                    COALESCE(d.first_name || ' ' || d.last_name, s.first_name || ' ' || s.last_name)
                   ELSE NULL
                 END as last_sender_name
          FROM messages m
          JOIN message_recipients mr ON m.id = mr.message_id
          LEFT JOIN staff s ON s.user_id = m.sent_via_staff_id
-         WHERE ((m.sender_id = u.id AND mr.user_id = $1)  -- patient sent to staff
-             OR (m.sender_id = $1 AND mr.user_id = u.id)  -- staff sent to patient
-             OR (m.sent_via_staff_id = $1))               -- doctor sent via this staff
+         LEFT JOIN doctors d ON d.user_id = m.sent_by_doctor_id
+         WHERE ((m.sender_id = u.id AND mr.user_id = $1)  -- primary patient sent to staff
+             OR (m.sender_id = $1 AND mr.user_id = u.id)  -- staff sent to primary patient
+             OR (m.sent_via_staff_id = $1 AND mr.user_id = u.id))  -- doctor sent via this staff to primary patient
            AND m.sent_by_doctor_id IS NULL                 -- exclude doctor-to-staff direct messages
          ORDER BY m.created_at DESC
          LIMIT 1
@@ -502,8 +510,8 @@ router.get('/patients/conversations', protect, async (req, res) => {
          SELECT COUNT(*) AS unread_count
          FROM message_recipients mr
          JOIN messages m2 ON mr.message_id = m2.id
-         WHERE ((m2.sender_id = u.id AND mr.user_id = $1)   -- patient sent to staff
-             OR m2.sent_via_staff_id = $1)                  -- doctor sent via staff
+         WHERE ((m2.sender_id = u.id AND mr.user_id = $1)   -- primary patient sent to staff
+             OR (m2.sent_via_staff_id = $1 AND mr.user_id = u.id))  -- doctor sent via staff to primary patient
            AND mr.is_read = false
        ) un ON TRUE
        -- Only include patients who have actual conversations

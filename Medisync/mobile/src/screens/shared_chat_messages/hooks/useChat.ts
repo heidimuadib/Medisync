@@ -5,44 +5,44 @@ import { invalidateContactsCache } from '../services/contacts.service';
 import { useAuth } from '../../../context/AuthContext';
 
 interface Staff {
-  id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  specialization?: string;
+	id: string;
+	first_name: string;
+	last_name: string;
+	email: string;
+	specialization?: string;
 }
 
 // Module-level session cache so it persists across unmounts/remounts
 const sessionMessageCache: Map<string, Message[]> = new Map<string, Message[]>();
 
 export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
-  const { user } = useAuth();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [newMessage, setNewMessage] = useState<string>('');
-  const [loading, setLoading] = useState<boolean>(true);
-  const [loadingMore, setLoadingMore] = useState<boolean>(false);
-  const [hasMoreMessages, setHasMoreMessages] = useState<boolean>(true);
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [isTyping, setIsTyping] = useState<boolean>(false);
-  const [socketInstance, setSocketInstance] = useState<any>(null);
-  const typingTimeoutRef = useRef<any>(null);
-  const messagesEndRef = useRef<any>(null);
-  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
-  const markAsReadRef = useRef<Set<string>>(new Set());
-  const clearedUnreadRef = useRef<string | null>(null);
+	const { user } = useAuth();
+	const [messages, setMessages] = useState<Message[]>([]);
+	const [newMessage, setNewMessage] = useState<string>('');
+	const [loading, setLoading] = useState<boolean>(true);
+	const [loadingMore, setLoadingMore] = useState<boolean>(false);
+	const [hasMoreMessages, setHasMoreMessages] = useState<boolean>(true);
+	const [currentPage, setCurrentPage] = useState<number>(1);
+	const [isTyping, setIsTyping] = useState<boolean>(false);
+	const [socketInstance, setSocketInstance] = useState<any>(null);
+	const typingTimeoutRef = useRef<any>(null);
+	const messagesEndRef = useRef<any>(null);
+	const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+	const markAsReadRef = useRef<Set<string>>(new Set());
+	const clearedUnreadRef = useRef<string | null>(null);
 
-  // Stable room id for this chat (patient <-> doctor/staff)
-  // For doctors with selectedStaff, use staff's room to share read receipts
-  // For doctors sending via staff, the room should still be between doctor and patient
-  // The staff context is just for routing/filtering purposes
-  const actualSenderId = user?.role === 'DOCTOR' ? (selectedStaff?.id || user?.id) : (selectedStaff?.id || user?.id);
-  const roomId = useMemo(
-    () => {
-      const rid = (actualSenderId && contact?.id ? buildRoomId(actualSenderId, contact.id) : '');
-      return rid;
-    },
-    [actualSenderId, contact?.id]
-  );
+	// Stable room id for this chat (patient <-> doctor/staff)
+	// For doctors with selectedStaff, use staff's room to share read receipts
+	// For doctors sending via staff, the room should still be between doctor and patient
+	// The staff context is just for routing/filtering purposes
+	const actualSenderId = user?.role === 'DOCTOR' ? (selectedStaff?.id || user?.id) : (selectedStaff?.id || user?.id);
+	const roomId = useMemo(
+		() => {
+			const rid = (actualSenderId && contact?.id ? buildRoomId(actualSenderId, contact.id) : '');
+			return rid;
+		},
+		[actualSenderId, contact?.id]
+	);
 
 	// Utility: deduplicate by id with stable order (oldest -> newest)
 	// Backend returns messages in DESC order (newest first), so we reverse to show oldest first
@@ -65,14 +65,14 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	// --- Fetch logic ---
 	const loadMessages = useCallback(async (page: number = 1, append: boolean = false) => {
 		if (!contact?.id) { setMessages([]); setLoading(false); setHasLoadedOnce(true); return; }
-		
+
 		if (append) {
 			setLoadingMore(true);
 		} else {
 			// Don't set loading for initial load - let FlatList render progressively
 			setLoading(false);
 		}
-		
+
 		try {
 			// Initial load: only fetch what's visible on screen (~20-25 messages)
 			// Subsequent loads: fetch more for pagination
@@ -97,9 +97,9 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				}
 				return m;
 			});
-			
+
 			const sortedMessages = dedupeAndSort(newMessages);
-			
+
 			if (append) {
 				// When loading more (older messages), prepend to existing messages
 				setMessages(prev => {
@@ -120,7 +120,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				const toCache = sortedMessages.slice(-cacheLimit);
 				sessionMessageCache.set(cacheKey, toCache);
 			}
-			
+
 			setHasMoreMessages(result.pagination.hasMore);
 			setCurrentPage(page);
 			setHasLoadedOnce(true);
@@ -149,81 +149,81 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		await loadMessages(currentPage + 1, true);
 	}, [hasMoreMessages, loadingMore, currentPage, loadMessages]);
 
-  useEffect(() => {
-    if (!contact?.id || !roomId) return;
-    
-    // Clear messages when selectedStaff changes (for doctors)
-    if (user?.role === 'DOCTOR') {
-      // Clear messages and cache when staff changes
-      setMessages([]);
-      sessionMessageCache.delete(roomId);
-      setHasLoadedOnce(false);
-      
-      // Force a refresh of the contacts list to get updated last messages
-      invalidateContactsCache();
-      
-      
-    }
-    
-    // Hydrate from cache if available and if we don't have a staff filter
-    // We don't use cache when staff is selected to always get fresh data
-    if (!selectedStaff) {
-      const cachedMessages = sessionMessageCache.get(roomId) || [];
-      if (cachedMessages.length > 0) {
-        setMessages(cachedMessages);
-        setHasLoadedOnce(true);
-      }
-    }
-    
-    // Then fetch fresh messages
-    loadMessages(1);
-    
-    // Mark any unread messages as read
-    if (user && contact) {
-      markAsReadRef.current = new Set(); // Reset the set of marked messages
-    }
-    
-    // Set up socket connection
-    const setupSocket = async () => {
-      const socket = await createSocket();
-      setSocketInstance(socket);
-    };
-    setupSocket();
-    
-    return () => {
-      // Cleanup will be handled in the socket useEffect
-    };
-  }, [contact?.id, roomId, loadMessages, user?.role, selectedStaff?.id]);
+	useEffect(() => {
+		if (!contact?.id || !roomId) return;
 
-  // When messages become empty (all deleted), update contacts list to clear lastMessage
-  useEffect(() => {
-    // Only trigger if we've loaded once, have no messages, and have a contact
-    // Also check that we're not in initial loading state
-    if (hasLoadedOnce && !loading && messages.length === 0 && contact?.id) {
-      // Clear lastMessage for this contact in the conversation list
-      try {
-        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-          window.dispatchEvent(new CustomEvent('chat:messages_cleared', { detail: { contactId: contact.id } }));
-        }
-        // @ts-ignore
-        const RN = require('react-native');
-        if (RN?.DeviceEventEmitter?.emit) {
-          RN.DeviceEventEmitter.emit('chat:messages_cleared', { contactId: contact.id });
-        }
-        // Also trigger a silent refresh to get updated data from backend
-        invalidateContactsCache();
-        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-          window.dispatchEvent(new Event('contacts:refresh'));
-        }
-        if (RN?.DeviceEventEmitter?.emit) {
-          RN.DeviceEventEmitter.emit('contacts:refresh');
-        }
-      } catch {}
-    }
-  }, [hasLoadedOnce, loading, messages.length, contact?.id]);
-  
-  // Mark all unread messages as read when chat opens and messages are loaded
-  // This effect is moved after markAsRead is defined to avoid initialization error
+		// Clear messages when selectedStaff changes (for doctors)
+		if (user?.role === 'DOCTOR') {
+			// Clear messages and cache when staff changes
+			setMessages([]);
+			sessionMessageCache.delete(roomId);
+			setHasLoadedOnce(false);
+
+			// Force a refresh of the contacts list to get updated last messages
+			invalidateContactsCache();
+
+
+		}
+
+		// Hydrate from cache if available and if we don't have a staff filter
+		// We don't use cache when staff is selected to always get fresh data
+		if (!selectedStaff) {
+			const cachedMessages = sessionMessageCache.get(roomId) || [];
+			if (cachedMessages.length > 0) {
+				setMessages(cachedMessages);
+				setHasLoadedOnce(true);
+			}
+		}
+
+		// Then fetch fresh messages
+		loadMessages(1);
+
+		// Mark any unread messages as read
+		if (user && contact) {
+			markAsReadRef.current = new Set(); // Reset the set of marked messages
+		}
+
+		// Set up socket connection
+		const setupSocket = async () => {
+			const socket = await createSocket();
+			setSocketInstance(socket);
+		};
+		setupSocket();
+
+		return () => {
+			// Cleanup will be handled in the socket useEffect
+		};
+	}, [contact?.id, roomId, loadMessages, user?.role, selectedStaff?.id]);
+
+	// When messages become empty (all deleted), update contacts list to clear lastMessage
+	useEffect(() => {
+		// Only trigger if we've loaded once, have no messages, and have a contact
+		// Also check that we're not in initial loading state
+		if (hasLoadedOnce && !loading && messages.length === 0 && contact?.id) {
+			// Clear lastMessage for this contact in the conversation list
+			try {
+				if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+					window.dispatchEvent(new CustomEvent('chat:messages_cleared', { detail: { contactId: contact.id } }));
+				}
+				// @ts-ignore
+				const RN = require('react-native');
+				if (RN?.DeviceEventEmitter?.emit) {
+					RN.DeviceEventEmitter.emit('chat:messages_cleared', { contactId: contact.id });
+				}
+				// Also trigger a silent refresh to get updated data from backend
+				invalidateContactsCache();
+				if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+					window.dispatchEvent(new Event('contacts:refresh'));
+				}
+				if (RN?.DeviceEventEmitter?.emit) {
+					RN.DeviceEventEmitter.emit('contacts:refresh');
+				}
+			} catch { }
+		}
+	}, [hasLoadedOnce, loading, messages.length, contact?.id]);
+
+	// Mark all unread messages as read when chat opens and messages are loaded
+	// This effect is moved after markAsRead is defined to avoid initialization error
 
 	useEffect(() => {
 		let mounted = true;
@@ -237,7 +237,13 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 
 	useEffect(() => {
 		if (!socketInstance || !roomId) return;
+		
 		socketInstance.emit('chat:join', { roomId });
+		
+		// Also join user-specific room to receive messages where doctor is a recipient
+		if (user?.id) {
+			socketInstance.emit('join', { room: `user:${user.id}` });
+		}
 
 		const onMessage = (msg: any) => {
 			// Filter messages by staff when doctor is viewing
@@ -246,12 +252,18 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				const isStaffMessage = msg.senderId === selectedStaff.id;
 				const isViaStaff = msgStaffId === selectedStaff.id;
 				
-				// Only show messages sent by the selected staff or via the selected staff
-				if (!isStaffMessage && !isViaStaff) {
+				// For patient → staff messages: check if receiverId matches selected staff
+				const isPatientToStaff = msg.receiverId === selectedStaff.id && msg.senderId === contact?.id;
+
+				// Show message if:
+				// 1. Staff sent the message, OR
+				// 2. Message was sent via staff, OR  
+				// 3. Patient sent to this staff member directly
+				if (!isStaffMessage && !isViaStaff && !isPatientToStaff) {
 					return;
 				}
 			}
-		
+
 			// Ensure we have a valid timestamp - use sent_at, timestamp, or current time as fallback
 			const msgTimestamp = msg.sent_at || msg.timestamp || new Date().toISOString();
 			// Normalize ids
@@ -313,47 +325,50 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 
 				return dedupeAndSort([...prev, mapped]);
 			});
-		
-		
+
+
 		};
 		const onTyping = (data: { userId: string; isTyping: boolean; roomId: string }) => {
 			if (data.roomId === roomId && data.userId === contact?.id) setIsTyping(data.isTyping);
 		};
-    const onRead = (data: { messageId: string; roomId: string }) => {
-        setMessages((prev) => {
-            const updated = prev.map((m) => {
-                if (m.id === data.messageId) {
-                    return { ...m, isRead: true, status: 'read' as const };
-                }
-                return m;
-            });
-            return updated;
-        });
-        
-        // Refresh conversations to update unread counts in real-time
-        try {
-            invalidateContactsCache();
-            
-            // Force immediate refresh of conversation list
-            if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-                window.dispatchEvent(new Event('contacts:refresh'));
-            }
-            // @ts-ignore
-            const RN = require('react-native');
-            if (RN?.DeviceEventEmitter?.emit) {
-                RN.DeviceEventEmitter.emit('contacts:refresh');
-            }
-        } catch (error) {
-            console.error('Error refreshing contacts:', error);
-        }
-    };
+		const onRead = (data: { messageId: string; roomId: string }) => {
+			setMessages((prev) => {
+				const updated = prev.map((m) => {
+					if (m.id === data.messageId) {
+						return { ...m, isRead: true, status: 'read' as const };
+					}
+					return m;
+				});
+				return updated;
+			});
 
-	socketInstance.on('chat:message', onMessage);
-	socketInstance.on('chat:typing', onTyping);
-	socketInstance.on('chat:read_receipt', onRead);
+			// Refresh conversations to update unread counts in real-time
+			try {
+				invalidateContactsCache();
+
+				// Force immediate refresh of conversation list
+				if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+					window.dispatchEvent(new Event('contacts:refresh'));
+				}
+				// @ts-ignore
+				const RN = require('react-native');
+				if (RN?.DeviceEventEmitter?.emit) {
+					RN.DeviceEventEmitter.emit('contacts:refresh');
+				}
+			} catch (error) {
+				console.error('Error refreshing contacts:', error);
+			}
+		};
+
+		socketInstance.on('chat:message', onMessage);
+		socketInstance.on('chat:typing', onTyping);
+		socketInstance.on('chat:read_receipt', onRead);
 
 		return () => {
 			socketInstance.emit('chat:leave', { roomId });
+			if (user?.id) {
+				socketInstance.emit('leave', { room: `user:${user.id}` });
+			}
 			socketInstance.off('chat:message', onMessage);
 			socketInstance.off('chat:typing', onTyping);
 			socketInstance.off('chat:read_receipt', onRead);
@@ -394,7 +409,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			if (RN?.DeviceEventEmitter?.addListener) {
 				rnListener = RN.DeviceEventEmitter.addListener('contacts:refresh', handleGlobalContactsRefresh);
 			}
-		} catch {}
+		} catch { }
 		// Web
 		if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
 			window.addEventListener('contacts:refresh', handleGlobalContactsRefresh);
@@ -420,14 +435,14 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		if (!user?.id) {
 			return;
 		}
-		
+
 		// Generate unique ID using timestamp + random number to avoid collisions
 		const uniqueId = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-		
+
 		// For doctor messaging via staff, the sender should be the doctor, not the staff
 		// The staff context is just for routing/filtering purposes
 		const actualSenderId = user.role === 'DOCTOR' ? user.id : (selectedStaff?.id || user.id);
-		
+
 		const optimistic: Message = {
 			id: uniqueId,
 			senderId: String(actualSenderId),
@@ -437,14 +452,14 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			isRead: false,
 			status: 'sending',
 		};
-		
+
 		setMessages((prev) => [...prev, optimistic]);
 		setNewMessage('');
-		
+
 		// Include staff information for doctor messaging via staff (clean structure)
 		const emitData = {
-			roomId, 
-			receiverId: contact.id, 
+			roomId,
+			receiverId: contact.id,
 			messageText: optimistic.content,
 			// The actual sender is the doctor when using staff
 			senderId: actualSenderId,
@@ -452,11 +467,11 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			sentViaStaffId: selectedStaff?.id || undefined,
 			sent_via_staff_id: selectedStaff?.id || undefined,
 		};
-		
-		socketInstance.emit('chat:message', emitData);
-		
 
-		
+		socketInstance.emit('chat:message', emitData);
+
+
+
 		setTimeout(() => setMessages(prev => prev.map(m => m.id === optimistic.id ? { ...m, status: 'failed' } : m)), 10000);
 	}, [newMessage, socketInstance, contact?.id, user?.id, user?.role, actualSenderId, roomId, selectedStaff]);
 
@@ -473,14 +488,14 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		if (!hasLoadedOnce || !socketInstance || !contact?.id || !actualSenderId || messages.length === 0) {
 			return;
 		}
-		
+
 		// Only clear once per contact
 		if (clearedUnreadRef.current === contact.id) {
 			return;
 		}
-		
-		
-		
+
+
+
 		// Get all unread messages for this conversation
 		// 🔑 FIXED: Handle doctor-staff shared read state
 		const unreadMessages = messages.filter(m => {
@@ -488,9 +503,9 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			if (m.isRead || markAsReadRef.current.has(m.id)) {
 				return false;
 			}
-			
+
 			let shouldMark = false;
-			
+
 			// For PATIENT: mark as read if they are the receiver
 			if (user?.role === 'PATIENT') {
 				shouldMark = String(m.receiverId) === String(user.id);
@@ -508,16 +523,16 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				// 🔑 SIMPLIFIED: Doctor sees all messages in staff's conversation, so mark all as read
 				shouldMark = true;
 			}
-			
+
 			return shouldMark;
 		});
-		
+
 		// Mark each unread message as read
 		unreadMessages.forEach(m => {
 			markAsRead(m.id);
 			markAsReadRef.current.add(m.id);
 		});
-		
+
 		// Clear unread count for this contact immediately (even if no unread messages, to sync state)
 		clearedUnreadRef.current = contact.id;
 		try {
@@ -529,7 +544,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			if (RN?.DeviceEventEmitter?.emit) {
 				RN.DeviceEventEmitter.emit('chat:opened', { contactId: contact.id });
 			}
-		} catch {}
+		} catch { }
 	}, [hasLoadedOnce, messages, socketInstance, contact?.id, actualSenderId, markAsRead, user?.role, selectedStaff?.id]);
 
 	const formatTime = (t: string | number | null | undefined) => {
@@ -537,11 +552,11 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		if (!t || t === '0' || t === '' || t === 'null' || t === 'undefined' || t === 0) {
 			return '';
 		}
-		
+
 		// Convert to string if it's a number
 		const timestampStr = typeof t === 'number' ? String(t) : t;
 		let msgTime: Date;
-		
+
 		// Handle if it's a numeric string (timestamp in milliseconds or seconds)
 		if (!isNaN(Number(timestampStr)) && !isNaN(parseFloat(timestampStr))) {
 			const numValue = Number(timestampStr);
@@ -566,11 +581,11 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				return '';
 			}
 		}
-		
+
 		// Check if message is from today
 		const today = new Date();
 		const isToday = msgTime.toDateString() === today.toDateString();
-		
+
 		if (isToday) {
 			// Show time for today's messages (e.g., "4:00 PM")
 			const hours = msgTime.getHours();
@@ -593,23 +608,23 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	const formatDate = (t: string) => { const d = new Date(t); const today = new Date(); const y = new Date(today); y.setDate(y.getDate() - 1); if (d.toDateString() === today.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday'; return d.toLocaleDateString(); };
 	const getInitials = (name: string) => name.split(' ').map(n => n[0]).join('').toUpperCase();
 
-	return { 
-		messages, 
-		newMessage, 
-		setNewMessage, 
-		loading, 
+	return {
+		messages,
+		newMessage,
+		setNewMessage,
+		loading,
 		loadingMore,
 		hasMoreMessages,
 		loadMoreMessages,
-		isTyping, 
-		messagesEndRef, 
-		sendMessage, 
-		handleTyping, 
-		markAsRead, 
-		formatTime, 
-		formatDate, 
-		getInitials, 
-		hasLoadedOnce 
+		isTyping,
+		messagesEndRef,
+		sendMessage,
+		handleTyping,
+		markAsRead,
+		formatTime,
+		formatDate,
+		getInitials,
+		hasLoadedOnce
 	};
 }
 

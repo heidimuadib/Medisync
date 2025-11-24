@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Home, Ticket, Calendar, Users, MessageCircle } from 'lucide-react-native';
 import { TabIcon } from '../shared';
 
 // Import screens
@@ -42,7 +43,7 @@ export default function DoctorBottomTabNavigator() {
         component={DoctorDashboard}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => (
-            <TabIcon name="🏠" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+            <TabIcon icon={Home} focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
           ),
           tabBarLabel: 'Dashboard',
         }}
@@ -52,7 +53,7 @@ export default function DoctorBottomTabNavigator() {
         component={DoctorQueueScreen}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => (
-            <TabIcon name="🎫" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+            <TabIcon icon={Ticket} focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
           ),
           tabBarLabel: 'Queue',
         }}
@@ -62,7 +63,7 @@ export default function DoctorBottomTabNavigator() {
         component={DoctorScheduleScreen}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => (
-            <TabIcon name="📅" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+            <TabIcon icon={Calendar} focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
           ),
           tabBarLabel: 'Appointments',
         }}
@@ -72,7 +73,7 @@ export default function DoctorBottomTabNavigator() {
         component={PatientListScreen}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => (
-            <TabIcon name="👨‍⚕️👩‍⚕️" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+            <TabIcon icon={Users} focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
           ),
           tabBarLabel: 'Patients',
         }}
@@ -82,7 +83,7 @@ export default function DoctorBottomTabNavigator() {
         component={DoctorMessagesScreen}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => (
-            <TabIcon name="💬" focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
+            <TabIcon icon={MessageCircle} focused={focused} color="#27ae60" inactiveColor="#7f8c8d" />
           ),
           tabBarLabel: 'Messages',
         }}

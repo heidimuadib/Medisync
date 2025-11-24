@@ -1,5 +1,6 @@
 import React, { useMemo, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ViewStyle } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ViewStyle, Platform } from 'react-native';
+import { Search } from 'lucide-react-native';
 import { MediSyncColors } from '../../theme';
 
 interface SearchFilterCardProps {
@@ -11,31 +12,17 @@ interface SearchFilterCardProps {
   containerStyle?: ViewStyle;
 }
 
-// Get category icon - stable function
-const getCategoryIcon = (category: string): string => {
-  switch (category) {
-    case 'All': return '👨‍⚕️';
-    case 'General': return '🩺';
-    case 'Dental': return '🦷';
-    case 'Pediatrics': return '👶';
-    case 'Cardiology': return '❤️';
-    case 'Dermatology': return '🧴';
-    default: return '👨‍⚕️';
-  }
-};
 
 // Memoized category chip component to prevent flicker
-const CategoryChip = React.memo(({ 
-  category, 
-  isActive, 
-  onPress 
-}: { 
-  category: string; 
-  isActive: boolean; 
+const CategoryChip = React.memo(({
+  category,
+  isActive,
+  onPress
+}: {
+  category: string;
+  isActive: boolean;
   onPress: () => void;
 }) => {
-  const icon = useMemo(() => getCategoryIcon(category), [category]);
-  
   return (
     <TouchableOpacity
       style={[
@@ -45,7 +32,6 @@ const CategoryChip = React.memo(({
       onPress={onPress}
       activeOpacity={0.7}
     >
-      <Text style={styles.categoryIcon}>{icon}</Text>
       <Text style={[
         styles.categoryChipText,
         isActive && styles.categoryChipTextActive
@@ -73,11 +59,11 @@ const SearchFilterCard = React.memo(function SearchFilterCard({
   const handleCategoryChange = useCallback((category: string) => {
     onCategoryChange(category);
   }, [onCategoryChange]);
-  
+
   // Memoize category chips array - stable reference prevents flicker
   // Create stable key from categories array
   const categoriesKey = useMemo(() => categories.join('|'), [categories]);
-  
+
   const categoryChips = useMemo(() => {
     return categories.map((category) => (
       <CategoryChip
@@ -90,11 +76,15 @@ const SearchFilterCard = React.memo(function SearchFilterCard({
   }, [categoriesKey, selectedCategory, handleCategoryChange]);
 
   return (
-    <View style={[styles.container, containerStyle]}>
+    <>
       {/* Search Section */}
-      <View style={styles.searchSection}>
+      <View style={[styles.searchSection, containerStyle]}>
         <View style={styles.searchContainer}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          {/* Gradient Overlay for Search */}
+          <View style={styles.searchGradientOverlay} />
+          <View style={styles.searchIconContainer}>
+            <Search size={18} {...({ color: '#64748B' } as any)} />
+          </View>
           <TextInput
             style={styles.searchInput}
             placeholder="Search doctors..."
@@ -108,11 +98,10 @@ const SearchFilterCard = React.memo(function SearchFilterCard({
       {/* Category Section */}
       <View style={styles.categorySection}>
         <View style={styles.filterHeader}>
-          <Text style={styles.filterIcon}>🏥</Text>
           <Text style={styles.filterLabel}>Specialties</Text>
         </View>
-        <ScrollView 
-          horizontal 
+        <ScrollView
+          horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.categoryScroll}
           contentContainerStyle={styles.categoryScrollContent}
@@ -120,7 +109,7 @@ const SearchFilterCard = React.memo(function SearchFilterCard({
           {categoryChips}
         </ScrollView>
       </View>
-    </View>
+    </>
   );
 }, (prevProps, nextProps) => {
   return (
@@ -135,68 +124,89 @@ SearchFilterCard.displayName = 'SearchFilterCard';
 export default SearchFilterCard;
 
 const styles = StyleSheet.create({
-  container: {
-    marginHorizontal: 16,
-    marginBottom: 8,
-    borderRadius: 12,
-    padding: 10,
-    backgroundColor: MediSyncColors.background.card,
-    borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  
-  // Search Section
+  // Search Section - Enhanced Modern 2025 Design
   searchSection: {
-    marginBottom: 8,
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 16,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: MediSyncColors.neutral.gray100,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12, // Enhanced opacity
+    shadowRadius: 16, // Increased radius
+    elevation: 8, // Increased elevation
+    position: 'relative',
+    overflow: 'hidden',
+    ...Platform.select({
+      web: {
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        boxShadow: '0 4px 16px rgba(59, 130, 246, 0.15)',
+      },
+    }),
   },
-  searchIcon: {
-    fontSize: 16,
-    marginRight: 8,
+  searchGradientOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '100%',
+    backgroundColor: 'rgba(59, 130, 246, 0.02)',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.04) 0%, rgba(59, 130, 246, 0.01) 50%, transparent 100%)',
+      },
+    }),
+  },
+  searchIconContainer: {
+    marginRight: 14,
+    position: 'relative',
+    zIndex: 1,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
-    color: MediSyncColors.neutral.gray700,
-    fontWeight: '500',
+    fontSize: 16,
+    color: '#0F172A',
+    fontWeight: '600',
+    letterSpacing: 0.2,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    paddingVertical: 0,
+    position: 'relative',
+    zIndex: 1,
   },
-  
-  // Category Section
+
+  // Category Section - Enhanced Modern Design
   categorySection: {
-    marginTop: 4,
+    marginHorizontal: 16,
+    marginBottom: 16,
   },
   filterHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
-  },
-  filterIcon: {
-    fontSize: 14,
-    marginRight: 6,
+    marginBottom: 14,
+    paddingLeft: 2,
   },
   filterLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: MediSyncColors.neutral.gray500,
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#475569',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
-  
-  // Category Chips
+
+  // Category Chips - Enhanced Modern Pill Design
   categoryScroll: {
-    maxHeight: 50,
+    maxHeight: 64,
   },
   categoryScrollContent: {
     paddingRight: 4,
@@ -204,29 +214,62 @@ const styles = StyleSheet.create({
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: MediSyncColors.neutral.gray100,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginRight: 8,
-    borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
-    minWidth: 70,
+    backgroundColor: '#FFFFFF', // Changed from transparent/subtle to white for better contrast
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 24,
+    marginRight: 10,
+    minWidth: 80,
+    justifyContent: 'center',
+    shadowColor: '#64748B', // Added shadow color
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08, // Enhanced opacity
+    shadowRadius: 6, // Increased radius
+    elevation: 3, // Increased elevation
+    position: 'relative',
+    overflow: 'hidden',
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
+        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+        boxShadow: '0 2px 4px rgba(100, 116, 139, 0.06)',
+        '&:hover': {
+          transform: 'translateY(-1px)',
+          borderColor: '#CBD5E1',
+          boxShadow: '0 4px 6px rgba(100, 116, 139, 0.1)',
+        },
+      },
+    }),
   },
   categoryChipActive: {
-    backgroundColor: MediSyncColors.primary.main,
-    borderColor: MediSyncColors.primary.main,
-  },
-  categoryIcon: {
-    fontSize: 14,
-    marginRight: 6,
+    backgroundColor: '#3B82F6',
+    shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 4 }, // Enhanced shadow
+    shadowOpacity: 0.3, // Increased opacity
+    shadowRadius: 8, // Increased radius
+    elevation: 6, // Increased elevation
+    ...Platform.select({
+      web: {
+        background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
+        boxShadow: '0 4px 12px rgba(59, 130, 246, 0.4)',
+        '&:hover': {
+          transform: 'translateY(-1px)',
+          boxShadow: '0 6px 16px rgba(59, 130, 246, 0.5)',
+        },
+      },
+    }),
   },
   categoryChipText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
-    color: MediSyncColors.neutral.gray500,
+    color: '#475569', // Darker text
+    letterSpacing: 0.3,
+    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    position: 'relative',
+    zIndex: 1,
   },
   categoryChipTextActive: {
-    color: '#fff',
+    color: '#FFFFFF',
+    fontWeight: '700', // Keep bold for active
   },
 });

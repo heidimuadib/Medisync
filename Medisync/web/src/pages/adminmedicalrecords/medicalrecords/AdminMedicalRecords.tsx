@@ -45,16 +45,70 @@ export default function AdminMedicalRecords() {
         flexDirection: 'column',
         minHeight: 0,
         overflow: 'hidden',
+        position: 'relative',
+        background: '#f0f4f8', // Fallback
       }}
     >
+      {/* Futuristic Animated Background */}
+      <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+        <Box sx={{
+          position: 'absolute',
+          top: '-20%',
+          left: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(59,130,246,0.15) 0%, rgba(59,130,246,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 20s infinite ease-in-out',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          bottom: '-20%',
+          right: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(14,165,233,0.15) 0%, rgba(14,165,233,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 25s infinite ease-in-out reverse',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          top: '40%',
+          left: '40%',
+          width: '40%',
+          height: '40%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(139,92,246,0.1) 0%, rgba(139,92,246,0) 70%)',
+          filter: 'blur(50px)',
+          animation: 'pulse 15s infinite ease-in-out',
+        }} />
+      </Box>
+
+      <style>
+        {`
+          @keyframes float {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(30px, 20px); }
+          }
+          @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+          }
+        `}
+      </style>
+
       <Box
         sx={{
           flex: 1,
           display: 'flex',
           flexDirection: { xs: 'column', md: 'row' },
-          gap: { xs: 2.5, md: 0 },
+          gap: { xs: 2.5, md: 3 }, // Increased gap for better separation
           height: '100%',
           overflow: 'hidden',
+          zIndex: 1, // Ensure content is above background
+          position: 'relative',
         }}
       >
         <Box

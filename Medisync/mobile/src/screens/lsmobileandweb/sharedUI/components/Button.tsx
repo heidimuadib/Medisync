@@ -11,18 +11,18 @@ interface ButtonProps extends TouchableOpacityProps {
 const { width: screenWidth } = Dimensions.get('window');
 const isLargeScreen = screenWidth > 768;
 
-export default function Button({ 
-  variant = 'primary', 
-  size = 'medium', 
-  loading = false, 
-  title, 
-  style, 
+export default function Button({
+  variant = 'primary',
+  size = 'medium',
+  loading = false,
+  title,
+  style,
   disabled,
-  ...props 
+  ...props
 }: ButtonProps) {
   const getButtonStyle = () => {
     const baseStyle: any[] = [styles.button, styles[size]];
-    
+
     if (variant === 'primary') {
       baseStyle.push(styles.primary);
     } else if (variant === 'secondary') {
@@ -32,17 +32,17 @@ export default function Button({
     } else if (variant === 'google') {
       baseStyle.push(styles.google);
     }
-    
+
     if (disabled || loading) {
       baseStyle.push(styles.disabled);
     }
-    
+
     return baseStyle;
   };
 
   const getTextStyle = () => {
     const baseStyle: any[] = [styles.textBase];
-    
+
     if (variant === 'primary') {
       baseStyle.push(styles.primaryText);
     } else if (variant === 'secondary') {
@@ -52,11 +52,11 @@ export default function Button({
     } else if (variant === 'google') {
       baseStyle.push(styles.googleText);
     }
-    
+
     if (disabled || loading) {
       baseStyle.push(styles.disabledText);
     }
-    
+
     return baseStyle;
   };
 

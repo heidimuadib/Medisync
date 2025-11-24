@@ -60,11 +60,11 @@ export default function AdminUserPage() {
   }
 
   return (
-    <Box sx={{ 
-      bgcolor: '#f8fafc', 
-      minHeight: '100vh', 
+    <Box sx={{
+      bgcolor: '#f8fafc',
+      minHeight: '100vh',
       height: '100%',
-      display: 'flex', 
+      display: 'flex',
       flexDirection: 'column',
       position: 'relative',
       overflow: 'hidden'
@@ -96,6 +96,9 @@ export default function AdminUserPage() {
       <Box sx={{
         flex: 1,
         overflowY: 'auto',
+        '&::-webkit-scrollbar': { display: 'none' },
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none',
         overflowX: 'hidden',
         px: 3,
         pb: 3,

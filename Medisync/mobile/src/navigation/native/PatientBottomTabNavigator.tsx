@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { View, Modal } from 'react-native';
+import { Home, Ticket, MessageCircle, Calendar, User } from 'lucide-react-native';
 import { TabIcon } from '../shared';
 
 // Import screens
@@ -140,7 +141,7 @@ export default function PatientBottomTabNavigator() {
         name="Dashboard" 
         component={PatientDashboard}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🏠" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Home} focused={focused} />,
           tabBarLabel: 'Dashboard',
         }}
       />
@@ -148,7 +149,7 @@ export default function PatientBottomTabNavigator() {
         name="Queue" 
         component={QueueScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="🎫" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Ticket} focused={focused} />,
           tabBarLabel: 'Queue',
         }}
       />
@@ -156,7 +157,7 @@ export default function PatientBottomTabNavigator() {
         name="Messages" 
         component={MessagesScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="💬" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={MessageCircle} focused={focused} />,
           tabBarLabel: 'Messages',
         }}
       />
@@ -164,7 +165,7 @@ export default function PatientBottomTabNavigator() {
         name="Appointments" 
         component={AppointmentsStack}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="📅" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Calendar} focused={focused} />,
           tabBarLabel: 'Appointments',
         }}
       />
@@ -172,7 +173,7 @@ export default function PatientBottomTabNavigator() {
         name="Profile" 
         component={PatientProfileTab}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon name="👤" focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={User} focused={focused} />,
           tabBarLabel: 'Profile',
         }}
       />

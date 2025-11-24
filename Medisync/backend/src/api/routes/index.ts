@@ -76,8 +76,8 @@ router.get('/email-test', async (req, res) => {
 
 // Simple test endpoint for debugging
 router.get('/simple-test', (req, res) => {
-  res.json({ 
-    ok: true, 
+  res.json({
+    ok: true,
     message: 'Simple endpoint working',
     timestamp: new Date().toISOString(),
     headers: req.headers
@@ -86,8 +86,8 @@ router.get('/simple-test', (req, res) => {
 
 // Test POST endpoint
 router.post('/test-post', (req, res) => {
-  res.json({ 
-    ok: true, 
+  res.json({
+    ok: true,
     message: 'POST endpoint working',
     body: req.body,
     timestamp: new Date().toISOString()
@@ -131,9 +131,9 @@ router.get('/conversations', protect, async (req, res) => {
     const userId = req.user?.id;
     const userRole = req.user?.role;
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
-    
+
     const { selectedStaffId } = req.query; // Add selectedStaffId parameter
-    
+
     // Different logic for different user roles
     if (userRole === 'STAFF') {
       // STAFF: Only see patients, never doctors - find patients who have messages with this staff
@@ -151,7 +151,7 @@ router.get('/conversations', protect, async (req, res) => {
           lm.sent_via_staff_id AS "sentViaStaffId",
           COALESCE(un.unread_count, 0)::int AS "unreadCount"
         FROM users u
-        JOIN patients p ON u.id = p.user_id
+        JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
         -- Latest message between this staff and patient (direct or via staff)
         LEFT JOIN LATERAL (
           SELECT m2.content, m2.created_at, m2.sender_id, m2.sent_via_staff_id
@@ -211,10 +211,10 @@ router.get('/conversations', protect, async (req, res) => {
           )
         ORDER BY lm.created_at DESC NULLS LAST, p.first_name ASC
       `, [userId]);
-      
+
       return res.json(rows);
     }
-    
+
     // DOCTOR: Get patient conversations (grouped by patient). Doctor sees ONE conversation per patient.
     // IMPORTANT: Doctors are not guaranteed to be explicit recipients of staff↔patient messages.
     // Therefore, when selectedStaffId is provided, derive conversations by staff involvement, not doctor recipient rows.
@@ -247,7 +247,13 @@ router.get('/conversations', protect, async (req, res) => {
             COALESCE(un.unreadCount, 0)::int AS "unreadCount"
           FROM patient_conversations pc
           JOIN users u ON u.id = pc.patient_id
-          LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
+          LEFT JOIN LATERAL (
+            SELECT first_name, last_name
+            FROM patients
+            WHERE user_id = u.id AND relationship_to_user = 'SELF'
+            ORDER BY created_at ASC
+            LIMIT 1
+          ) p ON TRUE
           -- Last message between this patient and the selected staff (direct or via staff)
           LEFT JOIN LATERAL (
             SELECT m.id, m.content, m.created_at, m.sender_id, m.sent_via_staff_id
@@ -315,9 +321,28 @@ router.get('/conversations', protect, async (req, res) => {
             0::int AS "unreadCount"
           FROM patient_conversations pc
           JOIN users u ON u.id = pc.patient_id
-          LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
           LEFT JOIN LATERAL (
-            SELECT m.id, m.content, m.created_at, m.sender_id, m.sent_via_staff_id
+            SELECT first_name, last_name
+            FROM patients
+            WHERE user_id = u.id AND relationship_to_user = 'SELF'
+            ORDER BY created_at ASC
+            LIMIT 1
+          ) p ON TRUE
+          LEFT JOIN LATERAL (
+            SELECT 
+              m.id, 
+              m.content, 
+              m.created_at, 
+              m.sender_id, 
+              COALESCE(m.sent_via_staff_id, (
+                SELECT mr_s.user_id 
+                FROM message_recipients mr_s 
+                JOIN users u_s ON mr_s.user_id = u_s.id 
+                WHERE mr_s.message_id = m.id AND u_s.role = 'STAFF' 
+                LIMIT 1
+              ), (
+                SELECT id FROM users WHERE id = m.sender_id AND role = 'STAFF'
+              )) as sent_via_staff_id
             FROM messages m
             WHERE EXISTS (
               SELECT 1 FROM message_recipients mr_patient
@@ -343,7 +368,7 @@ router.get('/conversations', protect, async (req, res) => {
 
       return res.json(rows);
     }
-    
+
     if (userRole === 'PATIENT') {
       const { rows } = await pool.query(`
         SELECT
@@ -416,18 +441,18 @@ router.get('/conversations', protect, async (req, res) => {
           )
         ORDER BY lm.created_at DESC NULLS LAST, s.first_name ASC
       `, [userId]);
-      
+
       return res.json(rows);
     }
-    
+
     // Fallback: return empty array for unknown roles
     res.json([]);
   } catch (error) {
     console.error('Error fetching conversations:', error);
-    res.status(500).json({ 
-      message: 'Failed to fetch conversations', 
+    res.status(500).json({
+      message: 'Failed to fetch conversations',
       error: (error as any)?.message || String(error),
-      details: (error as any)?.detail 
+      details: (error as any)?.detail
     });
   }
 });

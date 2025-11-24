@@ -79,21 +79,36 @@ export default function TrendsAnalytics({
         Trends / Analytics
       </Typography>
 
-      <Paper sx={{ mb: 5, p: 3, borderRadius: 3, boxShadow: 4, bgcolor: 'white' }}>
+      <Paper sx={{
+        mb: 5,
+        p: 3,
+        borderRadius: '24px',
+        boxShadow: '0 4px 24px rgba(0,0,0,0.05)',
+        bgcolor: 'rgba(255, 255, 255, 0.8)',
+        backdropFilter: 'blur(20px)',
+        border: '1px solid rgba(255, 255, 255, 0.5)'
+      }}>
         <Typography variant="h6" sx={{ mb: 2, color: '#3b82f6', fontWeight: 700 }}>
           Appointment Trend
         </Typography>
         {transformedAppointmentTrend.length > 0 ? (
           <ResponsiveContainer width="100%" height={280}>
             <LineChart data={transformedAppointmentTrend} margin={{ top: 10, right: 24, left: 4, bottom: 0 }}>
-              <XAxis dataKey="date" minTickGap={2} fontSize={12} />
-              <YAxis fontSize={12}/>
-              <Tooltip />
-              <Legend verticalAlign="top" height={32}/>
-              <CartesianGrid strokeDasharray="3 3" />
-              <Line type="monotone" dataKey="Booked" stroke="#3b82f6" strokeWidth={2.5} dot={false} />
-              <Line type="monotone" dataKey="Completed" stroke="#10b981" strokeWidth={2.5} dot={false} />
-              <Line type="monotone" dataKey="Cancelled" stroke="#ef4444" strokeWidth={2.5} dot={false} />
+              <XAxis dataKey="date" minTickGap={2} fontSize={12} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} />
+              <YAxis fontSize={12} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: '12px',
+                  border: 'none',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                }}
+              />
+              <Legend verticalAlign="top" height={32} iconType="circle" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <Line type="monotone" dataKey="Booked" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
+              <Line type="monotone" dataKey="Completed" stroke="#10b981" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
+              <Line type="monotone" dataKey="Cancelled" stroke="#ef4444" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
             </LineChart>
           </ResponsiveContainer>
         ) : (
@@ -103,28 +118,40 @@ export default function TrendsAnalytics({
         )}
       </Paper>
 
-      <Paper sx={{ mb: 2, p: 3, borderRadius: 3, boxShadow: 3, bgcolor: 'white' }}>
-        <Typography variant="h6" sx={{ mb: 2, color: '#f59e0b', fontWeight: 700 }}>
-          Queue Activity
-        </Typography>
-        {transformedQueueTrend.length > 0 ? (
+      {/* Only show Queue Activity if queueTrend has data */}
+      {transformedQueueTrend.length > 0 && (
+        <Paper sx={{
+          mb: 2,
+          p: 3,
+          borderRadius: '24px',
+          boxShadow: '0 4px 24px rgba(0,0,0,0.05)',
+          bgcolor: 'rgba(255, 255, 255, 0.8)',
+          backdropFilter: 'blur(20px)',
+          border: '1px solid rgba(255, 255, 255, 0.5)'
+        }}>
+          <Typography variant="h6" sx={{ mb: 2, color: '#f59e0b', fontWeight: 700 }}>
+            Queue Activity
+          </Typography>
           <ResponsiveContainer width="100%" height={280}>
             <LineChart data={transformedQueueTrend} margin={{ top: 10, right: 24, left: 4, bottom: 0 }}>
-              <XAxis dataKey="date" minTickGap={2} fontSize={12} />
-              <YAxis fontSize={12}/>
-              <Tooltip />
-              <Legend verticalAlign="top" height={32}/>
-              <CartesianGrid strokeDasharray="3 3" />
-              <Line type="monotone" dataKey="Joined" stroke="#f59e0b" strokeWidth={2.5} dot={false} />
-              <Line type="monotone" dataKey="Served" stroke="#10b981" strokeWidth={2.5} dot={false} />
+              <XAxis dataKey="date" minTickGap={2} fontSize={12} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} />
+              <YAxis fontSize={12} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: '12px',
+                  border: 'none',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                }}
+              />
+              <Legend verticalAlign="top" height={32} iconType="circle" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <Line type="monotone" dataKey="Joined" stroke="#f59e0b" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
+              <Line type="monotone" dataKey="Served" stroke="#10b981" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
             </LineChart>
           </ResponsiveContainer>
-        ) : (
-          <Box sx={{ height: 280, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
-            <Typography>No queue data available for the selected filters</Typography>
-          </Box>
-        )}
-      </Paper>
+        </Paper>
+      )}
     </Box>
   );
 }

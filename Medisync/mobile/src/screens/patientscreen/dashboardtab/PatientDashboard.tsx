@@ -1,285 +1,284 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { View, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { Ticket, Calendar, LucideProps, User } from 'lucide-react-native';
+import dayjs from 'dayjs';
 import Header from '../sharedUI/dashboard/mobileUI/Header';
-import TodayMedications from '../sharedUI/dashboard/mobileUI/TodayMedications';
-import QueueStatus from '../sharedUI/dashboard/mobileUI/QueueStatus';
-import NextAppointment from '../sharedUI/dashboard/mobileUI/NextAppointment';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
-import PatientSelectorModal from '../../sharedprofile/PatientSelectorModal';
 import { usePatientDashboard } from './usePatientDashboard';
-
-type QuickAction = {
-  id: string;
-  icon: string;
-  label: string;
-  description: string;
-  onPress: () => void;
-  highlight?: boolean;
-};
-
-const QuickActionCard: React.FC<QuickAction> = ({ icon, label, description, onPress, highlight }) => (
-  <TouchableOpacity
-    style={[styles.quickActionCard, highlight && styles.quickActionCardHighlight]}
-    onPress={onPress}
-    activeOpacity={0.92}
-  >
-    <Text style={[styles.quickActionIcon, highlight && styles.quickActionIconHighlight]}>{icon}</Text>
-    <Text style={[styles.quickActionLabel, highlight && styles.quickActionLabelHighlight]}>{label}</Text>
-    <Text style={[styles.quickActionDescription, highlight && styles.quickActionDescriptionHighlight]}>{description}</Text>
-  </TouchableOpacity>
-);
 
 export default function PatientDashboard() {
   const {
     user,
-    selectedPatient,
-    multiplePatients,
-    showProfileModal,
-    closeProfileModal,
-    modalActionType,
-    showPatientSelector,
-    openPatientSelector,
-    closePatientSelector,
-    handlePatientSelected,
     handleNotificationsPress,
-    handleJoinQueue,
     handleViewQueue,
     handleReschedule,
-    handleViewAppointment,
-    handleCompleteProfile,
-    handleLogMedicine,
-    navigateToPatientManagement,
-    medications,
+    handleJoinQueue,
+    queueStatus,
+    nextAppointment,
   } = usePatientDashboard();
 
-  const quickActions = useMemo<QuickAction[]>(() => {
-    const actions: QuickAction[] = [
-      {
-        id: 'joinQueue',
-        icon: '🎫',
-        label: 'Join Queue',
-        description: 'Check in for today’s visit',
-        onPress: handleJoinQueue,
-        highlight: true,
-      },
-      {
-        id: 'viewQueue',
-        icon: '📍',
-        label: 'View Queue',
-        description: 'Track your real-time status',
-        onPress: handleViewQueue,
-      },
-      {
-        id: 'appointments',
-        icon: '📅',
-        label: 'Appointments',
-        description: 'Review or reschedule visits',
-        onPress: handleReschedule,
-      },
-      {
-        id: 'profile',
-        icon: '👤',
-        label: 'Profile',
-        description: 'Update personal information',
-        onPress: handleCompleteProfile,
-      },
-    ];
-
-    return actions;
-  }, [handleJoinQueue, handleViewQueue, handleReschedule, handleCompleteProfile]);
+  const hasNextAppointment = !!nextAppointment;
+  const isInQueue = !!(queueStatus as any)?.joined;
 
   return (
     <View style={styles.container}>
-      <Header 
+      <Header
         userName={user?.first_name}
         onNotificationsPress={handleNotificationsPress}
+        profilePicture={user?.profile_picture_url}
       />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.heroCard}>
-          <Text style={styles.heroGreeting}>Hi {user?.first_name || 'there'} 👋</Text>
-          <Text style={styles.heroSubtitle}>Here’s a quick snapshot of your MediSync health activity.</Text>
 
-          {selectedPatient && (
-            <View style={styles.heroPatientChip}>
-              <View style={styles.heroPatientInfo}>
-                <Text style={styles.heroPatientLabel}>Currently managing</Text>
-                <Text style={styles.heroPatientName}>
-                  {selectedPatient.first_name} {selectedPatient.last_name}
-                  {selectedPatient.relationship_to_user !== 'SELF' ? ` (${selectedPatient.relationship_to_user.toLowerCase()})` : ''}
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+
+        {/* Summary Cards */}
+        <View style={styles.cardsContainer}>
+          {/* Appointment Card - Premium Design */}
+          <View style={[styles.premiumCard, { marginBottom: 20 }]}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.iconBadge, { backgroundColor: '#eff6ff' }]}>
+                <Calendar {...({ size: 22, color: "#3b82f6" } as any)} />
+              </View>
+              <View style={styles.cardHeaderTextContainer}>
+                <Text style={styles.cardTitle}>Next Appointment</Text>
+                <Text style={styles.cardSubtitle}>
+                  {hasNextAppointment
+                    ? dayjs((nextAppointment as any).appointmentDate).format('Today, h:mm A') // Logic for "Today" vs Date needed if not today
+                    : 'No upcoming appointments'}
                 </Text>
               </View>
-              <TouchableOpacity style={styles.switchButton} onPress={openPatientSelector}>
-                <Text style={styles.switchButtonText}>Switch</Text>
-              </TouchableOpacity>
+              {hasNextAppointment && (
+                <View style={styles.statusBadge}>
+                  <Text style={styles.statusText}>{(nextAppointment as any).status}</Text>
+                </View>
+              )}
             </View>
-          )}
 
-          <View style={styles.heroStatsRow}>
-            <View style={[styles.heroStatCard, styles.heroStatCardMuted]}>
-              <Text style={styles.heroStatLabelMuted}>Medications today</Text>
-              <Text style={styles.heroStatValueLight}>{medications.length}</Text>
-            </View>
+            {hasNextAppointment ? (
+              <View style={styles.cardBody}>
+                <View style={styles.doctorInfo}>
+                  <View style={styles.doctorAvatarPlaceholder}>
+                    <View style={{ marginTop: 40 * 0.15 }}>
+                      <User
+                        size={40 * 0.85}
+                        {...({ color: '#FFFFFF', fill: '#FFFFFF', strokeWidth: 0 } as any)}
+                      />
+                    </View>
+                  </View>
+                  <View>
+                    <Text style={styles.doctorName}>Dr. {(nextAppointment as any).doctor?.firstName} {(nextAppointment as any).doctor?.lastName}</Text>
+                    <Text style={styles.specialty}>{(nextAppointment as any).doctor?.specialization || 'General Practitioner'}</Text>
+                  </View>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.cardBody}>
+                <Text style={{ color: '#64748b', fontSize: 14 }}>You have no scheduled appointments.</Text>
+              </View>
+            )}
+
             <TouchableOpacity
-              style={[styles.heroStatCard, styles.heroStatAction]}
-              onPress={handleJoinQueue}
-              activeOpacity={0.92}
+              style={styles.actionButton}
+              onPress={hasNextAppointment ? handleReschedule : handleReschedule} // Both go to appointments for now
+              activeOpacity={0.8}
             >
-              <Text style={styles.heroStatLabelDark}>Queue</Text>
-              <Text style={styles.heroStatValueDark}>Join now</Text>
-              <Text style={styles.heroStatLink}>Tap to check-in</Text>
+              <Text style={styles.actionButtonText}>
+                {hasNextAppointment ? 'View Details' : 'Book Appointment'}
+              </Text>
             </TouchableOpacity>
           </View>
 
-          {multiplePatients && (
-            <TouchableOpacity style={styles.heroManageButton} onPress={navigateToPatientManagement}>
-              <Text style={styles.heroManageText}>👥 Manage dependents</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+          {/* Queue Card - Premium Design */}
+          <View style={styles.premiumCard}>
+            <View style={styles.cardHeader}>
+              <View style={[styles.iconBadge, { backgroundColor: '#f0fdf4' }]}>
+                <Ticket {...({ size: 22, color: "#10b981" } as any)} />
+              </View>
+              <View style={styles.cardHeaderTextContainer}>
+                <Text style={styles.cardTitle}>Queue Status</Text>
+                <Text style={styles.cardSubtitle}>
+                  {isInQueue ? ((queueStatus as any).doctor?.specialization || 'General Medicine') : 'Not in queue'}
+                </Text>
+              </View>
+              {isInQueue && (
+                <View style={[styles.statusBadge, { backgroundColor: '#dcfce7' }]}>
+                  <Text style={[styles.statusText, { color: '#15803d' }]}>{(queueStatus as any).status || 'LIVE'}</Text>
+                </View>
+              )}
+            </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick actions</Text>
-          <View style={styles.quickActionsGrid}>
-            {quickActions.map((action) => (
-              <QuickActionCard key={action.id} {...action} />
-            ))}
+            {isInQueue ? (
+              <View style={styles.queueBody}>
+                <View style={styles.queueInfo}>
+                  <Text style={styles.queueLabel}>Your Position</Text>
+                  <Text style={styles.queueNumber}>#{(queueStatus as any).peopleAhead + 1}</Text>
+                </View>
+                <View style={styles.queueDivider} />
+                <View style={styles.queueInfo}>
+                  <Text style={styles.queueLabel}>Est. Wait</Text>
+                  <Text style={styles.queueTime}>{(queueStatus as any).etaMinutes || 0} min</Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.cardBody}>
+                <Text style={{ color: '#64748b', fontSize: 14 }}>Join a queue to see your status here.</Text>
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: '#10b981' }]}
+              onPress={isInQueue ? handleViewQueue : handleJoinQueue}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.actionButtonText}>
+                {isInQueue ? 'View Ticket' : 'Join Queue'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Today’s care</Text>
-        </View>
-        <TodayMedications 
-          meds={medications}
-          onLogMedicine={handleLogMedicine}
-        />
-        <QueueStatus 
-          joined={false}
-          onJoin={handleJoinQueue}
-          onView={handleViewQueue}
-        />
-        <NextAppointment 
-          doctor="Dr. Smith" 
-          date="Mon, Sep 30" 
-          time="10:30 AM"
-          onReschedule={handleReschedule}
-          onView={handleViewAppointment}
-        />
       </ScrollView>
 
-      {/* Patient Selector Modal */}
-      <PatientSelectorModal
-        visible={showPatientSelector}
-        onClose={closePatientSelector}
-        onSelectPatient={handlePatientSelected}
-        title={modalActionType === 'queue' ? 'Select Patient for Queue' : 'Select Patient for Appointment'}
-        subtitle="Choose which patient this is for"
-      />
-      
-      {/* Profile Completion Modal */}
-      <ProfileCompletionModal
-        visible={showProfileModal}
-        onClose={closeProfileModal}
-        actionType={modalActionType}
-        onCompleteProfile={handleCompleteProfile}
-      />
+      {/* Modals would go here */}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
-  scrollContent: { paddingBottom: 32 },
-  heroCard: {
-    marginHorizontal: 16,
-    marginTop: 16,
-    marginBottom: 20,
-    padding: 20,
-    borderRadius: 18,
-    backgroundColor: '#1d4ed8',
-    overflow: 'hidden',
-    shadowColor: '#1d4ed8',
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+  scrollContent: { paddingBottom: 40, paddingTop: 20 },
+  cardsContainer: {
+    paddingHorizontal: 20,
+    marginBottom: 24,
   },
-  heroGreeting: { fontSize: 22, fontWeight: '700', color: '#ffffff' },
-  heroSubtitle: { fontSize: 14, color: 'rgba(255,255,255,0.78)', marginTop: 6, lineHeight: 20 },
-  heroPatientChip: {
-    marginTop: 18,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderRadius: 14,
-    padding: 14,
+  premiumCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 24,
+    padding: 20,
+    shadowColor: '#64748b',
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(226, 232, 240, 0.8)',
+  },
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    marginBottom: 20,
   },
-  heroPatientInfo: { flexShrink: 1, paddingRight: 12 },
-  heroPatientLabel: { fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
-  heroPatientName: { fontSize: 16, fontWeight: '700', color: '#ffffff', marginTop: 6, lineHeight: 22 },
-  switchButton: {
-    backgroundColor: '#ffffff',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-  },
-  switchButtonText: { color: '#1d4ed8', fontWeight: '700' },
-  heroStatsRow: { flexDirection: 'row', marginTop: 18, gap: 12 },
-  heroStatCard: {
-    flex: 1,
+  iconBadge: {
+    width: 44,
+    height: 44,
     borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
   },
-  heroStatCardMuted: { backgroundColor: 'rgba(15, 23, 42, 0.25)' },
-  heroStatAction: {
-    backgroundColor: '#ffffff',
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+  cardHeaderTextContainer: {
+    flex: 1,
   },
-  heroStatLabelMuted: { color: 'rgba(255,255,255,0.72)', fontSize: 12, textTransform: 'uppercase', fontWeight: '600' },
-  heroStatLabelDark: { color: '#0f172a', fontSize: 12, textTransform: 'uppercase', fontWeight: '700' },
-  heroStatValueLight: { color: '#ffffff', fontSize: 24, fontWeight: '800', marginTop: 6 },
-  heroStatValueDark: { color: '#1d4ed8', fontSize: 22, fontWeight: '800', marginTop: 6 },
-  heroStatLink: { color: '#1d4ed8', fontSize: 13, fontWeight: '600', marginTop: 8 },
-  heroManageButton: {
-    marginTop: 16,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 999,
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    alignSelf: 'flex-start',
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
   },
-  heroManageText: { color: '#ffffff', fontWeight: '600', fontSize: 14 },
-  section: { marginHorizontal: 16, marginBottom: 12 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginBottom: 12 },
-  quickActionsGrid: {
+  cardSubtitle: {
+    fontSize: 13,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  statusBadge: {
+    backgroundColor: '#dbeafe',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 99,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1d4ed8',
+  },
+  cardBody: {
+    marginBottom: 20,
+  },
+  doctorInfo: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -6,
-  },
-  quickActionCard: {
-    width: '48%',
-    marginHorizontal: 6,
-    marginBottom: 12,
-    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    padding: 12,
     borderRadius: 16,
-    padding: 16,
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
   },
-  quickActionCardHighlight: { backgroundColor: '#1d4ed8' },
-  quickActionIcon: { fontSize: 20, marginBottom: 12 },
-  quickActionIconHighlight: { color: '#ffffff' },
-  quickActionLabel: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  quickActionLabelHighlight: { color: '#ffffff' },
-  quickActionDescription: { fontSize: 13, color: '#64748b', marginTop: 6, lineHeight: 18 },
-  quickActionDescriptionHighlight: { color: 'rgba(255,255,255,0.82)' },
+  doctorAvatarPlaceholder: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#D1D5DB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginRight: 12,
+  },
+  doctorInitials: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  doctorName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  specialty: {
+    fontSize: 12,
+    color: '#64748b',
+  },
+  queueBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    marginBottom: 24,
+    paddingHorizontal: 10,
+  },
+  queueInfo: {
+    alignItems: 'center',
+  },
+  queueLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+    marginBottom: 4,
+    textTransform: 'uppercase',
+  },
+  queueNumber: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#0f172a',
+    letterSpacing: -1,
+  },
+  queueTime: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  queueDivider: {
+    width: 1,
+    height: 40,
+    backgroundColor: '#e2e8f0',
+  },
+  actionButton: {
+    backgroundColor: '#3b82f6',
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+    shadowColor: '#3b82f6',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  actionButtonText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });

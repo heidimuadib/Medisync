@@ -135,19 +135,40 @@ function RecordVitalsDialog({
   };
 
   return (
-    <Dialog open={open} onClose={loading ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Dialog
+      open={open}
+      onClose={loading ? undefined : onClose}
+      maxWidth="sm"
+      fullWidth
+      PaperProps={{
+        sx: {
+          borderRadius: '24px',
+          background: 'rgba(255, 255, 255, 0.95)',
+          backdropFilter: 'blur(20px)',
+          boxShadow: '0 20px 50px rgba(0,0,0,0.1)',
+          overflow: 'hidden'
+        }
+      }}
+    >
+      <DialogTitle sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderBottom: '1px solid rgba(226, 232, 240, 0.8)',
+        px: 3,
+        py: 2.5
+      }}>
         <Box>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>Record vitals</Typography>
-          <Typography variant="body2" sx={{ color: '#64748b' }}>{patientName}</Typography>
+          <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e293b' }}>Record Vitals</Typography>
+          <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>{patientName}</Typography>
         </Box>
-        <IconButton onClick={onClose} disabled={loading}>
-          <CloseIcon />
+        <IconButton onClick={onClose} disabled={loading} size="small" sx={{ bgcolor: '#f1f5f9', '&:hover': { bgcolor: '#e2e8f0' } }}>
+          <CloseIcon fontSize="small" />
         </IconButton>
       </DialogTitle>
-      <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {error ? <Alert severity="error">{error}</Alert> : null}
-        <Grid container spacing={2}>
+      <DialogContent sx={{ p: 3 }}>
+        {error ? <Alert severity="error" sx={{ mb: 3, borderRadius: '12px' }}>{error}</Alert> : null}
+        <Grid container spacing={2.5}>
           <Grid item xs={6}>
             <TextField
               label="Weight (kg)"
@@ -156,6 +177,15 @@ function RecordVitalsDialog({
               type="number"
               fullWidth
               inputProps={{ min: 0, step: '0.1' }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: '#f8fafc',
+                  '& fieldset': { borderColor: '#e2e8f0' },
+                  '&:hover fieldset': { borderColor: '#cbd5e1' },
+                  '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
+                }
+              }}
             />
           </Grid>
           <Grid item xs={6}>
@@ -166,6 +196,15 @@ function RecordVitalsDialog({
               type="number"
               fullWidth
               inputProps={{ min: 0, step: '0.1' }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: '#f8fafc',
+                  '& fieldset': { borderColor: '#e2e8f0' },
+                  '&:hover fieldset': { borderColor: '#cbd5e1' },
+                  '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
+                }
+              }}
             />
           </Grid>
           <Grid item xs={6}>
@@ -176,6 +215,15 @@ function RecordVitalsDialog({
               type="number"
               fullWidth
               inputProps={{ min: 0 }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: '#fff1f2',
+                  '& fieldset': { borderColor: '#ffe4e6' },
+                  '&:hover fieldset': { borderColor: '#fecdd3' },
+                  '&.Mui-focused fieldset': { borderColor: '#f43f5e' },
+                }
+              }}
             />
           </Grid>
           <Grid item xs={6}>
@@ -186,6 +234,15 @@ function RecordVitalsDialog({
               type="number"
               fullWidth
               inputProps={{ min: 0 }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: '#fff1f2',
+                  '& fieldset': { borderColor: '#ffe4e6' },
+                  '&:hover fieldset': { borderColor: '#fecdd3' },
+                  '&.Mui-focused fieldset': { borderColor: '#f43f5e' },
+                }
+              }}
             />
           </Grid>
           <Grid item xs={6}>
@@ -196,6 +253,15 @@ function RecordVitalsDialog({
               type="number"
               fullWidth
               inputProps={{ step: '0.1' }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: '#fff7ed',
+                  '& fieldset': { borderColor: '#ffedd5' },
+                  '&:hover fieldset': { borderColor: '#fed7aa' },
+                  '&.Mui-focused fieldset': { borderColor: '#f97316' },
+                }
+              }}
             />
           </Grid>
           <Grid item xs={6}>
@@ -205,6 +271,15 @@ function RecordVitalsDialog({
               onChange={handleChange('heart_rate_bpm')}
               type="number"
               fullWidth
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: '#fef2f2',
+                  '& fieldset': { borderColor: '#fee2e2' },
+                  '&:hover fieldset': { borderColor: '#fecaca' },
+                  '&.Mui-focused fieldset': { borderColor: '#ef4444' },
+                }
+              }}
             />
           </Grid>
           <Grid item xs={6}>
@@ -214,6 +289,15 @@ function RecordVitalsDialog({
               onChange={handleChange('respiratory_rate_bpm')}
               type="number"
               fullWidth
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: '#f0f9ff',
+                  '& fieldset': { borderColor: '#e0f2fe' },
+                  '&:hover fieldset': { borderColor: '#bae6fd' },
+                  '&.Mui-focused fieldset': { borderColor: '#0ea5e9' },
+                }
+              }}
             />
           </Grid>
           <Grid item xs={6}>
@@ -224,6 +308,15 @@ function RecordVitalsDialog({
               type="number"
               fullWidth
               inputProps={{ min: 0, max: 100, step: '0.1' }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: '#f0fdf4',
+                  '& fieldset': { borderColor: '#dcfce7' },
+                  '&:hover fieldset': { borderColor: '#bbf7d0' },
+                  '&.Mui-focused fieldset': { borderColor: '#22c55e' },
+                }
+              }}
             />
           </Grid>
           <Grid item xs={12}>
@@ -234,16 +327,47 @@ function RecordVitalsDialog({
               multiline
               minRows={3}
               fullWidth
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: '#f8fafc',
+                  '& fieldset': { borderColor: '#e2e8f0' },
+                  '&:hover fieldset': { borderColor: '#cbd5e1' },
+                  '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
+                }
+              }}
             />
           </Grid>
         </Grid>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={loading}>
+      <DialogActions sx={{ px: 3, pb: 3, pt: 1, borderTop: '1px solid rgba(226, 232, 240, 0.8)' }}>
+        <Button
+          onClick={onClose}
+          disabled={loading}
+          sx={{
+            borderRadius: '10px',
+            color: '#64748b',
+            fontWeight: 600,
+            textTransform: 'none',
+            px: 2
+          }}
+        >
           Cancel
         </Button>
-        <Button onClick={handleSubmit} variant="contained" disabled={loading}>
-          {loading ? 'Saving...' : 'Save'}
+        <Button
+          onClick={handleSubmit}
+          variant="contained"
+          disabled={loading}
+          sx={{
+            borderRadius: '10px',
+            background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+            boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
+            textTransform: 'none',
+            fontWeight: 600,
+            px: 3
+          }}
+        >
+          {loading ? 'Saving...' : 'Save Vitals'}
         </Button>
       </DialogActions>
     </Dialog>
@@ -391,16 +515,70 @@ export default function AdminVitals() {
         flexDirection: 'column',
         minHeight: 0,
         overflow: 'hidden',
+        position: 'relative',
+        background: '#f0f4f8', // Fallback
       }}
     >
+      {/* Futuristic Animated Background */}
+      <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+        <Box sx={{
+          position: 'absolute',
+          top: '-20%',
+          left: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(59,130,246,0.15) 0%, rgba(59,130,246,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 20s infinite ease-in-out',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          bottom: '-20%',
+          right: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(14,165,233,0.15) 0%, rgba(14,165,233,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 25s infinite ease-in-out reverse',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          top: '40%',
+          left: '40%',
+          width: '40%',
+          height: '40%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(139,92,246,0.1) 0%, rgba(139,92,246,0) 70%)',
+          filter: 'blur(50px)',
+          animation: 'pulse 15s infinite ease-in-out',
+        }} />
+      </Box>
+
+      <style>
+        {`
+          @keyframes float {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(30px, 20px); }
+          }
+          @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+          }
+        `}
+      </style>
+
       <Box
         sx={{
           flex: 1,
           display: 'flex',
           flexDirection: { xs: 'column', md: 'row' },
-          gap: { xs: 2.5, md: 0 },
+          gap: { xs: 2.5, md: 3 },
           height: '100%',
           overflow: 'hidden',
+          zIndex: 1,
+          position: 'relative',
         }}
       >
         <Box

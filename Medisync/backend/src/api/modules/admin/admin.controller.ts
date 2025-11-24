@@ -262,47 +262,44 @@ export const getDashboardStats = async (req: Request, res: Response) => {
       }));
     }
 
-    // Queue Trend: Queue activity per day in filter month
+    // Queue Trend: Always show last 30 days (past 30 days from today, includes October if we're in November)
     let queueTrend: Array<{ date: string; joined: number; served: number }> = [];
-    if (parsedMonth && parsedYear) {
-      let queueTrendQuery = `
-        SELECT 
-          q.queue_date::date as date,
-          COUNT(*) as joined,
-          COUNT(CASE WHEN q.status = 'DONE' THEN 1 END) as served
-        FROM queue q
-        WHERE 1=1
-      `;
-      
-      let queueTrendParams: any[] = [];
-      let queueTrendParamCount = 1;
-
-      // Apply doctor filter first (if provided)
-      // doctorId is doctors.id, which matches queue.doctor_id
-      if (doctorId) {
-        queueTrendQuery += ` AND q.doctor_id = $${queueTrendParamCount}`;
-        queueTrendParams.push(doctorId);
-        queueTrendParamCount++;
-      }
-
-      // Apply month/year filters
-      queueTrendQuery += ` AND EXTRACT(MONTH FROM q.queue_date) = $${queueTrendParamCount}`;
-      queueTrendParams.push(parsedMonth);
+    
+    // Always use last 30 days for queue trend, regardless of month/year filter
+    let queueTrendQuery = `
+      WITH date_series AS (
+        SELECT generate_series(
+          CURRENT_DATE - INTERVAL '29 days',
+          CURRENT_DATE,
+          '1 day'::interval
+        )::date as date
+      )
+      SELECT 
+        ds.date::date as date,
+        COALESCE(COUNT(q.id), 0) as joined,
+        COALESCE(COUNT(CASE WHEN q.status = 'DONE' THEN 1 END), 0) as served
+      FROM date_series ds
+      LEFT JOIN queue q ON ds.date = q.queue_date::date
+    `;
+    
+    let queueTrendParams: any[] = [];
+    let queueTrendParamCount = 1;
+    
+    // Apply doctor filter in JOIN condition if provided
+    if (doctorId) {
+      queueTrendQuery += ` AND (q.doctor_id = $${queueTrendParamCount} OR q.doctor_id IS NULL)`;
+      queueTrendParams.push(doctorId);
       queueTrendParamCount++;
-      
-      queueTrendQuery += ` AND EXTRACT(YEAR FROM q.queue_date) = $${queueTrendParamCount}`;
-      queueTrendParams.push(parsedYear);
-      queueTrendParamCount++;
-
-      queueTrendQuery += ` GROUP BY q.queue_date ORDER BY q.queue_date`;
-
-      const queueTrendResult = await pool.query(queueTrendQuery, queueTrendParams);
-      queueTrend = queueTrendResult.rows.map(row => ({
-        date: row.date,
-        joined: parseInt(row.joined || 0),
-        served: parseInt(row.served || 0)
-      }));
     }
+    
+    queueTrendQuery += ` GROUP BY ds.date ORDER BY ds.date`;
+
+    const queueTrendResult = await pool.query(queueTrendQuery, queueTrendParams);
+    queueTrend = queueTrendResult.rows.map(row => ({
+      date: row.date,
+      joined: parseInt(row.joined || 0),
+      served: parseInt(row.served || 0)
+    }));
 
     // ---
     res.json({

@@ -8,12 +8,12 @@ import axios from 'axios';
 import { getApiUrl } from '../../../utils/networkConfig';
 // Conditional import for web-only
 const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavigate : () => null;
-import { 
-  ScreenLayout, 
-  ContentSection, 
-  Typography, 
-  Input, 
-  Button, 
+import {
+  ScreenLayout,
+  ContentSection,
+  Typography,
+  Input,
+  Button,
   LinkButton,
   AccountExistsModal
 } from '../sharedUI';
@@ -111,7 +111,7 @@ export default function RegisterScreen() {
     try {
       console.log('🔄 User wants to log in with existing account');
       const { isNewUser } = await googleSignIn();
-      
+
       if (!isNewUser) {
         // Successfully logged in with existing account
         console.log('✅ User logged in with existing account');
@@ -166,11 +166,11 @@ export default function RegisterScreen() {
       // 🔥 FORCE SIGN-OUT FIRST - This ensures the Google picker always appears!
       console.log('🔄 Forcing Google Sign-Out to show account picker...');
       await GoogleSignin.signOut();
-      
+
       // Get Google account info WITHOUT logging in yet
       const userInfo = await GoogleSignin.signIn();
       const idToken = (userInfo as any).data?.idToken;
-      
+
       if (!idToken) {
         // User likely canceled the sign-in process - this is not an error
         console.log('ℹ️ User canceled Google Sign-In');
@@ -179,20 +179,20 @@ export default function RegisterScreen() {
 
       // Check if patient exists with this email before Google signup
       const googleEmail = userInfo.user?.email || (userInfo as any).data?.user?.email;
-      
+
       let patientInfo = null;
       if (googleEmail) {
         try {
           const patientResponse = await fetch(getApiUrl(`/patient/check-email?email=${encodeURIComponent(googleEmail)}`));
           const patientData = await patientResponse.json();
-          
+
           if (patientData.exists && patientData.patient) {
             patientInfo = patientData.patient;
-            
+
             // Store patient data and Google token for profile completion
             setEmail(googleEmail);
             setGoogleIdToken(idToken);
-            
+
             // Store patient data in a way that ProfileCompletionScreen can access it
             // We'll pass this data to the profile completion screen
             const existingPatientData = {
@@ -204,10 +204,10 @@ export default function RegisterScreen() {
               dateOfBirth: patientInfo.dateOfBirth || patientInfo.date_of_birth || '',
               address: patientInfo.address || ''
             };
-            
+
             console.log('🔍 Patient data from API:', patientInfo);
             console.log('🔍 Existing patient data being sent to Google auth:', existingPatientData);
-            
+
             // Store in a way that ProfileCompletionScreen can access
             if (Platform.OS === 'web') {
               localStorage.setItem('pendingPatientData', JSON.stringify(existingPatientData));
@@ -215,14 +215,14 @@ export default function RegisterScreen() {
               const { secureStorage } = require('../../../utils/secureStorage');
               await secureStorage.setItem('pendingPatientData', JSON.stringify(existingPatientData));
             }
-            
+
             // Complete Google signup immediately and go to profile completion
-            const response = await axios.post(getApiUrl('/auth/google'), { 
+            const response = await axios.post(getApiUrl('/auth/google'), {
               idToken,
               patientInfo: existingPatientData
             });
             const { user: loggedInUser, token, isNewUser } = response.data;
-            
+
             // Store token and update auth context
             if (Platform.OS === 'web') {
               localStorage.setItem('access_token', token);
@@ -231,10 +231,10 @@ export default function RegisterScreen() {
               const { secureStorage } = require('../../../utils/secureStorage');
               await secureStorage.setItem('access_token', token);
             }
-            
+
             setUserState(loggedInUser);
             setGoogleIdToken(null); // Clear the token
-            
+
             // Navigate directly to profile completion
             if (isWeb && navigate) {
               navigate('/profile-completion');
@@ -255,7 +255,7 @@ export default function RegisterScreen() {
       if (isNewUser) {
         // New user - successful signup
         console.log('✅ Google Sign-Up completed successfully');
-        
+
         // Store token and update auth context properly
         try {
           // Store token
@@ -266,11 +266,11 @@ export default function RegisterScreen() {
             const { secureStorage } = require('../../../utils/secureStorage');
             await secureStorage.setItem('access_token', token);
           }
-          
+
           // Update auth context state - mark profile as incomplete for new Google users
           const userWithIncompleteProfile = { ...loggedInUser, profile_completed: false };
           setUserState(userWithIncompleteProfile);
-          
+
           if (!isWeb) {
             Alert.alert('Success', 'Welcome to MediSync! You are now signed up.');
             // Navigation will happen automatically when auth context updates
@@ -288,7 +288,7 @@ export default function RegisterScreen() {
         console.log('⚠️ Account already exists, showing warning modal');
         setExistingUserEmail(loggedInUser.email);
         setShowAccountExistsModal(true);
-        
+
         // Sign out the user since we don't want them logged in yet
         await GoogleSignin.signOut();
       }
@@ -298,7 +298,7 @@ export default function RegisterScreen() {
         console.log('ℹ️ User canceled Google Sign-In');
         return; // Don't show error for user cancellation
       }
-      
+
       const errorMessage = error.message || 'Google sign-up failed';
       setError(errorMessage);
       if (!isWeb) {
@@ -309,11 +309,11 @@ export default function RegisterScreen() {
     }
   };
 
-  const handleRegister = async (data: { 
-    email: string; 
-    password?: string; 
-    confirmPassword?: string; 
-    verificationCode?: string; 
+  const handleRegister = async (data: {
+    email: string;
+    password?: string;
+    confirmPassword?: string;
+    verificationCode?: string;
   }) => {
     setLoading(true);
     setError('');
@@ -354,16 +354,16 @@ export default function RegisterScreen() {
         if (!data.verificationCode) {
           throw new Error('Verification code is required');
         }
-        
+
         await completeSignup(data.verificationCode, data.password);
-        
+
         // After successful signup, automatically log in the user
         // This will redirect them to ProfileCompletionScreen (same as Google signup)
         try {
           await login({ email: data.email, password: data.password });
-          
+
           const successMsg = 'Account created successfully! Please complete your profile.';
-          
+
           if (isWeb) {
             setError('');
             // The auth context will handle the redirect to profile completion
@@ -422,14 +422,14 @@ export default function RegisterScreen() {
         disabled={loading}
         style={{ marginBottom: 16 }}
       />
-      
+
       {/* Divider */}
       <View style={styles.dividerRow}>
         <View style={styles.dividerLine} />
         <Text style={styles.dividerText}>Or</Text>
         <View style={styles.dividerLine} />
       </View>
-      
+
       {/* Traditional Email Sign Up */}
       <Input
         placeholder="Enter your email"
@@ -440,8 +440,8 @@ export default function RegisterScreen() {
         autoCorrect={false}
         style={styles.emailInput}
       />
-      
-      
+
+
       <Button
         title={loading ? 'Sending...' : 'Continue with Email'}
         variant="secondary"
@@ -462,13 +462,13 @@ export default function RegisterScreen() {
         maxLength={6}
         autoCapitalize="none"
       />
-      
+
       <Button
         title={loading ? 'Verifying...' : 'Verify Code'}
         onPress={() => handleRegister({ email, verificationCode })}
         disabled={loading || !verificationCode}
       />
-      
+
       <LinkButton
         title="← Back to Email"
         variant="secondary"
@@ -488,7 +488,7 @@ export default function RegisterScreen() {
         secureTextEntry
         autoCapitalize="none"
       />
-      
+
       <Input
         placeholder="Confirm your password"
         value={confirmPassword}
@@ -496,13 +496,13 @@ export default function RegisterScreen() {
         secureTextEntry
         autoCapitalize="none"
       />
-      
+
       <Button
         title={loading ? 'Creating Account...' : 'Create Account'}
         onPress={() => handleRegister({ email, verificationCode, password, confirmPassword })}
         disabled={loading || !password || !confirmPassword}
       />
-      
+
       <LinkButton
         title="← Back to Verification"
         variant="secondary"
@@ -552,11 +552,11 @@ export default function RegisterScreen() {
           {getSubtitle()}
         </Typography>
       </ContentSection>
-      
+
       {currentStep === 'email' && renderEmailStep()}
       {currentStep === 'verification' && renderVerificationStep()}
       {currentStep === 'password' && renderPasswordStep()}
-      
+
       {error && (
         <ContentSection variant="footer" spacing="medium">
           <Typography variant="caption" color="muted" align="center">
@@ -564,7 +564,7 @@ export default function RegisterScreen() {
           </Typography>
         </ContentSection>
       )}
-      
+
       <ContentSection variant="footer" spacing="medium">
         <Typography variant="caption" color="secondary" align="center">
           Already have an account? Sign In

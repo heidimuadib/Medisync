@@ -7,12 +7,12 @@ interface InputProps extends TextInputProps {
   containerStyle?: any;
 }
 
-export default function Input({ 
-  variant = 'default', 
-  error, 
-  containerStyle, 
-  style, 
-  ...props 
+export default function Input({
+  variant = 'default',
+  error,
+  containerStyle,
+  style,
+  ...props
 }: InputProps) {
   return (
     <View style={[styles.container, containerStyle]}>

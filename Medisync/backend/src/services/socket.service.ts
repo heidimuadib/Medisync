@@ -10,10 +10,10 @@ class SocketService {
   setIO(io: Server) {
     this.io = io;
     // Socket.IO service initialized
-    
+
     // Set up connection tracking
     this.setupConnectionTracking();
-    
+
     // Set up memory management
     this.setupMemoryManagement();
   }
@@ -23,7 +23,7 @@ class SocketService {
 
     this.io.on('connection', (socket) => {
       // client connected
-      
+
       // Track room joins
       socket.on('chat:join', (data: { roomId: string }) => {
         if (data.roomId) {
@@ -102,13 +102,13 @@ class SocketService {
     if (!this.roomConnections.has(roomId)) {
       this.roomConnections.set(roomId, new Set());
     }
-    
+
     const room = this.roomConnections.get(roomId)!;
     if (room.size >= this.MAX_MEMBERS_PER_ROOM) {
       console.warn(`⚠️ Maximum members limit reached for room ${roomId} (${this.MAX_MEMBERS_PER_ROOM})`);
       return;
     }
-    
+
     room.add(socketId);
   }
 
@@ -159,6 +159,9 @@ class SocketService {
       const patientRecipient = recipientsWithRoles.find(r => r.role === 'patient' && r.user_id !== senderIdStr)?.user_id;
       const firstOther = patientRecipient || recipientIds.find((rid) => rid !== senderIdStr) || recipientIds[0] || '';
 
+      // Find staff recipient to use as fallback for sentViaStaffId
+      const staffRecipient = recipientsWithRoles.find(r => r.role === 'staff')?.user_id;
+
       // Create the message object that matches what the mobile app expects (NEW CLEAN STRUCTURE)
       const messageToEmit = {
         id: message.id,
@@ -166,7 +169,7 @@ class SocketService {
         messageText: message.content,
         senderId: senderIdStr,
         receiverId: firstOther,
-        sentViaStaffId: message.sent_via_staff_id,
+        sentViaStaffId: message.sent_via_staff_id || staffRecipient,
         timestamp: message.created_at,
         ts: Date.now(),
       } as any;
@@ -261,10 +264,10 @@ class SocketService {
         timestamp: new Date().toISOString(),
         ts: Date.now()
       };
-      
+
       // Broadcast to all connected clients
       this.io.emit('user:profile_update', profileUpdate);
-      
+
     } catch (error) {
       console.error('❌ Error broadcasting profile update via Socket.IO:', error);
     }
@@ -288,7 +291,7 @@ class SocketService {
     for (const [roomId, connections] of this.roomConnections.entries()) {
       roomConnections[roomId] = connections.size;
     }
-    
+
     return {
       totalRooms: this.roomConnections.size,
       roomConnections
@@ -336,7 +339,7 @@ class SocketService {
         ...queueUpdate,
         ts: Date.now(),
       };
- 
+
       // Broadcast to all staff dashboards
       this.io.emit('queue:status_update', payload);
 
@@ -344,7 +347,7 @@ class SocketService {
       const doctorUserId = String(queueUpdate.doctorId);
       if (doctorUserId) {
         this.io.to(`queue:doctor:${doctorUserId}`).emit('queue:status_update', payload);
-        
+
         // Also emit the full queue update for real-time UI refresh
         try {
           const doctorServiceModule = await import('../api/modules/doctor/doctor.service');
@@ -388,7 +391,7 @@ class SocketService {
         ...queueEntry,
         ts: Date.now(),
       };
- 
+
       // Broadcast to all staff dashboards
       this.io.emit('queue:patient_joined', payload);
 

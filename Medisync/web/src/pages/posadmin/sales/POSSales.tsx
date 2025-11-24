@@ -92,7 +92,7 @@ type Cashier = {
 export default function POSSales() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
-  
+
   const [sales, setSales] = useState<Sale[]>([]);
   const [stats, setStats] = useState<SalesStats | null>(null);
   const [cashiers, setCashiers] = useState<Cashier[]>([]);
@@ -115,19 +115,19 @@ export default function POSSales() {
       console.warn('User not authenticated, skipping fetch');
       return;
     }
-    
+
     setLoading(true);
     try {
       const params: any = {
         page: page + 1,
         limit: rowsPerPage,
       };
-      
+
       if (searchTerm) params.search = searchTerm;
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
       if (isAdmin && selectedCashier) params.cashierId = selectedCashier;
-      
+
       const response = await api.get('/pos/sales', { params });
       // Handle both response formats
       if (Array.isArray(response.data)) {
@@ -154,13 +154,13 @@ export default function POSSales() {
       console.warn('User not authenticated, skipping stats fetch');
       return;
     }
-    
+
     setStatsLoading(true);
     try {
       const params: any = {};
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
-      
+
       const response = await api.get('/pos/sales/stats/summary', { params });
       setStats(response.data);
     } catch (error: any) {
@@ -249,20 +249,73 @@ export default function POSSales() {
   };
 
   return (
-    <Box sx={{ 
-      height: '100vh', 
-      display: 'flex', 
+    <Box sx={{
+      height: '100vh',
+      display: 'flex',
       flexDirection: 'column',
-      bgcolor: '#f8fafc',
-      overflow: 'hidden'
+      bgcolor: '#f0f4f8',
+      overflow: 'hidden',
+      position: 'relative'
     }}>
+      {/* Futuristic Animated Background */}
+      <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+        <Box sx={{
+          position: 'absolute',
+          top: '-20%',
+          left: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(59,130,246,0.15) 0%, rgba(59,130,246,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 20s infinite ease-in-out',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          bottom: '-20%',
+          right: '-10%',
+          width: '60%',
+          height: '60%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(14,165,233,0.15) 0%, rgba(14,165,233,0) 70%)',
+          filter: 'blur(60px)',
+          animation: 'float 25s infinite ease-in-out reverse',
+        }} />
+        <Box sx={{
+          position: 'absolute',
+          top: '40%',
+          left: '40%',
+          width: '40%',
+          height: '40%',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(139,92,246,0.1) 0%, rgba(139,92,246,0) 70%)',
+          filter: 'blur(50px)',
+          animation: 'pulse 15s infinite ease-in-out',
+        }} />
+      </Box>
+
+      <style>
+        {`
+          @keyframes float {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(30px, 20px); }
+          }
+          @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+          }
+        `}
+      </style>
+
       {/* Header Section */}
       <Box sx={{
         bgcolor: 'rgba(255, 255, 255, 0.8)',
-        backdropFilter: 'blur(20px)',
-        borderBottom: '1px solid rgba(0, 0, 0, 0.1)',
+        backdropFilter: 'blur(12px)',
+        borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
         p: 3,
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)'
+        boxShadow: '0 4px 30px rgba(0, 0, 0, 0.03)',
+        zIndex: 10,
+        position: 'relative'
       }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -287,7 +340,7 @@ export default function POSSales() {
               </Typography>
             </Box>
           </Box>
-          
+
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
             <TextField
               size="small"
@@ -302,7 +355,7 @@ export default function POSSales() {
                   </InputAdornment>
                 ),
               }}
-              sx={{ 
+              sx={{
                 minWidth: 280,
                 '& .MuiOutlinedInput-root': {
                   bgcolor: 'rgba(255, 255, 255, 0.9)',
@@ -318,7 +371,7 @@ export default function POSSales() {
                 },
               }}
             />
-            
+
             {isAdmin && (
               <FormControl size="small" sx={{ minWidth: 200 }}>
                 <InputLabel>Cashier</InputLabel>
@@ -343,12 +396,12 @@ export default function POSSales() {
                 </Select>
               </FormControl>
             )}
-            
+
             <Button
               variant="outlined"
               startIcon={<FilterIcon />}
               onClick={(e) => setFilterAnchor(e.currentTarget)}
-              sx={{ 
+              sx={{
                 minWidth: 110,
                 borderRadius: 2,
                 borderColor: (startDate || endDate) ? '#3b82f6' : 'rgba(0, 0, 0, 0.1)',
@@ -363,12 +416,12 @@ export default function POSSales() {
             >
               Filters
             </Button>
-            
+
             <Button
               variant="outlined"
               startIcon={<DownloadIcon />}
               onClick={(e) => setExportAnchor(e.currentTarget)}
-              sx={{ 
+              sx={{
                 minWidth: 110,
                 borderRadius: 2,
                 borderColor: 'rgba(0, 0, 0, 0.1)',
@@ -382,7 +435,7 @@ export default function POSSales() {
             >
               Export
             </Button>
-            
+
             <Menu
               anchorEl={filterAnchor}
               open={Boolean(filterAnchor)}
@@ -458,7 +511,7 @@ export default function POSSales() {
                 </Box>
               </Box>
             </Menu>
-            
+
             <Menu
               anchorEl={exportAnchor}
               open={Boolean(exportAnchor)}
@@ -474,21 +527,21 @@ export default function POSSales() {
                 }
               }}
             >
-              <MenuItem 
+              <MenuItem
                 onClick={() => {
                   handleExportExcel();
                   setExportAnchor(null);
-                }} 
+                }}
                 sx={{ color: '#1e293b', fontWeight: 600 }}
               >
                 <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#64748b' }} />
                 Export to Excel
               </MenuItem>
-              <MenuItem 
+              <MenuItem
                 onClick={() => {
                   handleExportPDF();
                   setExportAnchor(null);
-                }} 
+                }}
                 sx={{ color: '#1e293b', fontWeight: 600 }}
               >
                 <DownloadIcon sx={{ mr: 1.5, fontSize: 20, color: '#64748b' }} />
@@ -500,10 +553,10 @@ export default function POSSales() {
 
         {/* Date Range Filters Display */}
         {(startDate || endDate || (isAdmin && selectedCashier)) && (
-          <Box sx={{ 
-            display: 'flex', 
-            gap: 2, 
-            alignItems: 'center', 
+          <Box sx={{
+            display: 'flex',
+            gap: 2,
+            alignItems: 'center',
             flexWrap: 'wrap',
             p: 2,
             bgcolor: 'rgba(248, 250, 252, 0.6)',
@@ -546,9 +599,9 @@ export default function POSSales() {
                 }}
               />
             )}
-            <Button 
-              variant="outlined" 
-              onClick={handleResetFilters} 
+            <Button
+              variant="outlined"
+              onClick={handleResetFilters}
               size="small"
               sx={{
                 borderRadius: 2,
@@ -569,25 +622,33 @@ export default function POSSales() {
 
       {/* Stats Cards */}
       {stats && (
-        <Box sx={{ p: 3, pt: 2, pb: 2 }}>
-          <Grid container spacing={2}>
+        <Box sx={{ p: 3, pt: 2, pb: 2, position: 'relative', zIndex: 10 }}>
+          <Grid container spacing={3}>
             <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{
-                bgcolor: 'rgba(255, 255, 255, 0.8)',
-                backdropFilter: 'blur(20px)',
-                border: '1px solid rgba(0, 0, 0, 0.1)',
-                borderRadius: 2,
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+              <Card elevation={0} sx={{
+                borderRadius: '20px',
+                background: 'rgba(255, 255, 255, 0.7)',
+                backdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255, 255, 255, 0.6)',
+                boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
                 height: '100%',
+                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                '&:hover': {
+                  transform: 'translateY(-4px)',
+                  boxShadow: '0 12px 24px rgba(0,0,0,0.06)',
+                  background: 'rgba(255, 255, 255, 0.9)',
+                }
               }}>
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                <CardContent sx={{ p: 2.5 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                     <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
                       Today's Sales
                     </Typography>
-                    <AttachMoneyIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                    <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(16, 185, 129, 0.1)', display: 'flex' }}>
+                      <AttachMoneyIcon sx={{ color: '#10b981', fontSize: 20 }} />
+                    </Box>
                   </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#059669', mb: 0.5 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#10b981', mb: 0.5 }}>
                     {formatCurrency(stats.today.sales)}
                   </Typography>
                   <Typography variant="caption" sx={{ color: '#64748b' }}>
@@ -596,22 +657,30 @@ export default function POSSales() {
                 </CardContent>
               </Card>
             </Grid>
-            
+
             <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{
-                bgcolor: 'rgba(255, 255, 255, 0.8)',
-                backdropFilter: 'blur(20px)',
-                border: '1px solid rgba(0, 0, 0, 0.1)',
-                borderRadius: 2,
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+              <Card elevation={0} sx={{
+                borderRadius: '20px',
+                background: 'rgba(255, 255, 255, 0.7)',
+                backdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255, 255, 255, 0.6)',
+                boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
                 height: '100%',
+                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                '&:hover': {
+                  transform: 'translateY(-4px)',
+                  boxShadow: '0 12px 24px rgba(0,0,0,0.06)',
+                  background: 'rgba(255, 255, 255, 0.9)',
+                }
               }}>
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                <CardContent sx={{ p: 2.5 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                     <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
                       This Month
                     </Typography>
-                    <TrendingUpIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                    <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(59, 130, 246, 0.1)', display: 'flex' }}>
+                      <TrendingUpIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                    </Box>
                   </Box>
                   <Typography variant="h5" sx={{ fontWeight: 800, color: '#3b82f6', mb: 0.5 }}>
                     {formatCurrency(stats.thisMonth.sales)}
@@ -622,7 +691,7 @@ export default function POSSales() {
                 </CardContent>
               </Card>
             </Grid>
-            
+
             <Grid item xs={12} sm={6} md={3}>
               <Card sx={{
                 bgcolor: 'rgba(255, 255, 255, 0.8)',
@@ -648,7 +717,7 @@ export default function POSSales() {
                 </CardContent>
               </Card>
             </Grid>
-            
+
             <Grid item xs={12} sm={6} md={3}>
               <Card sx={{
                 bgcolor: 'rgba(255, 255, 255, 0.8)',
@@ -675,7 +744,7 @@ export default function POSSales() {
               </Card>
             </Grid>
           </Grid>
-          
+
           {/* Top Products & Cashier Stats Row */}
           {(stats.topProducts.length > 0 || (isAdmin && stats.cashierStats.length > 0)) && (
             <Grid container spacing={2} sx={{ mt: 0.5 }}>
@@ -696,7 +765,7 @@ export default function POSSales() {
                       </Typography>
                       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                         {stats.topProducts.map((product, index) => (
-                          <Box 
+                          <Box
                             key={index}
                             sx={{
                               display: 'flex',
@@ -726,7 +795,7 @@ export default function POSSales() {
                   </Card>
                 </Grid>
               )}
-              
+
               {/* Cashier Stats (Admin Only) */}
               {isAdmin && stats.cashierStats.length > 0 && (
                 <Grid item xs={12} md={stats.topProducts.length > 0 ? 6 : 12}>
@@ -745,7 +814,7 @@ export default function POSSales() {
                       </Typography>
                       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                         {stats.cashierStats.map((cashier, index) => (
-                          <Box 
+                          <Box
                             key={cashier.cashierId}
                             sx={{
                               display: 'flex',
@@ -781,10 +850,18 @@ export default function POSSales() {
       )}
 
       {/* Sales Table */}
-      <Box sx={{ flex: 1, overflow: 'auto', px: 3, pb: 2 }}>
-        <TableContainer 
-          component={Paper} 
-          sx={{ 
+      <Box sx={{
+        flex: 1,
+        overflow: 'auto',
+        px: 3,
+        pb: 2,
+        '&::-webkit-scrollbar': { display: 'none' },
+        scrollbarWidth: 'none',
+        msOverflowStyle: 'none'
+      }}>
+        <TableContainer
+          component={Paper}
+          sx={{
             boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
             border: '1px solid rgba(0, 0, 0, 0.1)',
             borderRadius: 2,
@@ -812,8 +889,8 @@ export default function POSSales() {
             <Table stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ 
-                    fontWeight: 800, 
+                  <TableCell sx={{
+                    fontWeight: 800,
                     bgcolor: '#f8fafc',
                     color: '#475569',
                     fontSize: '0.875rem',
@@ -821,8 +898,8 @@ export default function POSSales() {
                   }}>
                     Sale ID
                   </TableCell>
-                  <TableCell sx={{ 
-                    fontWeight: 800, 
+                  <TableCell sx={{
+                    fontWeight: 800,
                     bgcolor: '#f8fafc',
                     color: '#475569',
                     fontSize: '0.875rem',
@@ -831,8 +908,8 @@ export default function POSSales() {
                     Date & Time
                   </TableCell>
                   {isAdmin && (
-                    <TableCell sx={{ 
-                      fontWeight: 800, 
+                    <TableCell sx={{
+                      fontWeight: 800,
                       bgcolor: '#f8fafc',
                       color: '#475569',
                       fontSize: '0.875rem',
@@ -841,8 +918,8 @@ export default function POSSales() {
                       Cashier
                     </TableCell>
                   )}
-                  <TableCell align="right" sx={{ 
-                    fontWeight: 800, 
+                  <TableCell align="right" sx={{
+                    fontWeight: 800,
                     bgcolor: '#f8fafc',
                     color: '#475569',
                     fontSize: '0.875rem',
@@ -850,8 +927,8 @@ export default function POSSales() {
                   }}>
                     Total Amount
                   </TableCell>
-                  <TableCell sx={{ 
-                    fontWeight: 800, 
+                  <TableCell sx={{
+                    fontWeight: 800,
                     bgcolor: '#f8fafc',
                     color: '#475569',
                     fontSize: '0.875rem',
@@ -859,8 +936,8 @@ export default function POSSales() {
                   }}>
                     Payment
                   </TableCell>
-                  <TableCell align="center" sx={{ 
-                    fontWeight: 800, 
+                  <TableCell align="center" sx={{
+                    fontWeight: 800,
                     bgcolor: '#f8fafc',
                     color: '#475569',
                     fontSize: '0.875rem',
@@ -872,8 +949,8 @@ export default function POSSales() {
               </TableHead>
               <TableBody>
                 {sales.map((sale, index) => (
-                  <TableRow 
-                    key={sale.id} 
+                  <TableRow
+                    key={sale.id}
                     hover
                     sx={{
                       bgcolor: index % 2 === 0 ? 'white' : 'rgba(248, 250, 252, 0.5)',
@@ -886,8 +963,8 @@ export default function POSSales() {
                     onClick={() => setSelectedSale(sale.id)}
                   >
                     <TableCell>
-                      <Typography variant="body2" sx={{ 
-                        fontFamily: 'monospace', 
+                      <Typography variant="body2" sx={{
+                        fontFamily: 'monospace',
                         color: '#3b82f6',
                         fontWeight: 600,
                         fontSize: '0.875rem',
@@ -915,7 +992,7 @@ export default function POSSales() {
                     <TableCell align="right">
                       <Typography variant="body2" sx={{ fontWeight: 700, color: '#059669', fontSize: '0.9375rem' }}>
                         {formatCurrency(sale.totalAmount)}
-      </Typography>
+                      </Typography>
                     </TableCell>
                     <TableCell>
                       <Chip
@@ -938,7 +1015,7 @@ export default function POSSales() {
                           e.stopPropagation();
                           setSelectedSale(sale.id);
                         }}
-                        sx={{ 
+                        sx={{
                           color: '#3b82f6',
                           '&:hover': {
                             bgcolor: 'rgba(59, 130, 246, 0.1)',

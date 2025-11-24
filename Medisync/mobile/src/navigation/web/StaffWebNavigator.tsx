@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import { Ticket, Calendar, MessageCircle, Users, User, LogOut } from 'lucide-react-native';
+import { LucideIcon } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext.web';
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
 import { StaffMessagesScreen } from '../../screens/STAFF/messages';
@@ -10,16 +12,16 @@ import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientLis
 interface MenuItem {
   id: 'appointments' | 'queue' | 'messages' | 'profile' | 'patients';
   label: string;
-  icon: string;
+  icon: LucideIcon;
   component: React.ComponentType;
 }
 
 const allMenuItems: MenuItem[] = [
-  { id: 'queue', label: 'Queue', icon: '🎫', component: StaffQueueScreen },
-  { id: 'appointments', label: 'Appointments', icon: '📅', component: StaffAppointmentScreen },
-  { id: 'messages', label: 'Messages', icon: '💬', component: StaffMessagesScreen },
-  { id: 'patients', label: 'Patients', icon: '🧑‍🤝‍🧑', component: PatientListScreen },
-  { id: 'profile', label: 'Profile', icon: '👤', component: StaffProfileScreen },
+  { id: 'queue', label: 'Queue', icon: Ticket, component: StaffQueueScreen },
+  { id: 'appointments', label: 'Appointments', icon: Calendar, component: StaffAppointmentScreen },
+  { id: 'messages', label: 'Messages', icon: MessageCircle, component: StaffMessagesScreen },
+  { id: 'patients', label: 'Patients', icon: Users, component: PatientListScreen },
+  { id: 'profile', label: 'Profile', icon: User, component: StaffProfileScreen },
 ];
 
 function NavigatorInner() {
@@ -52,7 +54,9 @@ function NavigatorInner() {
           </View>
           
           <View style={styles.topNavMenu}>
-            {allMenuItems.map((item) => (
+            {allMenuItems.map((item) => {
+              const Icon = item.icon;
+              return (
               <TouchableOpacity
                 key={item.id}
                 style={[
@@ -61,7 +65,11 @@ function NavigatorInner() {
                 ]}
                 onPress={() => setActiveScreen(item.id)}
               >
-                <Text style={styles.topNavIcon}>{item.icon}</Text>
+                  <Icon 
+                    size={14} 
+                    {...({ color: activeScreen === item.id ? '#ffffff' : '#e2e8f0' } as any)}
+                    style={styles.topNavIcon}
+                  />
                 <Text style={[
                   styles.topNavLabel,
                   activeScreen === item.id && styles.activeTopNavLabel
@@ -69,7 +77,8 @@ function NavigatorInner() {
                   {item.label}
                 </Text>
               </TouchableOpacity>
-            ))}
+              );
+            })}
           </View>
 
           <View style={styles.topNavActions}>
@@ -77,7 +86,7 @@ function NavigatorInner() {
               style={styles.logoutButton}
               onPress={handleLogout}
             >
-              <Text style={styles.logoutIcon}>🚪</Text>
+              <LogOut size={14} {...({ color: '#ef4444' } as any)} style={styles.logoutIcon} />
               <Text style={styles.logoutText}>Logout</Text>
             </TouchableOpacity>
           </View>
@@ -96,7 +105,9 @@ function NavigatorInner() {
       {/* Bottom Navigation Bar - Only show on mobile */}
       {isMobile && (
         <View style={styles.bottomNav}>
-          {allMenuItems.map((item) => (
+          {allMenuItems.map((item) => {
+            const Icon = item.icon;
+            return (
             <TouchableOpacity
               key={item.id}
               style={[
@@ -105,12 +116,11 @@ function NavigatorInner() {
               ]}
               onPress={() => setActiveScreen(item.id)}
             >
-              <Text style={[
-                styles.bottomNavIcon,
-                activeScreen === item.id && styles.activeBottomNavIcon
-              ]}>
-                {item.icon}
-              </Text>
+                <Icon 
+                  size={20} 
+                  {...({ color: activeScreen === item.id ? '#f59e0b' : '#64748b' } as any)}
+                  style={styles.bottomNavIcon}
+                />
               <Text style={[
                 styles.bottomNavLabel,
                 activeScreen === item.id && styles.activeBottomNavLabel
@@ -118,7 +128,8 @@ function NavigatorInner() {
                 {item.label}
               </Text>
             </TouchableOpacity>
-          ))}
+            );
+          })}
         </View>
       )}
     </View>
@@ -176,10 +187,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f59e0b',
   },
   topNavIcon: {
-    fontSize: 14,
     marginRight: 6,
-    width: 14,
-    textAlign: 'center',
   },
   topNavLabel: {
     fontSize: 13,
@@ -205,7 +213,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(239, 68, 68, 0.3)',
   },
   logoutIcon: {
-    fontSize: 14,
     marginRight: 6,
   },
   logoutText: {
@@ -252,12 +259,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   bottomNavIcon: {
-    fontSize: 20,
-    color: '#64748b',
     marginBottom: 2,
-  },
-  activeBottomNavIcon: {
-    color: '#f59e0b',
   },
   bottomNavLabel: {
     fontSize: 12,

@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
-import { 
-  login, 
-  register, 
-  requestPasswordReset, 
+import {
+  login,
+  register,
+  requestPasswordReset,
   resetPassword,
   verifyEmail,
   resendVerificationEmail,
@@ -94,7 +94,7 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
 
     const { findUserById } = await import('../users/user.model');
     const user = await findUserById(userId);
-    
+
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
@@ -104,7 +104,11 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
     if (user.role === 'PATIENT') {
       const { pool } = await import('../../../config/database');
       const { rows } = await pool.query(
-        'SELECT first_name, middle_name, last_name, phone_number, date_of_birth, gender, address FROM patients WHERE user_id = $1',
+        `SELECT first_name, middle_name, last_name, phone_number, date_of_birth, gender, address 
+         FROM patients 
+         WHERE user_id = $1 AND relationship_to_user = 'SELF'
+         ORDER BY created_at ASC
+         LIMIT 1`,
         [userId]
       );
       patientData = rows[0] || null;
@@ -129,8 +133,8 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
         address: patientData.address,
       })
     };
-    
-    
+
+
     res.json(responseData);
   } catch (error: any) {
     res.status(500).json({ message: error.message });
@@ -140,17 +144,17 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
 export const googleAuthController = async (req: Request, res: Response) => {
   try {
     const { idToken, patientInfo } = req.body;
-    
+
     if (!idToken) {
       return res.status(400).json({ message: 'Google ID token is required' });
     }
 
     // Verify Google token
     const googleUserInfo = await verifyGoogleToken(idToken);
-    
+
     // Handle Google authentication with patient info
     const result = await handleGoogleAuth(googleUserInfo, patientInfo);
-    
+
     res.json(result);
   } catch (error: any) {
     res.status(400).json({ message: error.message });
@@ -165,18 +169,18 @@ export const completeProfileController = async (req: Request, res: Response) => 
     }
 
     const { first_name, middle_name, last_name, phone_number, date_of_birth, gender, address } = req.body;
-    
+
     console.log('🔍 Profile completion received:', {
       first_name,
       last_name,
       phone_number,
       user_id: userId
     });
-    
+
     // Validate required fields
     if (!first_name || !last_name || !phone_number || !date_of_birth || !gender || !address) {
-      return res.status(400).json({ 
-        message: 'All fields are required: first_name, last_name, phone_number, date_of_birth, gender, address' 
+      return res.status(400).json({
+        message: 'All fields are required: first_name, last_name, phone_number, date_of_birth, gender, address'
       });
     }
 
@@ -209,8 +213,10 @@ export const completeProfileController = async (req: Request, res: Response) => 
     const completeUserData = await pool.query(`
       SELECT u.*, p.first_name, p.middle_name, p.last_name, p.phone_number, p.date_of_birth, p.gender, p.address
       FROM users u 
-      LEFT JOIN patients p ON u.id = p.user_id 
+      LEFT JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
       WHERE u.id = $1
+      ORDER BY p.created_at ASC
+      LIMIT 1
     `, [userId]);
 
     const userWithPatientData = completeUserData.rows[0];
