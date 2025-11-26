@@ -426,8 +426,8 @@ export default function StaffQueueContainer() {
                     const QueueStatus = {
                       SKIPPED: 'SKIPPED',
                     };
-                    const notSkipped = [...filteredQueue].filter(e => e.status !== QueueStatus.SKIPPED).sort((a, b) => a.queueNumber - b.queueNumber);
-                    const skipped = [...filteredQueue].filter(e => e.status === QueueStatus.SKIPPED).sort((a, b) => a.queueNumber - b.queueNumber);
+                    const notSkipped = [...filteredQueue].filter(e => e.status !== QueueStatus.SKIPPED).sort((a, b) => Number(a.queueNumber) - Number(b.queueNumber));
+                    const skipped = [...filteredQueue].filter(e => e.status === QueueStatus.SKIPPED).sort((a, b) => Number(a.queueNumber) - Number(b.queueNumber));
                     const allEntries = notSkipped.concat(skipped);
                     return (
                       <>
@@ -481,8 +481,10 @@ export default function StaffQueueContainer() {
                               {entry.patient.relationshipToUser && entry.patient.relationshipToUser !== 'SELF' && (
                                 <View style={styles.dependentInfoRow}>
                                   <MaterialIcons name="family-restroom" size={12} color="#8B5CF6" />
-                                  <Text style={styles.dependentInfoText}>
-                                    {getRelationshipLabel(entry.patient.relationshipToUser)}
+                                  <View style={{ flex: 1 }}>
+                                    <Text style={styles.dependentInfoText}>
+                                      {getRelationshipLabel(entry.patient.relationshipToUser)}
+                                    </Text>
                                     {entry.patient.primaryUserFirstName && entry.patient.primaryUserLastName && (
                                       <View style={styles.linkedToContainer}>
                                         <MaterialIcons name="link" size={12} color="#8B5CF6" />
@@ -491,7 +493,7 @@ export default function StaffQueueContainer() {
                                         </Text>
                                       </View>
                                     )}
-                                  </Text>
+                                  </View>
                                 </View>
                               )}
                             </View>
@@ -783,9 +785,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   statCard: {
-    flex: 1,
+    flex: 0,
+    flexBasis: '31%',
+    maxWidth: '31%',
     minWidth: 0,
-    maxWidth: '24%',
     marginHorizontal: 2,
     marginBottom: 8,
     padding: 8,

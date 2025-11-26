@@ -162,17 +162,19 @@ export interface QueueError {
   details?: any;
 }
 
-export interface UseQueueReturn {
-  queue: any[];
+export interface UseQueueReturn<T = any> {
+  queue: T[];
   stats: any;
   status?: any;
   loading: boolean;
   error: QueueError | null;
   refreshQueue: () => Promise<void>;
-  loadMoreQueue: () => Promise<void>;
-  updateFilters: (filters: any) => void;
-  hasMore: boolean;
-  currentPage: number;
+  loadMoreQueue?: () => Promise<void>;
+  updateFilters?: (filters: any) => void;
+  hasMore?: boolean;
+  currentPage?: number;
+  filters?: any;
+  setFilters?: (filters: any) => void;
 }
 
 // Action interfaces

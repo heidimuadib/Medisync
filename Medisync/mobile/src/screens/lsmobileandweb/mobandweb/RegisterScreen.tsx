@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Platform, Alert, View, Text, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,9 +13,10 @@ import {
   ScreenLayout,
   ContentSection,
   Typography,
-  Input,
+  FloatingLabelInput,
   Button,
   LinkButton,
+  GoogleButton,
   AccountExistsModal
 } from '../sharedUI';
 
@@ -413,35 +415,22 @@ export default function RegisterScreen() {
   };
 
   const renderEmailStep = () => (
-    <ContentSection variant="form" spacing="large">
-      {/* Google Sign Up Button - Primary Option */}
-      <Button
-        title={loading ? 'Signing up...' : 'Sign up with Google'}
-        variant="primary"
-        onPress={handleGoogleSignUp}
-        disabled={loading}
-        style={{ marginBottom: 16 }}
-      />
-
-      {/* Divider */}
-      <View style={styles.dividerRow}>
-        <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>Or</Text>
-        <View style={styles.dividerLine} />
-      </View>
-
-      {/* Traditional Email Sign Up */}
-      <Input
-        placeholder="Enter your email"
+    <ContentSection variant="form" spacing="small">
+      <FloatingLabelInput
+        label="Email"
+        icon="email"
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        style={styles.emailInput}
       />
-
-
+      <GoogleButton
+        title="Sign up with Google"
+        onPress={handleGoogleSignUp}
+        loading={loading}
+        style={{ marginBottom: 12 }}
+      />
       <Button
         title={loading ? 'Sending...' : 'Continue with Email'}
         variant="secondary"
@@ -453,9 +442,10 @@ export default function RegisterScreen() {
   );
 
   const renderVerificationStep = () => (
-    <ContentSection variant="form" spacing="large">
-      <Input
-        placeholder="Enter 6-digit code"
+    <ContentSection variant="form" spacing="small">
+      <FloatingLabelInput
+        label="Verification Code"
+        icon="verified-user"
         value={verificationCode}
         onChangeText={setVerificationCode}
         keyboardType="numeric"
@@ -480,17 +470,18 @@ export default function RegisterScreen() {
 
 
   const renderPasswordStep = () => (
-    <ContentSection variant="form" spacing="large">
-      <Input
-        placeholder="Enter your password"
+    <ContentSection variant="form" spacing="small">
+      <FloatingLabelInput
+        label="Password"
+        icon="lock"
         value={password}
         onChangeText={setPassword}
         secureTextEntry
         autoCapitalize="none"
       />
-
-      <Input
-        placeholder="Confirm your password"
+      <FloatingLabelInput
+        label="Confirm Password"
+        icon="lock-outline"
         value={confirmPassword}
         onChangeText={setConfirmPassword}
         secureTextEntry
@@ -513,6 +504,27 @@ export default function RegisterScreen() {
   );
 
   const styles = StyleSheet.create({
+    headerContainer: {
+      alignItems: 'center',
+      gap: 8,
+    },
+    iconContainer: {
+      width: 56,
+      height: 56,
+      borderRadius: 16,
+      backgroundColor: '#F0F9FF',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 4,
+      shadowColor: '#3B82F6',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.12,
+      shadowRadius: 6,
+      elevation: 3,
+    },
+    iconEmoji: {
+      fontSize: 28,
+    },
     dividerRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -522,13 +534,15 @@ export default function RegisterScreen() {
     },
     dividerLine: {
       flex: 1,
-      height: 1,
-      backgroundColor: '#e0e0e0',
+      height: 1.5,
+      backgroundColor: '#E5E7EB',
     },
     dividerText: {
-      marginHorizontal: 16,
-      color: '#666',
+      marginHorizontal: 20,
+      color: '#9CA3AF',
       fontSize: 14,
+      fontWeight: '600',
+      letterSpacing: 0.5,
     },
     emailInput: {
       marginBottom: 20,
@@ -538,19 +552,24 @@ export default function RegisterScreen() {
       width: '100%',
     },
     footer: {
-      paddingBottom: 24, // Helps avoid keyboard overlay on smaller screens
+      paddingBottom: 24,
     },
   });
 
   return (
     <ScreenLayout variant="form">
-      <ContentSection variant="header" spacing="large">
-        <Typography variant="h1" color="primary" align="center">
-          {getTitle()}
-        </Typography>
-        <Typography variant="subtitle" color="secondary" align="center">
-          {getSubtitle()}
-        </Typography>
+      <ContentSection variant="header" spacing="small">
+        <View style={styles.headerContainer}>
+          <View style={styles.iconContainer}>
+            <Text style={styles.iconEmoji}>✨</Text>
+          </View>
+          <Typography variant="h1" color="primary" align="center">
+            {getTitle()}
+          </Typography>
+          <Typography variant="subtitle" color="secondary" align="center">
+            {getSubtitle()}
+          </Typography>
+        </View>
       </ContentSection>
 
       {currentStep === 'email' && renderEmailStep()}

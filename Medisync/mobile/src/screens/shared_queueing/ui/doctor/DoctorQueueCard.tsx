@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: '#bfdbfe',
   },
   cardMobile: {
     padding: 12,

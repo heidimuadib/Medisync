@@ -118,19 +118,18 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     
     const baseStyles = {
       card: {
-        backgroundColor: isPending ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.9)',
-        borderRadius: 16,
-        padding: 20,
-        marginVertical: 4, // Decreased from 8 to 4
-        marginHorizontal: Platform.OS === 'web' ? 0 : 12, // Decreased from 16 to 12 for wider cards
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.12,
-        shadowRadius: 16,
-        elevation: 8,
-        borderWidth: 1,
-        borderColor: isPending ? 'rgba(255, 193, 7, 0.3)' : 'rgba(255, 255, 255, 0.2)',
-        backdropFilter: 'blur(20px)',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 20,
+        padding: 16,
+        marginVertical: 6,
+        marginHorizontal: Platform.OS === 'web' ? 0 : 12,
+        shadowColor: statusInfo.color,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 12,
+        elevation: 6,
+        borderWidth: 1.5,
+        borderColor: isPending ? 'rgba(245, 158, 11, 0.2)' : 'rgba(229, 231, 235, 0.8)',
         overflow: 'hidden' as const,
         position: 'relative' as const,
       },
@@ -335,13 +334,29 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               <View style={styles.gradientOverlay} />
             )}
             
-            {/* Doctor Avatar with shared profile image */}
-            <ProfileImage 
-              user={patientAppointment?.doctor} 
-              size={48} 
-              backgroundColor={'#3B82F6'}
-              textColor={'#FFFFFF'}
-            />
+            {/* Doctor Avatar with shared profile image - Larger */}
+            <View style={{ position: 'relative' }}>
+              <ProfileImage 
+                user={patientAppointment?.doctor} 
+                size={64} 
+                backgroundColor={statusInfo.color}
+                textColor={'#FFFFFF'}
+                showBorder={true}
+                borderColor={statusInfo.color}
+              />
+              {/* Status indicator dot */}
+              <View style={{
+                position: 'absolute',
+                bottom: 2,
+                right: 2,
+                width: 14,
+                height: 14,
+                borderRadius: 7,
+                backgroundColor: statusInfo.color,
+                borderWidth: 2,
+                borderColor: '#FFFFFF',
+              }} />
+            </View>
             
             {/* Doctor Info */}
             <View style={styles.modernHeaderTextWrap}>
@@ -356,14 +371,22 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                 Dr. {doctorName}
               </Text>
               <View style={styles.modernMetaRow}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Calendar size={14} {...({ color: isPending ? '#A16207' : '#6B7280' } as any)} style={{ marginRight: 4 }} />
-                <Text style={[
-                  styles.modernMetaText,
-                  { color: isPending ? '#A16207' : '#6B7280', fontWeight: '700' }
-                ]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{
+                    backgroundColor: '#E0E7FF',
+                    padding: 6,
+                    borderRadius: 8,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                    <Calendar size={14} {...({ color: '#4F46E5', strokeWidth: 2.5 } as any)} />
+                  </View>
+                  <Text style={[
+                    styles.modernMetaText,
+                    { color: '#1F2937', fontWeight: '600' }
+                  ]}>
                     {dateStr}
-                </Text>
+                  </Text>
                 </View>
                 {appointment.queueNumber && (
                   <>
@@ -436,19 +459,28 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               )}
             </View>
             
-            {/* Modern Status Badge */}
+            {/* Modern Status Badge with Gradient */}
             <View style={[
               styles.modernStatusBadge,
               { 
-                backgroundColor: isPending ? 'rgba(255, 193, 7, 0.2)' : statusInfo.bgColor,
-                borderColor: isPending ? 'rgba(255, 193, 7, 0.4)' : statusInfo.color,
+                backgroundColor: statusInfo.bgColor,
+                borderWidth: 1.5,
+                borderColor: statusInfo.color,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 12,
+                shadowColor: statusInfo.color,
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.2,
+                shadowRadius: 4,
+                elevation: 2,
               }
             ]}>
               <Text style={[
                 styles.modernStatusText,
-                { color: isPending ? '#F59E0B' : statusInfo.color }
+                { color: statusInfo.color, fontWeight: '700', fontSize: 11, letterSpacing: 0.5 }
               ]}>
-                {statusInfo.text}
+                {statusInfo.text.toUpperCase()}
               </Text>
             </View>
           </View>

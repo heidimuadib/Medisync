@@ -80,12 +80,12 @@ export default function Button({
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
     ...(isLargeScreen && {
-      borderRadius: 10,
+      borderRadius: 14,
     }),
   },
   small: {
@@ -93,41 +93,49 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   medium: {
-    paddingVertical: 16,
-    minHeight: 52,
+    paddingVertical: 18,
+    minHeight: 56,
   },
   large: {
     paddingVertical: 18,
     minHeight: 56,
   },
   primary: {
-    backgroundColor: '#2563eb',
-    shadowColor: '#2563eb',
+    backgroundColor: '#3B82F6',
+    shadowColor: '#3B82F6',
+    shadowOffset: {
+      width: 0,
+      height: 6,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  secondary: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 2,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.05,
     shadowRadius: 4,
-    elevation: 3,
-  },
-  secondary: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: '#e2e8f0',
+    elevation: 2,
   },
   google: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#e2e8f0',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
     shadowColor: '#000',
     shadowOffset: {
       width: 0,
-      height: 1,
+      height: 4,
     },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
   },
   textVariant: {
     backgroundColor: 'transparent',
@@ -139,10 +147,11 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   textBase: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: 0.3,
     ...(isLargeScreen && {
-      fontSize: 15,
+      fontSize: 16,
     }),
   },
   primaryText: {

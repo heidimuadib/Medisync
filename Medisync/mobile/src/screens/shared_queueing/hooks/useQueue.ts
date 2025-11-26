@@ -43,8 +43,11 @@ export const useDoctorQueue = (
   const [stats, setStats] = useState<DoctorQueueStats>({
     total: 0,
     waiting: 0,
-    inConsultation: 0,
-    finished: 0,
+    arrived: 0,
+    calling: 0,
+    serving: 0,
+    done: 0,
+    cancelled: 0,
     walkInCount: 0,
     scheduledCount: 0,
   });
@@ -196,10 +199,15 @@ export const usePatientQueue = (
   const [stats, setStats] = useState<PatientQueueStats>({
     total: 0,
     waiting: 0,
-    inConsultation: 0,
-    finished: 0,
+    arrived: 0,
+    calling: 0,
+    serving: 0,
+    done: 0,
+    cancelled: 0,
     walkInCount: 0,
     scheduledCount: 0,
+    myPosition: 0,
+    isNext: false,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<QueueError | null>(null);
@@ -222,7 +230,7 @@ export const usePatientQueue = (
       // Main fetch
       const queueStatus = await queueService.getPatientQueueStatus();
       // Also get the full queue list if patient is in queue
-      let queueListData = { queue: [] };
+      let queueListData: { queue: any[] } = { queue: [] };
       if (queueStatus && queueStatus.joined) {
         try {
           queueListData = await queueService.getPatientQueueList();
@@ -255,6 +263,7 @@ export const usePatientQueue = (
           updatedAt: queueStatus.updatedAt || queueStatus.updated_at || new Date().toISOString(),
           doctor: {
             id: queueStatus.doctorId || queueStatus.doctor_id || 'temp-doctor-id',
+            userId: queueStatus.doctorUserId || queueStatus.doctorId || queueStatus.doctor_id || 'temp-doctor-id',
             firstName: queueStatus.doctorName?.split(' ')[0] || 'Unknown',
             lastName: queueStatus.doctorName?.split(' ').slice(1).join(' ') || 'Doctor',
             specialization: queueStatus.department || queueStatus.specialization,
@@ -288,8 +297,11 @@ export const usePatientQueue = (
         setStats({
           total: 1,
           waiting: queueStatus.status === QueueStatus.WAITING ? 1 : 0,
-          inConsultation: queueStatus.status === QueueStatus.SERVING ? 1 : 0,
-          finished: queueStatus.status === QueueStatus.DONE ? 1 : 0,
+          arrived: queueStatus.status === QueueStatus.ARRIVED ? 1 : 0,
+          calling: queueStatus.status === QueueStatus.CALLING ? 1 : 0,
+          serving: queueStatus.status === QueueStatus.SERVING ? 1 : 0,
+          done: queueStatus.status === QueueStatus.DONE ? 1 : 0,
+          cancelled: queueStatus.status === QueueStatus.CANCELLED ? 1 : 0,
           walkInCount: (queueStatus.queueType||queueStatus.type)===QueueType.WALK_IN?1:0,
           scheduledCount:(queueStatus.queueType||queueStatus.type)===QueueType.SCHEDULED?1:0,
           myPosition:queueStatus.peopleAhead?queueStatus.peopleAhead+1:1,
@@ -307,10 +319,15 @@ export const usePatientQueue = (
           setStats({
             total: 0,
             waiting: 0,
-            inConsultation: 0,
-            finished: 0,
+            arrived: 0,
+            calling: 0,
+            serving: 0,
+            done: 0,
+            cancelled: 0,
             walkInCount: 0,
             scheduledCount: 0,
+            myPosition: 0,
+            isNext: false,
           });
         } else if (pendingAction) {
           // Skip as per ignore logic
@@ -343,6 +360,8 @@ export const usePatientQueue = (
   // Return
   return {
     status: queue[0]||{},
+    queue,
+    stats,
     loading,
     error,
     refreshQueue,
@@ -363,10 +382,15 @@ export const useStaffQueue = (
   const [stats, setStats] = useState<StaffQueueStats>({
     total: 0,
     waiting: 0,
-    inConsultation: 0,
-    finished: 0,
+    arrived: 0,
+    calling: 0,
+    serving: 0,
+    done: 0,
+    cancelled: 0,
     walkInCount: 0,
     scheduledCount: 0,
+    pendingApprovals: 0,
+    completedToday: 0,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<QueueError | null>(null);
@@ -485,7 +509,8 @@ export const useQueueActions = (userRole: UserRole) => {
     try {
       setLoading(true);
       setError(null);
-      await queueService.callNextPatient();
+      // await queueService.callNextPatient();
+      throw new Error("Not implemented");
     } catch (err) {
       const error = err as QueueError;
       setError(error);
@@ -501,7 +526,7 @@ export const useQueueActions = (userRole: UserRole) => {
     try {
       setLoading(true);
       setError(null);
-      await queueService.markPatientAsFinished(queueEntryId);
+      await queueService.markPatientAsDone(queueEntryId);
     } catch (err) {
       const error = err as QueueError;
       setError(error);
@@ -522,7 +547,6 @@ export const useQueueActions = (userRole: UserRole) => {
     } catch (err) {
       const error = err as QueueError;
       setError(error);
-      Alert.alert('Error', `Failed to join queue: ${error.message}`);
       throw error; // Re-throw the error so the caller can handle it
     } finally {
       setLoading(false);

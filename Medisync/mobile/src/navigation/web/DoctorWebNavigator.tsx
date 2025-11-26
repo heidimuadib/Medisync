@@ -102,7 +102,7 @@ function NavigatorInner() {
               >
                   <Icon 
                     size={14} 
-                    {...({ color: activeScreen === item.id ? '#ffffff' : '#ecf0f1' } as any)}
+                    {...({ color: activeScreen === item.id ? '#16a34a' : '#94a3b8' } as any)}
                     style={styles.topNavIcon}
                   />
                 <Text style={[
@@ -159,7 +159,7 @@ function NavigatorInner() {
             >
                 <Icon 
                   size={20} 
-                  {...({ color: activeScreen === item.id ? '#27ae60' : '#7f8c8d' } as any)}
+                  {...({ color: activeScreen === item.id ? '#3b82f6' : '#94a3b8' } as any)}
                   style={styles.bottomNavIcon}
                 />
               <Text style={[
@@ -189,15 +189,19 @@ export default function DoctorWebNavigator() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#f8fafc',
     position: 'relative',
   },
   topNav: {
-    backgroundColor: '#2c3e50',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
+    backgroundColor: '#ffffff',
+    paddingVertical: 14,
+    paddingHorizontal: 28,
     borderBottomWidth: 1,
-    borderBottomColor: '#34495e',
+    borderBottomColor: '#e2e8f0',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -210,11 +214,11 @@ const styles = StyleSheet.create({
   appTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#ffffff',
+    color: '#0f172a',
   },
   appSubtitle: {
     fontSize: 12,
-    color: '#bdc3c7',
+    color: '#64748b',
   },
   topNavMenu: {
     flexDirection: 'row',
@@ -238,11 +242,11 @@ const styles = StyleSheet.create({
   },
   topNavLabel: {
     fontSize: 13,
-    color: '#ecf0f1',
+    color: '#64748b',
     fontWeight: '500',
   },
   activeTopNavLabel: {
-    color: '#ffffff',
+    color: '#16a34a',
     fontWeight: '600',
   },
   topNavActions: {
@@ -310,13 +314,13 @@ const styles = StyleSheet.create({
   },
   bottomNavLabel: {
     fontSize: 12,
-    color: '#7f8c8d',
+    color: '#94a3b8',
     fontWeight: '600',
     textAlign: 'center',
     marginTop: 4,
   },
   activeBottomNavLabel: {
-    color: '#27ae60',
+    color: '#3b82f6',
   },
 });
 

@@ -136,6 +136,8 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   } = useQueueActions(UserRole.PATIENT);
 
   const [showJoinModal, setShowJoinModal] = useState(false);
+  const [showQueueClosedModal, setShowQueueClosedModal] = useState(false);
+  const [queueClosedMessage, setQueueClosedMessage] = useState('');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'warning' | 'info'; visible: boolean }>({
     message: '',
     type: 'info',
@@ -424,11 +426,18 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
 
         const errorMessage = error.response?.data?.message || error.message || 'Failed to create queue entry. Please try again.';
 
-        setToast({
-          message: errorMessage,
-          type: 'error',
-          visible: true,
-        });
+        // Show modal for queue time restrictions (before 8 AM or after 12 PM)
+        if (errorMessage.includes('closed') || errorMessage.includes('not yet open') || errorMessage.includes('8:00') || errorMessage.includes('12:00')) {
+          setQueueClosedMessage(errorMessage);
+          setShowQueueClosedModal(true);
+        } else {
+          // Show toast for other errors
+          setToast({
+            message: errorMessage,
+            type: 'error',
+            visible: true,
+          });
+        }
       }
       return;
     }
@@ -506,11 +515,20 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         return;
       }
 
-      setToast({
-        message: 'Failed to join queue. Please try again.',
-        type: 'error',
-        visible: true,
-      });
+      const errorMessage = error.message || 'Failed to join queue. Please try again.';
+      
+      // Show modal for queue time restrictions (before 8 AM or after 12 PM)
+      if (errorMessage.includes('closed') || errorMessage.includes('not yet open') || errorMessage.includes('8:00') || errorMessage.includes('12:00')) {
+        setQueueClosedMessage(errorMessage);
+        setShowQueueClosedModal(true);
+      } else {
+        // Show toast for other errors
+        setToast({
+          message: errorMessage,
+          type: 'error',
+          visible: true,
+        });
+      }
     }
   };
 
@@ -753,7 +771,32 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         onCompleteProfile={() => { }}
       />
 
-
+      {/* Queue Closed Modal */}
+      <Modal
+        visible={showQueueClosedModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowQueueClosedModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>⚠️ Queue Closed</Text>
+            </View>
+            <View style={styles.modalBody}>
+              <Text style={styles.modalMessage}>{queueClosedMessage}</Text>
+            </View>
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={styles.modalButton}
+                onPress={() => setShowQueueClosedModal(false)}
+              >
+                <Text style={styles.modalButtonText}>OK</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <QueueToast toast={toast} hideToast={hideToast} />
     </View>
@@ -885,6 +928,61 @@ const styles = StyleSheet.create({
   emptyState: {
     alignItems: 'center',
     paddingVertical: 20,
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  modalHeader: {
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#0f172a',
+    textAlign: 'center',
+  },
+  modalBody: {
+    padding: 20,
+  },
+  modalMessage: {
+    fontSize: 16,
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 24,
+  },
+  modalFooter: {
+    padding: 20,
+    paddingTop: 0,
+  },
+  modalButton: {
+    backgroundColor: '#3b82f6',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  modalButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#ffffff',
   },
   cardsSection: {
     paddingHorizontal: 4,

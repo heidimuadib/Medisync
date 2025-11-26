@@ -1,8 +1,10 @@
 import React, { useMemo, useCallback } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, FlatList, StyleSheet, ListRenderItem } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, FlatList, StyleSheet, ListRenderItem, Platform } from 'react-native';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
+import { Stethoscope, Award, Star, DollarSign, Clock, MapPin, CheckCircle2, ShieldCheck } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 interface DoctorPickerProps {
   selectedDoctor: Doctor | null;
@@ -87,59 +89,75 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
         )}
 
               <TouchableOpacity
-                onPress={() => onSelect(doc)}
-          activeOpacity={0.7}
-          delayPressIn={0}
-          delayPressOut={0}
-                style={[
-                  styles.doctorCard,
-                  {
-                    backgroundColor: active ? '#EFF6FF' : '#FFFFFF',
-              borderColor: '#E5E7EB',
-              borderWidth: active ? 0 : 1,
-                  }
-                ]}
-              >
-                {/* White-Blue Gradient Overlay */}
-                <View style={[
-                  styles.gradientOverlay,
-                  {
-                    backgroundColor: active 
-                      ? 'rgba(59, 130, 246, 0.05)' 
-                      : 'rgba(255, 255, 255, 0.8)',
-                  }
-                ]} />
+                  onPress={() => onSelect(doc)}
+                  activeOpacity={0.95}
+                  style={[
+                    styles.doctorCard,
+                    {
+                      backgroundColor: active ? '#FFFFFF' : '#FFFFFF',
+                      borderColor: active ? appointmentTheme.colors.primary : '#E5E7EB',
+                      borderWidth: active ? 2 : 1,
+                    }
+                  ]}
+                >
+                  {/* Modern Gradient Overlay */}
+                  {active && (
+                    <LinearGradient
+                      colors={['rgba(59, 130, 246, 0.08)', 'rgba(147, 197, 253, 0.04)', 'rgba(255, 255, 255, 0.02)']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.gradientOverlay}
+                    />
+                  )}
                 
                 {/* Card Content */}
                 <View style={styles.cardContent}>
-                  {/* Profile Image Section */}
+                  {/* Profile Image Section with Verification Badge */}
                   <View style={styles.profileSection}>
-                    <ProfileImage 
-                      user={doc} 
-                      size={64} 
-                      backgroundColor={active ? appointmentTheme.colors.primary : '#6B7280'}
-                      textColor={appointmentTheme.colors.white}
-                      showBorder={true}
-                      borderColor={active ? appointmentTheme.colors.primary : '#E5E7EB'}
-                    />
+                    <View style={styles.profileImageContainer}>
+                      <ProfileImage 
+                        user={doc} 
+                        size={68} 
+                        backgroundColor={active ? appointmentTheme.colors.primary : '#6B7280'}
+                        textColor={appointmentTheme.colors.white}
+                        showBorder={true}
+                        borderColor={active ? appointmentTheme.colors.primary : '#E5E7EB'}
+                      />
+                      {/* Verification Badge */}
+                      <View style={[
+                        styles.verificationBadge,
+                        { backgroundColor: active ? '#10B981' : '#3B82F6' }
+                      ]}>
+                        <ShieldCheck size={12} {...({ color: '#FFFFFF', strokeWidth: 3 } as any)} />
+                      </View>
+                    </View>
                   </View>
                   
                   {/* Doctor Info Section */}
                   <View style={styles.infoSection}>
-                    <Text style={[
-                      styles.doctorName,
-                      { color: active ? appointmentTheme.colors.primary : '#1F2937' }
-                    ]}>
-                      👨‍⚕️ Dr. {doc.firstName} {doc.lastName}
-                    </Text>
+                    <View style={styles.doctorNameRow}>
+                      <Text style={[
+                        styles.doctorName,
+                        { color: active ? appointmentTheme.colors.primary : '#1F2937' }
+                      ]}>
+                        Dr. {doc.firstName} {doc.lastName}
+                      </Text>
+                      {active && (
+                        <CheckCircle2 size={18} {...({ color: appointmentTheme.colors.primary, strokeWidth: 2.5 } as any)} />
+                      )}
+                    </View>
                     
                     {!!doc.specialization && (
                       <View style={styles.specializationContainer}>
+                        <Stethoscope 
+                          size={14} 
+                          {...({ color: active ? '#3B82F6' : '#6B7280', strokeWidth: 2 } as any)}
+                        />
                         <Text style={[
                           styles.specialization,
                           { color: active ? '#3B82F6' : '#6B7280' }
                         ]}>
-                          🩺 {doc.specialization}
+                          {doc.specialization}
                         </Text>
                       </View>
                     )}
@@ -147,11 +165,15 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
               {/* Clinic Info */}
               {doc.clinic && (
                       <View style={styles.contactInfo}>
+                        <MapPin 
+                          size={12} 
+                          {...({ color: active ? '#3B82F6' : '#6B7280', strokeWidth: 2 } as any)}
+                        />
                         <Text style={[
                           styles.contactText,
                           { color: active ? '#3B82F6' : '#6B7280' }
                         ]}>
-                    🏥 {doc.clinic}
+                          {doc.clinic}
                         </Text>
                       </View>
                     )}
@@ -161,39 +183,51 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                       {doc.experience && (
                         <View style={[
                           styles.infoBadge,
-                          { backgroundColor: active ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.1)' }
+                          { 
+                            backgroundColor: active ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.1)',
+                            borderColor: active ? 'rgba(59, 130, 246, 0.3)' : 'rgba(59, 130, 246, 0.2)'
+                          }
                         ]}>
+                          <Award size={11} {...({ color: active ? '#1D4ED8' : '#3B82F6', strokeWidth: 2.5 } as any)} />
                           <Text style={[
                             styles.infoBadgeText,
                             { color: active ? '#1D4ED8' : '#3B82F6' }
                           ]}>
-                            🏥 {doc.experience} years exp
+                            {doc.experience} years
                           </Text>
                         </View>
                       )}
                       {doc.rating && (
                         <View style={[
                           styles.infoBadge,
-                          { backgroundColor: active ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.1)' }
+                          { 
+                            backgroundColor: active ? 'rgba(245, 158, 11, 0.15)' : 'rgba(245, 158, 11, 0.1)',
+                            borderColor: active ? 'rgba(245, 158, 11, 0.3)' : 'rgba(245, 158, 11, 0.2)'
+                          }
                         ]}>
+                          <Star size={11} {...({ color: active ? '#D97706' : '#F59E0B', strokeWidth: 2.5, fill: active ? '#F59E0B' : 'none' } as any)} />
                           <Text style={[
                             styles.infoBadgeText,
-                            { color: active ? '#047857' : '#10B981' }
+                            { color: active ? '#D97706' : '#F59E0B' }
                           ]}>
-                            ⭐ {doc.rating}
+                            {doc.rating}
                           </Text>
                         </View>
                       )}
                       {doc.consultationFee && (
                         <View style={[
                           styles.infoBadge,
-                          { backgroundColor: active ? 'rgba(245, 158, 11, 0.15)' : 'rgba(245, 158, 11, 0.1)' }
+                          { 
+                            backgroundColor: active ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.1)',
+                            borderColor: active ? 'rgba(16, 185, 129, 0.3)' : 'rgba(16, 185, 129, 0.2)'
+                          }
                         ]}>
+                          <DollarSign size={11} {...({ color: active ? '#047857' : '#10B981', strokeWidth: 2.5 } as any)} />
                           <Text style={[
                             styles.infoBadgeText,
-                            { color: active ? '#B45309' : '#F59E0B' }
+                            { color: active ? '#047857' : '#10B981' }
                           ]}>
-                            💰 ₱{doc.consultationFee}
+                            ₱{doc.consultationFee}
                           </Text>
                         </View>
                       )}
@@ -203,13 +237,21 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                     <View style={styles.availabilityContainer}>
                       <View style={[
                         styles.availabilityBadge,
-                        { backgroundColor: active ? '#D1FAE5' : '#F0FDF4' }
+                        { 
+                          backgroundColor: active ? '#D1FAE5' : '#F0FDF4',
+                          borderColor: active ? '#10B981' : '#86EFAC'
+                        }
                       ]}>
+                        <View style={[
+                          styles.availabilityDot,
+                          { backgroundColor: active ? '#047857' : '#10B981' }
+                        ]} />
+                        <Clock size={11} {...({ color: active ? '#047857' : '#10B981', strokeWidth: 2.5 } as any)} />
                         <Text style={[
                           styles.availabilityText,
                           { color: active ? '#047857' : '#10B981' }
                         ]}>
-                          🟢 Available Today
+                          Available Today
                         </Text>
                       </View>
                     </View>
@@ -263,15 +305,15 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
 
 const styles = StyleSheet.create({
   doctorCard: {
-    borderRadius: 16,
+    borderRadius: 24,
     marginBottom: appointmentTheme.spacing.md,
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
   },
   gradientOverlay: {
     position: 'absolute',
@@ -279,19 +321,39 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderRadius: 16,
+    borderRadius: 24,
   },
   cardContent: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: appointmentTheme.spacing.lg,
-    paddingLeft: appointmentTheme.spacing.sm,
+    paddingVertical: 18,
+    paddingLeft: appointmentTheme.spacing.md,
     paddingRight: appointmentTheme.spacing.md,
     position: 'relative',
     zIndex: 1,
   },
   profileSection: {
-    marginRight: appointmentTheme.spacing.sm,
+    marginRight: appointmentTheme.spacing.md,
+  },
+  profileImageContainer: {
+    position: 'relative',
+  },
+  verificationBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
   },
   infoSection: {
     flex: 1,
@@ -299,28 +361,39 @@ const styles = StyleSheet.create({
     paddingTop: appointmentTheme.spacing.xs,
     paddingRight: appointmentTheme.spacing.xl,
   },
-  doctorName: {
-    fontSize: 16,
-    fontWeight: '700',
+  doctorNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginBottom: 6,
-    letterSpacing: 0.5,
-    lineHeight: 30,
-    minHeight: 26,
+  },
+  doctorName: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    lineHeight: 22,
   },
   specializationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     marginBottom: 6,
   },
   specialization: {
-    fontSize: 14,
-    fontWeight: '500',
-    fontStyle: 'italic',
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
   contactInfo: {
-    marginBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 6,
   },
   contactText: {
     fontSize: 12,
     fontWeight: '500',
+    letterSpacing: 0.1,
   },
   additionalInfo: {
     flexDirection: 'row',
@@ -329,27 +402,50 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   infoBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.2)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
   },
   infoBadgeText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   availabilityContainer: {
     marginTop: 4,
   },
   availabilityBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1.5,
     alignSelf: 'flex-start',
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  availabilityDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   availabilityText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });

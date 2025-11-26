@@ -539,9 +539,23 @@ router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res
       return res.status(400).json({ message: 'You can only start consultation if patient is ARRIVED or CALLED.' });
     }
 
-    // Only allow if NO other SERVING for this doctor
+    await pool.query(
+      `UPDATE queue
+       SET status = 'DONE',
+           consultation_end_time = COALESCE(consultation_end_time, NOW()),
+           updated_at = NOW()
+       WHERE doctor_id = $1
+         AND status = 'SERVING'
+         AND queue_date < CURRENT_DATE`,
+      [cur.doctor_id]
+    );
+
+    // Only allow if NO other SERVING for this doctor today
     const servingExists = await pool.query(
-      'SELECT id FROM queue WHERE doctor_id = $1 AND status = $2',
+      `SELECT id FROM queue 
+       WHERE doctor_id = $1 
+         AND status = $2 
+         AND queue_date = CURRENT_DATE`,
       [cur.doctor_id, 'SERVING']
     );
     if (servingExists.rowCount && servingExists.rowCount > 0) {

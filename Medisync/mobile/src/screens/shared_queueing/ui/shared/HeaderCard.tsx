@@ -52,6 +52,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10, // Further reduced from 12 to 10 (compressed by ~15%)
     paddingHorizontal: 20,
     backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
     shadowColor: '#3B82F6',
     shadowOffset: { width: 0, height: 2 }, // Softer shadow
     shadowOpacity: 0.08, // Enhanced opacity

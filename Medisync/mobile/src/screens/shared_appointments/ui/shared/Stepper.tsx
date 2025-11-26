@@ -1,6 +1,8 @@
-import React from 'react';
-import { View, Text, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, useWindowDimensions, Animated, Platform } from 'react-native';
 import { appointmentTheme, commonStyles } from '../../theme';
+import { CheckCircle2 } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 type Step = {
   key: string;
@@ -17,6 +19,43 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
   const isSmallScreen = width < 400;
   const isVerySmallScreen = width < 350;
   
+  // Animated progress bar
+  const progressAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  
+  useEffect(() => {
+    // Animate progress bar
+    Animated.spring(progressAnim, {
+      toValue: ((current + 1) / steps.length) * 100,
+      useNativeDriver: false,
+      tension: 40,
+      friction: 8,
+    }).start();
+    
+    // Pulse animation for active step
+    const pulseAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.1,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    
+    pulseAnimation.start();
+    
+    // Cleanup animation on unmount
+    return () => {
+      pulseAnimation.stop();
+    };
+  }, [current, progressAnim, pulseAnim]);
+  
   // Modern compact sizes
   const circleSize = isVerySmallScreen ? 24 : isSmallScreen ? 28 : 30;
   const fontSize = isVerySmallScreen ? 9 : isSmallScreen ? 10 : 11;
@@ -27,32 +66,41 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
   return (
     <View style={{
       backgroundColor: appointmentTheme.colors.white,
-      borderRadius: 12,
-      padding: padding,
+      borderRadius: 16,
+      padding: padding + 4,
       marginHorizontal: marginHorizontal,
-      marginVertical: appointmentTheme.spacing.xs,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 4,
-      elevation: 2,
+      marginVertical: appointmentTheme.spacing.sm,
+      shadowColor: '#3B82F6',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.12,
+      shadowRadius: 8,
+      elevation: 4,
       borderWidth: 1,
-      borderColor: '#E5E7EB',
+      borderColor: '#E0E7FF',
+      overflow: 'hidden',
     }}>
-      {/* Modern Progress Bar */}
+      {/* Animated Modern Progress Bar */}
       <View style={{
-        height: 2,
+        height: 4,
         backgroundColor: '#F3F4F6',
-        borderRadius: 1,
-        marginBottom: isSmallScreen ? appointmentTheme.spacing.xs : appointmentTheme.spacing.sm,
+        borderRadius: 2,
+        marginBottom: isSmallScreen ? appointmentTheme.spacing.sm : appointmentTheme.spacing.md,
         overflow: 'hidden',
       }}>
-        <View style={{
+        <Animated.View style={{
           height: '100%',
-          width: `${((current + 1) / steps.length) * 100}%`,
-          backgroundColor: appointmentTheme.colors.primary,
-          borderRadius: 1,
-        }} />
+          width: progressAnim.interpolate({
+            inputRange: [0, 100],
+            outputRange: ['0%', '100%'],
+          }),
+        }}>
+          <LinearGradient
+            colors={['#3B82F6', '#2563EB', '#1D4ED8']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{ height: '100%', borderRadius: 2 }}
+          />
+        </Animated.View>
       </View>
 
       {/* Steps Row - Responsive Layout */}
@@ -77,52 +125,82 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
                 marginBottom: isVerySmallScreen ? appointmentTheme.spacing.sm : 0,
               }
             ]}>
-              {/* Modern Step Circle */}
-              <View
+              {/* Modern Animated Step Circle */}
+              <Animated.View
                 style={[
                   {
                     width: circleSize,
                     height: circleSize,
                     borderRadius: circleSize / 2,
-                    backgroundColor: isCompleted 
-                      ? '#10B981' 
-                      : isActive 
-                      ? appointmentTheme.colors.primary 
-                      : '#F3F4F6',
                     justifyContent: 'center',
                     alignItems: 'center',
-                    borderWidth: isCompleted || isActive ? 2 : 1,
-                    borderColor: isCompleted 
-                      ? '#10B981' 
-                      : isActive 
-                      ? appointmentTheme.colors.primary 
-                      : '#D1D5DB',
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: 0.1,
-                    shadowRadius: 2,
-                    elevation: 1,
+                    transform: isActive ? [{ scale: pulseAnim }] : [],
                   }
                 ]}
               >
                 {isCompleted ? (
-                  <Text style={{ 
-                    color: appointmentTheme.colors.white, 
-                    fontWeight: '700',
-                    fontSize: fontSize,
+                  <View style={{
+                    width: circleSize,
+                    height: circleSize,
+                    borderRadius: circleSize / 2,
+                    backgroundColor: '#10B981',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    shadowColor: '#10B981',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.3,
+                    shadowRadius: 4,
+                    elevation: 3,
                   }}>
-                    ✓
-                  </Text>
+                    <CheckCircle2 size={fontSize + 4} {...({ color: '#FFFFFF', strokeWidth: 3 } as any)} />
+                  </View>
+                ) : isActive ? (
+                  <LinearGradient
+                    colors={['#3B82F6', '#2563EB']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={{
+                      width: circleSize,
+                      height: circleSize,
+                      borderRadius: circleSize / 2,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      shadowColor: '#3B82F6',
+                      shadowOffset: { width: 0, height: 3 },
+                      shadowOpacity: 0.4,
+                      shadowRadius: 6,
+                      elevation: 4,
+                    }}
+                  >
+                    <Text style={{ 
+                      color: appointmentTheme.colors.white, 
+                      fontWeight: '700',
+                      fontSize: fontSize,
+                    }}>
+                      {index + 1}
+                    </Text>
+                  </LinearGradient>
                 ) : (
-                  <Text style={{ 
-                    color: isActive ? appointmentTheme.colors.white : appointmentTheme.colors.text.secondary, 
-                    fontWeight: '700',
-                    fontSize: fontSize,
+                  <View style={{
+                    width: circleSize,
+                    height: circleSize,
+                    borderRadius: circleSize / 2,
+                    backgroundColor: '#F3F4F6',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderWidth: 1,
+                    borderColor: '#D1D5DB',
                   }}>
-                    {index + 1}
-                  </Text>
+                    <Text style={{ 
+                      color: appointmentTheme.colors.text.secondary, 
+                      fontWeight: '700',
+                      fontSize: fontSize,
+                    }}>
+                      {index + 1}
+                    </Text>
+                  </View>
                 )}
-              </View>
+              </Animated.View>
               
               {/* Modern Step Label */}
               <Text style={{ 

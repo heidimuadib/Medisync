@@ -2,8 +2,10 @@
 export { default as Logo } from './components/Logo';
 export { default as Input } from './components/Input';
 export { default as PasswordInput } from './components/PasswordInput';
+export { default as FloatingLabelInput } from './components/FloatingLabelInput';
 export { default as Button } from './components/Button';
 export { default as LinkButton } from './components/LinkButton';
+export { default as GoogleButton } from './components/GoogleButton';
 
 export { default as ScreenLayout } from './components/ScreenLayout';
 export { default as ContentSection } from './components/ContentSection';

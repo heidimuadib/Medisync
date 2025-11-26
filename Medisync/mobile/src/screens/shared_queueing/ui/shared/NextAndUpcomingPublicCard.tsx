@@ -756,12 +756,11 @@ const styles = StyleSheet.create({
     fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
     ...Platform.select({
       web: {
-        background: 'linear-gradient(135deg, #7DD3FC 0%, #38BDF8 25%, #0EA5E9 50%, #0284C7 75%, #0369A1 100%)',
-        WebkitBackgroundClip: 'text',
-        WebkitTextFillColor: 'transparent',
-        backgroundClip: 'text',
-        textShadow: '0 2px 10px rgba(14, 165, 233, 0.2)',
-        filter: 'drop-shadow(0 0 5px rgba(14, 165, 233, 0.25))',
+        // Use solid color text on web to avoid blurred appearance on some browsers
+        color: '#0EA5E9',
+        WebkitTextFillColor: '#0EA5E9',
+        textShadow: 'none',
+        filter: 'none',
       },
     }),
   },

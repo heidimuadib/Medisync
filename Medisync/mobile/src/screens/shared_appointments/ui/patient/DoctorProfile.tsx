@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView, Dimensions } from 'react-native';
 import { appointmentTheme } from '../../theme';
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import { Stethoscope, Clock, Star, Award, DollarSign, Phone, MapPin, X, Info, Calendar } from 'lucide-react-native';
 import { getProfilePictureUrl } from '../../../../services/userService';
 
 const window = Dimensions.get('window');
@@ -94,7 +94,7 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
       <View style={styles.header}>
         {onClose && (
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={28} color="#1f2937" />
+            <X size={24} {...({ color: '#1f2937' } as any)} />
           </TouchableOpacity>
         )}
       </View>
@@ -133,14 +133,14 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
           Dr. {doctor.firstName} {doctor.lastName}
         </Text>
         <View style={styles.specializationPill}>
-          <MaterialIcons name="medical-services" size={18} color="white" style={{ marginRight: 4 }} />
+          <Stethoscope size={16} {...({ color: 'white', strokeWidth: 2.5 } as any)} style={{ marginRight: 6 }} />
           <Text style={styles.specializationText}>
             {doctor.specialization || 'Specialist'}
           </Text>
         </View>
         {/* Schedules */}
         <View style={styles.scheduleSection}>
-          <MaterialIcons name="schedule" size={22} color={appointmentTheme.colors.primary} style={{marginRight:6}}/>
+          <Clock size={20} {...({ color: appointmentTheme.colors.primary, strokeWidth: 2.5 } as any)} style={{marginRight:8}}/>
           <View style={{flex:1}}>
             <Text style={styles.scheduleHeader}>Schedules</Text>
             {scheduleRows.length === 0 ? (
@@ -153,11 +153,14 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
         {/* Ratings */}
         <View style={styles.ratingsRow}>
           {[...Array(5)].map((_, i) => (
-            <MaterialIcons
+            <Star
               key={i}
-              name={doctor.rating && doctor.rating > i ? 'star' : 'star-border'}
-              size={20}
-              color={appointmentTheme.colors.primary}
+              size={18}
+              {...({ 
+                color: appointmentTheme.colors.primary, 
+                fill: doctor.rating && doctor.rating > i ? appointmentTheme.colors.primary : 'none',
+                strokeWidth: 2
+              } as any)}
             />
           ))}
           <Text style={styles.reviewsText}>
@@ -168,7 +171,7 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
         <View style={styles.card}>
           {/* Bio */}
           <View style={styles.infoItem}>
-            <Ionicons name="information-circle-outline" size={18} color={appointmentTheme.colors.text.muted} style={styles.infoIcon} />
+            <Info size={18} {...({ color: appointmentTheme.colors.text.muted } as any)} style={styles.infoIcon} />
             <Text style={styles.infoLabel}>About</Text>
             <Text style={styles.infoText}>
               {doctor.bio || 'No bio provided.'}
@@ -176,13 +179,13 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
           </View>
           {/* Experience */}
           <View style={styles.infoItem}>
-            <MaterialIcons name="badge" size={18} color={appointmentTheme.colors.text.muted} style={styles.infoIcon} />
+            <Award size={18} {...({ color: appointmentTheme.colors.text.muted } as any)} style={styles.infoIcon} />
             <Text style={styles.infoLabel}>Experience</Text>
             <Text style={styles.infoText}>{doctor.experience ? `${doctor.experience} years` : 'Not specified.'}</Text>
           </View>
           {/* Fee */}
           <View style={styles.infoItem}>
-            <MaterialIcons name="payments" size={18} color={appointmentTheme.colors.text.muted} style={styles.infoIcon} />
+            <DollarSign size={18} {...({ color: appointmentTheme.colors.text.muted } as any)} style={styles.infoIcon} />
             <Text style={styles.infoLabel}>Consultation Fee</Text>
             <Text style={styles.infoText}>₱{doctor.consultationFee ?? 'N/A'}</Text>
           </View>
@@ -193,7 +196,7 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
           <View style={styles.contactRow}>
             {doctor.phone && (
               <TouchableOpacity style={styles.contactBtn}>
-                <Ionicons name="call-outline" size={22} color={appointmentTheme.colors.primary} />
+                <Phone size={20} {...({ color: appointmentTheme.colors.primary, strokeWidth: 2.5 } as any)} />
                 <Text style={styles.contactBtnText}>Call</Text>
               </TouchableOpacity>
             )}
@@ -212,7 +215,7 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-            <MaterialIcons name="location-on" size={22} color={appointmentTheme.colors.primary} style={{marginRight:6, marginTop: 2}}/>
+            <MapPin size={20} {...({ color: appointmentTheme.colors.primary, strokeWidth: 2.5 } as any)} style={{marginRight:8, marginTop: 2}}/>
             <View style={{ flex: 1 }}>
               <Text style={[styles.infoText, { fontWeight: '700', marginBottom: 4 }]}>{doctor.clinic || 'No clinic name provided.'}</Text>
               <Text style={styles.infoText}>{doctor.address || 'No address provided.'}</Text>

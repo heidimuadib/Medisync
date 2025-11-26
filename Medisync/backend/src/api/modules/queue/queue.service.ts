@@ -227,25 +227,48 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
   // Check if already in queue for this appointment & date
   const exists = await pool.query(
     `SELECT 1 FROM queue WHERE appointment_id = $1 AND queue_date = $2`,
-      [appointmentId, todayStr]
+    [appointmentId, todayStr]
   );
   if ((exists?.rowCount || 0) > 0) {
-      return; // already in queue
+    return; // already in queue for this appointment
   }
 
-  // Insert into queue
+  // If there is already an active queue entry today for this patient+doctor
+  // (walk-in or otherwise), do NOT auto-join the appointment to avoid
+  // changing the existing entry type or creating duplicates.
+  const existingForPatient = await pool.query(
+    `SELECT id FROM queue
+     WHERE doctor_id = $1
+       AND patient_id = $2
+       AND queue_date = $3
+       AND status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [a.doctor_id, a.patient_id, todayStr]
+  );
+
+  if (existingForPatient.rowCount && existingForPatient.rowCount > 0) {
+    // Patient is already in today's queue for this doctor; respect the
+    // existing entry (e.g. walk-in) and do not auto-create/convert it.
+    return;
+  }
+
+  // Insert new appointment queue entry (no existing active queue found)
   const getQueueNum = await pool.query(
-      `SELECT get_next_queue_number($1, $2) as n`, [a.doctor_id, todayStr]
+    `SELECT get_next_queue_number($1, $2) as n`,
+    [a.doctor_id, todayStr]
   );
   const num = getQueueNum.rows[0].n;
-  
+
   const queueInsert = await pool.query(
     `INSERT INTO queue
       (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status, reason_for_visit, created_at, updated_at)
       VALUES ($1, $2, $3, 'appointment', $4, $5, 'WAITING', $6, NOW(), NOW())
-      RETURNING id`,
-      [a.patient_id, a.doctor_id, appointmentId, todayStr, num, a.reason_for_visit || 'Appointment today']
+      RETURNING id, queue_number`,
+    [a.patient_id, a.doctor_id, appointmentId, todayStr, num, a.reason_for_visit || 'Appointment today']
   );
+  const queueId: string = queueInsert.rows[0].id;
+  const queueNumber: number = queueInsert.rows[0].queue_number;
 
   // Emit real-time queue addition event
   const { socketService } = await import('../../../services/socket.service');
@@ -258,10 +281,10 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
       : 'Unknown Patient';
 
     socketService.emitToRoom('staff:all', 'queue:patient_joined', {
-      queueId: queueInsert.rows[0].id,
+      queueId,
       doctorUserId: doctorUser.rows[0].user_id,
       patientName,
-      queueNumber: num,
+      queueNumber,
       reason: 'auto_join_appointment',
       ts: Date.now()
     });

@@ -145,6 +145,20 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
     if (!doctorUserId) { return res.status(400).json({ message: 'Doctor ID is required' }); }
     
+    const timeCheckResult = await pool.query(`
+      SELECT 
+        (CURRENT_TIME < TIME '08:00') AS too_early,
+        (CURRENT_TIME >= TIME '12:00') AS too_late
+    `);
+    
+    if (timeCheckResult.rows[0]?.too_early) {
+      return res.status(400).json({ message: 'Walk-in queue is not yet open. Queue opens at 8:00 AM.' });
+    }
+    
+    if (timeCheckResult.rows[0]?.too_late) {
+      return res.status(400).json({ message: 'Walk-in queue is closed for today. New joins are accepted from 8:00 AM to 12:00 PM only.' });
+    }
+    
     let targetPatientId: string;
     
     // If patientId is provided, use that specific patient (for dependents)
@@ -782,6 +796,20 @@ export const createStaffQueue = async (req: Request, res: Response) => {
     if (!userId) {
       return res.status(401).json({ message: 'User not authenticated' });
     }
+    
+    const timeCheckResult = await pool.query(`
+      SELECT 
+        (CURRENT_TIME < TIME '08:00') AS too_early,
+        (CURRENT_TIME >= TIME '12:00') AS too_late
+    `);
+    
+    if (timeCheckResult.rows[0]?.too_early) {
+      return res.status(400).json({ message: 'Walk-in queue is not yet open. Queue opens at 8:00 AM.' });
+    }
+    
+    if (timeCheckResult.rows[0]?.too_late) {
+      return res.status(400).json({ message: 'Walk-in queue is closed for today. New joins are accepted from 8:00 AM to 12:00 PM only.' });
+    }
 
     const {
       patientEmail,
@@ -1003,17 +1031,41 @@ export const createStaffQueue = async (req: Request, res: Response) => {
     if (!actualDoctorId) {
       return res.status(400).json({ message: 'Doctor ID not found' });
     }
-    // Create queue entry with staff ID
-    const queueEntry = await queueService.addPatientToQueue(patientId, actualDoctorId, 'walk-in', reasonForVisit);
-    
-    // Update queue entry to set created_by_staff_id
-    await pool.query(
-      'UPDATE queue SET created_by_staff_id = $1 WHERE id = $2',
-      [userId, queueEntry.id]
+    // Before creating a new queue entry, check if patient is already in today's queue for this doctor
+    const existingQueueRes = await pool.query(
+      `SELECT * FROM queue
+       WHERE doctor_id = $1
+         AND patient_id = $2
+         AND queue_date = CURRENT_DATE
+         AND status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [actualDoctorId, patientId]
     );
-    
-    // Add created_by_staff_id to the returned queue entry
-    queueEntry.created_by_staff_id = userId;
+
+    let queueEntry: any;
+
+    if (existingQueueRes.rowCount && existingQueueRes.rowCount > 0) {
+      // Reuse existing queue entry (could be appointment or walk-in) to avoid duplicates
+      queueEntry = existingQueueRes.rows[0];
+    } else {
+      // Create new walk-in queue entry with staff ID
+      queueEntry = await queueService.addPatientToQueue(
+        patientId,
+        actualDoctorId,
+        'walk-in',
+        reasonForVisit
+      );
+
+      // Update queue entry to set created_by_staff_id
+      await pool.query(
+        'UPDATE queue SET created_by_staff_id = $1 WHERE id = $2',
+        [userId, queueEntry.id]
+      );
+
+      // Add created_by_staff_id to the returned queue entry
+      queueEntry.created_by_staff_id = userId;
+    }
 
     // Emit real-time updates
     try {

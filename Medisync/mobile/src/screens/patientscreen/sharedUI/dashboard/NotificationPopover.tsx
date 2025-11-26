@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Modal, Alert } from 'react-native';
+import { Bell } from 'lucide-react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
 import { secureStorage } from '../../../../utils/secureStorage';
@@ -170,7 +171,7 @@ export function NotificationPopover() {
         onPress={() => setIsOpen(true)}
         activeOpacity={0.7}
       >
-        <Text style={styles.bellIcon}>🔔</Text>
+        <Bell size={18} {...({ color: '#0f172a' } as any)} />
         {unreadCount > 0 && (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{unreadCount}</Text>
@@ -250,13 +251,16 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   bellButton: {
-    padding: 8,
+    width: 40,
+    height: 40,
     borderRadius: 20,
-    backgroundColor: 'transparent',
+    backgroundColor: '#ffffff',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   bellIcon: {
-    fontSize: 24,
-    color: 'white',
+    fontSize: 22,
+    color: '#0f172a',
   },
   badge: {
     position: 'absolute',

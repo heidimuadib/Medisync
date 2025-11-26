@@ -1,5 +1,6 @@
 import React, { useMemo, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, useWindowDimensions, Modal, TouchableOpacity, TextInput } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
@@ -13,6 +14,8 @@ import axios from 'axios';
 import { getApiUrl } from '../../../../utils/networkConfig';
 import { secureStorage } from '../../../../utils/secureStorage';
 import { MediSyncColors, commonStyles, getRoleBackgroundColor } from '../../theme';
+
+type StatusTab = 'ALL' | 'ACTIVE' | 'SERVING' | 'DONE';
 
 export default function DoctorQueueContainer() {
   const { user } = useAuth();
@@ -257,11 +260,12 @@ export default function DoctorQueueContainer() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState<QueueType | undefined>(undefined);
   // "Approved" default maps to ARRIVED status in queue system
-  const [selectedStatus, setSelectedStatus] = useState<QueueStatus | undefined>(QueueStatus.ARRIVED);
+  const [selectedStatus, setSelectedStatus] = useState<QueueStatus | undefined>(undefined);
   const [currentMonth, setCurrentMonth] = useState<number>(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState<number>(new Date().getFullYear());
   const [showTypeDropdown, setShowTypeDropdown] = useState(false);
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
+  const [statusTab, setStatusTab] = useState<StatusTab>('ACTIVE');
 
   // Sync filters to data source
   useEffect(() => {
@@ -284,7 +288,34 @@ export default function DoctorQueueContainer() {
     const normalized = Array.isArray(currentQueue) ? currentQueue : [];
     const filtered = normalized
       .filter((q: any) => {
-        // Status filter (default ARRIVED)
+        // High-level status segment filter
+        if (statusTab !== 'ALL') {
+          // Never show cancelled or skipped outside of the "All" segment
+          if (q.status === QueueStatus.CANCELLED || q.status === QueueStatus.SKIPPED) {
+            return false;
+          }
+
+          if (statusTab === 'ACTIVE') {
+            if (
+              q.status !== QueueStatus.ARRIVED &&
+              q.status !== QueueStatus.CALLING &&
+              q.status !== QueueStatus.SERVING
+            ) {
+              return false;
+            }
+          } else if (statusTab === 'SERVING') {
+            if (q.status !== QueueStatus.SERVING) return false;
+          } else if (statusTab === 'DONE') {
+            if (q.status !== QueueStatus.DONE) return false;
+          }
+        }
+
+        // Always hide WAITING status from doctor queue view (including ALL tab)
+        if (q.status === QueueStatus.WAITING) {
+          return false;
+        }
+
+        // Status filter from dropdown
         if (selectedStatus && q.status !== selectedStatus) return false;
         // Type filter (walk-in or scheduled)
         if (selectedType && (q.type !== selectedType)) return false;
@@ -299,7 +330,7 @@ export default function DoctorQueueContainer() {
       })
       .sort((a: any, b: any) => (a.queueNumber || a.queue_number) - (b.queueNumber || b.queue_number));
     return filtered;
-  }, [currentQueue, selectedStatus, selectedType, searchQuery]);
+  }, [currentQueue, selectedStatus, selectedType, searchQuery, statusTab]);
   
   const nowServing = useMemo(() => currentQueue.find((q: any) => q.status === 'SERVING'), [currentQueue]);
 
@@ -309,11 +340,12 @@ export default function DoctorQueueContainer() {
       flex: 1,
       backgroundColor: '#f8fafc',
       width: '100%' as const,
-      maxWidth: (Platform.OS === 'web' ? 1165 : (layoutConfig.containerMaxWidth as any)),
+      maxWidth: (Platform.OS === 'web' ? '100%' : (layoutConfig.containerMaxWidth as any)),
       alignSelf: 'center' as const,
-      paddingHorizontal: layoutConfig.paddingHorizontal,
+      paddingHorizontal: Platform.OS === 'web' ? 12 : 12,
     },
     scrollContent: {
+      paddingTop: 20,
       paddingBottom: 20,
       paddingHorizontal: 0,
     },
@@ -353,7 +385,7 @@ export default function DoctorQueueContainer() {
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
       >
-        {/* Header removed */}
+        {/* Header intentionally omitted – focus on Now Serving and queue list */}
         {!doctorId ? <Text style={styles.error}>Missing doctor ID (user context not loaded)</Text> : null}
         {error ? <Text style={styles.error}>{error.message}</Text> : null}
         {loading ? (
@@ -379,13 +411,16 @@ export default function DoctorQueueContainer() {
             <View style={styles.filtersCard}>
               <View style={styles.filtersRow}>
                 <View style={styles.searchWrap}>
-                  <TextInput
-                    placeholder="Search patient or #"
-                    placeholderTextColor="#94a3b8"
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                    style={styles.searchInput}
-                  />
+                  <View style={styles.searchInputContainer}>
+                    <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
+                    <TextInput
+                      placeholder="Search patients by name or queue number..."
+                      placeholderTextColor="#94a3b8"
+                      value={searchQuery}
+                      onChangeText={setSearchQuery}
+                      style={styles.searchInput}
+                    />
+                  </View>
                 </View>
               </View>
               <View style={styles.filtersRowNoWrap}>
@@ -418,8 +453,7 @@ export default function DoctorQueueContainer() {
                     )}
                   </View>
                 </View>
-                <View style={styles.filterGroupHalf}
-                >
+                <View style={styles.filterGroupHalf}>
                   <Text style={styles.filterLabel}>Status</Text>
                   <View style={styles.dropdownContainer}>
                     <TouchableOpacity
@@ -427,25 +461,16 @@ export default function DoctorQueueContainer() {
                       onPress={() => setShowStatusDropdown(prev => !prev)}
                     >
                       <Text style={styles.dropdownSelectedText}>
-                        {selectedStatus ? getQueueStatusLabel(selectedStatus) : 'All'}
+                        {statusTab === 'ALL'
+                          ? 'All'
+                          : statusTab === 'ACTIVE'
+                          ? 'Active'
+                          : statusTab === 'SERVING'
+                          ? 'Serving'
+                          : 'Done'}
                       </Text>
                       <Text style={styles.dropdownChevron}>▾</Text>
                     </TouchableOpacity>
-                    {showStatusDropdown && (
-                      <View style={styles.dropdownOptions}>
-                        {[undefined, QueueStatus.ARRIVED, QueueStatus.WAITING, QueueStatus.CALLING, QueueStatus.SERVING, QueueStatus.DONE].map((opt) => (
-                          <TouchableOpacity
-                            key={String(opt ?? 'all')}
-                            style={styles.dropdownOption}
-                            onPress={() => { setSelectedStatus(opt as any); setShowStatusDropdown(false); }}
-                          >
-                            <Text style={styles.dropdownOptionText}>
-                              {opt ? getQueueStatusLabel(opt) : 'All'}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
                   </View>
                 </View>
               </View>
@@ -484,6 +509,53 @@ export default function DoctorQueueContainer() {
         onMarkArrived={handleMarkArrived}
       />
       
+      {/* Status filter modal */}
+      <Modal
+        visible={showStatusDropdown}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowStatusDropdown(false)}
+      >
+        <TouchableOpacity
+          style={styles.statusModalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowStatusDropdown(false)}
+        >
+          <View style={styles.statusModalCard} onStartShouldSetResponder={() => true}>
+            <Text style={styles.statusModalTitle}>Status</Text>
+            {[ 
+              { id: 'ALL', label: 'All' },
+              { id: 'ACTIVE', label: 'Active' },
+              { id: 'SERVING', label: 'Serving' },
+              { id: 'DONE', label: 'Done' },
+            ].map((opt) => (
+              <TouchableOpacity
+                key={opt.id}
+                style={styles.statusModalOption}
+                onPress={() => {
+                  if (opt.id === 'ALL') {
+                    setStatusTab('ALL');
+                    setSelectedStatus(undefined);
+                  } else if (opt.id === 'ACTIVE') {
+                    setStatusTab('ACTIVE');
+                    setSelectedStatus(undefined);
+                  } else if (opt.id === 'SERVING') {
+                    setStatusTab('SERVING');
+                    setSelectedStatus(QueueStatus.SERVING);
+                  } else if (opt.id === 'DONE') {
+                    setStatusTab('DONE');
+                    setSelectedStatus(QueueStatus.DONE);
+                  }
+                  setShowStatusDropdown(false);
+                }}
+              >
+                <Text style={styles.statusModalOptionText}>{opt.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
       {/* Finish Consultation Confirmation Modal */}
       <Modal
         visible={finishModalVisible}
@@ -596,6 +668,9 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  filtersCardExpanded: {
+    paddingBottom: 140,
+  },
   statPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -635,16 +710,31 @@ const styles = StyleSheet.create({
     minWidth: 240,
     width: '100%',
   },
-  searchInput: {
-    backgroundColor: '#f8fafc',
+  searchInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
     borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 12,
+    borderRadius: 18,
+    paddingHorizontal: 16,
     paddingVertical: 12,
-    paddingHorizontal: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  searchIcon: {
+    marginRight: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
     color: '#0f172a',
-    fontSize: 14,
     fontWeight: '500',
+    padding: 0,
+    lineHeight: 20,
   },
   filterGroup: {
     minWidth: 180,
@@ -720,6 +810,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
     overflow: 'hidden',
     zIndex: 20,
+    elevation: 3,
   },
   dropdownOption: {
     paddingVertical: 10,
@@ -823,17 +914,17 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   patientsMainContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    padding: 0,
     marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    shadowColor: 'transparent',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
+    borderWidth: 0,
+    borderColor: 'transparent',
   },
   // Finish Consultation Modal Styles
   modalOverlay: {
@@ -925,6 +1016,45 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#ffffff',
+  },
+  // Status filter modal styles
+  statusModalOverlay: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  statusModalCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    width: '100%',
+    maxWidth: 320,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  statusModalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  statusModalOption: {
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+  },
+  statusModalOptionText: {
+    fontSize: 14,
+    color: '#0f172a',
+    textAlign: 'center',
+    fontWeight: '500',
   },
 });
 

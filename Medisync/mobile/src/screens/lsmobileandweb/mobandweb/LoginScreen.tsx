@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Alert, View, Text, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
@@ -13,10 +14,10 @@ import {
   ScreenLayout,
   ContentSection,
   Typography,
-  Input,
-  PasswordInput,
+  FloatingLabelInput,
   Button,
   LinkButton,
+  GoogleButton,
   AccountNotExistsModal
 } from '../sharedUI';
 
@@ -169,41 +170,42 @@ export default function LoginScreen() {
 
   return (
     <ScreenLayout variant="auth">
-      <ContentSection variant="header" spacing="large">
-        <Typography variant="h1" color="primary" align="center">
-          Welcome Back
-        </Typography>
-        <Typography variant="subtitle" color="secondary" align="center">
-          Sign in to your MediSync account
-        </Typography>
+      <ContentSection variant="header" spacing="small">
+        <View style={styles.headerContainer}>
+          <View style={styles.iconContainer}>
+            <Text style={styles.iconEmoji}>🏥</Text>
+          </View>
+          <Typography variant="h1" color="primary" align="center">
+            Welcome Back
+          </Typography>
+          <Typography variant="subtitle" color="secondary" align="center">
+            Sign in to MediSync
+          </Typography>
+        </View>
       </ContentSection>
 
-      <ContentSection variant="form" spacing="large">
-        <Button
-          title="Continue with Google"
-          variant="secondary"
-          onPress={handleGoogleSignIn}
-          style={{ marginBottom: 16 }}
-        />
-        <ContentSection variant="form" spacing="medium">
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>Or</Text>
-            <View style={styles.dividerLine} />
-          </View>
-        </ContentSection>
-        <Input
-          placeholder="Email"
+      <ContentSection variant="form" spacing="small">
+        <FloatingLabelInput
+          label="Email"
+          icon="email"
           value={formState.email}
           onChangeText={(value) => updateField('email', value)}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
         />
-        <PasswordInput
-          placeholder="Password"
+        <FloatingLabelInput
+          label="Password"
+          icon="lock"
           value={formState.password}
           onChangeText={(value) => updateField('password', value)}
+          secureTextEntry
+          autoCapitalize="none"
+        />
+        <GoogleButton
+          onPress={handleGoogleSignIn}
+          loading={loading}
+          style={{ marginTop: 8 }}
         />
         <Button
           title="Sign In"
@@ -213,7 +215,7 @@ export default function LoginScreen() {
         />
       </ContentSection>
 
-      <ContentSection variant="actions" spacing="medium">
+      <ContentSection variant="actions" spacing="small">
         <LinkButton
           title="Forgot Password?"
           variant="secondary"
@@ -221,7 +223,7 @@ export default function LoginScreen() {
         />
       </ContentSection>
 
-      <ContentSection variant="footer" spacing="medium">
+      <ContentSection variant="footer" spacing="small">
         <Typography variant="caption" color="secondary" align="center">
           Don't have an account? Sign Up
         </Typography>
@@ -233,7 +235,7 @@ export default function LoginScreen() {
       </ContentSection>
 
       {error && (
-        <ContentSection variant="footer" spacing="medium">
+        <ContentSection variant="footer" spacing="small">
           <Typography variant="caption" color="muted" align="center">
             {error}
           </Typography>
@@ -254,6 +256,27 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerContainer: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+    shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  iconEmoji: {
+    fontSize: 28,
+  },
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -263,16 +286,18 @@ const styles = StyleSheet.create({
   },
   dividerLine: {
     flex: 1,
-    height: 1,
-    backgroundColor: '#e0e0e0',
+    height: 1.5,
+    backgroundColor: '#E5E7EB',
   },
   dividerText: {
-    marginHorizontal: 16,
-    color: '#666',
+    marginHorizontal: 20,
+    color: '#9CA3AF',
     fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0.5,
   },
   signInBtn: {
-    marginTop: 16,
+    marginTop: 12,
     width: '100%',
   },
 });

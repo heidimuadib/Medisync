@@ -349,6 +349,8 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
     paddingRight: 18,
     paddingLeft: 12,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
     shadowColor: '#3B82F6',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,

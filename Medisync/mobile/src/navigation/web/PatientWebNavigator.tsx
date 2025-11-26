@@ -1,9 +1,10 @@
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
-import { Home, Ticket, MessageCircle, Calendar, User, LogOut } from 'lucide-react-native';
+import { Home, Ticket, MessageCircle, Calendar, User, Bell } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
 import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
+import { getProfilePictureUrl } from '../../services/userService';
 
 // Import screens
 import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDashboard';
@@ -34,22 +35,17 @@ function NavigatorInner() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const { activeScreen, setActiveScreen } = usePatientWebNav();
-  const { logout } = useAuth();
+  const { user } = useAuth();
   const ActiveComponent =
     activeScreen === 'chat'
       ? PatientChatScreen
       : (allMenuItems.find((item) => item.id === activeScreen)?.component || PatientDashboard);
-
-  const handleLogout = async () => {
-    const confirmed = window.confirm('Are you sure you want to logout?');
-    if (!confirmed) return;
-    try {
-      await logout();
-    } catch (error) {
-      console.error('Logout error:', error);
-      alert('Logout failed. Please try again.');
-    }
-  };
+  const displayName =
+    (user?.first_name || user?.last_name
+      ? `${user?.first_name || ''} ${user?.last_name || ''}`.trim()
+      : user?.email) || 'Patient';
+  const profileInitial = ((user?.first_name || user?.email || 'P')[0] || 'P').toUpperCase();
+  const profilePictureUrl = getProfilePictureUrl(user?.profile_picture_url);
 
   return (
     <div className="navigator-container">
@@ -80,11 +76,31 @@ function NavigatorInner() {
           </div>
 
           <div className="top-nav-actions">
-            <button className="logout-button" onClick={handleLogout}>
-              <span className="logout-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                <LogOut size={14} {...({ color: '#e74c3c' } as any)} />
+            <button
+              className="top-nav-bell"
+              onClick={() => {
+                console.log('Notifications clicked');
+              }}
+            >
+              <span className="top-nav-bell-inner">
+                <Bell size={16} {...({ color: '#0f172a' } as any)} />
               </span>
-              <span className="logout-text">Logout</span>
+            </button>
+            <button
+              className="top-nav-profile"
+              onClick={() => setActiveScreen('profile' as any)}
+            >
+              <div className="top-nav-avatar">
+                {profilePictureUrl ? (
+                  <img src={profilePictureUrl} alt={displayName} />
+                ) : (
+                  <span className="top-nav-avatar-initial">{profileInitial}</span>
+                )}
+              </div>
+              <div className="top-nav-profile-texts">
+                <span className="top-nav-profile-label">Profile</span>
+                <span className="top-nav-profile-name">{displayName}</span>
+              </div>
             </button>
           </div>
         </div>
@@ -135,11 +151,17 @@ function NavigatorInner() {
           .top-nav-item.active { background-color: #3b82f6; color: white; }
           .top-nav-icon { font-size: 14px; }
           .top-nav-label { font-size: 13px; font-weight: 500; }
-          .top-nav-actions { display: flex; align-items: center; }
-          .logout-button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(231, 76, 60, 0.3); background: rgba(231, 76, 60, 0.08); color: #e74c3c; cursor: pointer; }
-          .logout-button:hover { opacity: 0.9; }
-          .logout-icon { font-size: 14px; }
-          .logout-text { font-size: 13px; font-weight: 500; }
+          .top-nav-actions { display: flex; align-items: center; gap: 12px; }
+          .top-nav-bell { border: none; background: none; padding: 0; cursor: pointer; }
+          .top-nav-bell-inner { width: 32px; height: 32px; border-radius: 999px; background: #ffffff; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(15,23,42,0.08); border: 1px solid #e2e8f0; }
+          .top-nav-profile { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; border: 1px solid #e2e8f0; background: #ffffff; cursor: pointer; box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
+          .top-nav-profile:hover { background-color: #f8fafc; }
+          .top-nav-avatar { width: 32px; height: 32px; border-radius: 999px; overflow: hidden; background-color: #e2e8f0; display: flex; align-items: center; justify-content: center; }
+          .top-nav-avatar img { width: 100%; height: 100%; object-fit: cover; }
+          .top-nav-avatar-initial { font-size: 14px; font-weight: 600; color: #1f2937; }
+          .top-nav-profile-texts { display: flex; flex-direction: column; align-items: flex-start; }
+          .top-nav-profile-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; }
+          .top-nav-profile-name { font-size: 13px; font-weight: 600; color: #0f172a; }
           .main { flex: 1; overflow: auto; }
           .desktop-main { padding: 16px; }
           .mobile-main { padding-bottom: 80px; }

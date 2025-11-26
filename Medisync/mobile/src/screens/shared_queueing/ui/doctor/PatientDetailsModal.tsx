@@ -67,28 +67,8 @@ export default function PatientDetailsModal({
   }, [patient]);
 
   const handleStartConsultation = () => {
-    const message = `Start consultation with ${patient.patient_name || 'Patient'}?`;
-    if (Platform.OS === 'web') {
-      if ((window as any).confirm(message)) {
-        onStartConsultation(patient);
-        onClose();
-      }
-    } else {
-      Alert.alert(
-        'Start Consultation',
-        message,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { 
-            text: 'Start', 
-            onPress: () => {
-              onStartConsultation(patient);
-              onClose();
-            }
-          }
-        ]
-      );
-    }
+    onStartConsultation(patient);
+    onClose();
   };
 
   const handleMarkCompleted = () => {

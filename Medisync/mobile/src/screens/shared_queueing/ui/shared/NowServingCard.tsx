@@ -300,7 +300,7 @@ const NowServingCardComponent = React.memo(function NowServingCard({
             <View style={styles.queueNumberSection}>
               <Text style={styles.queueNumberLabel}>Queue Number</Text>
               <View style={styles.queueNumberContainer}>
-                <Text style={styles.queueNumber}>#{displayData}</Text>
+                <Text style={styles.queueNumber}>MS-{displayData}</Text>
               </View>
             </View>
 
@@ -392,30 +392,30 @@ export default NowServingCardWithBoundary;
 
 const styles = StyleSheet.create({
     container: {
-      backgroundColor: 'rgba(255, 255, 255, 0.85)',
-      borderRadius: 20,
-      padding: 16,
-      marginHorizontal: 16,
-      marginBottom: 12,
-      shadowColor: '#3B82F6',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.15,
-      shadowRadius: 24,
-      elevation: 8,
+      backgroundColor: '#ffffff',
+      borderRadius: 10,
+      padding: 12,
+      marginHorizontal: 0,
+      marginBottom: 10,
+      shadowColor: '#0f172a',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 16,
+      elevation: 4,
       overflow: 'hidden',
       position: 'relative',
+      borderWidth: 1,
+      borderColor: '#e2e8f0',
       ...Platform.select({
         web: {
-          background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 50%, #DBEAFE 100%)',
-          backdropFilter: 'blur(30px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(30px) saturate(180%)',
-          border: '1px solid rgba(255, 255, 255, 0.4)',
+          background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+          boxShadow: '0 4px 20px rgba(15, 23, 42, 0.08)',
           transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-          boxShadow: '0 8px 32px rgba(59, 130, 246, 0.15), 0 2px 16px rgba(147, 197, 253, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.6)',
+          border: '1px solid #e2e8f0',
           ':hover': {
-            transform: 'translateY(-4px)',
-            boxShadow: '0 12px 48px rgba(59, 130, 246, 0.2), 0 4px 24px rgba(147, 197, 253, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.7)',
-            background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 45%, #DBEAFE 95%)',
+            transform: 'translateY(-2px)',
+            boxShadow: '0 8px 30px rgba(15, 23, 42, 0.12)',
+            borderColor: '#cbd5e1',
           },
         },
       }),
@@ -433,21 +433,11 @@ const styles = StyleSheet.create({
     }),
   },
   gradientOverlay: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      height: '100%',
-      backgroundColor: 'transparent',
-      ...Platform.select({
-        web: {
-          background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(96, 165, 250, 0.08) 25%, rgba(147, 197, 253, 0.05) 50%, transparent 100%)',
-        },
-      }),
+      display: 'none',
     },
 
   header: {
-    marginBottom: 12,
+    marginBottom: 10,
     position: 'relative',
     zIndex: 1,
   },
@@ -465,84 +455,60 @@ const styles = StyleSheet.create({
   },
 
   iconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#3B82F6',
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 8,
+    backgroundColor: '#3b82f6',
     ...Platform.select({
       web: {
-        background: 'linear-gradient(135deg, #60A5FA 0%, #3B82F6 50%, #2563EB 100%)',
-        boxShadow: '0 6px 20px rgba(59, 130, 246, 0.4), 0 0 0 3px rgba(59, 130, 246, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.3)',
-        animation: 'pulse-glow 2s ease-in-out infinite',
+        background: 'linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%)',
+        boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)',
       },
     }),
   },
 
   title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#0F172A',
-    letterSpacing: -0.5,
-    lineHeight: 24,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #1E40AF 0%, #3B82F6 100%)',
-        WebkitBackgroundClip: 'text',
-        WebkitTextFillColor: 'transparent',
-        backgroundClip: 'text',
-      },
-    }),
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748b',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
 
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(239, 246, 255, 0.9)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    gap: 6,
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
     ...Platform.select({
       web: {
-        background: 'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 50%, #BFDBFE 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.5)',
-        boxShadow: '0 3px 10px rgba(59, 130, 246, 0.2), 0 0 0 2px rgba(59, 130, 246, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.6)',
+        boxShadow: '0 2px 8px rgba(22, 163, 74, 0.15)',
       },
     }),
   },
   liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#3B82F6',
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 4,
-    elevation: 3,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#16a34a',
     ...Platform.select({
       web: {
-        boxShadow: '0 0 12px rgba(59, 130, 246, 0.8), 0 0 0 2px rgba(59, 130, 246, 0.2)',
-        animation: 'pulse-dot 1.5s ease-in-out infinite',
+        animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        boxShadow: '0 0 0 2px rgba(22, 163, 74, 0.2)',
       },
     }),
   },
 
   statusBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
-    color: '#2563EB',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    fontWeight: '700',
+    color: '#16a34a',
+    letterSpacing: 0.3,
   },
 
   // Loading and Error States
@@ -620,33 +586,31 @@ const styles = StyleSheet.create({
   },
 
   servingInfo: {
-    gap: 12,
+    gap: 10,
   },
 
   queueNumberSection: {
     alignItems: 'center',
-    backgroundColor: 'rgba(239, 246, 255, 0.6)',
-    borderRadius: 16,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 0,
     ...Platform.select({
       web: {
-        background: 'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.5)',
-        boxShadow: '0 4px 20px rgba(59, 130, 246, 0.12), 0 0 0 3px rgba(59, 130, 246, 0.05), inset 0 2px 0 rgba(255, 255, 255, 0.8)',
+        background: 'linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)',
+        boxShadow: 'inset 0 2px 4px rgba(15, 23, 42, 0.06)',
       },
     }),
   },
 
   queueNumberLabel: {
-    fontSize: 11,
-    color: '#2563EB',
+    fontSize: 10,
+    color: '#64748b',
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: 6,
     textTransform: 'uppercase',
-    letterSpacing: 1.2,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-    opacity: 0.8,
+    letterSpacing: 1,
   },
 
   queueNumberContainer: {
@@ -657,21 +621,17 @@ const styles = StyleSheet.create({
   },
 
   queueNumber: {
-    fontSize: 56,
-    fontWeight: '900',
-    color: '#3B82F6',
-    letterSpacing: -2,
-    lineHeight: 60,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-    textAlign: 'center',
+    fontSize: 36,
+    fontWeight: '800',
+    color: '#0f172a',
+    letterSpacing: -1,
+    lineHeight: 38,
     ...Platform.select({
       web: {
-        background: 'linear-gradient(135deg, #93C5FD 0%, #60A5FA 25%, #3B82F6 50%, #2563EB 75%, #1E40AF 100%)',
+        background: 'linear-gradient(135deg, #1e293b 0%, #475569 100%)',
         WebkitBackgroundClip: 'text',
         WebkitTextFillColor: 'transparent',
         backgroundClip: 'text',
-        textShadow: '0 4px 16px rgba(59, 130, 246, 0.3)',
-        filter: 'drop-shadow(0 0 8px rgba(59, 130, 246, 0.4))',
       },
     }),
   },
@@ -688,30 +648,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(239, 246, 255, 0.8) 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.5)',
-        boxShadow: '0 3px 12px rgba(59, 130, 246, 0.12), 0 0 0 2px rgba(59, 130, 246, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.7)',
-      },
-    }),
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#dbeafe',
   },
 
   statusText: {
-    fontSize: 13,
-    color: '#1E40AF',
+    fontSize: 12,
+    color: '#3b82f6',
     fontWeight: '700',
-    letterSpacing: 0.2,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
 
   timeInfo: {
@@ -719,22 +667,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(248, 250, 252, 0.8)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    shadowColor: '#64748B',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, rgba(248, 250, 252, 0.9) 0%, rgba(241, 245, 249, 0.8) 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.5)',
-        boxShadow: '0 3px 12px rgba(100, 116, 139, 0.1), 0 0 0 2px rgba(148, 163, 184, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.7)',
-      },
-    }),
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#fde68a',
   },
 
   timeValue: {
@@ -761,20 +699,13 @@ const styles = StyleSheet.create({
   },
 
   emptyStateContainer: {
-    backgroundColor: '#FEFEFE',
-    borderRadius: 20,
-    padding: 32,
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.15)',
-    shadowColor: '#059669',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 20,
+    borderWidth: 0,
     ...Platform.select({
       web: {
-        background: 'linear-gradient(135deg, #FFFFFF 0%, #FAFAFA 100%)',
-        boxShadow: '0 2px 12px rgba(5, 150, 105, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8)',
+        background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
       },
     }),
   },
@@ -784,57 +715,33 @@ const styles = StyleSheet.create({
   },
 
   emptyIconContainer: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#F8FAFC',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#e2e8f0',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
-    borderWidth: 2,
-    borderColor: '#E2E8F0',
-    shadowColor: '#64748B',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    marginBottom: 12,
     ...Platform.select({
       web: {
-        background: 'linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%)',
-        boxShadow: '0 4px 16px rgba(100, 116, 139, 0.1)',
+        background: 'linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%)',
       },
     }),
   },
 
   emptyTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#334155',
-    marginBottom: 12,
-    letterSpacing: -0.3,
-    lineHeight: 26,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 8,
     textAlign: 'center',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #334155 0%, #475569 100%)',
-        WebkitBackgroundClip: 'text',
-        WebkitTextFillColor: 'transparent',
-        backgroundClip: 'text',
-      },
-    }),
   },
 
   emptyDescription: {
-    fontSize: 15,
-    color: '#64748B',
+    fontSize: 13,
+    color: '#64748b',
     textAlign: 'center',
-    lineHeight: 22,
-    fontWeight: '500',
-    letterSpacing: 0.2,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-    opacity: 0.8,
-    maxWidth: 280,
+    lineHeight: 20,
   },
 });
 

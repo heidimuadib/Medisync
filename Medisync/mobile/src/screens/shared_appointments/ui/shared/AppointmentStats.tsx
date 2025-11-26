@@ -332,6 +332,11 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
               }
               
               // For staff compact (single row)
+              const staffRowIndex = Math.floor(index / 3); // 0 or 1
+              const staffColIndex = index % 3; // 0, 1, or 2
+              const isStaffLastInRow = staffColIndex === 2;
+              const isStaffFirstRow = staffRowIndex === 0;
+
               return (
                 <View
                   key={index}
@@ -339,9 +344,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.statItem,
                     styles.staffStatItemCompact,
                     {
-                      flex: 1,
-                      marginBottom: 0,
-                      marginRight: index < statItems.length - 1 ? 6 : 0
+                      width: '31%',
+                      marginBottom: isStaffFirstRow ? 8 : 0,
+                      marginRight: isStaffLastInRow ? 0 : '2%',
                     }
                   ]}
                 >
@@ -532,7 +537,7 @@ const styles = StyleSheet.create({
   },
   staffStatsGridCompact: {
     flexDirection: 'row',
-    flexWrap: 'nowrap',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 0,
     paddingHorizontal: 0,

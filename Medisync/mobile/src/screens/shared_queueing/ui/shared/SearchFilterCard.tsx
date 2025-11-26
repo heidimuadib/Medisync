@@ -137,6 +137,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     paddingHorizontal: 18,
     paddingVertical: 16,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
     shadowColor: '#3B82F6',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12, // Enhanced opacity
@@ -187,7 +189,7 @@ const styles = StyleSheet.create({
   // Category Section - Enhanced Modern Design
   categorySection: {
     marginHorizontal: 16,
-    marginBottom: 16,
+    marginBottom: 20,
   },
   filterHeader: {
     flexDirection: 'row',
@@ -206,7 +208,7 @@ const styles = StyleSheet.create({
 
   // Category Chips - Enhanced Modern Pill Design
   categoryScroll: {
-    maxHeight: 64,
+    maxHeight: 80,
   },
   categoryScrollContent: {
     paddingRight: 4,
@@ -221,6 +223,8 @@ const styles = StyleSheet.create({
     marginRight: 10,
     minWidth: 80,
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
     shadowColor: '#64748B', // Added shadow color
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08, // Enhanced opacity

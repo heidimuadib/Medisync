@@ -5,7 +5,8 @@ import { appointmentTheme, commonStyles } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import { useToast } from '../../../../context/ToastContext';
 import { usePatient } from '../../../../context/PatientContext';
-import { MaterialIcons } from '@expo/vector-icons';
+import { User, Calendar, Clock, MapPin, FileText, CheckCircle2, ArrowLeft, Sparkles } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
 
@@ -185,9 +186,12 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
       >
         {/* Modern Confirmation Container */}
         <View style={styles.confirmationContainer}>
-          {/* Header Section */}
+          {/* Modern Header Section with Gradient */}
           <View style={styles.headerSection}>
-            <Text style={styles.headerTitle}>Confirm Appointment</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Sparkles size={20} {...({ color: appointmentTheme.colors.primary, strokeWidth: 2.5 } as any)} />
+              <Text style={styles.headerTitle}>Confirm Appointment</Text>
+            </View>
             <Text style={styles.headerSubtitle}>Review your booking details before confirming</Text>
           </View>
 
@@ -195,6 +199,12 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
 
           {/* Doctor Information Card */}
           <View style={styles.doctorCard}>
+            <LinearGradient
+              colors={['rgba(59, 130, 246, 0.03)', 'rgba(255, 255, 255, 0.01)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.cardGradient}
+            />
             <View style={styles.doctorHeader}>
               <Text style={styles.cardTitle}>Doctor Information</Text>
             </View>
@@ -246,7 +256,9 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
             </View>
             {/* Full Name */}
             <View style={styles.detailRow}>
-              <View style={styles.detailIcon}><Text style={styles.detailIconText}>👤</Text></View>
+              <View style={[styles.detailIcon, { backgroundColor: '#F3E8FF' }]}>
+                <User size={16} {...({ color: '#9333EA', strokeWidth: 2.5 } as any)} />
+              </View>
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Full Name</Text>
                   <Text style={styles.detailValue}>{getPatientDisplayName()}</Text>
@@ -255,7 +267,9 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
             {/* Age/Gender */}
             {(getPatientAge() || getPatientGender()) && (
               <View style={styles.detailRow}>
-                <View style={styles.detailIcon}><Text style={styles.detailIconText}>ℹ️</Text></View>
+                <View style={[styles.detailIcon, { backgroundColor: '#FCE7F3' }]}>
+                  <User size={16} {...({ color: '#DB2777', strokeWidth: 2.5 } as any)} />
+                </View>
                 <View style={styles.detailContent}>
                   <Text style={styles.detailLabel}>Age & Gender</Text>
                   <Text style={styles.detailValue}>{[getPatientAge(), getPatientGender()].filter(Boolean).join(' • ')}</Text>
@@ -265,7 +279,9 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
             {/* Address */}
             {getPatientAddress() && (
               <View style={styles.detailRow}>
-                <View style={styles.detailIcon}><Text style={styles.detailIconText}>📍</Text></View>
+                <View style={[styles.detailIcon, { backgroundColor: '#CCFBF1' }]}>
+                  <MapPin size={16} {...({ color: '#0D9488', strokeWidth: 2.5 } as any)} />
+                </View>
                 <View style={styles.detailContent}>
                   <Text style={styles.detailLabel}>Address</Text>
                   <Text style={styles.detailValue}>{getPatientAddress()}</Text>
@@ -279,8 +295,8 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
             <Text style={styles.cardTitle}>Appointment Details</Text>
             
             <View style={styles.detailRow}>
-              <View style={styles.detailIcon}>
-                <Text style={styles.detailIconText}>📅</Text>
+              <View style={[styles.detailIcon, { backgroundColor: '#E0E7FF' }]}>
+                <Calendar size={16} {...({ color: '#4F46E5', strokeWidth: 2.5 } as any)} />
               </View>
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Date</Text>
@@ -290,8 +306,8 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
 
             {selectedDateSchedule && (
               <View style={styles.detailRow}>
-                <View style={styles.detailIcon}>
-                  <MaterialIcons name="schedule" size={18} color={appointmentTheme.colors.primary} />
+                <View style={[styles.detailIcon, { backgroundColor: '#FEF3C7' }]}>
+                  <Clock size={16} {...({ color: '#D97706', strokeWidth: 2.5 } as any)} />
                 </View>
                 <View style={styles.detailContent}>
                   <Text style={styles.detailLabel}>Available Time</Text>
@@ -305,7 +321,12 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
 
           {/* Reason for Visit Card */}
           <Animated.View style={[styles.reasonCard, { transform: [{ translateY }] }]}>
-            <Text style={styles.cardTitle}>Reason for Visit</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <View style={{ backgroundColor: '#D1FAE5', padding: 6, borderRadius: 8 }}>
+                <FileText size={18} {...({ color: '#059669', strokeWidth: 2.5 } as any)} />
+              </View>
+              <Text style={styles.cardTitle}>Reason for Visit</Text>
+            </View>
             <Text style={styles.reasonSubtitle}>
               Let your doctor know why you're scheduling this appointment (optional)
             </Text>
@@ -342,7 +363,10 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
                   }
                 ]}
               >
-                <Text style={styles.backButtonText}>← Back</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <ArrowLeft size={16} {...({ color: appointmentTheme.colors.text.primary } as any)} />
+                  <Text style={styles.backButtonText}>Back</Text>
+                </View>
               </TouchableOpacity>
             )}
             
@@ -365,9 +389,12 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
                 }
               ]}
             >
-              <Text style={styles.confirmButtonText} numberOfLines={1}>
-                {loading ? 'Booking Appointment...' : 'Confirm Booking'}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {!loading && <CheckCircle2 size={16} {...({ color: appointmentTheme.colors.white } as any)} />}
+                <Text style={styles.confirmButtonText} numberOfLines={1}>
+                  {loading ? 'Booking...' : 'Confirm Booking'}
+                </Text>
+              </View>
             </TouchableOpacity>
           </View>
         </View>
@@ -435,9 +462,14 @@ const styles = StyleSheet.create({
     marginBottom: appointmentTheme.spacing.md,
     padding: appointmentTheme.spacing.md,
     backgroundColor: appointmentTheme.colors.background.primary,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
   },
   doctorHeader: {
     marginBottom: appointmentTheme.spacing.sm,
@@ -476,9 +508,14 @@ const styles = StyleSheet.create({
     marginBottom: appointmentTheme.spacing.md,
     padding: appointmentTheme.spacing.md,
     backgroundColor: appointmentTheme.colors.background.primary,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
   },
   detailRow: {
     flexDirection: 'row',
@@ -486,16 +523,13 @@ const styles = StyleSheet.create({
     marginBottom: appointmentTheme.spacing.sm,
   },
   detailIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: appointmentTheme.colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: appointmentTheme.spacing.sm,
-  },
-  detailIconText: {
-    fontSize: 14,
   },
   detailContent: {
     flex: 1,
@@ -530,14 +564,14 @@ const styles = StyleSheet.create({
     marginBottom: appointmentTheme.spacing.lg,
     padding: appointmentTheme.spacing.md,
     backgroundColor: appointmentTheme.colors.background.primary,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: appointmentTheme.colors.border,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 6,
   },
   reasonSubtitle: {
     fontSize: 12,
@@ -547,14 +581,14 @@ const styles = StyleSheet.create({
   },
   reasonInput: {
     backgroundColor: appointmentTheme.colors.white,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 12,
+    borderWidth: 1.5,
     borderColor: appointmentTheme.colors.border,
-    padding: appointmentTheme.spacing.sm,
+    padding: appointmentTheme.spacing.md,
     fontSize: 14,
     color: appointmentTheme.colors.text.primary,
     textAlignVertical: 'top',
-    minHeight: 80,
+    minHeight: 90,
     ...appointmentTheme.shadows.sm,
   },
   actionButtonsContainer: {
@@ -565,10 +599,10 @@ const styles = StyleSheet.create({
     backgroundColor: appointmentTheme.colors.background.secondary,
     paddingVertical: appointmentTheme.spacing.md,
     paddingHorizontal: appointmentTheme.spacing.lg,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: appointmentTheme.colors.border,
     minWidth: 100,
   },
@@ -579,13 +613,26 @@ const styles = StyleSheet.create({
   },
   confirmButton: {
     backgroundColor: appointmentTheme.colors.success,
-    paddingVertical: appointmentTheme.spacing.md,
+    paddingVertical: appointmentTheme.spacing.md + 2,
     paddingHorizontal: appointmentTheme.spacing.lg,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     ...appointmentTheme.shadows.lg,
     flex: 1,
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  cardGradient: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 16,
   },
   confirmButtonText: {
     fontSize: 12,
