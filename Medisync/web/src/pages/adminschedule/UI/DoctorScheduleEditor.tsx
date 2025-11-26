@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Box, Typography, Card, CardContent, Grid, TextField, Button, FormControl, InputLabel, Select, MenuItem, Checkbox, FormControlLabel, CircularProgress, IconButton, Paper, Collapse, Tabs, Tab, Alert } from '@mui/material';
+import { Box, Typography, Card, CardContent, Grid, TextField, Button, FormControl, InputLabel, Select, MenuItem, Checkbox, FormControlLabel, CircularProgress, IconButton, Paper, Collapse, Tabs, Tab, Alert, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { Doctor, ScheduleBlock, ExceptionBlock } from '../logic/useScheduleManagement';
@@ -46,6 +46,11 @@ const DoctorScheduleEditor: React.FC<Props> = ({
   const [localExceptionBlocks, setLocalExceptionBlocks] = useState<ExceptionBlock[]>(exceptionBlocks);
   const [doctorInfoOpen, setDoctorInfoOpen] = useState(true);
   const [tab, setTab] = useState(0);
+  const [showRegenerateDialog, setShowRegenerateDialog] = useState(false);
+  const [showBasicSettings, setShowBasicSettings] = useState(false);
+  
+  // Determine if this is initial setup (no blocks exist)
+  const isInitialSetup = localScheduleBlocks.length === 0;
 
   React.useEffect(() => {
     setBasicSchedule({
@@ -90,12 +95,41 @@ const DoctorScheduleEditor: React.FC<Props> = ({
     });
   };
 
+  const handleToggleAllDays = (e: any) => {
+    const checked = e.target.checked;
+    setBasicSchedule(prev => ({
+      ...prev,
+      days_open: checked ? WEEKDAY_OPTIONS.map(d => d.value) : [],
+    }));
+  };
+
   const handleBlackoutDatesChange = (e: any) => {
     setBasicSchedule(prev => ({ ...prev, blackout_dates_input: e.target.value }));
   };
 
   const handleSaveBasicSchedule = async () => {
     if (disabled) return;
+    
+    // Check if there are existing custom blocks (reset scenario)
+    if (localScheduleBlocks.length > 0 && !isInitialSetup) {
+      // Show confirmation dialog for reset
+      setShowRegenerateDialog(true);
+      return;
+    }
+    
+    // If no existing blocks (initial setup), proceed directly
+    await performSaveBasicSchedule();
+  };
+
+  const handleShowResetTemplate = () => {
+    setShowBasicSettings(true);
+  };
+
+  const handleCancelBasicSettings = () => {
+    setShowBasicSettings(false);
+  };
+
+  const performSaveBasicSchedule = async () => {
     const blackoutDates = basicSchedule.blackout_dates_input
       .split(',')
       .map(date => date.trim())
@@ -125,6 +159,17 @@ const DoctorScheduleEditor: React.FC<Props> = ({
       setLocalScheduleBlocks(generatedBlocks);
       await onScheduleUpdate('blocks', generatedBlocks);
     }
+    
+    // Close dialog if it was open
+    setShowRegenerateDialog(false);
+    
+    // Hide basic settings after successful save (move to weekly blocks view)
+    setShowBasicSettings(false);
+  };
+
+  const handleCancelRegenerate = () => {
+    setShowRegenerateDialog(false);
+    setShowBasicSettings(false);
   };
 
   const handleScheduleBlocksChange = (blocks: ScheduleBlock[]) => {
@@ -366,7 +411,8 @@ const DoctorScheduleEditor: React.FC<Props> = ({
 
       {tab === 0 && (
         <>
-          {/* Basic Schedule Settings */}
+          {/* Basic Schedule Settings - Show only during initial setup or when explicitly requested */}
+          {(isInitialSetup || showBasicSettings) && (
           <Paper
             elevation={0}
             sx={{
@@ -379,8 +425,13 @@ const DoctorScheduleEditor: React.FC<Props> = ({
             }}
           >
             <CardContent sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b', mb: 3 }}>
-                Basic Schedule Settings
+              <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b', mb: 1 }}>
+                {isInitialSetup ? '📋 Quick Setup Wizard' : '🔄 Reset Schedule Template'}
+              </Typography>
+              <Typography variant="body2" sx={{ color: '#64748b', mb: 3, fontStyle: 'italic' }}>
+                {isInitialSetup 
+                  ? 'Set your default schedule parameters. This will generate your initial weekly blocks that you can customize afterwards.'
+                  : 'Update template settings and regenerate weekly blocks. This will replace all current customizations.'}
               </Typography>
               <Grid container spacing={3}>
                 <Grid item xs={12} md={3}>
@@ -435,7 +486,7 @@ const DoctorScheduleEditor: React.FC<Props> = ({
                         fontSize: '0.95rem'
                       }}
                     >
-                      {isLoading ? <CircularProgress size={20} color="inherit" /> : 'Save Basic Settings'}
+                      {isLoading ? <CircularProgress size={20} color="inherit" /> : (isInitialSetup ? 'Generate Weekly Blocks' : 'Save & Regenerate')}
                     </Button>
                   </Box>
                 </Grid>
@@ -446,6 +497,41 @@ const DoctorScheduleEditor: React.FC<Props> = ({
                   Working Days
                 </Typography>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={basicSchedule.days_open.length === WEEKDAY_OPTIONS.length}
+                        indeterminate={
+                          basicSchedule.days_open.length > 0 &&
+                          basicSchedule.days_open.length < WEEKDAY_OPTIONS.length
+                        }
+                        onChange={handleToggleAllDays}
+                        disabled={disabled}
+                        sx={{ '&.Mui-checked': { color: '#3b82f6' } }}
+                      />
+                    }
+                    label={
+                      <Typography variant="body2" sx={{ fontWeight: 500, color: '#1e293b' }}>
+                        Select all days
+                      </Typography>
+                    }
+                    sx={{
+                      m: 0,
+                      px: 1.5,
+                      py: 0.5,
+                      borderRadius: '8px',
+                      border: '1px solid',
+                      borderColor:
+                        basicSchedule.days_open.length === WEEKDAY_OPTIONS.length
+                          ? '#bfdbfe'
+                          : '#e2e8f0',
+                      bgcolor:
+                        basicSchedule.days_open.length === WEEKDAY_OPTIONS.length
+                          ? '#eff6ff'
+                          : 'transparent',
+                      transition: 'all 0.2s',
+                    }}
+                  />
                   {WEEKDAY_OPTIONS.map((day) => (
                     <FormControlLabel
                       key={day.value}
@@ -489,10 +575,35 @@ const DoctorScheduleEditor: React.FC<Props> = ({
                   sx={{ '& .MuiOutlinedInput-root': { borderRadius: '12px' } }}
                 />
               </Box>
+              
+              {/* Cancel button for reset scenario */}
+              {!isInitialSetup && showBasicSettings && (
+                <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-end' }}>
+                  <Button
+                    variant="outlined"
+                    onClick={handleCancelBasicSettings}
+                    sx={{
+                      borderRadius: '12px',
+                      borderColor: '#e2e8f0',
+                      color: '#64748b',
+                      fontWeight: 600,
+                      textTransform: 'none',
+                      '&:hover': {
+                        borderColor: '#cbd5e1',
+                        bgcolor: '#f8fafc'
+                      }
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </Box>
+              )}
             </CardContent>
           </Paper>
+          )}
 
-          {/* Weekly Schedule Blocks */}
+          {/* Weekly Schedule Blocks - Show after initial setup */}
+          {!isInitialSetup && !showBasicSettings && (
           <Paper
             elevation={0}
             sx={{
@@ -505,27 +616,47 @@ const DoctorScheduleEditor: React.FC<Props> = ({
             }}
           >
             <CardContent sx={{ p: 3 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 2 }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b' }}>
                   Weekly Schedule Blocks
                 </Typography>
-                <Button
-                  variant="contained"
-                  onClick={handleSaveScheduleBlocks}
-                  disabled={isLoading || disabled}
-                  sx={{
-                    borderRadius: '10px',
-                    background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-                    boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
-                    fontWeight: 600,
-                    textTransform: 'none'
-                  }}
-                >
-                  {isLoading ? <CircularProgress size={20} color="inherit" /> : 'Save Weekly Blocks'}
-                </Button>
+                <Box sx={{ display: 'flex', gap: 2 }}>
+                  <Button
+                    variant="outlined"
+                    onClick={handleShowResetTemplate}
+                    disabled={isLoading || disabled}
+                    sx={{
+                      borderRadius: '10px',
+                      borderColor: '#f59e0b',
+                      color: '#f59e0b',
+                      fontWeight: 600,
+                      textTransform: 'none',
+                      '&:hover': {
+                        borderColor: '#d97706',
+                        bgcolor: '#fef3c7'
+                      }
+                    }}
+                  >
+                    🔄 Reset to Template
+                  </Button>
+                  <Button
+                    variant="contained"
+                    onClick={handleSaveScheduleBlocks}
+                    disabled={isLoading || disabled}
+                    sx={{
+                      borderRadius: '10px',
+                      background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                      boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
+                      fontWeight: 600,
+                      textTransform: 'none'
+                    }}
+                  >
+                    {isLoading ? <CircularProgress size={20} color="inherit" /> : 'Save Weekly Blocks'}
+                  </Button>
+                </Box>
               </Box>
               <Typography variant="body2" sx={{ color: '#64748b', mb: 3 }}>
-                Define recurring weekly time blocks for this doctor. These will be used as the default schedule.
+                Customize individual time blocks for each day. Use "Save Weekly Blocks" to preserve your custom configurations.
               </Typography>
               <DoctorScheduleBlocksEditor
                 blocks={localScheduleBlocks}
@@ -535,6 +666,7 @@ const DoctorScheduleEditor: React.FC<Props> = ({
               />
             </CardContent>
           </Paper>
+          )}
         </>
       )}
 
@@ -547,6 +679,115 @@ const DoctorScheduleEditor: React.FC<Props> = ({
           onSave={(exceptions) => onScheduleUpdate('exceptions', exceptions)}
         />
       )}
+
+      {/* Confirmation Dialog for Regenerating Blocks */}
+      <Dialog
+        open={showRegenerateDialog}
+        onClose={handleCancelRegenerate}
+        PaperProps={{
+          sx: {
+            background: 'rgba(255,255,255,0.95)',
+            backdropFilter: 'blur(20px)',
+            borderRadius: 4,
+            boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
+            border: '1px solid rgba(255,255,255,0.2)',
+            minWidth: 450,
+            maxWidth: 550,
+          }
+        }}
+      >
+        <DialogTitle sx={{
+          fontWeight: 800,
+          fontSize: '1.5rem',
+          color: '#0f172a',
+          letterSpacing: '-0.02em',
+          pb: 1,
+          textAlign: 'center',
+          background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+          backgroundClip: 'text',
+          WebkitBackgroundClip: 'text',
+          WebkitTextFillColor: 'transparent',
+        }}>
+          🔄 Reset to Template?
+        </DialogTitle>
+        <DialogContent sx={{ px: 4, py: 3, textAlign: 'center' }}>
+          <Typography variant="body1" sx={{ 
+            color: '#64748b', 
+            fontWeight: 500,
+            fontSize: '1.05rem',
+            lineHeight: 1.6,
+            mb: 2
+          }}>
+            This will regenerate your weekly blocks from the basic template settings and <strong style={{ color: '#dc2626' }}>replace all custom time slots</strong> you've created.
+          </Typography>
+          <Typography variant="body2" sx={{ 
+            color: '#94a3b8', 
+            fontWeight: 400,
+            fontSize: '0.95rem',
+            fontStyle: 'italic',
+            bgcolor: '#fef3c7',
+            p: 2,
+            borderRadius: 2,
+            border: '1px solid #fde68a'
+          }}>
+            💡 Tip: This is useful when you want to start fresh with a new schedule template. Your current customizations will be lost.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ 
+          px: 4, 
+          pb: 3, 
+          pt: 1, 
+          justifyContent: 'center', 
+          gap: 2 
+        }}>
+          <Button 
+            onClick={handleCancelRegenerate} 
+            sx={{ 
+              borderRadius: 3, 
+              fontWeight: 700, 
+              color: '#64748b', 
+              bgcolor: 'transparent', 
+              border: '2px solid #e2e8f0',
+              px: 3,
+              py: 1,
+              textTransform: 'none',
+              fontSize: '1rem',
+              transition: 'all 0.3s ease',
+              '&:hover': { 
+                bgcolor: '#f8fafc', 
+                borderColor: '#cbd5e1',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+              } 
+            }}
+          >
+            No, Keep Custom Blocks
+          </Button>
+          <Button 
+            onClick={performSaveBasicSchedule} 
+            disabled={isLoading}
+            sx={{ 
+              borderRadius: 3, 
+              fontWeight: 700, 
+              bgcolor: '#f59e0b', 
+              color: 'white',
+              px: 3,
+              py: 1,
+              textTransform: 'none',
+              fontSize: '1rem',
+              boxShadow: '0 4px 20px rgba(245,158,11,0.3)',
+              transition: 'all 0.3s ease',
+              '&:hover': { 
+                bgcolor: '#d97706',
+                transform: 'translateY(-1px)',
+                boxShadow: '0 6px 25px rgba(245,158,11,0.4)'
+              } 
+            }}
+          >
+            {isLoading ? <CircularProgress size={20} color="inherit" /> : 'Yes, Reset to Template'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

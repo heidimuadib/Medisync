@@ -7,6 +7,7 @@ import ProtectedRoute from './routing/ProtectedRoute';
 import AdminMedicalRecords from './pages/adminmedicalrecords/medicalrecords/AdminMedicalRecords';
 import AdminAppointments from './pages/adminappointments/appointments/AdminAppointments';
 import AdminVitals from './pages/adminvitals/AdminVitals';
+import AdminReports from './pages/adminreports/AdminReports';
 import AdminScheduleManagement from './pages/adminschedule/schedule/AdminScheduleManagement';
 import Sidebar from './sidebar/Sidebar';
 import { useAuth } from './context/AuthContext';
@@ -86,6 +87,11 @@ function AppRoutes() {
           <Route path="/admin/vitals" element={
             <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
               <AdminVitals />
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/reports" element={
+            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+              <AdminReports />
             </ProtectedRoute>
           } />
           {/* Inventory Routes */}

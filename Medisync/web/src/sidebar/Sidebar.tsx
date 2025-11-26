@@ -13,6 +13,7 @@ import QueueIcon from '@mui/icons-material/Queue';
 import PersonIcon from '@mui/icons-material/Person';
 import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
 import ScheduleIcon from '@mui/icons-material/Schedule';
+import AssessmentIcon from '@mui/icons-material/Assessment';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import LogoutIcon from '@mui/icons-material/Logout';
@@ -32,6 +33,7 @@ const Sidebar: React.FC = () => {
     { path: '/admin/queueing', label: 'Queueing', icon: <QueueIcon /> },
     { path: '/admin/medical-records', label: 'Medical Records', icon: <AssignmentIcon /> },
     { path: '/admin/vitals', label: 'Vitals', icon: <FavoriteIcon /> },
+    { path: '/admin/reports', label: 'Reports', icon: <AssessmentIcon /> },
   ];
 
   const inventoryNavItems = [
