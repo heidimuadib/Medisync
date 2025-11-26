@@ -97,8 +97,8 @@ export function useProductList() {
     await fetchProducts();
   };
 
-  const deleteProduct = async (id: string) => {
-    await api.delete(`/inventory/product/${id}`);
+  const toggleProductActive = async (id: string, isActive: boolean) => {
+    await api.patch(`/inventory/product/${id}/toggle-active`, { is_active: isActive });
     await fetchProducts();
   };
 
@@ -119,5 +119,5 @@ export function useProductList() {
   useEffect(() => { fetchSubcategories(selectedCategory); setSelectedSubcategory(''); }, [selectedCategory]);
   useEffect(() => { fetchProducts(); }, [selectedCategory, selectedSubcategory]);
 
-  return { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, refetch: fetchProducts, addProduct, updateProduct, receiveStock, adjustStock, deleteProductImage, deleteProduct };
+  return { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, refetch: fetchProducts, addProduct, updateProduct, receiveStock, adjustStock, deleteProductImage, toggleProductActive };
 }

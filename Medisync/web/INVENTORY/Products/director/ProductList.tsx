@@ -6,14 +6,14 @@ import { useProductList, Product } from '../brain/useProductList';
 import { AddEditProductModal, ReceiveStockModal, AdjustStockModal } from '../UI/ProductModals';
 
 export default function ProductList() {
-  const { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, addProduct, updateProduct, receiveStock, adjustStock, deleteProductImage, deleteProduct } = useProductList();
+  const { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, addProduct, updateProduct, receiveStock, adjustStock, deleteProductImage, toggleProductActive } = useProductList();
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const [receiveFor, setReceiveFor] = useState<Product | null>(null);
   const [adjustFor, setAdjustFor] = useState<Product | null>(null);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<Product | null>(null);
+  const [toggleDialogOpen, setToggleDialogOpen] = useState(false);
+  const [pendingToggle, setPendingToggle] = useState<Product | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const handleAdd = useCallback(() => setShowAdd(true), []);
   const handleEdit = useCallback((p: Product) => setEditing(p), []);
@@ -24,23 +24,23 @@ export default function ProductList() {
     alert('Search for: ' + search);
   }, [search]);
 
-  const handleDelete = useCallback((product: Product) => {
-    setPendingDelete(product);
-    setDeleteDialogOpen(true);
+  const handleToggleActive = useCallback((product: Product) => {
+    setPendingToggle(product);
+    setToggleDialogOpen(true);
   }, []);
 
-  const confirmDelete = useCallback(async () => {
-    if (pendingDelete) {
-      await deleteProduct(pendingDelete.id);
-      setToast('Product deleted');
+  const confirmToggle = useCallback(async () => {
+    if (pendingToggle) {
+      await toggleProductActive(pendingToggle.id, !pendingToggle.is_active);
+      setToast(pendingToggle.is_active ? 'Product marked as inactive' : 'Product marked as active');
     }
-    setDeleteDialogOpen(false);
-    setPendingDelete(null);
-  }, [pendingDelete, deleteProduct]);
+    setToggleDialogOpen(false);
+    setPendingToggle(null);
+  }, [pendingToggle, toggleProductActive]);
 
-  const cancelDelete = useCallback(() => {
-    setDeleteDialogOpen(false);
-    setPendingDelete(null);
+  const cancelToggle = useCallback(() => {
+    setToggleDialogOpen(false);
+    setPendingToggle(null);
   }, []);
 
   const sanitize = useCallback((payload: any) => {
@@ -110,7 +110,7 @@ export default function ProductList() {
         onEdit={handleEdit}
         onReceive={handleReceive}
         onAdjust={handleAdjust}
-        onDelete={handleDelete}
+        onToggleActive={handleToggleActive}
       />
       {loading && <Typography variant="body2">Loading...</Typography>}
       {error && <Typography color="error" variant="body2">{error}</Typography>}
@@ -146,8 +146,8 @@ export default function ProductList() {
       </Snackbar>
 
       <Dialog 
-        open={deleteDialogOpen} 
-        onClose={cancelDelete}
+        open={toggleDialogOpen} 
+        onClose={cancelToggle}
         PaperProps={{
           sx: {
             background: 'rgba(255,255,255,0.95)',
@@ -167,12 +167,14 @@ export default function ProductList() {
           letterSpacing: '-0.02em',
           pb: 1,
           textAlign: 'center',
-          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          background: pendingToggle?.is_active 
+            ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' 
+            : 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
           backgroundClip: 'text',
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
         }}>
-          ⚠️ Delete Product
+          {pendingToggle?.is_active ? '⚠️ Mark as Inactive' : '✓ Mark as Active'}
         </DialogTitle>
         <DialogContent sx={{ px: 4, py: 2, textAlign: 'center' }}>
           <Typography variant="body1" sx={{ 
@@ -182,19 +184,23 @@ export default function ProductList() {
             lineHeight: 1.6,
             mb: 1
           }}>
-            Are you sure you want to delete
+            {pendingToggle?.is_active 
+              ? 'Are you sure you want to mark this product as inactive?' 
+              : 'Are you sure you want to mark this product as active?'}
           </Typography>
           <Typography variant="h6" sx={{ 
-            color: '#ef4444', 
+            color: pendingToggle?.is_active ? '#ef4444' : '#22c55e', 
             fontWeight: 700,
             fontSize: '1.2rem',
             mb: 2,
-            background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+            background: pendingToggle?.is_active 
+              ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' 
+              : 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
             backgroundClip: 'text',
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
           }}>
-            "{pendingDelete?.brand_name}"?
+            "{pendingToggle?.brand_name}"
           </Typography>
           <Typography variant="body2" sx={{ 
             color: '#94a3b8', 
@@ -202,7 +208,9 @@ export default function ProductList() {
             fontSize: '0.95rem',
             fontStyle: 'italic'
           }}>
-            This action cannot be undone.
+            {pendingToggle?.is_active 
+              ? 'Inactive products will not appear in POS or sales.' 
+              : 'Active products will be available in POS and sales.'}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ 
@@ -213,7 +221,7 @@ export default function ProductList() {
           gap: 2 
         }}>
           <Button 
-            onClick={cancelDelete} 
+            onClick={cancelToggle} 
             sx={{ 
               borderRadius: 3, 
               fontWeight: 700, 
@@ -236,26 +244,30 @@ export default function ProductList() {
             Cancel
           </Button>
           <Button 
-            onClick={confirmDelete} 
+            onClick={confirmToggle} 
             sx={{ 
               borderRadius: 3, 
               fontWeight: 700, 
-              bgcolor: '#ef4444', 
+              bgcolor: pendingToggle?.is_active ? '#ef4444' : '#22c55e', 
               color: 'white',
               px: 3,
               py: 1,
               textTransform: 'none',
               fontSize: '1rem',
-              boxShadow: '0 4px 20px rgba(239,68,68,0.3)',
+              boxShadow: pendingToggle?.is_active 
+                ? '0 4px 20px rgba(239,68,68,0.3)' 
+                : '0 4px 20px rgba(34,197,94,0.3)',
               transition: 'all 0.3s ease',
               '&:hover': { 
-                bgcolor: '#dc2626',
+                bgcolor: pendingToggle?.is_active ? '#dc2626' : '#16a34a',
                 transform: 'translateY(-1px)',
-                boxShadow: '0 6px 25px rgba(239,68,68,0.4)'
+                boxShadow: pendingToggle?.is_active 
+                  ? '0 6px 25px rgba(239,68,68,0.4)' 
+                  : '0 6px 25px rgba(34,197,94,0.4)'
               } 
             }}
           >
-            Delete Product
+            {pendingToggle?.is_active ? 'Mark Inactive' : 'Mark Active'}
           </Button>
         </DialogActions>
       </Dialog>
