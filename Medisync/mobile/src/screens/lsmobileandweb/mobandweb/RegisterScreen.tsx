@@ -418,6 +418,21 @@ export default function RegisterScreen() {
 
   const renderEmailStep = () => (
     <ContentSection variant="form" spacing="small">
+      {/* Google Sign-Up at top for quick access */}
+      <GoogleButton
+        title="Sign up with Google"
+        onPress={handleGoogleSignUp}
+        loading={loading}
+        style={styles.googleBtn}
+      />
+      
+      {/* Divider */}
+      <View style={styles.dividerRow}>
+        <View style={styles.dividerLine} />
+        <Text style={styles.dividerText}>or continue with email</Text>
+        <View style={styles.dividerLine} />
+      </View>
+
       <FloatingLabelInput
         label="Email"
         icon="email"
@@ -426,12 +441,6 @@ export default function RegisterScreen() {
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-      />
-      <GoogleButton
-        title="Sign up with Google"
-        onPress={handleGoogleSignUp}
-        loading={loading}
-        style={{ marginBottom: 12 }}
       />
       <Button
         title={loading ? 'Sending...' : 'Continue with Email'}
@@ -579,6 +588,23 @@ export default function RegisterScreen() {
       fontSize: 13,
       fontWeight: '600',
     },
+    googleBtn: {
+      marginBottom: 4,
+    },
+    footerLink: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    footerText: {
+      color: '#6b7280',
+      fontSize: 14,
+    },
+    footerLinkText: {
+      color: '#3B82F6',
+      fontSize: 14,
+      fontWeight: '600',
+    },
   });
 
   return (
@@ -610,20 +636,19 @@ export default function RegisterScreen() {
       )}
 
       <ContentSection variant="footer" spacing="medium">
-        <Typography variant="caption" color="secondary" align="center">
-          Already have an account? Sign In
-        </Typography>
-        <LinkButton
-          title="Sign In"
-          variant="primary"
+        <TouchableOpacity 
           onPress={() => {
             if (isWeb) {
               navigate?.('/login');
             } else {
               navigation?.navigate('Login');
             }
-          }}
-        />
+          }} 
+          style={styles.footerLink}
+        >
+          <Text style={styles.footerText}>Already have an account? </Text>
+          <Text style={styles.footerLinkText}>Sign In</Text>
+        </TouchableOpacity>
       </ContentSection>
 
       {/* Account Exists Modal */}

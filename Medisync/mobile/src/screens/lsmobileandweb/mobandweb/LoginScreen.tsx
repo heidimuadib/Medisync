@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Platform, Alert, View, Text, StyleSheet } from 'react-native';
+import { Platform, Alert, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -185,6 +185,20 @@ export default function LoginScreen() {
       </ContentSection>
 
       <ContentSection variant="form" spacing="small">
+        {/* Google Sign-In at top for quick access */}
+        <GoogleButton
+          onPress={handleGoogleSignIn}
+          loading={loading}
+          style={styles.googleBtn}
+        />
+        
+        {/* Divider */}
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>or continue with email</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
         <FloatingLabelInput
           label="Email"
           icon="email"
@@ -201,11 +215,6 @@ export default function LoginScreen() {
           onChangeText={(value) => updateField('password', value)}
           secureTextEntry
           autoCapitalize="none"
-        />
-        <GoogleButton
-          onPress={handleGoogleSignIn}
-          loading={loading}
-          style={{ marginTop: 8 }}
         />
         <Button
           title="Sign In"
@@ -224,14 +233,10 @@ export default function LoginScreen() {
       </ContentSection>
 
       <ContentSection variant="footer" spacing="small">
-        <Typography variant="caption" color="secondary" align="center">
-          Don't have an account? Sign Up
-        </Typography>
-        <LinkButton
-          title="Sign Up"
-          variant="primary"
-          onPress={() => handleNavigate('Register')}
-        />
+        <TouchableOpacity onPress={() => handleNavigate('Register')} style={styles.footerLink}>
+          <Text style={styles.footerText}>Don't have an account? </Text>
+          <Text style={styles.footerLinkText}>Sign Up</Text>
+        </TouchableOpacity>
       </ContentSection>
 
       {error && (
@@ -297,8 +302,25 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   signInBtn: {
-    marginTop: 12,
+    marginTop: 16,
     width: '100%',
+  },
+  googleBtn: {
+    marginBottom: 4,
+  },
+  footerLink: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  footerText: {
+    color: '#6b7280',
+    fontSize: 14,
+  },
+  footerLinkText: {
+    color: '#3B82F6',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 
