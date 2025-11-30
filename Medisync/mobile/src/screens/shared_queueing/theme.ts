@@ -1,114 +1,99 @@
 import { Platform } from 'react-native';
+import { AppTheme } from '../../theme/AppTheme'; // Import the global modern theme
 
 // Platform detection
 export const isWeb = Platform.OS === 'web';
 export const isMobile = Platform.OS === 'ios' || Platform.OS === 'android';
 
-// Centralized Color System - Unified across POS, Inventory, and Patient Queueing
+// Centralized Color System - Using AppTheme as source of truth
 export const MediSyncColors = {
-  // Primary Brand Colors (Unified across all systems)
+  // Primary Brand Colors (Mapped from AppTheme)
   primary: {
-    main: '#3B82F6',        // Primary blue (used in POS, Inventory, Doctor role)
-    light: '#60A5FA',       // Light blue
-    dark: '#1E40AF',        // Dark blue
-    lighter: '#93C5FD',     // Lighter blue
-    lightest: '#DBEAFE',    // Lightest blue
-    background: '#EFF6FF',  // Primary background tint
+    main: AppTheme.colors.primary,
+    light: '#60A5FA', // Tailwind Blue 400
+    dark: '#2563EB', // Tailwind Blue 600
+    lighter: '#93C5FD', // Tailwind Blue 300
+    lightest: AppTheme.colors.primaryContainer,
+    background: '#EFF6FF',
   },
 
-  // Secondary Brand Colors
+  // Secondary Brand Colors (Emerald/Success)
   secondary: {
-    main: '#059669',        // Green (Patient role, Success states)
-    light: '#34D399',       // Light green
-    dark: '#047857',        // Dark green
-    lighter: '#6EE7B7',     // Lighter green
-    lightest: '#D1FAE5',    // Lightest green
-    background: '#F0FDF4',  // Secondary background tint
+    main: '#10B981',
+    light: '#34D399',
+    dark: '#059669',
+    lighter: '#6EE7B7',
+    lightest: '#D1FAE5',
+    background: '#ECFDF5',
   },
 
-  // Tertiary Brand Colors
+  // Tertiary Brand Colors (Purple/Staff)
   tertiary: {
-    main: '#7C3AED',        // Purple (Staff role)
-    light: '#A78BFA',       // Light purple
-    dark: '#5B21B6',        // Dark purple
-    lighter: '#C4B5FD',     // Lighter purple
-    lightest: '#EDE9FE',    // Lightest purple
-    background: '#FAF5FF',  // Tertiary background tint
+    main: '#8B5CF6',
+    light: '#A78BFA',
+    dark: '#7C3AED',
+    lighter: '#C4B5FD',
+    lightest: '#EDE9FE',
+    background: '#F5F3FF',
   },
 
-  // Status Colors (Consistent across all systems)
+  // Status Colors
   status: {
-    success: '#10B981',     // Green for completed/success
-    warning: '#F59E0B',     // Orange for pending/warning
-    error: '#EF4444',       // Red for error/cancelled
-    info: '#3B82F6',        // Blue for info (matches primary)
-    pending: '#F59E0B',     // Orange for pending states
-    completed: '#10B981',   // Green for completed states
-    cancelled: '#EF4444',   // Red for cancelled states
-    inProgress: '#8B5CF6',  // Purple for in-progress
-    scheduled: '#3B82F6',  // Blue for scheduled
-    noShow: '#F59E0B',      // Orange for no-show
+    success: '#10B981', // Correct green for success
+    // Actually, let's use explicit colors to be safe, matching AppTheme's intent
+    error: AppTheme.colors.error,
+    warning: '#F59E0B',
+    info: AppTheme.colors.primary,
+    pending: '#F59E0B',
+    completed: '#10B981',
+    cancelled: AppTheme.colors.error,
+    inProgress: '#8B5CF6',
+    scheduled: AppTheme.colors.primary,
+    noShow: '#F59E0B',
   },
 
-  // Neutral Colors (Unified grays)
+  // Neutral Colors
   neutral: {
-    white: '#FFFFFF',
+    white: AppTheme.colors.surface,
     black: '#000000',
-    gray50: '#F8FAFC',      // Lightest gray (background)
-    gray100: '#F1F5F9',    // Very light gray
-    gray200: '#E2E8F0',     // Light gray (borders)
-    gray300: '#CBD5E1',     // Medium light gray
-    gray400: '#94A3B8',     // Medium gray
-    gray500: '#64748B',     // Medium dark gray (text secondary)
-    gray600: '#475569',     // Dark gray
-    gray700: '#334155',     // Darker gray
-    gray800: '#1E293B',     // Very dark gray
-    gray900: '#0F172A',     // Darkest gray (text primary)
+    gray50: '#F8FAFC',
+    gray100: '#F1F5F9',
+    gray200: AppTheme.colors.outline,
+    gray300: '#CBD5E1',
+    gray400: '#94A3B8',
+    gray500: AppTheme.colors.onSurfaceVariant,
+    gray600: '#475569',
+    gray700: '#334155',
+    gray800: AppTheme.colors.onSurface,
+    gray900: '#0F172A',
   },
 
-  // Background Colors (Enhanced POS-style gradients)
+  // Background Colors
   background: {
-    primary: '#F8FAFC',     // Main background (light blue-gray)
-    secondary: '#F6FBFD',   // Secondary background (POS style - exact match)
-    card: '#FFFFFF',        // Card background
-    glass: 'rgba(255,255,255,0.25)', // Glass effect background
-    glassDark: 'rgba(255,255,255,0.7)', // Darker glass effect
-    overlay: 'rgba(0,0,0,0.5)', // Modal overlay
-    lightOverlay: 'rgba(0,0,0,0.1)', // Light overlay
-    // Enhanced POS-style gradients
-    gradient: {
-      primary: ['#F0F9FF', '#F6FBFD', '#EFF6FF'], // Enhanced blueish-white gradient
-      secondary: ['#F8FAFC', '#F1F5F9', '#E2E8F0'], // Subtle gray gradient
-      // Neomorphic, POS-inspired blue/white sweep
-      pos: [
-        '#3B82F6', // Top: Brand blue
-        '#60A5FA', // Brand accent
-        '#E0EFFF', // Glass highlight
-        '#ECF7FE', // Lower mid, glass
-        '#FFFFFF', // Bottom: white
-        '#D1E8FF', // Subtle lower blue cast
-      ],
-    },
+    primary: AppTheme.colors.background,
+    secondary: '#F8FAFC',
+    card: AppTheme.colors.surface,
+    glass: 'rgba(255,255,255,0.8)',
+    glassDark: 'rgba(255,255,255,0.9)',
+    overlay: 'rgba(0,0,0,0.5)',
   },
 
   // Border Colors
   border: {
-    light: '#E2E8F0',       // Light borders
-    medium: '#CBD5E1',      // Medium borders
-    dark: '#94A3B8',        // Dark borders
-    focus: '#3B82F6',        // Focus borders (primary blue)
-    error: '#EF4444',        // Error borders
-    success: '#10B981',      // Success borders
+    light: AppTheme.colors.outline,
+    medium: '#CBD5E1',
+    focus: AppTheme.colors.primary,
   },
 
-  // Shadow Colors (Inspired by Inventory glass effects)
+  // Shadow Colors
   shadow: {
-    primary: 'rgba(59,130,246,0.25)', // Primary blue shadow
-    secondary: 'rgba(0,0,0,0.1)',   // Standard shadow
-    light: 'rgba(59,130,246,0.1)',   // Light blue shadow
-    dark: 'rgba(0,0,0,0.2)',        // Dark shadow
+    primary: 'rgba(59,130,246,0.2)',
+    secondary: 'rgba(0,0,0,0.05)',
+    light: 'rgba(59,130,246,0.1)',
+    dark: 'rgba(0,0,0,0.2)',
   },
 };
+
 
 // Role-based themes using centralized colors
 export const roleThemes = {

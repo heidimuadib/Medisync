@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { View, StyleSheet, useWindowDimensions, ScrollView } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, ScrollView, RefreshControl } from 'react-native';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../../context/AuthContext.web';
-import DesktopHeaderBlock from '../sharedUI/dashboard/desktopUI/DesktopHeaderBlock';
 import DesktopGreetingBlock from '../sharedUI/dashboard/desktopUI/DesktopGreetingBlock';
 import DesktopTodayScheduleBlock from '../sharedUI/dashboard/desktopUI/DesktopTodayScheduleBlock';
 import DesktopQueueOverviewBlock from '../sharedUI/dashboard/desktopUI/DesktopQueueOverviewBlock';
@@ -18,11 +16,35 @@ import MobileAppointmentsCalendarBlock from '../sharedUI/dashboard/mobileUI/Appo
 import MobilePatientStatsBlock from '../sharedUI/dashboard/mobileUI/PatientStatsBlock';
 import MobileQuickActionsBlock from '../sharedUI/dashboard/mobileUI/QuickActionsBlock';
 import ProfileScreen from '../../sharedprofile/ProfileScreen';
+import { useDoctorDashboardData } from '../../../hooks/useDoctorDashboardData';
 
 export default function DoctorDashboard() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const name = useMemo(() => `Dr. ${user?.first_name || ''} ${user?.last_name || ''}`.trim(), [user]);
+  const { stats, loading, refreshing, onRefresh, user } = useDoctorDashboardData();
+  const name = useMemo(() => {
+    const base = `${user?.first_name || ''} ${user?.last_name || ''}`.trim();
+    if (base) {
+      // Don't add Dr. prefix if already present
+      if (!base.toLowerCase().startsWith('dr.') && !base.toLowerCase().startsWith('dr ')) {
+        return `Dr. ${base}`;
+      }
+      return base;
+    }
+    // Fallback: use email username
+    const emailName = user?.email?.split('@')[0] || '';
+    const formattedEmail = emailName
+      .split(/[._-]/)
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(' ');
+    if (formattedEmail) {
+      // Check if email-derived name already starts with Dr
+      if (!formattedEmail.toLowerCase().startsWith('dr ')) {
+        return `Dr. ${formattedEmail}`;
+      }
+      return formattedEmail;
+    }
+    return 'Doctor';
+  }, [user]);
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const doctorNav = (() => {
@@ -36,19 +58,26 @@ export default function DoctorDashboard() {
   // Toggle to show profile inline when avatar is pressed
   const [showProfile, setShowProfile] = useState(false);
 
-  // TODO: Replace with real data
-  const totalAppointments = 0;
-  const filled = 0;
-  const available = 0;
-  const queueLength = 0;
-  const nextPatientName = '';
-  const nextConsultation = '';
-  const activePatients = 0;
-  const recentActivity: string[] = [];
+  const {
+    totalAppointments,
+    filled,
+    available,
+    queueLength,
+    nextPatientName,
+    nextConsultation,
+    activePatients,
+    recentActivity
+  } = stats;
 
   if (isMobile) {
     return (
-      <ScrollView style={styles.container} contentContainerStyle={styles.mobileContent}>
+      <ScrollView 
+        style={styles.container} 
+        contentContainerStyle={styles.mobileContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         <MobileHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
         {showProfile ? (
           <ProfileScreen />
@@ -72,7 +101,6 @@ export default function DoctorDashboard() {
   }
   return (
     <View style={styles.container}>
-      <DesktopHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
       {showProfile ? (
         <ProfileScreen />
       ) : (

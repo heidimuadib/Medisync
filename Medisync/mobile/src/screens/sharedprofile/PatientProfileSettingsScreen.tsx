@@ -19,8 +19,32 @@ import { useAppointmentSocket } from '../shared_appointments/hooks';
 import Input from '../lsmobileandweb/sharedUI/components/Input';
 import Button from '../lsmobileandweb/sharedUI/components/Button';
 import PhilippineAddressSelector from '../lsmobileandweb/sharedUI/components/PhilippineAddressSelector';
+import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/networkConfig';
+
+// Safe gradient wrapper
+let LinearGradientComponent: React.ComponentType<any> | null = null;
+try {
+  LinearGradientComponent = require('expo-linear-gradient').LinearGradient;
+} catch (e) {
+  LinearGradientComponent = null;
+}
+
+const SafeGradient = ({ colors, style, children, ...props }: any) => {
+  if (Platform.OS === 'web' && LinearGradientComponent) {
+    return (
+      <LinearGradientComponent colors={colors} style={style} {...props}>
+        {children}
+      </LinearGradientComponent>
+    );
+  }
+  return (
+    <View style={[style, { backgroundColor: colors[0] || '#1e40af' }]}>
+      {children}
+    </View>
+  );
+};
 // Remove Picker import - we'll use a custom modal instead
 
 interface ProfileData {
@@ -66,10 +90,29 @@ const relationshipOptions = [
 ];
 
 function ProfileCompletionBar({ percent }: { percent: number }) {
+  const getCompletionColor = () => {
+    if (percent >= 80) return '#22c55e';
+    if (percent >= 50) return '#f59e0b';
+    return '#3b82f6';
+  };
+  
   return (
-    <View style={styles.completionContainer}>
-      <View style={[styles.completionBar, { width: `${percent}%` }]} />
-      <Text style={styles.completionText}>Profile Completion: {percent}%</Text>
+    <View style={styles.completionCard}>
+      <View style={styles.completionHeader}>
+        <View style={styles.completionIconWrap}>
+          <Ionicons name="checkmark-circle" size={20} color={getCompletionColor()} />
+        </View>
+        <View style={styles.completionInfo}>
+          <Text style={styles.completionTitle}>Profile Completion</Text>
+          <Text style={styles.completionSubtitle}>
+            {percent >= 100 ? 'All done!' : `${100 - percent}% remaining`}
+          </Text>
+        </View>
+        <Text style={[styles.completionPercent, { color: getCompletionColor() }]}>{percent}%</Text>
+      </View>
+      <View style={styles.completionBarBg}>
+        <View style={[styles.completionBarFill, { width: `${percent}%`, backgroundColor: getCompletionColor() }]} />
+      </View>
     </View>
   );
 }
@@ -547,24 +590,53 @@ const RelationshipPickerModal = ({
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-          <View style={styles.header}>
-            <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-              <Text style={styles.backButtonText}>← Back</Text>
-            </TouchableOpacity>
-            <Text style={styles.title}>{addNew ? '👶 Add Dependent Patient' : '👤 Profile Information'}</Text>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <StatusBar barStyle="light-content" backgroundColor="#1e40af" />
+      
+      {/* Modern Header */}
+      <SafeGradient
+        colors={['#1e40af', '#3b82f6', '#60a5fa']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.headerGradient}
+      >
+        <View style={styles.headerBar}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+            <Ionicons name="arrow-back" size={22} color="#fff" />
+          </TouchableOpacity>
+          <View style={styles.headerTitleWrap}>
+            <Text style={styles.headerTitle}>
+              {addNew ? 'Add Family Member' : 'Edit Profile'}
+            </Text>
+            <Text style={styles.headerSubtitle}>
+              {addNew ? 'Register a dependent' : 'Update your information'}
+            </Text>
           </View>
-        
+          <View style={styles.headerIconWrap}>
+            <Ionicons name={addNew ? 'person-add' : 'person'} size={24} color="rgba(255,255,255,0.9)" />
+          </View>
+        </View>
+      </SafeGradient>
+
+      <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <ProfileCompletionBar percent={completionPercent} />
         
-        <View style={styles.card}>
-          {/* Name */}
-          <TouchableOpacity style={styles.row} onPress={() => handleExpand('name')}>
-            <Text style={styles.label}>Name</Text>
-            <Text style={styles.value} numberOfLines={1}>{getDisplayName()}</Text>
+        {/* Form Card */}
+        <View style={styles.formCard}>
+          <Text style={styles.sectionLabel}>Personal Details</Text>
+          
+          {/* Name Field */}
+          <TouchableOpacity style={styles.fieldRow} onPress={() => handleExpand('name')} activeOpacity={0.7}>
+            <View style={[styles.fieldIcon, { backgroundColor: '#EEF2FF' }]}>
+              <Ionicons name="person-outline" size={18} color="#6366f1" />
+            </View>
+            <View style={styles.fieldContent}>
+              <Text style={styles.fieldLabel}>Full Name</Text>
+              <Text style={styles.fieldValue} numberOfLines={1}>{getDisplayName()}</Text>
+            </View>
+            <Ionicons name={expanded === 'name' ? 'chevron-up' : 'chevron-down'} size={20} color="#94a3b8" />
           </TouchableOpacity>
+          
           {expanded === 'name' && (
             <View style={styles.expandedContent}>
               <Input
@@ -575,7 +647,7 @@ const RelationshipPickerModal = ({
                 autoFocus
               />
               <Input
-                placeholder="Middle Name"
+                placeholder="Middle Name (Optional)"
                 value={profile.middle_name}
                 onChangeText={(val: string) => handleInput('middle_name', val)}
                 style={styles.input}
@@ -588,40 +660,50 @@ const RelationshipPickerModal = ({
               />
             </View>
           )}
-{addNew && (
-  <View style={{ marginVertical: 12 }}>
-    <Text style={{ marginBottom: 6, fontWeight: 'bold', color: '#22223b' }}>Relationship to user</Text>
-    <TouchableOpacity
-      style={styles.relationshipPickerTouchable}
-      onPress={() => setShowRelationshipPicker(true)}
-    >
-      <Text style={[
-        styles.relationshipPickerText,
-        profile.relationship_to_user ? styles.relationshipPickerTextSelected : styles.relationshipPickerTextPlaceholder
-      ]}>
-        {profile.relationship_to_user 
-          ? relationshipOptions.find(opt => opt.value === profile.relationship_to_user)?.label || 'Select Relationship'
-          : 'Select Relationship'
-        }
-      </Text>
-      <Text style={styles.relationshipPickerArrow}>▼</Text>
-    </TouchableOpacity>
-    
-    <RelationshipPickerModal
-      visible={showRelationshipPicker}
-      selectedValue={profile.relationship_to_user || ''}
-      onClose={() => setShowRelationshipPicker(false)}
-      onSelect={(value) => setProfile(prev => ({ ...prev, relationship_to_user: value }))}
-    />
-  </View>
-)}
-          <View style={styles.separator} />
 
-          {/* Contact */}
-          <TouchableOpacity style={styles.row} onPress={() => handleExpand('contact')}>
-            <Text style={styles.label}>Contact</Text>
-            <Text style={styles.value} numberOfLines={1}>{getDisplayContact()}</Text>
+          {/* Relationship (only for new dependents) */}
+          {addNew && (
+            <>
+              <TouchableOpacity 
+                style={styles.fieldRow} 
+                onPress={() => setShowRelationshipPicker(true)}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.fieldIcon, { backgroundColor: '#FEF3C7' }]}>
+                  <Ionicons name="people-outline" size={18} color="#d97706" />
+                </View>
+                <View style={styles.fieldContent}>
+                  <Text style={styles.fieldLabel}>Relationship</Text>
+                  <Text style={styles.fieldValue}>
+                    {profile.relationship_to_user 
+                      ? relationshipOptions.find(opt => opt.value === profile.relationship_to_user)?.label 
+                      : 'Select relationship'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-down" size={20} color="#94a3b8" />
+              </TouchableOpacity>
+              
+              <RelationshipPickerModal
+                visible={showRelationshipPicker}
+                selectedValue={profile.relationship_to_user || ''}
+                onClose={() => setShowRelationshipPicker(false)}
+                onSelect={(value) => setProfile(prev => ({ ...prev, relationship_to_user: value }))}
+              />
+            </>
+          )}
+
+          {/* Contact Field */}
+          <TouchableOpacity style={styles.fieldRow} onPress={() => handleExpand('contact')} activeOpacity={0.7}>
+            <View style={[styles.fieldIcon, { backgroundColor: '#D1FAE5' }]}>
+              <Ionicons name="call-outline" size={18} color="#059669" />
+            </View>
+            <View style={styles.fieldContent}>
+              <Text style={styles.fieldLabel}>Phone Number</Text>
+              <Text style={styles.fieldValue} numberOfLines={1}>{getDisplayContact()}</Text>
+            </View>
+            <Ionicons name={expanded === 'contact' ? 'chevron-up' : 'chevron-down'} size={20} color="#94a3b8" />
           </TouchableOpacity>
+          
           {expanded === 'contact' && (
             <View style={styles.expandedContent}>
               <Input
@@ -634,22 +716,33 @@ const RelationshipPickerModal = ({
               />
             </View>
           )}
-          <View style={styles.separator} />
 
-          {/* Address */}
-          <TouchableOpacity style={styles.row} onPress={() => setAddressModal(true)}>
-            <Text style={styles.label}>Address</Text>
-            <Text style={styles.value} numberOfLines={1}>{getDisplayAddress()}</Text>
+          {/* Address Field */}
+          <TouchableOpacity style={styles.fieldRow} onPress={() => setAddressModal(true)} activeOpacity={0.7}>
+            <View style={[styles.fieldIcon, { backgroundColor: '#DBEAFE' }]}>
+              <Ionicons name="location-outline" size={18} color="#3b82f6" />
+            </View>
+            <View style={styles.fieldContent}>
+              <Text style={styles.fieldLabel}>Address</Text>
+              <Text style={styles.fieldValue} numberOfLines={1}>{getDisplayAddress()}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#94a3b8" />
           </TouchableOpacity>
-          <View style={styles.separator} />
 
-          {/* Date of Birth */}
-          <TouchableOpacity style={styles.row} onPress={() => setShowDatePicker(true)}>
-            <Text style={styles.label}>Date of Birth</Text>
-            <Text style={styles.value} numberOfLines={1}>
-              {profile.date_of_birth ? formatDateForDisplay(profile.date_of_birth) : 'Select Birthdate'}
-            </Text>
+          {/* Date of Birth Field */}
+          <TouchableOpacity style={styles.fieldRow} onPress={() => setShowDatePicker(true)} activeOpacity={0.7}>
+            <View style={[styles.fieldIcon, { backgroundColor: '#FCE7F3' }]}>
+              <Ionicons name="calendar-outline" size={18} color="#db2777" />
+            </View>
+            <View style={styles.fieldContent}>
+              <Text style={styles.fieldLabel}>Date of Birth</Text>
+              <Text style={styles.fieldValue} numberOfLines={1}>
+                {profile.date_of_birth ? formatDateForDisplay(profile.date_of_birth) : 'Select date'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#94a3b8" />
           </TouchableOpacity>
+          
           {showDatePicker && (
             <DatePickerModal
               visible={showDatePicker}
@@ -658,13 +751,19 @@ const RelationshipPickerModal = ({
               onConfirm={(date) => setProfile(prev => ({ ...prev, date_of_birth: date }))}
             />
           )}
-          <View style={styles.separator} />
 
-          {/* Gender */}
-          <TouchableOpacity style={styles.row} onPress={() => handleExpand('gender')}>
-            <Text style={styles.label}>Gender</Text>
-            <Text style={styles.value} numberOfLines={1}>{getDisplayGender()}</Text>
+          {/* Gender Field */}
+          <TouchableOpacity style={styles.fieldRow} onPress={() => handleExpand('gender')} activeOpacity={0.7}>
+            <View style={[styles.fieldIcon, { backgroundColor: '#F3E8FF' }]}>
+              <Ionicons name="male-female-outline" size={18} color="#9333ea" />
+            </View>
+            <View style={styles.fieldContent}>
+              <Text style={styles.fieldLabel}>Gender</Text>
+              <Text style={styles.fieldValue} numberOfLines={1}>{getDisplayGender()}</Text>
+            </View>
+            <Ionicons name={expanded === 'gender' ? 'chevron-up' : 'chevron-down'} size={20} color="#94a3b8" />
           </TouchableOpacity>
+          
           {expanded === 'gender' && (
             <View style={styles.expandedContent}>
               <View style={styles.genderContainer}>
@@ -684,13 +783,30 @@ const RelationshipPickerModal = ({
           )}
         </View>
         
-        <Button
-          title={saving ? 'Saving...' : (addNew ? 'Add Dependent Patient' : 'Save Changes')}
-          style={styles.saveButton}
+        {/* Save Button */}
+        <TouchableOpacity 
+          style={[styles.saveButton, saving && styles.saveButtonDisabled]} 
           onPress={handleSaveChanges}
           disabled={saving}
-          loading={saving}
-        />
+          activeOpacity={0.85}
+        >
+          {saving ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <>
+              <Ionicons name={addNew ? 'person-add' : 'checkmark-circle'} size={20} color="#fff" />
+              <Text style={styles.saveButtonText}>
+                {addNew ? 'Add Family Member' : 'Save Changes'}
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+        
+        {/* Footer */}
+        <View style={styles.footer}>
+          <Ionicons name="shield-checkmark" size={14} color="#94a3b8" />
+          <Text style={styles.footerText}>Your information is secure and private</Text>
+        </View>
       </ScrollView>
 
       {/* Address Modal */}
@@ -744,145 +860,249 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#64748b',
   },
+  
+  // Header Gradient
+  headerGradient: {
+    paddingBottom: 20,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
+  headerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitleWrap: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.8)',
+    marginTop: 2,
+  },
+  headerIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  
+  // Scroll Container
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
+  scrollContent: {
     paddingTop: 16,
-    paddingBottom: 12,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    paddingHorizontal: 16,
+    paddingBottom: 40,
   },
-  backButton: {
-    marginRight: 16,
-  },
-  backButtonText: {
-    fontSize: 16,
-    color: '#2563eb',
-    fontWeight: '600',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1e293b',
-    flex: 1,
-  },
-  completionContainer: {
-    backgroundColor: '#dbeafe',
-    borderRadius: 12,
-    height: 48,
-    margin: 20,
-    justifyContent: 'center',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
-  },
-  completionBar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    backgroundColor: '#2563eb',
-    borderRadius: 12,
-    zIndex: 1,
-  },
-  completionText: {
-    color: '#1e40af',
-    alignSelf: 'center',
-    fontWeight: '700',
-    fontSize: 14,
-    zIndex: 2,
-  },
-  card: {
-    backgroundColor: '#ffffff',
-    marginHorizontal: 20,
-    marginBottom: 20,
+  
+  // Completion Card
+  completionCard: {
+    backgroundColor: '#fff',
     borderRadius: 16,
-    paddingVertical: 20,
-    paddingHorizontal: 24,
-    shadowColor: '#000',
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#1e40af',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.06,
     shadowRadius: 8,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: '#f1f5f9',
+    elevation: 2,
   },
-  row: {
+  completionHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 16,
-    minHeight: 56,
+    marginBottom: 12,
   },
-  label: {
-    color: '#374151',
-    fontSize: 16,
-    fontWeight: '600',
+  completionIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#f0fdf4',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  completionInfo: {
     flex: 1,
   },
-  value: {
-    color: '#6b7280',
+  completionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1e293b',
+  },
+  completionSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  completionPercent: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  completionBarBg: {
+    height: 6,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  completionBarFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  
+  // Form Card
+  formCard: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#1e40af',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 16,
+  },
+  
+  // Field Row
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  fieldIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  fieldContent: {
+    flex: 1,
+  },
+  fieldLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    marginBottom: 2,
+  },
+  fieldValue: {
     fontSize: 15,
-    flex: 1,
-    textAlign: 'right',
+    fontWeight: '600',
+    color: '#1e293b',
   },
+  
+  // Expanded Content
   expandedContent: {
-    paddingTop: 8,
+    paddingTop: 12,
     paddingBottom: 8,
+    paddingLeft: 54,
   },
   input: {
-    backgroundColor: '#f9fafb',
+    backgroundColor: '#f8fafc',
     borderRadius: 12,
-    marginBottom: 12,
-    fontSize: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    color: '#374151',
+    marginBottom: 10,
+    fontSize: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    color: '#1e293b',
   },
-  separator: {
-    height: 1,
-    backgroundColor: '#f3f4f6',
-    marginVertical: 4,
-  },
+  
+  // Gender
   genderContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 10,
   },
   genderBtn: {
-    borderColor: '#d1d5db',
-    borderWidth: 2,
-    borderRadius: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    backgroundColor: '#ffffff',
-    minWidth: 80,
-    alignItems: 'center',
+    borderColor: '#e2e8f0',
+    borderWidth: 1.5,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#f8fafc',
   },
   genderSelected: {
-    backgroundColor: '#2563eb',
-    borderColor: '#2563eb',
+    backgroundColor: '#3b82f6',
+    borderColor: '#3b82f6',
   },
   genderText: {
-    color: '#6b7280',
+    color: '#64748b',
     fontWeight: '600',
-    fontSize: 14,
+    fontSize: 13,
   },
   genderTextSelected: {
     color: '#ffffff',
   },
+  
+  // Save Button
   saveButton: {
-    marginHorizontal: 20,
-    marginBottom: 32,
-    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3b82f6',
+    paddingVertical: 16,
+    borderRadius: 14,
+    marginBottom: 16,
+    gap: 8,
+    shadowColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  saveButtonDisabled: {
+    backgroundColor: '#94a3b8',
+    shadowOpacity: 0,
+  },
+  saveButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  
+  // Footer
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    gap: 6,
+  },
+  footerText: {
+    fontSize: 12,
+    color: '#94a3b8',
   },
   modalBg: {
     flex: 1,

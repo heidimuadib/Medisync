@@ -160,7 +160,7 @@ export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, 
       style={[
         styles.container,
         {
-          backgroundColor: '#fff',
+          backgroundColor: '#F0F4F8',
           paddingTop: topInset,
           paddingBottom: bottomInset,
         }
@@ -192,7 +192,7 @@ export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#F0F4F8',
   },
   content: {
     flex: 1,

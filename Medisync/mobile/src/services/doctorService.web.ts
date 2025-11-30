@@ -12,6 +12,12 @@ const getAuthHeaders = async () => {
   };
 };
 
+export const fetchDashboardStats = async () => {
+  const headers = await getAuthHeaders();
+  const response = await axios.get(getApiUrl('/doctor/dashboard/stats'), headers);
+  return response.data;
+};
+
 export const fetchDoctorAppointments = async () => {
   const headers = await getAuthHeaders();
   const response = await axios.get(getApiUrl('/doctor/appointments'), headers);

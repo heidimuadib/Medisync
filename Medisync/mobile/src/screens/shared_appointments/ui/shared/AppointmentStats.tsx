@@ -2,6 +2,17 @@ import React from 'react';
 import { View, Text, StyleSheet, Platform, useWindowDimensions, TouchableOpacity } from 'react-native';
 import { AppointmentStats as AppointmentStatsType, UserRole } from '../../types/appointment.types';
 import { appointmentTheme, getRoleTheme } from '../../theme';
+import { 
+  Calendar, 
+  Clock, 
+  CheckCircle2, 
+  XCircle, 
+  AlertCircle, 
+  FileText, 
+  Users,
+  TrendingUp,
+  Activity
+} from 'lucide-react-native';
 
 interface AppointmentStatsProps {
   stats: AppointmentStatsType;
@@ -87,28 +98,28 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const getStatItems = () => {
     if (userRole === UserRole.PATIENT) {
       return [
-        { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#3B82F6', bgColor: '#EFF6FF' },
-        { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE' },
-        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5' },
+        { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#3B82F6', bgColor: '#EFF6FF', icon: Calendar },
+        { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE', icon: Clock },
+        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
       ];
     } else if (userRole === UserRole.STAFF) {
       return [
-        { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6' },
-        { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB' },
-        { key: 'approved' as const, label: 'Approved', value: approved, color: '#10B981', bgColor: '#ECFDF5' },
-        { key: 'completed' as const, label: 'Completed', value: completed, color: '#3B82F6', bgColor: '#EFF6FF' },
-        { key: 'rejected' as const, label: 'Rejected', value: rejected, color: '#EF4444', bgColor: '#FEF2F2' },
-        { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE' },
+        { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6', icon: Activity },
+        { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
+        { key: 'approved' as const, label: 'Approved', value: approved, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
+        { key: 'completed' as const, label: 'Completed', value: completed, color: '#3B82F6', bgColor: '#EFF6FF', icon: FileText },
+        { key: 'rejected' as const, label: 'Rejected', value: rejected, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
+        { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE', icon: Calendar },
       ];
     } else {
       // Doctor stats - 6 stats in 2 rows (3 per row)
       return [
-        { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6' },
-        { key: 'today' as const, label: 'Today', value: today, color: '#3B82F6', bgColor: '#EFF6FF' },
-        { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#F59E0B', bgColor: '#FFFBEB' },
-        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5' },
-        { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2' },
-        { key: 'pending' as const, label: 'Pending', value: pending, color: '#8B5CF6', bgColor: '#F3E8FF' },
+        { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6', icon: Activity },
+        { key: 'today' as const, label: 'Today', value: today, color: '#3B82F6', bgColor: '#EFF6FF', icon: Calendar },
+        { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#F59E0B', bgColor: '#FFFBEB', icon: TrendingUp },
+        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
+        { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
+        { key: 'pending' as const, label: 'Pending', value: pending, color: '#8B5CF6', bgColor: '#F3E8FF', icon: Clock },
       ];
     }
   };
@@ -260,11 +271,13 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             {statItems.map((item, index) => {
               // For doctors: 2 rows of 3 stats each (horizontal layout)
               if (isDoctorCompact) {
-                const rowIndex = Math.floor(index / 3); // 0 or 1
-                const colIndex = index % 3; // 0, 1, or 2
+                const rowIndex = Math.floor(index / 3);
+                const colIndex = index % 3;
                 const isLastInRow = colIndex === 2;
                 const isFirstRow = rowIndex === 0;
                 
+                const IconComponent = (item as any).icon || Activity;
+
                 return (
                   <View
                     key={index}
@@ -273,7 +286,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       styles.staffStatItemCompact,
                       {
                         width: '31%',
-                        marginBottom: isFirstRow ? 8 : 0,
+                        marginBottom: isFirstRow ? 12 : 0,
                         marginRight: isLastInRow ? 0 : '2%',
                       }
                     ]}
@@ -284,43 +297,51 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                   style={[
                     styles.statCard,
                     styles.staffStatCardCompact,
-                    isDoctorCompact && styles.doctorStatCardCompact,
                     { 
-                      backgroundColor: item.bgColor, 
-                      borderRadius: 8, 
-                      padding: isDoctorCompact ? 6 : 8, 
-                      borderWidth: 0, 
-                      borderColor: 'transparent',
-                      minHeight: isDoctorCompact ? 50 : 56
+                      backgroundColor: '#FFFFFF', 
+                      borderRadius: 12, 
+                      padding: 12, 
+                      borderWidth: 1, 
+                      borderColor: '#f1f5f9',
+                      minHeight: 80,
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      shadowColor: '#64748b',
+                      shadowOffset: { width: 0, height: 2 },
+                      shadowOpacity: 0.05,
+                      shadowRadius: 8,
+                      elevation: 2,
                     }
                   ]}
                 >
-                  <Text style={[
-                    styles.statValue,
-                    styles.staffStatValueCompact,
-                    {
-                      color: item.color,
-                      fontSize: isDoctorCompact ? 18 : 20,
-                      lineHeight: isDoctorCompact ? 22 : 24,
-                      letterSpacing: -0.5,
-                      marginBottom: 1,
-                      fontWeight: '700',
-                      textShadowColor: 'transparent',
-                      textShadowOffset: {width:0, height:0},
-                      textShadowRadius: 0
-                    }
-                  ]}>
-                    {item.value}
-                  </Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginBottom: 8 }}>
+                    <View style={{ 
+                      backgroundColor: item.bgColor, 
+                      padding: 6, 
+                      borderRadius: 8 
+                    }}>
+                      <IconComponent size={16} color={item.color} />
+                    </View>
+                    <Text style={[
+                      styles.statValue,
+                      {
+                        color: '#0f172a',
+                        fontSize: 20,
+                        fontWeight: '700',
+                        marginBottom: 0,
+                      }
+                    ]}>
+                      {item.value}
+                    </Text>
+                  </View>
+                  
                   <Text style={[
                     styles.statLabel,
-                    styles.staffStatLabelCompact,
                     {
-                      color: '#64748B',
-                      fontSize: isDoctorCompact ? 9 : 10,
-                      textAlign: 'center',
-                      textTransform: 'none',
+                      color: '#64748b',
+                      fontSize: 11,
                       fontWeight: '600',
+                      textTransform: 'none',
                       marginTop: 0
                     }
                   ]}>
@@ -337,6 +358,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
               const isStaffLastInRow = staffColIndex === 2;
               const isStaffFirstRow = staffRowIndex === 0;
 
+              const IconComponent = (item as any).icon || Activity;
+
               return (
                 <View
                   key={index}
@@ -345,7 +368,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.staffStatItemCompact,
                     {
                       width: '31%',
-                      marginBottom: isStaffFirstRow ? 8 : 0,
+                      marginBottom: isStaffFirstRow ? 10 : 0,
                       marginRight: isStaffLastInRow ? 0 : '2%',
                     }
                   ]}
@@ -358,44 +381,67 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       styles.staffStatCardCompact,
                       { 
                         backgroundColor: item.bgColor, 
-                        borderRadius: 8, 
-                        padding: 8, 
+                        borderRadius: 14, 
+                        padding: 10, 
                         borderWidth: 0, 
                         borderColor: 'transparent',
-                        minHeight: 56
+                        minHeight: 72,
+                        alignItems: 'flex-start',
+                        justifyContent: 'space-between',
+                        overflow: 'hidden',
+                        // Modern colored shadow
+                        shadowColor: item.color,
+                        shadowOffset: { width: 0, height: 4 },
+                        shadowOpacity: 0.12,
+                        shadowRadius: 8,
+                        elevation: 3,
                       }
                     ]}
                   >
+                    {/* Modern Decorative Icon */}
+                    <View style={{
+                      position: 'absolute',
+                      right: -12,
+                      bottom: -12,
+                      opacity: 0.12,
+                      transform: [{ rotate: '-15deg' }]
+                    }}>
+                      <IconComponent size={60} color={item.color} strokeWidth={2.5} />
+                    </View>
+
+                    <Text style={[
+                      styles.statLabel,
+                      styles.staffStatLabelCompact,
+                      {
+                        color: item.color,
+                        fontSize: 10,
+                        textAlign: 'left',
+                        textTransform: 'uppercase',
+                        fontWeight: '700',
+                        opacity: 0.8,
+                        marginBottom: 2,
+                        marginTop: 0
+                      }
+                    ]}>
+                      {item.label}
+                    </Text>
+
                     <Text style={[
                       styles.statValue,
                       styles.staffStatValueCompact,
                       {
                         color: item.color,
-                        fontSize: 20,
-                        lineHeight: 24,
+                        fontSize: 24,
+                        lineHeight: 28,
                         letterSpacing: -0.5,
-                        marginBottom: 1,
-                        fontWeight: '700',
+                        marginBottom: 0,
+                        fontWeight: '800',
                         textShadowColor: 'transparent',
                         textShadowOffset: {width:0, height:0},
                         textShadowRadius: 0
                       }
                     ]}>
                       {item.value}
-                    </Text>
-                    <Text style={[
-                      styles.statLabel,
-                      styles.staffStatLabelCompact,
-                      {
-                        color: '#64748B',
-                        fontSize: 10,
-                        textAlign: 'center',
-                        textTransform: 'none',
-                        fontWeight: '600',
-                        marginTop: 0
-                      }
-                    ]}>
-                      {item.label}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -520,20 +566,20 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
   },
   staffStatsMainContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    padding: 10,
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    padding: 4,
     marginHorizontal: 8,
     marginVertical: 6,
     width: '100%',
     alignSelf: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    borderWidth: 0,
+    borderColor: 'transparent',
+    shadowColor: 'transparent',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
   },
   staffStatsGridCompact: {
     flexDirection: 'row',

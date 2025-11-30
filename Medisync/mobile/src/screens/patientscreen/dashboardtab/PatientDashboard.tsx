@@ -144,7 +144,7 @@ export default function PatientDashboard() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+  container: { flex: 1, backgroundColor: '#F0F4F8' },
   scrollContent: { paddingBottom: 40, paddingTop: 20 },
   cardsContainer: {
     paddingHorizontal: 20,
@@ -154,13 +154,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 24,
     padding: 20,
-    shadowColor: '#64748b',
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.8)',
+    // No border, no shadow - clean flat look
   },
   cardHeader: {
     flexDirection: 'row',

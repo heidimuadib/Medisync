@@ -20,6 +20,9 @@ import DoctorChatScreen from '../screens/doctorscreen/messagesTab/ChatScreen';
 import ChatScreen from '../screens/patientscreen/messagestab/ChatScreen';
 import { StaffChatScreen } from '../screens/STAFF/messages';
 import ProfileInformationScreen from '../screens/sharedprofile/profileInformation';
+import SecurityScreen from '../screens/sharedprofile/SecurityScreen';
+import PreferencesScreen from '../screens/sharedprofile/PreferencesScreen';
+import SupportScreen from '../screens/sharedprofile/SupportScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -98,6 +101,9 @@ const Stack = createNativeStackNavigator();
                          <Stack.Screen name="Login" component={LoginScreen} />
                        )}
                        <Stack.Screen name="ProfileInformation" component={ProfileInformationScreen} />
+                      <Stack.Screen name="SecurityScreen" component={SecurityScreen} options={{ headerShown: false }} />
+                      <Stack.Screen name="PreferencesScreen" component={PreferencesScreen} options={{ headerShown: false }} />
+                      <Stack.Screen name="SupportScreen" component={SupportScreen} options={{ headerShown: false }} />
                      </>
                    )}
                  </>

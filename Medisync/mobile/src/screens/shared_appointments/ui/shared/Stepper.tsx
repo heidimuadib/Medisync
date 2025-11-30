@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, useWindowDimensions, Animated, Platform } from 'react-native';
 import { appointmentTheme, commonStyles } from '../../theme';
 import { CheckCircle2 } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 type Step = {
   key: string;
@@ -79,7 +78,7 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
       borderColor: '#E0E7FF',
       overflow: 'hidden',
     }}>
-      {/* Animated Modern Progress Bar */}
+      {/* Animated Modern Progress Bar - Using solid color to avoid LinearGradient inside Animated.View (causes IllegalViewOperationException on Android) */}
       <View style={{
         height: 4,
         backgroundColor: '#F3F4F6',
@@ -89,18 +88,13 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
       }}>
         <Animated.View style={{
           height: '100%',
+          backgroundColor: '#3B82F6',
+          borderRadius: 2,
           width: progressAnim.interpolate({
             inputRange: [0, 100],
             outputRange: ['0%', '100%'],
           }),
-        }}>
-          <LinearGradient
-            colors={['#3B82F6', '#2563EB', '#1D4ED8']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={{ height: '100%', borderRadius: 2 }}
-          />
-        </Animated.View>
+        }} />
       </View>
 
       {/* Steps Row - Responsive Layout */}
@@ -155,16 +149,14 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
                     <CheckCircle2 size={fontSize + 4} {...({ color: '#FFFFFF', strokeWidth: 3 } as any)} />
                   </View>
                 ) : isActive ? (
-                  <LinearGradient
-                    colors={['#3B82F6', '#2563EB']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
+                  <View
                     style={{
                       width: circleSize,
                       height: circleSize,
                       borderRadius: circleSize / 2,
                       justifyContent: 'center',
                       alignItems: 'center',
+                      backgroundColor: '#3B82F6',
                       shadowColor: '#3B82F6',
                       shadowOffset: { width: 0, height: 3 },
                       shadowOpacity: 0.4,
@@ -179,7 +171,7 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current }) => {
                     }}>
                       {index + 1}
                     </Text>
-                  </LinearGradient>
+                  </View>
                 ) : (
                   <View style={{
                     width: circleSize,

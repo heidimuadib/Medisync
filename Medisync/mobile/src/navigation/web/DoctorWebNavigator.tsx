@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert, Platform } from 'react-native';
 import { useWindowDimensions } from 'react-native';
-import { Home, Ticket, Calendar, Users, MessageCircle, LogOut } from 'lucide-react-native';
+import { Home, Ticket, Calendar, Users, MessageCircle, Bell } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
 import { DoctorWebNavProvider, useDoctorWebNav } from './DoctorWebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
+import { getProfilePictureUrl } from '../../services/userService';
 
 // Import screens
 import DoctorDashboard from '../../screens/doctorscreen/dashboardtab/DoctorDashboard';
@@ -39,7 +40,16 @@ function NavigatorInner() {
   const { activeScreen, setActiveScreen } = useDoctorWebNav();
   const { user, logout } = useAuth();
 
-  const ActiveComponent = allMenuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard;
+  const ActiveComponent = activeScreen === 'profile' 
+    ? ProfileScreen 
+    : (allMenuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard);
+
+  const displayName =
+    (user?.first_name || user?.last_name
+      ? `${user?.first_name || ''} ${user?.last_name || ''}`.trim()
+      : user?.email) || 'Doctor';
+  const profileInitial = ((user?.first_name || user?.email || 'D')[0] || 'D').toUpperCase();
+  const profilePictureUrl = getProfilePictureUrl(user?.profile_picture_url);
 
   // Handle chat mode changes
   const handleChatModeChange = (chatActive: boolean) => {
@@ -102,7 +112,7 @@ function NavigatorInner() {
               >
                   <Icon 
                     size={14} 
-                    {...({ color: activeScreen === item.id ? '#16a34a' : '#94a3b8' } as any)}
+                    {...({ color: activeScreen === item.id ? '#ffffff' : '#94a3b8' } as any)}
                     style={styles.topNavIcon}
                   />
                 <Text style={[
@@ -116,14 +126,35 @@ function NavigatorInner() {
             })}
           </View>
 
-          {/* Logout button on top nav for desktop */}
+          {/* Actions: Bell and Profile */}
           <View style={styles.topNavActions}>
             <TouchableOpacity
-              style={styles.logoutButton}
-              onPress={handleLogout}
+              style={styles.topNavBell}
+              onPress={() => {
+                console.log('Notifications clicked');
+              }}
             >
-              <LogOut size={14} {...({ color: '#e74c3c' } as any)} style={styles.logoutIcon} />
-              <Text style={styles.logoutText}>Logout</Text>
+              <View style={styles.topNavBellInner}>
+                <Bell size={16} {...({ color: '#0f172a' } as any)} />
+              </View>
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={styles.topNavProfile}
+              onPress={() => setActiveScreen('profile' as any)}
+            >
+              <View style={styles.topNavAvatar}>
+                {profilePictureUrl ? (
+                  // @ts-ignore
+                  <img src={profilePictureUrl} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : (
+                  <Text style={styles.topNavAvatarInitial}>{profileInitial}</Text>
+                )}
+              </View>
+              <View style={styles.topNavProfileTexts}>
+                <Text style={styles.topNavProfileLabel}>Profile</Text>
+                <Text style={styles.topNavProfileName}>{displayName}</Text>
+              </View>
             </TouchableOpacity>
           </View>
         </View>
@@ -246,30 +277,76 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   activeTopNavLabel: {
-    color: '#16a34a',
+    color: '#ffffff',
     fontWeight: '600',
   },
   topNavActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
   },
-  logoutButton: {
+  topNavBell: {
+    padding: 0,
+    cursor: 'pointer',
+  },
+  topNavBellInner: {
+    width: 32,
+    height: 32,
+    borderRadius: 999,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  topNavProfile: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 6,
-    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(231, 76, 60, 0.3)',
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    cursor: 'pointer',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
   },
-  logoutIcon: {
-    marginRight: 6,
+  topNavAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 999,
+    overflow: 'hidden',
+    backgroundColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  logoutText: {
+  topNavAvatarInitial: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1f2937',
+  },
+  topNavProfileTexts: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
+  topNavProfileLabel: {
+    fontSize: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    color: '#94a3b8',
+  },
+  topNavProfileName: {
     fontSize: 13,
-    color: '#e74c3c',
-    fontWeight: '500',
+    fontWeight: '600',
+    color: '#0f172a',
   },
   main: {
     flex: 1,

@@ -34,7 +34,7 @@ export default function QueueStatus({ joined = false, doctor, department, queueN
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#ffffff', marginHorizontal: 16, marginTop: 12, borderRadius: 12, padding: 16, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, elevation: 2 },
+  card: { backgroundColor: '#ffffff', marginHorizontal: 16, marginTop: 12, borderRadius: 12, padding: 16 },
   cardTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginBottom: 8 },
   line: { fontSize: 14, color: '#334155', marginVertical: 2 },
   value: { fontWeight: '700' },

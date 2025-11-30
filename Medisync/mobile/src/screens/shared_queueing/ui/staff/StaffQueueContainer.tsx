@@ -2,6 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, useWindowDimensions, TouchableOpacity, RefreshControl, TextInput, Modal, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
+import { 
+  Clock, 
+  Megaphone, 
+  SkipForward, 
+  CheckCircle2, 
+  XCircle 
+} from 'lucide-react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
 import { useStaffQueue, useQueueActions } from '../../hooks/useQueue';
@@ -304,26 +311,70 @@ export default function StaffQueueContainer() {
         <View style={Platform.OS === 'web' ? styles.contentWebInner : styles.contentNativeInner}>
       {/* Statistics Dashboard */}
       <View style={styles.statsContainer}>
-        <View style={[styles.statsGrid, isMobile && styles.statsGridMobile]}>
-          <View style={[styles.statCard, isMobile && styles.statCardMobile, { backgroundColor: '#fef3c7', borderColor: '#f59e0b' }]}>
-            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile]}>{waiting.length}</Text>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile]}>Waiting</Text>
-        </View>
-          <View style={[styles.statCard, isMobile && styles.statCardMobile, { backgroundColor: '#f3e8ff', borderColor: '#8b5cf6' }]}>
-            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile]}>{called.length}</Text>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile]}>Called</Text>
+        <View style={[styles.statsGrid, isMobile ? styles.statsGridMobile : styles.statsGridWeb]}>
+          {/* Waiting */}
+          <View style={[
+            styles.statCard, 
+            isMobile ? styles.statCardMobile : styles.statCardWeb, 
+            { backgroundColor: '#fef3c7', shadowColor: '#f59e0b' }
+          ]}>
+            <View style={{ position: 'absolute', right: -12, bottom: -12, opacity: 0.15, transform: [{ rotate: '-15deg' }] }}>
+              <Clock size={60} {...({ color: '#f59e0b', strokeWidth: 2.5 } as any)} />
+            </View>
+            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#f59e0b' }]}>Waiting</Text>
+            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#f59e0b' }]}>{waiting.length}</Text>
           </View>
-          <View style={[styles.statCard, isMobile && styles.statCardMobile, { backgroundColor: '#fff7ed', borderColor: '#f59e0b' }]}>
-            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile]}>{skipped.length}</Text>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile]}>Skipped</Text>
+
+          {/* Called */}
+          <View style={[
+            styles.statCard, 
+            isMobile ? styles.statCardMobile : styles.statCardWeb, 
+            { backgroundColor: '#f3e8ff', shadowColor: '#8b5cf6' }
+          ]}>
+            <View style={{ position: 'absolute', right: -12, bottom: -12, opacity: 0.15, transform: [{ rotate: '-15deg' }] }}>
+              <Megaphone size={60} {...({ color: '#8b5cf6', strokeWidth: 2.5 } as any)} />
+            </View>
+            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#8b5cf6' }]}>Called</Text>
+            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#8b5cf6' }]}>{called.length}</Text>
           </View>
-          <View style={[styles.statCard, isMobile && styles.statCardMobile, { backgroundColor: '#dcfce7', borderColor: '#10b981' }]}>
-            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile]}>{finished.length}</Text>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile]}>Finished</Text>
+
+          {/* Skipped */}
+          <View style={[
+            styles.statCard, 
+            isMobile ? styles.statCardMobile : styles.statCardWeb, 
+            { backgroundColor: '#fff7ed', shadowColor: '#f59e0b' }
+          ]}>
+            <View style={{ position: 'absolute', right: -12, bottom: -12, opacity: 0.15, transform: [{ rotate: '-15deg' }] }}>
+              <SkipForward size={60} {...({ color: '#f59e0b', strokeWidth: 2.5 } as any)} />
+            </View>
+            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#f59e0b' }]}>Skipped</Text>
+            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#f59e0b' }]}>{skipped.length}</Text>
           </View>
-          <View style={[styles.statCard, isMobile && styles.statCardMobile, { backgroundColor: '#fee2e2', borderColor: '#ef4444' }]}>
-            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile]}>{stats.cancelled || 0}</Text>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile]}>Cancelled</Text>
+
+          {/* Finished */}
+          <View style={[
+            styles.statCard, 
+            isMobile ? styles.statCardMobile : styles.statCardWeb, 
+            { backgroundColor: '#dcfce7', shadowColor: '#10b981' }
+          ]}>
+            <View style={{ position: 'absolute', right: -12, bottom: -12, opacity: 0.15, transform: [{ rotate: '-15deg' }] }}>
+              <CheckCircle2 size={60} {...({ color: '#10b981', strokeWidth: 2.5 } as any)} />
+            </View>
+            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#10b981' }]}>Finished</Text>
+            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#10b981' }]}>{finished.length}</Text>
+          </View>
+
+          {/* Cancelled */}
+          <View style={[
+            styles.statCard, 
+            isMobile ? styles.statCardMobile : styles.statCardWeb, 
+            { backgroundColor: '#fee2e2', shadowColor: '#ef4444' }
+          ]}>
+            <View style={{ position: 'absolute', right: -12, bottom: -12, opacity: 0.15, transform: [{ rotate: '-15deg' }] }}>
+              <XCircle size={60} {...({ color: '#ef4444', strokeWidth: 2.5 } as any)} />
+            </View>
+            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#ef4444' }]}>Cancelled</Text>
+            <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#ef4444' }]}>{stats.cancelled || 0}</Text>
           </View>
         </View>
       </View>
@@ -791,31 +842,40 @@ const styles = StyleSheet.create({
     minWidth: 0,
     marginHorizontal: 2,
     marginBottom: 8,
-    padding: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: 0,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 3,
+    overflow: 'hidden',
+    minHeight: 72,
   },
   statNumber: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '800',
     color: '#0f172a',
-    marginBottom: 2,
+    marginBottom: 0,
+    lineHeight: 28,
+    letterSpacing: -0.5,
+    zIndex: 2,
   },
   statLabel: {
     fontSize: 10,
-    fontWeight: '500',
+    fontWeight: '700',
     color: '#64748b',
-    textAlign: 'center',
+    textAlign: 'left',
     lineHeight: 12,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+    zIndex: 2,
   },
   
-  // Mobile-specific styles for stats
+  // Mobile-specific styles for stats (2-column wrapped layout)
   statsGridMobile: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -836,6 +896,21 @@ const styles = StyleSheet.create({
   statLabelMobile: {
     fontSize: 9,
     lineHeight: 11,
+  },
+  // Web-specific styles for stats (5 items horizontal in single row)
+  statsGridWeb: {
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  statCardWeb: {
+    flex: 1,
+    minWidth: 0,
+    marginHorizontal: 0,
+    marginBottom: 0,
+    padding: 12,
+    borderRadius: 14,
   },
   queueContainer: {
     marginBottom: 0,

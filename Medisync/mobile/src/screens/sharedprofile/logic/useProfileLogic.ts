@@ -84,13 +84,37 @@ export default function useProfileLogic(): UseProfileLogicResult {
     const first = user?.first_name?.charAt(0) || '';
     const last = user?.last_name?.charAt(0) || '';
     const chars = `${first}${last}`.trim();
-    return chars.length > 0 ? chars : '?';
-  }, [user?.first_name, user?.last_name]);
+    if (chars.length > 0) return chars;
+    // Fallback to email initial
+    const emailInitial = user?.email?.charAt(0)?.toUpperCase() || '?';
+    return emailInitial;
+  }, [user?.first_name, user?.last_name, user?.email]);
 
   const displayName = useMemo(() => {
     const base = `${user?.first_name || ''} ${user?.last_name || ''}`.trim();
-    return isDoctor ? `Dr. ${base}` : base;
-  }, [user?.first_name, user?.last_name, isDoctor]);
+    // If name is available, use it
+    if (base) {
+      // Don't add Dr. prefix if already present
+      if (isDoctor && !base.toLowerCase().startsWith('dr.') && !base.toLowerCase().startsWith('dr ')) {
+        return `Dr. ${base}`;
+      }
+      return base;
+    }
+    // Fallback: use email username or 'User'
+    const emailName = user?.email?.split('@')[0] || '';
+    const formattedEmail = emailName
+      .split(/[._-]/)
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(' ');
+    if (formattedEmail) {
+      // Check if email-derived name already starts with Dr
+      if (isDoctor && !formattedEmail.toLowerCase().startsWith('dr ')) {
+        return `Dr. ${formattedEmail}`;
+      }
+      return formattedEmail;
+    }
+    return isDoctor ? 'Doctor' : 'User';
+  }, [user?.first_name, user?.last_name, user?.email, isDoctor]);
 
   const profilePictureUrl = user?.profile_picture_url;
 

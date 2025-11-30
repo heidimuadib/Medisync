@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform, AccessibilityInfo, findNodeHandle } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform, AccessibilityInfo, findNodeHandle, ViewStyle } from 'react-native';
 import { Stethoscope, Bell, Pause, Clock } from 'lucide-react-native';
 import { MediSyncColors } from '../../theme';
 
@@ -38,6 +38,8 @@ interface NowServingCardProps {
   retryCount?: number;
   highContrast?: boolean;
   consultationStartTime?: Date | number | string;
+  containerStyle?: ViewStyle;
+  compact?: boolean;
 }
 
 // Error Boundary Component
@@ -87,7 +89,9 @@ const NowServingCardComponent = React.memo(function NowServingCard({
   error = null,
   retryCount = 0,
   highContrast = false,
-  consultationStartTime
+  consultationStartTime,
+  containerStyle,
+  compact = false
 }: NowServingCardProps) {
   const mockData = showMockup ? 101 : null;
   const displayData = showMockup ? mockData : nowServing;
@@ -232,7 +236,7 @@ const NowServingCardComponent = React.memo(function NowServingCard({
 
   const CardContent = useCallback(() => (
     <View
-      style={[styles.container, highContrast && { borderColor: themeColors.accent, borderWidth: 2 }]}
+      style={[styles.container, highContrast && { borderColor: themeColors.accent, borderWidth: 2 }, containerStyle]}
       accessible={true}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole={displayData && onPress ? 'button' : 'text'}
@@ -315,7 +319,7 @@ const NowServingCardComponent = React.memo(function NowServingCard({
               </View>
             </View>
 
-            {onPress && (
+            {onPress && !compact && (
               <View style={styles.actionHint}>
                 <Text style={styles.actionHintText}>Tap to complete consultation</Text>
               </View>
@@ -391,126 +395,80 @@ NowServingCardWithBoundary.displayName = 'NowServingCard';
 export default NowServingCardWithBoundary;
 
 const styles = StyleSheet.create({
-    container: {
-      backgroundColor: '#ffffff',
-      borderRadius: 10,
-      padding: 12,
-      marginHorizontal: 0,
-      marginBottom: 10,
-      shadowColor: '#0f172a',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.08,
-      shadowRadius: 16,
-      elevation: 4,
-      overflow: 'hidden',
-      position: 'relative',
-      borderWidth: 1,
-      borderColor: '#e2e8f0',
-      ...Platform.select({
-        web: {
-          background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
-          boxShadow: '0 4px 20px rgba(15, 23, 42, 0.08)',
-          transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-          border: '1px solid #e2e8f0',
-          ':hover': {
-            transform: 'translateY(-2px)',
-            boxShadow: '0 8px 30px rgba(15, 23, 42, 0.12)',
-            borderColor: '#cbd5e1',
-          },
-        },
-      }),
+  container: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    marginHorizontal: 16, // Added margin to decrease width
+    marginBottom: 12,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   touchableContainer: {
-    borderRadius: 24,
+    borderRadius: 16,
     overflow: 'hidden',
-    ...Platform.select({
-      web: {
-        transition: 'all 0.2s ease',
-        ':active': {
-          transform: 'scale(0.98)',
-        },
-      },
-    }),
   },
   gradientOverlay: {
-      display: 'none',
-    },
-
+    display: 'none',
+  },
   header: {
-    marginBottom: 10,
+    marginBottom: 12,
     position: 'relative',
     zIndex: 1,
   },
-
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-
   titleWithIcon: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-
   iconContainer: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#3b82f6',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%)',
-        boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)',
-      },
-    }),
   },
-
   title: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#64748b',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
-
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#dcfce7',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 8,
     gap: 4,
-    ...Platform.select({
-      web: {
-        boxShadow: '0 2px 8px rgba(22, 163, 74, 0.15)',
-      },
-    }),
   },
   liveDot: {
     width: 5,
     height: 5,
     borderRadius: 2.5,
     backgroundColor: '#16a34a',
-    ...Platform.select({
-      web: {
-        animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-        boxShadow: '0 0 0 2px rgba(22, 163, 74, 0.2)',
-      },
-    }),
   },
-
   statusBadgeText: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#16a34a',
     letterSpacing: 0.3,
   },
-
   // Loading and Error States
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -518,32 +476,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
-    borderRadius: 14,
+    borderRadius: 16,
   },
   loadingSpinner: {
     width: 24,
     height: 24,
-    borderWidth: 2,
+    borderWidth: 2.5,
     borderColor: '#059669',
     borderTopColor: 'transparent',
     borderRadius: 12,
-    marginBottom: 8,
-    ...Platform.select({
-      web: {
-        animation: 'spin 1s linear infinite',
-      },
-    }),
+    marginBottom: 10,
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#0F172A',
     textAlign: 'center',
   },
   errorOverlay: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: 10,
+    right: 10,
     backgroundColor: '#EF4444',
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -569,41 +522,31 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#DC2626',
-    marginBottom: 4,
+    marginBottom: 6,
     textAlign: 'center',
   },
   errorFallbackText: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#991B1B',
     textAlign: 'center',
-    opacity: 0.8,
+    opacity: 0.9,
   },
-
   content: {
     marginTop: 4,
     position: 'relative',
     zIndex: 1,
   },
-
   servingInfo: {
-    gap: 10,
+    gap: 12,
   },
-
   queueNumberSection: {
     alignItems: 'center',
     backgroundColor: '#f8fafc',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     borderWidth: 0,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)',
-        boxShadow: 'inset 0 2px 4px rgba(15, 23, 42, 0.06)',
-      },
-    }),
   },
-
   queueNumberLabel: {
     fontSize: 10,
     color: '#64748b',
@@ -612,37 +555,25 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
-
   queueNumberContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-
   queueNumber: {
-    fontSize: 36,
-    fontWeight: '800',
+    fontSize: 32,
+    fontWeight: '900',
     color: '#0f172a',
     letterSpacing: -1,
-    lineHeight: 38,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #1e293b 0%, #475569 100%)',
-        WebkitBackgroundClip: 'text',
-        WebkitTextFillColor: 'transparent',
-        backgroundClip: 'text',
-      },
-    }),
+    lineHeight: 36,
   },
-
   statusSection: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
   },
-
   statusIndicator: {
     flex: 1,
     flexDirection: 'row',
@@ -650,18 +581,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#eff6ff',
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingVertical: 8,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#dbeafe',
   },
-
   statusText: {
     fontSize: 12,
     color: '#3b82f6',
     fontWeight: '700',
   },
-
   timeInfo: {
     flex: 1,
     flexDirection: 'row',
@@ -669,51 +598,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#fef3c7',
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingVertical: 8,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#fde68a',
   },
-
   timeValue: {
     fontSize: 12,
     color: '#475569',
     fontWeight: '600',
     letterSpacing: 0.2,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
-
   actionHint: {
     marginTop: 12,
     alignItems: 'center',
   },
-
   actionHintText: {
     fontSize: 11,
     color: '#3B82F6',
     textAlign: 'center',
     fontWeight: '600',
     letterSpacing: 0.3,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-    opacity: 0.7,
+    opacity: 0.8,
   },
-
   emptyStateContainer: {
     backgroundColor: '#f8fafc',
     borderRadius: 12,
-    padding: 20,
+    padding: 16,
     borderWidth: 0,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
-      },
-    }),
   },
-
   emptyState: {
     alignItems: 'center',
   },
-
   emptyIconContainer: {
     width: 48,
     height: 48,
@@ -722,26 +638,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%)',
-      },
-    }),
   },
-
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     color: '#0f172a',
-    marginBottom: 8,
+    marginBottom: 6,
     textAlign: 'center',
   },
-
   emptyDescription: {
     fontSize: 13,
     color: '#64748b',
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: 18,
   },
 });
 

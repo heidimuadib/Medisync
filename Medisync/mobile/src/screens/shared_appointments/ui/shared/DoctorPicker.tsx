@@ -4,7 +4,6 @@ import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import { Stethoscope, Award, Star, DollarSign, Clock, MapPin, CheckCircle2, ShieldCheck } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 interface DoctorPickerProps {
   selectedDoctor: Doctor | null;
@@ -100,13 +99,10 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                     }
                   ]}
                 >
-                  {/* Modern Gradient Overlay */}
+                  {/* Simple overlay instead of LinearGradient to avoid IllegalViewOperationException with FlatList removeClippedSubviews on Android */}
                   {active && (
-                    <LinearGradient
-                      colors={['rgba(59, 130, 246, 0.08)', 'rgba(147, 197, 253, 0.04)', 'rgba(255, 255, 255, 0.02)']}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={styles.gradientOverlay}
+                    <View
+                      style={[styles.gradientOverlay, { backgroundColor: 'rgba(59, 130, 246, 0.06)' }]}
                     />
                   )}
                 

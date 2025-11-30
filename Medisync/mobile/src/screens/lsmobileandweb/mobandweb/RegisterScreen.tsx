@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Platform, Alert, View, Text, StyleSheet } from 'react-native';
+import { Platform, Alert, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
@@ -17,7 +17,8 @@ import {
   Button,
   LinkButton,
   GoogleButton,
-  AccountExistsModal
+  AccountExistsModal,
+  TermsAndConditionsModal
 } from '../sharedUI';
 
 // Platform-specific imports
@@ -93,6 +94,7 @@ export default function RegisterScreen() {
   const [showAccountExistsModal, setShowAccountExistsModal] = useState(false);
   const [existingUserEmail, setExistingUserEmail] = useState('');
   const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
+  const [showTermsModal, setShowTermsModal] = useState(false);
 
   const { initiateSignup, verifyEmail, completeSignup, googleSignIn, logout, user, setUserState, login } = useAuth();
   const navigation = isWeb ? null : useNavigation();
@@ -438,6 +440,13 @@ export default function RegisterScreen() {
         disabled={loading || !email}
         style={styles.buttonFullWidth}
       />
+      
+      <View style={styles.termsContainer}>
+        <Text style={styles.termsText}>By continuing, you agree to our </Text>
+        <TouchableOpacity onPress={() => setShowTermsModal(true)}>
+          <Text style={styles.termsLink}>Terms and Conditions</Text>
+        </TouchableOpacity>
+      </View>
     </ContentSection>
   );
 
@@ -554,6 +563,22 @@ export default function RegisterScreen() {
     footer: {
       paddingBottom: 24,
     },
+    termsContainer: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      marginTop: 16,
+      marginBottom: 4,
+      flexWrap: 'wrap',
+    },
+    termsText: {
+      color: '#6b7280',
+      fontSize: 13,
+    },
+    termsLink: {
+      color: '#3B82F6',
+      fontSize: 13,
+      fontWeight: '600',
+    },
   });
 
   return (
@@ -608,6 +633,12 @@ export default function RegisterScreen() {
         onLogin={handleLoginInstead}
         onTryDifferentAccount={handleTryDifferentAccount}
         userEmail={existingUserEmail}
+      />
+
+      {/* Terms and Conditions Modal */}
+      <TermsAndConditionsModal
+        visible={showTermsModal}
+        onClose={() => setShowTermsModal(false)}
       />
     </ScreenLayout>
   );

@@ -48,41 +48,23 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 8,
     marginBottom: 6,
-    borderRadius: 18,
-    paddingVertical: 10, // Further reduced from 12 to 10 (compressed by ~15%)
+    borderRadius: 20,
+    paddingVertical: 16,
     paddingHorizontal: 20,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 2 }, // Softer shadow
-    shadowOpacity: 0.08, // Enhanced opacity
-    shadowRadius: 12, // Increased radius
-    elevation: 6, // Increased elevation
-    minHeight: 52, // Further reduced from 58 to 52 (compressed by ~10%)
+    // Flat white aesthetic
+    // borderWidth: 1,
+    // borderColor: '#e2e8f0',
+    // shadowColor: '#3B82F6',
+    // shadowOffset: { width: 0, height: 4 },
+    // shadowOpacity: 0.05,
+    // shadowRadius: 12,
+    // elevation: 4,
     overflow: 'hidden',
     position: 'relative',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      },
-    }),
   },
   gradientOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '100%',
-    backgroundColor: 'rgba(59, 130, 246, 0.02)',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.05) 0%, rgba(59, 130, 246, 0.02) 50%, transparent 100%)',
-      },
-    }),
+    display: 'none',
   },
   headerContent: {
     flexDirection: 'row',
@@ -100,56 +82,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 4,
-    gap: 8,
+    gap: 10,
   },
   badgeContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 16,
-    backgroundColor: 'rgba(59, 130, 246, 0.08)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: '#e0f2fe',
     flexShrink: 0,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(59, 130, 246, 0.05) 100%)',
-        transition: 'all 0.2s ease',
-      },
-    }),
   },
   badgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: MediSyncColors.primary.main,
+    color: '#0284c7',
     letterSpacing: 0.2,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   mainTitle: {
-    fontSize: 26, // Increased from 24
+    fontSize: 24,
     fontWeight: '900',
     color: '#0F172A',
-    letterSpacing: -1,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
-        WebkitBackgroundClip: 'text',
-        WebkitTextFillColor: 'transparent',
-        backgroundClip: 'text',
-      },
-    }),
+    letterSpacing: -0.5,
   },
   taglineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 0,
+    marginTop: 2,
   },
   tagline: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: '#64748B',
-    letterSpacing: 0.5,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-    lineHeight: 16,
+    letterSpacing: 0.2,
+    lineHeight: 18,
   },
 });

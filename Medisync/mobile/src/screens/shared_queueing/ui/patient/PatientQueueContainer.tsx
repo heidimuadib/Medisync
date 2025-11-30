@@ -807,7 +807,7 @@ const styles = StyleSheet.create({
   // Mobile styles
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc'
+    backgroundColor: '#F0F4F8'
   },
   contentWrapper: {
     flex: 1,
@@ -846,23 +846,14 @@ const styles = StyleSheet.create({
   },
   backButton: {
     marginRight: 16,
-    padding: 4,
-    ...Platform.select({
-      web: {
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-        backgroundColor: '#EFF6FF',
-        borderRadius: 12,
-        background: 'linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%)',
-        boxShadow: '0 2px 8px rgba(59, 130, 246, 0.1)',
-      },
-    }),
+    padding: 8,
+    borderRadius: 12,
+    backgroundColor: '#EFF6FF',
   },
   backButtonText: {
-    fontSize: 20,
+    fontSize: 16,
     color: '#3B82F6',
-    fontWeight: '700',
-    letterSpacing: -0.3,
+    fontWeight: '600',
   },
   title: {
     fontSize: 16,
@@ -944,7 +935,7 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 8,
   },
@@ -954,13 +945,13 @@ const styles = StyleSheet.create({
     borderBottomColor: '#e2e8f0',
   },
   modalTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
     color: '#0f172a',
     textAlign: 'center',
   },
   modalBody: {
-    padding: 20,
+    padding: 24,
   },
   modalMessage: {
     fontSize: 16,
@@ -974,7 +965,7 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     backgroundColor: '#3b82f6',
-    paddingVertical: 14,
+    paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 12,
     alignItems: 'center',
@@ -983,6 +974,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#ffffff',
+  },
+  modalContentWarning: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 24,
+    marginHorizontal: 20,
+    maxWidth: 340,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
   },
   cardsSection: {
     paddingHorizontal: 4,

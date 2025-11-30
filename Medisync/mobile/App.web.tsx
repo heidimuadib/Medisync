@@ -9,6 +9,7 @@ import { AppointmentProvider } from './src/screens/shared_appointments/context/A
 import { ToastProvider } from './src/context/ToastContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PatientProvider } from './src/context/PatientContext';
+import { AppTheme } from './src/theme/AppTheme';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,7 +28,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
     <Router>
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <PaperProvider>
+        <PaperProvider theme={AppTheme}>
           <SocketProvider>
             <AuthProvider>
               <PatientProvider>

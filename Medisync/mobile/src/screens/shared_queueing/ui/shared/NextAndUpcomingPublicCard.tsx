@@ -486,120 +486,77 @@ export default NextAndUpcomingPublicCard;
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 12,
+    padding: 12, // Reduced from 16
     marginHorizontal: 16,
-    marginBottom: 10,
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 3,
+    marginBottom: 12,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
     overflow: 'hidden',
     position: 'relative',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 50%, #DBEAFE 100%)',
-        backdropFilter: 'blur(20px) saturate(150%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(150%)',
-        border: '1px solid rgba(59, 130, 246, 0.1)',
-        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-        boxShadow: '0 2px 12px rgba(59, 130, 246, 0.06), 0 1px 6px rgba(59, 130, 246, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.8)',
-        ':hover': {
-          transform: 'translateY(-2px)',
-          boxShadow: '0 4px 20px rgba(59, 130, 246, 0.1), 0 2px 12px rgba(59, 130, 246, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
-          background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 45%, #DBEAFE 95%)',
-        },
-      },
-    }),
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   gradientOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '100%',
-    backgroundColor: 'transparent',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(96, 165, 250, 0.05) 25%, rgba(147, 197, 253, 0.03) 50%, transparent 100%)',
-      },
-    }),
+    display: 'none',
   },
-  
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 10, // Reduced from 12
     position: 'relative',
     zIndex: 1,
   },
   iconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 28, // Reduced from 32
+    height: 28, // Reduced from 32
+    borderRadius: 8, // Reduced from 10
     backgroundColor: '#3B82F6',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 8, // Reduced from 10
     shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 3,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #60A5FA 0%, #3B82F6 50%, #2563EB 100%)',
-        boxShadow: '0 2px 10px rgba(59, 130, 246, 0.2), 0 0 0 2px rgba(59, 130, 246, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.4)',
-        animation: 'pulse-glow 2s ease-in-out infinite',
-      },
-    }),
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
   titleContainer: { 
     flex: 1 
   },
   title: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 14, // Reduced from 16
+    fontWeight: '800',
     color: '#0F172A',
-    marginBottom: 2,
-    letterSpacing: -0.4,
-    lineHeight: 20,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)',
-        WebkitBackgroundClip: 'text',
-        WebkitTextFillColor: 'transparent',
-        backgroundClip: 'text',
-      },
-    }),
+    marginBottom: 1, // Reduced from 2
+    letterSpacing: -0.5,
+    lineHeight: 18, // Reduced from 20
   },
   subtitle: { 
-    fontSize: 11, 
+    fontSize: 11, // Reduced from 12
     color: '#64748B', 
     fontWeight: '600',
     letterSpacing: 0.1,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   countBadge: {
     backgroundColor: '#3B82F6',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 16,
-    minWidth: 32,
+    paddingHorizontal: 8, // Reduced from 10
+    paddingVertical: 3, // Reduced from 4
+    borderRadius: 6, // Reduced from 8
+    minWidth: 24, // Reduced from 28
     alignItems: 'center',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #60A5FA 0%, #3B82F6 50%, #2563EB 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.5)',
-        boxShadow: '0 2px 8px rgba(59, 130, 246, 0.25), 0 0 0 2px rgba(59, 130, 246, 0.06)',
-      },
-    }),
+    shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
   },
   countBadgeText: {
-    fontSize: 13,
+    fontSize: 11, // Reduced from 12
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.1,
@@ -607,26 +564,26 @@ const styles = StyleSheet.create({
   },
   loadingWrap: { 
     alignItems: 'center', 
-    paddingVertical: 12,
+    paddingVertical: 10, // Reduced from 12
   },
   loadingText: { 
-    marginTop: 6, 
-    fontSize: 12, 
+    marginTop: 4, // Reduced from 6
+    fontSize: 11, // Reduced from 12
     color: MediSyncColors.neutral.gray500, 
     fontWeight: '500' 
   },
   // Error States
   errorOverlay: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    top: 6, // Reduced from 8
+    right: 6, // Reduced from 8
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 4,
     zIndex: 10,
   },
   errorText: {
-    fontSize: 10,
+    fontSize: 9, // Reduced from 10
     fontWeight: '700',
     color: '#FFFFFF',
   },
@@ -638,258 +595,209 @@ const styles = StyleSheet.create({
   errorFallback: {
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
+    padding: 12, // Reduced from 16
   },
   errorFallbackTitle: {
-    fontSize: 16,
+    fontSize: 14, // Reduced from 16
     fontWeight: '700',
     color: '#DC2626',
-    marginBottom: 4,
+    marginBottom: 2, // Reduced from 4
     textAlign: 'center',
   },
   errorFallbackText: {
-    fontSize: 12,
+    fontSize: 11, // Reduced from 12
     color: '#991B1B',
     textAlign: 'center',
     opacity: 0.8,
   },
   content: {
-    marginTop: 2,
+    marginTop: 0, // Reduced from 2
   },
   queueInfo: {
-    backgroundColor: 'rgba(239, 246, 255, 0.5)',
-    borderRadius: 14,
-    padding: 10, 
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 10, // Reduced from 12
     position: 'relative',
     zIndex: 1,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, rgba(239, 246, 255, 0.6) 0%, rgba(219, 234, 254, 0.4) 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.6)',
-        boxShadow: '0 2px 12px rgba(59, 130, 246, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8)',
-      },
-    }),
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   nextSection: { 
-    marginBottom: 12, 
-    paddingBottom: 12, 
+    marginBottom: 8, // Reduced from 12
+    paddingBottom: 8, // Reduced from 12
     borderBottomWidth: 1, 
-    borderBottomColor: 'rgba(59, 130, 246, 0.15)' 
+    borderBottomColor: '#e2e8f0' 
   },
   upcomingSection: {},
   sectionHeader: { 
     flexDirection: 'row', 
     alignItems: 'center', 
     justifyContent: 'space-between', 
-    marginBottom: 8 
+    marginBottom: 8 // Reduced from 10
   },
   sectionTitle: { 
-    fontSize: 13, 
+    fontSize: 11, // Reduced from 12
     fontWeight: '700', 
     color: '#475569',
-    letterSpacing: -0.1,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   nextBadge: {
     backgroundColor: '#0EA5E9',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 16,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.5)',
-        boxShadow: '0 2px 8px rgba(14, 165, 233, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4)',
-      },
-    }),
-  },
-  nextBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-  },
-  nextPatientCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 14,
-    padding: 14,
+    paddingHorizontal: 8, // Reduced from 10
+    paddingVertical: 3, // Reduced from 4
+    borderRadius: 6, // Reduced from 8
     shadowColor: '#0EA5E9',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  nextBadgeText: {
+    fontSize: 8, // Reduced from 9
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  nextPatientCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12, // Reduced from 16
+    padding: 12, // Reduced from 16
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 2 }, // Reduced height
+    shadowOpacity: 0.05,
     shadowRadius: 8,
-    elevation: 3,
+    elevation: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #FFFFFF 0%, #F0F9FF 100%)',
-        border: '1px solid rgba(14, 165, 233, 0.12)',
-        boxShadow: '0 2px 12px rgba(14, 165, 233, 0.08), 0 0 0 2px rgba(14, 165, 233, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
-      },
-    }),
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   queueNumberContainer: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    justifyContent: 'center',
-    marginBottom: 4 
+    justifyContent: 'center', 
+    marginBottom: 4 // Reduced from 6
   },
   queueNumberLabel: { 
-    fontSize: 10, 
+    fontSize: 9, // Reduced from 10
     color: '#64748B', 
     fontWeight: '700', 
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 1,
     textAlign: 'center',
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   queueNumber: { 
-    fontSize: 36, 
+    fontSize: 28, // Reduced from 32
     fontWeight: '900', 
-    color: '#0EA5E9', 
-    letterSpacing: -1.5,
-    lineHeight: 40,
-    marginVertical: 4,
+    color: '#0f172a', 
+    letterSpacing: -1,
+    lineHeight: 32, // Reduced from 36
+    marginVertical: 4, // Reduced from 6
     textAlign: 'center',
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
-    ...Platform.select({
-      web: {
-        // Use solid color text on web to avoid blurred appearance on some browsers
-        color: '#0EA5E9',
-        WebkitTextFillColor: '#0EA5E9',
-        textShadow: 'none',
-        filter: 'none',
-      },
-    }),
   },
   statusIndicator: { 
     flexDirection: 'row', 
-    alignItems: 'center',
+    alignItems: 'center', 
     justifyContent: 'center',
-    marginTop: 4,
+    marginTop: 4, // Reduced from 6
+    backgroundColor: '#e0f2fe',
+    paddingHorizontal: 8, // Reduced from 10
+    paddingVertical: 4, // Reduced from 6
+    borderRadius: 100,
   },
   statusText: { 
-    fontSize: 12, 
+    fontSize: 10, // Reduced from 11
     color: '#0284C7', 
     fontWeight: '700',
-    letterSpacing: 0.1,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    letterSpacing: 0.2,
   },
   scrollContent: { 
-    paddingRight: 16 
+    paddingRight: 12 // Reduced from 16
   },
   queueItem: { 
-    backgroundColor: 'rgba(255, 255, 255, 0.95)', 
-    paddingHorizontal: 12, 
-    paddingVertical: 10, 
-    borderRadius: 12, 
-    marginRight: 8, 
+    backgroundColor: '#ffffff', 
+    paddingHorizontal: 8, // Reduced from 12
+    paddingVertical: 8, // Reduced from 10
+    borderRadius: 10, // Reduced from 12
+    marginRight: 8, // Reduced from 10
     alignItems: 'center',
-    minWidth: 52,
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
+    minWidth: 56, // Reduced from 64
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6, // Reduced from 8
     elevation: 2,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%)',
-        border: '1px solid rgba(59, 130, 246, 0.1)',
-        boxShadow: '0 1px 8px rgba(59, 130, 246, 0.08), 0 0 0 1px rgba(59, 130, 246, 0.04)',
-        transition: 'all 0.2s ease',
-      },
-    }),
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   queueItemNumber: {
-    fontSize: 16,
+    fontSize: 16, // Reduced from 18
     fontWeight: '800',
-    color: '#3B82F6',
-    marginBottom: 2,
-    letterSpacing: -0.4,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    color: '#0f172a',
+    marginBottom: 2, // Reduced from 4
+    letterSpacing: -0.5,
   },
   queueItemLabel: {
-    fontSize: 9,
+    fontSize: 8, // Reduced from 9
     color: '#64748B',
     fontWeight: '700',
-    letterSpacing: 0.1,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    letterSpacing: 0.2,
   },
   moreItem: { 
     backgroundColor: '#F1F5F9', 
-    paddingHorizontal: 14, 
-    paddingVertical: 10, 
-    borderRadius: 12, 
-    marginRight: 10, 
-    borderWidth: 1.5, 
-    borderColor: '#CBD5E1', 
+    paddingHorizontal: 8, // Reduced from 12
+    paddingVertical: 8, // Reduced from 10
+    borderRadius: 10, // Reduced from 12
+    marginRight: 8, // Reduced from 10
+    borderWidth: 1, 
+    borderColor: '#e2e8f0', 
     alignItems: 'center', 
-    justifyContent: 'center',
-    minWidth: 56,
+    justifyContent: 'center', 
+    minWidth: 48, // Reduced from 52
   },
   moreText: { 
-    fontSize: 12, 
+    fontSize: 12, // Reduced from 13
     fontWeight: '700', 
     color: '#64748B',
     letterSpacing: 0.2,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
   emptyStateContainer: { 
-    backgroundColor: 'rgba(239, 246, 255, 0.5)', 
-    borderRadius: 14, 
-    padding: 16, 
+    backgroundColor: '#f8fafc', 
+    borderRadius: 12, 
+    padding: 12, // Reduced from 16
     position: 'relative',
     zIndex: 1,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, rgba(239, 246, 255, 0.6) 0%, rgba(219, 234, 254, 0.4) 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.6)',
-        boxShadow: '0 2px 12px rgba(59, 130, 246, 0.06)',
-      },
-    }),
+    borderWidth: 0,
+    alignItems: 'center',
   },
   emptyState: { 
     alignItems: 'center', 
   },
   emptyIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(236, 253, 245, 0.8)',
+    width: 40, // Reduced from 48
+    height: 40, // Reduced from 48
+    borderRadius: 20, // Reduced from 24
+    backgroundColor: '#ecfdf5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%)',
-        border: '1px solid rgba(16, 185, 129, 0.1)',
-        boxShadow: '0 1px 8px rgba(16, 185, 129, 0.08)',
-      },
-    }),
+    marginBottom: 8, // Reduced from 12
   },
   emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#047857',
-    marginBottom: 4,
-    letterSpacing: -0.2,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
+    fontSize: 14, // Reduced from 16
+    fontWeight: '800',
+    color: '#0f172a',
+    marginBottom: 4, // Reduced from 6
+    letterSpacing: -0.5,
+    textAlign: 'center',
   },
   emptyDescription: { 
-    fontSize: 12, 
+    fontSize: 12, // Reduced from 13
     color: '#64748B', 
     textAlign: 'center', 
-    lineHeight: 18,
+    lineHeight: 16, // Reduced from 18
     fontWeight: '500',
-    letterSpacing: 0.1,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
 });
 

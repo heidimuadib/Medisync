@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ToastProvider } from './src/context/ToastContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { MaterialIcons } from '@expo/vector-icons';
+import { AppTheme } from './src/theme/AppTheme';
 
 // Preload MaterialIcons globally to prevent async loading
 const IconPreloader: React.FC = () => {
@@ -50,7 +51,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <PaperProvider>
+      <PaperProvider theme={AppTheme}>
         <SocketProvider>
           <AuthProvider>
             <PatientProvider>

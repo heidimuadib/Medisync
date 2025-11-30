@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ScrollView, useWindowDimensions, RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { useAuth } from '../../../context/AuthContext';
+import { useDoctorDashboardData } from '../../../hooks/useDoctorDashboardData';
 
 // Desktop-style blocks for tablets
 import DesktopHeaderBlock from '../sharedUI/dashboard/desktopUI/DesktopHeaderBlock';
@@ -24,24 +24,48 @@ import MobileQuickActionsBlock from '../sharedUI/dashboard/mobileUI/QuickActions
 import ProfileScreen from '../../sharedprofile/ProfileScreen';
 
 export default function DoctorDashboard() {
-  const navigation = useNavigation<any>();
-  const { user } = useAuth();
-  const name = useMemo(() => `Dr. ${user?.first_name || ''} ${user?.last_name || ''}`.trim(), [user]);
+  const navigation = useNavigation() as any;
+  const { stats, loading, refreshing, onRefresh, user } = useDoctorDashboardData();
+  const name = useMemo(() => {
+    const base = `${user?.first_name || ''} ${user?.last_name || ''}`.trim();
+    if (base) {
+      // Don't add Dr. prefix if already present
+      if (!base.toLowerCase().startsWith('dr.') && !base.toLowerCase().startsWith('dr ')) {
+        return `Dr. ${base}`;
+      }
+      return base;
+    }
+    // Fallback: use email username
+    const emailName = user?.email?.split('@')[0] || '';
+    const formattedEmail = emailName
+      .split(/[._-]/)
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(' ');
+    if (formattedEmail) {
+      // Check if email-derived name already starts with Dr
+      if (!formattedEmail.toLowerCase().startsWith('dr ')) {
+        return `Dr. ${formattedEmail}`;
+      }
+      return formattedEmail;
+    }
+    return 'Doctor';
+  }, [user]);
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
 
   // Toggle to show profile inline when avatar is pressed
   const [showProfile, setShowProfile] = useState(false);
 
-  // TODO: Replace with real data
-  const totalAppointments = 0;
-  const filled = 0;
-  const available = 0;
-  const queueLength = 0;
-  const nextPatientName = '';
-  const nextConsultation = '';
-  const activePatients = 0;
-  const recentActivity: string[] = [];
+  const {
+    totalAppointments,
+    filled,
+    available,
+    queueLength,
+    nextPatientName,
+    nextConsultation,
+    activePatients,
+    recentActivity
+  } = stats;
 
   if (isTablet) {
     return (
@@ -76,8 +100,13 @@ export default function DoctorDashboard() {
   }
 
   return (
-    <ScrollView style={styles.container}
-      contentContainerStyle={styles.mobileContent}>
+    <ScrollView 
+      style={styles.container}
+      contentContainerStyle={styles.mobileContent}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+    >
       {/* Only show MobileHeaderBlock if not viewing profile */}
       {!showProfile && (
         <MobileHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
@@ -104,7 +133,7 @@ export default function DoctorDashboard() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+  container: { flex: 1, backgroundColor: '#F0F4F8' },
   mobileContent: { paddingBottom: 24 },
   row: { flexDirection: 'row', paddingHorizontal: 16, gap: 12, marginBottom: 12 },
 });

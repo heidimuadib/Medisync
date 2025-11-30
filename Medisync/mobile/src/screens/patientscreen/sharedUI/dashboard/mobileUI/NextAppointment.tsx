@@ -31,7 +31,7 @@ export default function NextAppointment({ doctor, date, time, onReschedule, onVi
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#ffffff', marginHorizontal: 16, marginTop: 12, borderRadius: 12, padding: 16, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, elevation: 2 },
+  card: { backgroundColor: '#ffffff', marginHorizontal: 16, marginTop: 12, borderRadius: 12, padding: 16 },
   title: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginBottom: 8 },
   content: {},
   line: { fontSize: 14, color: '#334155', marginVertical: 2 },

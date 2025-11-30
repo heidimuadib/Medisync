@@ -13,7 +13,7 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { QueueStatus, QueueType, Patient, Doctor } from '../../types/queue.types';
 import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
-import { appointmentTheme } from '../../../shared_appointments/theme';
+import { MediSyncColors } from '../../theme';
 import type { ReactNode } from 'react';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -201,7 +201,7 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
             <Text style={styles.headerTitle}>{title}</Text>
             <Text style={styles.headerSubtitle}>{subtitle}</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <MaterialIcons name="close" size={24} color={appointmentTheme.colors.text.secondary} />
+              <MaterialIcons name="close" size={24} color={MediSyncColors.neutral.gray500} />
             </TouchableOpacity>
           </View>
           
@@ -232,10 +232,10 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                   <ProfileImage 
                     user={patient} 
                     size={48} 
-                    backgroundColor={isDependentPatient ? '#F59E0B' : appointmentTheme.colors.primary}
-                    textColor={appointmentTheme.colors.white}
+                    backgroundColor={isDependentPatient ? '#F59E0B' : MediSyncColors.primary.main}
+                    textColor={MediSyncColors.neutral.white}
                     showBorder={true}
-                    borderColor={isDependentPatient ? '#F59E0B' : appointmentTheme.colors.primary}
+                    borderColor={isDependentPatient ? '#F59E0B' : MediSyncColors.primary.main}
                   />
                   
                   <View style={styles.patientDetails}>
@@ -357,10 +357,10 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                       email: patient.primaryUserEmail || patient.email,
                     }} 
                     size={48} 
-                    backgroundColor={appointmentTheme.colors.primary}
-                    textColor={appointmentTheme.colors.white}
+                    backgroundColor={MediSyncColors.primary.main}
+                    textColor={MediSyncColors.neutral.white}
                     showBorder={true}
-                    borderColor={appointmentTheme.colors.primary}
+                    borderColor={MediSyncColors.primary.main}
                   />
                   <View style={styles.primaryDetails}>
                     <Text style={styles.primaryName}>
@@ -440,7 +440,7 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                 {!patient.primaryUserEmail && !patient.primaryUserPhone && !patient.primaryUserAddress && !patient.primaryUserDOB && !patient.primaryUserGender && (
                   <View style={styles.detailRow}>
                     <View style={styles.detailContent}>
-                      <Text style={[styles.detailValue, { fontStyle: 'italic', color: '#64748B' }]}>
+                      <Text style={[styles.detailValue, { fontStyle: 'italic', color: MediSyncColors.neutral.gray500 }]}>
                         Primary patient information not available
                       </Text>
                     </View>
@@ -551,7 +551,7 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                 ) : (
                   <View style={styles.detailRow}>
                     <View style={styles.detailContent}>
-                      <Text style={[styles.detailValue, { fontStyle: 'italic', color: appointmentTheme.colors.text.secondary }]}>No vitals recorded</Text>
+                      <Text style={[styles.detailValue, { fontStyle: 'italic', color: MediSyncColors.neutral.gray500 }]}>No vitals recorded</Text>
                     </View>
                   </View>
                 )}
@@ -566,10 +566,10 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                   <ProfileImage 
                     user={doctor} 
                     size={48} 
-                    backgroundColor={appointmentTheme.colors.primary}
-                    textColor={appointmentTheme.colors.white}
+                    backgroundColor={MediSyncColors.primary.main}
+                    textColor={MediSyncColors.neutral.white}
                     showBorder={true}
-                    borderColor={appointmentTheme.colors.primary}
+                    borderColor={MediSyncColors.primary.main}
                   />
                   <View style={styles.doctorTextInfo}>
                     <Text style={styles.doctorName}>
@@ -746,10 +746,10 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                   activeOpacity={0.8}
                 >
                   {action.isLoading ? (
-                    <ActivityIndicator size="small" color={action.variant === 'secondary' ? '#6366F1' : appointmentTheme.colors.white} />
+                    <ActivityIndicator size="small" color={action.variant === 'secondary' ? '#6366F1' : MediSyncColors.neutral.white} />
                   ) : (
                     <>
-                      <MaterialIcons name={action.icon as any} size={18} color={action.variant === 'secondary' ? '#6366F1' : appointmentTheme.colors.white} />
+                      <MaterialIcons name={action.icon as any} size={18} color={action.variant === 'secondary' ? '#6366F1' : MediSyncColors.neutral.white} />
                       <Text style={[
                         styles.actionButtonText,
                         action.variant === 'secondary' && { color: '#6366F1' }
@@ -771,21 +771,25 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: appointmentTheme.colors.background.modal || 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: MediSyncColors.background.overlay,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: Platform.OS === 'web' ? appointmentTheme.spacing.lg : appointmentTheme.spacing.md,
+    padding: Platform.OS === 'web' ? 16 : 12,
   },
   modalContent: {
-    backgroundColor: appointmentTheme.colors.white,
-    borderRadius: appointmentTheme.borderRadius.lg || 20,
+    backgroundColor: MediSyncColors.neutral.white,
+    borderRadius: 20,
     width: Platform.OS === 'web' ? Math.min(screenWidth * 0.9, 600) : screenWidth * 0.95,
     maxWidth: Platform.OS === 'web' ? Math.min(screenWidth * 0.9, 600) : screenWidth * 0.95,
     height: Platform.OS === 'web' ? Math.min(screenHeight * 0.85, 700) : screenHeight * 0.9,
     maxHeight: Platform.OS === 'web' ? Math.min(screenHeight * 0.85, 700) : screenHeight * 0.9,
-    ...appointmentTheme.shadows.xl,
+    shadowColor: MediSyncColors.shadow.dark,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 12,
     borderWidth: 1,
-    borderColor: appointmentTheme.colors.border,
+    borderColor: MediSyncColors.border.light,
     overflow: 'hidden',
     display: 'flex',
     flexDirection: 'column',
@@ -793,27 +797,27 @@ const styles = StyleSheet.create({
   headerSection: {
     position: 'relative',
     alignItems: 'center',
-    paddingVertical: appointmentTheme.spacing.sm,
-    paddingHorizontal: appointmentTheme.spacing.md,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
     borderBottomWidth: 0.5,
-    borderBottomColor: appointmentTheme.colors.border,
+    borderBottomColor: MediSyncColors.border.light,
     flexShrink: 0,
   },
   closeButton: {
     position: 'absolute',
-    top: appointmentTheme.spacing.xs,
-    right: appointmentTheme.spacing.sm,
-    padding: appointmentTheme.spacing.xs,
+    top: 8,
+    right: 12,
+    padding: 8,
   },
   headerTitle: {
-    fontSize: appointmentTheme.typography.sizes.md || 18,
-    fontWeight: appointmentTheme.typography.weights.bold || '700',
-    color: appointmentTheme.colors.text.primary,
+    fontSize: 18,
+    fontWeight: '700',
+    color: MediSyncColors.neutral.gray900,
     marginBottom: 1,
   },
   headerSubtitle: {
-    fontSize: appointmentTheme.typography.sizes.xs || 12,
-    color: appointmentTheme.colors.text.secondary,
+    fontSize: 12,
+    color: MediSyncColors.neutral.gray500,
     textAlign: 'center',
     lineHeight: 14,
   },
@@ -822,117 +826,125 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   scrollContent: {
-    padding: appointmentTheme.spacing.md,
-    paddingTop: appointmentTheme.spacing.xs,
-    paddingBottom: appointmentTheme.spacing.xs,
+    padding: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
     flexGrow: 1,
   },
   patientCard: {
     marginTop: 0,
-    marginBottom: appointmentTheme.spacing.sm,
-    padding: appointmentTheme.spacing.sm,
-    backgroundColor: appointmentTheme.colors.background.secondary || '#F8FAFC',
-    borderRadius: appointmentTheme.borderRadius.md || 12,
+    marginBottom: 12,
+    padding: 12,
+    backgroundColor: MediSyncColors.neutral.gray50,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: appointmentTheme.colors.border,
-    ...appointmentTheme.shadows.sm,
+    borderColor: MediSyncColors.border.light,
+    shadowColor: MediSyncColors.shadow.primary,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: appointmentTheme.spacing.sm,
+    marginBottom: 12,
   },
   cardTitle: {
-    fontSize: appointmentTheme.typography.sizes.md || 16,
-    fontWeight: appointmentTheme.typography.weights.semibold || '600',
-    color: appointmentTheme.colors.text.primary,
+    fontSize: 16,
+    fontWeight: '600',
+    color: MediSyncColors.neutral.gray900,
   },
   dependentBadge: {
     backgroundColor: '#FEF3C7',
-    paddingHorizontal: appointmentTheme.spacing.sm,
+    paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: appointmentTheme.borderRadius.sm || 8,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#F59E0B',
   },
   primaryBadge: {
     backgroundColor: '#DBEAFE',
-    paddingHorizontal: appointmentTheme.spacing.sm,
+    paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: appointmentTheme.borderRadius.sm || 8,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#3B82F6',
   },
   dependentBadgeTextSmall: {
-    fontSize: appointmentTheme.typography.sizes.xs || 10,
-    fontWeight: appointmentTheme.typography.weights.bold || '700',
+    fontSize: 10,
+    fontWeight: '700',
     color: '#92400E',
     letterSpacing: 0.3,
   },
   primaryBadgeTextSmall: {
-    fontSize: appointmentTheme.typography.sizes.xs || 10,
-    fontWeight: appointmentTheme.typography.weights.bold || '700',
+    fontSize: 10,
+    fontWeight: '700',
     color: '#1E40AF',
     letterSpacing: 0.3,
   },
   patientInfo: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: appointmentTheme.spacing.sm,
+    marginBottom: 12,
   },
   patientDetails: {
     flex: 1,
-    marginLeft: appointmentTheme.spacing.sm,
+    marginLeft: 12,
   },
   patientName: {
-    fontSize: appointmentTheme.typography.sizes.md || 16,
-    fontWeight: appointmentTheme.typography.weights.bold || '700',
-    color: appointmentTheme.colors.text.primary,
+    fontSize: 16,
+    fontWeight: '700',
+    color: MediSyncColors.neutral.gray900,
     marginBottom: 3,
     lineHeight: 20,
   },
   patientType: {
-    fontSize: appointmentTheme.typography.sizes.xs || 12,
-    color: appointmentTheme.colors.text.secondary,
+    fontSize: 12,
+    color: MediSyncColors.neutral.gray500,
     marginBottom: 2,
     lineHeight: 16,
   },
   patientSubtitle: {
-    fontSize: appointmentTheme.typography.sizes.xs || 12,
-    color: appointmentTheme.colors.text.secondary,
+    fontSize: 12,
+    color: MediSyncColors.neutral.gray500,
     lineHeight: 16,
   },
   primaryInfoRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginTop: appointmentTheme.spacing.xs,
-    marginBottom: appointmentTheme.spacing.xs,
+    marginTop: 8,
+    marginBottom: 8,
   },
   primaryDetails: {
     flex: 1,
-    marginLeft: appointmentTheme.spacing.sm,
+    marginLeft: 12,
   },
   primaryName: {
-    fontSize: appointmentTheme.typography.sizes.sm || 14,
-    fontWeight: appointmentTheme.typography.weights.bold || '700',
-    color: appointmentTheme.colors.text.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    color: MediSyncColors.neutral.gray900,
     marginBottom: 2,
     lineHeight: 18,
   },
   primarySubtitle: {
-    fontSize: appointmentTheme.typography.sizes.xs || 12,
-    color: appointmentTheme.colors.text.secondary,
+    fontSize: 12,
+    color: MediSyncColors.neutral.gray500,
     lineHeight: 14,
   },
   detailsCard: {
-    marginBottom: appointmentTheme.spacing.sm,
-    padding: appointmentTheme.spacing.sm,
-    backgroundColor: appointmentTheme.colors.background.secondary || '#F8FAFC',
-    borderRadius: appointmentTheme.borderRadius.md || 12,
+    marginBottom: 12,
+    padding: 12,
+    backgroundColor: MediSyncColors.neutral.gray50,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: appointmentTheme.colors.border,
-    ...appointmentTheme.shadows.sm,
+    borderColor: MediSyncColors.border.light,
+    shadowColor: MediSyncColors.shadow.primary,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
   },
   queueInfoCard: {
     marginBottom: 4,
@@ -940,49 +952,49 @@ const styles = StyleSheet.create({
   doctorInfoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: appointmentTheme.spacing.xs,
+    marginTop: 8,
   },
   doctorTextInfo: {
     flex: 1,
-    marginLeft: appointmentTheme.spacing.sm,
+    marginLeft: 12,
   },
   doctorName: {
-    fontSize: appointmentTheme.typography.sizes.sm || 14,
-    fontWeight: appointmentTheme.typography.weights.bold || '700',
-    color: appointmentTheme.colors.text.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    color: MediSyncColors.neutral.gray900,
     marginBottom: 1,
   },
   doctorSpecialization: {
-    fontSize: appointmentTheme.typography.sizes.xs || 12,
-    color: appointmentTheme.colors.text.secondary,
+    fontSize: 12,
+    color: MediSyncColors.neutral.gray500,
     fontStyle: 'italic',
     marginBottom: 2,
   },
   doctorEmail: {
-    fontSize: appointmentTheme.typography.sizes.xs || 12,
-    color: appointmentTheme.colors.text.secondary,
+    fontSize: 12,
+    color: MediSyncColors.neutral.gray500,
   },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: appointmentTheme.spacing.sm,
+    marginBottom: 12,
   },
   reasonRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginTop: appointmentTheme.spacing.xs,
-    paddingTop: appointmentTheme.spacing.sm,
+    marginTop: 8,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: appointmentTheme.colors.border,
+    borderTopColor: MediSyncColors.border.light,
   },
   detailIcon: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: appointmentTheme.colors.primaryLight || '#EFF6FF',
+    backgroundColor: '#EFF6FF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: appointmentTheme.spacing.sm,
+    marginRight: 12,
   },
   detailIconEmail: {
     backgroundColor: '#05966915',
@@ -1042,86 +1054,90 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   detailLabel: {
-    fontSize: appointmentTheme.typography.sizes.xs || 10,
-    fontWeight: appointmentTheme.typography.weights.semibold || '600',
-    color: appointmentTheme.colors.text.secondary,
+    fontSize: 10,
+    fontWeight: '600',
+    color: MediSyncColors.neutral.gray500,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
     marginBottom: 1,
   },
   detailValue: {
-    fontSize: appointmentTheme.typography.sizes.sm || 14,
-    fontWeight: appointmentTheme.typography.weights.semibold || '600',
-    color: appointmentTheme.colors.text.primary,
+    fontSize: 14,
+    fontWeight: '600',
+    color: MediSyncColors.neutral.gray900,
     lineHeight: 18,
   },
   detailValueTime: {
-    fontSize: appointmentTheme.typography.sizes.xs || 12,
-    fontWeight: appointmentTheme.typography.weights.normal || '400',
-    color: appointmentTheme.colors.text.secondary,
+    fontSize: 12,
+    fontWeight: '400',
+    color: MediSyncColors.neutral.gray500,
     marginTop: 2,
   },
   reasonValue: {
-    fontSize: appointmentTheme.typography.sizes.sm || 14,
-    color: appointmentTheme.colors.text.secondary,
+    fontSize: 14,
+    color: MediSyncColors.neutral.gray500,
     fontStyle: 'italic',
     lineHeight: 20,
   },
   statusBadge: {
-    paddingHorizontal: appointmentTheme.spacing.sm,
+    paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: appointmentTheme.borderRadius.sm || 8,
+    borderRadius: 8,
     alignSelf: 'flex-start',
   },
   statusText: {
-    fontSize: appointmentTheme.typography.sizes.xs || 10,
-    fontWeight: appointmentTheme.typography.weights.bold || '700',
-    color: appointmentTheme.colors.white,
+    fontSize: 10,
+    fontWeight: '700',
+    color: MediSyncColors.neutral.white,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   actionButtonsContainer: {
     flexDirection: 'row',
-    paddingVertical: appointmentTheme.spacing.md,
-    paddingHorizontal: appointmentTheme.spacing.md,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     borderTopWidth: 1,
-    borderTopColor: appointmentTheme.colors.border,
-    gap: appointmentTheme.spacing.xs,
+    borderTopColor: MediSyncColors.border.light,
+    gap: 8,
     flexShrink: 0,
-    backgroundColor: appointmentTheme.colors.white,
+    backgroundColor: MediSyncColors.neutral.white,
   },
   actionButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: appointmentTheme.spacing.sm,
-    paddingHorizontal: appointmentTheme.spacing.sm,
-    borderRadius: appointmentTheme.borderRadius.sm || 8,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 8,
     gap: 6,
-    ...appointmentTheme.shadows.sm,
+    shadowColor: MediSyncColors.shadow.primary,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
   },
   actionButtonText: {
-    fontSize: appointmentTheme.typography.sizes.xs || 12,
-    fontWeight: appointmentTheme.typography.weights.bold || '700',
-    color: appointmentTheme.colors.white,
+    fontSize: 12,
+    fontWeight: '700',
+    color: MediSyncColors.neutral.white,
   },
   primaryActionButton: {
-    backgroundColor: appointmentTheme.colors.primary || '#3B82F6',
+    backgroundColor: MediSyncColors.primary.main,
   },
   successButton: {
-    backgroundColor: appointmentTheme.colors.success || '#10B981',
+    backgroundColor: MediSyncColors.status.success,
   },
   errorButton: {
-    backgroundColor: appointmentTheme.colors.error || '#EF4444',
+    backgroundColor: MediSyncColors.status.error,
   },
   warningButton: {
     backgroundColor: '#F59E0B',
   },
   secondaryButton: {
-    backgroundColor: appointmentTheme.colors.background.secondary || '#F3F4F6',
+    backgroundColor: MediSyncColors.neutral.gray100,
     borderWidth: 1,
-    borderColor: appointmentTheme.colors.border,
+    borderColor: MediSyncColors.border.light,
   },
   actionButtonDisabled: {
     opacity: 0.6,

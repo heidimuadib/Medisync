@@ -134,40 +134,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 24,
     paddingHorizontal: 18,
     paddingVertical: 16,
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12, // Enhanced opacity
-    shadowRadius: 16, // Increased radius
-    elevation: 8, // Increased elevation
-    position: 'relative',
-    overflow: 'hidden',
-    ...Platform.select({
-      web: {
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-        background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
-        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-        boxShadow: '0 4px 16px rgba(59, 130, 246, 0.15)',
-      },
-    }),
+    // Flat white aesthetic - no border, no shadow
   },
   searchGradientOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '100%',
-    backgroundColor: 'rgba(59, 130, 246, 0.02)',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.04) 0%, rgba(59, 130, 246, 0.01) 50%, transparent 100%)',
-      },
-    }),
+    display: 'none',
   },
   searchIconContainer: {
     marginRight: 14,
@@ -180,7 +153,6 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     fontWeight: '600',
     letterSpacing: 0.2,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
     paddingVertical: 0,
     position: 'relative',
     zIndex: 1,
@@ -203,7 +175,6 @@ const styles = StyleSheet.create({
     color: '#475569',
     textTransform: 'uppercase',
     letterSpacing: 1,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
 
   // Category Chips - Enhanced Modern Pill Design
@@ -216,64 +187,32 @@ const styles = StyleSheet.create({
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF', // Changed from transparent/subtle to white for better contrast
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 24,
     marginRight: 10,
     minWidth: 80,
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    shadowColor: '#64748B', // Added shadow color
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08, // Enhanced opacity
-    shadowRadius: 6, // Increased radius
-    elevation: 3, // Increased elevation
+    // Flat white aesthetic
     position: 'relative',
     overflow: 'hidden',
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
-        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-        boxShadow: '0 2px 4px rgba(100, 116, 139, 0.06)',
-        '&:hover': {
-          transform: 'translateY(-1px)',
-          borderColor: '#CBD5E1',
-          boxShadow: '0 4px 6px rgba(100, 116, 139, 0.1)',
-        },
-      },
-    }),
   },
   categoryChipActive: {
     backgroundColor: '#3B82F6',
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 4 }, // Enhanced shadow
-    shadowOpacity: 0.3, // Increased opacity
-    shadowRadius: 8, // Increased radius
-    elevation: 6, // Increased elevation
-    ...Platform.select({
-      web: {
-        background: 'linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)',
-        boxShadow: '0 4px 12px rgba(59, 130, 246, 0.4)',
-        '&:hover': {
-          transform: 'translateY(-1px)',
-          boxShadow: '0 6px 16px rgba(59, 130, 246, 0.5)',
-        },
-      },
-    }),
+    borderColor: '#3B82F6',
+    // Flat active state
   },
   categoryChipText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#475569', // Darker text
+    color: '#475569',
     letterSpacing: 0.3,
-    fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
     position: 'relative',
     zIndex: 1,
   },
   categoryChipTextActive: {
     color: '#FFFFFF',
-    fontWeight: '700', // Keep bold for active
+    fontWeight: '700',
   },
 });

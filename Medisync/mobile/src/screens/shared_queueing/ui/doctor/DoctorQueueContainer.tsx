@@ -220,6 +220,13 @@ export default function DoctorQueueContainer() {
     setFilters,
   } = useDoctorQueue({}, { autoRefresh: false });
 
+  // Initialize socketQueue from HTTP queue when it loads (for smooth real-time updates)
+  useEffect(() => {
+    if (queue && queue.length > 0 && socketQueue.length === 0) {
+      setSocketQueue(queue);
+    }
+  }, [queue]);
+
   // Socket connection for real-time updates
   useEffect(() => {
     if (!socket || !doctorId || !refreshQueue) {
@@ -232,14 +239,46 @@ export default function DoctorQueueContainer() {
       setSocketQueue(Array.isArray(updatedQueue) ? updatedQueue : []);
     };
     
-    const handlePatientArrived = () => {
-      // When staff marks patient as arrived, refresh the queue
-      refreshQueue();
+    const handlePatientArrived = (data: { queueEntry?: any; message?: string }) => {
+      // When staff marks patient as arrived, update the queue entry directly without full refresh
+      if (data?.queueEntry) {
+        setSocketQueue(prev => {
+          // If we have existing socket queue, update the entry in place
+          if (prev.length > 0) {
+            const exists = prev.some(q => q.id === data.queueEntry.id);
+            if (exists) {
+              return prev.map(q => q.id === data.queueEntry.id ? { ...q, ...data.queueEntry } : q);
+            } else {
+              // Add new entry if not exists
+              return [...prev, data.queueEntry];
+            }
+          }
+          // If no socket queue yet, trigger a silent refresh to populate it
+          refreshQueue?.();
+          return prev;
+        });
+      }
     };
     
-    const handleStatusUpdate = () => {
-      // When queue status changes, refresh the queue
-      refreshQueue();
+    const handleStatusUpdate = (data?: { queueEntry?: any }) => {
+      // When queue status changes, update the entry directly if data provided
+      if (data?.queueEntry) {
+        setSocketQueue(prev => {
+          if (prev.length > 0) {
+            const exists = prev.some(q => q.id === data.queueEntry.id);
+            if (exists) {
+              return prev.map(q => q.id === data.queueEntry.id ? { ...q, ...data.queueEntry } : q);
+            } else {
+              return [...prev, data.queueEntry];
+            }
+          }
+          refreshQueue?.();
+          return prev;
+        });
+      } else {
+        // Fallback to refresh if no data provided
+        refreshQueue?.();
+      }
     };
     
     socket.on('queue:updated', handleUpdated);
@@ -272,7 +311,7 @@ export default function DoctorQueueContainer() {
     // Compute month range
     const from = new Date(currentYear, currentMonth, 1);
     const to = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59, 999);
-    setFilters({
+    setFilters?.({
       searchQuery: searchQuery || undefined,
       status: selectedStatus,
       type: selectedType,
@@ -365,9 +404,9 @@ export default function DoctorQueueContainer() {
     },
     leftColumn: {
       flex: layoutConfig.layout === 'two-column' ? 1 : undefined,
-      width: layoutConfig.layout === 'two-column' ? '50%' : '100%',
-      maxWidth: layoutConfig.layout === 'two-column' ? 500 : '100%',
-      minWidth: layoutConfig.layout === 'two-column' ? 300 : '100%',
+      width: layoutConfig.layout === 'two-column' ? '55%' : '100%',
+      maxWidth: layoutConfig.layout === 'two-column' ? 700 : '100%',
+      minWidth: layoutConfig.layout === 'two-column' ? 400 : '100%',
     },
     rightColumn: {
       flex: layoutConfig.layout === 'two-column' ? 1 : undefined,
@@ -380,101 +419,107 @@ export default function DoctorQueueContainer() {
   return (
     <SafeAreaView style={{flex:1}} edges={['top','bottom']}>
     <View style={dynamicStyles.container}>
-      <ScrollView 
-        contentContainerStyle={dynamicStyles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        showsHorizontalScrollIndicator={false}
-      >
-        {/* Header intentionally omitted – focus on Now Serving and queue list */}
-        {!doctorId ? <Text style={styles.error}>Missing doctor ID (user context not loaded)</Text> : null}
-        {error ? <Text style={styles.error}>{error.message}</Text> : null}
-        {loading ? (
-          <View style={styles.loadingWrap}>
-            <ActivityIndicator size={Platform.OS === 'web' ? 'large' : 'small'} />
+      {/* Header intentionally omitted – focus on Now Serving and queue list */}
+      {!doctorId ? <Text style={styles.error}>Missing doctor ID (user context not loaded)</Text> : null}
+      {error ? <Text style={styles.error}>{error.message}</Text> : null}
+      {loading ? (
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator size={Platform.OS === 'web' ? 'large' : 'small'} />
+        </View>
+      ) : (
+        <View style={{flex: 1}}>
+          {/* Fixed Header: Now Serving + Filters */}
+          <View style={dynamicStyles.leftColumn}>
+            <NowServingCard 
+              nowServing={nowServing?.queueNumber || nowServing?.queue_number}
+              showMockup={false}
+              onPress={nowServing ? () => handleFinishConsultationClick(nowServing) : undefined}
+              consultationStartTime={
+                nowServing?.consultation_start_time || 
+                nowServing?.consultationStartTime || 
+                nowServing?.started_at || 
+                nowServing?.startedAt
+              }
+              containerStyle={Platform.OS !== 'web' ? { marginHorizontal: 4, marginTop: 8 } : { marginTop: 8 }}
+              compact={true}
+            />
           </View>
-        ) : (
-          <View style={dynamicStyles.layout}>
-            <View style={dynamicStyles.leftColumn}>
-              <NowServingCard 
-                nowServing={nowServing?.queueNumber || nowServing?.queue_number}
-                showMockup={false}
-                onPress={nowServing ? () => handleFinishConsultationClick(nowServing) : undefined}
-                consultationStartTime={
-                  nowServing?.consultation_start_time || 
-                  nowServing?.consultationStartTime || 
-                  nowServing?.started_at || 
-                  nowServing?.startedAt
-                }
-              />
-            </View>
-            {/* Filters card below Now Serving */}
-            <View style={styles.filtersCard}>
-              <View style={styles.filtersRow}>
-                <View style={styles.searchWrap}>
-                  <View style={styles.searchInputContainer}>
-                    <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
-                    <TextInput
-                      placeholder="Search patients by name or queue number..."
-                      placeholderTextColor="#94a3b8"
-                      value={searchQuery}
-                      onChangeText={setSearchQuery}
-                      style={styles.searchInput}
-                    />
-                  </View>
-                </View>
-              </View>
-              <View style={styles.filtersRowNoWrap}>
-                <View style={styles.filterGroupHalf}>
-                  <Text style={styles.filterLabel}>Type</Text>
-                  <View style={styles.dropdownContainer}>
-                    <TouchableOpacity
-                      style={styles.dropdownSelected}
-                      onPress={() => setShowTypeDropdown(prev => !prev)}
-                    >
-                      <Text style={styles.dropdownSelectedText}>
-                        {selectedType ? getQueueTypeLabel(selectedType) : 'All'}
-                      </Text>
-                      <Text style={styles.dropdownChevron}>▾</Text>
-                    </TouchableOpacity>
-                    {showTypeDropdown && (
-                      <View style={styles.dropdownOptions}>
-                        {[undefined, QueueType.WALK_IN, QueueType.SCHEDULED].map((opt, idx) => (
-                          <TouchableOpacity
-                            key={String(opt ?? 'all')}
-                            style={styles.dropdownOption}
-                            onPress={() => { setSelectedType(opt as any); setShowTypeDropdown(false); }}
-                          >
-                            <Text style={styles.dropdownOptionText}>
-                              {opt ? getQueueTypeLabel(opt) : 'All'}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                </View>
-                <View style={styles.filterGroupHalf}>
-                  <Text style={styles.filterLabel}>Status</Text>
-                  <View style={styles.dropdownContainer}>
-                    <TouchableOpacity
-                      style={styles.dropdownSelected}
-                      onPress={() => setShowStatusDropdown(prev => !prev)}
-                    >
-                      <Text style={styles.dropdownSelectedText}>
-                        {statusTab === 'ALL'
-                          ? 'All'
-                          : statusTab === 'ACTIVE'
-                          ? 'Active'
-                          : statusTab === 'SERVING'
-                          ? 'Serving'
-                          : 'Done'}
-                      </Text>
-                      <Text style={styles.dropdownChevron}>▾</Text>
-                    </TouchableOpacity>
-                  </View>
+          {/* Filters card below Now Serving */}
+          <View style={styles.filtersCard}>
+            <View style={styles.filtersRow}>
+              <View style={styles.searchWrap}>
+                <View style={styles.searchInputContainer}>
+                  <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
+                  <TextInput
+                    placeholder="Search patients by name or queue number..."
+                    placeholderTextColor="#94a3b8"
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    style={styles.searchInput}
+                  />
                 </View>
               </View>
             </View>
+            <View style={styles.filtersRowNoWrap}>
+              <View style={styles.filterGroupHalf}>
+                <Text style={styles.filterLabel}>Type</Text>
+                <View style={styles.dropdownContainer}>
+                  <TouchableOpacity
+                    style={styles.dropdownSelected}
+                    onPress={() => setShowTypeDropdown(prev => !prev)}
+                  >
+                    <Text style={styles.dropdownSelectedText}>
+                      {selectedType ? getQueueTypeLabel(selectedType) : 'All'}
+                    </Text>
+                    <Text style={styles.dropdownChevron}>▾</Text>
+                  </TouchableOpacity>
+                  {showTypeDropdown && (
+                    <View style={styles.dropdownOptions}>
+                      {[undefined, QueueType.WALK_IN, QueueType.SCHEDULED].map((opt, idx) => (
+                        <TouchableOpacity
+                          key={String(opt ?? 'all')}
+                          style={styles.dropdownOption}
+                          onPress={() => { setSelectedType(opt as any); setShowTypeDropdown(false); }}
+                        >
+                          <Text style={styles.dropdownOptionText}>
+                            {opt ? getQueueTypeLabel(opt) : 'All'}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </View>
+              <View style={styles.filterGroupHalf}>
+                <Text style={styles.filterLabel}>Status</Text>
+                <View style={styles.dropdownContainer}>
+                  <TouchableOpacity
+                    style={styles.dropdownSelected}
+                    onPress={() => setShowStatusDropdown(prev => !prev)}
+                  >
+                    <Text style={styles.dropdownSelectedText}>
+                      {statusTab === 'ALL'
+                        ? 'All'
+                        : statusTab === 'ACTIVE'
+                        ? 'Active'
+                        : statusTab === 'SERVING'
+                        ? 'Serving'
+                        : 'Done'}
+                    </Text>
+                    <Text style={styles.dropdownChevron}>▾</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </View>
+          
+          {/* Scrollable Queue Cards */}
+          <ScrollView 
+            contentContainerStyle={dynamicStyles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
+            style={{flex: 1}}
+          >
             <View style={dynamicStyles.rightColumn}>
               {/* Main Patient Container */}
               <View style={styles.patientsMainContainer}>
@@ -495,9 +540,9 @@ export default function DoctorQueueContainer() {
                 )}
               </View>
             </View>
-          </View>
-        )}
-      </ScrollView>
+          </ScrollView>
+        </View>
+      )}
       
       {/* Patient Details Modal */}
       <PatientDetailsModal

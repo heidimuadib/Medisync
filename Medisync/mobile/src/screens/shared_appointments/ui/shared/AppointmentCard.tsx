@@ -1075,28 +1075,28 @@ if (userRole === UserRole.STAFF) {
         style={[
           cardStyle,
           {
-            shadowColor: '#222',
-            shadowOpacity: 0.12,
-            shadowRadius: 13,
-            shadowOffset: { width: 0, height: 7 },
-            elevation: 9,
-            backgroundColor: 'rgba(255,255,255,0.96)',
+            shadowColor: '#64748b',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.05,
+            shadowRadius: 12,
+            elevation: 2,
+            backgroundColor: '#FFFFFF',
             marginHorizontal: 16,
-            marginBottom: 18,
-            borderRadius: 26,
+            marginBottom: 16,
+            borderRadius: 16,
             minHeight: 140,
-            borderColor: 'transparent',
-            borderWidth: 0,
+            borderWidth: 1,
+            borderColor: '#f1f5f9',
             overflow: 'visible',
           },
         ]}
       >
         {/* Modern bento header - Patient info */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
               <ProfileImage
             user={patient} 
-            size={52} 
-            style={{ marginRight: 14, borderRadius: 13, borderWidth: 1.5, borderColor: '#e0e7ef' }} 
+            size={48} 
+            style={{ marginRight: 12, borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0' }} 
             backgroundColor={'#3B82F6'} 
             textColor={'#FFFFFF'} 
               />
@@ -1104,10 +1104,10 @@ if (userRole === UserRole.STAFF) {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ 
                 fontSize: 16, 
-                color: '#000000', 
-                marginBottom: 0, 
+                color: '#0f172a', 
+                marginBottom: 2, 
                 fontWeight: '700', 
-                letterSpacing: 0.2, 
+                letterSpacing: -0.3, 
                 fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui', 
                 flex: 1 
               }}>
@@ -1116,31 +1116,26 @@ if (userRole === UserRole.STAFF) {
               {/* Status pill on right side */}
               <View style={{
                 paddingVertical: 4,
-                paddingHorizontal: 10,
-                borderRadius: 16,
+                paddingHorizontal: 8,
+                borderRadius: 8,
                 borderWidth: 0,
                 backgroundColor: statusInfo.bgColor,
-                shadowColor: statusInfo.color + '22',
-                shadowOpacity: 0.1,
-                shadowRadius: 6,
-                elevation: 2,
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginLeft: 8,
               }}>
-                <Text style={{ color: statusInfo.color, fontWeight: '700', fontSize: 10, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                <Text style={{ color: statusInfo.color, fontWeight: '600', fontSize: 11, letterSpacing: 0.3, textTransform: 'capitalize' }}>
                     {statusInfo.text}
                   </Text>
                 </View>
               </View>
             {email && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                <Mail size={14} {...({ color: '#475569' } as any)} style={{ marginRight: 4 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Mail size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
               <Text style={{ 
                 fontSize: 13, 
-                color: '#475569', 
+                color: '#64748b', 
                 fontWeight: '500', 
-                letterSpacing: 0.1, 
                 fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
               }}>
                   {email}
@@ -1151,112 +1146,111 @@ if (userRole === UserRole.STAFF) {
           </View>
           
         {/* Meta row with date and primary/dependent chip */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Calendar size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12, gap: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8fafc', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
+            <Calendar size={14} {...({ color: '#475569' } as any)} style={{ marginRight: 6 }} />
           <Text style={{ 
             fontSize: 13, 
             color: '#334155', 
-            fontWeight: '700', 
-            letterSpacing: 0.1, 
+            fontWeight: '600', 
             fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
           }}>
               {new Date(appointment.appointmentDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
           </Text>
           </View>
           {appointment.queueNumber && (
-            <Text style={{ 
-              backgroundColor: '#fef9c3', 
-              borderRadius: 8, 
-              paddingHorizontal: 8, 
-              fontSize: 11, 
-              color: '#b45309', 
-              fontWeight: 'bold', 
-              marginLeft: 0 
-            }}>
-              Queue #{appointment.queueNumber}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff7ed', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#ffedd5' }}>
+              <Text style={{ 
+                fontSize: 12, 
+                color: '#c2410c', 
+                fontWeight: '600', 
+              }}>
+                Queue #{appointment.queueNumber}
+              </Text>
+            </View>
           )}
           {/* Primary/Dependent chip */}
-          <Text style={{ 
-            backgroundColor: isSelf ? '#dbeafe' : '#fef3c7',
-            color: isSelf ? '#2563eb' : '#92400e',
-            fontWeight: 'bold', 
-            fontSize: 10, 
-            borderRadius: 10, 
-            paddingHorizontal: 11, 
-            paddingVertical: 3, 
-            marginLeft: 'auto'
+          <View style={{ 
+            backgroundColor: isSelf ? '#eff6ff' : '#fef3c7',
+            borderRadius: 6, 
+            paddingHorizontal: 8, 
+            paddingVertical: 4, 
+            marginLeft: 'auto',
+            borderWidth: 1,
+            borderColor: isSelf ? '#dbeafe' : '#fde68a'
           }}>
-            {isSelf ? 'Primary' : 'Dependent'}
-                </Text>
+            <Text style={{ 
+              color: isSelf ? '#2563eb' : '#b45309',
+              fontWeight: '600', 
+              fontSize: 11, 
+            }}>
+              {isSelf ? 'Primary' : 'Dependent'}
+            </Text>
+          </View>
             </View>
             
         {/* Patient Info Card */}
         <View style={{ 
-          borderRadius: 13, 
-          backgroundColor: '#e0f2fe', 
-          padding: 14, 
-          marginBottom: 9, 
+          borderRadius: 12, 
+          backgroundColor: '#f8fafc', 
+          padding: 12, 
+          marginBottom: 8, 
           borderWidth: 1, 
-          borderColor: '#bae6fd' 
+          borderColor: '#e2e8f0' 
         }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
-            <User size={16} {...({ color: '#000000' } as any)} style={{ marginRight: 6 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+            <User size={14} {...({ color: '#64748b' } as any)} style={{ marginRight: 6 }} />
           <Text style={{ 
-            fontSize: 15, 
-            color: '#000000', 
-            fontWeight: '700', 
-            letterSpacing: 0.1, 
+            fontSize: 12, 
+            color: '#64748b', 
+            fontWeight: '600', 
+            textTransform: 'uppercase',
+            letterSpacing: 0.5,
             fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' 
           }}>
-              Patient Information
+              Patient Details
                 </Text>
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 0 }}>
             {age && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Cake size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
-              <Text style={{ 
-                fontSize: 13, 
-                color: '#000000', 
-                fontWeight: '700', 
-                letterSpacing: 0.1, 
-                fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
-              }}>
-                  {age} yrs
-              </Text>
+                <Text style={{ fontSize: 13, color: '#64748b', marginRight: 4 }}>Age:</Text>
+                <Text style={{ 
+                  fontSize: 13, 
+                  color: '#0f172a', 
+                  fontWeight: '600', 
+                }}>
+                    {age}
+                </Text>
               </View>
             )}
             {genderDisplay && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Users size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
-              <Text style={{ 
-                fontSize: 13, 
-                color: '#000000', 
-                fontWeight: '700', 
-                letterSpacing: 0.1, 
-                fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
-              }}>
-                  {genderDisplay}
-              </Text>
+                <Text style={{ fontSize: 13, color: '#64748b', marginRight: 4 }}>Gender:</Text>
+                <Text style={{ 
+                  fontSize: 13, 
+                  color: '#0f172a', 
+                  fontWeight: '600', 
+                }}>
+                    {genderDisplay}
+                </Text>
               </View>
             )}
             {!isSelf && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Users size={12} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
-              <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600' }}>
-                  {relationshipLabel}
-              </Text>
+                <Text style={{ fontSize: 13, color: '#64748b', marginRight: 4 }}>Rel:</Text>
+                <Text style={{ fontSize: 13, color: '#0f172a', fontWeight: '600' }}>
+                    {relationshipLabel}
+                </Text>
               </View>
             )}
               </View>
           {/* Contact info row */}
           {phone && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 4 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#e2e8f0' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Phone size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
-              <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1 }}>
+                <Phone size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
+              <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
                   {phone}
               </Text>
               </View>
@@ -1264,14 +1258,12 @@ if (userRole === UserRole.STAFF) {
           )}
           {/* Address line if present */}
           {address && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
-              <MapPin size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+              <MapPin size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
             <Text style={{ 
               fontSize: 12, 
               color: '#334155', 
               fontWeight: '500', 
-              letterSpacing: 0.1, 
-              fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
             }}>
                 {address}
                 </Text>
@@ -1282,19 +1274,19 @@ if (userRole === UserRole.STAFF) {
         {/* Dependent info - Primary Patient */}
         {!isSelf && (patient?.primaryUserFirstName || (patient as any)?.primary_user_first_name) && (
           <View style={{ 
-            borderRadius: 13, 
-            backgroundColor: '#fef3c7', 
+            borderRadius: 12, 
+            backgroundColor: '#fffbeb', 
             padding: 12, 
-            marginBottom: 9, 
+            marginBottom: 8, 
             borderWidth: 1, 
-            borderColor: '#fde68a' 
+            borderColor: '#fef3c7' 
           }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-              <User size={14} {...({ color: '#92400e' } as any)} style={{ marginRight: 6 }} />
+              <User size={14} {...({ color: '#b45309' } as any)} style={{ marginRight: 6 }} />
             <Text style={{ 
-              fontSize: 13, 
-              color: '#92400e', 
-              fontWeight: '700', 
+              fontSize: 12, 
+              color: '#b45309', 
+              fontWeight: '600', 
               letterSpacing: 0.1 
             }}>
                 Managed by: {patient?.primaryUserFirstName || (patient as any)?.primary_user_first_name} {patient?.primaryUserLastName || (patient as any)?.primary_user_last_name}
@@ -1306,51 +1298,67 @@ if (userRole === UserRole.STAFF) {
         {/* Reason for visit */}
         {reason && (
           <View style={{ 
-            backgroundColor: '#e0e7ef', 
-            borderRadius: 8, 
-            padding: 11, 
-            marginBottom: 4, 
-            borderColor: '#dbeafe', 
+            backgroundColor: '#f8fafc', 
+            borderRadius: 12, 
+            padding: 12, 
+            marginBottom: 8, 
+            borderColor: '#e2e8f0', 
             borderWidth: 1 
           }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <MessageCircle size={14} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+              <MessageCircle size={14} {...({ color: '#64748b' } as any)} style={{ marginRight: 6 }} />
+              <Text style={{ 
+                fontSize: 12, 
+                color: '#64748b', 
+                fontWeight: '600', 
+                textTransform: 'uppercase',
+                letterSpacing: 0.5
+              }}>
+                Reason for Visit
+              </Text>
+            </View>
             <Text style={{ 
-              fontSize: 13, 
+              fontSize: 14, 
               color: '#334155', 
-              fontStyle: 'italic', 
-              fontWeight: '600', 
-              letterSpacing: 0.1, 
+              fontWeight: '500', 
+              lineHeight: 20,
               fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
             }}>
                 {reason}
             </Text>
-            </View>
             </View>
           )}
 
         {/* Notes if present */}
         {appointment.notes && (
           <View style={{ 
-            backgroundColor: '#f9fafb', 
-            borderRadius: 8, 
-            padding: 9, 
-            marginTop: 2, 
-            borderColor: '#e0e7ef', 
+            backgroundColor: '#fff1f2', 
+            borderRadius: 12, 
+            padding: 12, 
+            marginTop: 4, 
+            borderColor: '#ffe4e6', 
             borderWidth: 1 
           }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <FileText size={12} {...({ color: '#64748B' } as any)} style={{ marginRight: 4 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+              <FileText size={14} {...({ color: '#e11d48' } as any)} style={{ marginRight: 6 }} />
+              <Text style={{ 
+                fontSize: 12, 
+                color: '#e11d48', 
+                fontWeight: '600', 
+                textTransform: 'uppercase',
+                letterSpacing: 0.5
+              }}>
+                Notes
+              </Text>
+            </View>
             <Text style={{ 
-              fontSize: 12, 
-              color: '#64748B', 
-              fontStyle: 'italic', 
-              letterSpacing: 0.1, 
+              fontSize: 14, 
+              color: '#881337', 
+              lineHeight: 20,
               fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
             }}>
                 {appointment.notes}
             </Text>
-            </View>
           </View>
         )}
 

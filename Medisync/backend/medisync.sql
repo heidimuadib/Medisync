@@ -133,11 +133,19 @@ BEGIN
 END $$;
 CREATE TYPE queue_status AS ENUM ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'DONE', 'CANCELLED', 'SKIPPED');
 CREATE TYPE notification_type AS ENUM ('APPOINTMENT_REMINDER', 'QUEUE_UPDATE', 'CHAT_MESSAGE', 'ANNOUNCEMENT');
-CREATE TYPE invoice_status AS ENUM ('UNPAID', 'PAID', 'PARTIALLY_PAID', 'OVERDUE', 'CANCELLED');
-CREATE TYPE payment_method AS ENUM ('CASH', 'G-CASH', 'MAYA', 'CARD', 'HMO_INSURANCE');
-CREATE TYPE transaction_status AS ENUM ('PENDING', 'COMPLETED', 'CANCELLED', 'REFUNDED');
-CREATE TYPE discount_type AS ENUM ('PERCENTAGE', 'FIXED_AMOUNT', 'SC_PWD', 'SENIOR_CITIZEN');
 
+
+-- -------------------------------------------
+-- TABLE CLEANUP MIGRATION
+-- -------------------------------------------
+DROP TABLE IF EXISTS payments CASCADE;
+DROP TABLE IF EXISTS invoices CASCADE;
+DROP TABLE IF EXISTS prescriptions CASCADE;
+DROP TABLE IF EXISTS refresh_tokens CASCADE;
+DROP TYPE IF EXISTS invoice_status CASCADE;
+DROP TYPE IF EXISTS payment_method CASCADE;
+DROP TYPE IF EXISTS transaction_status CASCADE;
+DROP TYPE IF EXISTS discount_type CASCADE;
 
 -- -------------------------------------------
 -- CORE TABLES
@@ -825,73 +833,6 @@ SELECT DISTINCT ON (pv.patient_id)
 FROM patient_vitals pv
 ORDER BY pv.patient_id, pv.recorded_at DESC;
 
--- Table: prescriptions
--- Stores prescriptions issued by doctors for a specific appointment.
-CREATE TABLE prescriptions (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    appointment_id UUID NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
-    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
-    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-    medication_name VARCHAR(255) NOT NULL,
-    dosage VARCHAR(100),
-    frequency VARCHAR(100),
-    issue_date DATE NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
--- Indexes for common prescription queries
-CREATE INDEX idx_prescriptions_patient_id ON prescriptions(patient_id);
-CREATE INDEX idx_prescriptions_doctor_id ON prescriptions(doctor_id);
-CREATE INDEX idx_prescriptions_appointment_id ON prescriptions(appointment_id);
-
-
--- Table: invoices
--- Billing records tied to appointments/patients
-CREATE TABLE invoices (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    appointment_id UUID UNIQUE NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
-    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-    total_amount NUMERIC(10, 2) NOT NULL,
-    issue_date DATE NOT NULL,
-    due_date DATE NOT NULL,
-    status invoice_status DEFAULT 'UNPAID',
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-CREATE INDEX idx_invoices_patient_id ON invoices(patient_id);
-CREATE INDEX idx_invoices_status ON invoices(status);
-
-
--- Table: payments
--- Payments made against invoices
-CREATE TABLE payments (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    invoice_id UUID NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
-    amount_paid NUMERIC(10, 2) NOT NULL,
-    payment_date TIMESTAMPTZ NOT NULL,
-    payment_method payment_method NOT NULL,
-    transaction_ref VARCHAR(255),
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-CREATE INDEX idx_payments_invoice_id ON payments(invoice_id);
-
-
--- Table: reviews
--- Patient reviews/ratings for completed appointments
-CREATE TABLE reviews (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    appointment_id UUID NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
-    doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
-    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-    rating INT NOT NULL,
-    comment TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    CONSTRAINT rating_range CHECK (rating >= 1 AND rating <= 5),
-    CONSTRAINT unique_review_per_appointment UNIQUE (appointment_id, patient_id)
-);
-CREATE INDEX idx_reviews_doctor_id ON reviews(doctor_id);
-CREATE INDEX idx_reviews_patient_id ON reviews(patient_id);
-
-
 -- -------------------------------------------
 -- REAL-TIME FEATURES TABLES
 -- -------------------------------------------
@@ -936,7 +877,7 @@ BEGIN
 END $$;
 
 -- -------------------------------------------
--- DEVICE TOKENS AND REFRESH TOKENS
+-- DEVICE TOKENS
 -- -------------------------------------------
 
 -- Stores Expo push tokens per user/device for mobile notifications
@@ -949,16 +890,6 @@ CREATE TABLE device_tokens (
     UNIQUE (user_id, expo_push_token)
 );
 CREATE INDEX idx_device_tokens_user_id ON device_tokens(user_id);
-
--- Optional: persistent refresh tokens for longer sessions
-CREATE TABLE refresh_tokens (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    token TEXT NOT NULL,
-    expires_at TIMESTAMPTZ NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens(user_id);
 
 -- -------------------------------------------
 -- PHARMACY INVENTORY MODULE - SIMPLIFIED

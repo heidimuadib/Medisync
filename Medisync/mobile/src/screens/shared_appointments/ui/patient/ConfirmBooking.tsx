@@ -6,7 +6,6 @@ import ProfileImage from '../../../sharedprofile/component/sharedcomponents/Prof
 import { useToast } from '../../../../context/ToastContext';
 import { usePatient } from '../../../../context/PatientContext';
 import { User, Calendar, Clock, MapPin, FileText, CheckCircle2, ArrowLeft, Sparkles } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 const isWeb = typeof window !== 'undefined' && typeof document !== 'undefined';
 
@@ -199,11 +198,8 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
 
           {/* Doctor Information Card */}
           <View style={styles.doctorCard}>
-            <LinearGradient
-              colors={['rgba(59, 130, 246, 0.03)', 'rgba(255, 255, 255, 0.01)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.cardGradient}
+            <View
+              style={[styles.cardGradient, { backgroundColor: 'rgba(59, 130, 246, 0.02)' }]}
             />
             <View style={styles.doctorHeader}>
               <Text style={styles.cardTitle}>Doctor Information</Text>
