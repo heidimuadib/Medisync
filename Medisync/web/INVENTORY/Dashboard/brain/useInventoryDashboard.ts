@@ -41,7 +41,7 @@ export function useInventoryDashboard() {
   const [lowStock, setLowStock] = useState<LowStockItem[]>([]);
   const [expiringSoon, setExpiringSoon] = useState<ExpiringBatch[]>([]);
   const [stockout, setStockout] = useState<StockoutItem[]>([]);
-  const [totalValue, setTotalValue] = useState<number>(0);
+  const [totalValue, setTotalValue] = useState<number | undefined>(undefined);
   const [stockoutCount, setStockoutCount] = useState<number>(0);
   const [totalUnits, setTotalUnits] = useState<number>(0);
   const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryBreakdown[]>([]);
@@ -64,7 +64,7 @@ export function useInventoryDashboard() {
       setLowStock(data.lowStock || []);
       setExpiringSoon(data.expiringSoon || []);
       setStockout(data.stockout || []);
-      setTotalValue(data.totalValue || 0);
+      setTotalValue(data.totalValue);
       setStockoutCount(data.stockoutCount || 0);
       setTotalUnits(data.totalUnits || 0);
       setCategoryBreakdown(data.categoryBreakdown || []);

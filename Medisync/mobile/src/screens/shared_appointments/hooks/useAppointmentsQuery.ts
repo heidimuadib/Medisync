@@ -1,4 +1,4 @@
-import { useQuery, UseQueryResult, useInfiniteQuery, UseInfiniteQueryResult } from '@tanstack/react-query';
+import { useQuery, UseQueryResult, useInfiniteQuery, UseInfiniteQueryResult, useQueryClient } from '@tanstack/react-query';
 import { useState, useLayoutEffect, useMemo, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PatientAppointment, PatientAppointmentFilters, AppointmentStats, AppointmentListResponse } from '../types/appointment.types';
@@ -19,6 +19,14 @@ interface CachedData {
   hasMore: boolean;
   currentPage: number;
 }
+
+// Module-level stats cache to prevent flickering across tabs
+let lastKnownStats: AppointmentStats = {
+  total: 0, scheduled: 0, completed: 0, cancelled: 0, noShow: 0,
+  inProgress: 0, pending: 0, approved: 0, rejected: 0, 
+  expired: 0, rescheduled: 0,
+  todayCount: 0, thisWeekCount: 0,
+};
 
 // Module-level memory cache for instant synchronous access (per tab)
 const memoryCache = new Map<string, CachedData>();
@@ -66,6 +74,12 @@ async function getCachedData(cacheKey: string): Promise<CachedData | undefined> 
 
     // Store in memory cache
     memoryCache.set(cacheKey, data);
+    
+    // Update global stats if available
+    if (data.stats && data.stats.total > 0) {
+      lastKnownStats = data.stats;
+    }
+    
     return data;
   } catch {
     return undefined;
@@ -76,25 +90,31 @@ async function getCachedData(cacheKey: string): Promise<CachedData | undefined> 
 async function saveToCache(cacheKey: string, data: Partial<CachedData>, existing?: CachedData): Promise<void> {
   try {
     const timestamp = Date.now();
+    const stats = data.stats || existing?.stats || lastKnownStats;
+    
+    // Update global stats
+    if (stats.total > 0) {
+      lastKnownStats = stats;
+    }
+
     const cacheData: CachedData = {
       appointments: data.appointments || existing?.appointments || [],
-      stats: data.stats || existing?.stats || {
-        total: 0, scheduled: 0, completed: 0, cancelled: 0, noShow: 0,
-        inProgress: 0, pending: 0, approved: 0, rejected: 0, todayCount: 0, thisWeekCount: 0,
-      },
+      stats,
       filters: data.filters || existing?.filters || {},
       timestamp,
       hasMore: data.hasMore ?? existing?.hasMore ?? false,
       currentPage: data.currentPage ?? existing?.currentPage ?? 1,
     };
 
+    console.log('[useAppointmentsQuery] Saving to cache:', cacheKey, 'Count:', cacheData.appointments.length);
+
     // Store in memory cache immediately
     memoryCache.set(cacheKey, cacheData);
 
     // Also save to AsyncStorage
     await AsyncStorage.setItem(cacheKey, JSON.stringify(cacheData));
-  } catch {
-    // Ignore cache errors
+  } catch (err) {
+    console.error('[useAppointmentsQuery] Error saving to cache:', err);
   }
 }
 
@@ -119,10 +139,17 @@ export interface UseAppointmentsQueryReturn {
 export function useAppointmentsQuery(
   filters: PatientAppointmentFilters
 ): UseAppointmentsQueryReturn {
+  // Get query client for invalidation
+  const queryClient = useQueryClient();
+  
   // Get context for optimistic updates and socket refresh callbacks
   const { appointments: contextAppointments, setRefreshCallback, clearAppointments } = useAppointmentContext();
 
-  const cacheKey = useMemo(() => getCacheKey(filters), [
+  const cacheKey = useMemo(() => {
+    const key = getCacheKey(filters);
+    console.log('[useAppointmentsQuery] Generated cache key:', key, 'for filters:', filters);
+    return key;
+  }, [
     filters.status,
     filters.dateFrom,
     filters.dateTo,
@@ -130,21 +157,25 @@ export function useAppointmentsQuery(
   ]);
 
   // Try synchronous cache first (instant, no flicker) - CRITICAL for instant tab switching
-  const syncCachedData = useMemo(() => getCachedDataSync(cacheKey), [cacheKey]);
+  const syncCachedData = useMemo(() => {
+    const cached = getCachedDataSync(cacheKey);
+    console.log('[useAppointmentsQuery] Sync cache check:', cacheKey, 'Found:', !!cached);
+    return cached;
+  }, [cacheKey]);
 
   // Use sync cached data directly if available (instant display)
   // Only use state for AsyncStorage-loaded data
-  const [asyncCachedData, setAsyncCachedData] = useState<CachedData | undefined>(undefined);
+  const [asyncCachedData, setAsyncCachedData] = useState<{ key: string, data: CachedData } | undefined>(undefined);
   const [cacheLoaded, setCacheLoaded] = useState(!!syncCachedData);
   
-  // Prefer sync cache (memory) > async cache (AsyncStorage) > undefined
-  const cachedData = syncCachedData || asyncCachedData;
+  // Prefer sync cache (memory) > async cache (AsyncStorage) (ONLY if key matches) > undefined
+  const cachedData = syncCachedData || (asyncCachedData?.key === cacheKey ? asyncCachedData.data : undefined);
 
   useLayoutEffect(() => {
     // If we have sync cached data, we're done - no need to load from AsyncStorage
     if (syncCachedData) {
       setCacheLoaded(true);
-      setAsyncCachedData(undefined); // Clear async cache since sync is available
+      // Don't clear async cache immediately to avoid thrashing, just don't use it
       return;
     }
 
@@ -152,12 +183,16 @@ export function useAppointmentsQuery(
     setCacheLoaded(true); // Enable query immediately (will fetch if no cache)
 
     // Load from AsyncStorage (background, non-blocking)
+    console.log('[useAppointmentsQuery] Loading async cache for:', cacheKey);
     getCachedData(cacheKey)
       .then((data) => {
         if (mounted && data) {
-          setAsyncCachedData(data);
+          console.log('[useAppointmentsQuery] Async cache found for:', cacheKey);
+          setAsyncCachedData({ key: cacheKey, data });
           // Also update memory cache for next time
           memoryCache.set(cacheKey, data);
+        } else {
+           console.log('[useAppointmentsQuery] No async cache for:', cacheKey);
         }
       })
       .catch(() => {
@@ -177,6 +212,7 @@ export function useAppointmentsQuery(
   const query = useInfiniteQuery({
     queryKey: ['patientAppointments', cacheKey],
     queryFn: async ({ pageParam = 1 }) => {
+      console.log('[useAppointmentsQuery] Fetching data for:', cacheKey, 'Page:', pageParam);
       const limit = pageParam === 1 ? INITIAL_LIMIT : PAGE_SIZE;
       const response = await appointmentService.getPatientAppointments(filters, pageParam, limit);
 
@@ -223,7 +259,7 @@ export function useAppointmentsQuery(
     },
     staleTime: 1000 * 60 * 10, // 10 minutes - don't refetch if data is fresh
     gcTime: 1000 * 60 * 60, // 1 hour - keep cache longer
-    refetchOnMount: false, // Don't refetch if cached - show cached data instantly
+    // refetchOnMount: false, // REMOVED: Allow refetch on mount if stale (important for socket updates!)
     refetchOnReconnect: false, // Don't auto-refetch on reconnect if cache exists
     refetchOnWindowFocus: false, // Don't refetch on focus
     refetchInterval: false, // Disable polling - manual refresh only
@@ -274,20 +310,49 @@ export function useAppointmentsQuery(
 
     // Merge with optimistic updates from context (like old hook)
     const serverIds = new Set(serverAppointments.map(apt => apt.id));
-    const optimisticOnly = contextAppointments.filter(apt => !serverIds.has(apt.id));
+    
+    // Helper to check if an appointment matches the current filters
+    const matchesFilters = (apt: PatientAppointment) => {
+      // 1. Status Filter
+      if (filters.status) {
+        const statusFilter = filters.status;
+        const allowedStatuses = Array.isArray(statusFilter) 
+          ? statusFilter 
+          : (typeof statusFilter === 'string' ? statusFilter.split(',').map(s => s.trim()) : [statusFilter]);
+        
+        if (!allowedStatuses.includes(apt.status)) {
+          return false;
+        }
+      }
+
+      // 2. Date Filter
+      if (filters.dateFrom && apt.appointmentDate < filters.dateFrom) return false;
+      if (filters.dateTo && apt.appointmentDate > filters.dateTo) return false;
+
+      // 3. Show Upcoming/Past
+      const today = new Date().toISOString().split('T')[0];
+      if (filters.showUpcoming && apt.appointmentDate < today) return false;
+      
+      // Note: showPast is usually covered by status filter (COMPLETED, EXPIRED, etc), 
+      // but if explicit check needed:
+      // if (filters.showPast && apt.appointmentDate >= today && !isTerminalStatus(apt.status)) return false;
+
+      return true;
+    };
+
+    const optimisticOnly = contextAppointments.filter(apt => 
+      !serverIds.has(apt.id) && matchesFilters(apt)
+    );
     
     return [...optimisticOnly, ...serverAppointments];
-  }, [query.data, cachedData, contextAppointments]);
+  }, [query.data, cachedData, contextAppointments, filters]);
 
-  // Get stats from latest page or cache
+  // Get stats from latest page or cache or global module cache
   const stats = useMemo(() => {
     if (query.data?.pages && query.data.pages.length > 0) {
       return query.data.pages[query.data.pages.length - 1].stats;
     }
-    return cachedData?.stats || {
-      total: 0, scheduled: 0, completed: 0, cancelled: 0, noShow: 0,
-      inProgress: 0, pending: 0, approved: 0, rejected: 0, todayCount: 0, thisWeekCount: 0,
-    };
+    return cachedData?.stats || lastKnownStats;
   }, [query.data, cachedData]);
 
   // Loading state - NEVER show loading if we have cached data (instant display)
@@ -296,6 +361,10 @@ export function useAppointmentsQuery(
     if (allAppointments.length > 0) return false;
     // If we have cached data, NEVER show loading (even if query is loading in background)
     if (cachedData && cachedData.appointments.length > 0) return false;
+    
+    // If we have stats, we still might need to show loading for the LIST if appointments are empty
+    // So we DO NOT return false here based on stats alone.
+    
     // Only show loading if no cache AND query is actually loading
     return query.isLoading && !cachedData;
   }, [allAppointments.length, cachedData, query.isLoading]);
@@ -306,21 +375,35 @@ export function useAppointmentsQuery(
     return cachedData?.hasMore ?? false;
   }, [query.hasNextPage, cachedData]);
 
-  // Use ref to store refetch function (stable reference)
-  const queryRef = useRef(query);
-  useEffect(() => {
-    queryRef.current = query;
-  }, [query]);
-
   // Refresh function - register with context for socket events
-  const refreshAppointments = useCallback(() => {
-    queryRef.current.refetch();
-    // Clear cache to force fresh fetch
-    memoryCache.delete(cacheKey);
-    AsyncStorage.removeItem(cacheKey).catch(() => {});
-    // Clear optimistic updates when fresh data loads (like old hook)
+  const refreshAppointments = useCallback(async () => {
+    console.log('[useAppointmentsQuery] Refreshing appointments, clearing all caches');
+    
+    // 1. Invalidate ALL patient appointment queries in React Query
+    // This marks them as stale so they refetch when mounted/accessed
+    await queryClient.invalidateQueries({ queryKey: ['patientAppointments'] });
+    
+    // 2. Clear ALL memory cache to ensure other tabs update when visited
+    memoryCache.clear();
+    
+    // 3. Clear ALL AsyncStorage keys for appointments to prevent stale data on tab switch
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const appointmentKeys = keys.filter(key => key.startsWith(CACHE_KEY_PREFIX));
+      if (appointmentKeys.length > 0) {
+        await AsyncStorage.multiRemove(appointmentKeys);
+        console.log('[useAppointmentsQuery] Cleared async cache keys:', appointmentKeys.length);
+      }
+    } catch (err) {
+      console.error('[useAppointmentsQuery] Error clearing async cache:', err);
+    }
+
+    // 4. Reset asyncCachedData so cachedData stops overriding fresh query.data
+    setAsyncCachedData(undefined);
+
+    // 5. Clear optimistic updates when fresh data loads (like old hook)
     clearAppointments();
-  }, [cacheKey, clearAppointments]); // Removed query from deps - using ref instead
+  }, [clearAppointments, queryClient, setAsyncCachedData]); // Removed cacheKey dependency as we clear ALL
 
   // Register refresh callback with context for socket events (like old hook)
   useEffect(() => {

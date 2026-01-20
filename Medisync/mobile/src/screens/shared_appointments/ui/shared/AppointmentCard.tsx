@@ -90,6 +90,10 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         return { color: '#10B981', text: 'Approved', bgColor: '#ECFDF5' };
       case AppointmentStatus.REJECTED:
         return { color: '#EF4444', text: 'Rejected', bgColor: '#FEF2F2' };
+      case AppointmentStatus.EXPIRED:
+        return { color: '#9CA3AF', text: 'Expired', bgColor: '#F3F4F6' };
+      case AppointmentStatus.RESCHEDULED:
+        return { color: '#F59E0B', text: 'Rescheduled', bgColor: '#FFFBEB' };
       default:
         return { color: '#6B7280', text: 'Unknown', bgColor: '#F9FAFB' };
     }
@@ -105,9 +109,11 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
       case 'COMPLETED': return 'completed';
       case 'CANCELLED': return 'cancelled';
       case 'REJECTED': return 'cancelled';
+      case 'EXPIRED': return 'cancelled';
       case 'SCHEDULED': return 'info';
       case 'IN_PROGRESS': return 'warning';
       case 'NO_SHOW': return 'error';
+      case 'RESCHEDULED': return 'warning';
       default: return 'info';
     }
   };

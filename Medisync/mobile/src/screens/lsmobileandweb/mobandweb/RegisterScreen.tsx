@@ -276,7 +276,7 @@ export default function RegisterScreen() {
           setUserState(userWithIncompleteProfile);
 
           if (!isWeb) {
-            Alert.alert('Success', 'Welcome to MediSync! You are now signed up.');
+            Alert.alert('Success', 'Welcome to GYS Pharma! You are now signed up.');
             // Navigation will happen automatically when auth context updates
             // The RootNavigator will detect isAuthenticated=true and show the appropriate screens
           } else {
@@ -400,7 +400,7 @@ export default function RegisterScreen() {
 
   const getTitle = () => {
     switch (currentStep) {
-      case 'email': return 'Join MediSync';
+      case 'email': return 'Join GYS Pharma';
       case 'verification': return 'Verify Your Email';
       case 'password': return 'Set Your Password';
       default: return 'Sign Up';
@@ -409,7 +409,7 @@ export default function RegisterScreen() {
 
   const getSubtitle = () => {
     switch (currentStep) {
-      case 'email': return 'Sign up with Google for quick access, or use your email';
+      case 'email': return 'Create your account to access healthcare services';
       case 'verification': return `We've sent a 6-digit verification code to ${email}`;
       case 'password': return 'Create a strong password to secure your account';
       default: return '';
@@ -524,43 +524,61 @@ export default function RegisterScreen() {
   const styles = StyleSheet.create({
     headerContainer: {
       alignItems: 'center',
-      gap: 8,
+      marginBottom: 8,
     },
-    iconContainer: {
-      width: 56,
-      height: 56,
-      borderRadius: 16,
-      backgroundColor: '#F0F9FF',
+    logoIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: 20,
+      marginBottom: 20,
+      backgroundColor: '#10B981',
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: 4,
-      shadowColor: '#3B82F6',
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.12,
-      shadowRadius: 6,
-      elevation: 3,
+      shadowColor: '#059669',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 8,
+      elevation: 6,
     },
-    iconEmoji: {
+    logoText: {
+      fontSize: 36,
+      fontWeight: '800',
+      color: '#ffffff',
+    },
+    welcomeTitle: {
       fontSize: 28,
+      fontWeight: '800',
+      color: '#0f172a',
+      marginBottom: 8,
+      letterSpacing: -0.5,
+      textAlign: 'center',
+    },
+    welcomeSubtitle: {
+      fontSize: 15,
+      color: '#64748b',
+      textAlign: 'center',
+      lineHeight: 22,
+      fontWeight: '500',
     },
     dividerRow: {
       flexDirection: 'row',
       alignItems: 'center',
       width: '100%',
-      marginVertical: 8,
+      marginVertical: 20,
       justifyContent: 'center',
     },
     dividerLine: {
       flex: 1,
-      height: 1.5,
+      height: 1,
       backgroundColor: '#E5E7EB',
     },
     dividerText: {
-      marginHorizontal: 20,
+      marginHorizontal: 16,
       color: '#9CA3AF',
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: '600',
-      letterSpacing: 0.5,
+      textTransform: 'uppercase',
+      letterSpacing: 1,
     },
     emailInput: {
       marginBottom: 20,
@@ -568,6 +586,7 @@ export default function RegisterScreen() {
     },
     buttonFullWidth: {
       width: '100%',
+      marginTop: 8,
     },
     footer: {
       paddingBottom: 24,
@@ -575,35 +594,36 @@ export default function RegisterScreen() {
     termsContainer: {
       flexDirection: 'row',
       justifyContent: 'center',
-      marginTop: 16,
+      marginTop: 20,
       marginBottom: 4,
       flexWrap: 'wrap',
     },
     termsText: {
-      color: '#6b7280',
+      color: '#64748b',
       fontSize: 13,
     },
     termsLink: {
-      color: '#3B82F6',
+      color: '#10B981',
       fontSize: 13,
       fontWeight: '600',
     },
     googleBtn: {
-      marginBottom: 4,
+      marginBottom: 0,
     },
     footerLink: {
       flexDirection: 'row',
       justifyContent: 'center',
       alignItems: 'center',
+      paddingVertical: 8,
     },
     footerText: {
-      color: '#6b7280',
-      fontSize: 14,
+      color: '#64748b',
+      fontSize: 15,
     },
     footerLinkText: {
-      color: '#3B82F6',
-      fontSize: 14,
-      fontWeight: '600',
+      color: '#10B981',
+      fontSize: 15,
+      fontWeight: '700',
     },
   });
 
@@ -611,15 +631,12 @@ export default function RegisterScreen() {
     <ScreenLayout variant="form">
       <ContentSection variant="header" spacing="small">
         <View style={styles.headerContainer}>
-          <View style={styles.iconContainer}>
-            <Text style={styles.iconEmoji}>✨</Text>
+          {/* Logo Icon */}
+          <View style={styles.logoIcon}>
+            <Text style={styles.logoText}>G</Text>
           </View>
-          <Typography variant="h1" color="primary" align="center">
-            {getTitle()}
-          </Typography>
-          <Typography variant="subtitle" color="secondary" align="center">
-            {getSubtitle()}
-          </Typography>
+          <Text style={styles.welcomeTitle}>{getTitle()}</Text>
+          <Text style={styles.welcomeSubtitle}>{getSubtitle()}</Text>
         </View>
       </ContentSection>
 

@@ -17,6 +17,7 @@ import {
   UserRole
 } from '../types/appointment.types';
 import { appointmentService } from '../services/appointment.service';
+import { useAppointmentSocket } from './useAppointmentSocket';
 
 // Cache constants for doctor appointments
 const DOCTOR_CACHE_KEY_PREFIX = 'doctor_appointments_';
@@ -100,8 +101,19 @@ async function saveDoctorCache(cacheKey: string, data: Partial<DoctorCachedData>
     const cacheData: DoctorCachedData = {
       appointments: data.appointments || [],
       stats: data.stats || {
-        total: 0, scheduled: 0, completed: 0, cancelled: 0, noShow: 0,
-        inProgress: 0, pending: 0, approved: 0, rejected: 0, todayCount: 0, thisWeekCount: 0,
+        total: 0,
+        scheduled: 0,
+        completed: 0,
+        cancelled: 0,
+        noShow: 0,
+        inProgress: 0,
+        pending: 0,
+        approved: 0,
+        rejected: 0,
+        expired: 0,
+        rescheduled: 0,
+        todayCount: 0,
+        thisWeekCount: 0,
       },
       filters: data.filters || {},
       timestamp,
@@ -147,6 +159,8 @@ export const useDoctorAppointments = (
     pending: 0,
     approved: 0,
     rejected: 0,
+    expired: 0,
+    rescheduled: 0,
     todayCount: 0,
     thisWeekCount: 0,
   });
@@ -482,6 +496,8 @@ export const usePatientAppointments = (
     pending: 0,
     approved: 0,
     rejected: 0,
+    expired: 0,
+    rescheduled: 0,
     todayCount: 0,
     thisWeekCount: 0,
   });
@@ -617,6 +633,8 @@ export const useStaffAppointments = (
     pending: 0,
     approved: 0,
     rejected: 0,
+    expired: 0,
+    rescheduled: 0,
     todayCount: 0,
     thisWeekCount: 0,
   });
@@ -839,6 +857,10 @@ export const usePendingAppointments = () => {
   useEffect(() => {
     loadPendingAppointments();
   }, [loadPendingAppointments]);
+
+  // Subscribe to appointment socket events so pending list (and thus badge count)
+  // stays in sync in realtime when new bookings arrive or staff approve/reject.
+  useAppointmentSocket(loadPendingAppointments);
 
   return {
     appointments,

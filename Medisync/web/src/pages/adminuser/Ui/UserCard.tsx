@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, CardContent, Box, Typography, Avatar, Chip, IconButton, Tooltip } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
+import PowerSettingsNewIcon from '@mui/icons-material/PowerSettingsNew';
 import EmailIcon from '@mui/icons-material/Email';
 import PhoneIcon from '@mui/icons-material/Phone';
 import { AdminUser, getRoleColor } from '../logic/useAdminUser';
@@ -117,20 +117,20 @@ export default function UserCard({ user, onEdit, onDelete, onView }: {
               <EditIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Delete User" arrow>
+          <Tooltip title={user.is_active ? 'Deactivate User' : 'Activate User'} arrow>
             <IconButton 
               size="small" 
               onClick={() => onDelete(user)} 
               sx={{
-                color: '#ef4444',
+                color: user.is_active ? '#ef4444' : '#22c55e',
                 '&:hover': {
-                  bgcolor: '#fef2f2',
+                  bgcolor: user.is_active ? '#fef2f2' : '#ecfdf3',
                   transform: 'scale(1.1)'
                 },
                 transition: 'all 0.2s ease'
               }}
             >
-              <DeleteIcon fontSize="small" />
+              <PowerSettingsNewIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         </Box>

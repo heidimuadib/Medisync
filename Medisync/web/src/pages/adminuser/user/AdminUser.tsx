@@ -22,7 +22,6 @@ export default function AdminUserPage() {
     roleFilter,
     createUserMutation,
     updateUserMutation,
-    deleteUserMutation,
     handleCreateUser,
     handleEditUser,
     handleDeleteUser,
@@ -34,7 +33,7 @@ export default function AdminUserPage() {
     handleViewModeChange
   } = useAdminUser();
 
-  if (!currentUser || currentUser.role !== 'ADMIN') {
+  if (!currentUser || (currentUser.role !== 'ADMIN' && currentUser.role !== 'SUPERADMIN')) {
     return (
       <Box sx={{ width: '100%', p: 3 }}>
         <Alert severity="error">Access denied. Only administrators can view this page.</Alert>

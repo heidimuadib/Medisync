@@ -40,7 +40,7 @@ export default function QuickActionsBlock({ onNextPatient, onAddPrescription, on
           onPress={onStartConsultation} 
         />
         <ActionButton 
-          label="Prescribe" 
+          label="Appointments" 
           icon={FileText} 
           color="#f59e0b" 
           onPress={onAddPrescription} 
@@ -58,15 +58,14 @@ export default function QuickActionsBlock({ onNextPatient, onAddPrescription, on
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 16,
+    marginHorizontal: 20,
     marginBottom: 24,
   },
   title: { 
     fontWeight: '700', 
-    fontSize: 15,
+    fontSize: 16,
     color: '#0f172a',
-    marginBottom: 12,
-    paddingHorizontal: 4,
+    marginBottom: 14,
   },
   grid: {
     flexDirection: 'row',
@@ -74,25 +73,29 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   actionCard: {
-    width: '48%', // Approximately 2 columns with gap
+    width: '47%',
     backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: 18,
+    padding: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    // Flat white aesthetic
-    gap: 8,
+    gap: 10,
+    shadowColor: '#64748b',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#334155',
     textAlign: 'center',
   },

@@ -12,6 +12,7 @@ export const useAppointmentScreenLogic = () => {
 
   // Handle tab change - optimized to prevent lag
   const handleTabChange = useCallback((tabId: string) => {
+    console.log('[useAppointmentScreenLogic] Switching to tab:', tabId);
     // Update active tab immediately for instant UI feedback
     setActiveTab(tabId);
     
@@ -23,14 +24,20 @@ export const useAppointmentScreenLogic = () => {
     } else if (tabId === 'approved') {
       newFilters.status = AppointmentStatus.APPROVED;
     } else if (tabId === 'today') {
-      const today = new Date().toISOString().split('T')[0];
+      // Use local date instead of UTC and let backend filter by date only.
+      // We will enforce active-status filtering on the client side to avoid
+      // complex multi-status query strings that can cause backend errors.
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       newFilters.dateFrom = today;
       newFilters.dateTo = today;
     } else if (tabId === 'past') {
+      // History tab: explicitly request terminal statuses
       newFilters.showPast = true;
-      newFilters.status = 'COMPLETED,REJECTED,CANCELLED'; // Include cancelled appointments in past tab
+      newFilters.status = 'COMPLETED,REJECTED,CANCELLED,EXPIRED,NO_SHOW,RESCHEDULED';
     }
     
+    console.log('[useAppointmentScreenLogic] New filters:', newFilters);
     // Update filters immediately (no delay needed - React handles batching)
     setFilters(newFilters);
   }, []);
@@ -45,19 +52,58 @@ export const useAppointmentScreenLogic = () => {
     { id: 'pending', label: 'Pending', count: stats?.pending || 0 },
     { id: 'approved', label: 'Approved', count: stats?.approved || 0 },
     { id: 'today', label: 'Today', count: stats?.todayCount || 0 },
-    { id: 'past', label: 'History', count: (stats?.completed || 0) + (stats?.rejected || 0) + (stats?.cancelled || 0) }
+    { id: 'past', label: 'History', count: (stats?.completed || 0) + (stats?.rejected || 0) + (stats?.cancelled || 0) + (stats?.expired || 0) + (stats?.noShow || 0) + (stats?.rescheduled || 0) }
   ], []);
 
-  // Filter appointments based on active tab (now handled by backend)
+  // Filter appointments based on active tab
   const filterAppointments = useCallback((appointments: PatientAppointment[]) => {
-    // No client-side filtering needed - backend handles it
-    return appointments || [];
-  }, []);
+    if (!appointments) return [];
+    
+    // For 'today' tab, we still filter client-side to be extra safe
+    if (activeTab === 'today') {
+      // Backend already filters by dateFrom/dateTo, so we primarily need to filter STATUS here
+      // to ensure we don't show Cancelled/Rejected/Expired in the Today tab.
+      
+      const activeStatuses = [
+        AppointmentStatus.PENDING, 
+        AppointmentStatus.APPROVED, 
+        AppointmentStatus.IN_PROGRESS, 
+        AppointmentStatus.SCHEDULED
+      ];
+      
+      return appointments.filter(apt => activeStatuses.includes(apt.status));
+    }
+    
+    // For other tabs, backend filtering is usually sufficient, but we can double check
+    if (activeTab === 'pending') {
+      return appointments.filter(apt => apt.status === AppointmentStatus.PENDING);
+    }
+    
+    if (activeTab === 'approved') {
+      return appointments.filter(apt => apt.status === AppointmentStatus.APPROVED);
+    }
+
+    if (activeTab === 'past') {
+      const historyStatuses = [
+        AppointmentStatus.COMPLETED,
+        AppointmentStatus.REJECTED,
+        AppointmentStatus.CANCELLED,
+        AppointmentStatus.EXPIRED,
+        AppointmentStatus.NO_SHOW,
+        AppointmentStatus.RESCHEDULED,
+      ];
+      return appointments.filter(apt => historyStatuses.includes(apt.status));
+    }
+    
+    return appointments;
+  }, [activeTab]);
 
   // Check if there are appointments today and set default tab
   const checkAndSetDefaultTab = useCallback((appointments: PatientAppointment[], loading: boolean) => {
     if (appointments && appointments.length > 0 && !isInitialized && !loading) {
-      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      
       const todayAppointments = appointments.filter(appointment => 
         appointment.appointmentDate === today
       );
@@ -65,6 +111,12 @@ export const useAppointmentScreenLogic = () => {
       if (todayAppointments.length > 0) {
         // If there are appointments today, default to today view
         setActiveTab('today');
+        
+        // Also update filters to match 'today' tab
+        const newFilters: PatientAppointmentFilters = {};
+        newFilters.dateFrom = today;
+        newFilters.dateTo = today;
+        setFilters(newFilters);
       }
       setIsInitialized(true);
     }

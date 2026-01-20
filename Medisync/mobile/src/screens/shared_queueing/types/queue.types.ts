@@ -168,7 +168,7 @@ export interface UseQueueReturn<T = any> {
   status?: any;
   loading: boolean;
   error: QueueError | null;
-  refreshQueue: () => Promise<void>;
+  refreshQueue: (silent?: boolean) => Promise<void>;
   loadMoreQueue?: () => Promise<void>;
   updateFilters?: (filters: any) => void;
   hasMore?: boolean;

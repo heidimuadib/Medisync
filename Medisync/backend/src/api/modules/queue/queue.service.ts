@@ -270,7 +270,7 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
   const queueId: string = queueInsert.rows[0].id;
   const queueNumber: number = queueInsert.rows[0].queue_number;
 
-  // Emit real-time queue addition event
+  // Emit real-time queue addition event for staff dashboards
   const { socketService } = await import('../../../services/socket.service');
   const doctorUser = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [a.doctor_id]);
   
@@ -280,15 +280,19 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
       ? `${patientInfo.rows[0].first_name} ${patientInfo.rows[0].last_name}`
       : 'Unknown Patient';
 
-    socketService.emitToRoom('staff:all', 'queue:patient_joined', {
+    const payload = {
       queueId,
       doctorUserId: doctorUser.rows[0].user_id,
       patientName,
       queueNumber,
       reason: 'auto_join_appointment',
       ts: Date.now()
-    });
-      
+    };
+
+    // Keep room-scoped emit (for any existing listeners)
+    socketService.emitToRoom('staff:all', 'queue:patient_joined', payload);
+    // Also emit globally so StaffQueueContainer's socket listeners receive it
+    socketService.emitGlobal('queue:patient_joined', payload);
     }
   } catch (error: any) {
     console.error('❌ Error in autoJoinQueueIfToday:', error);

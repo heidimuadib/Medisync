@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, memo } from 'react';
+import React, { useMemo, useCallback, memo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { RefreshCw, Plus } from 'lucide-react-native';
 import { appointmentTheme } from '../../theme';
@@ -28,8 +28,6 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
   showCounts = true,
   onAdd // NEW
 }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
-
   // Memoize tab filtering to prevent recalculation
   const { primaryTabs, secondaryTabs } = useMemo(() => ({
     primaryTabs: tabs.filter(tab => tab.id === 'pending' || tab.id === 'approved'),
@@ -82,35 +80,44 @@ const AppointmentTabs: React.FC<AppointmentTabsProps> = ({
     );
   }, [activeTab, onTabChange, showCounts]);
 
-  // Memoize switch handler to prevent lag
+  // Determine which set of tabs to show based on activeTab
+  const showingSecondary = useMemo(
+    () => activeTab === 'today' || activeTab === 'past',
+    [activeTab]
+  );
+
+  const visibleTabs = useMemo(
+    () => (showingSecondary ? secondaryTabs : primaryTabs),
+    [showingSecondary, primaryTabs, secondaryTabs]
+  );
+
+  const renderedTabs = useMemo(
+    () => visibleTabs.map(renderTab),
+    [visibleTabs, renderTab]
+  );
+
+  // Switch button toggles between first primary and first secondary tab
   const handleSwitchPress = useCallback(() => {
-    setIsExpanded(prev => {
-      const newExpanded = !prev;
-    // Switch to the first tab of the new set
-      if (newExpanded) {
-      // Switching to secondary tabs (Today/Past)
-      const firstSecondaryTab = secondaryTabs[0];
-      if (firstSecondaryTab) {
-        onTabChange(firstSecondaryTab.id);
-      }
-    } else {
-      // Switching to primary tabs (Pending/Approved)
+    if (showingSecondary) {
       const firstPrimaryTab = primaryTabs[0];
       if (firstPrimaryTab) {
         onTabChange(firstPrimaryTab.id);
       }
+    } else {
+      const firstSecondaryTab = secondaryTabs[0];
+      if (firstSecondaryTab) {
+        onTabChange(firstSecondaryTab.id);
+      }
     }
-      return newExpanded;
-    });
-  }, [primaryTabs, secondaryTabs, onTabChange]);
+  }, [showingSecondary, primaryTabs, secondaryTabs, onTabChange]);
 
   return (
     <View style={styles.outerContainer}>
       <View style={styles.container}>
         {/* Single row with tabs and switch button */}
         <View style={styles.tabsRow}>
-          {/* Show either primary or secondary tabs - memoized array */}
-          {useMemo(() => (isExpanded ? secondaryTabs : primaryTabs).map(renderTab), [isExpanded, primaryTabs, secondaryTabs, renderTab])}
+          {/* Show either primary or secondary tabs - derived from activeTab */}
+          {renderedTabs}
           
           {/* Switch button */}
           <TouchableOpacity
@@ -258,14 +265,26 @@ const styles = StyleSheet.create({
 // Memoize AppointmentTabs to prevent re-renders when switching tabs
 export default memo(AppointmentTabs, (prevProps: AppointmentTabsProps, nextProps: AppointmentTabsProps) => {
   // Only re-render if tabs or activeTab changes
-  return (
-    prevProps.activeTab === nextProps.activeTab &&
-    prevProps.tabs.length === nextProps.tabs.length &&
-    prevProps.tabs[0]?.id === nextProps.tabs[0]?.id &&
-    prevProps.tabs[0]?.count === nextProps.tabs[0]?.count &&
-    prevProps.onTabChange === nextProps.onTabChange &&
-    prevProps.variant === nextProps.variant &&
-    prevProps.showCounts === nextProps.showCounts &&
-    prevProps.onAdd === nextProps.onAdd
-  );
+  if (
+    prevProps.activeTab !== nextProps.activeTab ||
+    prevProps.tabs.length !== nextProps.tabs.length ||
+    prevProps.onTabChange !== nextProps.onTabChange ||
+    prevProps.variant !== nextProps.variant ||
+    prevProps.showCounts !== nextProps.showCounts ||
+    prevProps.onAdd !== nextProps.onAdd
+  ) {
+    return false;
+  }
+
+  // Check all tabs for id/count changes, not just the first one
+  for (let i = 0; i < prevProps.tabs.length; i++) {
+    const prevTab = prevProps.tabs[i];
+    const nextTab = nextProps.tabs[i];
+    if (!nextTab || prevTab.id !== nextTab.id || prevTab.count !== nextTab.count) {
+      return false;
+    }
+  }
+
+  // Props are effectively the same; skip re-render
+  return true;
 });

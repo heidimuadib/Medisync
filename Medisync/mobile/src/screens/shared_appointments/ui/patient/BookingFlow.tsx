@@ -50,6 +50,7 @@ type Props = {
     dateOfBirth?: string;
     address?: string;
   };
+  initialDoctor?: Doctor;
 };
 
 export const BookingFlow: React.FC<Props> = ({
@@ -62,10 +63,20 @@ export const BookingFlow: React.FC<Props> = ({
   appointmentTarget,
   primaryPatientInfo,
   setNativeBackHelper,
+  initialDoctor,
 }) => {
-  const initialState = initialPatientInfo
-    ? { initialPatientInfo }
-    : undefined;
+  const initialState = useMemo(() => {
+    const base = initialPatientInfo ? { initialPatientInfo } : {};
+    if (initialDoctor) {
+      return {
+        ...base,
+        selectedDoctor: initialDoctor,
+        currentStep: 'datetime' as const
+      };
+    }
+    return Object.keys(base).length > 0 ? base : undefined;
+  }, [initialPatientInfo, initialDoctor]);
+
   const { 
     state, 
     goTo, 

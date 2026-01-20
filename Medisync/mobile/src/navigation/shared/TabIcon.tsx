@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+import { View, Text } from 'react-native';
 import { LucideIcon } from 'lucide-react-native';
 
 interface TabIconProps {
@@ -8,6 +8,7 @@ interface TabIconProps {
   color?: string;
   inactiveColor?: string;
   size?: number;
+  badgeCount?: number;
 }
 
 export const TabIcon: React.FC<TabIconProps> = ({ 
@@ -15,7 +16,8 @@ export const TabIcon: React.FC<TabIconProps> = ({
   focused, 
   color = '#3b82f6', 
   inactiveColor = '#64748b',
-  size = 22
+  size = 22,
+  badgeCount,
 }) => (
   <View style={{ 
     alignItems: 'center', 
@@ -26,6 +28,33 @@ export const TabIcon: React.FC<TabIconProps> = ({
       size={size} 
       {...({ color: focused ? color : inactiveColor } as any)}
     />
+    {badgeCount != null && badgeCount > 0 && (
+      <View
+        style={{
+          position: 'absolute',
+          top: -2,
+          right: -10,
+          minWidth: 16,
+          height: 16,
+          borderRadius: 8,
+          backgroundColor: '#EF4444',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 3,
+        }}
+     >
+        <Text
+          style={{
+            color: '#FFFFFF',
+            fontSize: 10,
+            fontWeight: '700',
+          }}
+          numberOfLines={1}
+        >
+          {badgeCount > 99 ? '99+' : String(badgeCount)}
+        </Text>
+      </View>
+    )}
   </View>
 );
 

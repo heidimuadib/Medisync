@@ -37,8 +37,13 @@ const LoginPage = () => {
       const response = await api.post('/auth/login', { email, password });
       const { token, user } = response.data;
       
-      // SECURITY: Allow ADMIN, INVENTORY_ADMIN, and POS_ADMIN to access web interface
-      if (user.role !== 'ADMIN' && user.role !== 'INVENTORY_ADMIN' && user.role !== 'POS_ADMIN') {
+      // SECURITY: Allow only admin-facing roles to access web interface
+      if (
+        user.role !== 'ADMIN' &&
+        user.role !== 'INVENTORY_ADMIN' &&
+        user.role !== 'POS_ADMIN' &&
+        user.role !== 'SUPERADMIN'
+      ) {
         setError('Access denied. This interface is for administrators only. Patients and doctors should use the mobile app.');
         setIsLoading(false);
         return;
@@ -53,6 +58,7 @@ const LoginPage = () => {
       } else if (user.role === 'POS_ADMIN') {
         navigate('/pos');
       } else {
+        // ADMIN and SUPERADMIN land on admin dashboard
         navigate('/admin/dashboard');
       }
     } catch (err: any) {
@@ -163,46 +169,26 @@ const LoginPage = () => {
                 <svg width="64" height="64" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <defs>
                     <linearGradient id="logoGradient" x1="0%" y1="100%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#1e40af" />
-                      <stop offset="50%" stopColor="#3b82f6" />
-                      <stop offset="100%" stopColor="#06b6d4" />
+                      <stop offset="0%" stopColor="#059669" />
+                      <stop offset="50%" stopColor="#10b981" />
+                      <stop offset="100%" stopColor="#34d399" />
                     </linearGradient>
                   </defs>
-                  {/* Circular outline with gradient */}
+                  {/* Pharmaceutical cross symbol */}
                   <circle cx="50" cy="50" r="45" stroke="url(#logoGradient)" strokeWidth="5" fill="none" />
-                  {/* Combined M: Waveform left + Geometric M right */}
-                  <path 
-                    d="M 18 50 
-                       L 22 50 
-                       L 26 35 
-                       L 30 50 
-                       L 34 65 
-                       L 38 50 
-                       L 42 50
-                       L 42 30
-                       L 50 40
-                       L 58 30
-                       L 58 50
-                       L 58 70
-                       L 50 60
-                       L 42 70
-                       L 42 50
-                       Z" 
-                    stroke="url(#logoGradient)" 
-                    strokeWidth="4.5" 
-                    strokeLinecap="round" 
-                    strokeLinejoin="round" 
-                    fill="url(#logoGradient)"
-                    fillOpacity="0.1"
-                  />
+                  {/* Medical cross with rounded edges */}
+                  <rect x="42" y="25" width="16" height="50" rx="3" fill="url(#logoGradient)" />
+                  <rect x="25" y="42" width="50" height="16" rx="3" fill="url(#logoGradient)" />
+                  {/* Pill/capsule accent */}
+                  <ellipse cx="70" cy="30" rx="8" ry="12" fill="url(#logoGradient)" opacity="0.6" transform="rotate(45 70 30)" />
                 </svg>
               </div>
             </div>
             <h1 style={{ ...styles.title, ...getThemeStyle('title') }}>
-              Medisync
+              GYS Pharma
             </h1>
             <div style={{ ...styles.subtitle, ...getThemeStyle('subtitle') }}>
-              YuCare
+              Healthcare Management System
             </div>
             <div style={{ ...styles.badge, ...getThemeStyle('badge') }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -327,7 +313,7 @@ const LoginPage = () => {
                 <line x1="12" y1="8" x2="12.01" y2="8"></line>
               </svg>
               <p style={getThemeStyle('infoText')}>
-                This interface is for administrators only. Patients and doctors should use the mobile app.
+                Administrative Portal - Authorized Personnel Only
               </p>
             </div>
           </div>
@@ -337,7 +323,7 @@ const LoginPage = () => {
 
       {/* Footer */}
       <div style={{ ...styles.footer, ...getThemeStyle('footer') }}>
-        <p>Protected by enterprise-grade security</p>
+        <p>© 2024 GYS Pharma. All rights reserved.</p>
       </div>
     </div>
   );
@@ -565,25 +551,27 @@ const styles: Record<string, CSSProperties> = {
   },
   title: {
     margin: '0 0 8px 0',
-    fontSize: '32px',
+    fontSize: '36px',
     fontWeight: '700',
     letterSpacing: '-0.5px',
   },
   subtitle: {
     margin: '0 0 12px 0',
-    fontSize: '18px',
+    fontSize: '14px',
     fontWeight: '500',
-    letterSpacing: '0.5px',
-    opacity: 0.8,
+    letterSpacing: '1.5px',
+    opacity: 0.7,
+    textTransform: 'uppercase' as const,
   },
   badge: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '6px',
-    padding: '6px 14px',
+    padding: '8px 16px',
     borderRadius: '20px',
-    fontSize: '13px',
+    fontSize: '12px',
     fontWeight: '600',
+    letterSpacing: '0.5px',
   },
   formSection: {
     width: '100%',
@@ -834,8 +822,8 @@ const darkTheme: Record<string, CSSProperties | string> = {
     color: '#94a3b8',
   },
   iconRing: {
-    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(139, 92, 246, 0.1))',
-    border: '2px solid rgba(59, 130, 246, 0.2)',
+    background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(5, 150, 105, 0.1))',
+    border: '2px solid rgba(16, 185, 129, 0.2)',
   },
   iconInner: {
     background: 'transparent',
@@ -848,9 +836,9 @@ const darkTheme: Record<string, CSSProperties | string> = {
     color: '#94a3b8',
   },
   badge: {
-    background: 'rgba(59, 130, 246, 0.15)',
-    color: '#93c5fd',
-    border: '1px solid rgba(59, 130, 246, 0.3)',
+    background: 'rgba(16, 185, 129, 0.15)',
+    color: '#6ee7b7',
+    border: '1px solid rgba(16, 185, 129, 0.3)',
   },
   label: {
     color: '#cbd5e1',
@@ -880,19 +868,19 @@ const darkTheme: Record<string, CSSProperties | string> = {
     color: '#ffffff',
   },
   button: {
-    background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
+    background: 'linear-gradient(135deg, #059669, #10b981)',
     color: '#fff',
-    boxShadow: '0 4px 20px rgba(59, 130, 246, 0.4)',
+    boxShadow: '0 4px 20px rgba(16, 185, 129, 0.4)',
   },
-  buttonHoverShadow: '0 6px 30px rgba(59, 130, 246, 0.6)',
+  buttonHoverShadow: '0 6px 30px rgba(16, 185, 129, 0.6)',
   buttonDisabled: {
     background: 'rgba(59, 130, 246, 0.3)',
     cursor: 'not-allowed',
     boxShadow: 'none',
   },
   infoBox: {
-    background: 'rgba(59, 130, 246, 0.1)',
-    border: '1px solid rgba(59, 130, 246, 0.2)',
+    background: 'rgba(16, 185, 129, 0.1)',
+    border: '1px solid rgba(16, 185, 129, 0.2)',
     color: '#94a3b8',
   },
   infoText: {
@@ -944,8 +932,8 @@ const lightTheme: Record<string, CSSProperties | string> = {
     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
   },
   iconRing: {
-    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.08), rgba(139, 92, 246, 0.08))',
-    border: '2px solid rgba(59, 130, 246, 0.15)',
+    background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(5, 150, 105, 0.08))',
+    border: '2px solid rgba(16, 185, 129, 0.15)',
   },
   iconInner: {
     background: 'transparent',
@@ -958,9 +946,9 @@ const lightTheme: Record<string, CSSProperties | string> = {
     color: '#64748b',
   },
   badge: {
-    background: 'rgba(59, 130, 246, 0.1)',
-    color: '#2563eb',
-    border: '1px solid rgba(59, 130, 246, 0.2)',
+    background: 'rgba(16, 185, 129, 0.1)',
+    color: '#059669',
+    border: '1px solid rgba(16, 185, 129, 0.2)',
   },
   label: {
     color: '#334155',
@@ -990,19 +978,19 @@ const lightTheme: Record<string, CSSProperties | string> = {
     color: '#ffffff',
   },
   button: {
-    background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
+    background: 'linear-gradient(135deg, #059669, #10b981)',
     color: '#fff',
-    boxShadow: '0 4px 20px rgba(59, 130, 246, 0.3)',
+    boxShadow: '0 4px 20px rgba(16, 185, 129, 0.3)',
   },
-  buttonHoverShadow: '0 6px 30px rgba(59, 130, 246, 0.5)',
+  buttonHoverShadow: '0 6px 30px rgba(16, 185, 129, 0.5)',
   buttonDisabled: {
     background: 'rgba(148, 163, 184, 0.3)',
     cursor: 'not-allowed',
     boxShadow: 'none',
   },
   infoBox: {
-    background: 'rgba(59, 130, 246, 0.08)',
-    border: '1px solid rgba(59, 130, 246, 0.15)',
+    background: 'rgba(16, 185, 129, 0.08)',
+    border: '1px solid rgba(16, 185, 129, 0.15)',
     color: '#475569',
   },
   infoText: {

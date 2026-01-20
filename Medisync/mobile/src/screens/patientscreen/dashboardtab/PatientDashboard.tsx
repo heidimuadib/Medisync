@@ -4,6 +4,7 @@ import { Ticket, Calendar, LucideProps, User } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import Header from '../sharedUI/dashboard/mobileUI/Header';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
+import HealthTipsCard from '../sharedUI/dashboard/mobileUI/HealthTipsCard';
 import { usePatientDashboard } from './usePatientDashboard';
 
 export default function PatientDashboard() {
@@ -32,6 +33,9 @@ export default function PatientDashboard() {
 
         {/* Summary Cards */}
         <View style={styles.cardsContainer}>
+          {/* Health Tips - First for visibility */}
+          <HealthTipsCard />
+
           {/* Appointment Card - Premium Design */}
           <View style={[styles.premiumCard, { marginBottom: 20 }]}>
             <View style={styles.cardHeader}>
@@ -42,7 +46,14 @@ export default function PatientDashboard() {
                 <Text style={styles.cardTitle}>Next Appointment</Text>
                 <Text style={styles.cardSubtitle}>
                   {hasNextAppointment
-                    ? dayjs((nextAppointment as any).appointmentDate).format('Today, h:mm A') // Logic for "Today" vs Date needed if not today
+                    ? (() => {
+                        const aptDate = dayjs((nextAppointment as any).appointmentDate);
+                        const today = dayjs().startOf('day');
+                        const tomorrow = today.add(1, 'day');
+                        if (aptDate.isSame(today, 'day')) return 'Today';
+                        if (aptDate.isSame(tomorrow, 'day')) return 'Tomorrow';
+                        return aptDate.format('ddd, MMM D');
+                      })()
                     : 'No upcoming appointments'}
                 </Text>
               </View>
@@ -145,7 +156,7 @@ export default function PatientDashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F0F4F8' },
-  scrollContent: { paddingBottom: 40, paddingTop: 20 },
+  scrollContent: { paddingBottom: 40, paddingTop: 16 },
   cardsContainer: {
     paddingHorizontal: 20,
     marginBottom: 24,
@@ -153,8 +164,12 @@ const styles = StyleSheet.create({
   premiumCard: {
     backgroundColor: '#ffffff',
     borderRadius: 24,
-    padding: 20,
-    // No border, no shadow - clean flat look
+    padding: 22,
+    shadowColor: '#64748b',
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -162,9 +177,9 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   iconBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 50,
+    height: 50,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
@@ -173,25 +188,28 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
     color: '#0f172a',
   },
   cardSubtitle: {
     fontSize: 13,
     color: '#64748b',
-    marginTop: 2,
+    marginTop: 3,
+    fontWeight: '500',
   },
   statusBadge: {
     backgroundColor: '#dbeafe',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 99,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 10,
   },
   statusText: {
     fontSize: 11,
     fontWeight: '700',
     color: '#1d4ed8',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   cardBody: {
     marginBottom: 20,
@@ -200,79 +218,84 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#f8fafc',
-    padding: 12,
+    padding: 14,
     borderRadius: 16,
   },
   doctorAvatarPlaceholder: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#D1D5DB',
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#3b82f6',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    marginRight: 12,
+    marginRight: 14,
   },
   doctorInitials: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#475569',
+    color: '#ffffff',
   },
   doctorName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#334155',
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1e293b',
   },
   specialty: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#64748b',
+    marginTop: 2,
   },
   queueBody: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
     marginBottom: 24,
-    paddingHorizontal: 10,
+    paddingVertical: 16,
+    backgroundColor: '#f8fafc',
+    borderRadius: 16,
   },
   queueInfo: {
     alignItems: 'center',
   },
   queueLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#64748b',
-    fontWeight: '600',
-    marginBottom: 4,
+    fontWeight: '700',
+    marginBottom: 6,
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   queueNumber: {
-    fontSize: 32,
+    fontSize: 36,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#10b981',
     letterSpacing: -1,
   },
   queueTime: {
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 28,
+    fontWeight: '800',
     color: '#0f172a',
   },
   queueDivider: {
     width: 1,
-    height: 40,
+    height: 50,
     backgroundColor: '#e2e8f0',
   },
   actionButton: {
     backgroundColor: '#3b82f6',
-    paddingVertical: 14,
-    borderRadius: 14,
+    paddingVertical: 16,
+    borderRadius: 16,
     alignItems: 'center',
     shadowColor: '#3b82f6',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
   actionButtonText: {
     color: '#ffffff',
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
 });

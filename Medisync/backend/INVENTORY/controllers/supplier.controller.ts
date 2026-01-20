@@ -37,3 +37,13 @@ export const deleteSupplier = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Failed to delete supplier', error: error.message });
   }
 };
+
+export const toggleSupplierActive = async (req: Request, res: Response) => {
+  try {
+    const updated = await SupplierModel.toggleSupplierActive(req.params.id);
+    if (!updated) return res.status(404).json({ message: 'Supplier not found' });
+    res.json(updated);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to toggle supplier status', error: error.message });
+  }
+};

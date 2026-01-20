@@ -14,6 +14,11 @@ declare global {
 }
 
 export const protect = async (req: Request, res: Response, next: NextFunction) => {
+  // If user is already authenticated (e.g. by previous middleware), skip
+  if (req.user) {
+    return next();
+  }
+
   const bearer = req.headers.authorization;
 
   if (!bearer || !bearer.startsWith('Bearer ')) {
@@ -62,4 +67,13 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
     }
     return res.status(401).json({ message: 'Unauthorized: Token verification failed' });
   }
+};
+
+export const authorize = (...roles: string[]) => {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ message: 'Forbidden: You do not have permission to perform this action' });
+    }
+    next();
+  };
 };

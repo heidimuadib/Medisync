@@ -24,6 +24,8 @@ interface MyQueueCardProps {
   onLeaveQueue: () => void;
   showMockup?: boolean;
   isStaffMode?: boolean;
+  isQueuedWithOtherDoctor?: boolean;
+  otherDoctorName?: string;
 }
 
 const MyQueueCard: React.FC<MyQueueCardProps> = ({
@@ -38,16 +40,27 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   onLeaveQueue,
   showMockup = false,
   isStaffMode = false,
+  isQueuedWithOtherDoctor = false,
+  otherDoctorName,
 }) => {
+  // Normalize status to a safe object to avoid crashes when status is null/undefined/enum
+  const safeStatus = (() => {
+    if (status === undefined || status === null) return { joined: false };
+    if (typeof status === 'object' && 'joined' in status) return status as any;
+    // status is enum
+    const isIn = status === QueueStatus.WAITING || status === QueueStatus.SERVING || status === QueueStatus.SKIPPED;
+    return { joined: isIn, status };
+  })();
+
   // Mock data for demonstration - show as upcoming (waiting in queue)
-  const mockStatus = showMockup ? QueueStatus.WAITING : status;
+  const mockStatus = showMockup ? QueueStatus.WAITING : safeStatus;
   const mockQueueNumber = showMockup ? '102' : queueNumber;
   const mockPosition = showMockup ? 2 : position;
   const mockDoctorName = showMockup ? 'Cruz' : doctorName;
   const mockEtaMinutes = showMockup ? 25 : etaMinutes;
   const mockPeopleAhead = showMockup ? 2 : peopleAhead;
   
-  const displayStatus = showMockup ? mockStatus : status;
+  const displayStatus = showMockup ? mockStatus : safeStatus;
   const displayQueueNumber = showMockup ? mockQueueNumber : queueNumber;
   const displayPosition = showMockup ? mockPosition : position;
   const displayDoctorName = showMockup ? mockDoctorName : doctorName;
@@ -79,13 +92,14 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   // Handle both object status (from PatientQueueContainer) and enum status
   const isStatusObject = typeof displayStatus === 'object' && displayStatus !== null && 'joined' in displayStatus;
   // Fix isInQueue logic: treat SKIPPED as still 'in queue' for display purposes
-  const isSkipped = isStatusObject ? displayStatus.status === QueueStatus.SKIPPED : displayStatus === QueueStatus.SKIPPED;
+  const currentStatusValue = isStatusObject ? (displayStatus as any).status : displayStatus;
+  const isSkipped = currentStatusValue === QueueStatus.SKIPPED;
   const isInQueue = isStatusObject
-    ? displayStatus.joined || displayStatus.status === QueueStatus.SKIPPED
+    ? (displayStatus as any).joined || currentStatusValue === QueueStatus.SERVING || isSkipped
     : (displayStatus === QueueStatus.WAITING || displayStatus === QueueStatus.SERVING || displayStatus === QueueStatus.SKIPPED);
 
-  const isCalled = isStatusObject ? displayStatus.status === QueueStatus.SERVING : displayStatus === QueueStatus.SERVING;
-  const isServing = isStatusObject ? displayStatus.status === QueueStatus.SERVING : displayStatus === QueueStatus.SERVING;
+  const isCalled = currentStatusValue === QueueStatus.SERVING;
+  const isServing = currentStatusValue === QueueStatus.SERVING;
 
   // Estimated wait time calculations
   const calculateEstimatedWait = () => {
@@ -318,6 +332,17 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
       
       {/* Action Button */}
       {(() => {
+        // If already queued with another doctor, show disabled state
+        if (isQueuedWithOtherDoctor) {
+          return (
+            <View style={styles.disabledButtonContainer}>
+              <Text style={styles.disabledButtonText}>
+                Already in Dr. {otherDoctorName || 'Another Doctor'}'s queue
+              </Text>
+            </View>
+          );
+        }
+
         // FIXED: Show "Leave Queue" button for skipped patients (they're still in queue)
         if (isInQueue || isSkipped) {
           return (
@@ -538,8 +563,25 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     textAlign: 'center',
   },
+  disabledButtonContainer: {
+    backgroundColor: MediSyncColors.neutral.gray200,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 16,
+    marginTop: 8,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: MediSyncColors.neutral.gray300,
+  },
+  disabledButtonText: {
+    color: MediSyncColors.neutral.gray500,
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   leaveButton: {
-    backgroundColor: MediSyncColors.neutral.white,
+    backgroundColor: MediSyncColors.status.error,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 14,
@@ -547,15 +589,14 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     shadowColor: MediSyncColors.status.error,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 2,
-    borderWidth: 1,
-    borderColor: MediSyncColors.status.error,
+    borderWidth: 0,
     alignItems: 'center',
   },
   leaveButtonText: {
-    color: MediSyncColors.status.error,
+    color: MediSyncColors.neutral.white,
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.4,

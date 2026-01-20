@@ -1,20 +1,57 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell } from 'lucide-react-native';
+import { Bell, Sun, Moon, CloudSun } from 'lucide-react-native';
 
 type Props = {
   onPressProfile: () => void;
   onPressNotifications?: () => void;
   notificationsCount?: number;
+  userName?: string;
 };
 
-export default function HeaderBlock({ onPressProfile, onPressNotifications, notificationsCount = 0 }: Props) {
+export default function HeaderBlock({ onPressProfile, onPressNotifications, notificationsCount = 0, userName }: Props) {
+  const displayName = (userName && userName.trim().length > 0) ? userName : 'Doctor';
+  const initial = displayName.charAt(0).toUpperCase();
+
+  const hour = new Date().getHours();
+  let part = 'Morning';
+  let Icon = Sun;
+  let color = '#f59e0b';
+
+  if (hour >= 12 && hour < 17) {
+    part = 'Afternoon';
+    Icon = CloudSun;
+    color = '#f97316';
+  } else if (hour >= 17) {
+    part = 'Evening';
+    Icon = Moon;
+    color = '#6366f1';
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <Text style={styles.logo}>MediSync</Text>
-        <View style={styles.right}>
+        <TouchableOpacity
+          style={[styles.profileContainer, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
+          onPress={onPressProfile}
+          activeOpacity={0.8}
+        >
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initial}</Text>
+          </View>
+          <View style={styles.nameContainer}>
+            <View style={styles.titleRow}>
+              <Text style={styles.greet}>{`Good ${part},`}</Text>
+              <View style={styles.iconWrapper}>
+                <Icon size={18} {...({ color } as any)} />
+              </View>
+            </View>
+            <Text style={styles.userName}>{displayName}</Text>
+          </View>
+        </TouchableOpacity>
+
+        <View style={styles.actions}>
           <TouchableOpacity
             style={[styles.iconBtn, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
             onPress={onPressNotifications}
@@ -24,13 +61,6 @@ export default function HeaderBlock({ onPressProfile, onPressNotifications, noti
               <View style={styles.badge}><Text style={styles.badgeText}>{notificationsCount}</Text></View>
             ) : null}
           </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.avatar, Platform.OS === 'web' && { cursor: 'pointer' } as any]}
-            onPress={onPressProfile}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.avatarText}>DR</Text>
-          </TouchableOpacity>
         </View>
       </View>
     </SafeAreaView>
@@ -39,60 +69,92 @@ export default function HeaderBlock({ onPressProfile, onPressNotifications, noti
 
 const styles = StyleSheet.create({
   safeArea: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#F0F4F8',
   },
   header: { 
     flexDirection: 'row', 
     alignItems: 'center', 
     justifyContent: 'space-between', 
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#ffffff', 
-    borderBottomWidth: 1, 
-    borderBottomColor: '#f1f5f9',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    backgroundColor: '#F0F4F8', 
   },
-  logo: { 
-    fontSize: 20, 
-    fontWeight: '800', 
+  profileContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  nameContainer: {
+    justifyContent: 'center',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 2,
+  },
+  iconWrapper: {
+    backgroundColor: '#fff7ed',
+    padding: 4,
+    borderRadius: 10,
+  },
+  greet: {
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  userName: {
+    fontSize: 18,
+    fontWeight: '800',
     color: '#0f172a',
-    letterSpacing: -0.5
+    letterSpacing: -0.5,
   },
-  right: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  actions: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: { 
     position: 'relative',
-    padding: 4,
+    padding: 8,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    shadowColor: '#64748b',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   badge: { 
     position: 'absolute', 
-    top: 0, 
-    right: 0, 
+    top: -2, 
+    right: -2, 
     backgroundColor: '#ef4444', 
-    minWidth: 16, 
-    height: 16, 
-    borderRadius: 8, 
+    minWidth: 18, 
+    height: 18, 
+    borderRadius: 9, 
     alignItems: 'center', 
     justifyContent: 'center', 
-    borderWidth: 1.5,
-    borderColor: '#ffffff',
+    borderWidth: 2,
+    borderColor: '#F0F4F8',
   },
   badgeText: { 
     color: '#ffffff', 
-    fontSize: 9, 
+    fontSize: 10, 
     fontWeight: '700' 
   },
   avatar: { 
-    width: 32, 
-    height: 32, 
-    borderRadius: 16, 
-    backgroundColor: '#eff6ff', 
+    width: 40, 
+    height: 40, 
+    borderRadius: 14, 
+    backgroundColor: '#3b82f6', 
     alignItems: 'center', 
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#dbeafe',
+    shadowColor: '#3b82f6',
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   avatarText: { 
-    color: '#3b82f6', 
+    color: '#ffffff', 
     fontWeight: '700', 
-    fontSize: 12 
+    fontSize: 13 
   },
 });

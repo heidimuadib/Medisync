@@ -13,7 +13,6 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/AuthContext';
 import { StaffTheme, LoadingState } from '../shared';
@@ -108,8 +107,7 @@ const ProfileSection = ({
   </View>
 );
 
-export default function StaffProfileScreen() {
-  const navigation = useNavigation();
+export default function StaffProfileScreen({ navigation }: any) {
   const { user, logout } = useAuth();
   const { width } = useWindowDimensions();
   const isWide = width > 768;
@@ -119,6 +117,14 @@ export default function StaffProfileScreen() {
   const [pushEnabled, setPushEnabled] = useState(true);
   const [emailEnabled, setEmailEnabled] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
+
+  const safeNavigate = useCallback((routeName: string) => {
+    if (navigation && typeof navigation.navigate === 'function') {
+      navigation.navigate(routeName as never);
+    } else {
+      Alert.alert('Navigation unavailable', 'Navigation is not available from this screen.');
+    }
+  }, [navigation]);
 
   // Get display name with fallback
   const getDisplayName = () => {
@@ -179,7 +185,7 @@ export default function StaffProfileScreen() {
           </View>
           <TouchableOpacity 
             style={styles.settingsBtn}
-            onPress={() => navigation.navigate('SecurityScreen' as never)}
+            onPress={() => safeNavigate('SecurityScreen')}
           >
             <Ionicons name="settings-outline" size={20} color="#fff" />
           </TouchableOpacity>
@@ -252,7 +258,7 @@ export default function StaffProfileScreen() {
             icon="lock-closed-outline"
             iconBgColor="#E0E7FF"
             iconColor="#4f46e5"
-            onPress={() => navigation.navigate('SecurityScreen' as never)}
+            onPress={() => safeNavigate('SecurityScreen')}
           />
         </ProfileSection>
 
@@ -300,7 +306,7 @@ export default function StaffProfileScreen() {
             icon="settings-outline"
             iconBgColor="#E0E7FF"
             iconColor="#6366f1"
-            onPress={() => navigation.navigate('PreferencesScreen' as never)}
+            onPress={() => safeNavigate('PreferencesScreen')}
           />
           <NavRow
             label="Dark Mode"
@@ -328,7 +334,7 @@ export default function StaffProfileScreen() {
             icon="help-buoy-outline"
             iconBgColor="#DBEAFE"
             iconColor="#3b82f6"
-            onPress={() => navigation.navigate('SupportScreen' as never)}
+            onPress={() => safeNavigate('SupportScreen')}
           />
           <NavRow
             label="Report an Issue"

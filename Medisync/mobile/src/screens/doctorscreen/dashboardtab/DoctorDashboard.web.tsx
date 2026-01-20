@@ -78,19 +78,22 @@ export default function DoctorDashboard() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        <MobileHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
+        <MobileHeaderBlock
+          onPressProfile={() => setShowProfile((prev) => !prev)}
+          notificationsCount={0}
+          userName={name}
+        />
         {showProfile ? (
           <ProfileScreen />
         ) : (
           <>
-            <MobileGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
             <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
             <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
             <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
             <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
             <MobileQuickActionsBlock
               onNextPatient={() => navigate('/queue')}
-              onAddPrescription={() => {}}
+              onAddPrescription={() => navigate('/appointments')}
               onViewHistory={() => navigate('/patients')}
               onStartConsultation={() => navigate('/messages')}
             />
@@ -116,7 +119,7 @@ export default function DoctorDashboard() {
           </View>
           <DesktopQuickActionsBlock
             onNextPatient={() => navigate('/queue')}
-            onAddPrescription={() => {}}
+            onAddPrescription={() => navigate('/appointments')}
             onViewHistory={() => navigate('/patients')}
             onStartConsultation={() => navigate('/messages')}
           />

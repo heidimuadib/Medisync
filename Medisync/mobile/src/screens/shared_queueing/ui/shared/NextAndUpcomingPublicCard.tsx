@@ -54,6 +54,7 @@ interface Props {
   retryCount?: number;
   highContrast?: boolean;
   onQueueItemPress?: (queueNumber: string | number) => void;
+  lastUpdate?: Date | number;
 }
 
 // Error Boundary Component
@@ -168,7 +169,8 @@ const NextAndUpcomingCardComponent = React.memo(({
   error: externalError = null,
   retryCount = 0,
   highContrast = false,
-  onQueueItemPress
+  onQueueItemPress,
+  lastUpdate
 }: Props) => {
   // Try to get cached data immediately (synchronous, no flicker)
   const cachedData = useMemo(() => getCachedData(doctorId), [doctorId]);
@@ -293,14 +295,22 @@ const NextAndUpcomingCardComponent = React.memo(({
 
   useEffect(() => {
     // If we have cached data, show it immediately and skip loading
-    if (cachedData) {
+    if (cachedData && !lastUpdate) {
       // Don't reload automatically - keep it stable
       return;
     }
     
-    // Only load if we don't have cached data
+    // Only load if we don't have cached data OR if lastUpdate changed
     load();
   }, [load, cachedData, doctorId]);
+
+  // Handle external updates via lastUpdate prop
+  useEffect(() => {
+    if (lastUpdate) {
+      // Refresh data without clearing cache first to prevent flickering (stale-while-revalidate)
+      load();
+    }
+  }, [lastUpdate, load, doctorId]);
 
   // Memoize computed values to prevent recalculations
   const hasNext = useMemo(() => !!next, [next]);
@@ -465,8 +475,17 @@ const NextAndUpcomingCardComponent = React.memo(({
     </View>
   );
 }, (prevProps, nextProps) => {
-  // Only re-render if doctorId actually changed
-  return prevProps.doctorId === nextProps.doctorId;
+  // Check if doctorId changed
+  if (prevProps.doctorId !== nextProps.doctorId) return false;
+  
+  // Check if lastUpdate changed (crucial for real-time updates)
+  if (prevProps.lastUpdate !== nextProps.lastUpdate) return false;
+  
+  // Check if loading or error states changed
+  if (prevProps.loading !== nextProps.loading) return false;
+  if (prevProps.error !== nextProps.error) return false;
+  
+  return true;
 });
 
 NextAndUpcomingCardComponent.displayName = 'NextAndUpcomingCardComponent';

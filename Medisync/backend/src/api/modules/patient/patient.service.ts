@@ -36,6 +36,8 @@ export const getPatientAppointments = async (patientIds: string | string[], filt
       a.id,
       TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
       a.status,
+      d.id as doctor_id,
+      d.user_id as doctor_user_id,
       d.first_name as doctor_first_name,
       d.middle_name as doctor_middle_name,
       d.last_name as doctor_last_name,
@@ -64,16 +66,17 @@ export const getPatientAppointments = async (patientIds: string | string[], filt
   
   // Add status filter
   if (filters.status) {
-    if (Array.isArray(filters.status)) {
-      // Handle multiple statuses
-      const statusPlaceholders = filters.status.map(() => `$${++paramCount}`).join(', ');
+    // Normalize input to array (handle string, array, and comma-separated string)
+    const rawStatuses = Array.isArray(filters.status) ? filters.status : [filters.status];
+    const statuses = rawStatuses.flatMap((s: any) => 
+      typeof s === 'string' && s.includes(',') ? s.split(',').map((x: string) => x.trim()) : s
+    );
+
+    // Use IN clause for everything (works for single or multiple)
+    if (statuses.length > 0) {
+      const statusPlaceholders = statuses.map(() => `$${++paramCount}`).join(', ');
       query += ` AND a.status IN (${statusPlaceholders})`;
-      params.push(...filters.status);
-    } else {
-      // Handle single status
-      paramCount++;
-      query += ` AND a.status = $${paramCount}`;
-      params.push(filters.status);
+      params.push(...statuses);
     }
   }
   
@@ -136,12 +139,15 @@ export const getPatientAppointments = async (patientIds: string | string[], filt
     appointmentDate: row.appointment_date,
     status: row.status,
     reasonForVisit: row.reason_for_visit,
-    doctor: { 
+    doctor: {
+      // Expose both doctor row ID and doctor user ID so mobile can derive doctorUserId
+      id: row.doctor_id,
+      userId: row.doctor_user_id,
       first_name: row.doctor_first_name,
       middle_name: row.doctor_middle_name,
       last_name: row.doctor_last_name,
       specialization: row.doctor_specialization,
-      profile_picture_url: row.doctor_profile_picture_url
+      profile_picture_url: row.doctor_profile_picture_url,
     },
     patient: {
       first_name: row.patient_first_name,
@@ -152,8 +158,8 @@ export const getPatientAppointments = async (patientIds: string | string[], filt
       gender: row.patient_gender,
       address: row.patient_address,
       primary_user_first_name: row.primary_user_first_name,
-      primary_user_last_name: row.primary_user_last_name
-    }
+      primary_user_last_name: row.primary_user_last_name,
+    },
   }));
 };
 
@@ -370,11 +376,11 @@ export const getDoctorExceptionDatesForMonth = async (
 export async function getPatientByEmail(email: string) {
   // Try matching user by email (if user linked to patient)
   const userRes = await pool.query(`SELECT id FROM users WHERE email = $1 LIMIT 1`, [email]);
-  if (userRes.rowCount > 0) {
+  if ((userRes.rowCount || 0) > 0) {
     const userId = userRes.rows[0].id as string;
     // Now get patient info for this user, if exists:
     const patRes = await pool.query(`SELECT * FROM patients WHERE user_id = $1 LIMIT 1`, [userId]);
-    if (patRes.rowCount > 0) {
+    if ((patRes.rowCount || 0) > 0) {
       return patRes.rows[0];
     }
     // Maybe their user exists but no patient record yet
@@ -382,10 +388,63 @@ export async function getPatientByEmail(email: string) {
   }
   // Fallback: see if a patient record is present directly by patient.email
   const patByEmail = await pool.query(`SELECT * FROM patients WHERE email = $1 LIMIT 1`, [email]);
-  if (patByEmail.rowCount > 0) {
+  if ((patByEmail.rowCount || 0) > 0) {
     return patByEmail.rows[0];
   }
   return null;
 }
+
+/**
+ * AUTOMATIC STATUS TRANSITIONS
+ * 
+ * 1. PENDING -> EXPIRED: If today > appointment date AND status is still PENDING.
+ *    Why? Staff didn't approve in time, or patient didn't update.
+ * 
+ * 2. APPROVED -> NO_SHOW: If appointment day has passed (date < today) AND status is APPROVED.
+ *    Why? Patient didn't arrive and wasn't marked as arrived/completed.
+ */
+export const checkAndExpireAppointments = async () => {
+  try {
+    // 1. Ensure EXPIRED and RESCHEDULED status exists in enum (Lazy Migration)
+    try {
+      await pool.query("ALTER TYPE appointment_status ADD VALUE IF NOT EXISTS 'EXPIRED'");
+      await pool.query("ALTER TYPE appointment_status ADD VALUE IF NOT EXISTS 'RESCHEDULED'");
+    } catch (err: any) {
+      // Ignore if it fails (likely exists or permission issue), log warning
+      if (!err.message.includes('already exists') && !err.message.includes('not exist')) {
+        console.warn('[Auto-Status] Note: Could not add enum values:', err.message);
+      }
+    }
+
+    // 2. PENDING -> EXPIRED
+    const expiredResult = await pool.query(`
+      UPDATE appointments 
+      SET status = 'EXPIRED', updated_at = NOW()
+      WHERE status = 'PENDING' 
+      AND appointment_date < CURRENT_DATE
+      RETURNING id
+    `);
+    
+    if (expiredResult.rowCount && expiredResult.rowCount > 0) {
+      console.log(`[Auto-Status] Expired ${expiredResult.rowCount} pending appointments.`);
+    }
+
+    // 2. APPROVED -> NO_SHOW
+    const noShowResult = await pool.query(`
+      UPDATE appointments 
+      SET status = 'NO_SHOW', updated_at = NOW()
+      WHERE status = 'APPROVED' 
+      AND appointment_date < CURRENT_DATE
+      RETURNING id
+    `);
+
+    if (noShowResult.rowCount && noShowResult.rowCount > 0) {
+      console.log(`[Auto-Status] Marked ${noShowResult.rowCount} approved appointments as NO_SHOW.`);
+    }
+
+  } catch (error) {
+    console.error('[Auto-Status] Error checking appointments:', error);
+  }
+};
 
 

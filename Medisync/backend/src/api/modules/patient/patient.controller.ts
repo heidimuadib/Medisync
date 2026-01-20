@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { pool } from '../../../config/database';
 import * as patientService from './patient.service';
-import { getPatientByEmail } from './patient.service';
+import { getPatientByEmail, checkAndExpireAppointments } from './patient.service';
 import { CreatePatientData, UpdatePatientData, RelationshipType } from '../users/user.interface';
 
 export const getPatientActivity = async (req: Request, res: Response) => {
@@ -59,6 +59,9 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
       statusFilter = status.split(',').map(s => s.trim());
     }
     
+    // Auto-expire/update statuses before fetching
+    await checkAndExpireAppointments();
+    
     const appointments = await patientService.getPatientAppointments(patientIds, {
       status: statusFilter,
       dateFrom: dateFrom as string,
@@ -83,7 +86,15 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
       pending: allAppointments.filter((apt: any) => apt.status === 'PENDING').length,
       approved: allAppointments.filter((apt: any) => apt.status === 'APPROVED').length,
       rejected: allAppointments.filter((apt: any) => apt.status === 'REJECTED').length,
-      todayCount: allAppointments.filter((apt: any) => apt.appointment_date === new Date().toISOString().split('T')[0]).length,
+      expired: allAppointments.filter((apt: any) => apt.status === 'EXPIRED').length,
+      rescheduled: allAppointments.filter((apt: any) => apt.status === 'RESCHEDULED').length,
+      // Today tab should only count active appointments (same logic as client Today filter)
+      todayCount: allAppointments.filter((apt: any) => {
+        const today = new Date().toISOString().split('T')[0];
+        const isToday = apt.appointment_date === today;
+        const activeStatuses = ['PENDING', 'APPROVED', 'IN_PROGRESS', 'SCHEDULED'];
+        return isToday && activeStatuses.includes(apt.status);
+      }).length,
       thisWeekCount: allAppointments.filter((apt: any) => {
         const aptDate = new Date(apt.appointment_date);
         const today = new Date();

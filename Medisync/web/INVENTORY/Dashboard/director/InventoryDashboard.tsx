@@ -11,13 +11,18 @@ import FastMovingPanel from '../UI/FastMovingPanel';
 import SlowMovingPanel from '../UI/SlowMovingPanel';
 import TopBar from '../UI/TopBar';
 import { DashboardSkeleton } from '../UI/SkeletonLoader';
+import { useAuth } from '../../../src/context/AuthContext';
 
 export default function InventoryDashboard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { lowStock, expiringSoon, totalValue, stockoutCount, totalUnits, categoryBreakdown, loading, error, refetch } = useInventoryDashboard();
   const [darkMode, setDarkMode] = React.useState(false);
   const [search, setSearch] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState<string | null>(null);
+
+  const showTotalValue = user?.role === 'SUPERADMIN';
+  const statColSize = showTotalValue ? 3 : 4;
 
   const totalCategoryValue = (categoryBreakdown || []).reduce((sum, c) => sum + (c.value || 0), 0);
   const totalRiskCount = (lowStock || []).length + (expiringSoon || []).length;
@@ -131,7 +136,8 @@ export default function InventoryDashboard() {
 
         {/* High-Level Snapshot Cards */}
         <Grid container spacing={3} sx={{ mb: 3 }}>
-          <Grid item xs={12} sm={6} md={3}>
+          {showTotalValue && (
+          <Grid item xs={12} sm={6} md={statColSize}>
             <Paper
               sx={{
                 p: 3,
@@ -209,8 +215,8 @@ export default function InventoryDashboard() {
               </Box>
             </Paper>
           </Grid>
-
-          <Grid item xs={12} sm={6} md={3}>
+          )}
+          <Grid item xs={12} sm={6} md={statColSize}>
             <Paper
               sx={{
                 p: 3,
@@ -289,7 +295,7 @@ export default function InventoryDashboard() {
             </Paper>
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid item xs={12} sm={6} md={statColSize}>
             <Paper
               sx={{
                 p: 3,
@@ -368,7 +374,7 @@ export default function InventoryDashboard() {
             </Paper>
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid item xs={12} sm={6} md={statColSize}>
             <Paper
               sx={{
                 p: 3,

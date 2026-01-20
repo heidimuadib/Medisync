@@ -48,8 +48,8 @@ export default function DesktopQuickActionsBlock({ onNextPatient, onAddPrescript
           onPress={onStartConsultation} 
         />
         <ActionCard 
-          label="Add Prescription" 
-          subtext="Write Rx"
+          label="Appointments" 
+          subtext="View schedule"
           icon={FileText} 
           color="#f59e0b" 
           onPress={onAddPrescription} 

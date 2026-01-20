@@ -338,9 +338,9 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
         if (!profileData.city) return 'City/Municipality is required';
         if (!profileData.barangay) return 'Barangay is required';
         
-        const phoneRegex = /^[\+]?[0-9\s\-\(\)]{10,}$/;
+        const phoneRegex = /^\d{11}$/;
         if (!phoneRegex.test(profileData.phone_number)) {
-            return 'Please enter a valid phone number';
+            return 'Phone number must be exactly 11 digits and contain numbers only';
         }
         
         return null;
@@ -498,8 +498,12 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
             <Input
               placeholder="09xx xxx xxxx"
               value={profileData.phone_number}
-              onChangeText={(value: string) => updateField('phone_number', value)}
-              keyboardType="phone-pad"
+              onChangeText={(value: string) => {
+                const numericValue = value.replace(/[^0-9]/g, '').slice(0, 11);
+                updateField('phone_number', numericValue);
+              }}
+              keyboardType="numeric"
+              maxLength={11}
             />
           </View>
 

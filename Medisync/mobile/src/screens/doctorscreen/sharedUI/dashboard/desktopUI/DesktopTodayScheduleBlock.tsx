@@ -14,7 +14,7 @@ export default function DesktopTodayScheduleBlock({ total, filled, available }: 
       
       <View style={styles.statsContainer}>
         <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Total</Text>
+          <Text style={styles.statLabel}>Scheduled</Text>
           <Text style={styles.statValue}>{total}</Text>
           <View style={[styles.indicator, { backgroundColor: '#eff6ff' }]}>
             <Calendar size={14} {...({ color: '#3b82f6' } as any)} />
@@ -24,7 +24,7 @@ export default function DesktopTodayScheduleBlock({ total, filled, available }: 
         <View style={styles.statDivider} />
 
         <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Filled</Text>
+          <Text style={styles.statLabel}>Completed</Text>
           <Text style={[styles.statValue, { color: '#16a34a' }]}>{filled}</Text>
           <View style={[styles.indicator, { backgroundColor: '#f0fdf4' }]}>
             <CheckCircle size={14} {...({ color: '#22c55e' } as any)} />
@@ -34,7 +34,7 @@ export default function DesktopTodayScheduleBlock({ total, filled, available }: 
         <View style={styles.statDivider} />
 
         <View style={styles.statItem}>
-          <Text style={styles.statLabel}>Available</Text>
+          <Text style={styles.statLabel}>Remaining</Text>
           <Text style={[styles.statValue, { color: '#ea580c' }]}>{available}</Text>
           <View style={[styles.indicator, { backgroundColor: '#fff7ed' }]}>
             <Clock size={14} {...({ color: '#f97316' } as any)} />

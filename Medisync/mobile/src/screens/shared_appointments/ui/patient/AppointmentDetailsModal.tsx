@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Alert } from 'react-native';
+import { useNavigation, NavigationContext } from '@react-navigation/native';
 import { PatientAppointment, Patient } from '../../types/appointment.types';
 import AppointmentDetailsModalBase, { AppointmentAction } from '../shared/AppointmentDetailsModalBase';
 import ReasonPromptModal from '../shared/ReasonPromptModal';
@@ -11,6 +12,7 @@ interface AppointmentDetailsModalProps {
   onClose: () => void;
   onStatusUpdate?: (appointmentId: string, newStatus: string, reason?: string) => void;
   isUpdatingStatus?: string | null;
+  onReschedule?: (appointment: PatientAppointment) => void;
 }
 
 const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({ 
@@ -18,8 +20,10 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
   visible, 
   onClose, 
   onStatusUpdate,
-  isUpdatingStatus
+  isUpdatingStatus,
+  onReschedule
 }) => {
+  const navigation = React.useContext(NavigationContext) as any;
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const { patients, selectedPatient, getPrimaryPatient } = usePatient();
@@ -64,26 +68,88 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
     }
   };
 
+  const handleReschedule = async () => {
+    if (!appointment) return;
+    
+    Alert.alert(
+      'Reschedule Appointment',
+      'To reschedule, we will cancel your current appointment and help you book a new one. Proceed?',
+      [
+        { text: 'No', style: 'cancel' },
+        { 
+          text: 'Yes, Reschedule', 
+          style: 'default',
+          onPress: async () => {
+            setCancelLoading(true);
+            try {
+              // Cancel current appointment if not already cancelled
+              if (onStatusUpdate && 
+                  appointment.status !== 'CANCELLED' && 
+                  appointment.status !== 'RESCHEDULED' &&
+                  appointment.status !== 'REJECTED') {
+                await onStatusUpdate(appointment.id, 'CANCELLED', 'Rescheduling');
+              }
+              
+              onClose();
+              
+              if (onReschedule) {
+                onReschedule(appointment);
+              } else if (navigation) {
+                // Navigate to booking with pre-filled doctor
+                // We use a timeout to ensure the modal close animation finishes or doesn't conflict
+                setTimeout(() => {
+                  navigation.navigate('PatientBooking' as never, { 
+                    initialDoctor: appointment.doctor,
+                    selectedPatient: patient 
+                  } as any);
+                }, 100);
+              } else {
+                Alert.alert('Error', 'Unable to navigate to booking screen.');
+              }
+              
+            } catch (err) {
+              Alert.alert('Error', 'Failed to initiate rescheduling. Please try again.');
+            } finally {
+              setCancelLoading(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const actions = useMemo((): AppointmentAction[] => {
     if (!appointment) return [];
     
     const canCancel = appointment.canCancel || ['APPROVED', 'PENDING', 'SCHEDULED'].includes(appointment.status);
     const isLoading = isUpdatingStatus === appointment.id || cancelLoading;
 
+    const actionButtons: AppointmentAction[] = [];
+
+    // Add Reschedule button (if cancellable or already cancelled/rescheduled? No, usually only if active)
+    // User asked for reschedule button next to cancel.
+    // If it's already cancelled, maybe "Book Again"? But "Reschedule" usually implies active.
+    // Let's show it for active appointments.
     if (canCancel) {
-      return [
-        {
-          label: 'Cancel Appointment',
-          icon: 'cancel',
-          variant: 'error',
-          onPress: () => setShowCancelModal(true),
-          isLoading,
-        },
-      ];
+      actionButtons.push({
+        label: 'Reschedule',
+        icon: 'calendar',
+        variant: 'primary', // Blue/Primary color
+        onPress: handleReschedule,
+        isLoading,
+      });
+
+      actionButtons.push({
+        label: 'Cancel Appointment',
+        icon: 'cancel',
+        variant: 'error',
+        onPress: () => setShowCancelModal(true),
+        isLoading,
+      });
     }
 
-    return [];
-  }, [appointment, isUpdatingStatus, cancelLoading]);
+    return actionButtons;
+  }, [appointment, isUpdatingStatus, cancelLoading, handleReschedule]);
 
   if (!appointment) return null;
 

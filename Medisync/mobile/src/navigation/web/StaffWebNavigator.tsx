@@ -8,6 +8,7 @@ import { StaffMessagesScreen } from '../../screens/STAFF/messages';
 import { StaffProfileScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
 import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
+import { usePendingAppointments } from '../../screens/shared_appointments/hooks/useAppointments';
 
 interface MenuItem {
   id: 'appointments' | 'queue' | 'messages' | 'profile' | 'patients';
@@ -29,6 +30,9 @@ function NavigatorInner() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const { user, logout } = useAuth();
+
+  const { appointments: pendingAppointments } = usePendingAppointments();
+  const pendingCount = pendingAppointments?.length ?? 0;
 
   const ActiveComponent = allMenuItems.find(item => item.id === activeScreen)?.component || StaffAppointmentScreen;
 
@@ -56,27 +60,57 @@ function NavigatorInner() {
           <View style={styles.topNavMenu}>
             {allMenuItems.map((item) => {
               const Icon = item.icon;
+              const showBadge = item.id === 'appointments' && pendingCount > 0;
               return (
-              <TouchableOpacity
-                key={item.id}
-                style={[
-                  styles.topNavItem,
-                  activeScreen === item.id && styles.activeTopNavItem
-                ]}
-                onPress={() => setActiveScreen(item.id)}
-              >
-                  <Icon 
-                    size={14} 
-                    {...({ color: activeScreen === item.id ? '#ffffff' : '#e2e8f0' } as any)}
-                    style={styles.topNavIcon}
-                  />
-                <Text style={[
-                  styles.topNavLabel,
-                  activeScreen === item.id && styles.activeTopNavLabel
-                ]}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.topNavItem,
+                    activeScreen === item.id && styles.activeTopNavItem
+                  ]}
+                  onPress={() => setActiveScreen(item.id)}
+                >
+                  <View style={{ position: 'relative', marginRight: 6 }}>
+                    <Icon 
+                      size={14} 
+                      {...({ color: activeScreen === item.id ? '#2563eb' : '#64748b' } as any)}
+                      style={styles.topNavIcon}
+                    />
+                    {showBadge && (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: -6,
+                          right: -8,
+                          minWidth: 14,
+                          height: 14,
+                          borderRadius: 7,
+                          backgroundColor: '#EF4444',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          paddingHorizontal: 2,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: '#FFFFFF',
+                            fontSize: 9,
+                            fontWeight: '700',
+                          }}
+                          numberOfLines={1}
+                        >
+                          {pendingCount > 99 ? '99+' : String(pendingCount)}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={[
+                    styles.topNavLabel,
+                    activeScreen === item.id && styles.activeTopNavLabel
+                  ]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
               );
             })}
           </View>
@@ -107,27 +141,57 @@ function NavigatorInner() {
         <View style={styles.bottomNav}>
           {allMenuItems.map((item) => {
             const Icon = item.icon;
+            const showBadge = item.id === 'appointments' && pendingCount > 0;
             return (
-            <TouchableOpacity
-              key={item.id}
-              style={[
-                styles.bottomNavItem,
-                activeScreen === item.id && styles.activeBottomNavItem
-              ]}
-              onPress={() => setActiveScreen(item.id)}
-            >
-                <Icon 
-                  size={20} 
-                  {...({ color: activeScreen === item.id ? '#f59e0b' : '#64748b' } as any)}
-                  style={styles.bottomNavIcon}
-                />
-              <Text style={[
-                styles.bottomNavLabel,
-                activeScreen === item.id && styles.activeBottomNavLabel
-              ]}>
-                {item.label}
-              </Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                key={item.id}
+                style={[
+                  styles.bottomNavItem,
+                  activeScreen === item.id && styles.activeBottomNavItem
+                ]}
+                onPress={() => setActiveScreen(item.id)}
+              >
+                <View style={{ position: 'relative' }}>
+                  <Icon 
+                    size={20} 
+                    {...({ color: activeScreen === item.id ? '#f59e0b' : '#64748b' } as any)}
+                    style={styles.bottomNavIcon}
+                  />
+                  {showBadge && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: -4,
+                        right: -10,
+                        minWidth: 16,
+                        height: 16,
+                        borderRadius: 8,
+                        backgroundColor: '#EF4444',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: 3,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: 10,
+                          fontWeight: '700',
+                        }}
+                        numberOfLines={1}
+                      >
+                        {pendingCount > 99 ? '99+' : String(pendingCount)}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[
+                  styles.bottomNavLabel,
+                  activeScreen === item.id && styles.activeBottomNavLabel
+                ]}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
             );
           })}
         </View>
@@ -146,14 +210,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
   },
   topNav: {
-    backgroundColor: '#1e293b',
+    backgroundColor: '#ffffff',
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: '#e2e8f0',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 4,
   },
   topNavHeader: {
     flexDirection: 'row',
@@ -163,11 +232,11 @@ const styles = StyleSheet.create({
   appTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#ffffff',
+    color: '#0f172a',
   },
   appSubtitle: {
     fontSize: 12,
-    color: '#cbd5e1',
+    color: '#64748b',
   },
   topNavMenu: {
     flexDirection: 'row',
@@ -184,18 +253,18 @@ const styles = StyleSheet.create({
     cursor: 'pointer',
   },
   activeTopNavItem: {
-    backgroundColor: '#f59e0b',
+    backgroundColor: '#eff6ff',
   },
   topNavIcon: {
     marginRight: 6,
   },
   topNavLabel: {
     fontSize: 13,
-    color: '#e2e8f0',
+    color: '#64748b',
     fontWeight: '500',
   },
   activeTopNavLabel: {
-    color: '#ffffff',
+    color: '#1d4ed8',
     fontWeight: '600',
   },
   topNavActions: {

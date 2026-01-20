@@ -141,7 +141,7 @@ export default function LoginScreen() {
             const { secureStorage } = require('../../../utils/secureStorage');
             await secureStorage.setItem('access_token', token);
             setUserState(loggedInUser);
-            Alert.alert('Success', 'Welcome back to MediSync!');
+            Alert.alert('Success', 'Welcome back to GYS Pharma!');
           }
         } catch (backendError: any) {
           if (backendError.response?.status === 400 || backendError.response?.status === 404) {
@@ -172,15 +172,12 @@ export default function LoginScreen() {
     <ScreenLayout variant="auth">
       <ContentSection variant="header" spacing="small">
         <View style={styles.headerContainer}>
-          <View style={styles.iconContainer}>
-            <Text style={styles.iconEmoji}>🏥</Text>
+          {/* Logo Icon */}
+          <View style={styles.logoIcon}>
+            <Text style={styles.logoText}>G</Text>
           </View>
-          <Typography variant="h1" color="primary" align="center">
-            Welcome Back
-          </Typography>
-          <Typography variant="subtitle" color="secondary" align="center">
-            Sign in to MediSync
-          </Typography>
+          <Text style={styles.welcomeTitle}>Welcome Back</Text>
+          <Text style={styles.welcomeSubtitle}>Sign in to GYS Pharma</Text>
         </View>
       </ContentSection>
 
@@ -195,12 +192,12 @@ export default function LoginScreen() {
         {/* Divider */}
         <View style={styles.dividerRow}>
           <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or continue with email</Text>
+          <Text style={styles.dividerText}>or</Text>
           <View style={styles.dividerLine} />
         </View>
 
         <FloatingLabelInput
-          label="Email"
+          label="Email Address"
           icon="email"
           value={formState.email}
           onChangeText={(value) => updateField('email', value)}
@@ -216,6 +213,15 @@ export default function LoginScreen() {
           secureTextEntry
           autoCapitalize="none"
         />
+        
+        {/* Forgot Password inline */}
+        <TouchableOpacity 
+          onPress={() => handleNavigate('ForgotPassword')} 
+          style={styles.forgotBtn}
+        >
+          <Text style={styles.forgotText}>Forgot Password?</Text>
+        </TouchableOpacity>
+
         <Button
           title="Sign In"
           loading={loading}
@@ -224,13 +230,11 @@ export default function LoginScreen() {
         />
       </ContentSection>
 
-      <ContentSection variant="actions" spacing="small">
-        <LinkButton
-          title="Forgot Password?"
-          variant="secondary"
-          onPress={() => handleNavigate('ForgotPassword')}
-        />
-      </ContentSection>
+      {error && (
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      )}
 
       <ContentSection variant="footer" spacing="small">
         <TouchableOpacity onPress={() => handleNavigate('Register')} style={styles.footerLink}>
@@ -238,14 +242,6 @@ export default function LoginScreen() {
           <Text style={styles.footerLinkText}>Sign Up</Text>
         </TouchableOpacity>
       </ContentSection>
-
-      {error && (
-        <ContentSection variant="footer" spacing="small">
-          <Typography variant="caption" color="muted" align="center">
-            {error}
-          </Typography>
-        </ContentSection>
-      )}
 
       {/* Account Not Exists Modal */}
       <AccountNotExistsModal
@@ -263,64 +259,105 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   headerContainer: {
     alignItems: 'center',
-    gap: 8,
+    marginBottom: 8,
   },
-  iconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: '#EFF6FF',
+  logoIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 20,
+    marginBottom: 20,
+    backgroundColor: '#10B981',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 3,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 6,
   },
-  iconEmoji: {
+  logoText: {
+    fontSize: 36,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  welcomeTitle: {
     fontSize: 28,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginBottom: 8,
+    letterSpacing: -0.5,
+  },
+  welcomeSubtitle: {
+    fontSize: 15,
+    color: '#64748b',
+    textAlign: 'center',
+    fontWeight: '500',
   },
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     width: '100%',
-    marginVertical: 8,
+    marginVertical: 20,
     justifyContent: 'center',
   },
   dividerLine: {
     flex: 1,
-    height: 1.5,
+    height: 1,
     backgroundColor: '#E5E7EB',
   },
   dividerText: {
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     color: '#9CA3AF',
+    fontSize: 13,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  forgotBtn: {
+    alignSelf: 'flex-end',
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  forgotText: {
+    color: '#10B981',
     fontSize: 14,
     fontWeight: '600',
-    letterSpacing: 0.5,
   },
   signInBtn: {
-    marginTop: 16,
+    marginTop: 8,
     width: '100%',
   },
   googleBtn: {
-    marginBottom: 4,
+    marginBottom: 0,
+  },
+  errorContainer: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 16,
+    width: '100%',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  errorText: {
+    color: '#DC2626',
+    fontSize: 14,
+    textAlign: 'center',
   },
   footerLink: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
+    paddingVertical: 8,
   },
   footerText: {
-    color: '#6b7280',
-    fontSize: 14,
+    color: '#64748b',
+    fontSize: 15,
   },
   footerLinkText: {
-    color: '#3B82F6',
-    fontSize: 14,
-    fontWeight: '600',
+    color: '#10B981',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });
 

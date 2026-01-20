@@ -51,20 +51,34 @@ export function NotificationPopover() {
     }
   };
 
+  // Helper to check if notification ID is a real database UUID (not locally generated)
+  const isRealNotificationId = (id: string): boolean => {
+    // Locally generated IDs start with 'queue-called-', 'queue-recall-', or 'appointment-approved-'
+    if (id.startsWith('queue-called-') || id.startsWith('queue-recall-') || id.startsWith('queue-') || id.startsWith('appointment-approved-')) {
+      return false;
+    }
+    // Check if it looks like a UUID
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    return uuidRegex.test(id);
+  };
+
   // Mark notification as read
   const markAsRead = async (notificationId: string) => {
     try {
-      const token = await secureStorage.getItem('access_token');
-      await axios.post(getApiUrl('/notifications/mark-read'), 
-        { notification_id: notificationId },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      // Only call API for real database notifications
+      if (isRealNotificationId(notificationId)) {
+        const token = await secureStorage.getItem('access_token');
+        await axios.post(getApiUrl('/notifications/mark-read'), 
+          { notification_id: notificationId },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+      }
       
-      // Update local state
+      // Update local state for all notifications
       setNotifications(prev => 
         prev.map(n => 
           n.id === notificationId ? { ...n, is_read: true } : n
@@ -72,6 +86,51 @@ export function NotificationPopover() {
       );
     } catch (error) {
       console.error('Error marking notification as read:', error);
+      // Still update local state even if API fails
+      setNotifications(prev => 
+        prev.map(n => 
+          n.id === notificationId ? { ...n, is_read: true } : n
+        )
+      );
+    }
+  };
+
+  // Mark all notifications as read
+  const markAllAsRead = async () => {
+    const unreadNotifications = notifications.filter(n => !n.is_read);
+    if (unreadNotifications.length === 0) return;
+
+    try {
+      const token = await secureStorage.getItem('access_token');
+      
+      // Only call API for real database notifications (UUIDs)
+      const realNotifications = unreadNotifications.filter(n => isRealNotificationId(n.id));
+      
+      if (realNotifications.length > 0) {
+        await Promise.all(
+          realNotifications.map(n =>
+            axios.post(getApiUrl('/notifications/mark-read'), 
+              { notification_id: n.id },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              }
+            )
+          )
+        );
+      }
+      
+      // Update local state - mark all as read (including local notifications)
+      setNotifications(prev => 
+        prev.map(n => ({ ...n, is_read: true }))
+      );
+    } catch (error) {
+      console.error('Error marking all notifications as read:', error);
+      // Still update local state even if API fails
+      setNotifications(prev => 
+        prev.map(n => ({ ...n, is_read: true }))
+      );
     }
   };
 
@@ -100,6 +159,9 @@ export function NotificationPopover() {
 
     // Join patient's notification room
     socket.emit('notifications:join', { userId: user.id });
+    
+    // Join patient-specific queue room to receive call/recall notifications
+    socket.emit('join', { room: `queue:patient:${user.id}` });
 
     // Listen for new notifications
     const handleNewNotification = (notification: Notification) => {
@@ -116,7 +178,7 @@ export function NotificationPopover() {
     // Listen for queue call notifications
     const handleQueueCalled = (data: any) => {
       const notification: Notification = {
-        id: `queue-${Date.now()}`,
+        id: `queue-called-${Date.now()}`,
         user_id: user.id,
         notification_type: 'QUEUE_UPDATE',
         title: 'You are being called!',
@@ -127,21 +189,70 @@ export function NotificationPopover() {
       
       setNotifications(prev => [notification, ...prev]);
       
-      // Show push notification
+      // Show local notification
       notificationService.scheduleLocalNotification(
         'You are being called!',
-        'Dr. is ready to see you. Please proceed to the consultation room.',
+        data.message || 'Dr. is ready to see you. Please proceed to the consultation room.',
         { notificationId: notification.id, type: 'QUEUE_UPDATE' }
+      );
+    };
+
+    // Listen for queue recall notifications
+    const handleQueueRecalled = (data: any) => {
+      const notification: Notification = {
+        id: `queue-recall-${Date.now()}`,
+        user_id: user.id,
+        notification_type: 'QUEUE_UPDATE',
+        title: '🔔 Recall: Please proceed immediately!',
+        message: data.message || 'You are being urgently recalled to the consultation room.',
+        is_read: false,
+        created_at: new Date().toISOString()
+      };
+      
+      setNotifications(prev => [notification, ...prev]);
+      
+      // Show local notification with urgency
+      notificationService.scheduleLocalNotification(
+        '🔔 Recall: Please proceed immediately!',
+        data.message || 'You are being urgently recalled to the consultation room.',
+        { notificationId: notification.id, type: 'QUEUE_UPDATE' }
+      );
+    };
+
+    // Listen for appointment approval notifications
+    const handleAppointmentApproved = (data: any) => {
+      const notification: Notification = {
+        id: `appointment-approved-${Date.now()}`,
+        user_id: user.id,
+        notification_type: 'APPOINTMENT_UPDATE',
+        title: 'Appointment Approved! 📅',
+        message: data.message || 'Your appointment has been approved.',
+        is_read: false,
+        created_at: new Date().toISOString()
+      };
+      
+      setNotifications(prev => [notification, ...prev]);
+      
+      // Show local notification
+      notificationService.scheduleLocalNotification(
+        'Appointment Approved! 📅',
+        data.message || 'Your appointment has been approved.',
+        { notificationId: notification.id, type: 'APPOINTMENT_UPDATE' }
       );
     };
 
     socket.on('notification:new', handleNewNotification);
     socket.on('queue:patient_called', handleQueueCalled);
+    socket.on('queue:patient_recalled', handleQueueRecalled);
+    socket.on('appointment:approved', handleAppointmentApproved);
 
     return () => {
       socket.emit('notifications:leave', { userId: user.id });
+      socket.emit('leave', { room: `queue:patient:${user.id}` });
       socket.off('notification:new', handleNewNotification);
       socket.off('queue:patient_called', handleQueueCalled);
+      socket.off('queue:patient_recalled', handleQueueRecalled);
+      socket.off('appointment:approved', handleAppointmentApproved);
     };
   }, [socket, user?.id]);
 
@@ -193,12 +304,22 @@ export function NotificationPopover() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Notifications</Text>
-              <TouchableOpacity
-                onPress={() => setIsOpen(false)}
-                style={styles.closeButton}
-              >
-                <Text style={styles.closeIcon}>✕</Text>
-              </TouchableOpacity>
+              <View style={styles.headerActions}>
+                {unreadCount > 0 && (
+                  <TouchableOpacity
+                    onPress={markAllAsRead}
+                    style={styles.markAllButton}
+                  >
+                    <Text style={styles.markAllText}>Mark all as read</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  onPress={() => setIsOpen(false)}
+                  style={styles.closeButton}
+                >
+                  <Text style={styles.closeIcon}>✕</Text>
+                </TouchableOpacity>
+              </View>
             </View>
             
             <ScrollView style={styles.notificationsList}>
@@ -308,6 +429,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#111827',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  markAllButton: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 4,
+    backgroundColor: '#f3f4f6',
+  },
+  markAllText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#3b82f6',
   },
   closeButton: {
     padding: 4,

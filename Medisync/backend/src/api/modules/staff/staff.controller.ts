@@ -9,7 +9,7 @@ export const getAllAppointments = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
     // Allow both STAFF and ADMIN roles to access appointments
-    if (user.role !== 'STAFF' && user.role !== 'ADMIN') { 
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') { 
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' }); 
     }
 
@@ -62,6 +62,23 @@ export const getAllAppointments = async (req: Request, res: Response) => {
 
     const queryParams: any[] = [];
     let paramCount = 0;
+
+    // Temporarily disable staff assignment filtering - all staff see all appointments
+    // Apply staff assignment filtering (only for STAFF role, not ADMIN)
+    // if (user.role === 'STAFF') {
+    //   if (staffAssignedDoctorUserId) {
+    //     // Staff is assigned to a specific doctor - only show that doctor's appointments
+    //     paramCount++;
+    //     query += ` AND d.user_id = $${paramCount}`;
+    //     queryParams.push(staffAssignedDoctorUserId);
+    //   } else {
+    //     // General staff (unassigned) - only show appointments for doctors with NO assigned staff
+    //     query += ` AND NOT EXISTS (
+    //       SELECT 1 FROM staff s
+    //       WHERE s.assigned_doctor_id = d.user_id
+    //     )`;
+    //   }
+    // }
 
     if (status) {
       paramCount++;
@@ -222,7 +239,7 @@ export const getAllAppointments = async (req: Request, res: Response) => {
 export const getAllPatientsForStaff = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
@@ -456,7 +473,7 @@ export const getAllPatientsForStaff = async (req: Request, res: Response) => {
 export const createPatientVitalsByStaff = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN')) {
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
@@ -552,7 +569,7 @@ export const createPatientVitalsByStaff = async (req: Request, res: Response) =>
 export const getLatestPatientVitalsForStaff = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'DOCTOR')) {
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'DOCTOR' && user.role !== 'SUPERADMIN')) {
       return res.status(403).json({ message: 'Access denied.' });
     }
     const { patientId } = req.params as { patientId: string };
@@ -626,7 +643,7 @@ export const getLatestPatientVitalsForStaff = async (req: Request, res: Response
 export const getPatientVitalsHistoryForStaff = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN')) {
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
@@ -674,7 +691,7 @@ export const getAllQueueData = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
     // Allow both STAFF and ADMIN roles to update appointment status
-    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
@@ -722,12 +739,52 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
     // Allow both STAFF and ADMIN roles to update appointment status
-    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
     const { id } = req.params;
     const { status, reason } = req.body;
+
+    // Check staff authorization for this appointment (only for STAFF role)
+    if (user.role === 'STAFF') {
+      // Get the doctor's user_id for this appointment
+      const appointmentCheck = await pool.query(`
+        SELECT d.user_id as doctor_user_id
+        FROM appointments a
+        JOIN doctors d ON a.doctor_id = d.id
+        WHERE a.id = $1
+      `, [id]);
+
+      if (appointmentCheck.rowCount === 0) {
+        return res.status(404).json({ message: 'Appointment not found' });
+      }
+
+      const doctorUserId = appointmentCheck.rows[0].doctor_user_id;
+
+      // Check if staff is assigned to a specific doctor
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [user.id]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        // Staff is assigned to a specific doctor - can only handle that doctor's appointments
+        if (staffAssignedDoctorUserId !== doctorUserId) {
+          return res.status(403).json({ message: 'You are not authorized to handle this doctor\'s appointments' });
+        }
+      } else {
+        // General staff - can only handle doctors with NO assigned staff
+        const hasAssignedStaff = await pool.query(
+          'SELECT 1 FROM staff WHERE assigned_doctor_id = $1 LIMIT 1',
+          [doctorUserId]
+        );
+        if (hasAssignedStaff.rowCount && hasAssignedStaff.rowCount > 0) {
+          return res.status(403).json({ message: 'This doctor has assigned staff. You cannot handle their appointments.' });
+        }
+      }
+    }
 
     // Build the update query dynamically
     let updateQuery = 'UPDATE appointments SET status = $1, updated_at = NOW()';
@@ -844,16 +901,16 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
               patientFirstName = appointment.patient_first_name || 'Patient';
             }
 
-            // Only send email if we have an email address
+            // Build notification data
+            const doctorName = `${appointment.doctor_first_name || ''} ${appointment.doctor_middle_name || ''} ${appointment.doctor_last_name || ''}`.trim();
+            const appointmentDate = appointment.appointment_date;
+            const appointmentTime: string | null = null;
+            const doctorSpecialization = appointment.doctor_specialization;
+            const reasonForVisit = appointment.reason_for_visit;
+
+            // Send email if we have an email address
             if (patientEmail) {
               try {
-                const doctorName = `${appointment.doctor_first_name || ''} ${appointment.doctor_middle_name || ''} ${appointment.doctor_last_name || ''}`.trim();
-                const appointmentDate = appointment.appointment_date;
-                // No specific time stored, appointments are date-only
-                const appointmentTime: string | null = null;
-                const doctorSpecialization = appointment.doctor_specialization;
-                const reasonForVisit = appointment.reason_for_visit;
-
                 const emailSent = await sendAppointmentApprovalEmail(
                   patientEmail,
                   patientFirstName,
@@ -868,12 +925,56 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
                   console.error(`Failed to send approval email to ${patientEmail} for appointment ${id}`);
                 }
               } catch (emailError: any) {
-                // Log error but don't fail the request
                 console.error('Error sending approval email:', emailError);
               }
             }
+
+            // Always send push notification and store bell notification
+            console.log(`[APPROVAL] Processing notifications for appointment ${id}, patient_user_id: ${appointment.patient_user_id}`);
+            if (appointment.patient_user_id) {
+              try {
+                // Emit socket event for real-time bell notification (like queueing does)
+                const io = (global as any).io;
+                if (io) {
+                  io.to(`queue:patient:${appointment.patient_user_id}`).emit('appointment:approved', {
+                    appointmentId: id,
+                    doctorName: doctorName,
+                    appointmentDate: appointmentDate,
+                    message: `Your appointment has been approved by Dr. ${doctorName}. Date: ${appointmentDate}`
+                  });
+                  console.log(`[APPROVAL] Socket event emitted to patient ${appointment.patient_user_id}`);
+                }
+
+                const pushSent = await sendPushNotification(
+                  appointment.patient_user_id,
+                  'Appointment Approved! 📅',
+                  `Your appointment has been approved by Dr. ${doctorName}. Date: ${appointmentDate}`,
+                  { 
+                    type: 'appointment_approved',
+                    appointmentId: id,
+                    doctorName: doctorName,
+                    appointmentDate: appointmentDate
+                  },
+                  'APPOINTMENT_UPDATE'
+                );
+                
+                if (pushSent) {
+                  console.log(`[APPROVAL] Push notification sent to patient ${appointment.patient_user_id}`);
+                } else {
+                  // No push token - still store in-app notification (bell icon)
+                  console.log(`[APPROVAL] No push token, storing bell notification for patient ${appointment.patient_user_id}`);
+                  await pool.query(
+                    `INSERT INTO notifications (user_id, notification_type, title, message, created_at, updated_at) 
+                     VALUES ($1, $2, $3, $4, NOW(), NOW())`,
+                    [appointment.patient_user_id, 'APPOINTMENT_UPDATE', 'Appointment Approved! 📅', `Your appointment has been approved by Dr. ${doctorName}. Date: ${appointmentDate}`]
+                  );
+                }
+              } catch (pushError: any) {
+                console.error('Error sending push notification for appointment approval:', pushError);
+              }
+            }
           } catch (error: any) {
-            console.error('Error in email notification process:', error);
+            console.error('Error in notification process:', error);
           }
         });
       }
@@ -899,7 +1000,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
     // Allow both STAFF and ADMIN roles to create appointments
-    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN')) {
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
@@ -933,6 +1034,41 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
 
     if (!patientEmail || !appointmentDate || (!doctorUserId && !doctorId) || !target) {
       return res.status(400).json({ message: 'Missing required fields' });
+    }
+
+    // Check staff authorization for this doctor (only for STAFF role)
+    if (user.role === 'STAFF') {
+      // Resolve the doctor's user_id
+      let targetDoctorUserId = doctorUserId;
+      if (!targetDoctorUserId && doctorId) {
+        const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [doctorId]);
+        targetDoctorUserId = docRes.rows[0]?.user_id;
+      }
+
+      if (targetDoctorUserId) {
+        // Check if staff is assigned to a specific doctor
+        const staffResult = await pool.query(
+          'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+          [user.id]
+        );
+        const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+        if (staffAssignedDoctorUserId) {
+          // Staff is assigned to a specific doctor - can only create appointments for that doctor
+          if (staffAssignedDoctorUserId !== targetDoctorUserId) {
+            return res.status(403).json({ message: 'You are not authorized to create appointments for this doctor' });
+          }
+        } else {
+          // General staff - can only create appointments for doctors with NO assigned staff
+          const hasAssignedStaff = await pool.query(
+            'SELECT 1 FROM staff WHERE assigned_doctor_id = $1 LIMIT 1',
+            [targetDoctorUserId]
+          );
+          if (hasAssignedStaff.rowCount && hasAssignedStaff.rowCount > 0) {
+            return res.status(403).json({ message: 'This doctor has assigned staff. You cannot create appointments for them.' });
+          }
+        }
+      }
     }
 
     // Make sure we always have a user and primary patient (SELF)
@@ -1002,6 +1138,23 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
 
     // If appointment is for primary/self
     if (target === 'SELF') {
+      // Check for duplicate appointment on same day (APPROVED or PENDING)
+      const duplicateCheck = await pool.query(
+        `SELECT id FROM appointments 
+         WHERE patient_id = $1 
+         AND appointment_date = $2::date 
+         AND status IN ('APPROVED', 'PENDING')
+         LIMIT 1`,
+        [primaryPatientId, appointmentDate]
+      );
+
+      if (duplicateCheck.rowCount && duplicateCheck.rowCount > 0) {
+        return res.status(400).json({ 
+          message: 'Patient already has a pending or approved appointment on this date.',
+          code: 'DUPLICATE_APPOINTMENT'
+        });
+      }
+
       // Create the appointment for primary patient
       const doctorIdDb = doctorId ? doctorId : (doctorUserId
         ? (await pool.query('SELECT id FROM doctors WHERE user_id = $1 LIMIT 1', [doctorUserId])).rows[0]?.id : null);
@@ -1048,6 +1201,24 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         [patientUserId, dependent_first_name, dependent_middle_name || null, dependent_last_name, dependent_phone || null, dependent_gender, dependent_dob, dependent_address || null, dependent_relationship]
       );
       const dependentPatientId = insDep.rows[0].id;
+      
+      // Check for duplicate appointment for dependent on same day
+      const duplicateCheck = await pool.query(
+        `SELECT id FROM appointments 
+         WHERE patient_id = $1 
+         AND appointment_date = $2::date 
+         AND status IN ('APPROVED', 'PENDING')
+         LIMIT 1`,
+        [dependentPatientId, appointmentDate]
+      );
+
+      if (duplicateCheck.rowCount && duplicateCheck.rowCount > 0) {
+        return res.status(400).json({ 
+          message: 'This dependent already has a pending or approved appointment on this date.',
+          code: 'DUPLICATE_APPOINTMENT'
+        });
+      }
+
       const doctorIdDb = doctorId ? doctorId : (doctorUserId
         ? (await pool.query('SELECT id FROM doctors WHERE user_id = $1 LIMIT 1', [doctorUserId])).rows[0]?.id : null);
       if (!doctorIdDb || !dependentPatientId) {
@@ -1090,7 +1261,7 @@ export const addPatientToQueue = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
     // Allow both STAFF and ADMIN roles to update appointment status
-    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
@@ -1123,7 +1294,7 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
     const { queueEntryId } = req.params;
     
     // Allow both STAFF and ADMIN roles to update appointment status
-    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
@@ -1194,8 +1365,8 @@ export const callPatient = async (req: Request, res: Response) => {
   try {
     const { user } = (req as any);
     const { queueEntryId } = req.params;
-    // Allow both STAFF and ADMIN roles to update appointment status
-    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+    // Allow STAFF, ADMIN, and SUPERADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
     // Fetch queue entry status first
@@ -1357,8 +1528,8 @@ export const recallPatient = async (req: Request, res: Response) => {
     const { user } = (req as any);
     const { queueEntryId } = req.params;
     
-    // Allow both STAFF and ADMIN roles to update appointment status
-    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+    // Allow STAFF, ADMIN, and SUPERADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
@@ -1453,8 +1624,8 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
     const { user } = req as any;
     const { queueEntryId } = req.params;
     
-    // Allow both STAFF and ADMIN roles to update appointment status
-    if (user.role !== 'STAFF' && user.role !== 'ADMIN') {
+    // Allow STAFF, ADMIN, and SUPERADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 

@@ -44,7 +44,8 @@ BEGIN
     'CANCELLED',
     'RESCHEDULED',
     'NO_SHOW',
-    'COMPLETED'
+    'COMPLETED',
+    'EXPIRED'
   );
 
   -- Ensure the target column exists before attempting to alter
@@ -117,9 +118,18 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Using ENUMs for fixed sets of values ensures data consistency.
 -- -------------------------------------------
 
-CREATE TYPE user_role AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN', 'STAFF');
+CREATE TYPE user_role AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN', 'STAFF', 'SUPERADMIN');
 CREATE TYPE gender_type AS ENUM ('MALE', 'FEMALE', 'OTHER', 'NON_BINARY', 'PREFER_NOT_TO_SAY');
 CREATE TYPE relationship_type AS ENUM ('SELF', 'SON', 'DAUGHTER', 'SPOUSE', 'FATHER', 'MOTHER', 'BROTHER', 'SISTER', 'GRANDFATHER', 'GRANDMOTHER', 'UNCLE', 'AUNT', 'COUSIN', 'OTHER');
+
+-- Add SUPERADMIN to user_role if not present (safe migration)
+DO $$
+BEGIN
+  ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'SUPERADMIN';
+EXCEPTION
+  WHEN duplicate_object THEN null;
+  WHEN others THEN null; -- Ignore if type doesn't exist yet (handled by CREATE TYPE above for new DBs)
+END $$;
 -- Use IF NOT EXISTS to avoid conflicts and prefer final canonical values
 DO $$
 BEGIN
@@ -127,7 +137,7 @@ BEGIN
     SELECT 1 FROM pg_type t WHERE t.typname = 'appointment_status'
   ) THEN
     CREATE TYPE appointment_status AS ENUM (
-      'PENDING', 'APPROVED', 'IN_PROGRESS', 'REJECTED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW', 'COMPLETED'
+      'PENDING', 'APPROVED', 'IN_PROGRESS', 'REJECTED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW', 'COMPLETED', 'EXPIRED'
     );
   END IF;
 END $$;
@@ -308,6 +318,16 @@ CREATE TABLE staff (
 CREATE INDEX idx_staff_employee_id ON staff(employee_id);
 CREATE INDEX idx_staff_department ON staff(department);
 
+-- Migration: add optional assigned_doctor_id reference for staff→doctor mapping
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'staff' AND column_name = 'assigned_doctor_id'
+  ) THEN
+    ALTER TABLE staff ADD COLUMN assigned_doctor_id UUID REFERENCES users(id) ON DELETE SET NULL;
+  END IF;
+END $$;
 
 -- Note: Removed complex permissions table - using simple role-based access instead
 
@@ -917,6 +937,17 @@ BEGIN
   ) THEN
     ALTER TABLE inventory_suppliers ADD COLUMN code VARCHAR(20);
     CREATE INDEX IF NOT EXISTS idx_inventory_suppliers_code ON inventory_suppliers(code);
+  END IF;
+END $$;
+
+-- Add is_active column to inventory_suppliers if it doesn't exist
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'inventory_suppliers' AND column_name = 'is_active'
+  ) THEN
+    ALTER TABLE inventory_suppliers ADD COLUMN is_active BOOLEAN DEFAULT TRUE;
   END IF;
 END $$;
 
@@ -1763,7 +1794,7 @@ ORDER BY total_sales DESC;
 -- Insert sample users (password: 'password123' - hashed with bcrypt)
 -- Admin user (admin account, profile_completed = true)
 INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed) VALUES
-('admin@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'ADMIN', true, true);
+('superadmin@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'SUPERADMIN', true, true);
 
 -- Doctor users (admin-created accounts, profile_completed = true)
 INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed) VALUES

@@ -14,6 +14,7 @@ import {
   InputAdornment,
   Chip,
   CircularProgress,
+  Grid,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import InventoryIcon from '@mui/icons-material/Inventory';
@@ -179,56 +180,100 @@ export default function StockItems() {
       </Box>
 
       {/* Stats Cards */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2, mb: 3 }}>
-        <Paper
-          sx={{
-            p: 2.5,
-            borderRadius: 3,
-            background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
-            border: '1px solid #bae6fd',
-            boxShadow: '0 4px 12px rgba(59,130,246,0.1)',
-          }}
-        >
-          <Typography variant="body2" sx={{ color: '#0369a1', fontWeight: 600, mb: 0.5 }}>
-            Total Products
-          </Typography>
-          <Typography variant="h5" sx={{ fontWeight: 800, color: '#0c4a6e' }}>
-            {new Set(rows.map(r => r.product_id)).size}
-          </Typography>
-        </Paper>
-        <Paper
-          sx={{
-            p: 2.5,
-            borderRadius: 3,
-            background: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
-            border: '1px solid #fcd34d',
-            boxShadow: '0 4px 12px rgba(245,158,11,0.1)',
-          }}
-        >
-          <Typography variant="body2" sx={{ color: '#92400e', fontWeight: 600, mb: 0.5 }}>
-            Low Stock Batches
-          </Typography>
-          <Typography variant="h5" sx={{ fontWeight: 800, color: '#78350f' }}>
-            {rows.filter(r => r.qty_on_hand <= r.reorder_point && r.qty_on_hand > 0).length}
-          </Typography>
-        </Paper>
-        <Paper
-          sx={{
-            p: 2.5,
-            borderRadius: 3,
-            background: 'linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)',
-            border: '1px solid #fca5a5',
-            boxShadow: '0 4px 12px rgba(239,68,68,0.1)',
-          }}
-        >
-          <Typography variant="body2" sx={{ color: '#991b1b', fontWeight: 600, mb: 0.5 }}>
-            Total Batches
-          </Typography>
-          <Typography variant="h5" sx={{ fontWeight: 800, color: '#7f1d1d' }}>
-            {rows.length}
-          </Typography>
-        </Paper>
-      </Box>
+      <Grid container spacing={3} sx={{ mb: 3 }}>
+        <Grid item xs={12} sm={6} md={4}>
+          <Paper
+            sx={{
+              p: 3,
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+              color: 'white',
+              boxShadow: '0 8px 24px rgba(37,99,235,0.35)',
+              position: 'relative',
+              overflow: 'hidden',
+              '&::before': {
+                content: '""',
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(135deg, rgba(255,255,255,0.12) 0%, transparent 50%, rgba(255,255,255,0.08) 100%)',
+                pointerEvents: 'none'
+              }
+            }}
+          >
+            <Typography variant="body2" sx={{ opacity: 0.9, fontWeight: 700, mb: 0.5 }}>
+              Total Products
+            </Typography>
+            <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.5 }}>
+              {new Set(rows.map(r => r.product_id)).size}
+            </Typography>
+            <Typography variant="caption" sx={{ opacity: 0.85 }}>
+              Active inventory items
+            </Typography>
+          </Paper>
+        </Grid>
+
+        <Grid item xs={12} sm={6} md={4}>
+          <Paper
+            sx={{
+              p: 3,
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+              color: 'white',
+              boxShadow: '0 8px 24px rgba(245,158,11,0.35)',
+              position: 'relative',
+              overflow: 'hidden',
+              '&::before': {
+                content: '""',
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 50%, rgba(255,255,255,0.08) 100%)',
+                pointerEvents: 'none'
+              }
+            }}
+          >
+            <Typography variant="body2" sx={{ opacity: 0.9, fontWeight: 700, mb: 0.5 }}>
+              Low Stock Batches
+            </Typography>
+            <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.5 }}>
+              {rows.filter(r => r.qty_on_hand <= r.reorder_point && r.qty_on_hand > 0).length}
+            </Typography>
+            <Typography variant="caption" sx={{ opacity: 0.85 }}>
+              Items below reorder point
+            </Typography>
+          </Paper>
+        </Grid>
+
+        <Grid item xs={12} sm={6} md={4}>
+          <Paper
+            sx={{
+              p: 3,
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+              color: 'white',
+              boxShadow: '0 8px 24px rgba(220,38,38,0.35)',
+              position: 'relative',
+              overflow: 'hidden',
+              '&::before': {
+                content: '""',
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(135deg, rgba(255,255,255,0.12) 0%, transparent 50%, rgba(255,255,255,0.06) 100%)',
+                pointerEvents: 'none'
+              }
+            }}
+          >
+            <Typography variant="body2" sx={{ opacity: 0.9, fontWeight: 700, mb: 0.5 }}>
+              Total Batches
+            </Typography>
+            <Typography variant="h4" sx={{ fontWeight: 900, mb: 0.5 }}>
+              {rows.length}
+            </Typography>
+            <Typography variant="caption" sx={{ opacity: 0.85 }}>
+              All tracked stock batches
+            </Typography>
+          </Paper>
+        </Grid>
+      </Grid>
 
       {/* Table */}
       <TableContainer

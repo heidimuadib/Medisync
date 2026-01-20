@@ -9,9 +9,11 @@ export interface AdminUser {
   last_name: string;
   middle_name?: string;
   phone?: string;
-  role: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF';
+  role: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF' | 'INVENTORY_ADMIN' | 'POS_ADMIN';
+  is_active: boolean;
   created_at: string;
   updated_at: string;
+  assigned_doctor_id?: string | null;
 }
 
 export interface CreateUserData {
@@ -19,14 +21,16 @@ export interface CreateUserData {
   password: string;
   first_name: string;
   last_name: string;
-  role: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF';
+  role: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF' | 'INVENTORY_ADMIN' | 'POS_ADMIN';
+  assigned_doctor_id?: string;
 }
 
 export interface UpdateUserData {
   email?: string;
   first_name?: string;
   last_name?: string;
-  role?: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF';
+  role?: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF' | 'INVENTORY_ADMIN' | 'POS_ADMIN';
+  assigned_doctor_id?: string;
 }
 
 export function useAdminUser() {
@@ -39,10 +43,10 @@ export function useAdminUser() {
   const [roleFilter, setRoleFilter] = useState<string>('all');
 
   // Fetch users query
-  const { data: allUsers = [], isLoading: loading, error } = useQuery({
+  const { data: allUsers = [], isLoading: loading, error } = useQuery<AdminUser[]>({
     queryKey: ['admin-users'],
     queryFn: async () => {
-      const { data } = await api.get('/admin/users');
+      const { data } = await api.get<AdminUser[]>('/admin/users');
       return data || [];
     },
   });
@@ -93,10 +97,11 @@ export function useAdminUser() {
     },
   });
 
-  // Delete user mutation
-  const deleteUserMutation = useMutation({
-    mutationFn: async (userId: string) => {
-      await api.delete(`/admin/users/${userId}`);
+  // Toggle user active status mutation
+  const setUserActiveStatusMutation = useMutation({
+    mutationFn: async ({ userId, is_active }: { userId: string; is_active: boolean }) => {
+      const { data } = await api.patch(`/admin/users/${userId}/active`, { is_active });
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
@@ -142,9 +147,12 @@ export function useAdminUser() {
 
   const handleConfirmDelete = useCallback(() => {
     if (selectedUser) {
-      deleteUserMutation.mutate(selectedUser.id);
+      setUserActiveStatusMutation.mutate({
+        userId: selectedUser.id,
+        is_active: !selectedUser.is_active,
+      });
     }
-  }, [selectedUser, deleteUserMutation]);
+  }, [selectedUser, setUserActiveStatusMutation]);
 
   const handleSearch = useCallback((term: string) => {
     setSearchTerm(term);
@@ -172,7 +180,7 @@ export function useAdminUser() {
     roleFilter,
     createUserMutation,
     updateUserMutation,
-    deleteUserMutation,
+    setUserActiveStatusMutation,
     handleCreateUser,
     handleEditUser,
     handleDeleteUser,
@@ -188,6 +196,8 @@ export function useAdminUser() {
 export function getRoleColor(role: string): string {
   switch (role) {
     case 'ADMIN': return '#ef4444';
+    case 'INVENTORY_ADMIN': return '#3b82f6';
+    case 'POS_ADMIN': return '#8b5cf6';
     case 'DOCTOR': return '#10b981';
     case 'PATIENT': return '#3b82f6';
     case 'STAFF': return '#8b5cf6';
@@ -198,6 +208,8 @@ export function getRoleColor(role: string): string {
 export function getRoleChipColor(role: string): string {
   switch (role) {
     case 'ADMIN': return '#ef4444';
+    case 'INVENTORY_ADMIN': return '#2563eb';
+    case 'POS_ADMIN': return '#7c3aed';
     case 'DOCTOR': return '#10b981';
     case 'PATIENT': return '#3b82f6';
     case 'STAFF': return '#8b5cf6';

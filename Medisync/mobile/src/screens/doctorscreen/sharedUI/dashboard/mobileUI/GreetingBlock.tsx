@@ -44,9 +44,9 @@ export default function GreetingBlock({ name, specialty }: Props) {
 
 const styles = StyleSheet.create({
   wrap: { 
-    padding: 16,
-    paddingTop: 20,
-    paddingBottom: 8,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 16,
   },
   header: {
     flexDirection: 'row',
@@ -56,36 +56,36 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
+    gap: 8,
+    marginBottom: 4,
   },
   iconWrapper: {
-    marginBottom: 2,
+    backgroundColor: '#fff7ed',
+    padding: 6,
+    borderRadius: 10,
   },
   greet: { 
-    fontSize: 16, 
+    fontSize: 15, 
     color: '#64748b',
-    fontWeight: '500',
+    fontWeight: '600',
   },
   name: { 
-    fontSize: 24, 
-    fontWeight: '700', 
+    fontSize: 28, 
+    fontWeight: '800', 
     color: '#0f172a',
     letterSpacing: -0.5,
   },
   badge: {
     alignSelf: 'flex-start',
     backgroundColor: '#eff6ff',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: '#dbeafe',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    marginTop: 10,
   },
   badgeText: {
     color: '#3b82f6',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

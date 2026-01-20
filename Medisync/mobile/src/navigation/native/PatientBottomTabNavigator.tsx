@@ -14,6 +14,7 @@ import AppointmentsScreenBase from '../../screens/patientscreen/appointmentstab/
 import { BookingFlow } from '../../screens/shared_appointments';
 import DoctorProfile from '../../screens/shared_appointments/ui/patient/DoctorProfile';
 import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
+import { Doctor } from '../../screens/shared_appointments/types';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -24,6 +25,7 @@ type PatientBookingScreenProps = {
     params?: {
       onBookingSuccess?: () => void;
       selectedPatient?: any;
+      initialDoctor?: Doctor;
     };
   };
 };
@@ -34,6 +36,7 @@ const PatientBookingScreen = ({ route }: PatientBookingScreenProps) => {
   const navigation = useNavigation();
   const onBookingSuccess = route?.params?.onBookingSuccess;
   const selectedPatient = route?.params?.selectedPatient;
+  const initialDoctor = route?.params?.initialDoctor;
 
   const [viewingDoctor, setViewingDoctor] = useState<any>(null);
 
@@ -45,13 +48,19 @@ const PatientBookingScreen = ({ route }: PatientBookingScreenProps) => {
   const stepRef = useRef<StepRef>({ getCurrentStep: () => 'doctor', goBackStep: () => {} });
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e: any) => {
-      if (stepRef.current.getCurrentStep() !== 'doctor') {
+      // If we started with initialDoctor, our first step is 'datetime', so we should allow back on 'datetime'
+      // if we want to go back to the previous screen.
+      // But the BookingFlow logic might handle 'back' to go to 'doctor' step if the user wants to change doctor?
+      // useBookingStepper's back() goes to previous step.
+      // If currentStep is 'doctor' (or first step), allow back.
+      const currentStep = stepRef.current.getCurrentStep();
+      if (currentStep !== 'doctor' && (!initialDoctor || currentStep !== 'datetime')) {
         e.preventDefault();
         stepRef.current.goBackStep();
       }
     });
     return unsubscribe;
-  }, [navigation]);
+  }, [navigation, initialDoctor]);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F9FAFB' }}>
@@ -67,6 +76,7 @@ const PatientBookingScreen = ({ route }: PatientBookingScreenProps) => {
           navigation.navigate('AppointmentsHome');
         }}
         selectedPatient={selectedPatient}
+        initialDoctor={initialDoctor}
       />
       {viewingDoctor && (
         <Modal
@@ -165,7 +175,9 @@ export default function PatientBottomTabNavigator() {
         name="Appointments" 
         component={AppointmentsStack}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Calendar} focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => (
+            <TabIcon icon={Calendar} focused={focused} />
+          ), 
           tabBarLabel: 'Appointments',
         }}
       />

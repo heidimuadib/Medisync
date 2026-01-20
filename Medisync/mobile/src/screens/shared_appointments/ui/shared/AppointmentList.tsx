@@ -495,7 +495,8 @@ const AppointmentList = memo(AppointmentListComponent, (prevProps: AppointmentLi
     prevProps.refreshing === nextProps.refreshing &&
     prevProps.filters?.status === nextProps.filters?.status &&
     prevProps.variant === nextProps.variant &&
-    prevProps.userRole === nextProps.userRole
+    prevProps.userRole === nextProps.userRole &&
+    prevProps.activeTab === nextProps.activeTab
   );
 });
 

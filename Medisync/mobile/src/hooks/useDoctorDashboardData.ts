@@ -47,38 +47,79 @@ export const useDoctorDashboardData = () => {
         // Fallback: Calculate stats from individual endpoints
         const doctorId = safeUser.doctor_id || safeUser.id; // Fallback for doctor ID
         
-        const [appointments, queue] = await Promise.all([
+        const [appointmentsResponse, queue] = await Promise.all([
           fetchDoctorAppointments(),
           fetchDoctorQueue(doctorId),
         ]);
 
-        // Calculate derived stats
+        const appointmentsData: any = appointmentsResponse;
+        const appointmentItems: any[] = Array.isArray(appointmentsData)
+          ? appointmentsData
+          : appointmentsData?.appointments || [];
+
+        const apiStats = !Array.isArray(appointmentsData) ? appointmentsData?.stats : undefined;
+
         const today = new Date().toISOString().split('T')[0];
-        const todayAppointments = Array.isArray(appointments) 
-          ? appointments.filter((appt: any) => appt.appointment_date === today)
-          : [];
-        
-        const totalApps = todayAppointments.length;
-        const completedApps = todayAppointments.filter((appt: any) => appt.status === 'COMPLETED').length;
-        const pendingApps = totalApps - completedApps;
-        
+
+        const todayAppointments = appointmentItems.filter((appt: any) => {
+          const date = appt.appointmentDate || appt.appointment_date;
+          return date === today;
+        });
+
+        const totalTodayFromStats = typeof apiStats?.todayCount === 'number'
+          ? apiStats.todayCount
+          : undefined;
+
+        // All appointments today (any status)
+        const totalToday = totalTodayFromStats ?? todayAppointments.length;
+
+        // Scheduled today = only ACTIVE statuses (exclude cancelled/rejected/etc.)
+        const activeStatuses = ['SCHEDULED', 'PENDING', 'APPROVED', 'IN_PROGRESS'];
+        const scheduledToday = todayAppointments.filter((appt: any) =>
+          activeStatuses.includes(appt.status)
+        ).length;
+
+        // Filled = how many of today's appointments are already completed
+        const completedToday = todayAppointments.filter((appt: any) => appt.status === 'COMPLETED').length;
+
+        // Remaining = scheduled but not yet completed (never count cancelled-only days as "remaining")
+        const remainingToday = Math.max(scheduledToday - completedToday, 0);
+
         const queueItems = Array.isArray(queue) ? queue : [];
         const waitingQueue = queueItems.filter((item: any) => item.status === 'WAITING');
-        const nextPatient = waitingQueue.length > 0 ? waitingQueue[0].patient_name : 'None';
-        
-        const nextAppt = todayAppointments
-          .filter((appt: any) => appt.status === 'PENDING' || appt.status === 'APPROVED')
-          .sort((a: any, b: any) => a.start_time?.localeCompare(b.start_time))[0];
+        const nextPatient = waitingQueue.length > 0
+          ? (waitingQueue[0].patient_name || waitingQueue[0].patientName || 'Unknown')
+          : 'None';
+
+        const upcomingAppointments = appointmentItems
+          .filter((appt: any) => {
+            const date = appt.appointmentDate || appt.appointment_date;
+            return date && date >= today;
+          })
+          .sort((a: any, b: any) => {
+            const aDate = a.appointmentDate || a.appointment_date || '';
+            const bDate = b.appointmentDate || b.appointment_date || '';
+            return aDate.localeCompare(bDate);
+          });
+
+        const nextAppt = upcomingAppointments[0];
+
+        const nextConsultation = nextAppt
+          ? (nextAppt.appointmentTime || nextAppt.appointment_time || nextAppt.appointmentDate || nextAppt.appointment_date)
+          : 'None';
           
         setStats({
-          totalAppointments: 20, // Assuming max capacity of 20
-          filled: totalApps,
-          available: 20 - totalApps,
+          // Scheduled = active appointments today (SCHEDULED/PENDING/APPROVED/IN_PROGRESS)
+          totalAppointments: scheduledToday,
+          // Completed = appointments for today marked COMPLETED
+          filled: completedToday,
+          // Remaining = scheduled - completed (never includes cancelled-only)
+          available: remainingToday,
           queueLength: waitingQueue.length,
           nextPatientName: nextPatient,
-          nextConsultation: nextAppt ? nextAppt.start_time : 'None',
-          activePatients: queueItems.length + totalApps, // Rough estimate
-          recentActivity: ['System initialized'], // Placeholder
+          nextConsultation,
+          activePatients: queueItems.length + totalToday,
+          recentActivity: [],
         });
       }
     } catch (err: any) {

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { pool } from '../../config/database';
-import { protect } from '../middleware/auth.middleware';
+import { protect, authorize } from '../middleware/auth.middleware';
 import authRoutes from './auth.routes';
 import queueRoutes from './queue.routes';
 import dashboardRoutes from './dashboard.routes';
@@ -456,9 +456,9 @@ router.get('/conversations', protect, async (req, res) => {
     });
   }
 });
-router.use('/inventory', inventoryApiRoutes);
-router.use('/inventory/product', productRoutes);
-// Note: /inventory/suppliers is handled by inventoryApiRoutes above
+router.use('/inventory', protect, authorize('SUPERADMIN', 'INVENTORY_ADMIN', 'POS_ADMIN'), inventoryApiRoutes);
+router.use('/inventory/product', protect, authorize('SUPERADMIN', 'INVENTORY_ADMIN', 'POS_ADMIN'), productRoutes);
+router.use('/inventory/supplier', protect, authorize('SUPERADMIN', 'INVENTORY_ADMIN', 'POS_ADMIN'), supplierRoutes);
 router.use('/pos', posRoutes);
 router.use('/pos-dashboard', posDashboardRoutes);
 // Other routes will be added here

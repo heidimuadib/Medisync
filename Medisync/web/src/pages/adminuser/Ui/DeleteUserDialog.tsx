@@ -34,14 +34,16 @@ export default function DeleteUserDialog({
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <WarningIcon color="error" />
-        Delete User
+        {user.is_active ? 'Deactivate User' : 'Activate User'}
       </DialogTitle>
       <DialogContent>
         <Alert severity="warning" sx={{ mb: 2 }}>
-          This action cannot be undone. The user will be permanently removed from the system.
+          {user.is_active
+            ? 'This will deactivate the account. The user will no longer be able to log in until reactivated.'
+            : 'This will reactivate the account. The user will be able to log in and use the system again.'}
         </Alert>
         <Typography variant="body1" sx={{ mb: 2 }}>
-          Are you sure you want to delete the following user?
+          Are you sure you want to {user.is_active ? 'deactivate' : 'activate'} the following user?
         </Typography>
         <Box sx={{ bgcolor: '#f8fafc', p: 2, borderRadius: 1 }}>
           <Typography variant="body1" sx={{ fontWeight: 600 }}>
@@ -65,7 +67,7 @@ export default function DeleteUserDialog({
           variant="contained"
           disabled={loading}
         >
-          {loading ? 'Deleting...' : 'Delete User'}
+          {loading ? 'Updating...' : user.is_active ? 'Deactivate User' : 'Activate User'}
         </Button>
       </DialogActions>
     </Dialog>

@@ -1,15 +1,16 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, Animated, Dimensions, StyleSheet } from 'react-native';
-import { PanGestureHandler, State } from 'react-native-gesture-handler';
-import { appointmentTheme } from '../../theme';
+import { View, Text, StyleSheet, Animated, TouchableOpacity, Platform, PanResponder } from 'react-native';
+import { CheckCircle, AlertCircle, AlertTriangle, Info, X } from 'lucide-react-native';
 
 interface ToastProps {
   visible: boolean;
   message: string;
-  type?: 'success' | 'error' | 'info';
+  type?: 'success' | 'error' | 'info' | 'warning';
   duration?: number;
   onHide?: () => void;
 }
+
+const SWIPE_THRESHOLD = 50; // Minimum distance to trigger dismiss
 
 export const Toast: React.FC<ToastProps> = ({
   visible,
@@ -18,24 +19,128 @@ export const Toast: React.FC<ToastProps> = ({
   duration = 3000,
   onHide
 }) => {
-  const translateY = useRef(new Animated.Value(-100)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-  const pan = useRef(new Animated.ValueXY()).current;
+  // Use lazy initialization for Animated values
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(-20)).current;
+  const swipeX = useRef(new Animated.Value(0)).current;
+  const swipeY = useRef(new Animated.Value(0)).current;
+
+  // Track if we're currently dismissing to prevent double-dismiss
+  const isDismissing = useRef(false);
+
+  // Swipe dismiss animation
+  const dismissWithSwipe = (direction: 'left' | 'right' | 'up') => {
+    if (isDismissing.current) return;
+    isDismissing.current = true;
+
+    const animations: Animated.CompositeAnimation[] = [];
+
+    if (direction === 'left') {
+      animations.push(
+        Animated.timing(swipeX, {
+          toValue: -300,
+          duration: 200,
+          useNativeDriver: true,
+        })
+      );
+    } else if (direction === 'right') {
+      animations.push(
+        Animated.timing(swipeX, {
+          toValue: 300,
+          duration: 200,
+          useNativeDriver: true,
+        })
+      );
+    } else {
+      animations.push(
+        Animated.timing(swipeY, {
+          toValue: -100,
+          duration: 200,
+          useNativeDriver: true,
+        })
+      );
+    }
+
+    animations.push(
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      })
+    );
+
+    Animated.parallel(animations).start(() => {
+      onHide?.();
+      // Reset values for next toast
+      swipeX.setValue(0);
+      swipeY.setValue(0);
+      isDismissing.current = false;
+    });
+  };
+
+  // PanResponder for swipe gestures
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        // Only respond if there's significant movement
+        return Math.abs(gestureState.dx) > 5 || Math.abs(gestureState.dy) > 5;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        // Update position based on gesture
+        swipeX.setValue(gestureState.dx);
+        // Only allow upward swipe (negative dy)
+        if (gestureState.dy < 0) {
+          swipeY.setValue(gestureState.dy);
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        const { dx, dy } = gestureState;
+
+        // Check if swipe threshold is met
+        if (dx < -SWIPE_THRESHOLD) {
+          dismissWithSwipe('left');
+        } else if (dx > SWIPE_THRESHOLD) {
+          dismissWithSwipe('right');
+        } else if (dy < -SWIPE_THRESHOLD) {
+          dismissWithSwipe('up');
+        } else {
+          // Spring back to original position
+          Animated.parallel([
+            Animated.spring(swipeX, {
+              toValue: 0,
+              useNativeDriver: true,
+              tension: 100,
+              friction: 10,
+            }),
+            Animated.spring(swipeY, {
+              toValue: 0,
+              useNativeDriver: true,
+              tension: 100,
+              friction: 10,
+            }),
+          ]).start();
+        }
+      },
+    })
+  ).current;
 
   useEffect(() => {
     if (visible) {
-      // Reset pan position
-      pan.setValue({ x: 0, y: 0 });
-      
+      // Reset swipe values when showing new toast
+      swipeX.setValue(0);
+      swipeY.setValue(0);
+      isDismissing.current = false;
+
       // Show animation
       Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: 0,
+        Animated.timing(fadeAnim, {
+          toValue: 1,
           duration: 300,
           useNativeDriver: true,
         }),
-        Animated.timing(opacity, {
-          toValue: 1,
+        Animated.timing(slideAnim, {
+          toValue: 0,
           duration: 300,
           useNativeDriver: true,
         }),
@@ -43,167 +148,142 @@ export const Toast: React.FC<ToastProps> = ({
 
       // Auto hide after duration
       const timer = setTimeout(() => {
-        hideToast();
+        if (!isDismissing.current) {
+          onHide?.();
+        }
       }, duration);
 
       return () => clearTimeout(timer);
     } else {
-      hideToast();
-    }
-  }, [visible]);
-
-  const hideToast = () => {
-    Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: -100,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      onHide?.();
-    });
-  };
-
-  const onGestureEvent = Animated.event(
-    [{ nativeEvent: { translationY: pan.y } }],
-    { useNativeDriver: true }
-  );
-
-  const onHandlerStateChange = (event: any) => {
-    if (event.nativeEvent.state === State.END) {
-      const { translationY } = event.nativeEvent;
-      
-      // If swiped up more than 50px, dismiss toast
-      if (translationY < -50) {
-        hideToast();
-      } else {
-        // Snap back to original position
-        Animated.spring(pan, {
-          toValue: { x: 0, y: 0 },
+      // Hide animation
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 0,
+          duration: 200,
           useNativeDriver: true,
-        }).start();
-      }
+        }),
+        Animated.timing(slideAnim, {
+          toValue: -20,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
     }
-  };
-
-  const getToastStyle = () => {
-    switch (type) {
-      case 'success':
-        return {
-          backgroundColor: '#10B981',
-          borderColor: '#059669',
-        };
-      case 'error':
-        return {
-          backgroundColor: '#EF4444',
-          borderColor: '#DC2626',
-        };
-      case 'info':
-        return {
-          backgroundColor: '#3B82F6',
-          borderColor: '#2563EB',
-        };
-      default:
-        return {
-          backgroundColor: '#10B981',
-          borderColor: '#059669',
-        };
-    }
-  };
-
-  const getIcon = () => {
-    switch (type) {
-      case 'success':
-        return '✅';
-      case 'error':
-        return '❌';
-      case 'info':
-        return 'ℹ️';
-      default:
-        return '✅';
-    }
-  };
+  }, [visible, duration, onHide, fadeAnim, slideAnim, swipeX, swipeY]);
 
   if (!visible) return null;
+
+  const getToastConfig = () => {
+    switch (type) {
+      case 'success':
+        return {
+          icon: CheckCircle,
+          color: '#FFFFFF',
+          iconBg: '#10B981', // Strong Green 500
+          borderColor: 'rgba(16, 185, 129, 0.2)', // Subtle green border
+        };
+      case 'error':
+        return {
+          icon: AlertCircle,
+          color: '#FFFFFF',
+          iconBg: '#EF4444', // Strong Red 500
+          borderColor: 'rgba(239, 68, 68, 0.2)',
+        };
+      case 'warning':
+        return {
+          icon: AlertTriangle,
+          color: '#FFFFFF',
+          iconBg: '#F59E0B', // Strong Amber 500
+          borderColor: 'rgba(245, 158, 11, 0.2)',
+        };
+      case 'info':
+      default:
+        return {
+          icon: Info,
+          color: '#FFFFFF',
+          iconBg: '#3B82F6', // Strong Blue 500
+          borderColor: 'rgba(59, 130, 246, 0.2)',
+        };
+    }
+  };
+
+  const config = getToastConfig();
+  const Icon = config.icon;
 
   return (
     <Animated.View
       style={[
         styles.container,
         {
+          opacity: fadeAnim,
           transform: [
-            { translateY: Animated.add(translateY, pan.y) },
+            { translateY: Animated.add(slideAnim, swipeY) },
+            { translateX: swipeX },
           ],
-          opacity,
         },
       ]}
+      {...panResponder.panHandlers}
     >
-      <PanGestureHandler
-        onGestureEvent={onGestureEvent}
-        onHandlerStateChange={onHandlerStateChange}
-      >
-        <Animated.View style={[styles.toast, getToastStyle()]}>
-          <View style={styles.content}>
-            <Text style={styles.icon}>{getIcon()}</Text>
-            <Text style={styles.message}>{message}</Text>
-          </View>
-          <View style={styles.swipeIndicator} />
-        </Animated.View>
-      </PanGestureHandler>
+      <View style={[
+        styles.toastContent, 
+        { 
+          borderColor: '#E5E7EB', // Clean gray border for structure
+        }
+      ]}>
+        <View style={[styles.iconContainer, { backgroundColor: config.iconBg }]}>
+          <Icon size={20} strokeWidth={2.5} {...({ color: config.color } as any)} />
+        </View>
+        <Text style={[styles.message, { color: '#1F2937' }]}>{message}</Text>
+        <TouchableOpacity onPress={onHide} style={styles.closeButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <X size={18} {...({ color: "#9CA3AF" } as any)} />
+        </TouchableOpacity>
+      </View>
     </Animated.View>
   );
 };
 
-const { width } = Dimensions.get('window');
-
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    top: 50,
+    top: Platform.OS === 'ios' ? 60 : 40,
     left: 16,
     right: 16,
-    zIndex: 99999,
+    zIndex: 9999,
+    alignItems: 'center',
   },
-  toast: {
-    borderRadius: 12,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-    overflow: 'hidden',
-  },
-  content: {
+  toastContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
     paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 16, // More rounded for modern look
+    backgroundColor: '#FFFFFF', // Pure white background
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12, // Deeper, softer shadow
+    shadowRadius: 24,
+    elevation: 8,
+    minWidth: 320,
+    maxWidth: 600,
+    borderWidth: 1,
   },
-  icon: {
-    fontSize: 20,
-    marginRight: 12,
+  iconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10, // Squircle shape
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
   },
   message: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
     lineHeight: 20,
+    letterSpacing: -0.2,
   },
-  swipeIndicator: {
-    height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
-    marginHorizontal: 16,
-    marginBottom: 8,
-    borderRadius: 2,
+  closeButton: {
+    padding: 4,
+    marginLeft: 12,
   },
 });

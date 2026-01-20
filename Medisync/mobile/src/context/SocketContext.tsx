@@ -74,6 +74,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         
         // Join the user-specific room
         newSocket.emit('join', { room: `user:${userId}` });
+        
+        // Join the patient queue room for call/recall notifications
+        newSocket.emit('join', { room: `queue:patient:${userId}` });
       });
 
       newSocket.on('connect_error', (error) => {
@@ -132,6 +135,18 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       });
 
       newSocket.on('queue:patient_updated', (data) => {
+      });
+
+      // Listen for patient being called by staff (targeted to patient)
+      newSocket.on('queue:patient_called', (data) => {
+        // This event is emitted when staff calls a patient
+        console.log('[Socket] Patient called:', data);
+      });
+
+      // Listen for patient being recalled by staff (targeted to patient)
+      newSocket.on('queue:patient_recalled', (data) => {
+        // This event is emitted when staff recalls a patient
+        console.log('[Socket] Patient recalled:', data);
       });
 
       // Listen for the actual events we're broadcasting from backend

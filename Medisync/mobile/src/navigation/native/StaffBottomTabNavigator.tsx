@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { Ticket, Calendar, Users, MessageCircle, User } from 'lucide-react-native';
 import { TabIcon } from '../shared';
+import { usePendingAppointments } from '../../screens/shared_appointments/hooks/useAppointments';
 
 // Import STAFF screens
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
@@ -59,6 +60,9 @@ export default function StaffBottomTabNavigator() {
     </Stack.Navigator>
   ), []);
 
+  const { appointments: pendingAppointments } = usePendingAppointments();
+  const pendingCount = pendingAppointments?.length ?? 0;
+
   return (
     <Tab.Navigator
       screenOptions={{
@@ -91,7 +95,9 @@ export default function StaffBottomTabNavigator() {
         name="Appointments" 
         component={StaffAppointmentScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Calendar} focused={focused} />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => (
+            <TabIcon icon={Calendar} focused={focused} badgeCount={pendingCount} />
+          ),
           tabBarLabel: 'Appointments',
         }}
       />

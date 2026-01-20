@@ -1,5 +1,6 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, TouchableOpacityProps, Platform, Dimensions } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet, TouchableOpacityProps, Platform, Dimensions, View, ActivityIndicator } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 interface ButtonProps extends TouchableOpacityProps {
   variant?: 'primary' | 'secondary' | 'text' | 'google';
@@ -9,7 +10,8 @@ interface ButtonProps extends TouchableOpacityProps {
 }
 
 const { width: screenWidth } = Dimensions.get('window');
-const isLargeScreen = screenWidth > 768;
+const isWeb = Platform.OS === 'web';
+const isLargeScreen = isWeb && screenWidth > 768;
 
 export default function Button({
   variant = 'primary',
@@ -23,9 +25,7 @@ export default function Button({
   const getButtonStyle = () => {
     const baseStyle: any[] = [styles.button, styles[size]];
 
-    if (variant === 'primary') {
-      baseStyle.push(styles.primary);
-    } else if (variant === 'secondary') {
+    if (variant === 'secondary') {
       baseStyle.push(styles.secondary);
     } else if (variant === 'text') {
       baseStyle.push(styles.textVariant);
@@ -60,20 +60,58 @@ export default function Button({
     return baseStyle;
   };
 
-  const getButtonText = () => {
-    if (loading) {
-      return 'Loading...';
-    }
-    return title;
-  };
+  const buttonContent = (
+    <View style={styles.contentRow}>
+      {loading ? (
+        <ActivityIndicator size="small" color={variant === 'primary' ? '#fff' : '#3B82F6'} style={styles.loader} />
+      ) : null}
+      <Text style={getTextStyle()}>{loading ? 'Please wait...' : title}</Text>
+    </View>
+  );
+
+  // Primary button with gradient - WEB ONLY
+  if (variant === 'primary' && !disabled && !loading && isWeb) {
+    return (
+      <TouchableOpacity
+        style={[styles.button, styles[size], styles.primaryWrapper, style]}
+        disabled={disabled || loading}
+        activeOpacity={0.85}
+        {...props}
+      >
+        <LinearGradient
+          colors={['#3B82F6', '#2563EB', '#1D4ED8']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.gradient}
+        >
+          {buttonContent}
+        </LinearGradient>
+      </TouchableOpacity>
+    );
+  }
+
+  // Primary button solid color - for mobile or disabled state
+  if (variant === 'primary') {
+    return (
+      <TouchableOpacity
+        style={[styles.button, styles[size], styles.primary, disabled && styles.disabled, style]}
+        disabled={disabled || loading}
+        activeOpacity={0.8}
+        {...props}
+      >
+        {buttonContent}
+      </TouchableOpacity>
+    );
+  }
 
   return (
     <TouchableOpacity
       style={[getButtonStyle(), style]}
       disabled={disabled || loading}
+      activeOpacity={0.7}
       {...props}
     >
-      <Text style={getTextStyle()}>{getButtonText()}</Text>
+      {buttonContent}
     </TouchableOpacity>
   );
 }
@@ -84,9 +122,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
-    ...(isLargeScreen && {
-      borderRadius: 14,
-    }),
+  },
+  contentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loader: {
+    marginRight: 8,
   },
   small: {
     paddingVertical: 12,
@@ -97,19 +140,37 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   large: {
-    paddingVertical: 18,
-    minHeight: 56,
+    paddingVertical: 20,
+    minHeight: 60,
   },
   primary: {
     backgroundColor: '#3B82F6',
     shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  primaryWrapper: {
+    shadowColor: '#1D4ED8',
     shadowOffset: {
       width: 0,
-      height: 6,
+      height: 8,
     },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 12,
+  },
+  gradient: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+    paddingVertical: 18,
+  },
+  primaryDisabled: {
+    backgroundColor: '#93c5fd',
   },
   secondary: {
     backgroundColor: '#F8FAFC',
@@ -149,13 +210,13 @@ const styles = StyleSheet.create({
   textBase: {
     fontSize: 17,
     fontWeight: '700',
-    letterSpacing: 0.3,
-    ...(isLargeScreen && {
-      fontSize: 16,
-    }),
+    letterSpacing: 0.5,
   },
   primaryText: {
     color: '#ffffff',
+    textShadowColor: 'rgba(0,0,0,0.1)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   secondaryText: {
     color: '#475569',

@@ -584,10 +584,27 @@ class QueueService {
       profilePictureUrl: doctorRaw.profilePictureUrl || doctorRaw.profile_picture_url,
     };
 
+    // Normalize status to match QueueStatus enum (backend may send lowercase like 'waiting')
+    const rawStatus: string | undefined = raw.status;
+    const normalizedStatus: QueueStatus = (() => {
+      if (!rawStatus) return QueueStatus.WAITING;
+      const upper = String(rawStatus).toUpperCase();
+      switch (upper) {
+        case 'WAITING': return QueueStatus.WAITING;
+        case 'ARRIVED': return QueueStatus.ARRIVED;
+        case 'CALLING': return QueueStatus.CALLING;
+        case 'SERVING': return QueueStatus.SERVING;
+        case 'DONE': return QueueStatus.DONE;
+        case 'CANCELLED': return QueueStatus.CANCELLED;
+        case 'SKIPPED': return QueueStatus.SKIPPED;
+        default: return QueueStatus.WAITING;
+      }
+    })();
+
     const normalizedEntry = {
       id: raw.id,
       queueNumber: raw.queueNumber ?? raw.queue_number,
-      status: raw.status || QueueStatus.WAITING,
+      status: normalizedStatus,
       type: raw.type || raw.queue_type || QueueType.WALK_IN,
       reasonForVisit: raw.reasonForVisit || raw.reason_for_visit,
       checkInTime: normalizeTimeToIso(raw.checkInTime || raw.check_in_time),

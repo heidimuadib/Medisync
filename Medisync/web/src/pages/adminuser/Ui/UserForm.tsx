@@ -5,7 +5,6 @@ import { AdminUser, CreateUserData, UpdateUserData } from '../logic/useAdminUser
 import PhilippineAddressSelector, { AddressValue } from './PhilippineAddressSelector';
 import UserBasicInfoStep from './UserBasicInfoStep';
 import DoctorProfessionalStep from './DoctorProfessionalStep';
-import StaffProfessionalStep from './StaffProfessionalStep';
 import BirthDatePickerModal from './BirthDatePickerModal';
 
 export default function UserForm({ 
@@ -48,6 +47,7 @@ export default function UserForm({
     job_title: '',
     hire_date: '',
     salary: '' as number | string,
+    assigned_doctor_id: '',
   });
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -97,6 +97,7 @@ export default function UserForm({
         job_title: '',
         hire_date: '',
         salary: '',
+        assigned_doctor_id: '',
       });
       setErrors([]);
     }
@@ -150,6 +151,7 @@ export default function UserForm({
         job_title: (user as any).job_title || '',
         hire_date: (user as any).hire_date || '',
         salary: ((user as any).salary as any) ?? '',
+        assigned_doctor_id: (user as any).assigned_doctor_id || '',
       });
     } else {
       setFormData({
@@ -186,12 +188,18 @@ export default function UserForm({
       setErrors([]);
       // Step 1 validations (Basic Info) based on role
       const isPatient = formData.role === 'PATIENT';
+      const isPhoneRequired = isPatient;
       const basicErrors: string[] = [];
       if (!formData.email) basicErrors.push('Email is required.');
       if (!isEditing && !formData.password) basicErrors.push('Password is required.');
       if (!formData.first_name) basicErrors.push('First name is required.');
       if (!formData.last_name) basicErrors.push('Last name is required.');
-      if (!formData.phone) basicErrors.push('Phone number is required.');
+      if (isPhoneRequired && !formData.phone) basicErrors.push('Phone number is required.');
+      if (formData.phone) {
+        if (!/^\d{11}$/.test(formData.phone)) {
+          basicErrors.push('Phone number must be exactly 11 digits.');
+        }
+      }
       if (isPatient) {
         if (!formData.gender) basicErrors.push('Gender is required for patients.');
         if (!formData.date_of_birth) basicErrors.push('Birth date is required for patients.');
@@ -201,12 +209,6 @@ export default function UserForm({
         // Address is required for doctors
         const addrOk = !!(formData.addressParts.addressString || (formData.address && formData.address.trim() !== ''));
         if (!addrOk) basicErrors.push('Address (Province, City, Barangay) is required for doctors.');
-      } else if (formData.role === 'STAFF') {
-        // Staff validation for step 2
-        if (activeStep === 1) {
-          if (!formData.employee_id) basicErrors.push('Employee ID is required for staff.');
-          if (!formData.hire_date) basicErrors.push('Hire date is required for staff.');
-        }
       }
       if (basicErrors.length) {
         setErrors(basicErrors);
@@ -246,6 +248,7 @@ export default function UserForm({
         job_title: formData.job_title || undefined,
         hire_date: formData.hire_date || undefined,
         salary: formData.salary === '' ? undefined : Number(formData.salary),
+        assigned_doctor_id: formData.assigned_doctor_id || undefined,
       } : {};
 
       if (isEditing && user) {
@@ -281,12 +284,18 @@ export default function UserForm({
     
     // Validate basic info before moving to next step (for doctor flow)
     const isPatient = formData.role === 'PATIENT';
+    const isPhoneRequired = isPatient;
     const basicErrors: string[] = [];
     if (!formData.email) basicErrors.push('Email is required.');
     if (!isEditing && !formData.password) basicErrors.push('Password is required.');
     if (!formData.first_name) basicErrors.push('First name is required.');
     if (!formData.last_name) basicErrors.push('Last name is required.');
-    if (!formData.phone) basicErrors.push('Phone number is required.');
+    if (isPhoneRequired && !formData.phone) basicErrors.push('Phone number is required.');
+    if (formData.phone) {
+      if (!/^\d{11}$/.test(formData.phone)) {
+        basicErrors.push('Phone number must be exactly 11 digits.');
+      }
+    }
     
     // Validate role-specific required fields
     if (isPatient) {
@@ -319,7 +328,12 @@ export default function UserForm({
 
   const handleChange = (field: string) => (e: any) => {
     console.log('[UserForm] handleChange:', field, 'value:', e.target.value);
-    setFormData(prev => ({ ...prev, [field]: e.target.value }));
+    let value = e.target.value as string;
+    if (field === 'phone') {
+      // Allow digits only, max 11 characters
+      value = value.replace(/\D/g, '').slice(0, 11);
+    }
+    setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   // Removed schedule/exception helpers; scheduling lives in Schedule Management
@@ -372,7 +386,11 @@ export default function UserForm({
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // Only submit if we're on the final step or not a doctor/staff
-    if ((formData.role !== 'DOCTOR' && formData.role !== 'STAFF') || activeStep === 1) {
+    if (formData.role === 'DOCTOR') {
+      if (activeStep === 1) {
+        handleSubmit(e);
+      }
+    } else {
       handleSubmit(e);
     }
   };
@@ -413,9 +431,9 @@ export default function UserForm({
               <Step>
                 <StepLabel>Basic Information</StepLabel>
               </Step>
-              {(formData.role === 'DOCTOR' || formData.role === 'STAFF') && (
+              {formData.role === 'DOCTOR' && (
                 <Step>
-                  <StepLabel>{formData.role === 'DOCTOR' ? 'Doctor Details' : 'Staff Details'}</StepLabel>
+                  <StepLabel>Doctor Details</StepLabel>
                 </Step>
               )}
             </Stepper>
@@ -456,20 +474,6 @@ export default function UserForm({
             </Box>
 
             {/* Step 2 - Staff Details (kept mounted) */}
-            <Box sx={{ display: activeStep === 1 && formData.role === 'STAFF' ? 'block' : 'none' }}>
-              <Box sx={{ 
-                p: 2.5, 
-                bgcolor: '#f8fafc', 
-                borderRadius: 2, 
-                border: '1px solid #e5e7eb' 
-              }}>
-                <StaffProfessionalStep
-                  formData={formData}
-                  onChange={handleChange}
-                  setFormData={setFormData}
-                />
-              </Box>
-            </Box>
 
             {/* Step 2 - Finish for non-doctor/non-staff (kept mounted) */}
             <Box sx={{ display: activeStep === 1 && formData.role !== 'DOCTOR' && formData.role !== 'STAFF' ? 'block' : 'none' }}>
@@ -520,7 +524,7 @@ export default function UserForm({
           >
             Cancel
           </Button>
-          {(formData.role === 'DOCTOR' || formData.role === 'STAFF') && activeStep === 0 ? (
+          {formData.role === 'DOCTOR' && activeStep === 0 ? (
             <Button 
               type="button" 
               onClick={(e) => handleNext(e)} 
@@ -540,26 +544,6 @@ export default function UserForm({
               }}
             >
               Next
-            </Button>
-          ) : (formData.role === 'DOCTOR' || formData.role === 'STAFF') && activeStep === 1 ? (
-            <Button 
-              type="submit" 
-              variant="contained" 
-              disabled={loading}
-              sx={{
-                bgcolor: '#0ea5e9',
-                textTransform: 'none',
-                fontWeight: 600,
-                borderRadius: 2,
-                px: 3,
-                boxShadow: '0 2px 8px rgba(14, 165, 233, 0.3)',
-                '&:hover': {
-                  bgcolor: '#0284c7',
-                  boxShadow: '0 4px 12px rgba(14, 165, 233, 0.4)'
-                }
-              }}
-            >
-              {loading ? 'Saving...' : (isEditing ? 'Update' : 'Create')}
             </Button>
           ) : (
             <Button 

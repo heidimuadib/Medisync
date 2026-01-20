@@ -450,8 +450,15 @@ export default function ManualBookingDrawer({
             }
           } else {
             // Creating a new dependent when email exists - require dependent fields
-            if (!dependentFirstName.trim() || !dependentLastName.trim() || !dependentRelationship.trim() || !dependentGender || !dependentDob) {
-              setError('Dependent first name, last name, relationship, gender, and date of birth are required.');
+            const missingFields = [];
+            if (!dependentFirstName.trim()) missingFields.push('First Name');
+            if (!dependentLastName.trim()) missingFields.push('Last Name');
+            if (!dependentRelationship.trim()) missingFields.push('Relationship');
+            if (!dependentGender) missingFields.push('Gender');
+            if (!dependentDob) missingFields.push('Date of Birth');
+
+            if (missingFields.length > 0) {
+              setError(`Missing dependent information: ${missingFields.join(', ')}`);
               return;
             }
             // Primary names not strictly required if a primary exists already
@@ -462,8 +469,16 @@ export default function ManualBookingDrawer({
             setError('Primary user first name and last name are required.');
             return;
           }
-          if (!dependentFirstName.trim() || !dependentLastName.trim() || !dependentRelationship.trim() || !dependentGender || !dependentDob) {
-            setError('Dependent first name, last name, relationship, gender, and date of birth are required.');
+          
+          const missingFields = [];
+          if (!dependentFirstName.trim()) missingFields.push('First Name');
+          if (!dependentLastName.trim()) missingFields.push('Last Name');
+          if (!dependentRelationship.trim()) missingFields.push('Relationship');
+          if (!dependentGender) missingFields.push('Gender');
+          if (!dependentDob) missingFields.push('Date of Birth');
+
+          if (missingFields.length > 0) {
+            setError(`Missing dependent information: ${missingFields.join(', ')}`);
             return;
           }
         }
@@ -700,7 +715,9 @@ export default function ManualBookingDrawer({
         onSuccess();
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to create appointment. Please try again.');
+      // Extract error message from axios response or fallback to error.message
+      const errorMessage = err?.response?.data?.message || err?.message || 'Failed to create. Please try again.';
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }

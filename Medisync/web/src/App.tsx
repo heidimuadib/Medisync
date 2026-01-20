@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import HomePage from './pages/adminlogin/HomePage';
+// import HomePage from './pages/adminlogin/HomePage'; // TODO: restore if used
 import LoginPage from './pages/adminlogin/LoginPage';
 import AdminDashboard from './pages/admindashboard/dashboard/AdminDashboard';
 import AdminUserPage from './pages/adminuser/user/AdminUser';
@@ -55,95 +55,95 @@ function AppRoutes() {
           <Route path="/login" element={<LoginPage />} />
           {/* Admin-Only Routes */}
           <Route path="/admin/dashboard" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['ADMIN', 'SUPERADMIN']}>
               <AdminDashboard />
             </ProtectedRoute>
           } />
           <Route path="/admin/users" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['ADMIN', 'SUPERADMIN']}>
               <AdminUserPage />
             </ProtectedRoute>
           } />
           <Route path="/admin/schedule-management" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['ADMIN', 'SUPERADMIN']}>
               <AdminScheduleManagement />
             </ProtectedRoute>
           } />
           <Route path="/admin/appointments" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['ADMIN', 'SUPERADMIN']}>
               <AdminAppointments />
             </ProtectedRoute>
           } />
           <Route path="/admin/queueing" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['ADMIN', 'SUPERADMIN']}>
               <AdminQueueing />
             </ProtectedRoute>
           } />
           <Route path="/admin/medical-records" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['ADMIN', 'SUPERADMIN']}>
               <AdminMedicalRecords />
             </ProtectedRoute>
           } />
           <Route path="/admin/vitals" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['ADMIN', 'SUPERADMIN']}>
               <AdminVitals />
             </ProtectedRoute>
           } />
           <Route path="/admin/reports" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['ADMIN', 'SUPERADMIN']}>
               <AdminReports />
             </ProtectedRoute>
           } />
           {/* Inventory Routes */}
           <Route path="/inventory/dashboard" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['INVENTORY_ADMIN', 'SUPERADMIN']}>
               <InventoryDashboard />
             </ProtectedRoute>
           } />
           <Route path="/inventory/products" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['INVENTORY_ADMIN', 'SUPERADMIN']}>
               <ProductList />
             </ProtectedRoute>
           } />
           <Route path="/inventory/receive" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['INVENTORY_ADMIN', 'SUPERADMIN']}>
               <ReceiveStock />
             </ProtectedRoute>
           } />
           <Route path="/inventory/stock-items" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['INVENTORY_ADMIN', 'SUPERADMIN']}>
               <StockItems />
             </ProtectedRoute>
           } />
           <Route path="/inventory/suppliers" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['INVENTORY_ADMIN', 'SUPERADMIN']}>
               <SupplierList />
             </ProtectedRoute>
           } />
           <Route path="/inventory/reports" element={
-            <ProtectedRoute roles={['ADMIN', 'INVENTORY_ADMIN']}>
+            <ProtectedRoute roles={['INVENTORY_ADMIN', 'SUPERADMIN']}>
               <Reports />
             </ProtectedRoute>
           } />
           {/* POS Checkout (actual POS UI) */}
           <Route path="/pos" element={
-            <ProtectedRoute roles={['ADMIN', 'POS_ADMIN']}>
+            <ProtectedRoute roles={['POS_ADMIN', 'SUPERADMIN']}>
               <POS />
             </ProtectedRoute>
           } />
           {/* POS Admin routes (back office) */}
           <Route path="/pos-admin/dashboard" element={
-            <ProtectedRoute roles={['ADMIN', 'POS_ADMIN']}>
+            <ProtectedRoute roles={['POS_ADMIN', 'SUPERADMIN']}>
               <POSDashboard />
             </ProtectedRoute>
           } />
           <Route path="/pos-admin/sales" element={
-            <ProtectedRoute roles={['ADMIN', 'POS_ADMIN']}>
+            <ProtectedRoute roles={['POS_ADMIN', 'SUPERADMIN']}>
               <POSSales />
             </ProtectedRoute>
           } />
           <Route path="/pos-admin/reports" element={
-            <ProtectedRoute roles={['ADMIN', 'POS_ADMIN']}>
+            <ProtectedRoute roles={['POS_ADMIN', 'SUPERADMIN']}>
               <POSReports />
             </ProtectedRoute>
           } />

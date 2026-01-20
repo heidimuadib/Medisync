@@ -2,10 +2,15 @@ import { Request, Response } from 'express';
 import * as doctorService from '../doctor/doctor.service';
 import { pool } from '../../../config/database';
 import path from 'path';
+import { checkAndExpireAppointments } from '../patient/patient.service';
 
 export const getDoctorAppointments = async (req: Request, res: Response) => {
   try {
     const doctorId = (req as any).user.id;
+    
+    // Auto-expire/update statuses before fetching
+    await checkAndExpireAppointments();
+    
     const appointments = await doctorService.getDoctorAppointments(doctorId);
     res.status(200).json(appointments);
   } catch (error: any) {

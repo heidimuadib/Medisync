@@ -1,6 +1,7 @@
 import React from 'react';
 import { Grid, TextField, Typography, FormControl, InputLabel, Select, MenuItem, Box } from '@mui/material';
 import PhilippineAddressSelector, { AddressValue } from './PhilippineAddressSelector';
+import { useAdminDoctors } from '../../adminsharedqueueingandappointment/hooks/useAdminDoctors';
 
 interface Props {
   formData: any;
@@ -11,6 +12,7 @@ interface Props {
 }
 
 const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpen, setFormData, isEditing }) => {
+  const { doctors } = useAdminDoctors();
   const formatDobForDisplay = (dateStr: string) => {
     if (!dateStr) return '';
     const d = new Date(dateStr);
@@ -176,6 +178,8 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
             label={formData.role === 'DOCTOR' || formData.role === 'STAFF' || formData.role === 'ADMIN' ? 'Phone (optional)' : 'Phone'}
             value={formData.phone}
             onChange={onChange('phone')}
+            type="tel"
+            inputProps={{ maxLength: 11, inputMode: 'numeric' }}
             fullWidth
             sx={{
               '& .MuiOutlinedInput-root': {
@@ -319,13 +323,52 @@ const UserBasicInfoStep: React.FC<Props> = ({ formData, onChange, setDobModalOpe
                   }
                 }}
               >
-                <MenuItem value="ADMIN">Admin</MenuItem>
+                <MenuItem value="INVENTORY_ADMIN">Inventory Admin</MenuItem>
+                <MenuItem value="POS_ADMIN">POS Admin</MenuItem>
                 <MenuItem value="DOCTOR">Doctor</MenuItem>
                 <MenuItem value="PATIENT">Patient</MenuItem>
                 <MenuItem value="STAFF">Staff</MenuItem>
               </Select>
             </FormControl>
           </Grid>
+          {formData.role === 'STAFF' && (
+            <Grid item xs={12} md={6}>
+              <FormControl 
+                fullWidth
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    bgcolor: 'white',
+                    borderRadius: 2,
+                    '&:hover': {
+                      '& .MuiOutlinedInput-notchedOutline': {
+                        borderColor: '#0ea5e9'
+                      }
+                    },
+                    '&.Mui-focused': {
+                      '& .MuiOutlinedInput-notchedOutline': {
+                        borderColor: '#0ea5e9',
+                        borderWidth: '2px'
+                      }
+                    }
+                  }
+                }}
+              >
+                <InputLabel sx={{ fontWeight: 600 }}>Assigned Doctor</InputLabel>
+                <Select
+                  value={formData.assigned_doctor_id || ''}
+                  label="Assigned Doctor"
+                  onChange={onChange('assigned_doctor_id')}
+                >
+                  <MenuItem value="">None / Not assigned</MenuItem>
+                  {doctors.map((doc: any) => (
+                    <MenuItem key={doc.id} value={doc.id}>
+                      {doc.first_name} {doc.last_name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+          )}
         </Grid>
       </Box>
     </>

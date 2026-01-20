@@ -389,6 +389,7 @@ export const getAllUsers = async (req: Request, res: Response) => {
         u.role, 
         u.created_at,
         u.updated_at,
+        u.is_active,
         COALESCE(
           (SELECT d.first_name FROM doctors d WHERE d.user_id = u.id LIMIT 1),
           (SELECT p.first_name FROM patients p WHERE p.user_id = u.id AND p.relationship_to_user = 'SELF' LIMIT 1),
@@ -412,7 +413,8 @@ export const getAllUsers = async (req: Request, res: Response) => {
           (SELECT p.phone_number FROM patients p WHERE p.user_id = u.id AND p.relationship_to_user = 'SELF' LIMIT 1),
           (SELECT s.phone_number FROM staff s WHERE s.user_id = u.id LIMIT 1),
           NULL
-        ) as phone
+        ) as phone,
+        (SELECT s.assigned_doctor_id FROM staff s WHERE s.user_id = u.id LIMIT 1) as assigned_doctor_id
       FROM users u
     `;
 
@@ -442,7 +444,9 @@ export const getAllUsers = async (req: Request, res: Response) => {
           phone: user.phone || null,
           role: user.role,
           created_at: user.created_at,
-          updated_at: user.updated_at
+          updated_at: user.updated_at,
+          assigned_doctor_id: user.assigned_doctor_id || null,
+          is_active: user.is_active !== false,
         });
       }
     });
@@ -453,252 +457,6 @@ export const getAllUsers = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error fetching all users:', error);
     res.status(500).json({ message: 'Failed to fetch users' });
-  }
-};
-
-export const createUser = async (req: Request, res: Response) => {
-  try {
-    const {
-      email,
-      password,
-      first_name,
-      middle_name,
-      last_name,
-      role,
-      // common optional
-      phone,
-      gender,
-      date_of_birth,
-      address,
-      // doctor-specific optional
-      specialization,
-      license_number,
-      clinic,
-      fee,
-      bio,
-      education,
-    } = req.body;
-    
-    const saltRounds = 10;
-    const password_hash = await bcrypt.hash(password, saltRounds);
-    
-    // Start a transaction
-    const client = await pool.connect();
-    let createdUserId: string | null = null;
-    try {
-      await client.query('BEGIN');
-      
-      // Insert user
-      const userQuery = `
-        INSERT INTO users (email, password_hash, role, is_active)
-        VALUES ($1, $2, $3, true)
-        RETURNING id, email, role, created_at, updated_at
-      `;
-      const userResult = await client.query(userQuery, [email, password_hash, role]);
-      const user = userResult.rows[0];
-      createdUserId = user.id;
-      
-      // Insert into role-specific table (minimal columns to avoid schema mismatches)
-      if (role === 'DOCTOR') {
-        // Insert minimal required columns to satisfy NOT NULL constraints (e.g., specialization)
-        await client.query(
-          `INSERT INTO doctors (user_id, first_name, last_name, specialization, license_number, clinic)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          [
-            user.id,
-            first_name,
-            last_name,
-            specialization ?? '',
-            license_number ?? '',
-            clinic ?? ''
-          ]
-        );
-      } else if (role === 'PATIENT') {
-        await client.query(
-          'INSERT INTO patients (user_id, first_name, last_name) VALUES ($1, $2, $3)',
-          [user.id, first_name, last_name]
-        );
-      } else if (role === 'STAFF') {
-        // Staff requires employee_id and hire_date (NOT NULL)
-        const employeeId = (req.body as any).employee_id || `EMP-${Date.now()}`;
-        const hireDate = (req.body as any).hire_date || new Date().toISOString().split('T')[0];
-        await client.query(
-          'INSERT INTO staff (user_id, first_name, last_name, employee_id, hire_date) VALUES ($1, $2, $3, $4, $5)',
-          [user.id, first_name, last_name, employeeId, hireDate]
-        );
-      }
-      
-      await client.query('COMMIT');
-      
-      // Return formatted user data
-      const formattedUser = {
-        id: user.id,
-        email: user.email,
-        first_name: first_name,
-        last_name: last_name,
-        role: user.role,
-        created_at: user.created_at,
-        updated_at: user.updated_at
-      };
-      
-      res.status(201).json(formattedUser);
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
-
-    // Best-effort optional enrichment updates (outside main transaction). If columns don't exist, ignore.
-    try {
-      if (!createdUserId) {
-        return;
-      }
-      if (role === 'DOCTOR') {
-        const sets: string[] = [];
-        const values: any[] = [];
-        let i = 1;
-        const add = (col: string, val: any) => {
-          if (val !== undefined && val !== '') { sets.push(`${col} = $${i++}`); values.push(val); }
-        };
-        add('middle_name', middle_name ?? null);
-        add('phone_number', phone ?? null);
-        add('gender', gender ?? null);
-        add('date_of_birth', date_of_birth ?? null);
-        add('address', address ?? null);
-        add('specialization', specialization ?? null);
-        add('license_number', license_number ?? null);
-        add('clinic', clinic ?? null);
-        add('consultation_fee', fee ?? null);
-        add('bio', bio ?? null);
-        add('education', education ?? null);
-        if (sets.length) {
-          const sql = `UPDATE doctors SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
-          await pool.query(sql, [...values, createdUserId]);
-        }
-      } else if (role === 'PATIENT') {
-        const sets: string[] = [];
-        const values: any[] = [];
-        let i = 1;
-        const add = (col: string, val: any) => {
-          if (val !== undefined && val !== '') { sets.push(`${col} = $${i++}`); values.push(val); }
-        };
-        add('middle_name', middle_name ?? null);
-        add('phone_number', phone ?? null);
-        add('gender', gender ?? null);
-        add('date_of_birth', date_of_birth ?? null);
-        add('address', address ?? null);
-        if (sets.length) {
-          const sql = `UPDATE patients SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
-          await pool.query(sql, [...values, createdUserId]);
-        }
-      } else if (role === 'STAFF') {
-        const sets: string[] = [];
-        const values: any[] = [];
-        let i = 1;
-        const add = (col: string, val: any) => {
-          if (val !== undefined && val !== '') { sets.push(`${col} = $${i++}`); values.push(val); }
-        };
-        add('middle_name', middle_name ?? null);
-        add('phone_number', phone ?? null);
-        add('department', (req.body as any).department ?? null);
-        add('job_title', (req.body as any).job_title ?? null);
-        add('salary', (req.body as any).salary ?? null);
-        // Note: employee_id and hire_date are set in initial insert, but can be updated here if provided
-        if ((req.body as any).employee_id) {
-          add('employee_id', (req.body as any).employee_id);
-        }
-        if ((req.body as any).hire_date) {
-          add('hire_date', (req.body as any).hire_date);
-        }
-        if (sets.length) {
-          const sql = `UPDATE staff SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
-          await pool.query(sql, [...values, createdUserId]);
-        }
-      }
-    } catch (enrichErr) {
-      console.warn('Optional profile enrichment failed (non-fatal):', enrichErr);
-    }
-  } catch (error) {
-    const err: any = error;
-    if (err && err.code === '23505') {
-      // Unique violation (likely email)
-      console.error('Error creating user - duplicate key:', err.detail || err.message);
-      return res.status(409).json({ message: 'Email already exists' });
-    }
-    console.error('Error creating user:', err && err.message ? err.message : err);
-    res.status(500).json({ message: 'Failed to create user' });
-  }
-};
-
-export const updateUser = async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const { email, first_name, last_name, role } = req.body;
-    
-    // Start a transaction
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      
-      // Update user table
-      const userQuery = `
-        UPDATE users 
-        SET email = $1, role = $2, updated_at = NOW()
-        WHERE id = $3
-        RETURNING id, email, role, created_at, updated_at
-      `;
-      const userResult = await client.query(userQuery, [email, role, id]);
-      
-      if (userResult.rows.length === 0) {
-        await client.query('ROLLBACK');
-        return res.status(404).json({ message: 'User not found' });
-      }
-      
-      const user = userResult.rows[0];
-      
-      // Update role-specific table
-      if (role === 'DOCTOR') {
-        await client.query(
-          'UPDATE doctors SET first_name = $1, last_name = $2 WHERE user_id = $3',
-          [first_name, last_name, id]
-        );
-      } else if (role === 'PATIENT') {
-        // For patients, only update if the fields are currently NULL (preserve existing data)
-        await client.query(
-          'UPDATE patients SET first_name = COALESCE(first_name, $1), last_name = COALESCE(last_name, $2) WHERE user_id = $3',
-          [first_name, last_name, id]
-        );
-      } else if (role === 'STAFF') {
-        await client.query(
-          'UPDATE staff SET first_name = $1, last_name = $2 WHERE user_id = $3',
-          [first_name, last_name, id]
-        );
-      }
-      
-      await client.query('COMMIT');
-      
-      // Return formatted user data
-      const formattedUser = {
-        id: user.id,
-        email: user.email,
-        first_name: first_name,
-        last_name: last_name,
-        role: user.role,
-        created_at: user.created_at,
-        updated_at: user.updated_at
-      };
-      
-      res.json(formattedUser);
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
-  } catch (error) {
-    console.error('Error updating user:', error);
-    res.status(500).json({ message: 'Failed to update user' });
   }
 };
 
@@ -713,6 +471,8 @@ export const getUserById = async (req: Request, res: Response) => {
         u.role, 
         u.created_at,
         u.updated_at,
+        u.is_active,
+        s.assigned_doctor_id,
         COALESCE(
           CASE 
             WHEN u.role = 'DOCTOR' THEN d.first_name || ' ' || d.last_name
@@ -744,7 +504,9 @@ export const getUserById = async (req: Request, res: Response) => {
       last_name: user.full_name.split(' ').slice(1).join(' ') || '',
       role: user.role,
       created_at: user.created_at,
-      updated_at: user.updated_at
+      updated_at: user.updated_at,
+      assigned_doctor_id: user.assigned_doctor_id || null,
+      is_active: user.is_active !== false,
     };
     
     res.json(formattedUser);
@@ -754,17 +516,260 @@ export const getUserById = async (req: Request, res: Response) => {
   }
 };
 
+export const createUser = async (req: Request, res: Response) => {
+  try {
+    const {
+      email,
+      password,
+      first_name,
+      middle_name,
+      last_name,
+      role,
+      phone,
+      gender,
+      date_of_birth,
+      address,
+      specialization,
+      license_number,
+      clinic,
+      fee,
+      bio,
+      education,
+      assigned_doctor_id,
+    } = req.body;
+
+    const saltRounds = 10;
+    const password_hash = await bcrypt.hash(password, saltRounds);
+
+    const client = await pool.connect();
+    let createdUserId: string | null = null;
+    try {
+      await client.query('BEGIN');
+
+      const userQuery = `
+        INSERT INTO users (email, password_hash, role, is_active)
+        VALUES ($1, $2, $3, true)
+        RETURNING id, email, role, created_at, updated_at
+      `;
+      const userResult = await client.query(userQuery, [email, password_hash, role]);
+      const user = userResult.rows[0];
+      createdUserId = user.id;
+
+      if (role === 'DOCTOR') {
+        await client.query(
+          `INSERT INTO doctors (user_id, first_name, last_name, specialization, license_number, clinic)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            user.id,
+            first_name,
+            last_name,
+            specialization ?? '',
+            license_number ?? '',
+            clinic ?? '',
+          ],
+        );
+      } else if (role === 'PATIENT') {
+        await client.query(
+          'INSERT INTO patients (user_id, first_name, last_name) VALUES ($1, $2, $3)',
+          [user.id, first_name, last_name],
+        );
+      } else if (role === 'STAFF') {
+        const employeeId = (req.body as any).employee_id || `EMP-${Date.now()}`;
+        const hireDate = (req.body as any).hire_date || new Date().toISOString().split('T')[0];
+        await client.query(
+          'INSERT INTO staff (user_id, first_name, last_name, employee_id, hire_date, assigned_doctor_id) VALUES ($1, $2, $3, $4, $5, $6)',
+          [user.id, first_name, last_name, employeeId, hireDate, assigned_doctor_id || null],
+        );
+      }
+
+      await client.query('COMMIT');
+
+      const formattedUser = {
+        id: user.id,
+        email: user.email,
+        first_name: first_name || user.first_name || null,
+        last_name: last_name || user.last_name || null,
+        role: user.role,
+        created_at: user.created_at,
+        updated_at: user.updated_at,
+      };
+
+      res.status(201).json(formattedUser);
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    try {
+      if (!createdUserId) {
+        return;
+      }
+
+      if (role === 'DOCTOR') {
+        const sets: string[] = [];
+        const values: any[] = [];
+        let i = 1;
+        const add = (col: string, val: any) => {
+          if (val !== undefined && val !== '') {
+            sets.push(`${col} = $${i++}`);
+            values.push(val);
+          }
+        };
+        add('middle_name', middle_name ?? null);
+        add('phone_number', phone ?? null);
+        add('gender', gender ?? null);
+        add('date_of_birth', date_of_birth ?? null);
+        add('address', address ?? null);
+        add('specialization', specialization ?? null);
+        add('license_number', license_number ?? null);
+        add('clinic', clinic ?? null);
+        add('consultation_fee', fee ?? null);
+        add('bio', bio ?? null);
+        add('education', education ?? null);
+        if (sets.length) {
+          const sql = `UPDATE doctors SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
+          await pool.query(sql, [...values, createdUserId]);
+        }
+      } else if (role === 'PATIENT') {
+        const sets: string[] = [];
+        const values: any[] = [];
+        let i = 1;
+        const add = (col: string, val: any) => {
+          if (val !== undefined && val !== '') {
+            sets.push(`${col} = $${i++}`);
+            values.push(val);
+          }
+        };
+        add('middle_name', middle_name ?? null);
+        add('phone_number', phone ?? null);
+        add('gender', gender ?? null);
+        add('date_of_birth', date_of_birth ?? null);
+        add('address', address ?? null);
+        if (sets.length) {
+          const sql = `UPDATE patients SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
+          await pool.query(sql, [...values, createdUserId]);
+        }
+      } else if (role === 'STAFF') {
+        const sets: string[] = [];
+        const values: any[] = [];
+        let i = 1;
+        const add = (col: string, val: any) => {
+          if (val !== undefined && val !== '') {
+            sets.push(`${col} = $${i++}`);
+            values.push(val);
+          }
+        };
+        add('middle_name', middle_name ?? null);
+        add('phone_number', phone ?? null);
+        add('department', (req.body as any).department ?? null);
+        add('job_title', (req.body as any).job_title ?? null);
+        add('salary', (req.body as any).salary ?? null);
+        add('assigned_doctor_id', assigned_doctor_id ?? null);
+        if ((req.body as any).employee_id) {
+          add('employee_id', (req.body as any).employee_id);
+        }
+        if ((req.body as any).hire_date) {
+          add('hire_date', (req.body as any).hire_date);
+        }
+        if (sets.length) {
+          const sql = `UPDATE staff SET ${sets.join(', ')} WHERE user_id = $${values.length + 1}`;
+          await pool.query(sql, [...values, createdUserId]);
+        }
+      }
+    } catch (enrichErr) {
+      console.warn('Optional profile enrichment failed (non-fatal):', enrichErr);
+    }
+  } catch (error) {
+    const err: any = error;
+    if (err && err.code === '23505') {
+      console.error('Error creating user - duplicate key:', err.detail || err.message);
+      return res.status(409).json({ message: 'Email already exists' });
+    }
+    console.error('Error creating user:', err && err.message ? err.message : err);
+    res.status(500).json({ message: 'Failed to create user' });
+  }
+};
+
+export const updateUser = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { email, first_name, last_name, role, assigned_doctor_id } = req.body;
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const userQuery = `
+        UPDATE users 
+        SET email = $1, role = $2, first_name = COALESCE($3, first_name), last_name = COALESCE($4, last_name), updated_at = NOW()
+        WHERE id = $5
+        RETURNING id, email, role, first_name, last_name, created_at, updated_at
+      `;
+      const userResult = await client.query(userQuery, [email, role, first_name || null, last_name || null, id]);
+
+      if (userResult.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const user = userResult.rows[0];
+
+      if (role === 'DOCTOR') {
+        await client.query(
+          'UPDATE doctors SET first_name = $1, last_name = $2 WHERE user_id = $3',
+          [first_name, last_name, id],
+        );
+      } else if (role === 'PATIENT') {
+        await client.query(
+          'UPDATE patients SET first_name = COALESCE(first_name, $1), last_name = COALESCE(last_name, $2) WHERE user_id = $3',
+          [first_name, last_name, id],
+        );
+      } else if (role === 'STAFF') {
+        // Staff table doesn't carry name fields; only update assignment
+        await client.query(
+          'UPDATE staff SET assigned_doctor_id = $1 WHERE user_id = $2',
+          [assigned_doctor_id || null, id],
+        );
+      }
+
+      await client.query('COMMIT');
+
+      const formattedUser = {
+        id: user.id,
+        email: user.email,
+        first_name,
+        last_name,
+        role: user.role,
+        created_at: user.created_at,
+        updated_at: user.updated_at,
+      };
+
+      res.json(formattedUser);
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    console.error('Error updating user:', error);
+    res.status(500).json({ message: 'Failed to update user' });
+  }
+};
+
 export const deleteUser = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    
+
     const query = 'DELETE FROM users WHERE id = $1';
     const result = await pool.query(query, [id]);
-    
+
     if (result.rowCount === 0) {
       return res.status(404).json({ message: 'User not found' });
     }
-    
+
     res.json({ message: 'User deleted successfully' });
   } catch (error) {
     console.error('Error deleting user:', error);
@@ -772,11 +777,40 @@ export const deleteUser = async (req: Request, res: Response) => {
   }
 };
 
+export const setUserActiveStatus = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { is_active } = req.body as { is_active?: boolean };
+    
+    if (typeof is_active !== 'boolean') {
+      return res.status(400).json({ message: 'is_active must be a boolean' });
+    }
+    
+    const query = `
+      UPDATE users
+      SET is_active = $1, updated_at = NOW()
+      WHERE id = $2
+      RETURNING id, email, role, is_active, created_at, updated_at
+    `;
+    
+    const result = await pool.query(query, [is_active, id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Error updating user active status:', error);
+    res.status(500).json({ message: 'Failed to update user status' });
+  }
+};
+
 export const getDoctorAvailability = async (req: Request, res: Response) => {
   try {
     const { doctorId } = req.params;
     const { month } = req.query as { month?: string };
-    
+
     if (!month) {
       return res.status(400).json({ message: 'Month parameter is required (YYYY-MM format)' });
     }

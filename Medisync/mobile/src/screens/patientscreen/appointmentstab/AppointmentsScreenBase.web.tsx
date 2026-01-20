@@ -96,6 +96,13 @@ export default function AppointmentsScreenBaseWeb() {
     setViewDoctor(doctor);
   }, []);
 
+  const handleReschedule = useCallback((appointment: PatientAppointment) => {
+    // Switch to booking view with pre-filled doctor and patient
+    setShowBooking(true);
+    // Optionally, we can pass initialDoctor and selectedPatient to BookingFlow
+    // by storing them in state or using a ref
+  }, []);
+
   const handleCloseDoctorDetails = useCallback(() => {
     setViewDoctor(null);
   }, []);
@@ -220,6 +227,7 @@ export default function AppointmentsScreenBaseWeb() {
         onClose={handleCloseModal}
         onStatusUpdate={handleStatusUpdate}
         isUpdatingStatus={isUpdatingStatus}
+        onReschedule={handleReschedule}
       />
     </View>
   );

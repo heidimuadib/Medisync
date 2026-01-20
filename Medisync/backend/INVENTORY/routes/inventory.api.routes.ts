@@ -224,11 +224,14 @@ router.post('/receive', protect, async (req, res) => {
                 product_id: it.product_id,
                 suggested_sub_batch: `${batchNo}-1`
               });
-            } else if (subBatchDecision.create_sub_batch === true || subBatchDecision.create_sub_batch === 'true' || Boolean(subBatchDecision.create_sub_batch)) {
-              // User CHECKED the box - generate sub-batch name (e.g., batch-01-1, batch-01-2, etc.)
-              console.log('Creating sub-batch for batch:', batchNo, 'item_index:', currentItemIndex, 'subBatchDecision:', JSON.stringify(subBatchDecision));
-              let subBatchIndex = 1;
-              let newBatchNo = `${batchNo}-${subBatchIndex}`;
+            } else {
+              const flag = subBatchDecision.create_sub_batch;
+              const wantsSubBatch = flag === true || flag === 'true';
+              if (wantsSubBatch) {
+                // User CHECKED the box - generate sub-batch name (e.g., batch-01-1, batch-01-2, etc.)
+                console.log('Creating sub-batch for batch:', batchNo, 'item_index:', currentItemIndex, 'subBatchDecision:', JSON.stringify(subBatchDecision));
+                let subBatchIndex = 1;
+                let newBatchNo = `${batchNo}-${subBatchIndex}`;
               
               // Check if sub-batch already exists, increment until we find available one
               while (true) {
@@ -249,20 +252,21 @@ router.post('/receive', protect, async (req, res) => {
               }
               
               // Sub-batch name generated, proceed with insert
-            } else {
-              // User DID NOT CHECK the box (create_sub_batch === false or falsy) - prompt error
-              console.log('Rejecting - user did not check box. item_index:', currentItemIndex, 'subBatchDecision:', JSON.stringify(subBatchDecision));
-              await client.query('ROLLBACK');
-              return res.status(400).json({
-                message: 'Cannot proceed without sub-batch',
-                error: `Batch ${batchNo} exists with cost ₱${existingCost.toFixed(2)}. New cost ₱${newCost.toFixed(2)}. Please check the box to create a sub-batch.`,
-                code: 'BATCH_COST_MISMATCH_REQUIRES_SUBBATCH',
-                debug: {
-                  item_index: currentItemIndex,
-                  subBatchDecision,
-                  all_create_sub_batches: create_sub_batches
-                }
-              });
+              } else {
+                // User DID NOT CHECK the box (create_sub_batch === false or falsy) - prompt error
+                console.log('Rejecting - user did not check box. item_index:', currentItemIndex, 'subBatchDecision:', JSON.stringify(subBatchDecision));
+                await client.query('ROLLBACK');
+                return res.status(400).json({
+                  message: 'Cannot proceed without sub-batch',
+                  error: `Batch ${batchNo} exists with cost ₱${existingCost.toFixed(2)}. New cost ₱${newCost.toFixed(2)}. Please check the box to create a sub-batch.`,
+                  code: 'BATCH_COST_MISMATCH_REQUIRES_SUBBATCH',
+                  debug: {
+                    item_index: currentItemIndex,
+                    subBatchDecision,
+                    all_create_sub_batches: create_sub_batches
+                  }
+                });
+              }
             }
           }
           // Batch exists and cost matches - will just add quantity (handled by database function)
@@ -339,7 +343,11 @@ router.get('/expiring-soon', protect, async (_req, res) => {
   }
 });
 
-router.get('/total-value', protect, async (_req, res) => {
+router.get('/total-value', protect, async (req, res) => {
+  const role = (req as any).user?.role;
+  if (role !== 'SUPERADMIN') {
+    return res.status(403).json({ message: 'Forbidden: total inventory value is restricted to superadmin.' });
+  }
   try {
     const { rows } = await pool.query('SELECT * FROM inventory_total_inventory_value');
     const total = rows[0]?.total_value ?? 0;
@@ -664,7 +672,9 @@ router.get('/suppliers', protect, async (_req, res) => {
 
 // GET /api/inventory/products/stats
 // Optimized single endpoint for dashboard data
-router.get('/dashboard', protect, async (_req, res) => {
+router.get('/dashboard', protect, async (req, res) => {
+  const role = (req as any).user?.role;
+  const isSuperadmin = role === 'SUPERADMIN';
   try {
     // Single optimized query to get all dashboard data at once
     const dashboardQuery = `
@@ -749,7 +759,7 @@ router.get('/dashboard', protect, async (_req, res) => {
       expiringSoon: result.expiring_soon || [],
       stockout: result.stockout || [],
       categoryBreakdown: result.category_breakdown || [],
-      totalValue: result.stats?.total_value || 0,
+      totalValue: isSuperadmin ? result.stats?.total_value || 0 : undefined,
       totalUnits: result.stats?.total_units || 0,
       stockoutCount: result.stats?.stockout_count || 0,
       lowStockCount: result.stats?.low_stock_count || 0,

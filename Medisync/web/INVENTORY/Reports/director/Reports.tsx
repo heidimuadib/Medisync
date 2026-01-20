@@ -34,8 +34,12 @@ import ReportFilters from '../UI/ReportFilters';
 import ReportVisualization from '../UI/ReportVisualization';
 import ReportTable from '../UI/ReportTable';
 import { useReports } from '../brain/useReports';
+import { useAuth } from '../../../src/context/AuthContext';
 
 export default function Reports() {
+  const { user } = useAuth();
+  const isSuperadmin = user?.role === 'SUPERADMIN';
+  const kpiColSize = isSuperadmin ? 3 : 4;
   const {
     reportType, setReportType,
     dateFrom, setDateFrom,
@@ -217,7 +221,7 @@ export default function Reports() {
       {/* KPI Cards */}
       {!loading && !error && (
         <Grid container spacing={3} sx={{ mb: 4 }}>
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid item xs={12} sm={6} md={kpiColSize}>
             <Card sx={{ 
               borderRadius: 3, 
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
@@ -241,7 +245,8 @@ export default function Reports() {
             </Card>
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          {isSuperadmin && (
+          <Grid item xs={12} sm={6} md={kpiColSize}>
             <Card sx={{ 
               borderRadius: 3, 
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
@@ -264,8 +269,9 @@ export default function Reports() {
               </CardContent>
             </Card>
           </Grid>
+          )}
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid item xs={12} sm={6} md={kpiColSize}>
             <Card sx={{ 
               borderRadius: 3, 
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
@@ -289,7 +295,7 @@ export default function Reports() {
             </Card>
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid item xs={12} sm={6} md={kpiColSize}>
             <Card sx={{ 
               borderRadius: 3, 
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
@@ -325,12 +331,21 @@ export default function Reports() {
               height: 400
             }}>
               <CardContent sx={{ p: 3, height: '100%' }}>
-                <ReportVisualization 
-                  reportType={reportType} 
-                  data={data}
-                  dateFrom={dateFrom}
-                  dateTo={dateTo}
-                />
+                {(() => {
+                  const effectiveReportType =
+                    !isSuperadmin && reportType === 'inventoryValue'
+                      ? 'stockouts'
+                      : reportType;
+
+                  return (
+                    <ReportVisualization 
+                      reportType={effectiveReportType} 
+                      data={data}
+                      dateFrom={dateFrom}
+                      dateTo={dateTo}
+                    />
+                  );
+                })()}
               </CardContent>
             </Card>
           </Grid>

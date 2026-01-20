@@ -193,6 +193,10 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const isDoctorCompact = variant === 'compact' && userRole === UserRole.DOCTOR;
   const isPatientCompact = variant === 'compact' && userRole === UserRole.PATIENT;
   
+  // Only dim stats on loading for staff/doctor views.
+  // For patients, keep the stats visually stable (no opacity blink) while numbers update.
+  const shouldDimOnLoading = loading && userRole !== UserRole.PATIENT;
+  
   const finalContainerStyle = isStaffCompact || isDoctorCompact ? platformStyles.compactContainer :
                              isPatientCompact ? platformStyles.container : // Patient keeps container
                              variant === 'compact' ? platformStyles.compactContainer : 
@@ -264,7 +268,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
           )}
           <View style={[
             styles.statsGrid,
-            loading && styles.loadingStats,
+            shouldDimOnLoading && styles.loadingStats,
             styles.staffStatsGridCompact,
             isDoctorCompact && styles.doctorStatsGridCompact
           ]}>
@@ -461,7 +465,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
           )}
           <View style={[
             styles.statsGrid,
-            loading && styles.loadingStats,
+            shouldDimOnLoading && styles.loadingStats,
             variant === 'compact' && { marginTop: 2 }
           ]}>
           {statItems.map((item, index) => (

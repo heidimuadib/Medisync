@@ -5,7 +5,6 @@ import { useDoctorDashboardData } from '../../../hooks/useDoctorDashboardData';
 
 // Desktop-style blocks for tablets
 import DesktopHeaderBlock from '../sharedUI/dashboard/desktopUI/DesktopHeaderBlock';
-import DesktopGreetingBlock from '../sharedUI/dashboard/desktopUI/DesktopGreetingBlock';
 import DesktopTodayScheduleBlock from '../sharedUI/dashboard/desktopUI/DesktopTodayScheduleBlock';
 import DesktopQueueOverviewBlock from '../sharedUI/dashboard/desktopUI/DesktopQueueOverviewBlock';
 import DesktopAppointmentsCalendarBlock from '../sharedUI/dashboard/desktopUI/DesktopAppointmentsCalendarBlock';
@@ -14,7 +13,6 @@ import DesktopQuickActionsBlock from '../sharedUI/dashboard/desktopUI/DesktopQui
 
 // Mobile blocks
 import MobileHeaderBlock from '../sharedUI/dashboard/mobileUI/HeaderBlock';
-import MobileGreetingBlock from '../sharedUI/dashboard/mobileUI/GreetingBlock';
 import MobileTodayScheduleBlock from '../sharedUI/dashboard/mobileUI/TodayScheduleBlock';
 import MobileQueueOverviewBlock from '../sharedUI/dashboard/mobileUI/QueueOverviewBlock';
 import MobileAppointmentsCalendarBlock from '../sharedUI/dashboard/mobileUI/AppointmentsCalendarBlock';
@@ -72,13 +70,16 @@ export default function DoctorDashboard() {
       <View style={styles.container}>
         {/* Only show DesktopHeaderBlock if not viewing profile */}
         {!showProfile && (
-          <DesktopHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
+          <DesktopHeaderBlock
+            onPressProfile={() => setShowProfile((prev) => !prev)}
+            notificationsCount={0}
+            userName={name}
+          />
         )}
         {showProfile ? (
           <ProfileScreen onClose={() => setShowProfile(false)} />
         ) : (
           <>
-            <DesktopGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
             <View style={styles.row}>
               <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
               <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
@@ -89,7 +90,7 @@ export default function DoctorDashboard() {
             </View>
             <DesktopQuickActionsBlock
               onNextPatient={() => navigation.navigate('Queue')}
-              onAddPrescription={() => {}}
+              onAddPrescription={() => navigation.navigate('Appointments')}
               onViewHistory={() => navigation.navigate('Patients')}
               onStartConsultation={() => navigation.navigate('Messages')}
             />
@@ -100,40 +101,46 @@ export default function DoctorDashboard() {
   }
 
   return (
-    <ScrollView 
-      style={styles.container}
-      contentContainerStyle={styles.mobileContent}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-      }
-    >
-      {/* Only show MobileHeaderBlock if not viewing profile */}
+    <View style={styles.container}>
+      {/* Header - Fixed at top, not scrolling */}
       {!showProfile && (
-        <MobileHeaderBlock onPressProfile={() => setShowProfile((prev) => !prev)} notificationsCount={0} />
+        <MobileHeaderBlock
+          onPressProfile={() => setShowProfile((prev) => !prev)}
+          notificationsCount={0}
+          userName={name}
+        />
       )}
+      
       {showProfile ? (
         <ProfileScreen onClose={() => setShowProfile(false)} />
       ) : (
-        <>
-          <MobileGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
+        <ScrollView 
+          style={styles.scrollContainer}
+          contentContainerStyle={styles.mobileContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        >
           <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
           <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
           <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
           <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
           <MobileQuickActionsBlock
             onNextPatient={() => navigation.navigate('Queue')}
-            onAddPrescription={() => {}}
+            onAddPrescription={() => navigation.navigate('Appointments')}
             onViewHistory={() => navigation.navigate('Patients')}
             onStartConsultation={() => navigation.navigate('Messages')}
           />
-        </>
+        </ScrollView>
       )}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F0F4F8' },
+  scrollContainer: { flex: 1 },
   mobileContent: { paddingBottom: 24 },
   row: { flexDirection: 'row', paddingHorizontal: 16, gap: 12, marginBottom: 12 },
 });

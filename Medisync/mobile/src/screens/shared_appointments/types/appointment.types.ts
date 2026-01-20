@@ -11,6 +11,7 @@ export enum AppointmentStatus {
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED',
   RESCHEDULED = 'RESCHEDULED',
+  EXPIRED = 'EXPIRED',
 }
 
 // User roles
@@ -167,6 +168,8 @@ export interface AppointmentStats {
   pending: number;
   approved: number;
   rejected: number;
+  expired: number;
+  rescheduled: number;
   todayCount: number;
   thisWeekCount: number;
 }
@@ -406,6 +409,7 @@ export const getAppointmentStatusColor = (status: AppointmentStatus): string => 
     [AppointmentStatus.APPROVED]: '#10B981',
     [AppointmentStatus.REJECTED]: '#EF4444',
     [AppointmentStatus.RESCHEDULED]: '#F59E0B',
+    [AppointmentStatus.EXPIRED]: '#9CA3AF', // Gray for expired
   };
   
   return statusColors[status] || '#6B7280';
@@ -422,6 +426,7 @@ export const getAppointmentStatusLabel = (status: AppointmentStatus): string => 
     [AppointmentStatus.APPROVED]: 'Approved',
     [AppointmentStatus.REJECTED]: 'Rejected',
     [AppointmentStatus.RESCHEDULED]: 'Rescheduled',
+    [AppointmentStatus.EXPIRED]: 'Expired',
   };
   
   return statusLabels[status] || 'Unknown';

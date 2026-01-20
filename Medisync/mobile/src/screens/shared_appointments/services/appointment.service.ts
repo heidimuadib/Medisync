@@ -524,6 +524,8 @@ class AppointmentService {
           pending: appointments.filter(apt => apt.status === 'PENDING').length,
           approved: appointments.filter(apt => apt.status === 'APPROVED').length,
           rejected: appointments.filter(apt => apt.status === 'REJECTED').length,
+          expired: appointments.filter(apt => apt.status === 'EXPIRED').length,
+          rescheduled: appointments.filter(apt => apt.status === 'RESCHEDULED').length,
           todayCount: appointments.filter(apt => {
             const today = new Date().toISOString().split('T')[0];
             return apt.appointmentDate === today;
@@ -561,17 +563,11 @@ class AppointmentService {
 
   // Get pending appointments for approval
   async getPendingAppointments(): Promise<StaffAppointment[]> {
-    try {
-      const headers = await getAuthHeaders();
-      const response = await axios.get<{ appointments: StaffAppointment[] }>(
-        `${this.baseUrl}/staff/appointments/pending`,
-        headers
-      );
-
-      return response.data.appointments.map(this.normalizeStaffAppointment);
-    } catch (error) {
-      throw handleApiError(error);
-    }
+    // Reuse the main staff appointments endpoint with a PENDING status filter.
+    // This avoids relying on a dedicated "/staff/appointments/pending" route
+    // that does not exist on the backend.
+    const response = await this.getStaffAppointments({ status: 'PENDING' as any }, 1, 200);
+    return response.appointments;
   }
 
   // Approve appointment

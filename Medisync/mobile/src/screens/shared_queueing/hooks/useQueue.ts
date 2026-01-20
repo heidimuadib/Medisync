@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Alert } from 'react-native';
 import { useSocket } from '../../../context/SocketContext';
 import {
@@ -38,7 +38,7 @@ export const useDoctorQueue = (
 ): UseQueueReturn<DoctorQueueEntry> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
   const { socket } = useSocket();
-  
+
   const [queue, setQueue] = useState<DoctorQueueEntry[]>([]);
   const [stats, setStats] = useState<DoctorQueueStats>({
     total: 0,
@@ -71,7 +71,7 @@ export const useDoctorQueue = (
       setError(null);
 
       const response = await queueService.getDoctorQueue(filters, pageNum, 20);
-      
+
       if (reset) {
         setQueue(response.queue);
         setStats(response.stats);
@@ -194,7 +194,7 @@ export const usePatientQueue = (
   options: { autoRefresh?: boolean; refreshInterval?: number; initialLoad?: boolean; pendingAction?: 'join' | 'leave' | null } = {}
 ): UseQueueReturn<PatientQueueEntry> => {
   const { autoRefresh = false, refreshInterval = 30000, initialLoad = true, pendingAction } = options;
-  
+
   const [queue, setQueue] = useState<PatientQueueEntry[]>([]);
   const [stats, setStats] = useState<PatientQueueStats>({
     total: 0,
@@ -214,18 +214,21 @@ export const usePatientQueue = (
   const [filters, setFilters] = useState<PatientQueueFilters>(initialFilters);
   const [hasMore, setHasMore] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  // Store the last join/leave/poll request ID
-  const [lastActionId, setLastActionId] = useState(0);
+  // Store the last join/leave/poll request ID using ref to avoid closure staleness
+  const lastActionIdRef = useRef(0);
   // Track if a join/leave/queue request is in progress
   const [actionPending, setActionPending] = useState(false);
 
   // Unified loadQueue with race protection
   const loadQueue = useCallback(async (page = 1, reset = false) => {
     const thisRequestId = ++globalPatientQueueRequestToken;
-    setLastActionId(thisRequestId);
+    lastActionIdRef.current = thisRequestId;
+
     setActionPending(true);
     try {
-      setLoading(true);
+      if (reset) {
+        setLoading(true);
+      }
       setError(null);
       // Main fetch
       const queueStatus = await queueService.getPatientQueueStatus();
@@ -234,15 +237,15 @@ export const usePatientQueue = (
       if (queueStatus && queueStatus.joined) {
         try {
           queueListData = await queueService.getPatientQueueList();
-        } catch (error) {}
+        } catch (error) { }
       }
-      // --- Race protect: only update state if this is the most recent call or is joined:true
-      if (thisRequestId < lastActionId && !queueStatus.joined) {
-        // Ignore this result, newer request already happened or joined:true exists
-        setLoading(false);
-        setActionPending(false);
+
+      // --- Race protect: strictly check against the current ref value
+      // If a newer request started while we were fetching, discard this result
+      if (thisRequestId < lastActionIdRef.current) {
         return;
       }
+
       if (queueStatus && queueStatus.joined) {
         // Map API response to expected format
         const resolvedId = queueStatus.id || queueStatus.queueEntryId || queueStatus.queue_id;
@@ -274,7 +277,7 @@ export const usePatientQueue = (
           nowServing: queueStatus.nowServing ? parseInt(queueStatus.nowServing.replace('MS-', '')) : null,
           nowServingConsultationStartTime: (() => {
             if (!queueListData.queue || queueListData.queue.length === 0) return null;
-            const serving = queueListData.queue.find((p:any)=>p.status==="SERVING");
+            const serving = queueListData.queue.find((p: any) => p.status === "SERVING");
             return serving ? (serving.consultationStartTime || serving.consultation_start_time) : null;
           })(),
           patientId: queueStatus.patientId || null,
@@ -282,16 +285,16 @@ export const usePatientQueue = (
           // Next/upcoming from full list
           nextPatient: (() => {
             if (!queueListData.queue || queueListData.queue.length === 0) return null;
-            const next = queueListData.queue.find((p:any)=>p.status!=="SERVING");
-            return next ? {queueNumber: next.queueNumber, isYou: next.patientUserId===queueStatus.patientUserId} : null;
+            const next = queueListData.queue.find((p: any) => p.status !== "SERVING");
+            return next ? { queueNumber: next.queueNumber, isYou: next.patientUserId === queueStatus.patientUserId } : null;
           })(),
           upcoming: (() => {
             if (!queueListData.queue || queueListData.queue.length === 0) return [];
-            const next = queueListData.queue.find((p:any)=>p.status!=="SERVING");
-            return queueListData.queue.filter((p:any)=>p.status!=="SERVING"&&p.id!==next?.id).map((p:any)=>({queueNumber:p.queueNumber}));
+            const next = queueListData.queue.find((p: any) => p.status !== "SERVING");
+            return queueListData.queue.filter((p: any) => p.status !== "SERVING" && p.id !== next?.id).map((p: any) => ({ queueNumber: p.queueNumber }));
           })(),
-          joined:true,
-          queueList: queueListData.queue||[],
+          joined: true,
+          queueList: queueListData.queue || [],
         };
         setQueue([mappedQueueStatus]);
         setStats({
@@ -302,19 +305,20 @@ export const usePatientQueue = (
           serving: queueStatus.status === QueueStatus.SERVING ? 1 : 0,
           done: queueStatus.status === QueueStatus.DONE ? 1 : 0,
           cancelled: queueStatus.status === QueueStatus.CANCELLED ? 1 : 0,
-          walkInCount: (queueStatus.queueType||queueStatus.type)===QueueType.WALK_IN?1:0,
-          scheduledCount:(queueStatus.queueType||queueStatus.type)===QueueType.SCHEDULED?1:0,
-          myPosition:queueStatus.peopleAhead?queueStatus.peopleAhead+1:1,
-          estimatedWaitTime:queueStatus.etaMinutes,
-          isNext:queueStatus.peopleAhead===0,
+          walkInCount: (queueStatus.queueType || queueStatus.type) === QueueType.WALK_IN ? 1 : 0,
+          scheduledCount: (queueStatus.queueType || queueStatus.type) === QueueType.SCHEDULED ? 1 : 0,
+          myPosition: queueStatus.peopleAhead ? queueStatus.peopleAhead + 1 : 1,
+          estimatedWaitTime: queueStatus.etaMinutes,
+          isNext: queueStatus.peopleAhead === 0,
         });
         setLoading(false);
         setActionPending(false);
         return;
       } else {
         // Only allow status=left if newest AND no join/leave just happened AND no pending action
-        if (thisRequestId >= lastActionId && !actionPending && !pendingAction) {
-          const emptyStatus = {joined: false,message: 'Patient not in any queue'};
+        // Note: We already checked thisRequestId < lastActionIdRef.current above, so we are the newest.
+        if (!actionPending && !pendingAction) {
+          const emptyStatus = { joined: false, message: 'Patient not in any queue' };
           setQueue([emptyStatus as any]);
           setStats({
             total: 0,
@@ -336,30 +340,35 @@ export const usePatientQueue = (
         setActionPending(false);
         return;
       }
-    } catch (e:any) {
+    } catch (e: any) {
       setError(e);
       setLoading(false);
       setActionPending(false);
     }
-  }, [filters, lastActionId, actionPending]);
+  }, [filters, actionPending, pendingAction]);
 
   // Always call latest loadQueue after join/leave
-  const refreshQueue = useCallback(async () => {
-    await loadQueue(1,true);
-  },[loadQueue]);
+  const refreshQueue = useCallback(async (silent = false) => {
+    try {
+      await loadQueue(1, !silent);
+    } catch (error) {
+      console.error('[usePatientQueue] refreshQueue error:', error);
+      // Don't re-throw - let the caller handle it gracefully
+    }
+  }, [loadQueue]);
 
   // Socket/interval: always ignore old/stale changes
-  useEffect(()=>{refreshQueue();},[filters]);
+  useEffect(() => { refreshQueue(true); }, [filters]);
 
-  useEffect(()=>{
-    if(!autoRefresh) return;
-    const interval=setInterval(()=>{refreshQueue();},refreshInterval);
-    return()=>clearInterval(interval);
-  },[autoRefresh,refreshInterval,refreshQueue]);
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const interval = setInterval(() => { refreshQueue(true); }, refreshInterval);
+    return () => clearInterval(interval);
+  }, [autoRefresh, refreshInterval, refreshQueue]);
 
   // Return
   return {
-    status: queue[0]||{},
+    status: queue[0] || {},
     queue,
     stats,
     loading,
@@ -377,7 +386,7 @@ export const useStaffQueue = (
 ): UseQueueReturn<StaffQueueEntry> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
   const { socket } = useSocket();
-  
+
   const [queue, setQueue] = useState<StaffQueueEntry[]>([]);
   const [stats, setStats] = useState<StaffQueueStats>({
     total: 0,
@@ -409,7 +418,7 @@ export const useStaffQueue = (
       setError(null);
 
       const response = await queueService.getStaffQueue(filters, pageNum, 20);
-      
+
       if (reset) {
         setQueue(response.queue);
         setStats(response.stats);
@@ -479,10 +488,14 @@ export const useStaffQueue = (
     // Listen for queue status updates
     socket.on('queue:status_update', handleQueueStatusUpdate);
     socket.on('queue:patient_joined', handlePatientJoined);
+    socket.on('queue:patient:joined', handlePatientJoined); // Legacy
+    socket.on('queue:update', handlePatientJoined); // General update
 
     return () => {
       socket.off('queue:status_update', handleQueueStatusUpdate);
       socket.off('queue:patient_joined', handlePatientJoined);
+      socket.off('queue:patient:joined', handlePatientJoined);
+      socket.off('queue:update', handlePatientJoined);
     };
   }, [socket, refreshQueue]);
 
@@ -522,7 +535,7 @@ export const useQueueActions = (userRole: UserRole) => {
 
   const markAsFinished = useCallback(async (queueEntryId: string) => {
     if (userRole !== UserRole.DOCTOR) return;
-    
+
     try {
       setLoading(true);
       setError(null);
@@ -538,7 +551,7 @@ export const useQueueActions = (userRole: UserRole) => {
 
   const joinQueue = useCallback(async (doctorId: string, reasonForVisit?: string, patientId?: string) => {
     if (userRole !== UserRole.PATIENT) return;
-    
+
     try {
       setLoading(true);
       setError(null);
@@ -555,7 +568,7 @@ export const useQueueActions = (userRole: UserRole) => {
 
   const leaveQueue = useCallback(async () => {
     if (userRole !== UserRole.PATIENT) return;
-    
+
     try {
       setLoading(true);
       setError(null);
@@ -572,7 +585,7 @@ export const useQueueActions = (userRole: UserRole) => {
 
   const confirmReady = useCallback(async (queueEntryId: string) => {
     if (userRole !== UserRole.PATIENT) return;
-    
+
     try {
       setLoading(true);
       setError(null);

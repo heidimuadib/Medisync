@@ -26,9 +26,9 @@ export default function Logo({ size = 'medium', showSubtitle = true, style }: Lo
 
   return (
     <View style={[styles.container, style]}>
-      <Text style={getTitleStyle()}>MediSync</Text>
+      <Text style={getTitleStyle()}>GYS Pharma</Text>
       {showSubtitle && (
-        <Text style={getSubtitleStyle()}>Your Health, Simplified</Text>
+        <Text style={getSubtitleStyle()}>Healthcare Management System</Text>
       )}
     </View>
   );

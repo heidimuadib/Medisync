@@ -201,7 +201,7 @@ const Sidebar: React.FC = () => {
       }}>
         <List disablePadding>
           {/* Admin (MediSync) Section */}
-          {(user?.role === 'ADMIN' || user?.role === 'INVENTORY_ADMIN') && (
+          {(user?.role === 'ADMIN' || user?.role === 'SUPERADMIN') && (
             <Box sx={{ mb: 2 }}>
               {!collapsed && (
                 <Typography
@@ -322,7 +322,7 @@ const Sidebar: React.FC = () => {
           )}
 
           {/* Inventory Section */}
-          {(user?.role === 'ADMIN' || user?.role === 'INVENTORY_ADMIN') && (
+          {(user?.role === 'INVENTORY_ADMIN' || user?.role === 'SUPERADMIN') && (
             <Box sx={{ mb: 2 }}>
               {!collapsed && (
                 <Typography
@@ -443,7 +443,7 @@ const Sidebar: React.FC = () => {
           )}
 
           {/* POS Section */}
-          {(user?.role === 'ADMIN' || user?.role === 'POS_ADMIN') && (
+          {(user?.role === 'POS_ADMIN' || user?.role === 'SUPERADMIN') && (
             <Box sx={{ mb: 2 }}>
               {!collapsed && (
                 <Typography

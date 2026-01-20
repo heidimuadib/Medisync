@@ -254,7 +254,8 @@ export const sendPushNotification = async (
   userId: string,
   title: string,
   message: string,
-  data?: any
+  data?: any,
+  notificationType: string = 'QUEUE_UPDATE'
 ): Promise<boolean> => {
   try {
     const userToken = await getBestUserPushToken(userId);
@@ -297,8 +298,8 @@ export const sendPushNotification = async (
             console.log(`[NOTIFY] FCM push sent for user ${userId}`);
             await pool.query(
               `INSERT INTO notifications (user_id, notification_type, title, message, created_at, updated_at) 
-               VALUES ($1, 'QUEUE_UPDATE', $2, $3, NOW(), NOW())`,
-              [userId, title, message]
+               VALUES ($1, $2, $3, $4, NOW(), NOW())`,
+              [userId, notificationType, title, message]
             );
             return true;
           }
@@ -330,8 +331,8 @@ export const sendPushNotification = async (
           console.log(`[NOTIFY] Expo push sent for user ${userId}`);
           await pool.query(
             `INSERT INTO notifications (user_id, notification_type, title, message, created_at, updated_at) 
-             VALUES ($1, 'QUEUE_UPDATE', $2, $3, NOW(), NOW())`,
-            [userId, title, message]
+             VALUES ($1, $2, $3, $4, NOW(), NOW())`,
+            [userId, notificationType, title, message]
           );
           return true;
         } else {

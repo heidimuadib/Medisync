@@ -1,8 +1,21 @@
-import { useCallback, useMemo, useState, useEffect } from 'react';
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import axios from 'axios';
 import { useAuth } from '../../../context/AuthContext';
 import { usePatient } from '../../../context/PatientContext';
+import { useSocket } from '../../../context/SocketContext';
+
+// Web navigation hook (only imported on web)
+let useNavigate: any = null;
+if (Platform.OS === 'web') {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    useNavigate = require('react-router-dom').useNavigate;
+  } catch (e) {
+    // react-router-dom not available
+  }
+}
 import { getApiUrl } from '../../../utils/networkConfig';
 import { secureStorage } from '../../../utils/secureStorage';
 import { queueService } from '../../shared_queueing/services/queue.service';
@@ -28,8 +41,27 @@ async function fetchProfileCompletionStatus() {
 }
 
 export function usePatientDashboard() {
-  const navigation = useNavigation();
+  // Platform-aware navigation
+  const nativeNavigation = Platform.OS !== 'web' ? useNavigation() : null;
+  const webNavigate = Platform.OS === 'web' && useNavigate ? useNavigate() : null;
+  
+  const navigate = useCallback((screen: string, params?: any) => {
+    if (Platform.OS === 'web' && webNavigate) {
+      // Web routes are lowercase with dashes
+      const webRoutes: Record<string, string> = {
+        'Queue': '/queue',
+        'Appointments': '/appointments',
+        'PatientProfileSettingsScreen': '/profile',
+        'PatientManagementScreen': '/patient-management',
+      };
+      webNavigate(webRoutes[screen] || `/${screen.toLowerCase()}`, { state: params });
+    } else if (nativeNavigation) {
+      (nativeNavigation as any).navigate(screen, params);
+    }
+  }, [nativeNavigation, webNavigate]);
+
   const { user } = useAuth();
+  const { socket, isConnected } = useSocket();
   const {
     selectedPatient,
     hasMultiplePatients,
@@ -48,27 +80,115 @@ export function usePatientDashboard() {
   const [appointments, setAppointments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // Track last socket update to prevent stale reads
+  const lastSocketUpdateRef = useRef<number>(0);
+
   // Load queue status
   const refreshQueue = useCallback(async () => {
     try {
       const status = await queueService.getPatientQueueStatus();
+      
+      // If we recently received a socket update (within 5s) saying we ARE in queue,
+      // but the fetch says we ARE NOT, trust the socket update (DB might be lagging)
+      if (!status?.joined && Date.now() - lastSocketUpdateRef.current < 5000) {
+        console.log('[Dashboard] Ignoring stale empty read (trusting socket)');
+        return;
+      }
+      
       setQueueStatus(status);
     } catch (error) {
       console.error('Error loading queue status:', error);
-      setQueueStatus(null);
+      // Only clear status if we're not in the "sticky" window
+      if (Date.now() - lastSocketUpdateRef.current >= 5000) {
+        setQueueStatus(null);
+      }
     }
   }, []);
 
-  // Load appointments
+  // Load appointments (APPROVED and PENDING)
   const refreshAppointments = useCallback(async () => {
     try {
-      const response = await appointmentService.getPatientAppointments({ status: 'SCHEDULED' }, 1, 20);
-      setAppointments(response.appointments || []);
+      // Fetch all upcoming appointments (APPROVED and PENDING status)
+      const [approvedRes, pendingRes] = await Promise.all([
+        appointmentService.getPatientAppointments({ status: 'APPROVED' }, 1, 20),
+        appointmentService.getPatientAppointments({ status: 'PENDING' }, 1, 20),
+      ]);
+      const allAppointments = [
+        ...(approvedRes.appointments || []),
+        ...(pendingRes.appointments || []),
+      ];
+      console.log('[Dashboard] Loaded appointments:', allAppointments.length, allAppointments);
+      setAppointments(allAppointments);
     } catch (error) {
       console.error('Error loading appointments:', error);
       setAppointments([]);
     }
   }, []);
+
+  // Listen for real-time queue updates (e.g. added by admin)
+  useEffect(() => {
+    if (!socket || !isConnected || !user?.id) return;
+
+    // Ensure we are joined to our own patient room
+    socket.emit('join', { room: `queue:patient:${user.id}` });
+
+    const handleQueueUpdate = async (data: any) => {
+      console.log('[Dashboard] Received queue update:', data);
+
+      // Verify this update is for us
+      if (data.patientUserId && data.patientUserId !== user.id) {
+        return;
+      }
+
+      // Optimistic update: ONLY if it looks like a join/add event
+      // Check for specific message or queue status 'WAITING'
+      const isJoinEvent = data.message?.includes('added') || 
+                          data.queueEntry?.status === 'WAITING';
+
+      if (data.queueEntry && isJoinEvent) {
+        // Mark that we have a fresh socket update so we can trust it over stale DB reads
+        lastSocketUpdateRef.current = Date.now();
+
+        const q = data.queueEntry;
+        const optimisticStatus = {
+          joined: true,
+          id: q.id,
+          doctorId: q.doctor_id || q.doctorId,
+          queueType: q.queue_type || q.queueType || 'walk-in',
+          queueNumber: `MS-${q.queue_number || q.queueNumber}`,
+          status: q.status || 'WAITING',
+          reasonForVisit: q.reason_for_visit || q.reasonForVisit,
+          checkInTime: q.check_in_time || q.checkInTime || new Date().toISOString(),
+          peopleAhead: 0, 
+          etaMinutes: 0,
+          doctor: {
+            specialization: 'Updating...',
+            firstName: '',
+            lastName: ''
+          }
+        };
+        console.log('[Dashboard] Optimistic update:', optimisticStatus);
+        setQueueStatus(optimisticStatus);
+      }
+      
+      // Aggressive refresh
+      await refreshQueue();
+      setTimeout(refreshQueue, 1000);
+      setTimeout(refreshQueue, 2000);
+      setTimeout(refreshQueue, 3000);
+    };
+
+    // Listen for specific patient added event (targeted) and general join (if broadcasted)
+    socket.on('queue:patient_added', handleQueueUpdate);
+    socket.on('queue:patient:joined', handleQueueUpdate); 
+    socket.on('queue:status_changed', handleQueueUpdate); // Also listen for status changes
+
+    return () => {
+      socket.off('queue:patient_added', handleQueueUpdate);
+      socket.off('queue:patient:joined', handleQueueUpdate);
+      socket.off('queue:status_changed', handleQueueUpdate);
+    };
+  }, [socket, isConnected, refreshQueue, user?.id]);
 
   // Load data on mount - only once
   useEffect(() => {
@@ -94,8 +214,16 @@ export function usePatientDashboard() {
 
     loadData();
 
+    // Fallback polling every 5 seconds to ensure data is fresh
+    const intervalId = setInterval(() => {
+      if (mounted) {
+        refreshQueue();
+      }
+    }, 5000);
+
     return () => {
       mounted = false;
+      clearInterval(intervalId);
     };
   }, []); // Empty deps - only run once on mount
 
@@ -207,7 +335,7 @@ export function usePatientDashboard() {
           setShowProfileModal(true);
           return;
         }
-        navigation.navigate('Queue');
+        navigate('Queue');
       } catch (error) {
         console.error('Error joining queue:', error);
         setModalActionType('queue');
@@ -216,7 +344,7 @@ export function usePatientDashboard() {
     };
 
     handleActionWithPatientSelection('queue', action);
-  }, [handleActionWithPatientSelection, navigation]);
+  }, [handleActionWithPatientSelection, navigate]);
 
   const handleViewQueue = useCallback(() => {
     const action = async () => {
@@ -227,7 +355,7 @@ export function usePatientDashboard() {
           setShowProfileModal(true);
           return;
         }
-        navigation.navigate('Queue');
+        navigate('Queue');
       } catch (error) {
         console.error('Error viewing queue:', error);
         setModalActionType('queue');
@@ -236,37 +364,37 @@ export function usePatientDashboard() {
     };
 
     handleActionWithPatientSelection('queue', action);
-  }, [handleActionWithPatientSelection, navigation]);
+  }, [handleActionWithPatientSelection, navigate]);
 
   const handleReschedule = useCallback(() => {
     handleActionWithPatientSelection('booking', () => {
-      navigation.navigate('Appointments');
+      navigate('Appointments');
     });
-  }, [handleActionWithPatientSelection, navigation]);
+  }, [handleActionWithPatientSelection, navigate]);
 
   const handleViewAppointment = useCallback(async () => {
     const isComplete = await ensurePatientProfileIsComplete('booking');
     if (isComplete) {
-      navigation.navigate('Appointments');
+      navigate('Appointments');
     }
-  }, [ensurePatientProfileIsComplete, navigation]);
+  }, [ensurePatientProfileIsComplete, navigate]);
 
   const handleCompleteProfile = useCallback(() => {
     if (!selectedPatient) return;
 
-    navigation.navigate('PatientProfileSettingsScreen', {
+    navigate('PatientProfileSettingsScreen', {
       patientId: selectedPatient.id,
       patientName: `${selectedPatient.first_name} ${selectedPatient.last_name}`,
     });
-  }, [navigation, selectedPatient]);
+  }, [navigate, selectedPatient]);
 
   const handleLogMedicine = useCallback(() => {
     console.log('Log medicine pressed');
   }, []);
 
   const navigateToPatientManagement = useCallback(() => {
-    navigation.navigate('PatientManagementScreen');
-  }, [navigation]);
+    navigate('PatientManagementScreen');
+  }, [navigate]);
 
   const closeProfileModal = useCallback(() => {
     setShowProfileModal(false);
