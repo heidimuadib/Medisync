@@ -1,0 +1,171 @@
+import axios from 'axios';
+import { io, Socket } from 'socket.io-client';
+import { getApiUrl, getSocketUrl } from '../../../utils/networkConfig';
+import type { Message } from '../types/chat.types';
+
+const getToken = async (): Promise<string | null> => {
+	// Try localStorage first (web)
+	if (typeof window !== 'undefined' && (window as any).localStorage) {
+		try {
+			return localStorage.getItem('access_token') || localStorage.getItem('token');
+		} catch {
+			return null;
+		}
+	}
+
+	// Then try SecureStore (native)
+	try {
+		const SecureStore: any = await import('expo-secure-store');
+		const getItemAsync = SecureStore?.getItemAsync || SecureStore?.default?.getItemAsync;
+		if (typeof getItemAsync === 'function') {
+			return (await getItemAsync('access_token')) || (await getItemAsync('token'));
+		}
+	} catch { }
+
+	return null;
+};
+
+// HTTP API for sending messages with clean structure
+export async function sendMessageViaAPI(data: {
+	receiverId: string;
+	messageText: string;
+	sentViaStaffId?: string;
+}): Promise<any> {
+	const token = await getToken();
+	if (!token) throw new Error('No authentication token');
+
+	const payload = {
+		receiver_id: data.receiverId,
+		content: data.messageText,
+		sent_via_staff_id: data.sentViaStaffId, // Clean structure - only this field
+	};
+
+	try {
+		const response = await axios.post(getApiUrl('/chat/messages'), payload, {
+			headers: { Authorization: `Bearer ${token}` }
+		});
+		return response.data;
+	} catch (error) {
+		console.error('Failed to send message via API:', error);
+		throw error;
+	}
+}
+
+export async function fetchMessages(otherUserId: string, page: number = 1, limit: number = 50, sentViaStaffId?: string): Promise<{ messages: Message[], pagination: any }> {
+	const token = await getToken();
+	if (!token) return { messages: [], pagination: { hasMore: false } };
+
+	const params: any = { page, limit };
+	if (sentViaStaffId) {
+		params.sentViaStaffId = sentViaStaffId;
+	}
+
+	const res = await axios.get(getApiUrl(`/chat/messages/${otherUserId}`), {
+		headers: { Authorization: `Bearer ${token}` },
+		params
+	});
+
+	const data = res.data;
+	console.log('🔍 fetchMessages raw data', JSON.stringify(data)?.slice(0, 500));
+	// Backend should return { messages: [...] }, but add safe fallbacks in case shape changes
+	let messages: any[] = [];
+	if (Array.isArray(data?.messages)) {
+		messages = data.messages;
+	} else if (Array.isArray(data)) {
+		messages = data; // direct array response fallback
+	} else if (Array.isArray((data as any)?.data?.messages)) {
+		messages = (data as any).data.messages; // nested data.messages fallback
+	}
+	console.log('🔍 fetchMessages parsed messages count', messages.length);
+	if (messages.length > 0) {
+		console.log('🔍 fetchMessages first message sample', JSON.stringify(messages[0], null, 2)?.slice(0, 300));
+	}
+
+	return {
+		messages: messages.map((m: any) => {
+			// Get timestamp from various possible fields
+			let timestamp = m.created_at ?? m.timestamp ?? m.sent_at;
+
+			// Ensure timestamp is in ISO string format
+			if (timestamp) {
+				try {
+					if (timestamp instanceof Date) {
+						timestamp = timestamp.toISOString();
+					} else if (typeof timestamp === 'string') {
+						// Validate it's a valid date string
+						const date = new Date(timestamp);
+						if (!isNaN(date.getTime())) {
+							timestamp = date.toISOString();
+						} else {
+							timestamp = new Date().toISOString(); // Fallback to current time
+						}
+					} else {
+						timestamp = new Date().toISOString(); // Fallback to current time
+					}
+				} catch (error) {
+					timestamp = new Date().toISOString(); // Fallback to current time
+				}
+			} else {
+				// No timestamp provided, use current time
+				timestamp = new Date().toISOString();
+			}
+
+			const computedIsRead = Boolean(m.is_read ?? m.isRead);
+			return {
+				id: String(m.id),
+				senderId: String(m.sender_id ?? m.senderId),
+				receiverId: String(m.recipient_user_id ?? m.receiver_id ?? m.receiverId),
+				content: m.content ?? m.messageText,
+				imageUrl: m.image_url ?? m.imageUrl,
+				fileUrl: m.file_url ?? m.fileUrl,
+				fileName: m.file_name ?? m.fileName,
+				audioUrl: m.audio_url ?? m.audioUrl,
+				duration: m.duration,
+				timestamp: timestamp,
+				isRead: computedIsRead,
+				status: computedIsRead ? 'read' : 'delivered',
+				senderName: m.sender_name ?? m.senderName,
+				senderAvatar: m.sender_avatar ?? m.senderAvatar,
+				// Clean structure - only sent_via_staff_id from messages table
+				sentViaStaffId: m.sent_via_staff_id,
+				recipientRole: m.recipient_role, // from message_recipients join
+			};
+		}),
+		pagination: data.pagination || { hasMore: false }
+	};
+}
+
+// Legacy function for backward compatibility
+export async function fetchMessagesLegacy(otherUserId: string): Promise<Message[]> {
+	const result = await fetchMessages(otherUserId, 1, 50);
+	return result.messages;
+}
+
+export async function createSocket(): Promise<Socket | null> {
+	const token = await getToken();
+	if (!token) return null;
+	return io(getSocketUrl(), { auth: { token } });
+}
+
+export function buildRoomId(a: string | number, b: string | number): string {
+	const sorted = [String(a), String(b)].sort();
+	return `chat_${sorted[0]}_${sorted[1]}`;
+}
+
+// Soft delete for me
+export async function deleteMessageForMe(messageId: string): Promise<void> {
+	const token = await getToken();
+	if (!token) throw new Error('No authentication token');
+	await axios.delete(getApiUrl(`/chat/messages/${messageId}/me`), {
+		headers: { Authorization: `Bearer ${token}` }
+	});
+}
+
+// Soft delete for everyone (sender only)
+export async function deleteMessageForEveryone(messageId: string): Promise<void> {
+	const token = await getToken();
+	if (!token) throw new Error('No authentication token');
+	await axios.delete(getApiUrl(`/chat/messages/${messageId}/everyone`), {
+		headers: { Authorization: `Bearer ${token}` }
+	});
+}

@@ -1,0 +1,369 @@
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import { Ticket, Calendar, MessageCircle, Users, User, LogOut, Phone } from 'lucide-react-native';
+import { LucideIcon } from 'lucide-react-native';
+import { useAuth } from '../../context/AuthContext.web';
+import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
+import { StaffMessagesScreen } from '../../screens/STAFF/messages';
+import { StaffProfileScreen } from '../../screens/STAFF/profile';
+import { StaffQueueScreen } from '../../screens/STAFF/queueing';
+import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
+import StaffCallScreen from '../../screens/STAFF/calls/CallScreen';
+import { usePendingAppointments } from '../../screens/shared_appointments/hooks/useAppointments';
+
+interface MenuItem {
+  id: 'appointments' | 'queue' | 'messages' | 'profile' | 'patients';
+  label: string;
+  icon: LucideIcon;
+  component: React.ComponentType;
+}
+
+const allMenuItems: MenuItem[] = [
+  { id: 'queue', label: 'Queue', icon: Ticket, component: StaffQueueScreen },
+  { id: 'appointments', label: 'Appointments', icon: Calendar, component: StaffAppointmentScreen },
+  { id: 'messages', label: 'Messages', icon: MessageCircle, component: StaffMessagesScreen },
+  { id: 'patients', label: 'Patients', icon: Users, component: PatientListScreen },
+  { id: 'profile', label: 'Profile', icon: User, component: StaffProfileScreen },
+];
+
+function NavigatorInner() {
+  const [activeScreen, setActiveScreen] = useState<MenuItem['id'] | 'call'>('queue');
+  const [callParams, setCallParams] = useState<{ targetId: string; targetName: string } | null>(null);
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
+  const { user, logout } = useAuth();
+
+  const { appointments: pendingAppointments } = usePendingAppointments();
+  const pendingCount = pendingAppointments?.length ?? 0;
+
+  const handleNavigateToCall = (targetId: string, targetName: string) => {
+    setCallParams({ targetId, targetName });
+    setActiveScreen('call');
+  };
+
+  const handleEndCall = () => {
+    setActiveScreen('messages');
+    setCallParams(null);
+  };
+
+  const ActiveComponent = activeScreen === 'call' 
+    ? () => <StaffCallScreen 
+        route={{ params: { targetId: callParams?.targetId, targetName: callParams?.targetName, type: 'video' } }} 
+        navigation={{ goBack: handleEndCall }}
+      />
+    : (allMenuItems.find(item => item.id === activeScreen)?.component || StaffQueueScreen);
+
+  const handleLogout = async () => {
+    const confirmed = window.confirm('Are you sure you want to logout?');
+    if (!confirmed) return;
+    try {
+      await logout();
+    } catch (error) {
+      console.error('Logout error:', error);
+      alert('Logout failed. Please try again.');
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Top Navigation Bar - Only show on desktop */}
+      {!isMobile && (
+        <View style={styles.topNav}>
+          <View style={styles.topNavHeader}>
+            <Text style={styles.appTitle}>MediSync</Text>
+            <Text style={styles.appSubtitle}>Staff Portal</Text>
+          </View>
+          
+          <View style={styles.topNavMenu}>
+            {allMenuItems.map((item) => {
+              const Icon = item.icon;
+              const showBadge = item.id === 'appointments' && pendingCount > 0;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.topNavItem,
+                    activeScreen === item.id && styles.activeTopNavItem
+                  ]}
+                  onPress={() => setActiveScreen(item.id)}
+                >
+                  <View style={{ position: 'relative', marginRight: 6 }}>
+                    <Icon 
+                      size={14} 
+                      {...({ color: activeScreen === item.id ? '#2563eb' : '#64748b' } as any)}
+                      style={styles.topNavIcon}
+                    />
+                    {showBadge && (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: -6,
+                          right: -8,
+                          minWidth: 14,
+                          height: 14,
+                          borderRadius: 7,
+                          backgroundColor: '#EF4444',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          paddingHorizontal: 2,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: '#FFFFFF',
+                            fontSize: 9,
+                            fontWeight: '700',
+                          }}
+                          numberOfLines={1}
+                        >
+                          {pendingCount > 99 ? '99+' : String(pendingCount)}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={[
+                    styles.topNavLabel,
+                    activeScreen === item.id && styles.activeTopNavLabel
+                  ]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={styles.topNavActions}>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
+            >
+              <LogOut size={14} {...({ color: '#ef4444' } as any)} style={styles.logoutIcon} />
+              <Text style={styles.logoutText}>Logout</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* Main Content */}
+      <View style={[
+        styles.main, 
+        isMobile && styles.mobileMain,
+        !isMobile && styles.desktopMain
+      ]}>
+        {activeScreen === 'call' && callParams ? (
+          <StaffCallScreen 
+            route={{ params: { targetId: callParams.targetId, targetName: callParams.targetName, type: 'video' } }} 
+            navigation={{ goBack: handleEndCall }}
+          />
+        ) : activeScreen === 'messages' ? (
+          <StaffMessagesScreen onNavigateToCall={handleNavigateToCall} />
+        ) : (
+          <ActiveComponent />
+        )}
+      </View>
+
+      {/* Bottom Navigation Bar - Only show on mobile */}
+      {isMobile && (
+        <View style={styles.bottomNav}>
+          {allMenuItems.map((item) => {
+            const Icon = item.icon;
+            const showBadge = item.id === 'appointments' && pendingCount > 0;
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={[
+                  styles.bottomNavItem,
+                  activeScreen === item.id && styles.activeBottomNavItem
+                ]}
+                onPress={() => setActiveScreen(item.id)}
+              >
+                <View style={{ position: 'relative' }}>
+                  <Icon 
+                    size={20} 
+                    {...({ color: activeScreen === item.id ? '#f59e0b' : '#64748b' } as any)}
+                    style={styles.bottomNavIcon}
+                  />
+                  {showBadge && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: -4,
+                        right: -10,
+                        minWidth: 16,
+                        height: 16,
+                        borderRadius: 8,
+                        backgroundColor: '#EF4444',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: 3,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: 10,
+                          fontWeight: '700',
+                        }}
+                        numberOfLines={1}
+                      >
+                        {pendingCount > 99 ? '99+' : String(pendingCount)}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[
+                  styles.bottomNavLabel,
+                  activeScreen === item.id && styles.activeBottomNavLabel
+                ]}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export default function StaffWebNavigator() {
+  return <NavigatorInner />;
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  topNav: {
+    backgroundColor: '#ffffff',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  topNavHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  appTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#0f172a',
+  },
+  appSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+  },
+  topNavMenu: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  topNavItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    cursor: 'pointer',
+  },
+  activeTopNavItem: {
+    backgroundColor: '#eff6ff',
+  },
+  topNavIcon: {
+    marginRight: 6,
+  },
+  topNavLabel: {
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  activeTopNavLabel: {
+    color: '#1d4ed8',
+    fontWeight: '600',
+  },
+  topNavActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.3)',
+  },
+  logoutIcon: {
+    marginRight: 6,
+  },
+  logoutText: {
+    fontSize: 13,
+    color: '#ef4444',
+    fontWeight: '500',
+  },
+  main: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  desktopMain: {
+    paddingTop: 16,
+  },
+  mobileMain: {
+    paddingBottom: 80, // Space for bottom nav
+  },
+  bottomNav: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+    paddingBottom: 8,
+    paddingTop: 8,
+    height: 70,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bottomNavItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  activeBottomNavItem: {
+    backgroundColor: 'transparent',
+  },
+  bottomNavIcon: {
+    marginBottom: 2,
+  },
+  bottomNavLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  activeBottomNavLabel: {
+    color: '#f59e0b',
+  },
+});

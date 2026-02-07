@@ -1,0 +1,1686 @@
+import { Request, Response } from 'express';
+import { pool } from '../../../config/database';
+import { socketService } from '../../../services/socket.service';
+import { sendPushNotification, getBestUserPushToken } from '../notifications/notifications.controller';
+import { sendAppointmentApprovalEmail } from '../../../services/email.service';
+import * as doctorService from '../doctor/doctor.service';
+
+export const getAllAppointments = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    // Allow both STAFF and ADMIN roles to access appointments
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') { 
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' }); 
+    }
+
+    const { status, dateFrom, dateTo, doctorName, doctorId, doctorUserId, search, showUpcoming, showPast } = req.query;
+
+    let query = `
+      SELECT 
+        a.id,
+        TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
+        a.status,
+        a.reason_for_visit,
+        a.created_at,
+        p.id as patient_id,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
+        p.phone_number as patient_phone,
+        p.date_of_birth as patient_date_of_birth,
+        p.gender as patient_gender,
+        p.address as patient_address,
+        p.relationship_to_user as patient_relationship_to_user,
+        p.user_id as patient_user_id,
+        p.email as patient_email_direct,
+        pu.email as patient_email,
+        primary_patient.first_name as primary_user_first_name,
+        primary_patient.last_name as primary_user_last_name,
+        primary_pu.email as primary_user_email,
+        primary_patient.phone_number as primary_user_phone,
+        primary_patient.address as primary_user_address,
+        primary_patient.date_of_birth as primary_user_dob,
+        primary_patient.gender as primary_user_gender,
+        d.first_name as doctor_first_name,
+        d.middle_name as doctor_middle_name,
+        d.last_name as doctor_last_name,
+        d.specialization as doctor_specialization
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      LEFT JOIN users pu ON p.user_id = pu.id
+      LEFT JOIN patients primary_patient ON (
+        -- Case 1: Dependent has user_id - find primary by same user_id
+        (p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+        OR
+        -- Case 2: Dependent has NULL user_id (partial patient) - find primary by matching email
+        (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
+      )
+      LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE 1=1
+    `;
+
+    const queryParams: any[] = [];
+    let paramCount = 0;
+
+    // Temporarily disable staff assignment filtering - all staff see all appointments
+    // Apply staff assignment filtering (only for STAFF role, not ADMIN)
+    // if (user.role === 'STAFF') {
+    //   if (staffAssignedDoctorUserId) {
+    //     // Staff is assigned to a specific doctor - only show that doctor's appointments
+    //     paramCount++;
+    //     query += ` AND d.user_id = $${paramCount}`;
+    //     queryParams.push(staffAssignedDoctorUserId);
+    //   } else {
+    //     // General staff (unassigned) - only show appointments for doctors with NO assigned staff
+    //     query += ` AND NOT EXISTS (
+    //       SELECT 1 FROM staff s
+    //       WHERE s.assigned_doctor_id = d.user_id
+    //     )`;
+    //   }
+    // }
+
+    if (status) {
+      paramCount++;
+      query += ` AND a.status = $${paramCount}`;
+      queryParams.push(status);
+    }
+
+    if (dateFrom) {
+      paramCount++;
+      query += ` AND a.appointment_date >= $${paramCount}`;
+      queryParams.push(dateFrom);
+    }
+
+    if (dateTo) {
+      paramCount++;
+      query += ` AND a.appointment_date <= $${paramCount}`;
+      queryParams.push(dateTo);
+    }
+
+    // Support filtering by doctor ID (from doctors table) or doctor user ID (from users table)
+    if (doctorId) {
+      paramCount++;
+      query += ` AND a.doctor_id = $${paramCount}`;
+      queryParams.push(doctorId);
+    } else if (doctorUserId) {
+      // Convert user ID to doctor ID
+      paramCount++;
+      query += ` AND d.user_id = $${paramCount}`;
+      queryParams.push(doctorUserId);
+    } else if (doctorName) {
+      paramCount++;
+      query += ` AND (d.first_name ILIKE $${paramCount} OR d.last_name ILIKE $${paramCount})`;
+      queryParams.push(`%${doctorName}%`);
+    }
+
+    if (search) {
+      paramCount++;
+      query += ` AND (p.first_name ILIKE $${paramCount} OR p.last_name ILIKE $${paramCount} OR p.email ILIKE $${paramCount})`;
+      queryParams.push(`%${search}%`);
+    }
+
+    query += ` ORDER BY a.appointment_date DESC`;
+
+    const result = await pool.query(query, queryParams);
+    
+    // For dependents, ensure we have primary patient info - try multiple strategies
+    const processedRows = await Promise.all(result.rows.map(async (row: any) => {
+      if (!row.patient_relationship_to_user || row.patient_relationship_to_user === 'SELF') {
+        return row;
+      }
+
+      const needsPrimaryData = !row.primary_user_first_name || !row.primary_user_phone || !row.primary_user_address;
+      if (!needsPrimaryData) {
+        return row;
+      }
+
+      const applyPrimaryRecord = async (primary: any) => {
+        if (!primary) return false;
+
+        let primaryEmail = primary.email;
+        if (primary.user_id) {
+          const userRes = await pool.query('SELECT email FROM users WHERE id = $1 LIMIT 1', [primary.user_id]);
+          if (userRes.rowCount && userRes.rowCount > 0) {
+            primaryEmail = userRes.rows[0].email;
+          }
+        }
+
+        row.primary_user_first_name = primary.first_name;
+        row.primary_user_last_name = primary.last_name;
+        row.primary_user_email = primaryEmail || primary.email;
+        row.primary_user_phone = primary.phone_number;
+        row.primary_user_address = primary.address;
+        row.primary_user_dob = primary.date_of_birth;
+        row.primary_user_gender = primary.gender;
+        return true;
+      };
+
+      // Strategy 1: If dependent has user_id, find primary by user_id
+      if (row.patient_user_id) {
+        const primaryByUserIdRes = await pool.query(
+          `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+             FROM patients
+             WHERE user_id = $1 AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+          [row.patient_user_id]
+        );
+
+        if (primaryByUserIdRes.rowCount && primaryByUserIdRes.rowCount > 0) {
+          await applyPrimaryRecord(primaryByUserIdRes.rows[0]);
+        }
+      }
+
+      // Strategy 2: For partial dependents (no user_id), try to locate a primary record
+      const needsMoreInfo = !row.primary_user_first_name || !row.primary_user_phone;
+      if (needsMoreInfo && !row.patient_user_id) {
+        const emailToSearch = row.patient_email || row.patient_email_direct;
+        let resolved = false;
+
+        if (emailToSearch) {
+          const primaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+               FROM patients
+               WHERE email = $1 AND relationship_to_user = 'SELF'
+               LIMIT 1`,
+            [emailToSearch]
+          );
+
+          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+            resolved = await applyPrimaryRecord(primaryRes.rows[0]);
+          }
+        }
+
+        if (!resolved && row.created_at) {
+          const primaryByTimeRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id, created_at
+               FROM patients
+               WHERE user_id IS NULL
+                 AND relationship_to_user = 'SELF'
+                 AND email IS NOT NULL
+                 AND DATE(created_at) = DATE($1)
+               ORDER BY created_at DESC
+               LIMIT 5`,
+            [row.created_at]
+          );
+
+          if (primaryByTimeRes.rowCount && primaryByTimeRes.rowCount > 0) {
+            resolved = await applyPrimaryRecord(primaryByTimeRes.rows[0]);
+          }
+        }
+
+        if (!resolved) {
+          const anyPrimaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+               FROM patients
+               WHERE user_id IS NULL
+                 AND relationship_to_user = 'SELF'
+                 AND email IS NOT NULL
+               ORDER BY created_at DESC
+               LIMIT 1`
+          );
+
+          if (anyPrimaryRes.rowCount && anyPrimaryRes.rowCount > 0) {
+            await applyPrimaryRecord(anyPrimaryRes.rows[0]);
+          }
+        }
+      }
+
+      return row;
+    }));
+    
+    res.json(processedRows);
+  } catch (error: any) {
+    console.error('Error fetching appointments:', error);
+    res.status(500).json({ message: 'Failed to fetch appointments', error: error.message });
+  }
+};
+
+export const getAllPatientsForStaff = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    const { search, page = 1, limit = 100 } = req.query;
+    const pageNumber = Number(page) || 1;
+    const limitNumber = Math.min(Number(limit) || 100, 200);
+    const offset = (pageNumber - 1) * limitNumber;
+
+    let query = `
+      SELECT 
+        p.id,
+        p.first_name,
+        p.middle_name,
+        p.last_name,
+        p.phone_number,
+        p.date_of_birth,
+        p.gender,
+        p.address,
+        p.relationship_to_user,
+        p.user_id as patient_user_id,
+        p.email as patient_email_direct,
+        p.created_at,
+        p.updated_at,
+        pu.email as patient_email,
+        pu.profile_picture_url,
+        pu.created_at as user_created_at,
+        pu.is_active,
+        pu.profile_completed,
+        primary_patient.first_name as primary_first_name,
+        primary_patient.last_name as primary_last_name,
+        primary_patient.email as primary_email_direct,
+        primary_pu.email as primary_email,
+        primary_patient.phone_number as primary_phone,
+        primary_patient.address as primary_address,
+        primary_patient.date_of_birth as primary_date_of_birth,
+        primary_patient.gender as primary_gender
+      FROM patients p
+      LEFT JOIN users pu ON p.user_id = pu.id
+      LEFT JOIN patients primary_patient ON (
+        (p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+        OR
+        (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
+      )
+      LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
+      WHERE 1=1
+    `;
+
+    const queryParams: any[] = [];
+    let paramIndex = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      paramIndex++;
+      query += ` AND (
+        p.first_name ILIKE $${paramIndex} OR
+        p.last_name ILIKE $${paramIndex} OR
+        p.middle_name ILIKE $${paramIndex} OR
+        COALESCE(pu.email, p.email) ILIKE $${paramIndex} OR
+        p.phone_number ILIKE $${paramIndex}
+      )`;
+      queryParams.push(`%${search.trim()}%`);
+    }
+
+    query += `
+      ORDER BY p.relationship_to_user = 'SELF' DESC, p.first_name ASC, p.last_name ASC
+      LIMIT $${paramIndex + 1} OFFSET $${paramIndex + 2}
+    `;
+    queryParams.push(limitNumber, offset);
+
+    const result = await pool.query(query, queryParams);
+
+    let countQuery = `
+      SELECT COUNT(*) as total
+      FROM patients p
+      LEFT JOIN users pu ON p.user_id = pu.id
+      WHERE 1=1
+    `;
+    const countParams: any[] = [];
+    let countIndex = 0;
+
+    if (search && typeof search === 'string' && search.trim()) {
+      countIndex++;
+      countQuery += ` AND (
+        p.first_name ILIKE $${countIndex} OR
+        p.last_name ILIKE $${countIndex} OR
+        p.middle_name ILIKE $${countIndex} OR
+        COALESCE(pu.email, p.email) ILIKE $${countIndex} OR
+        p.phone_number ILIKE $${countIndex}
+      )`;
+      countParams.push(`%${search.trim()}%`);
+    }
+
+    const countResult = await pool.query(countQuery, countParams);
+    const total = parseInt(countResult.rows[0]?.total ?? '0', 10);
+
+    const processedRows = await Promise.all(result.rows.map(async (row: any) => {
+      if (
+        row.relationship_to_user &&
+        row.relationship_to_user !== 'SELF' &&
+        (!row.primary_first_name || !row.primary_email)
+      ) {
+        const applyPrimary = async (primary: any) => {
+          if (!primary) return;
+          let primaryEmail = primary.email;
+          if (primary.user_id) {
+            const userRes = await pool.query('SELECT email FROM users WHERE id = $1 LIMIT 1', [primary.user_id]);
+            if (userRes.rowCount && userRes.rowCount > 0) {
+              primaryEmail = userRes.rows[0].email;
+            }
+          }
+          row.primary_first_name = primary.first_name;
+          row.primary_last_name = primary.last_name;
+          row.primary_email = primaryEmail || primary.email;
+          row.primary_phone = primary.phone_number;
+          row.primary_address = primary.address;
+          row.primary_date_of_birth = primary.date_of_birth;
+          row.primary_gender = primary.gender;
+        };
+
+        if (row.patient_user_id) {
+          const primaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+             FROM patients
+             WHERE user_id = $1 AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+            [row.patient_user_id]
+          );
+          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+            await applyPrimary(primaryRes.rows[0]);
+          }
+        } else if (row.patient_email_direct || row.patient_email) {
+          const emailToSearch = row.patient_email || row.patient_email_direct;
+          const primaryRes = await pool.query(
+            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+             FROM patients
+             WHERE email = $1 AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+            [emailToSearch]
+          );
+          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
+            await applyPrimary(primaryRes.rows[0]);
+          }
+        }
+
+        // Additional fallbacks for partial dependents (NULL user_id and often no email)
+        if (!row.primary_first_name) {
+          // Strategy: created-at day heuristic similar to queue/doctor flows
+          if (!row.patient_user_id && row.created_at) {
+            const primaryByTimeRes = await pool.query(
+              `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+               FROM patients
+               WHERE user_id IS NULL
+                 AND relationship_to_user = 'SELF'
+                 AND email IS NOT NULL
+                 AND DATE(created_at) = DATE($1)
+               ORDER BY created_at DESC
+               LIMIT 5`,
+              [row.created_at]
+            );
+            if (primaryByTimeRes.rowCount && primaryByTimeRes.rowCount > 0) {
+              await applyPrimary(primaryByTimeRes.rows[0]);
+            }
+          }
+
+          // Last resort: pick any recent primary with email (best-effort association for display purposes)
+          if (!row.primary_first_name) {
+            const anyPrimaryRes = await pool.query(
+              `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
+               FROM patients
+               WHERE user_id IS NULL
+                 AND relationship_to_user = 'SELF'
+                 AND email IS NOT NULL
+               ORDER BY created_at DESC
+               LIMIT 1`
+            );
+            if (anyPrimaryRes.rowCount && anyPrimaryRes.rowCount > 0) {
+              await applyPrimary(anyPrimaryRes.rows[0]);
+            }
+          }
+        }
+      }
+
+      return row;
+    }));
+
+    const patients = processedRows.map((row: any) => ({
+      id: row.id,
+      firstName: row.first_name,
+      middleName: row.middle_name,
+      lastName: row.last_name,
+      email: row.patient_email || row.patient_email_direct || null,
+      phoneNumber: row.phone_number,
+      dateOfBirth: row.date_of_birth,
+      gender: row.gender,
+      address: row.address,
+      profilePictureUrl: row.profile_picture_url,
+      relationshipToUser: row.relationship_to_user,
+      userId: row.patient_user_id,
+      primaryPatient: (row.primary_first_name || row.primary_last_name || row.primary_email || row.primary_email_direct || row.primary_phone)
+        ? {
+            firstName: row.primary_first_name,
+            lastName: row.primary_last_name,
+            email: row.primary_email || row.primary_email_direct || null,
+            phoneNumber: row.primary_phone,
+            address: row.primary_address,
+            dateOfBirth: row.primary_date_of_birth,
+            gender: row.primary_gender,
+          }
+        : undefined,
+      userCreatedAt: row.user_created_at,
+      isActive: row.is_active,
+      profileCompleted: row.profile_completed,
+      fullName: `${row.first_name || ''}${row.middle_name ? ` ${row.middle_name}` : ''} ${row.last_name || ''}`.trim(),
+    }));
+
+    return res.status(200).json({
+      patients,
+      pagination: {
+        page: pageNumber,
+        limit: limitNumber,
+        total,
+        totalPages: limitNumber > 0 ? Math.ceil(total / limitNumber) : 1,
+      },
+    });
+  } catch (error: any) {
+    console.error('Error fetching patients for staff:', error);
+    return res.status(500).json({ message: 'Failed to fetch patients', error: error.message });
+  }
+};
+
+// Create patient vitals by staff
+export const createPatientVitalsByStaff = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    const { patientId } = req.params as { patientId: string };
+    if (!patientId) return res.status(400).json({ message: 'patientId is required' });
+
+    const {
+      weight_kg,
+      height_cm,
+      systolic_bp,
+      diastolic_bp,
+      temperature_c,
+      heart_rate_bpm,
+      respiratory_rate_bpm,
+      oxygen_saturation_pct,
+      notes,
+    } = req.body || {};
+
+    // At least one measurement or note should be present
+    const anyProvided = [
+      weight_kg,
+      height_cm,
+      systolic_bp,
+      diastolic_bp,
+      temperature_c,
+      heart_rate_bpm,
+      respiratory_rate_bpm,
+      oxygen_saturation_pct,
+      notes,
+    ].some(v => v !== undefined && v !== null && `${v}`.toString().trim() !== '');
+
+    if (!anyProvided) {
+      return res.status(400).json({ message: 'Provide at least one vital measurement or notes.' });
+    }
+
+    // Insert with safe numeric parsing (allow nulls)
+    const toNullableNumber = (v: any) => {
+      if (v === undefined || v === null) return null;
+      const s = `${v}`.toString().trim();
+      if (s === '') return null;
+      const n = Number(s);
+      return Number.isNaN(n) ? null : n;
+    };
+    const result = await pool.query(
+      `INSERT INTO patient_vitals (
+         patient_id,
+         recorded_by_user_id,
+         weight_kg,
+         height_cm,
+         systolic_bp,
+         diastolic_bp,
+         temperature_c,
+         heart_rate_bpm,
+         respiratory_rate_bpm,
+         oxygen_saturation_pct,
+         notes,
+         recorded_at,
+         created_at,
+         updated_at
+       ) VALUES (
+         $1, $2,
+         $3, $4, $5, $6, $7, $8, $9, $10,
+         $11,
+         NOW(), NOW(), NOW()
+       ) RETURNING *`,
+      [
+        patientId,
+        user.id,
+        toNullableNumber(weight_kg),
+        toNullableNumber(height_cm),
+        toNullableNumber(systolic_bp),
+        toNullableNumber(diastolic_bp),
+        toNullableNumber(temperature_c),
+        toNullableNumber(heart_rate_bpm),
+        toNullableNumber(respiratory_rate_bpm),
+        toNullableNumber(oxygen_saturation_pct),
+        typeof notes === 'string' && notes.trim() !== '' ? notes.trim() : null,
+      ]
+    );
+
+    const row = result.rows[0];
+    return res.status(201).json({
+      success: true,
+      vitals: row,
+    });
+  } catch (error: any) {
+    console.error('Error creating patient vitals:', error);
+    return res.status(500).json({ message: 'Failed to create patient vitals', error: error.message });
+  }
+};
+
+// Get latest patient vitals (staff)
+export const getLatestPatientVitalsForStaff = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'DOCTOR' && user.role !== 'SUPERADMIN')) {
+      return res.status(403).json({ message: 'Access denied.' });
+    }
+    const { patientId } = req.params as { patientId: string };
+    if (!patientId) return res.status(400).json({ message: 'patientId is required' });
+
+    const result = await pool.query(
+      `SELECT * FROM latest_patient_vitals WHERE patient_id = $1 LIMIT 1`,
+      [patientId]
+    );
+    if ((result.rowCount || 0) > 0) {
+      return res.json({ vitals: result.rows[0] });
+    }
+
+    // Fallback: try to locate an equivalent patient by user linkage or email (handles duplicates/partial records)
+    try {
+      const infoRes = await pool.query(
+        `SELECT user_id, email, relationship_to_user FROM patients WHERE id = $1 LIMIT 1`,
+        [patientId]
+      );
+
+      if ((infoRes.rowCount || 0) > 0) {
+        const { user_id, email } = infoRes.rows[0];
+        let altPatientId: string | null = null;
+
+        if (user_id) {
+          // Prefer SELF, otherwise most recent record for the same user
+          const altRes = await pool.query(
+            `SELECT id FROM patients 
+             WHERE user_id = $1 
+             ORDER BY (relationship_to_user = 'SELF') DESC, created_at DESC 
+             LIMIT 1`,
+            [user_id]
+          );
+          if ((altRes.rowCount || 0) > 0) {
+            altPatientId = altRes.rows[0].id;
+          }
+        } else if (email) {
+          const altRes = await pool.query(
+            `SELECT id FROM patients 
+             WHERE email = $1 
+             ORDER BY (relationship_to_user = 'SELF') DESC, created_at DESC 
+             LIMIT 1`,
+            [email]
+          );
+          if ((altRes.rowCount || 0) > 0) {
+            altPatientId = altRes.rows[0].id;
+          }
+        }
+
+        if (altPatientId && altPatientId !== patientId) {
+          const altVitals = await pool.query(
+            `SELECT * FROM latest_patient_vitals WHERE patient_id = $1 LIMIT 1`,
+            [altPatientId]
+          );
+          if ((altVitals.rowCount || 0) > 0) {
+            return res.json({ vitals: altVitals.rows[0] });
+          }
+        }
+      }
+    } catch (fallbackErr) {
+      // Silent fallback; return null below
+    }
+
+    return res.json({ vitals: null });
+  } catch (error: any) {
+    console.error('Error fetching latest vitals:', error);
+    return res.status(500).json({ message: 'Failed to fetch latest vitals', error: error.message });
+  }
+};
+
+export const getPatientVitalsHistoryForStaff = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    const { patientId } = req.params as { patientId: string };
+    if (!patientId) {
+      return res.status(400).json({ message: 'patientId is required' });
+    }
+
+    const result = await pool.query(
+      `SELECT 
+         pv.id,
+         pv.patient_id,
+         pv.recorded_by_user_id,
+         pv.weight_kg,
+         pv.height_cm,
+         pv.systolic_bp,
+         pv.diastolic_bp,
+         pv.temperature_c,
+         pv.heart_rate_bpm,
+         pv.respiratory_rate_bpm,
+         pv.oxygen_saturation_pct,
+         pv.notes,
+         pv.recorded_at,
+         pv.created_at,
+         pv.updated_at,
+         s.first_name AS recorded_by_first_name,
+         s.last_name AS recorded_by_last_name,
+         u.role AS recorded_by_role
+       FROM patient_vitals pv
+       LEFT JOIN users u ON pv.recorded_by_user_id = u.id
+       LEFT JOIN staff s ON u.id = s.user_id
+       WHERE pv.patient_id = $1
+       ORDER BY pv.recorded_at DESC NULLS LAST, pv.created_at DESC`,
+      [patientId]
+    );
+
+    return res.json({ vitals: result.rows });
+  } catch (error: any) {
+    console.error('Error fetching patient vitals history:', error);
+    return res.status(500).json({ message: 'Failed to fetch patient vitals history', error: error.message });
+  }
+};
+
+export const getAllQueueData = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    const query = `
+      SELECT 
+        q.id,
+        q.queue_type,
+        q.appointment_id,
+        q.patient_id,
+        q.doctor_id,
+        q.queue_number,
+        q.status,
+        q.reason_for_visit,
+        q.check_in_time,
+        q.consultation_start_time,
+        q.consultation_end_time,
+        q.handled_by_staff_id,
+        q.created_by_staff_id,
+        q.created_at,
+        q.updated_at,
+        p.first_name as patient_first_name,
+        p.middle_name as patient_middle_name,
+        p.last_name as patient_last_name,
+        p.phone_number as patient_phone,
+        p.email as patient_email,
+        d.first_name as doctor_first_name,
+        d.middle_name as doctor_middle_name,
+        d.last_name as doctor_last_name,
+        d.specialization as doctor_specialization
+        FROM queue q
+      LEFT JOIN patients p ON q.patient_id = p.id
+      LEFT JOIN doctors d ON q.doctor_id = d.id
+      ORDER BY q.created_at DESC
+    `;
+
+    const result = await pool.query(query);
+    res.json(result.rows);
+  } catch (error: any) {
+    console.error('Error fetching queue data:', error);
+    res.status(500).json({ message: 'Failed to fetch queue data', error: error.message });
+  }
+};
+
+export const updateAppointmentStatus = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    const { id } = req.params;
+    const { status, reason } = req.body;
+
+    // Check staff authorization for this appointment (only for STAFF role)
+    if (user.role === 'STAFF') {
+      // Get the doctor's user_id for this appointment
+      const appointmentCheck = await pool.query(`
+        SELECT d.user_id as doctor_user_id
+        FROM appointments a
+        JOIN doctors d ON a.doctor_id = d.id
+        WHERE a.id = $1
+      `, [id]);
+
+      if (appointmentCheck.rowCount === 0) {
+        return res.status(404).json({ message: 'Appointment not found' });
+      }
+
+      const doctorUserId = appointmentCheck.rows[0].doctor_user_id;
+
+      // Check if staff is assigned to a specific doctor
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [user.id]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        // Staff is assigned to a specific doctor - can only handle that doctor's appointments
+        if (staffAssignedDoctorUserId !== doctorUserId) {
+          return res.status(403).json({ message: 'You are not authorized to handle this doctor\'s appointments' });
+        }
+      } else {
+        // General staff - can only handle doctors with NO assigned staff
+        const hasAssignedStaff = await pool.query(
+          'SELECT 1 FROM staff WHERE assigned_doctor_id = $1 LIMIT 1',
+          [doctorUserId]
+        );
+        if (hasAssignedStaff.rowCount && hasAssignedStaff.rowCount > 0) {
+          return res.status(403).json({ message: 'This doctor has assigned staff. You cannot handle their appointments.' });
+        }
+      }
+    }
+
+    // Build the update query dynamically
+    let updateQuery = 'UPDATE appointments SET status = $1, updated_at = NOW()';
+    const queryParams = [status, id];
+    let paramCount = 1;
+
+    // Add reason to notes if provided
+    if (reason && reason.trim()) {
+      paramCount++;
+      updateQuery += `, notes = COALESCE(notes, '') || $${paramCount}`;
+      queryParams.splice(1, 0, `Rejection reason: ${reason.trim()}`);
+    }
+
+    updateQuery += ' WHERE id = $' + (paramCount + 1) + ' RETURNING *';
+
+    const result = await pool.query(updateQuery, queryParams);
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Appointment not found' });
+    }
+
+    // Get patient and doctor user_ids for socket notifications, plus email and appointment details
+    let fullQuery;
+    try {
+      fullQuery = await pool.query(`
+        SELECT 
+          a.*,
+          a.appointment_date,
+          a.reason_for_visit,
+          p.user_id as patient_user_id,
+          p.first_name as patient_first_name,
+          p.last_name as patient_last_name,
+          p.email as patient_email_direct,
+          p.relationship_to_user,
+          pu.email as patient_email_from_user,
+          d.user_id as doctor_user_id,
+          d.first_name as doctor_first_name,
+          d.middle_name as doctor_middle_name,
+          d.last_name as doctor_last_name,
+          d.specialization as doctor_specialization,
+          -- For dependents, get primary patient email
+          primary_patient.first_name as primary_first_name,
+          primary_patient.last_name as primary_last_name,
+          primary_patient.email as primary_email_direct,
+          primary_pu.email as primary_email_from_user
+        FROM appointments a
+        JOIN patients p ON a.patient_id = p.id
+        LEFT JOIN users pu ON p.user_id = pu.id
+        JOIN doctors d ON a.doctor_id = d.id
+        LEFT JOIN patients primary_patient ON (
+          (p.relationship_to_user != 'SELF' AND p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
+          OR
+          (p.relationship_to_user != 'SELF' AND p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
+          OR
+          (p.relationship_to_user = 'SELF' AND primary_patient.id = p.id)
+        )
+        LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
+        WHERE a.id = $1
+      `, [id]);
+    } catch (queryError: any) {
+      console.error('Error fetching appointment details for notifications:', queryError);
+      // Continue without email/notifications if query fails
+      fullQuery = { rows: [] };
+    }
+
+    if (fullQuery.rows.length > 0 && (global as any).io) {
+      try {
+        const full = fullQuery.rows[0];
+        const io = (global as any).io;
+        
+        // Notify patient
+        if (full.patient_user_id) {
+          io.to(`appointment:patient:${full.patient_user_id}`).emit('appointment:updated', { appointment: full });
+        }
+        // Notify doctor
+        if (full.doctor_user_id) {
+          io.to(`appointment:doctor:${full.doctor_user_id}`).emit('appointment:updated', { appointment: full });
+        }
+        // Global broadcast
+        io.emit('appointment:updated', { appointment: full });
+      } catch (socketError: any) {
+        console.error('Error sending socket notifications:', socketError);
+      }
+    }
+
+    // After updating appointment status
+    if (status === 'APPROVED') {
+      try {
+        const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+        await autoJoinQueueIfToday(id);
+      } catch (autoJoinError: any) {
+        // Log error but don't fail the request
+        console.error('Auto-join failed but continuing:', autoJoinError);
+      }
+
+      // Send approval email notification (non-blocking)
+      if (fullQuery.rows.length > 0) {
+        // Use setTimeout to make this truly async and not block the response
+        setImmediate(async () => {
+          try {
+            const appointment = fullQuery.rows[0];
+            
+            // Determine patient email and name
+            let patientEmail: string | null = null;
+            let patientFirstName: string = '';
+            
+            if (appointment.relationship_to_user && appointment.relationship_to_user !== 'SELF') {
+              // This is a dependent - use primary patient's email
+              patientEmail = appointment.primary_email_from_user || appointment.primary_email_direct;
+              patientFirstName = appointment.primary_first_name || appointment.patient_first_name || 'Patient';
+            } else {
+              // This is the primary patient
+              patientEmail = appointment.patient_email_from_user || appointment.patient_email_direct;
+              patientFirstName = appointment.patient_first_name || 'Patient';
+            }
+
+            // Build notification data
+            const doctorName = `${appointment.doctor_first_name || ''} ${appointment.doctor_middle_name || ''} ${appointment.doctor_last_name || ''}`.trim();
+            const appointmentDate = appointment.appointment_date;
+            const appointmentTime: string | null = null;
+            const doctorSpecialization = appointment.doctor_specialization;
+            const reasonForVisit = appointment.reason_for_visit;
+
+            // Send email if we have an email address
+            if (patientEmail) {
+              try {
+                const emailSent = await sendAppointmentApprovalEmail(
+                  patientEmail,
+                  patientFirstName,
+                  appointmentDate,
+                  appointmentTime,
+                  doctorName,
+                  doctorSpecialization,
+                  reasonForVisit
+                );
+
+                if (!emailSent) {
+                  console.error(`Failed to send approval email to ${patientEmail} for appointment ${id}`);
+                }
+              } catch (emailError: any) {
+                console.error('Error sending approval email:', emailError);
+              }
+            }
+
+            // Always send push notification and store bell notification
+            console.log(`[APPROVAL] Processing notifications for appointment ${id}, patient_user_id: ${appointment.patient_user_id}`);
+            if (appointment.patient_user_id) {
+              try {
+                // Emit socket event for real-time bell notification (like queueing does)
+                const io = (global as any).io;
+                if (io) {
+                  io.to(`queue:patient:${appointment.patient_user_id}`).emit('appointment:approved', {
+                    appointmentId: id,
+                    doctorName: doctorName,
+                    appointmentDate: appointmentDate,
+                    message: `Your appointment has been approved by Dr. ${doctorName}. Date: ${appointmentDate}`
+                  });
+                  console.log(`[APPROVAL] Socket event emitted to patient ${appointment.patient_user_id}`);
+                }
+
+                const pushSent = await sendPushNotification(
+                  appointment.patient_user_id,
+                  'Appointment Approved! 📅',
+                  `Your appointment has been approved by Dr. ${doctorName}. Date: ${appointmentDate}`,
+                  { 
+                    type: 'appointment_approved',
+                    appointmentId: id,
+                    doctorName: doctorName,
+                    appointmentDate: appointmentDate
+                  },
+                  'APPOINTMENT_UPDATE'
+                );
+                
+                if (pushSent) {
+                  console.log(`[APPROVAL] Push notification sent to patient ${appointment.patient_user_id}`);
+                } else {
+                  // No push token - still store in-app notification (bell icon)
+                  console.log(`[APPROVAL] No push token, storing bell notification for patient ${appointment.patient_user_id}`);
+                  await pool.query(
+                    `INSERT INTO notifications (user_id, notification_type, title, message, created_at, updated_at) 
+                     VALUES ($1, $2, $3, $4, NOW(), NOW())`,
+                    [appointment.patient_user_id, 'APPOINTMENT_UPDATE', 'Appointment Approved! 📅', `Your appointment has been approved by Dr. ${doctorName}. Date: ${appointmentDate}`]
+                  );
+                }
+              } catch (pushError: any) {
+                console.error('Error sending push notification for appointment approval:', pushError);
+              }
+            }
+          } catch (error: any) {
+            console.error('Error in notification process:', error);
+          }
+        });
+      }
+    } else if (status === 'CANCELLED') {
+      try {
+        const { removeFromQueueIfCancelled } = await import('../queue/queue.service');
+        await removeFromQueueIfCancelled(id);
+      } catch (error: any) {
+        console.error('⚠️ Error removing from queue:', error);
+      }
+    }
+    
+    // Send response immediately
+    res.json(result.rows[0]);
+  } catch (error: any) {
+    console.error('Error updating appointment status:', error);
+    res.status(500).json({ message: 'Failed to update appointment status', error: error.message });
+  }
+};
+
+// Create appointment by staff (auto-approve + realtime emit)
+export const createAppointmentByStaff = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    // Allow both STAFF and ADMIN roles to create appointments
+    if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    // New multi-form support: accept both primary and dependent blocks
+    const {
+      patientEmail,
+      target, // 'SELF' or 'DEPENDENT'
+      // Primary info (minimum for both flows)
+      primary_first_name,
+      primary_middle_name,
+      primary_last_name,
+      primary_phone,
+      primary_gender,
+      primary_dob,
+      primary_address,
+      // Dependent info (only for DEPENDENT flow)
+      dependent_first_name,
+      dependent_middle_name,
+      dependent_last_name,
+      dependent_gender,
+      dependent_dob,
+      dependent_relationship,
+      dependent_phone,
+      dependent_address,
+      // Appointment info
+      doctorUserId,
+      doctorId,
+      appointmentDate,
+      reasonForVisit
+    } = req.body || {};
+
+    if (!patientEmail || !appointmentDate || (!doctorUserId && !doctorId) || !target) {
+      return res.status(400).json({ message: 'Missing required fields' });
+    }
+
+    // Check staff authorization for this doctor (only for STAFF role)
+    if (user.role === 'STAFF') {
+      // Resolve the doctor's user_id
+      let targetDoctorUserId = doctorUserId;
+      if (!targetDoctorUserId && doctorId) {
+        const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [doctorId]);
+        targetDoctorUserId = docRes.rows[0]?.user_id;
+      }
+
+      if (targetDoctorUserId) {
+        // Check if staff is assigned to a specific doctor
+        const staffResult = await pool.query(
+          'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+          [user.id]
+        );
+        const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+        if (staffAssignedDoctorUserId) {
+          // Staff is assigned to a specific doctor - can only create appointments for that doctor
+          if (staffAssignedDoctorUserId !== targetDoctorUserId) {
+            return res.status(403).json({ message: 'You are not authorized to create appointments for this doctor' });
+          }
+        } else {
+          // General staff - can only create appointments for doctors with NO assigned staff
+          const hasAssignedStaff = await pool.query(
+            'SELECT 1 FROM staff WHERE assigned_doctor_id = $1 LIMIT 1',
+            [targetDoctorUserId]
+          );
+          if (hasAssignedStaff.rowCount && hasAssignedStaff.rowCount > 0) {
+            return res.status(403).json({ message: 'This doctor has assigned staff. You cannot create appointments for them.' });
+          }
+        }
+      }
+    }
+
+    // Make sure we always have a user and primary patient (SELF)
+    let patientUserId: string | null = null;
+    let primaryPatientId: string | null = null;
+
+    // 1. Check if user exists first
+    const userRes = await pool.query(`SELECT id FROM users WHERE email ILIKE $1 LIMIT 1`, [patientEmail]);
+    if ((userRes?.rowCount || 0) > 0) {
+      patientUserId = userRes.rows[0].id;
+    } else {
+      // For partial emails, don't create user account - create patient records with user_id = NULL
+      // This allows for future merging when the user actually signs up
+      patientUserId = null;
+    }
+
+    // 2. Check or create the primary (SELF) patient for this user
+    if (patientUserId) {
+      // User exists - check for existing primary patient
+      const selfRes = await pool.query(
+        `SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = 'SELF' LIMIT 1`,
+        [patientUserId]
+      );
+      if ((selfRes?.rowCount || 0) > 0) {
+        primaryPatientId = selfRes.rows[0].id;
+        // Optionally update guardian/primary info (merge/patch)
+            await pool.query(
+          `UPDATE patients SET first_name = COALESCE(first_name, $1), middle_name = COALESCE(middle_name, $2), last_name = COALESCE(last_name, $3), phone_number = COALESCE(phone_number, $4), gender = COALESCE(gender, $5), date_of_birth = COALESCE(date_of_birth, $6), address = COALESCE(address, $7), updated_at = NOW() WHERE id = $8`,
+          [primary_first_name || null, primary_middle_name || null, primary_last_name || null, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null, primaryPatientId]
+        );
+      } else {
+        // Create primary patient record for existing user
+        if (!primary_first_name || !primary_last_name) {
+          return res.status(400).json({ message: 'Primary patient first name and last name are required.' });
+        }
+        
+        const insPrimary = await pool.query(
+          `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'SELF', false, NOW(), NOW()) RETURNING id`,
+          [patientUserId, primary_first_name, primary_middle_name || null, primary_last_name, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null]
+        );
+        primaryPatientId = insPrimary.rows[0].id;
+      }
+    } else {
+      // No user exists - check if there's already a patient record with this email
+      const existingPatientRes = await pool.query(
+        `SELECT id FROM patients WHERE email = $1 LIMIT 1`,
+        [patientEmail]
+      );
+      
+      if ((existingPatientRes?.rowCount || 0) > 0) {
+        // Patient record already exists - use it
+        primaryPatientId = existingPatientRes.rows[0].id;
+      } else {
+        // No patient record exists - create partial patient record with user_id = NULL for future merging
+        if (!primary_first_name || !primary_last_name) {
+          return res.status(400).json({ message: 'Primary patient first name and last name are required.' });
+        }
+        
+        
+        const insPrimary = await pool.query(
+          `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, email, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'SELF', false, $9, NOW(), NOW()) RETURNING id`,
+          [null, primary_first_name, primary_middle_name || null, primary_last_name, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null, patientEmail]
+        );
+        primaryPatientId = insPrimary.rows[0].id;
+      }
+    }
+
+    // If appointment is for primary/self
+    if (target === 'SELF') {
+      // Check for duplicate appointment on same day (APPROVED or PENDING)
+      const duplicateCheck = await pool.query(
+        `SELECT id FROM appointments 
+         WHERE patient_id = $1 
+         AND appointment_date = $2::date 
+         AND status IN ('APPROVED', 'PENDING')
+         LIMIT 1`,
+        [primaryPatientId, appointmentDate]
+      );
+
+      if (duplicateCheck.rowCount && duplicateCheck.rowCount > 0) {
+        return res.status(400).json({ 
+          message: 'Patient already has a pending or approved appointment on this date.',
+          code: 'DUPLICATE_APPOINTMENT'
+        });
+      }
+
+      // Create the appointment for primary patient
+      const doctorIdDb = doctorId ? doctorId : (doctorUserId
+        ? (await pool.query('SELECT id FROM doctors WHERE user_id = $1 LIMIT 1', [doctorUserId])).rows[0]?.id : null);
+      if (!doctorIdDb || !primaryPatientId) {
+        return res.status(400).json({ message: 'Unable to resolve doctor or patient (self).' });
+      }
+      // Use string with ::date cast to avoid timezone issues
+      const apptInsert = await pool.query(
+        `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit, created_at, updated_at)
+         VALUES ($1, $2, $3::date, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
+        [primaryPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
+      );
+
+      // 🔥 REAL-TIME: Emit appointment created event for primary patient
+      const { socketService } = await import('../../../services/socket.service');
+      socketService.broadcastAppointmentCreated(apptInsert.rows[0]);
+      
+      // 🔥 REAL-TIME: Emit to staff room for real-time dashboard updates
+      socketService.emitToRoom('staff:all', 'appointment:staff_created', {
+        ...apptInsert.rows[0],
+        createdBy: 'staff',
+        patientType: 'SELF',
+        patientName: `${primary_first_name} ${primary_last_name}`,
+        ts: Date.now()
+      });
+      // Auto-join logic
+      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+      await autoJoinQueueIfToday(apptInsert.rows[0].id);
+
+      return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'SELF' });
+    }
+
+    // If appointment is for a dependent
+    if (target === 'DEPENDENT') {
+      // Validate required dependent fields
+      if (!dependent_first_name || !dependent_last_name || !dependent_gender || !dependent_dob || !dependent_relationship) {
+        return res.status(400).json({ message: 'Missing required dependent information.' });
+      }
+      
+      
+      // Create dependent patient record (no email - dependents don't have their own email)
+      const insDep = await pool.query(
+        `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, NOW(), NOW()) RETURNING id`,
+        [patientUserId, dependent_first_name, dependent_middle_name || null, dependent_last_name, dependent_phone || null, dependent_gender, dependent_dob, dependent_address || null, dependent_relationship]
+      );
+      const dependentPatientId = insDep.rows[0].id;
+      
+      // Check for duplicate appointment for dependent on same day
+      const duplicateCheck = await pool.query(
+        `SELECT id FROM appointments 
+         WHERE patient_id = $1 
+         AND appointment_date = $2::date 
+         AND status IN ('APPROVED', 'PENDING')
+         LIMIT 1`,
+        [dependentPatientId, appointmentDate]
+      );
+
+      if (duplicateCheck.rowCount && duplicateCheck.rowCount > 0) {
+        return res.status(400).json({ 
+          message: 'This dependent already has a pending or approved appointment on this date.',
+          code: 'DUPLICATE_APPOINTMENT'
+        });
+      }
+
+      const doctorIdDb = doctorId ? doctorId : (doctorUserId
+        ? (await pool.query('SELECT id FROM doctors WHERE user_id = $1 LIMIT 1', [doctorUserId])).rows[0]?.id : null);
+      if (!doctorIdDb || !dependentPatientId) {
+        return res.status(400).json({ message: 'Unable to resolve doctor or dependent patient.' });
+      }
+    // Use string with ::date cast to avoid timezone issues
+    const apptInsert = await pool.query(
+      `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit, created_at, updated_at)
+       VALUES ($1, $2, $3::date, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
+        [dependentPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
+      );
+
+      // 🔥 REAL-TIME: Emit appointment created event for dependent patient
+      const { socketService } = await import('../../../services/socket.service');
+      socketService.broadcastAppointmentCreated(apptInsert.rows[0]);
+      
+      // 🔥 REAL-TIME: Emit to staff room for real-time dashboard updates
+      socketService.emitToRoom('staff:all', 'appointment:staff_created', {
+        ...apptInsert.rows[0],
+        createdBy: 'staff',
+        patientType: 'DEPENDENT',
+        patientName: `${dependent_first_name} ${dependent_last_name}`,
+        relationship: dependent_relationship,
+        ts: Date.now()
+      });
+      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+      await autoJoinQueueIfToday(apptInsert.rows[0].id);
+
+      return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'DEPENDENT' });
+    }
+
+    return res.status(400).json({ message: 'Unknown appointment target.' });
+  } catch (error: any) {
+    console.error('Error creating appointment by staff:', error);
+    return res.status(500).json({ message: 'Failed to create appointment', error: error.message });
+  }
+};
+
+export const addPatientToQueue = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    const { patientId, doctorId, queueType, reasonForVisit } = req.body;
+
+    // Get next queue number for this doctor
+    const queueNumberResult = await pool.query(
+      'SELECT COALESCE(MAX(queue_number), 0) + 1 as next_number FROM queue WHERE doctor_id = $1',
+      [doctorId]
+    );
+    const nextQueueNumber = queueNumberResult.rows[0].next_number;
+
+    // Add to queue
+    const result = await pool.query(
+      `INSERT INTO queue (queue_type, patient_id, doctor_id, queue_number, status, reason_for_visit, check_in_time, created_by_staff_id, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, 'WAITING', $5, NOW(), $6, NOW(), NOW()) RETURNING *`,
+      [queueType, patientId, doctorId, nextQueueNumber, reasonForVisit, user.id]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (error: any) {
+    console.error('Error adding patient to queue:', error);
+    res.status(500).json({ message: 'Failed to add patient to queue', error: error.message });
+  }
+};
+
+export const markPatientAsArrived = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    const { queueEntryId } = req.params;
+    
+    // Allow both STAFF and ADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    // Update queue status from WAITING to ARRIVED using proper function to handle was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../queue/queue.model');
+    await updateQueueStatus(queueEntryId, 'ARRIVED', 'walk-in');
+    
+    const result = await pool.query(
+      'SELECT * FROM queue WHERE id = $1',
+      [queueEntryId]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+
+    const queueEntry = result.rows[0];
+    
+    // Get doctor info for notifications
+    const doctorResult = await pool.query(
+      'SELECT d.user_id FROM doctors d WHERE d.id = $1',
+      [queueEntry.doctor_id]
+    );
+      
+      // Emit socket events
+      try {
+        const io = (global as any).io;
+      if (io && doctorResult.rows.length > 0) {
+        const doctorUserId = doctorResult.rows[0].user_id;
+        
+        // Notify doctor that patient has arrived
+          io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_arrived', {
+            queueEntry,
+            message: `Patient Q-${queueEntry.queue_number} has arrived`
+          });
+        
+        // Broadcast full queue to doctor for real-time UI update
+        const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
+        io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+        
+        // Global broadcast for staff
+        io.emit('queue:global_update', {
+          message: `Patient Q-${queueEntry.queue_number} has arrived`,
+          queueEntry,
+          timestamp: new Date().toISOString()
+        });
+        }
+      } catch (socketError) {
+        console.error('Socket emission failed:', socketError);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Patient Q-${queueEntry.queue_number} marked as arrived`,
+      queueEntry
+    });
+  } catch (error: any) {
+    console.error('Error marking patient as arrived:', error);
+    res.status(500).json({ 
+      message: 'Failed to mark patient as arrived', 
+      error: error.message 
+    });
+  }
+};
+
+// Call patient (ARRIVED → CALLING)
+export const callPatient = async (req: Request, res: Response) => {
+  try {
+    const { user } = (req as any);
+    const { queueEntryId } = req.params;
+    // Allow STAFF, ADMIN, and SUPERADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+    // Fetch queue entry status first
+    const currentQueueResult = await pool.query(
+      'SELECT * FROM queue WHERE id = $1',
+      [queueEntryId]
+    );
+    if (currentQueueResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    const currentQueueEntry = currentQueueResult.rows[0];
+    if (currentQueueEntry.status === 'CALLING') {
+      // Already being called, so perform recall logic
+      let patientUserId: string | null = null;
+      try {
+        const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [currentQueueEntry.patient_id]);
+        if (patientResult.rows.length > 0 && patientResult.rows[0].user_id) {
+          patientUserId = patientResult.rows[0].user_id;
+        } else if (currentQueueEntry.user_id) {
+          patientUserId = currentQueueEntry.user_id;
+          // Fallback when no patients entry found
+        } else {
+          console.error('No patient user_id found for patient_id', currentQueueEntry.patient_id, ', cannot notify!');
+        }
+      } catch (err) {
+        console.error('Error while finding patient user_id for patient_id', currentQueueEntry.patient_id, err);
+      }
+      
+      if (patientUserId) {
+        try {
+          const io = (global as any).io;
+          if (io) {
+            io.to(`queue:patient:${patientUserId}`).emit('queue:patient_recalled', {
+              queueEntry: currentQueueEntry,
+              message: `Recall: Please proceed to the consultation room immediately.`
+            });
+            
+            const tokenMeta = await getBestUserPushToken(patientUserId);
+            if (tokenMeta) {
+              await sendPushNotification(
+                patientUserId,
+                'Recall: Please proceed to the consultation room',
+                `You are being urgently recalled to the consultation room (Queue: Q-${currentQueueEntry.queue_number})`,
+                { queueEntryId: currentQueueEntry.id, queueNumber: currentQueueEntry.queue_number + '', type: 'queue_recall' }
+              );
+            }
+            
+            io.emit('queue:global_update', {
+              message: `Recall: Q-${currentQueueEntry.queue_number}`,
+              queueEntry: currentQueueEntry,
+              timestamp: new Date().toISOString()
+            });
+            
+            const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [currentQueueEntry.doctor_id]);
+            if (doctorResult.rows.length > 0) {
+              const doctorUserId = doctorResult.rows[0].user_id;
+              const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
+              io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+            }
+          }
+        } catch (socketError) {
+          console.error('Socket emission failed:', socketError);
+        }
+      }
+      
+      return res.status(200).json({
+        success: true,
+        message: `Recall sent for Q-${currentQueueEntry.queue_number} (already in CALLING status)`,
+        queueEntry: currentQueueEntry
+      });
+    }
+    
+    // Proceed with normal call operation if not already calling using proper function to preserve was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../queue/queue.model');
+    await updateQueueStatus(queueEntryId, 'CALLING', 'walk-in');
+    
+    const result = await pool.query(
+      'SELECT * FROM queue WHERE id = $1',
+      [queueEntryId]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    const queueEntry = result.rows[0];
+    
+    let patientUserId: string | null = null;
+    try {
+      const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [queueEntry.patient_id]);
+      if (patientResult.rows.length > 0 && patientResult.rows[0].user_id) {
+        patientUserId = patientResult.rows[0].user_id;
+      } else if (queueEntry.user_id) {
+        patientUserId = queueEntry.user_id;
+        // Fallback when no patients entry found
+      } else {
+        console.error('No patient user_id found for patient_id', queueEntry.patient_id, ', cannot notify!');
+      }
+    } catch (err) {
+      console.error('Error while finding patient user_id for patient_id', queueEntry.patient_id, err);
+    }
+    
+    if (patientUserId) {
+      try {
+        const io = (global as any).io;
+        if (io) {
+          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_called', {
+            queueEntry,
+            message: `You are being called! Please proceed to the consultation room.`
+          });
+          
+          const tokenMeta = await getBestUserPushToken(patientUserId);
+          if (tokenMeta) {
+            await sendPushNotification(
+              patientUserId,
+              'You are being called!',
+              `Proceed to the consultation room for your queue: Q-${queueEntry.queue_number}`,
+              { queueEntryId: queueEntry.id, queueNumber: queueEntry.queue_number + '', type: 'queue_called' }
+            );
+          }
+          
+          const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [queueEntry.doctor_id]);
+          if (doctorResult.rows.length > 0) {
+            const doctorUserId = doctorResult.rows[0].user_id;
+            io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_called', {
+              queueEntry,
+              message: `Now Calling: Q-${queueEntry.queue_number}`
+            });
+            const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
+            io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+          }
+          
+          io.emit('queue:global_update', {
+            message: `Now Calling: Q-${queueEntry.queue_number}`,
+            queueEntry,
+            timestamp: new Date().toISOString()
+          });
+        }
+      } catch (socketError) {
+        console.error('Socket emission failed:', socketError);
+      }
+    }
+ 
+    res.status(200).json({
+      success: true,
+      message: `Now Calling: Q-${queueEntry.queue_number}`,
+      queueEntry
+    });
+  } catch (error: any) {
+    console.error('Error calling patient:', error);
+    res.status(500).json({ 
+      message: 'Failed to call patient', 
+      error: error.message 
+    });
+  }
+};
+
+// Recall patient (CALLING → CALLING with notification)
+export const recallPatient = async (req: Request, res: Response) => {
+  try {
+    const { user } = (req as any);
+    const { queueEntryId } = req.params;
+    
+    // Allow STAFF, ADMIN, and SUPERADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    // Get current queue entry
+    const result = await pool.query(
+      'SELECT * FROM queue WHERE id = $1',
+      [queueEntryId]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+
+    const queueEntry = result.rows[0];
+    
+    // Verify patient is in CALLING status
+    if (queueEntry.status !== 'CALLING') {
+      return res.status(400).json({ 
+        message: 'Patient must be in CALLING status to be recalled' 
+      });
+    }
+    
+    let patientUserId: string | null = null;
+    try {
+      const patientResult = await pool.query('SELECT user_id FROM patients WHERE id = $1', [queueEntry.patient_id]);
+      if (patientResult.rows.length > 0 && patientResult.rows[0].user_id) {
+        patientUserId = patientResult.rows[0].user_id;
+      } else if (queueEntry.user_id) {
+        patientUserId = queueEntry.user_id;
+        // Fallback when no patients entry found
+      } else {
+        console.error('No patient user_id found for patient_id', queueEntry.patient_id, ', cannot notify!');
+      }
+    } catch (err) {
+      console.error('Error while finding patient user_id for patient_id', queueEntry.patient_id, err);
+    }
+    
+    if (patientUserId) {
+      try {
+        const io = (global as any).io;
+        if (io) {
+          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_recalled', {
+            queueEntry,
+            message: `Recall: Please proceed to the consultation room immediately.`
+          });
+          
+          const tokenMetaRecall = await getBestUserPushToken(patientUserId);
+          if (tokenMetaRecall) {
+            await sendPushNotification(
+              patientUserId,
+              'Recall: Please proceed to the consultation room',
+              `You are being urgently recalled to the consultation room (Queue: Q-${queueEntry.queue_number})`,
+              { queueEntryId: queueEntry.id, queueNumber: queueEntry.queue_number + '', type: 'queue_recall' }
+            );
+          }
+          
+          io.emit('queue:global_update', {
+            message: `Recall: Q-${queueEntry.queue_number}`,
+            queueEntry,
+            timestamp: new Date().toISOString()
+          });
+          
+          const doctorResult = await pool.query('SELECT d.user_id FROM doctors d WHERE d.id = $1', [queueEntry.doctor_id]);
+          if (doctorResult.rows.length > 0) {
+            const doctorUserId = doctorResult.rows[0].user_id;
+            const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
+            io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+          }
+        }
+      } catch (socketError) {
+        console.error('Socket emission failed:', socketError);
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Recall sent for Q-${queueEntry.queue_number}`,
+      queueEntry
+    });
+  } catch (error: any) {
+    console.error('Error recalling patient:', error);
+    res.status(500).json({ 
+      message: 'Failed to recall patient', 
+      error: error.message 
+    });
+  }
+};
+
+// Mark patient as no show (CALLING → CANCELLED)
+export const markPatientAsNoShow = async (req: Request, res: Response) => {
+  try {
+    const { user } = req as any;
+    const { queueEntryId } = req.params;
+    
+    // Allow STAFF, ADMIN, and SUPERADMIN roles to update appointment status
+    if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
+    }
+
+    // Update queue status from CALLING to CANCELLED using proper function to preserve was_arrived_before_skip flag
+    const { updateQueueStatus } = await import('../queue/queue.model');
+    await updateQueueStatus(queueEntryId, 'CANCELLED', 'walk-in');
+    
+    const result = await pool.query(
+      'SELECT * FROM queue WHERE id = $1',
+      [queueEntryId]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+
+    const queueEntry = result.rows[0];
+    
+    // Get doctor info for notifications
+    const doctorResult = await pool.query(
+      'SELECT d.user_id FROM doctors d WHERE d.id = $1',
+      [queueEntry.doctor_id]
+    );
+    
+    // Emit socket events
+    try {
+      const io = (global as any).io;
+      if (io && doctorResult.rows.length > 0) {
+        const doctorUserId = doctorResult.rows[0].user_id;
+        io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_no_show', {
+          queueEntry,
+          message: `Q-${queueEntry.queue_number} marked as no show`
+        });
+        
+        // Global broadcast for staff
+        io.emit('queue:global_update', {
+          message: `Q-${queueEntry.queue_number} marked as no show`,
+          queueEntry,
+          timestamp: new Date().toISOString()
+        });
+      }
+    } catch (socketError) {
+      console.error('Socket emission failed:', socketError);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Q-${queueEntry.queue_number} marked as no show`,
+      queueEntry
+    });
+  } catch (error: any) {
+    console.error('Error marking patient as no show:', error);
+    res.status(500).json({ 
+      message: 'Failed to mark patient as no show', 
+      error: error.message 
+    });
+  }
+};

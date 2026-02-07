@@ -1,0 +1,212 @@
+import 'dotenv/config';
+import express from 'express';
+import cors, { CorsOptions } from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+
+// Get __dirname equivalent for ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+
+app.use(helmet());
+const baseOrigins = [
+  process.env.CORS_ORIGIN_WEB || 'http://localhost:5173',
+  process.env.CORS_ORIGIN_MOBILE || 'http://localhost:3000',
+  'http://localhost:19006', // Expo web default
+  'http://localhost:8081', // Expo web alternative port
+  // Allow external network access
+  /^http:\/\/10\.\d+\.\d+\.\d+:\d+$/, // 10.x.x.x network
+  /^http:\/\/192\.168\.\d+\.\d+:\d+$/, // 192.168.x.x network
+  /^http:\/\/172\.\d+\.\d+\.\d+:\d+$/, // 172.x.x.x network
+];
+const extraOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map(o => o.trim())
+  .filter(Boolean);
+const allowedOrigins = Array.from(new Set([...baseOrigins, ...extraOrigins]));
+
+const allowAllOrigins = (process.env.CORS_ALLOW_ALL || '').toLowerCase() === 'true';
+const corsOptions: CorsOptions = allowAllOrigins
+  ? {
+    origin: true, // reflect request origin
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+  }
+  : {
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+
+      // Allow network IPs for development
+      if (origin && (
+        origin.includes('localhost') ||
+        origin.includes('127.0.0.1') ||
+        /^http:\/\/10\.\d+\.\d+\.\d+:\d+$/.test(origin) ||
+        /^http:\/\/192\.168\.\d+\.\d+:\d+$/.test(origin) ||
+        /^http:\/\/172\.\d+\.\d+\.\d+:\d+$/.test(origin)
+      )) {
+        return callback(null, true);
+      }
+
+      console.log('CORS blocked origin:', origin);
+      return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+  };
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
+app.use(express.json({ limit: '1mb' }));
+// Configure rate limiting (relaxed in development to avoid 429s during local testing)
+const isProduction = (process.env.NODE_ENV || '').toLowerCase() === 'production';
+const globalRateLimiter = rateLimit({
+  windowMs: isProduction ? 15 * 60 * 1000 : 60 * 1000,
+  // Higher limit in development to accommodate dashboard widgets firing in parallel
+  limit: isProduction ? 200 : 3000,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Message-specific rate limiting (stricter for chat)
+const messageRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: isProduction ? 30 : 100, // 30 messages per minute in production
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many messages sent, please slow down'
+});
+
+app.use(globalRateLimiter);
+app.use('/chat/send', messageRateLimiter);
+app.use('/messages', messageRateLimiter);
+
+// Ensure uploads directory exists
+const uploadsDir = path.join(process.cwd(), 'uploads');
+const avatarsDir = path.join(uploadsDir, 'avatars');
+const productsDir = path.join(uploadsDir, 'products');
+const chatImagesDir = path.join(uploadsDir, 'chat-images');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+if (!fs.existsSync(avatarsDir)) {
+  fs.mkdirSync(avatarsDir, { recursive: true });
+}
+if (!fs.existsSync(productsDir)) {
+  fs.mkdirSync(productsDir, { recursive: true });
+}
+if (!fs.existsSync(chatImagesDir)) {
+  fs.mkdirSync(chatImagesDir, { recursive: true });
+}
+
+// Serve uploads statically
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+}, express.static(path.join(process.cwd(), 'uploads')));
+
+// Serve product images statically
+app.use('/images', (req, res, next) => {
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+}, express.static(path.join(__dirname, '../../web/public/images')));
+
+// Initialize database connection
+import './config/database';
+
+import apiRouter from './api/routes/index';
+
+app.use('/api', apiRouter);
+
+// Test endpoint to verify backend is working
+app.get('/test', (req, res) => {
+  res.json({
+    message: 'Backend is running!',
+    timestamp: new Date().toISOString(),
+    cors: {
+      allowedOrigins,
+      allowAllOrigins
+    }
+  });
+});
+
+// Test uploads directory
+app.get('/test-uploads', (req, res) => {
+  try {
+    const uploadsDir = path.join(process.cwd(), 'uploads');
+    const avatarsDir = path.join(uploadsDir, 'avatars');
+    const uploadsExists = fs.existsSync(uploadsDir);
+    const avatarsExists = fs.existsSync(avatarsDir);
+    const uploadsFiles = uploadsExists ? fs.readdirSync(uploadsDir) : [];
+    const avatarsFiles = avatarsExists ? fs.readdirSync(avatarsDir) : [];
+
+    res.json({
+      uploadsDir,
+      avatarsDir,
+      uploadsExists,
+      avatarsExists,
+      uploadsFiles,
+      avatarsFiles,
+      cwd: process.cwd()
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
+// Health endpoint for network testing
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'OK',
+    message: 'Backend is healthy!',
+    timestamp: new Date().toISOString(),
+    cors: {
+      allowedOrigins,
+      allowAllOrigins
+    }
+  });
+});
+
+// Test Socket.IO broadcasting endpoint
+app.post('/api/test-socket', (req, res) => {
+  try {
+    const { message } = req.body;
+    if (!message) {
+      return res.status(400).json({ error: 'Message is required' });
+    }
+
+    // Import socket service here to avoid circular dependencies
+    const { socketService } = require('./services/socket.service');
+
+    // Broadcast a test message
+    socketService.broadcastNewMessage({
+      id: 'test-' + Date.now(),
+      sender_id: 'test-sender',
+      receiver_id: 'test-receiver',
+      content: message,
+      created_at: new Date().toISOString(),
+      is_read: false
+    });
+
+    res.json({
+      success: true,
+      message: 'Test message broadcasted via Socket.IO',
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Error testing socket:', error);
+    res.status(500).json({ error: 'Failed to test socket' });
+  }
+});
+
+export default app;
+
+
+

@@ -1,0 +1,64 @@
+import React, { useEffect, useRef } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
+import { useChatSocket } from '../../shared_chat_messages/hooks/useChatSocket';
+import { useCall } from '../../shared_chat_messages/hooks/useCall';
+import CallLayout from '../../shared_chat_messages/ui/calls/CallLayout';
+import LocalPreview from '../../shared_chat_messages/ui/calls/LocalPreview';
+import RemoteStream from '../../shared_chat_messages/ui/calls/RemoteStream';
+import { secureStorage } from '../../../utils/secureStorage';
+
+export default function DoctorCallScreen({ route }: any) {
+  const { user } = useAuth();
+  const [token, setToken] = React.useState<string | null>(null);
+
+  useEffect(() => {
+    secureStorage.getItem('access_token').then(t => {
+      setToken(t || null);
+    });
+  }, []);
+
+  const { socket } = useChatSocket(token);
+  const targetId = route?.params?.targetId || null;
+  const targetName = route?.params?.targetName || 'Patient';
+  const initialOffer = route?.params?.offer || null;
+
+  const {
+    isMuted,
+    isVideoEnabled,
+    isSpeakerOn,
+    localStream,
+    remoteStream,
+    toggleMute,
+    toggleVideo,
+    toggleSpeaker,
+    endCall
+  } = useCall({
+    socket,
+    userId: user?.id || '',
+    targetId,
+    initialOffer
+  });
+
+  return (
+    <View style={styles.container}>
+      <CallLayout
+        participantName={targetName}
+        callStatus={'In Call'}
+        isMuted={isMuted}
+        isVideoEnabled={isVideoEnabled}
+        isSpeakerOn={isSpeakerOn}
+        onMute={toggleMute}
+        onVideo={toggleVideo}
+        onSpeaker={toggleSpeaker}
+        onEnd={endCall}
+        localStream={localStream}
+        remoteStream={remoteStream}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+});

@@ -1,0 +1,325 @@
+import { useCallback, useMemo, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import api from '../../../services/api';
+
+export interface AdminPatientSummary {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  middleName?: string;
+  phoneNumber?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  address?: string;
+  profilePictureUrl?: string;
+  relationshipToUser?: string;
+  userId?: string;
+  primaryPatient?: {
+    firstName: string;
+    lastName: string;
+    email: string | null;
+    phoneNumber?: string;
+    address?: string;
+    dateOfBirth?: string;
+    gender?: string;
+  };
+  userCreatedAt?: string;
+  isActive?: boolean;
+  profileCompleted?: boolean;
+  fullName: string;
+}
+
+export interface MedicalRecord {
+  record_id: string;
+  patient_id: string;
+  doctor_id: string;
+  appointment_id?: string;
+  visit_date: string;
+  chief_complaint?: string;
+  diagnosis?: string;
+  treatment_prescription?: string;
+  lab_requests?: string;
+  notes?: string;
+  document_url?: string;
+  created_at: string;
+  updated_at: string;
+  doctor_first_name?: string;
+  doctor_middle_name?: string;
+  doctor_last_name?: string;
+}
+
+export interface CreateRecordData {
+  doctor_id?: string;
+  appointment_id?: string;
+  visit_date?: string;
+  chief_complaint?: string;
+  diagnosis?: string;
+  treatment_prescription?: string;
+  lab_requests?: string;
+  notes?: string;
+}
+
+export interface UpdateRecordData {
+  chief_complaint?: string;
+  diagnosis?: string;
+  treatment_prescription?: string;
+  lab_requests?: string;
+  notes?: string;
+}
+
+export type SortOrder = 'asc' | 'desc';
+
+export function useAdminMedicalRecords() {
+  const queryClient = useQueryClient();
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<MedicalRecord | null>(null);
+  const [patientSearchTerm, setPatientSearchTerm] = useState('');
+  const [recordSearchTerm, setRecordSearchTerm] = useState('');
+  const [recordSortOrder, setRecordSortOrder] = useState<SortOrder>('desc');
+
+  // Patients list
+  const { data: patients = [], isLoading: loadingPatients, error: patientsError } = useQuery({
+    queryKey: ['amr-patients'],
+    queryFn: async () => {
+      const { data } = await api.get('/admin/patients');
+      return data.patients as AdminPatientSummary[];
+    },
+  });
+
+  // Enrich dependents with primary guardian info if missing (by userId/email)
+  const enrichedPatients = useMemo(() => {
+    if (!patients || patients.length === 0) return patients;
+
+    const selfByUserId = new Map<string, AdminPatientSummary>();
+    const selfByEmail = new Map<string, AdminPatientSummary>();
+
+    for (const p of patients) {
+      if (p.relationshipToUser === 'SELF') {
+        if (p.userId) selfByUserId.set(String(p.userId), p);
+        if (p.email) selfByEmail.set(String(p.email).toLowerCase(), p);
+      }
+    }
+
+    return patients.map((p) => {
+      if (p.relationshipToUser && p.relationshipToUser !== 'SELF') {
+        const hasPrimary = Boolean(p.primaryPatient?.firstName || p.primaryPatient?.lastName || p.primaryPatient?.email);
+        if (!hasPrimary) {
+          let primary: AdminPatientSummary | undefined;
+          if (p.userId && selfByUserId.has(String(p.userId))) {
+            primary = selfByUserId.get(String(p.userId));
+          } else if (p.email && selfByEmail.has(String(p.email).toLowerCase())) {
+            primary = selfByEmail.get(String(p.email).toLowerCase());
+          }
+          if (primary) {
+            return {
+              ...p,
+              primaryPatient: {
+                firstName: primary.firstName,
+                lastName: primary.lastName,
+                email: primary.email,
+                phoneNumber: primary.phoneNumber,
+                address: primary.address,
+                dateOfBirth: primary.dateOfBirth,
+                gender: primary.gender,
+              },
+            } as AdminPatientSummary;
+          }
+        }
+      }
+      return p;
+    });
+  }, [patients]);
+
+  // Records for selected patient
+  const { data: rawRecords = [], isLoading: loadingRecords, error: recordsError } = useQuery({
+    queryKey: ['amr-records', selectedPatientId],
+    enabled: !!selectedPatientId,
+    queryFn: async () => {
+      const { data } = await api.get(`/admin/medical-records/patients/${selectedPatientId}/records`);
+      return data.records as MedicalRecord[];
+    },
+  });
+
+  // Mutations
+  const createRecordMutation = useMutation({
+    mutationFn: async (payload: { patientId: string; data: CreateRecordData }) => {
+      const { data } = await api.post(`/admin/medical-records/patients/${payload.patientId}/records`, payload.data);
+      return data as MedicalRecord;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['amr-records', selectedPatientId] });
+      setIsFormOpen(false);
+      setEditingRecord(null);
+    }
+  });
+
+  const updateRecordMutation = useMutation({
+    mutationFn: async (payload: { patientId: string; recordId: string; data: UpdateRecordData }) => {
+      const { data } = await api.put(`/admin/medical-records/patients/${payload.patientId}/records/${payload.recordId}`, payload.data);
+      return data as MedicalRecord;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['amr-records', selectedPatientId] });
+      setIsFormOpen(false);
+      setEditingRecord(null);
+    }
+  });
+
+  const deleteRecordMutation = useMutation({
+    mutationFn: async (payload: { patientId: string; recordId: string }) => {
+      await api.delete(`/admin/medical-records/patients/${payload.patientId}/records/${payload.recordId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['amr-records', selectedPatientId] });
+    }
+  });
+
+  // Handlers
+  const handleSelectPatient = useCallback((patientId: string) => {
+    setSelectedPatientId(patientId);
+    setRecordSearchTerm('');
+    setRecordSortOrder('desc');
+  }, []);
+
+  const handleOpenCreate = useCallback(() => {
+    setEditingRecord(null);
+    setIsFormOpen(true);
+  }, []);
+
+  const handleOpenEdit = useCallback((record: MedicalRecord) => {
+    setEditingRecord(record);
+    setIsFormOpen(true);
+  }, []);
+
+  const handleCloseForm = useCallback(() => {
+    setIsFormOpen(false);
+    setEditingRecord(null);
+  }, []);
+
+  const filteredPatients = useMemo(() => {
+    if (!patientSearchTerm) return enrichedPatients;
+    const term = patientSearchTerm.toLowerCase();
+    return enrichedPatients.filter(p => (
+      p.firstName.toLowerCase().includes(term) ||
+      p.lastName.toLowerCase().includes(term) ||
+      (p.email?.toLowerCase().includes(term) ?? false) ||
+      (p.fullName.toLowerCase().includes(term))
+    ));
+  }, [enrichedPatients, patientSearchTerm]);
+
+  const selectedPatient = useMemo(() => {
+    if (!selectedPatientId) return null;
+    return enrichedPatients.find(p => p.id === selectedPatientId) ?? null;
+  }, [enrichedPatients, selectedPatientId]);
+
+  const sortedRecords = useMemo(() => {
+    const recordsClone = [...rawRecords];
+    return recordsClone.sort((a, b) => {
+      const aTime = new Date(a.updated_at || a.created_at).getTime();
+      const bTime = new Date(b.updated_at || b.created_at).getTime();
+      return recordSortOrder === 'desc' ? bTime - aTime : aTime - bTime;
+    });
+  }, [rawRecords, recordSortOrder]);
+
+  const filteredRecords = useMemo(() => {
+    if (!recordSearchTerm.trim()) return sortedRecords;
+    const term = recordSearchTerm.toLowerCase();
+    const dateTokens = (value?: string | null) => {
+      if (!value) return [] as string[];
+      const d = new Date(value);
+      if (isNaN(d.getTime())) return [] as string[];
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const m = String(d.getMonth() + 1);
+      const dd = String(d.getDate()).padStart(2, '0');
+      const d1 = String(d.getDate());
+      const yyyy = d.getFullYear();
+      const shortMonth = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(d);
+      const longMonth = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(d);
+      return [
+        `${mm}/${dd}/${yyyy}`,
+        `${m}/${d1}/${yyyy}`,
+        `${shortMonth} ${d1}, ${yyyy}`,
+        `${shortMonth} ${d1} ${yyyy}`,
+        `${longMonth} ${d1}, ${yyyy}`,
+        `${longMonth} ${d1} ${yyyy}`,
+        `${yyyy}-${mm}-${dd}`,
+      ].map((s) => s.toLowerCase());
+    };
+    return sortedRecords.filter(record => {
+      const tokens = [
+        record.chief_complaint,
+        record.diagnosis,
+        record.treatment_prescription,
+        record.lab_requests,
+        record.notes,
+        record.visit_date,
+        record.created_at,
+        record.updated_at,
+      ].map((x) => (x == null ? '' : String(x)));
+
+      dateTokens(record.visit_date).forEach((s) => tokens.push(s));
+      dateTokens(record.created_at).forEach((s) => tokens.push(s));
+      dateTokens(record.updated_at).forEach((s) => tokens.push(s));
+
+      return tokens.join(' ').toLowerCase().includes(term);
+    });
+  }, [sortedRecords, recordSearchTerm]);
+
+  const handlePatientSearch = useCallback((term: string) => {
+    setPatientSearchTerm(term);
+  }, []);
+
+  const handleRecordSearch = useCallback((term: string) => {
+    setRecordSearchTerm(term);
+  }, []);
+
+  const handleRecordSortChange = useCallback((order: SortOrder) => {
+    setRecordSortOrder(order);
+  }, []);
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedPatientId(null);
+    setRecordSearchTerm('');
+    setRecordSortOrder('desc');
+  }, []);
+
+  return {
+    // data
+    patients: filteredPatients,
+    loadingPatients,
+    patientsError,
+    rawRecords,
+    records: filteredRecords,
+    loadingRecords,
+    recordsError,
+    selectedPatientId,
+    selectedPatient,
+
+    // ui state
+    isFormOpen,
+    editingRecord,
+    patientSearchTerm,
+    recordSearchTerm,
+    recordSortOrder,
+
+    // mutations
+    createRecordMutation,
+    updateRecordMutation,
+    deleteRecordMutation,
+
+    // handlers
+    setPatientSearchTerm: handlePatientSearch,
+    handleSelectPatient,
+    handleClearSelection,
+    handleRecordSearch,
+    handleRecordSortChange,
+    handleOpenCreate,
+    handleOpenEdit,
+    handleCloseForm,
+  };
+}
+
+
+

@@ -1,0 +1,41 @@
+import { Router } from 'express';
+import { 
+  getAllAppointments,
+  getAllPatientsForStaff,
+  getAllQueueData,
+  updateAppointmentStatus,
+  createAppointmentByStaff,
+  addPatientToQueue,
+  markPatientAsArrived,
+  callPatient,
+  recallPatient,
+  markPatientAsNoShow,
+  createPatientVitalsByStaff,
+  getLatestPatientVitalsForStaff,
+  getPatientVitalsHistoryForStaff
+} from '../modules/staff/staff.controller';
+import { protect } from '../middleware/auth.middleware';
+
+const router = Router();
+
+// Staff routes - staff can see patient lists, appointments, and queues
+router.get('/patients', protect, getAllPatientsForStaff);
+router.get('/appointments', protect, getAllAppointments);
+router.get('/queue', protect, getAllQueueData);
+router.post('/appointments', protect, createAppointmentByStaff);
+router.post('/queue/add-patient', protect, addPatientToQueue);
+
+// Queue management actions
+router.post('/queue/:queueEntryId/mark-arrived', protect, markPatientAsArrived);
+router.post('/queue/:queueEntryId/call', protect, callPatient);
+router.post('/queue/:queueEntryId/recall', protect, recallPatient);
+router.post('/queue/:queueEntryId/mark-no-show', protect, markPatientAsNoShow);
+
+router.patch('/appointments/:id', protect, updateAppointmentStatus);
+
+// Patient vitals (staff)
+router.post('/patients/:patientId/vitals', protect, createPatientVitalsByStaff);
+router.get('/patients/:patientId/vitals/latest', protect, getLatestPatientVitalsForStaff);
+router.get('/patients/:patientId/vitals', protect, getPatientVitalsHistoryForStaff);
+
+export default router;

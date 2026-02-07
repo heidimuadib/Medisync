@@ -1,0 +1,61 @@
+import { Router } from 'express';
+import {
+  getDoctorAppointments,
+  getDoctorQueue,
+  updateAppointmentStatus,
+  getAppointmentsWithFilters,
+  getAppointmentStats,
+  getTodaysAppointments,
+  getUpcomingAppointments,
+  addAppointmentNotes,
+  startConsultation,
+  endConsultation,
+  markNoShow,
+  cancelAppointment,
+  searchAppointments,
+  getDoctorAvailability,
+  toggleDoctorAvailability,
+  getPatientMedicalRecords,
+  addPatientMedicalRecord,
+  updatePatientMedicalRecord,
+  getAllPatients,
+  startServingPatient,
+  markPatientAsDone
+} from '../modules/doctor/doctor.controller';
+import { protect } from '../middleware/auth.middleware';
+import { medicalRecordUpload } from '../middleware/upload.middleware';
+
+const router = Router();
+
+// Appointment routes
+router.get('/appointments', protect, getAppointmentsWithFilters);
+router.get('/appointments/stats', protect, getAppointmentStats);
+router.get('/appointments/today', protect, getTodaysAppointments);
+router.get('/appointments/upcoming', protect, getUpcomingAppointments);
+router.get('/appointments/search', protect, searchAppointments);
+router.patch('/appointments/:id/status', protect, updateAppointmentStatus);
+router.patch('/appointments/:id/notes', protect, addAppointmentNotes);
+router.post('/appointments/:id/start-consultation', protect, startConsultation);
+router.post('/appointments/:id/end-consultation', protect, endConsultation);
+router.post('/appointments/:id/no-show', protect, markNoShow);
+router.post('/appointments/:id/cancel', protect, cancelAppointment);
+
+// Queue routes
+router.get('/queue', protect, getDoctorQueue);
+router.post('/queue/:queueEntryId/start-serving', protect, startServingPatient);
+router.post('/queue/:queueEntryId/mark-done', protect, markPatientAsDone);
+
+// Availability routes
+router.get('/availability', protect, getDoctorAvailability);
+router.post('/availability/toggle', protect, toggleDoctorAvailability);
+
+// Patient management routes (doctor access)
+router.get('/patients', protect, getAllPatients);
+router.get('/patients/:patientId/medical-records', protect, getPatientMedicalRecords);
+router.post('/patients/:patientId/medical-records', protect, medicalRecordUpload.single('document'), addPatientMedicalRecord);
+router.put('/patients/:patientId/medical-records/:recordId', protect, medicalRecordUpload.single('document'), updatePatientMedicalRecord);
+
+// Legacy route for backward compatibility
+router.get('/appointments/legacy', protect, getDoctorAppointments);
+
+export default router;

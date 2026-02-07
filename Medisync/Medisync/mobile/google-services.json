@@ -1,0 +1,40 @@
+{
+    "project_info": {
+      "project_number": "926860185031",
+      "project_id": "medisync-474606",
+      "storage_bucket": "medisync-474606.firebasestorage.app"
+    },
+    "client": [
+      {
+        "client_info": {
+          "mobilesdk_app_id": "1:926860185031:android:6d8873d65a2bf9dcc99de2",
+          "android_client_info": {
+            "package_name": "com.zilchh.medisyncmobile"
+          }
+        },
+        "oauth_client": [
+          {
+            "client_id": "926860185031-3s49s8ifpoqc67fb6k61m5a7h9q3nqf0.apps.googleusercontent.com",
+            "client_type": 3
+          }
+        ],
+        "api_key": [
+          {
+            "current_key": "AIzaSyBvdNU2LQ0I-d-aPQraOhfdaXBejN-Hh64"
+          }
+        ],
+        "services": {
+          "appinvite_service": {
+            "other_platform_oauth_client": [
+              {
+                "client_id": "926860185031-3s49s8ifpoqc67fb6k61m5a7h9q3nqf0.apps.googleusercontent.com",
+                "client_type": 3
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "configuration_version": "1"
+  }
+

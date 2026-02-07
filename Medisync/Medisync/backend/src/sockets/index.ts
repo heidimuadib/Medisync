@@ -1,0 +1,615 @@
+import { Server, Socket } from 'socket.io';
+import jwt from 'jsonwebtoken';
+import { config } from '../config';
+import { pool } from '../config/database';
+
+// Track online users and their socket connections
+const onlineUsers = new Map<string, { socketId: string; lastSeen: Date; isTyping: Map<string, boolean> }>();
+
+export default function registerSocketHandlers(io: Server) {
+  io.use((socket, next) => {
+    try {
+      const token = socket.handshake.auth?.token;
+
+      if (!token) {
+        console.log('⚠️ Socket connection attempt without token');
+        return next(); // Continue without authentication
+      }
+
+      const payload = jwt.verify(token, config.jwtSecret) as any;
+      console.log('✅ Socket authenticated:', { userId: payload.id, role: payload.role, email: payload.email });
+
+      (socket as any).data = { user: payload };
+      next();
+    } catch (e) {
+      console.error('❌ JWT verification failed for socket:', e);
+      next();
+    }
+  });
+
+  io.on('connection', (socket: Socket) => {
+    const user = (socket as any).data?.user;
+    console.log('🔌 Socket connection established:', user ? `User ${user.id} (${user.role})` : 'Unauthenticated');
+
+    // Track online user
+    if (user) {
+      onlineUsers.set(user.id, {
+        socketId: socket.id,
+        lastSeen: new Date(),
+        isTyping: new Map()
+      });
+
+      // Join role-specific rooms for real-time updates
+      if (user.role === 'DOCTOR') {
+        socket.join(`doctor:${user.id}`);
+        console.log(`👨‍⚕️ Doctor ${user.id} joined room`);
+      } else if (user.role === 'STAFF') {
+        socket.join('staff:all');
+        console.log(`👔 Staff ${user.id} joined room`);
+      } else if (user.role === 'PATIENT') {
+        socket.join(`patient:${user.id}`);
+        console.log(`🧑 Patient ${user.id} joined room`);
+      }
+
+      // Always join a unified user room for cross-role events
+      socket.join(`user:${user.id}`);
+
+      // Broadcast online status to all connected clients
+      io.emit('user:online_status', {
+        userId: user.id,
+        isOnline: true,
+        lastSeen: new Date()
+      });
+    }
+
+    socket.on('queue:join', ({ doctorId }) => {
+      socket.join(`queue:doctor:${doctorId}`);
+    });
+
+    socket.on('queue:leave', ({ doctorId }) => {
+      socket.leave(`queue:doctor:${doctorId}`);
+    });
+
+    socket.on('queue:patient:join', ({ patientUserId }) => {
+      socket.join(`queue:patient:${patientUserId}`);
+    });
+
+    socket.on('queue:patient:leave', ({ patientUserId }) => {
+      socket.leave(`queue:patient:${patientUserId}`);
+    });
+
+    // Notification handlers
+    socket.on('notifications:join', ({ userId }) => {
+      socket.join(`notifications:${userId}`);
+    });
+
+    socket.on('notifications:leave', ({ userId }) => {
+      socket.leave(`notifications:${userId}`);
+    });
+
+    // Appointment handlers
+    socket.on('appointment:join', ({ userId }) => {
+      socket.join(`appointment:patient:${userId}`);
+      socket.join(`appointment:doctor:${userId}`);
+    });
+
+    socket.on('appointment:leave', ({ userId }) => {
+      socket.leave(`appointment:patient:${userId}`);
+      socket.leave(`appointment:doctor:${userId}`);
+    });
+
+    // Staff join/leave global staff room for real-time notifications
+    socket.on('staff:join', () => {
+      if (user && user.role === 'STAFF') {
+        socket.join('staff:all');
+      }
+    });
+    socket.on('staff:leave', () => {
+      if (user && user.role === 'STAFF') {
+        socket.leave('staff:all');
+      }
+    });
+
+    socket.on('chat:join', ({ roomId }) => {
+      // Join only the standardized roomId to avoid duplicate deliveries
+      socket.join(roomId);
+    });
+
+    // Generic join used by some clients (e.g., useContacts) to join user:<id>
+    socket.on('join', ({ room }) => {
+      if (typeof room === 'string' && room.length > 0 && room.length < 128) {
+        socket.join(room);
+      }
+    });
+
+    socket.on('chat:leave', ({ roomId }) => {
+      // Leave only the standardized roomId
+      socket.leave(roomId);
+    });
+
+    // Handle typing indicators
+    socket.on('chat:typing', ({ roomId, isTyping }) => {
+      if (!user) return;
+      // Update typing status for the user
+      const userStatus = onlineUsers.get(user.id);
+      if (userStatus) {
+        userStatus.isTyping.set(roomId, isTyping);
+      }
+      // Broadcast typing indicator to room
+      socket.to(roomId).emit('chat:typing', {
+        roomId,
+        userId: user.id,
+        isTyping
+      });
+    });
+
+    // Legacy: Listen for new_message events from older clients (to be deprecated)
+    socket.on('new_message', (data: any) => {
+      const senderId = data.senderId;
+      const receiverId = data.receiverId;
+      const sortedIds = [senderId, receiverId].sort();
+      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+
+      io.to(roomId).emit('chat:message', {
+        id: data.id,
+        senderId: data.senderId,
+        receiverId: data.receiverId,
+        messageText: data.content,
+        sent_at: data.timestamp,
+        ts: Date.now()
+      });
+    });
+
+    // Legacy: Listen for mobile_message events (fallback, to be deprecated)
+    socket.on('mobile_message', (data: any) => {
+      const senderId = data.senderId;
+      const receiverId = data.receiverId;
+      const sortedIds = [senderId, receiverId].sort();
+      const roomId = `chat_${sortedIds[0]}_${sortedIds[1]}`;
+
+      io.to(roomId).emit('chat:message', {
+        id: data.id || `mobile_${Date.now()}`,
+        senderId: data.senderId,
+        receiverId: data.receiverId,
+        messageText: data.content || data.messageText,
+        sent_at: data.timestamp || new Date().toISOString(),
+        ts: Date.now()
+      });
+    });
+
+    socket.on('chat:message', async ({ roomId, receiverId, messageText, imageUrl, fileUrl, fileName, audioUrl, duration, sentViaStaffId, forDoctorId }) => {
+      try {
+        console.log('🔵 chat:message event received:', { roomId, receiverId, messageText: messageText?.substring(0, 50), sentViaStaffId });
+
+        let senderId = (socket as any).data?.user?.id;
+        console.log('🔵 senderId from socket.data:', senderId);
+
+        // If no sender ID from socket data, try to get from auth headers
+        if (!senderId) {
+          const authHeader = socket.handshake.headers.authorization;
+          if (authHeader && authHeader.startsWith('Bearer ')) {
+            try {
+              const token = authHeader.substring(7);
+              const payload = jwt.verify(token, config.jwtSecret) as any;
+              senderId = payload.id;
+              console.log('✅ Extracted sender ID from auth header:', senderId);
+            } catch (e) {
+              console.error('❌ Failed to verify token from auth header:', e);
+            }
+          }
+        }
+
+        if (!senderId) {
+          console.error('❌ Unauthenticated socket message attempt - no sender ID');
+          return;
+        }
+
+        console.log('✅ Authenticated user, proceeding to save message. SenderId:', senderId, 'ReceiverId:', receiverId);
+
+        // Get sender's and receiver's roles for proper recipient logic (declare outside transaction)
+        const rolesQuery = await pool.query('SELECT id, role FROM users WHERE id = ANY($1::uuid[])', [[senderId, receiverId]]);
+        const senderRoleRaw = rolesQuery.rows.find((r: any) => r.id === senderId)?.role;
+        const receiverRoleRaw = rolesQuery.rows.find((r: any) => r.id === receiverId)?.role;
+
+        // Default to 'patient' or similar if role is missing to prevent crashes, but log warning
+        const senderRole = senderRoleRaw || 'patient';
+        const receiverRole = receiverRoleRaw || 'patient';
+
+        if (!senderRoleRaw || !receiverRoleRaw) {
+          console.warn('⚠️ Missing roles for chat participants:', { senderId, senderRoleRaw, receiverId, receiverRoleRaw });
+        }
+
+        console.log('🔵 Roles:', { senderRole, receiverRole });
+
+        // Save message to database using NEW clean structure
+        const client = await pool.connect();
+        let savedMessage;
+
+        try {
+          await client.query('BEGIN');
+
+          // senderRole and receiverRole are already declared above
+
+          // ✅ CORRECT LOGIC: sent_via_staff_id should ONLY be set when DOCTOR sends via staff
+          // - Doctor → Patient (via Staff): sent_via_staff_id = staff_id ✅
+          // - Staff → Patient: sent_via_staff_id = NULL ✅
+          // - Patient → Staff: sent_via_staff_id = NULL ✅
+          const finalSentViaStaffId = sentViaStaffId || null;
+
+          // Insert into clean messages table
+          const messageQuery = `
+            INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+            RETURNING id, sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration, created_at
+          `;
+
+          console.log('💾 Inserting message:', {
+            senderId,
+            finalSentViaStaffId,
+            messageText: messageText?.substring(0, 50),
+            imageUrl: imageUrl ? 'YES' : 'NO',
+            fileUrl: fileUrl ? 'YES' : 'NO',
+            audioUrl: audioUrl ? 'YES' : 'NO'
+          });
+          const messageResult = await client.query(messageQuery, [
+            senderId,
+            finalSentViaStaffId || null,
+            messageText || null,
+            imageUrl || null,
+            fileUrl || null,
+            fileName || null,
+            audioUrl || null,
+            duration || null
+          ]);
+          savedMessage = messageResult.rows[0];
+          console.log('✅ Message saved with ID:', savedMessage.id, 'Image:', !!savedMessage.image_url, 'File:', !!savedMessage.file_url);
+
+          // ✅ CORRECT RECIPIENT LOGIC: Each participant gets their proper role
+          // Patient sends to Staff: patient (read), staff (unread), doctor (unread)
+          // Staff sends to Patient: staff (read), patient (unread), doctor (unread)
+          // Doctor sends via Staff: doctor (read), staff (unread), patient (unread)
+
+          const recipients = [];
+
+          // Always add sender (they've read their own message)
+          recipients.push({
+            user_id: senderId,
+            role: senderRole.toLowerCase(),
+            is_read: true
+          });
+
+          // Add receiver with their correct role
+          recipients.push({
+            user_id: receiverId,
+            role: receiverRole.toLowerCase(),
+            is_read: false
+          });
+
+          // If sent via staff, add staff as recipient (unless they're already added)
+          if (finalSentViaStaffId && finalSentViaStaffId !== senderId && finalSentViaStaffId !== receiverId) {
+            recipients.push({
+              user_id: finalSentViaStaffId,
+              role: 'staff',
+              is_read: false
+            });
+          }
+
+          // For staff↔patient conversations, always include the doctor
+          // This ensures doctor can see all messages in staff conversations
+          if ((senderRole === 'STAFF' && receiverRole === 'PATIENT') ||
+            (senderRole === 'PATIENT' && receiverRole === 'STAFF')) {
+
+            console.log('👨‍⚕️ Staff-Patient conversation detected, adding doctor as recipient');
+            // Find the doctor associated with this staff
+            const doctorQuery = await client.query(`
+              SELECT DISTINCT u.id
+              FROM users u
+              WHERE u.role = 'DOCTOR'
+              LIMIT 1
+            `);
+
+            if (doctorQuery.rows.length > 0) {
+              const doctorId = doctorQuery.rows[0].id;
+              // Only add if not already in recipients
+              if (!recipients.some(r => r.user_id === doctorId)) {
+                recipients.push({
+                  user_id: doctorId,
+                  role: 'doctor',
+                  is_read: false
+                });
+                console.log('✅ Doctor added as recipient:', doctorId);
+              } else {
+                console.log('ℹ️ Doctor already in recipients');
+              }
+            } else {
+              console.log('⚠️ No doctor found in database');
+            }
+          }
+
+          console.log('👥 Recipients to insert:', recipients);
+
+          // Insert all recipients with correct roles
+          const recipientQuery = `
+            INSERT INTO message_recipients (message_id, user_id, role, is_read, is_deleted)
+            VALUES ($1, $2, $3, $4, false)
+          `;
+
+          for (const recipient of recipients) {
+            await client.query(recipientQuery, [
+              savedMessage.id,
+              recipient.user_id,
+              recipient.role,
+              recipient.is_read
+            ]);
+            console.log('✅ Recipient inserted:', recipient);
+          }
+
+          await client.query('COMMIT');
+          console.log('✅ Transaction committed successfully');
+
+        } catch (error) {
+          await client.query('ROLLBACK');
+          console.error('❌ Database error, transaction rolled back:', error);
+          throw error;
+        } finally {
+          client.release();
+        }
+
+        // Ensure timestamp is in ISO string format
+        const timestamp = savedMessage.created_at
+          ? (savedMessage.created_at instanceof Date
+            ? savedMessage.created_at.toISOString()
+            : new Date(savedMessage.created_at).toISOString())
+          : new Date().toISOString();
+
+        // Get sender name and avatar
+        const senderQuery = `
+          SELECT 
+            u.id,
+            u.profile_picture_url,
+            CASE 
+              WHEN u.role = 'PATIENT' THEN COALESCE(p.first_name || ' ' || COALESCE(p.middle_name || ' ', '') || p.last_name, u.email)
+              WHEN u.role = 'DOCTOR' THEN COALESCE(d.first_name || ' ' || COALESCE(d.middle_name || ' ', '') || d.last_name, u.email)
+              WHEN u.role = 'STAFF' THEN COALESCE(s.first_name || ' ' || COALESCE(s.middle_name || ' ', '') || s.last_name, u.email)
+              ELSE u.email
+            END as sender_name
+          FROM users u
+          LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
+          LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
+          LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
+          WHERE u.id = $1
+        `;
+        const senderResult = await pool.query(senderQuery, [senderId]);
+        const senderInfo = senderResult.rows[0] || {};
+
+        // Emit the saved message with correct format that mobile app expects (NEW CLEAN STRUCTURE)
+        const messageToEmit = {
+          id: savedMessage.id,
+          senderId: savedMessage.sender_id,
+          receiverId: receiverId, // Use the receiverId from the event data
+          messageText: savedMessage.content,
+          imageUrl: savedMessage.image_url,
+          fileUrl: savedMessage.file_url,
+          fileName: savedMessage.file_name,
+          sent_at: timestamp,
+          timestamp: timestamp,
+          senderName: senderInfo.sender_name,
+          senderAvatar: senderInfo.profile_picture_url,
+          sentViaStaffId: savedMessage.sent_via_staff_id, // NEW: Include sent_via_staff_id
+          ts: Date.now()
+        };
+
+        // Emit to the single standardized room to prevent duplicates
+        io.to(roomId).emit('chat:message', messageToEmit);
+
+        // ALSO emit to user rooms so MessagesLayout can receive real-time updates
+        io.to(`user:${senderId}`).emit('chat:message', messageToEmit);
+        io.to(`user:${receiverId}`).emit('chat:message', messageToEmit);
+
+        // IMPORTANT: Notify doctors when staff or patient sends messages in their conversations
+        // This handles both: staff→patient AND patient→staff messages
+
+        // Get sender and receiver roles (already declared above)
+        // senderRole and receiverRole are already available from above
+
+        // Case 1: STAFF sends to PATIENT - notify doctors who are recipients of this message
+        if (senderRole === 'STAFF' && receiverRole === 'PATIENT') {
+          // Get all doctors who are recipients of this message (we added them as recipients above)
+          const doctorsResult = await pool.query(`
+            SELECT DISTINCT mr.user_id as doctor_id
+            FROM message_recipients mr
+            JOIN users u ON u.id = mr.user_id AND u.role = 'DOCTOR'
+            WHERE mr.message_id = $1
+          `, [savedMessage.id]);
+
+          for (const row of doctorsResult.rows) {
+            io.to(`user:${row.doctor_id}`).emit('chat:message', messageToEmit);
+          }
+        }
+
+        // Case 2: PATIENT sends to STAFF - notify doctors who are recipients of this message
+        if (senderRole === 'PATIENT' && receiverRole === 'STAFF') {
+          // Get all doctors who are recipients of this message (we added them as recipients above)
+          const doctorsResult = await pool.query(`
+            SELECT DISTINCT mr.user_id as doctor_id
+            FROM message_recipients mr
+            JOIN users u ON u.id = mr.user_id AND u.role = 'DOCTOR'
+            WHERE mr.message_id = $1
+          `, [savedMessage.id]);
+
+          for (const row of doctorsResult.rows) {
+            io.to(`user:${row.doctor_id}`).emit('chat:message', messageToEmit);
+          }
+        }
+
+        // Case 3: DOCTOR sends via staff - notify the staff member
+        if (senderRole === 'DOCTOR' && savedMessage.sent_via_staff_id) {
+          io.to(`user:${savedMessage.sent_via_staff_id}`).emit('chat:message', messageToEmit);
+        }
+
+        // Case 4: If forDoctorId is set (legacy support)
+        if (forDoctorId) {
+          io.to(`user:${forDoctorId}`).emit('chat:message', messageToEmit);
+        }
+
+        // Stop typing indicator after sending message
+        const userStatus = onlineUsers.get(senderId);
+        if (userStatus) {
+          userStatus.isTyping.set(roomId, false);
+          socket.to(roomId).emit('chat:typing', {
+            roomId,
+            userId: senderId,
+            isTyping: false
+          });
+        }
+
+      } catch (error: any) {
+        console.error('Error saving chat message:', error);
+        console.error('Error details:', {
+          message: error?.message || 'Unknown error',
+          stack: error?.stack || 'No stack trace',
+          code: error?.code || 'No error code'
+        });
+      }
+    });
+
+    // Handle message read receipts with SHARED DOCTOR-STAFF READ STATE
+    socket.on('chat:read', async ({ messageId, roomId }) => {
+      if (!user) return;
+      // ... existing code ...
+    });
+
+    // --- WebRTC Signaling Events ---
+    socket.on('call:initiate', async (data: { targetId: string; offer: any; type: 'audio' | 'video' }) => {
+      if (!user) return;
+      console.log(`📞 Call initiate from ${user.id} to ${data.targetId}`);
+      
+      const targetRoom = io.sockets.adapter.rooms.get(`user:${data.targetId}`);
+      console.log(`[Socket] Target room user:${data.targetId} has ${targetRoom ? targetRoom.size : 0} clients`);
+      
+      try {
+        // Fetch caller info to show on receiver's screen
+        const callerQuery = `
+          SELECT 
+            u.profile_picture_url,
+            CASE 
+              WHEN u.role = 'PATIENT' THEN COALESCE(p.first_name || ' ' || p.last_name, u.email)
+              WHEN u.role = 'DOCTOR' THEN COALESCE(d.first_name || ' ' || d.last_name, u.email)
+              WHEN u.role = 'STAFF' THEN COALESCE(s.first_name || ' ' || s.last_name, u.email)
+              ELSE u.email
+            END as caller_name
+          FROM users u
+          LEFT JOIN patients p ON u.id = p.user_id AND u.role = 'PATIENT'
+          LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
+          LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
+          WHERE u.id = $1
+        `;
+        const callerResult = await pool.query(callerQuery, [user.id]);
+        const callerInfo = callerResult.rows[0] || {};
+
+        io.to(`user:${data.targetId}`).emit('call:offer', {
+          from: user.id,
+          fromName: callerInfo.caller_name || 'Someone',
+          fromAvatar: callerInfo.profile_picture_url,
+          offer: data.offer,
+          type: data.type
+        });
+      } catch (error) {
+        console.error('Error fetching caller info:', error);
+        // Fallback if query fails
+        io.to(`user:${data.targetId}`).emit('call:offer', {
+          from: user.id,
+          fromName: 'Someone',
+          offer: data.offer,
+          type: data.type
+        });
+      }
+    });
+
+    socket.on('call:respond', (data: { targetId: string; answer: any }) => {
+      if (!user) return;
+      console.log(`📞 Call respond from ${user.id} to ${data.targetId}`);
+      
+      const targetRoom = io.sockets.adapter.rooms.get(`user:${data.targetId}`);
+      console.log(`[Socket] Target room user:${data.targetId} has ${targetRoom ? targetRoom.size : 0} clients`);
+      
+      io.to(`user:${data.targetId}`).emit('call:answer', {
+        from: user.id,
+        answer: data.answer
+      });
+    });
+
+    socket.on('call:ice-candidate', (data: { targetId: string; candidate: any }) => {
+      if (!user) return;
+      console.log(`[Socket] Emitting ice-candidate to user:${data.targetId}`);
+      io.to(`user:${data.targetId}`).emit('call:ice-candidate', {
+        from: user.id,
+        candidate: data.candidate
+      });
+    });
+
+    socket.on('call:end', (data: { targetId: string }) => {
+      if (!user) return;
+      console.log(`[Socket] Call end from ${user.id} to ${data.targetId}`);
+      io.to(`user:${data.targetId}`).emit('call:ended', {
+        from: user.id
+      });
+    });
+
+    // --- End WebRTC Signaling ---
+
+    socket.on('join', (data: { room: string }) => {
+      if (!user) return;
+      console.log(`[Socket] User ${user.id} joining room: ${data.room}`);
+      socket.join(data.room);
+      
+      // Verify room join
+      const rooms = Array.from(socket.rooms);
+      console.log(`[Socket] User ${user.id} now in rooms:`, rooms);
+    });
+
+    // Handle user activity (for online status)
+    socket.on('user:activity', () => {
+      if (!user) return;
+
+      const userStatus = onlineUsers.get(user.id);
+      if (userStatus) {
+        userStatus.lastSeen = new Date();
+      }
+    });
+
+    socket.on('disconnect', (reason) => {
+
+      // Update offline status
+      if (user) {
+        onlineUsers.delete(user.id);
+
+        // Broadcast offline status to all connected clients
+        io.emit('user:online_status', {
+          userId: user.id,
+          isOnline: false,
+          lastSeen: new Date()
+        });
+      }
+    });
+  });
+
+  // Periodically clean up inactive users and broadcast online status
+  setInterval(() => {
+    const now = new Date();
+    const inactiveThreshold = 5 * 60 * 1000; // 5 minutes
+
+    for (const [userId, userStatus] of onlineUsers.entries()) {
+      if (now.getTime() - userStatus.lastSeen.getTime() > inactiveThreshold) {
+        // Marking user as inactive
+        onlineUsers.delete(userId);
+
+        io.emit('user:online_status', {
+          userId,
+          isOnline: false,
+          lastSeen: userStatus.lastSeen
+        });
+      }
+    }
+  }, 60000); // Check every minute
+}

@@ -1,0 +1,81 @@
+import { useEffect, useCallback } from 'react';
+import { useSocket } from '../../../context/SocketContext';
+import { useAppointmentContext } from '../context';
+import { useAuth } from '../../../context/AuthContext';
+import { UserRole } from '../types/appointment.types';
+
+export const useAppointmentSocket = (onRefresh?: () => void) => {
+  const { socket, isConnected } = useSocket();
+  const { user } = useAuth();
+  const { refreshAppointments: contextRefreshAppointments } = useAppointmentContext();
+
+  const handleAppointmentCreated = useCallback((data: any) => {
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
+
+  const handleAppointmentUpdated = useCallback((data: any) => {
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
+
+  const handleAppointmentCancelled = useCallback((data: any) => {
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
+
+  const handleNewBooking = useCallback((data: any) => {
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
+
+  const handlePendingApproval = useCallback((data: any) => {
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
+
+  const handleStaffAppointmentCreated = useCallback((data: any) => {
+    console.log('🔥 Staff created appointment:', data);
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, onRefresh]);
+
+  useEffect(() => {
+    if (!socket || !isConnected || !user?.id) return;
+
+    // Join user-specific appointment room for targeted updates
+    socket.emit('appointment:join', { userId: user.id });
+    // Join staff:all room for staff role
+    if (user.role === UserRole.STAFF) {
+      socket.emit('staff:join');
+    }
+
+    // Set up appointment event listeners
+    socket.on('appointment:created', handleAppointmentCreated);
+    socket.on('appointment:updated', handleAppointmentUpdated);
+    socket.on('appointment:cancelled', handleAppointmentCancelled);
+    socket.on('appointment:new_booking', handleNewBooking);
+    socket.on('appointment:pending_approval', handlePendingApproval);
+    socket.on('appointment:staff_created', handleStaffAppointmentCreated);
+
+    return () => {
+      // Leave user-specific appointment room
+      socket.emit('appointment:leave', { userId: user.id });
+      // Leave staff:all room for staff role
+      if (user.role === UserRole.STAFF) {
+        socket.emit('staff:leave');
+      }
+      // Clean up listeners
+      socket.off('appointment:created', handleAppointmentCreated);
+      socket.off('appointment:updated', handleAppointmentUpdated);
+      socket.off('appointment:cancelled', handleAppointmentCancelled);
+      socket.off('appointment:new_booking', handleNewBooking);
+      socket.off('appointment:pending_approval', handlePendingApproval);
+      socket.off('appointment:staff_created', handleStaffAppointmentCreated);
+    };
+  }, [socket, isConnected, user?.id, user?.role, handleAppointmentCreated, handleAppointmentUpdated, handleAppointmentCancelled, handleNewBooking, handlePendingApproval, handleStaffAppointmentCreated]);
+
+  return {
+    isConnected,
+  };
+};
