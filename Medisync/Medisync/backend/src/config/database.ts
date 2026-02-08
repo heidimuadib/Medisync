@@ -12,6 +12,8 @@ export const pool = new Pool({
   min: 10,  // Minimum connections in pool
   idleTimeoutMillis: 30000, // Close idle connections after 30s
   connectionTimeoutMillis: 2000, // Timeout after 2s
+  // Enable SSL for cloud-hosted databases (Supabase, Railway, etc.)
+  ...(process.env.NODE_ENV === 'production' ? { ssl: { rejectUnauthorized: false } } : {}),
 });
 
 pool.on('connect', () => {
