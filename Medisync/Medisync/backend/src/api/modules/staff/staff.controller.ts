@@ -1181,7 +1181,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         ts: Date.now()
       });
       // Auto-join logic
-      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+      const { autoJoinQueueIfToday } = await import('../queue/queue.service.js');
       await autoJoinQueueIfToday(apptInsert.rows[0].id);
 
       return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'SELF' });
@@ -1244,7 +1244,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         relationship: dependent_relationship,
         ts: Date.now()
       });
-      const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+      const { autoJoinQueueIfToday } = await import('../queue/queue.service.js');
       await autoJoinQueueIfToday(apptInsert.rows[0].id);
 
       return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'DEPENDENT' });
