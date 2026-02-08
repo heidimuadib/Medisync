@@ -13,7 +13,6 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
-app.use(helmet());
 const baseOrigins = [
   process.env.CORS_ORIGIN_WEB || 'http://localhost:5173',
   process.env.CORS_ORIGIN_MOBILE || 'http://localhost:3000',
@@ -64,6 +63,7 @@ const corsOptions: CorsOptions = allowAllOrigins
 
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
+app.use(helmet());
 app.use(express.json({ limit: '1mb' }));
 // Configure rate limiting (relaxed in development to avoid 429s during local testing)
 const isProduction = (process.env.NODE_ENV || '').toLowerCase() === 'production';
