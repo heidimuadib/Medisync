@@ -30,6 +30,8 @@ const extraOrigins = (process.env.CORS_ORIGINS || '')
 const allowedOrigins = Array.from(new Set([...baseOrigins, ...extraOrigins]));
 
 const allowAllOrigins = (process.env.CORS_ALLOW_ALL || '').toLowerCase() === 'true';
+console.log('[CORS Debug] CORS_ALLOW_ALL env:', process.env.CORS_ALLOW_ALL, '=> allowAllOrigins:', allowAllOrigins);
+console.log('[CORS Debug] CORS_ORIGIN_WEB env:', process.env.CORS_ORIGIN_WEB);
 const corsOptions: CorsOptions = allowAllOrigins
   ? {
     origin: true, // reflect request origin
