@@ -18,6 +18,10 @@ import inventoryReportsRoutes from '../../../INVENTORY/routes/reports.routes.js'
 import posRoutes from '../../../POS/routes/pos.routes.js';
 import posDashboardRoutes from '../../../POS/routes/pos-dashboard.routes.js';
 
+console.log('[Routes Debug] inventoryApiRoutes loaded:', !!inventoryApiRoutes);
+console.log('[Routes Debug] productRoutes loaded:', !!productRoutes);
+console.log('[Routes Debug] supplierRoutes loaded:', !!supplierRoutes);
+
 const router = Router();
 
 router.get('/health', (req, res) => {
