@@ -13,7 +13,7 @@
     "resolveJsonModule": true,
     "types": []
   },
-  "include": ["src", "INVENTORY"]
+  "include": ["src", "INVENTORY", "POS"]
 }
 
 
