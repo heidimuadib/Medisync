@@ -479,9 +479,18 @@ router.get('/conversations', protect, async (req, res) => {
     });
   }
 });
-router.use('/inventory', protect, authorize('SUPERADMIN', 'INVENTORY_ADMIN', 'POS_ADMIN'), inventoryApiRoutes);
-router.use('/inventory/product', protect, authorize('SUPERADMIN', 'INVENTORY_ADMIN', 'POS_ADMIN'), productRoutes);
-router.use('/inventory/supplier', protect, authorize('SUPERADMIN', 'INVENTORY_ADMIN', 'POS_ADMIN'), supplierRoutes);
+router.use('/inventory', (req, res, next) => {
+  console.log('[Routes Debug] /inventory hit:', req.method, req.path, 'user:', (req as any).user?.role);
+  next();
+}, protect, authorize('SUPERADMIN', 'INVENTORY_ADMIN', 'POS_ADMIN'), inventoryApiRoutes);
+router.use('/inventory/product', (req, res, next) => {
+  console.log('[Routes Debug] /inventory/product hit:', req.method, req.path);
+  next();
+}, protect, authorize('SUPERADMIN', 'INVENTORY_ADMIN', 'POS_ADMIN'), productRoutes);
+router.use('/inventory/supplier', (req, res, next) => {
+  console.log('[Routes Debug] /inventory/supplier hit:', req.method, req.path);
+  next();
+}, protect, authorize('SUPERADMIN', 'INVENTORY_ADMIN', 'POS_ADMIN'), supplierRoutes);
 router.use('/inventory/reports', inventoryReportsRoutes);
 router.use('/pos', posRoutes);
 router.use('/pos-dashboard', posDashboardRoutes);
