@@ -1,22 +1,22 @@
 import { Router } from 'express';
-import { pool } from '../../config/database';
-import { protect, authorize } from '../middleware/auth.middleware';
-import authRoutes from './auth.routes';
-import queueRoutes from './queue.routes';
-import dashboardRoutes from './dashboard.routes';
-import doctorRoutes from './doctor.routes';
-import adminRoutes from './admin.routes';
-import patientRoutes from './patient.routes';
-import usersRoutes from './users.routes';
-import chatRoutes from './chat.routes';
-import notificationsRoutes from './notifications.routes';
-import staffRoutes from './staff.routes';
-import inventoryApiRoutes from '../../../INVENTORY/routes/inventory.api.routes';
-import productRoutes from '../../../INVENTORY/routes/product.routes';
-import supplierRoutes from '../../../INVENTORY/routes/supplier.routes';
-import inventoryReportsRoutes from '../../../INVENTORY/routes/reports.routes';
-import posRoutes from '../../../POS/routes/pos.routes';
-import posDashboardRoutes from '../../../POS/routes/pos-dashboard.routes';
+import { pool } from '../../config/database.js';
+import { protect, authorize } from '../middleware/auth.middleware.js';
+import authRoutes from './auth.routes.js';
+import queueRoutes from './queue.routes.js';
+import dashboardRoutes from './dashboard.routes.js';
+import doctorRoutes from './doctor.routes.js';
+import adminRoutes from './admin.routes.js';
+import patientRoutes from './patient.routes.js';
+import usersRoutes from './users.routes.js';
+import chatRoutes from './chat.routes.js';
+import notificationsRoutes from './notifications.routes.js';
+import staffRoutes from './staff.routes.js';
+import inventoryApiRoutes from '../../../INVENTORY/routes/inventory.api.routes.js';
+import productRoutes from '../../../INVENTORY/routes/product.routes.js';
+import supplierRoutes from '../../../INVENTORY/routes/supplier.routes.js';
+import inventoryReportsRoutes from '../../../INVENTORY/routes/reports.routes.js';
+import posRoutes from '../../../POS/routes/pos.routes.js';
+import posDashboardRoutes from '../../../POS/routes/pos-dashboard.routes.js';
 
 const router = Router();
 
@@ -27,7 +27,7 @@ router.get('/health', (req, res) => {
 // Add database connection test endpoint
 router.get('/db-test', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const client = await pool.connect();
     const result = await client.query('SELECT NOW() as current_time');
     client.release();
@@ -59,7 +59,7 @@ router.get('/db-test', async (req, res) => {
 
 router.get('/email-test', async (req, res) => {
   try {
-    const { sendVerificationEmail } = await import('../../services/email.service');
+    const { sendVerificationEmail } = await import('../../services/email.service.js');
     const result = await sendVerificationEmail('test@example.com', '123456', 'Test User');
     res.json({
       ok: true,
@@ -100,7 +100,7 @@ router.post('/test-post', (req, res) => {
 // Cleanup endpoint for expired unverified users
 router.post('/cleanup-users', async (req, res) => {
   try {
-    const { cleanupExpiredUnverifiedUsers } = await import('../modules/auth/auth.service');
+    const { cleanupExpiredUnverifiedUsers } = await import('../modules/auth/auth.service.js');
     const count = await cleanupExpiredUnverifiedUsers();
     res.json({
       ok: true,

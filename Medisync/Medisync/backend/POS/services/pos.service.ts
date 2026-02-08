@@ -1,4 +1,4 @@
-import { pool } from '../../src/config/database';
+import { pool } from '../../src/config/database.js';
 
 // Service functions for POS business logic
 export function searchProductsService(query: string) {

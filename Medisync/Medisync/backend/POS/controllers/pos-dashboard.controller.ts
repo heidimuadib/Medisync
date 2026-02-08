@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { pool } from '../../src/config/database';
+import { pool } from '../../src/config/database.js';
 
 export const getPOSDashboardStats = async (req: Request, res: Response) => {
   try {

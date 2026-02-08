@@ -1,4 +1,4 @@
-import { pool } from '../../../config/database';
+import { pool } from '../../../config/database.js';
 
 export const getDoctorAvailability = async (doctorId: string, month: string) => {
   let actualDoctorId: string;

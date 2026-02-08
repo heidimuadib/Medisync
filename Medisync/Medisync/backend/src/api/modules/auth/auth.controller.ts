@@ -8,10 +8,10 @@ import {
   resendVerificationEmail,
   initiateSignup,
   completeSignup
-} from './auth.service';
-import { updateUserProfile } from '../users/user.model';
-import { verifyGoogleToken, handleGoogleAuth } from '../../../services/google-auth.service';
-import { socketService } from '../../../services/socket.service';
+} from './auth.service.js';
+import { updateUserProfile } from '../users/user.model.js';
+import { verifyGoogleToken, handleGoogleAuth } from '../../../services/google-auth.service.js';
+import { socketService } from '../../../services/socket.service.js';
 
 export const loginController = async (req: Request, res: Response) => {
   try {
@@ -92,7 +92,7 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    const { findUserById } = await import('../users/user.model');
+    const { findUserById } = await import('../users/user.model.js');
     const user = await findUserById(userId);
 
     if (!user) {
@@ -102,7 +102,7 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
     // If user is a patient, fetch patient data
     let patientData = null;
     if (user.role === 'PATIENT') {
-      const { pool } = await import('../../../config/database');
+      const { pool } = await import('../../../config/database.js');
       const { rows } = await pool.query(
         `SELECT first_name, middle_name, last_name, phone_number, date_of_birth, gender, address 
          FROM patients 
@@ -210,7 +210,7 @@ export const completeProfileController = async (req: Request, res: Response) => 
     }
 
     // Get the complete user data including patient information
-    const { pool } = await import('../../../config/database');
+    const { pool } = await import('../../../config/database.js');
     const completeUserData = await pool.query(`
       SELECT u.*, p.first_name, p.middle_name, p.last_name, p.phone_number, p.date_of_birth, p.gender, p.address
       FROM users u 

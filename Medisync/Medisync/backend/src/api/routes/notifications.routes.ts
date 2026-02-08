@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { getNotifications, markNotificationAsRead, registerPushToken } from '../modules/notifications/notifications.controller';
-import { protect } from '../middleware/auth.middleware';
+import { getNotifications, markNotificationAsRead, registerPushToken } from '../modules/notifications/notifications.controller.js';
+import { protect } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
@@ -24,11 +24,11 @@ router.get('/check-token', async (req, res) => {
       return res.status(401).json({ message: 'User not authenticated' });
     }
     
-    const { getUserPushToken } = await import('../modules/notifications/notifications.controller');
+    const { getUserPushToken } = await import('../modules/notifications/notifications.controller.js');
     const token = await getUserPushToken(userId);
     
     // Check device_tokens table directly for debugging
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     const deviceTokenResult = await pool.query(
       'SELECT expo_push_token, platform, created_at FROM device_tokens WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',

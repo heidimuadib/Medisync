@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { searchProducts, getStockLevel, getPatient, processPayment, preallocateTransaction } from '../controllers/pos.controller';
-import { getSalesHistory, getSaleDetails } from '../controllers/pos-sales.controller';
-import { getSalesStats, getCashiers } from '../controllers/pos-sales-stats.controller';
-import { getSalesByProduct, getSalesByCategory, getSalesByTimePeriod, getSalesBySubcategory } from '../controllers/pos-reports.controller';
-import { protect } from '../../src/api/middleware/auth.middleware';
+import { searchProducts, getStockLevel, getPatient, processPayment, preallocateTransaction } from '../controllers/pos.controller.js';
+import { getSalesHistory, getSaleDetails } from '../controllers/pos-sales.controller.js';
+import { getSalesStats, getCashiers } from '../controllers/pos-sales-stats.controller.js';
+import { getSalesByProduct, getSalesByCategory, getSalesByTimePeriod, getSalesBySubcategory } from '../controllers/pos-reports.controller.js';
+import { protect } from '../../src/api/middleware/auth.middleware.js';
 
 const router = Router();
 

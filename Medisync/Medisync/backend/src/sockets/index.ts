@@ -1,7 +1,7 @@
 import { Server, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
-import { config } from '../config';
-import { pool } from '../config/database';
+import { config } from '../config/index.js';
+import { pool } from '../config/database.js';
 
 // Track online users and their socket connections
 const onlineUsers = new Map<string, { socketId: string; lastSeen: Date; isTyping: Map<string, boolean> }>();

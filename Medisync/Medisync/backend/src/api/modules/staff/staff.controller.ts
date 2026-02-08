@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
-import { pool } from '../../../config/database';
-import { socketService } from '../../../services/socket.service';
-import { sendPushNotification, getBestUserPushToken } from '../notifications/notifications.controller';
-import { sendAppointmentApprovalEmail } from '../../../services/email.service';
-import * as doctorService from '../doctor/doctor.service';
+import { pool } from '../../../config/database.js';
+import { socketService } from '../../../services/socket.service.js';
+import { sendPushNotification, getBestUserPushToken } from '../notifications/notifications.controller.js';
+import { sendAppointmentApprovalEmail } from '../../../services/email.service.js';
+import * as doctorService from '../doctor/doctor.service.js';
 
 export const getAllAppointments = async (req: Request, res: Response) => {
   try {
@@ -873,7 +873,7 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
     // After updating appointment status
     if (status === 'APPROVED') {
       try {
-        const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+        const { autoJoinQueueIfToday } = await import('../queue/queue.service.js');
         await autoJoinQueueIfToday(id);
       } catch (autoJoinError: any) {
         // Log error but don't fail the request
@@ -980,7 +980,7 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
       }
     } else if (status === 'CANCELLED') {
       try {
-        const { removeFromQueueIfCancelled } = await import('../queue/queue.service');
+        const { removeFromQueueIfCancelled } = await import('../queue/queue.service.js');
         await removeFromQueueIfCancelled(id);
       } catch (error: any) {
         console.error('⚠️ Error removing from queue:', error);
@@ -1169,7 +1169,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       );
 
       // 🔥 REAL-TIME: Emit appointment created event for primary patient
-      const { socketService } = await import('../../../services/socket.service');
+      const { socketService } = await import('../../../services/socket.service.js');
       socketService.broadcastAppointmentCreated(apptInsert.rows[0]);
       
       // 🔥 REAL-TIME: Emit to staff room for real-time dashboard updates
@@ -1232,7 +1232,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       );
 
       // 🔥 REAL-TIME: Emit appointment created event for dependent patient
-      const { socketService } = await import('../../../services/socket.service');
+      const { socketService } = await import('../../../services/socket.service.js');
       socketService.broadcastAppointmentCreated(apptInsert.rows[0]);
       
       // 🔥 REAL-TIME: Emit to staff room for real-time dashboard updates
@@ -1299,7 +1299,7 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
     }
 
     // Update queue status from WAITING to ARRIVED using proper function to handle was_arrived_before_skip flag
-    const { updateQueueStatus } = await import('../queue/queue.model');
+    const { updateQueueStatus } = await import('../queue/queue.model.js');
     await updateQueueStatus(queueEntryId, 'ARRIVED', 'walk-in');
     
     const result = await pool.query(
@@ -1440,7 +1440,7 @@ export const callPatient = async (req: Request, res: Response) => {
     }
     
     // Proceed with normal call operation if not already calling using proper function to preserve was_arrived_before_skip flag
-    const { updateQueueStatus } = await import('../queue/queue.model');
+    const { updateQueueStatus } = await import('../queue/queue.model.js');
     await updateQueueStatus(queueEntryId, 'CALLING', 'walk-in');
     
     const result = await pool.query(
@@ -1630,7 +1630,7 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
     }
 
     // Update queue status from CALLING to CANCELLED using proper function to preserve was_arrived_before_skip flag
-    const { updateQueueStatus } = await import('../queue/queue.model');
+    const { updateQueueStatus } = await import('../queue/queue.model.js');
     await updateQueueStatus(queueEntryId, 'CANCELLED', 'walk-in');
     
     const result = await pool.query(

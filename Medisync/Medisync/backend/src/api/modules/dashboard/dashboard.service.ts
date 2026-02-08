@@ -1,4 +1,4 @@
-import { pool } from '../../../config/database';
+import { pool } from '../../../config/database.js';
 
 export const getDashboardStats = async () => {
   const patients = await pool.query('SELECT COUNT(*) FROM patients');

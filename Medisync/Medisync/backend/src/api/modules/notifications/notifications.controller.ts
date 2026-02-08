@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { pool } from '../../../config/database';
+import { pool } from '../../../config/database.js';
 import axios from 'axios';
 import { JWT } from 'google-auth-library';
 

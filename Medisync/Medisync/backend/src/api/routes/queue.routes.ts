@@ -17,9 +17,9 @@ import {
   getPatientWalkInHistory,
   getStaffQueue,
   createStaffQueue
-} from '../modules/queue/queue.controller';
-import { protect } from '../middleware/auth.middleware';
-import { socketService } from '../../services/socket.service';
+} from '../modules/queue/queue.controller.js';
+import { protect } from '../middleware/auth.middleware.js';
+import { socketService } from '../../services/socket.service.js';
 
 const router = Router();
 
@@ -41,7 +41,7 @@ router.post('/test-patient/walk-in', (req, res) => {
 // Simple endpoint to list all doctors
 router.get('/list-all-doctors', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     const result = await pool.query(`
       SELECT d.user_id, d.first_name, d.last_name, u.email 
@@ -62,7 +62,7 @@ router.get('/list-all-doctors', async (req, res) => {
 // Debug endpoint to see all queue entries for today
 router.get('/debug-today-queue', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const result = await pool.query(`
       SELECT 
         qe.id,
@@ -96,7 +96,7 @@ router.get('/debug-today-queue', async (req, res) => {
 // Debug endpoint to check specific doctor
 router.get('/debug-doctor/:doctorUserId', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const { doctorUserId } = req.params;
     
     // Check if doctor exists
@@ -129,7 +129,7 @@ router.get('/debug-doctor/:doctorUserId', async (req, res) => {
 // Migration endpoint to create sample doctors for development
 router.post('/migrate-sample-doctors', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Check if the specific doctor the frontend is using exists
     const specificDoctorCheck = await pool.query('SELECT COUNT(*) as count FROM doctors WHERE user_id = $1', ['222f6f12-a07f-49d6-9ebb-fbff98e65074']);
@@ -248,7 +248,7 @@ router.post('/migrate-sample-doctors', async (req, res) => {
 // Migration endpoint to create patient profiles for existing users
 router.post('/migrate-patient-profiles', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Find all users with PATIENT role who don't have patient profiles
     const result = await pool.query(`
@@ -287,7 +287,7 @@ router.post('/migrate-patient-profiles', async (req, res) => {
 // Debug endpoint to check user data
 router.get('/debug-user/:userId', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const { userId } = req.params;
     
     // Check if user exists
@@ -312,7 +312,7 @@ router.get('/debug-user/:userId', async (req, res) => {
 // Debug endpoint to list all users
 router.get('/debug-all-users', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Get all users
     const usersResult = await pool.query('SELECT id, email, role, created_at FROM users ORDER BY created_at DESC LIMIT 10');
@@ -357,8 +357,8 @@ router.post('/staff', protect, createStaffQueue);
 router.post('/staff/queue/:queueId/mark-arrived', protect, async (req, res) => {
   try {
     const { queueId } = req.params;
-    const { pool } = await import('../../config/database');
-    const { updateQueueStatus } = await import('../modules/queue/queue.model');
+    const { pool } = await import('../../config/database.js');
+    const { updateQueueStatus } = await import('../modules/queue/queue.model.js');
     
     // Update via model to ensure flags are correct
     await updateQueueStatus(queueId, 'ARRIVED', 'walk-in');
@@ -414,7 +414,7 @@ router.post('/staff/queue/:queueId/mark-arrived', protect, async (req, res) => {
 // Staff queue management routes (matching frontend expectations)
 router.post('/staff/queue/:queueEntryId/mark-arrived', protect, async (req, res) => {
   try {
-    const { markPatientAsArrived } = await import('../modules/staff/staff.controller');
+    const { markPatientAsArrived } = await import('../modules/staff/staff.controller.js');
     return await markPatientAsArrived(req, res);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to mark patient as arrived', error: error.message });
@@ -423,7 +423,7 @@ router.post('/staff/queue/:queueEntryId/mark-arrived', protect, async (req, res)
 
 router.post('/staff/queue/:queueEntryId/call', protect, async (req, res) => {
   try {
-    const { callPatient } = await import('../modules/staff/staff.controller');
+    const { callPatient } = await import('../modules/staff/staff.controller.js');
     return await callPatient(req, res);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to call patient', error: error.message });
@@ -432,7 +432,7 @@ router.post('/staff/queue/:queueEntryId/call', protect, async (req, res) => {
 
 router.post('/staff/queue/:queueEntryId/recall', protect, async (req, res) => {
   try {
-    const { recallPatient } = await import('../modules/staff/staff.controller');
+    const { recallPatient } = await import('../modules/staff/staff.controller.js');
     return await recallPatient(req, res);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to recall patient', error: error.message });
@@ -441,7 +441,7 @@ router.post('/staff/queue/:queueEntryId/recall', protect, async (req, res) => {
 
 router.post('/staff/queue/:queueEntryId/mark-no-show', protect, async (req, res) => {
   try {
-    const { markPatientAsNoShow } = await import('../modules/staff/staff.controller');
+    const { markPatientAsNoShow } = await import('../modules/staff/staff.controller.js');
     return await markPatientAsNoShow(req, res);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to mark patient as no show', error: error.message });
@@ -451,9 +451,9 @@ router.post('/staff/queue/:queueEntryId/mark-no-show', protect, async (req, res)
 router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
   try {
     const { queueId } = req.params;
-    const { pool } = await import('../../config/database');
-    const { socketService } = await import('../../services/socket.service');
-    const { updateQueueStatus } = await import('../modules/queue/queue.model');
+    const { pool } = await import('../../config/database.js');
+    const { socketService } = await import('../../services/socket.service.js');
+    const { updateQueueStatus } = await import('../modules/queue/queue.model.js');
     
     // Get current queue entry
     const queueResult = await pool.query(
@@ -501,7 +501,7 @@ router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
       }
       if (patientUserId) {
         // Notify the specific patient their status changed
-        const { io } = await import('../../server');
+        const { io } = await import('../../server.js');
         io.to(`queue:patient:${patientUserId}`).emit('queue:patient_updated', {
           message: 'You were skipped. Please be ready for recall.',
           status: 'SKIPPED',
@@ -524,8 +524,8 @@ router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
 router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res) => {
   try {
     const { queueId } = req.params;
-    const { pool } = await import('../../config/database');
-    const { socketService } = await import('../../services/socket.service');
+    const { pool } = await import('../../config/database.js');
+    const { socketService } = await import('../../services/socket.service.js');
     
     // Check current entry exists and status
     const existingQ = await pool.query('SELECT id, status, doctor_id, patient_id, queue_number, queue_type FROM queue WHERE id = $1', [queueId]);
@@ -563,7 +563,7 @@ router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res
     }
 
     // Update to SERVING using proper function to preserve was_arrived_before_skip flag
-    const { updateQueueStatus } = await import('../modules/queue/queue.model');
+    const { updateQueueStatus } = await import('../modules/queue/queue.model.js');
     await updateQueueStatus(queueId, 'SERVING', 'walk-in');
     
     // Update consultation start time separately
@@ -609,11 +609,11 @@ router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res
 router.post('/staff/queue/:queueId/finish', protect, async (req, res) => {
   try {
     const { queueId } = req.params;
-    const { pool } = await import('../../config/database');
-    const { socketService } = await import('../../services/socket.service');
+    const { pool } = await import('../../config/database.js');
+    const { socketService } = await import('../../services/socket.service.js');
     
     // Update queue status to DONE using proper function to preserve was_arrived_before_skip flag
-    const { updateQueueStatus } = await import('../modules/queue/queue.model');
+    const { updateQueueStatus } = await import('../modules/queue/queue.model.js');
     await updateQueueStatus(queueId, 'DONE', 'walk-in');
     
     // Update consultation end time separately
@@ -669,7 +669,7 @@ router.post('/staff/queue/:queueId/finish', protect, async (req, res) => {
 // Test endpoint for staff queue (no authentication required for debugging)
 router.get('/test-staff-queue', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Check database current date
     const dbDateResult = await pool.query('SELECT CURRENT_DATE as db_date, NOW() as db_now');
@@ -755,7 +755,7 @@ router.get('/test-staff-queue', async (req, res) => {
 // Test endpoint to create a new queue entry with today's date
 router.post('/test-create-queue-entry', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Get today's date in YYYY-MM-DD format (application timezone)
     const today = new Date().toISOString().split('T')[0];
@@ -798,7 +798,7 @@ router.post('/test-create-queue-entry', async (req, res) => {
 // Auto-join appointments to queue for today
 router.post('/auto-join-appointments', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Get today's date in YYYY-MM-DD format (application timezone)
     const today = new Date().toISOString().split('T')[0];
@@ -886,7 +886,7 @@ router.post('/auto-join-appointments', async (req, res) => {
 // Debug endpoint to test doctor name structure
 router.get('/debug-doctor-names', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Get today's date in YYYY-MM-DD format (application timezone)
     const today = new Date().toISOString().split('T')[0];
@@ -948,7 +948,7 @@ router.get('/debug-doctor-names', async (req, res) => {
 // Get all appointments (for staff)
 router.get('/staff-appointments', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const { date, status, doctorId } = req.query;
     
     let query = `
@@ -1011,7 +1011,7 @@ router.get('/staff-appointments', async (req, res) => {
 // Mirror route to match mobile client expectation
 router.get('/staff/appointments', protect, async (req, res) => {
   try {
-    const { getAllAppointments } = await import('../modules/staff/staff.controller');
+    const { getAllAppointments } = await import('../modules/staff/staff.controller.js');
     return await getAllAppointments(req as any, res as any);
   } catch (error: any) {
     console.error('Get staff appointments (mirror) error:', error);
@@ -1022,7 +1022,7 @@ router.get('/staff/appointments', protect, async (req, res) => {
 // Staff can reschedule appointments
 router.post('/reschedule-appointment/:appointmentId', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const { appointmentId } = req.params;
     const { newDate, reason } = req.body;
     
@@ -1051,7 +1051,7 @@ router.post('/reschedule-appointment/:appointmentId', async (req, res) => {
 // Get doctor's appointments
 router.get('/doctor-appointments/:doctorUserId', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const { doctorUserId } = req.params;
     
     const appointmentsResult = await pool.query(`
@@ -1088,7 +1088,7 @@ router.get('/doctor-appointments/:doctorUserId', async (req, res) => {
 // Update appointment status (for doctors)
 router.post('/update-appointment-status/:appointmentId', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const { appointmentId } = req.params;
     const { status, notes } = req.body;
     
@@ -1123,7 +1123,7 @@ router.post('/update-appointment-status/:appointmentId', async (req, res) => {
 // Get patient's appointments with option to cancel
 router.get('/patient-appointments/:patientUserId', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const { patientUserId } = req.params;
     
     const appointmentsResult = await pool.query(`
@@ -1158,7 +1158,7 @@ router.get('/patient-appointments/:patientUserId', async (req, res) => {
 // Cancel an appointment
 router.post('/cancel-appointment/:appointmentId', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const { appointmentId } = req.params;
     
     const updateResult = await pool.query(`
@@ -1186,7 +1186,7 @@ router.post('/cancel-appointment/:appointmentId', async (req, res) => {
 // Check existing appointments for a patient
 router.get('/check-appointments/:patientUserId', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     const { patientUserId } = req.params;
     
     const appointmentsResult = await pool.query(`
@@ -1221,7 +1221,7 @@ router.get('/check-appointments/:patientUserId', async (req, res) => {
 // Test endpoint for actual staff queue (no authentication required for debugging)
 router.get('/test-actual-staff-queue', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Get today's date in YYYY-MM-DD format (application timezone)
     const today = new Date().toISOString().split('T')[0];
@@ -1280,7 +1280,7 @@ router.get('/test-actual-staff-queue', async (req, res) => {
 router.post('/debug-update-queue-date/:queueId', async (req, res) => {
   try {
     const { queueId } = req.params;
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Get today's date in YYYY-MM-DD format
     const today = new Date().toISOString().split('T')[0];
@@ -1309,7 +1309,7 @@ router.post('/debug-update-queue-date/:queueId', async (req, res) => {
 router.get('/test-doctor-queue/:doctorUserId', async (req, res) => {
   try {
     const { doctorUserId } = req.params;
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Get today's date in YYYY-MM-DD format
     const today = new Date().toISOString().split('T')[0];
@@ -1367,8 +1367,8 @@ router.get('/test-doctor-queue/:doctorUserId', async (req, res) => {
 router.post('/test-mark-arrived/:queueId', async (req, res) => {
   try {
     const { queueId } = req.params;
-    const { pool } = await import('../../config/database');
-    const { updateQueueStatus } = await import('../modules/queue/queue.model');
+    const { pool } = await import('../../config/database.js');
+    const { updateQueueStatus } = await import('../modules/queue/queue.model.js');
     
     // Update via model to ensure flags are correct
     await updateQueueStatus(queueId, 'ARRIVED', 'walk-in');
@@ -1425,7 +1425,7 @@ router.post('/test-mark-arrived/:queueId', async (req, res) => {
 // Debug WebSocket connections
 router.get('/debug-websocket', async (req, res) => {
   try {
-    const { socketService } = await import('../../services/socket.service');
+    const { socketService } = await import('../../services/socket.service.js');
     
     res.json({
       message: 'WebSocket debug info',
@@ -1442,7 +1442,7 @@ router.get('/debug-websocket', async (req, res) => {
 // Test WebSocket broadcasting
 router.post('/test-broadcast', async (req, res) => {
   try {
-    const { socketService } = await import('../../services/socket.service');
+    const { socketService } = await import('../../services/socket.service.js');
     
     // Broadcast a test event
     await socketService.broadcastQueueStatusUpdate({
@@ -1472,7 +1472,7 @@ router.post('/test-broadcast', async (req, res) => {
 router.post('/test-direct-update/:queueId', async (req, res) => {
   try {
     const { queueId } = req.params;
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Get today's date in YYYY-MM-DD format
     const today = new Date().toISOString().split('T')[0];
@@ -1505,7 +1505,7 @@ router.post('/test-direct-update/:queueId', async (req, res) => {
 // Create a new test queue entry with today's date
 router.post('/test-create-today-queue', async (req, res) => {
   try {
-    const { pool } = await import('../../config/database');
+    const { pool } = await import('../../config/database.js');
     
     // Get today's date in YYYY-MM-DD format
     const today = new Date().toISOString().split('T')[0];

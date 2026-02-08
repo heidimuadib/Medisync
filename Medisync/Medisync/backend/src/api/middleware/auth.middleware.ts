@@ -1,8 +1,8 @@
 // Authentication middleware for protecting routes
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { config } from '../../config';
-import { pool } from '../../config/database';
+import { config } from '../../config/index.js';
+import { pool } from '../../config/database.js';
 
 // Extend the Express Request interface to include the user property
 declare global {

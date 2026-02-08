@@ -1,11 +1,11 @@
 import { Request, Response } from 'express';
-import * as queueService from './queue.service';
-import * as doctorService from '../doctor/doctor.service';
-import * as queueModel from './queue.model';
-import { io } from '../../../server';
-import { pool } from '../../../config/database';
-import { getUserPushToken } from '../notifications/notifications.controller';
-import { socketService } from '../../../services/socket.service';
+import * as queueService from './queue.service.js';
+import * as doctorService from '../doctor/doctor.service.js';
+import * as queueModel from './queue.model.js';
+import { io } from '../../../server.js';
+import { pool } from '../../../config/database.js';
+import { getUserPushToken } from '../notifications/notifications.controller.js';
+import { socketService } from '../../../services/socket.service.js';
 
 // Helper functions to reduce redundancy
 const resolveDoctorId = async (doctorId: string): Promise<string | null> => {
@@ -1158,7 +1158,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
 
     // Auto-join all approved appointments for today before fetching queue
     try {
-      const { autoJoinAllApprovedTodayAppointments } = await import('./queue.service');
+      const { autoJoinAllApprovedTodayAppointments } = await import('./queue.service.js');
       await autoJoinAllApprovedTodayAppointments();
     } catch (autoJoinError: any) {
       // Log but don't fail the request

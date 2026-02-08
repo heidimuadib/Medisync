@@ -1,4 +1,4 @@
-import { pool } from '../../../config/database';
+import { pool } from '../../../config/database.js';
 
 export const getPatientActivity = async (patientId: string) => {
   const result = await pool.query(
@@ -293,7 +293,7 @@ export const cancelPatientAppointment = async (
   );
   
   // Remove from queue if appointment was cancelled
-  const { removeFromQueueIfCancelled } = await import('../queue/queue.service');
+  const { removeFromQueueIfCancelled } = await import('../queue/queue.service.js');
   await removeFromQueueIfCancelled(appointmentId);
   
   return { id: appointmentId, status: 'CANCELLED' };

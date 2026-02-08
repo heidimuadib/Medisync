@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import * as SupplierModel from '../models/inventorySupplier.model';
+import * as SupplierModel from '../models/inventorySupplier.model.js';
 
 export const createSupplier = async (req: Request, res: Response) => {
   try {

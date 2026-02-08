@@ -1,5 +1,5 @@
-import * as queueModel from './queue.model';
-import { pool } from '../../../config/database';
+import * as queueModel from './queue.model.js';
+import { pool } from '../../../config/database.js';
 
 // Function to sync appointment status with queue status
 export const syncAppointmentStatusWithQueue = async (queueId: string, queueStatus: string) => {
@@ -144,7 +144,7 @@ export const getQueueStats = async (doctorId: string) => {
 export const confirmPatientAttendance = async (queueId: string) => {
   try {
     // Use the proper updateQueueStatus function to handle was_arrived_before_skip flag
-    const { updateQueueStatus } = await import('./queue.model');
+    const { updateQueueStatus } = await import('./queue.model.js');
     await updateQueueStatus(queueId, 'ARRIVED', 'walk-in');
     
     const result = await pool.query(
@@ -179,7 +179,7 @@ export const removeFromQueueIfCancelled = async (appointmentId: string) => {
     // Emit real-time queue removal event
     if (queueEntry.rows.length > 0) {
       try {
-        const { socketService } = await import('../../../services/socket.service');
+        const { socketService } = await import('../../../services/socket.service.js');
         const emitData = {
           queueId: queueEntry.rows[0].id,
           doctorUserId: queueEntry.rows[0].doctor_user_id,
@@ -271,7 +271,7 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
   const queueNumber: number = queueInsert.rows[0].queue_number;
 
   // Emit real-time queue addition event for staff dashboards
-  const { socketService } = await import('../../../services/socket.service');
+  const { socketService } = await import('../../../services/socket.service.js');
   const doctorUser = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [a.doctor_id]);
   
   if (doctorUser.rows.length > 0) {

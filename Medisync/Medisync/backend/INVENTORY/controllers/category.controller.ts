@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import * as CategoryModel from '../models/inventoryCategory.model';
+import * as CategoryModel from '../models/inventoryCategory.model.js';
 
 export const createCategory = async (req: Request, res: Response) => {
   try {

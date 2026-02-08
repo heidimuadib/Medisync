@@ -21,9 +21,9 @@ import {
   getAllPatients,
   startServingPatient,
   markPatientAsDone
-} from '../modules/doctor/doctor.controller';
-import { protect } from '../middleware/auth.middleware';
-import { medicalRecordUpload } from '../middleware/upload.middleware';
+} from '../modules/doctor/doctor.controller.js';
+import { protect } from '../middleware/auth.middleware.js';
+import { medicalRecordUpload } from '../middleware/upload.middleware.js';
 
 const router = Router();
 

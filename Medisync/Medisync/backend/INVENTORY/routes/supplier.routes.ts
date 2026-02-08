@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import * as supplierController from '../controllers/supplier.controller';
-import { protect } from '../../src/api/middleware/auth.middleware';
+import * as supplierController from '../controllers/supplier.controller.js';
+import { protect } from '../../src/api/middleware/auth.middleware.js';
 
 const router = Router();
 

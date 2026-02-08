@@ -1,4 +1,4 @@
-import * as CategoryModel from '../models/inventoryCategory.model';
+import * as CategoryModel from '../models/inventoryCategory.model.js';
 
 export const createCategory = CategoryModel.createCategory;
 export const listCategories = CategoryModel.listCategories;

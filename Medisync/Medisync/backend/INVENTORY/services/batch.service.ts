@@ -1,4 +1,4 @@
-import * as BatchModel from '../models/inventoryBatch.model';
+import * as BatchModel from '../models/inventoryBatch.model.js';
 
 // Batch operations now read from inventory_receive_stock_items
 export const listBatchesByProduct = BatchModel.listBatchesByProduct;

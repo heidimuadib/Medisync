@@ -1,4 +1,4 @@
-import { pool } from '../../src/config/database';
+import { pool } from '../../src/config/database.js';
 
 export interface InventorySupplier {
   id: string;

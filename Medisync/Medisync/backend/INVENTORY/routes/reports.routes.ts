@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import * as ReportsController from '../controllers/reports.controller';
-import { protect, authorize } from '../../src/api/middleware/auth.middleware';
+import * as ReportsController from '../controllers/reports.controller.js';
+import { protect, authorize } from '../../src/api/middleware/auth.middleware.js';
 
 const router = Router();
 

@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { pool } from '../../../config/database';
-import { socketService } from '../../../services/socket.service';
+import { pool } from '../../../config/database.js';
+import { socketService } from '../../../services/socket.service.js';
 import path from 'path';
 import fs from 'fs';
 

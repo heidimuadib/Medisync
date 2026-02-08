@@ -1,5 +1,5 @@
-import { pool } from '../../../config/database';
-import type { User } from './user.interface';
+import { pool } from '../../../config/database.js';
+import type { User } from './user.interface.js';
 
 export const findUserByEmail = async (email: string): Promise<User | null> => {
   const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
@@ -53,6 +53,11 @@ export const findUserByResetToken = async (token: string): Promise<User | null> 
 
 export const findUserByVerificationToken = async (token: string): Promise<User | null> => {
   const { rows } = await pool.query('SELECT * FROM users WHERE email_verification_token = $1 AND email_verification_expires > NOW()', [token]);
+  return rows[0] || null;
+};
+
+export const findUserByEmailAndVerificationToken = async (email: string, token: string): Promise<User | null> => {
+  const { rows } = await pool.query('SELECT * FROM users WHERE email = $1 AND email_verification_token = $2 AND email_verification_expires > NOW()', [email, token]);
   return rows[0] || null;
 };
 

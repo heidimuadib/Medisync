@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import * as BatchModel from '../models/inventoryBatch.model';
+import * as BatchModel from '../models/inventoryBatch.model.js';
 
 // List batches by product (now from inventory_receive_stock_items)
 export const listBatchesByProduct = async (req: Request, res: Response) => {

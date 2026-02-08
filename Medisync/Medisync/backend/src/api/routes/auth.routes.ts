@@ -11,8 +11,8 @@ import {
   getCurrentUserController,
   googleAuthController,
   completeProfileController
-} from '../modules/auth/auth.controller';
-import { protect } from '../middleware/auth.middleware';
+} from '../modules/auth/auth.controller.js';
+import { protect } from '../middleware/auth.middleware.js';
 
 const router = Router();
 

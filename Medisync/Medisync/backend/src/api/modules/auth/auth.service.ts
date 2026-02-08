@@ -6,16 +6,17 @@ import {
   updateUser, 
   findUserByResetToken,
   findUserByVerificationToken,
+  findUserByEmailAndVerificationToken,
   verifyUserEmail 
-} from '../../modules/users/user.model';
+} from '../../modules/users/user.model.js';
 import crypto from 'crypto';
-import type { User, UserRole } from '../../modules/users/user.interface';
-import { config } from '../../../config';
+import type { User, UserRole } from '../../modules/users/user.interface.js';
+import { config } from '../../../config/index.js';
 import { 
   sendVerificationEmail, 
   sendPasswordResetEmail, 
   generateVerificationCode 
-} from '../../../services/email.service';
+} from '../../../services/email.service.js';
 
 interface TempUserData {
   email: string;
@@ -78,7 +79,7 @@ export const completeSignup = async (token: string, password: string) => {
   // After user is created, create primary patient record
   if (user.role === 'PATIENT') {
     // Check if there's an existing patient record to merge with
-    const { pool } = await import('../../../config/database');
+    const { pool } = await import('../../../config/database.js');
     const existingPatientRows = await pool.query('SELECT id, user_id FROM patients WHERE email = $1', [user.email]);
     
     if ((existingPatientRows.rowCount || 0) > 0) {
@@ -132,7 +133,7 @@ export const register = async (userData: any) => {
   // In the merge/UPDATE, only update fields if they are NULL (using COALESCE as before). In the INSERT for new records, fill the provided info.
   // After user is created, merge with partial patient row if exists
   if (user.role === 'PATIENT') {
-    const { pool } = await import('../../../config/database');
+    const { pool } = await import('../../../config/database.js');
     const existingPatientRows = await pool.query('SELECT id, user_id FROM patients WHERE email = $1', [user.email]);
     if ((existingPatientRows.rowCount || 0) > 0) {
       // Merge!
@@ -231,7 +232,7 @@ export const cleanupExpiredUnverifiedUsers = async () => {
         if (new Date() > data.verificationExpires) { global.tempUsers.delete(email); expiredCount++; }
       }
     }
-    const { pool } = await import('../../../config/database');
+    const { pool } = await import('../../../config/database.js');
     const result = await pool.query('DELETE FROM users WHERE is_email_verified = false AND email_verification_expires < NOW()');
     return expiredCount + (result.rowCount || 0);
   } catch {

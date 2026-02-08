@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { protect } from '../middleware/auth.middleware';
-import { getMessages, sendMessage, deleteMessageForMe, deleteMessageForEveryone, uploadChatImage, uploadChatFile, uploadChatAudio } from '../modules/chat/chat.controller';
-import { chatImageUpload } from '../middleware/chat-upload.middleware';
-import { chatFileUpload } from '../middleware/chat-file-upload.middleware';
-import { chatAudioUpload } from '../middleware/chat-audio-upload.middleware';
+import { protect } from '../middleware/auth.middleware.js';
+import { getMessages, sendMessage, deleteMessageForMe, deleteMessageForEveryone, uploadChatImage, uploadChatFile, uploadChatAudio } from '../modules/chat/chat.controller.js';
+import { chatImageUpload } from '../middleware/chat-upload.middleware.js';
+import { chatFileUpload } from '../middleware/chat-file-upload.middleware.js';
+import { chatAudioUpload } from '../middleware/chat-audio-upload.middleware.js';
 
 const router = Router();
 

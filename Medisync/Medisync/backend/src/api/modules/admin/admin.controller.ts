@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { pool } from '../../../config/database';
-import * as adminService from '../admin/admin.service';
+import { pool } from '../../../config/database.js';
+import * as adminService from '../admin/admin.service.js';
 import bcrypt from 'bcryptjs';
 import path from 'path';
 

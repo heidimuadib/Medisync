@@ -13,8 +13,8 @@ import {
   createPatientVitalsByStaff,
   getLatestPatientVitalsForStaff,
   getPatientVitalsHistoryForStaff
-} from '../modules/staff/staff.controller';
-import { protect } from '../middleware/auth.middleware';
+} from '../modules/staff/staff.controller.js';
+import { protect } from '../middleware/auth.middleware.js';
 
 const router = Router();
 

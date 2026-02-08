@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import * as productController from '../controllers/product.controller';
-import { pool } from '../../src/config/database';
-import { protect } from '../../src/api/middleware/auth.middleware';
+import * as productController from '../controllers/product.controller.js';
+import { pool } from '../../src/config/database.js';
+import { protect } from '../../src/api/middleware/auth.middleware.js';
 
 const router = Router();
 

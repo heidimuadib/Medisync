@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { pool } from '../../config/database';
+import { pool } from '../../config/database.js';
 import { 
   getPatientActivity, 
   getPatientHealthTips, 
@@ -20,8 +20,8 @@ import {
   getPrimaryPatient,
   getLatestPatientVitalsForPatient,
   getMyMedicalRecords
-} from '../modules/patient/patient.controller';
-import { protect } from '../middleware/auth.middleware';
+} from '../modules/patient/patient.controller.js';
+import { protect } from '../middleware/auth.middleware.js';
 
 const router = Router();
 

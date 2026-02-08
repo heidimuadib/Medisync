@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { getDashboardStats } from '../modules/dashboard/dashboard.controller';
-import { protect } from '../middleware/auth.middleware';
+import { getDashboardStats } from '../modules/dashboard/dashboard.controller.js';
+import { protect } from '../middleware/auth.middleware.js';
 
 const router = Router();
 

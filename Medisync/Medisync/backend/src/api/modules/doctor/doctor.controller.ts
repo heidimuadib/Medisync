@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
-import * as doctorService from '../doctor/doctor.service';
-import { pool } from '../../../config/database';
+import * as doctorService from '../doctor/doctor.service.js';
+import { pool } from '../../../config/database.js';
 import path from 'path';
-import { checkAndExpireAppointments } from '../patient/patient.service';
+import { checkAndExpireAppointments } from '../patient/patient.service.js';
 
 export const getDoctorAppointments = async (req: Request, res: Response) => {
   try {
@@ -46,7 +46,7 @@ export const startServingPatient = async (req: Request, res: Response) => {
     console.log('📋 Queue entry check:', queueCheck.rows?.[0]);
 
     // Update queue status from CALLING to SERVING using proper function to preserve was_arrived_before_skip flag
-    const { updateQueueStatus } = await import('../queue/queue.model');
+    const { updateQueueStatus } = await import('../queue/queue.model.js');
     await updateQueueStatus(queueEntryId, 'SERVING', 'walk-in');
     
     // Update consultation start time separately
@@ -138,7 +138,7 @@ export const markPatientAsDone = async (req: Request, res: Response) => {
     const doctorId = doctorResult.rows[0].id;
     
     // Update queue status from SERVING to DONE using proper function to preserve was_arrived_before_skip flag
-    const { updateQueueStatus } = await import('../queue/queue.model');
+    const { updateQueueStatus } = await import('../queue/queue.model.js');
     await updateQueueStatus(queueEntryId, 'DONE', 'walk-in');
     
     // Update consultation end time separately

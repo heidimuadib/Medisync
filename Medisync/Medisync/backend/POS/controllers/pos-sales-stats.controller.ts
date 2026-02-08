@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { pool } from '../../src/config/database';
+import { pool } from '../../src/config/database.js';
 
 // Get sales statistics and insights
 export const getSalesStats = async (req: Request, res: Response) => {

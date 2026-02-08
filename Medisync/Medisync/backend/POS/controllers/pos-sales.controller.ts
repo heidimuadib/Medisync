@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { pool } from '../../src/config/database';
+import { pool } from '../../src/config/database.js';
 
 // Get sales history with pagination, filters
 export const getSalesHistory = async (req: Request, res: Response) => {

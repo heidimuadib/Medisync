@@ -119,9 +119,9 @@ app.use('/images', (req, res, next) => {
 }, express.static(path.join(__dirname, '../../web/public/images')));
 
 // Initialize database connection
-import './config/database';
+import './config/database.js';
 
-import apiRouter from './api/routes/index';
+import apiRouter from './api/routes/index.js';
 
 app.use('/api', apiRouter);
 

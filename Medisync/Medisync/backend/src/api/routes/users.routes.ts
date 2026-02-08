@@ -1,13 +1,13 @@
 import { Router } from 'express';
-import { protect } from '../middleware/auth.middleware';
+import { protect } from '../middleware/auth.middleware.js';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import {
   getUserById,
   updateProfilePicture
-} from '../modules/users/users.controller';
-import { pool } from '../../config/database';
+} from '../modules/users/users.controller.js';
+import { pool } from '../../config/database.js';
 
 const router = Router();
 

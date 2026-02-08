@@ -1,4 +1,4 @@
-import * as SupplierModel from '../models/inventorySupplier.model';
+import * as SupplierModel from '../models/inventorySupplier.model.js';
 
 export const createSupplier = SupplierModel.createSupplier;
 export const listSuppliers = SupplierModel.listSuppliers;

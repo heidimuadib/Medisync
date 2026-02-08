@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import * as batchController from '../controllers/batch.controller';
+import * as batchController from '../controllers/batch.controller.js';
 
 const router = Router();
 

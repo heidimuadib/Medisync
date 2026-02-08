@@ -1,4 +1,4 @@
-import * as StockMovementModel from '../models/inventoryStockMovement.model';
+import * as StockMovementModel from '../models/inventoryStockMovement.model.js';
 
 export const createStockMovement = StockMovementModel.createStockMovement;
 export const listStockMovementsByProduct = StockMovementModel.listStockMovementsByProduct;

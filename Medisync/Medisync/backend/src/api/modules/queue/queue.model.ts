@@ -1,4 +1,4 @@
-import { pool } from '../../../config/database';
+import { pool } from '../../../config/database.js';
 
 export interface QueueEntry {
   id: string;
@@ -130,7 +130,7 @@ export const updateQueueStatus = async (queueId: string, status: string, queueTy
   }
   
   // Import and call the sync function
-  const { syncAppointmentStatusWithQueue } = await import('./queue.service');
+  const { syncAppointmentStatusWithQueue } = await import('./queue.service.js');
   await syncAppointmentStatusWithQueue(queueId, status);
 };
 

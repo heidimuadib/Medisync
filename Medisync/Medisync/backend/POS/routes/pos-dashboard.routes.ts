@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { getPOSDashboardStats, getPOSSalesTrends, getPOSRecentTransactions } from '../controllers/pos-dashboard.controller';
-import { protect } from '../../src/api/middleware/auth.middleware';
+import { getPOSDashboardStats, getPOSSalesTrends, getPOSRecentTransactions } from '../controllers/pos-dashboard.controller.js';
+import { protect } from '../../src/api/middleware/auth.middleware.js';
 
 const router = Router();
 

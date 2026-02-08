@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { processPaymentService, preallocateTransactionService } from '../services/pos.service';
-import { io } from '../../src/server';
+import { processPaymentService, preallocateTransactionService } from '../services/pos.service.js';
+import { io } from '../../src/server.js';
 
 export const searchProducts = (req: Request, res: Response) => {
   // TODO: Implement product/service search

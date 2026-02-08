@@ -1,5 +1,5 @@
 import { Server } from 'socket.io';
-import { pool } from '../config/database';
+import { pool } from '../config/database.js';
 
 class SocketService {
   private io: Server | null = null;
@@ -360,7 +360,7 @@ class SocketService {
 
         // Also emit the full queue update for real-time UI refresh
         try {
-          const doctorServiceModule = await import('../api/modules/doctor/doctor.service');
+          const doctorServiceModule = await import('../api/modules/doctor/doctor.service.js');
           const fullQueue = await doctorServiceModule.getDoctorQueue(doctorUserId);
           this.io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
         } catch (error) {

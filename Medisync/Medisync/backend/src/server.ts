@@ -1,9 +1,9 @@
 import http from 'http';
 import { Server } from 'socket.io';
-import app from './app';
-import { config } from './config';
-import registerSocketHandlers from './sockets';
-import { socketService } from './services/socket.service';
+import app from './app.js';
+import { config } from './config/index.js';
+import registerSocketHandlers from './sockets/index.js';
+import { socketService } from './services/socket.service.js';
 
 // Handle uncaught exceptions and unhandled rejections
 process.on('uncaughtException', (error) => {

@@ -1,5 +1,5 @@
 import { Pool } from 'pg';
-import { config } from './index';
+import { config } from './index.js';
 
 export const pool = new Pool({
   host: config.db.host,

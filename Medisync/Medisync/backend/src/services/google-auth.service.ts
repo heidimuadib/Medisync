@@ -1,7 +1,7 @@
-import { findUserByEmail, createUser as createUserInDb } from '../api/modules/users/user.model';
-import type { User } from '../api/modules/users/user.interface';
+import { findUserByEmail, createUser as createUserInDb } from '../api/modules/users/user.model.js';
+import type { User } from '../api/modules/users/user.interface.js';
 import jwt from 'jsonwebtoken';
-import { config } from '../config';
+import { config } from '../config/index.js';
 
 export interface GoogleUserInfo {
   id: string;
@@ -76,7 +76,7 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
 
       // For existing users, also check if there are any partial patient records to merge
       if (existingUser.role === 'PATIENT') {
-        const { pool } = await import('../config/database');
+        const { pool } = await import('../config/database.js');
         try {
           // Check if there's an existing partial patient record with this email
           const partialPatient = await pool.query(
@@ -179,7 +179,7 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
 
       // Handle patient merging for PATIENT role users
       if (user.role === 'PATIENT') {
-        const { pool } = await import('../config/database');
+        const { pool } = await import('../config/database.js');
         try {
           // Check if there's an existing partial patient record with this email
           const partialPatient = await pool.query(

@@ -1,6 +1,6 @@
 import { Router, Request } from 'express';
-import { pool } from '../../src/config/database';
-import { protect } from '../../src/api/middleware/auth.middleware';
+import { pool } from '../../src/config/database.js';
+import { protect } from '../../src/api/middleware/auth.middleware.js';
 
 const router = Router();
 

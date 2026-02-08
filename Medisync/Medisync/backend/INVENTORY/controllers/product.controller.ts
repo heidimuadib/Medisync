@@ -1,10 +1,10 @@
 import { Request, Response } from 'express';
-import * as ProductModel from '../models/inventoryProduct.model';
-import { uploadSingleImage } from '../middleware/upload.middleware';
+import * as ProductModel from '../models/inventoryProduct.model.js';
+import { uploadSingleImage } from '../middleware/upload.middleware.js';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { io } from '../../src/server';
+import { io } from '../../src/server.js';
 
 export const createProduct = async (req: Request, res: Response) => {
   try {

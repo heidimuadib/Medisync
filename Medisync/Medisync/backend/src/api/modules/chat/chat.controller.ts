@@ -54,8 +54,8 @@ export const deleteMessageForEveryone = async (req: Request, res: Response) => {
 };
 
 import { Request, Response } from 'express';
-import { pool } from '../../../config/database';
-import { socketService } from '../../../services/socket.service';
+import { pool } from '../../../config/database.js';
+import { socketService } from '../../../services/socket.service.js';
 
 export const getMessages = async (req: Request, res: Response) => {
   try {

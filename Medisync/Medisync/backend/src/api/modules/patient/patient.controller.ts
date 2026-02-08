@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
-import { pool } from '../../../config/database';
-import * as patientService from './patient.service';
-import { getPatientByEmail, checkAndExpireAppointments } from './patient.service';
-import { CreatePatientData, UpdatePatientData, RelationshipType } from '../users/user.interface';
+import { pool } from '../../../config/database.js';
+import * as patientService from './patient.service.js';
+import { getPatientByEmail, checkAndExpireAppointments } from './patient.service.js';
+import { CreatePatientData, UpdatePatientData, RelationshipType } from '../users/user.interface.js';
 
 export const getPatientActivity = async (req: Request, res: Response) => {
   try {
@@ -120,7 +120,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
     let targetPatientId;
     if (appointmentData.patientId) {
       // Verify that the user owns this patient
-      const { pool } = await import('../../../config/database');
+      const { pool } = await import('../../../config/database.js');
       const patientCheck = await pool.query(
         'SELECT id FROM patients WHERE id = $1 AND user_id = $2',
         [appointmentData.patientId, patientUserId]
@@ -131,7 +131,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
       targetPatientId = appointmentData.patientId;
     } else {
       // Get the user's primary patient (SELF relationship)
-      const { pool } = await import('../../../config/database');
+      const { pool } = await import('../../../config/database.js');
       const primaryPatient = await pool.query(
         'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2',
         [patientUserId, 'SELF']
@@ -150,7 +150,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
     );
     
     // Auto-join logic (idempotent)
-    const { autoJoinQueueIfToday } = await import('../queue/queue.service');
+    const { autoJoinQueueIfToday } = await import('../queue/queue.service.js');
     await autoJoinQueueIfToday(result.id);
     
     // Emit real-time appointment creation event
@@ -159,7 +159,7 @@ export const bookAppointment = async (req: Request, res: Response) => {
       // Removed verbose socket instance logging
       if (io) {
         // Get appointment details with patient and doctor info for the event
-        const { pool } = await import('../../../config/database');
+        const { pool } = await import('../../../config/database.js');
         const appointmentDetails = await pool.query(`
           SELECT 
             a.id,
@@ -262,7 +262,7 @@ export const cancelAppointment = async (req: Request, res: Response) => {
     await patientService.cancelPatientAppointment(patientUserId, id, reason);
     
     // Get appointment details with patient and doctor info for socket notifications
-    const { pool } = await import('../../../config/database');
+    const { pool } = await import('../../../config/database.js');
     const appointmentDetails = await pool.query(`
       SELECT 
         a.id,
@@ -677,7 +677,7 @@ export const updatePatient = async (req: Request, res: Response) => {
     const updatedPatient = result.rows[0];
 
     // 🔥 REAL-TIME: Emit patient updated event
-    const { socketService } = await import('../../../services/socket.service');
+    const { socketService } = await import('../../../services/socket.service.js');
     socketService.emitToRoom(`patient:${userId}`, 'patient:updated', {
       patient: updatedPatient,
       userId: userId,
