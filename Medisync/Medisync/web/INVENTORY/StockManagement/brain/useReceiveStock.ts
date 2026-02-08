@@ -249,7 +249,7 @@ export function useReceiveStock() {
         create_sub_batches: batchMismatchWarnings.map((w, idx) => {
           const checkboxValue = createSubBatches[idx];
           // Ensure boolean value
-          const boolValue = checkboxValue === true || checkboxValue === 'true' || Boolean(checkboxValue);
+          const boolValue = checkboxValue === true || String(checkboxValue) === 'true' || Boolean(checkboxValue);
           console.log(`Mapping item ${w.item_index} (warning idx ${idx}): checkboxValue=${checkboxValue} (${typeof checkboxValue}), boolValue=${boolValue}`);
           return {
             item_index: w.item_index,

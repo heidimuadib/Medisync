@@ -177,6 +177,7 @@ export default function UserForm({
         job_title: '',
         hire_date: '',
         salary: '',
+        assigned_doctor_id: '',
       });
     }
   }, [user]);

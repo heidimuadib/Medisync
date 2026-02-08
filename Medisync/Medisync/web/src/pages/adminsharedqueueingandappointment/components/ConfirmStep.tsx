@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography, Alert } from '@mui/material';
-import { AdminDoctorSummary } from '../../../logic/useAdminAppointments';
-import { AddressValue } from '../../../../adminuser/Ui/PhilippineAddressSelector';
+import { AdminDoctorSummary } from '../../adminappointments/logic/useAdminAppointments';
+import { AddressValue } from '../../adminuser/Ui/PhilippineAddressSelector';
 
 interface ConfirmStepProps {
   patientEmail: string;

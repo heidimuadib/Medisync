@@ -48,7 +48,9 @@ export default function MetricGroup({
   thisMonthAppointments?: number;
   appointmentsByStatus?: Record<string, number>;
   queueStats?: {
+    joinedQueue: number;
     servedPatients: number;
+    noShows: number;
     cancelled: number;
     avgWaitingTime: number;
     peakQueueDay: {
