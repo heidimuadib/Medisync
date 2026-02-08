@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 import {
   Dialog,
   DialogTitle,
@@ -89,7 +91,7 @@ export default function ReceiveStockDetailsModal({
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const res = await fetch(`/api/inventory/receive/${receiveId}`, { headers });
+      const res = await fetch(`${API_BASE_URL}/inventory/receive/${receiveId}`, { headers });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data?.message || 'Failed to fetch details');

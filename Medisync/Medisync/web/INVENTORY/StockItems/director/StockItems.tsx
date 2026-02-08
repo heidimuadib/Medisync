@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 import { useSocket } from '../../../src/context/SocketContext';
 import {
   Box,
@@ -56,8 +58,8 @@ export default function StockItems() {
         headers['Authorization'] = `Bearer ${token}`;
       }
       const url = search 
-        ? `/api/inventory/stock-items?search=${encodeURIComponent(search)}` 
-        : '/api/inventory/stock-items';
+        ? `${API_BASE_URL}/inventory/stock-items?search=${encodeURIComponent(search)}` 
+        : `${API_BASE_URL}/inventory/stock-items`;
       const res = await fetch(url, { headers });
       if (res.ok) {
         const data = await res.json();

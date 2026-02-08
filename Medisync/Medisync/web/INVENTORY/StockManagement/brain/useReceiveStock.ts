@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+
 export interface ReceiveItemDraft {
   product_id: string;
   product_name?: string;
@@ -75,8 +77,8 @@ export function useReceiveStock() {
         }
 
         const [supRes, prodRes] = await Promise.all([
-          fetch('/api/inventory/suppliers', { headers }),
-          fetch('/api/inventory/products', { headers }),
+          fetch(`${API_BASE_URL}/inventory/suppliers`, { headers }),
+          fetch(`${API_BASE_URL}/inventory/products`, { headers }),
         ]);
 
         if (supRes.ok) {
@@ -119,7 +121,7 @@ export function useReceiveStock() {
       if (filters.dateFrom) params.append('date_from', filters.dateFrom);
       if (filters.dateTo) params.append('date_to', filters.dateTo);
       
-      const url = `/api/inventory/receive${params.toString() ? `?${params.toString()}` : ''}`;
+      const url = `${API_BASE_URL}/inventory/receive${params.toString() ? `?${params.toString()}` : ''}`;
       const res = await fetch(url, { headers });
       if (res.ok) {
         const data = await res.json();
@@ -192,7 +194,7 @@ export function useReceiveStock() {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const res = await fetch('/api/inventory/receive', {
+      const res = await fetch(`${API_BASE_URL}/inventory/receive`, {
         method: 'POST',
         headers,
         body: JSON.stringify(body),
@@ -273,7 +275,7 @@ export function useReceiveStock() {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const res = await fetch('/api/inventory/receive', {
+      const res = await fetch(`${API_BASE_URL}/inventory/receive`, {
         method: 'POST',
         headers,
         body: JSON.stringify(body),
