@@ -56,7 +56,7 @@
       ]
     ],
     "extra": {
-      "apiBaseUrl": "http://localhost:3001",
+      "apiBaseUrl": "https://medisync-production-4d43.up.railway.app",
       "eas": {
         "projectId": "cf0df5bc-ab33-41a0-970f-1a42583efecc"
       }
