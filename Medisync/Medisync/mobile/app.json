@@ -12,12 +12,31 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.zilchh.medisyncmobile"
+      "bundleIdentifier": "com.zilchh.medisyncmobile",
+      "bitcode": false
     },
     "android": {
       "package": "com.zilchh.medisyncmobile",
       "softwareKeyboardLayoutMode": "resize",
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CAMERA",
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WAKE_LOCK",
+        "android.permission.BLUETOOTH",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CAMERA",
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WAKE_LOCK",
+        "android.permission.BLUETOOTH"
+      ]
     },
     "web": {},
     "plugins": [
@@ -60,6 +79,12 @@
       "eas": {
         "projectId": "cf0df5bc-ab33-41a0-970f-1a42583efecc"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/cf0df5bc-ab33-41a0-970f-1a42583efecc"
     }
   }
 }

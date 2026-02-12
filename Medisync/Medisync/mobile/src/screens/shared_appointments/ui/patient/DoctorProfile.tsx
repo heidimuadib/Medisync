@@ -24,6 +24,7 @@ export interface DoctorProfileProps {
   scheduleBlocks?: Array<{weekday: string; start_time: string; end_time: string}>;
   onBook: () => void;
   onClose?: () => void;
+  bookButtonText?: string;
 }
 
 function formatTime24to12(time: string): string {
@@ -86,7 +87,7 @@ function groupSchedules(blocks: Array<{weekday: string, start_time: string, end_
   return result;
 }
 
-const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, scheduleBlocks }) => {
+const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, scheduleBlocks, bookButtonText }) => {
   const scheduleRows = groupSchedules(scheduleBlocks || []);
   return (
     <SafeAreaView style={styles.root}>
@@ -226,7 +227,7 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
       {/* Sticky Book Button */}
       <View style={styles.bookBtnWrap}>
         <TouchableOpacity style={styles.bookBtn} onPress={onBook}>
-          <Text style={styles.bookBtnText}>Book Appointment</Text>
+          <Text style={styles.bookBtnText}>{bookButtonText || 'Book Appointment'}</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

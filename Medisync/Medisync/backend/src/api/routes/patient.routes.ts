@@ -53,7 +53,7 @@ router.get('/doctors', protect, async (req, res) => {
         d.clinic
       FROM doctors d
       JOIN users u ON d.user_id = u.id
-      WHERE u.role = 'DOCTOR'
+      WHERE u.role = 'DOCTOR' AND u.is_active = true
       ORDER BY d.first_name, d.last_name, d.id
     `);
     

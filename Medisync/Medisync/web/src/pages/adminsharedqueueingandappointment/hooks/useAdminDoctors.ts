@@ -6,6 +6,7 @@ export interface AdminDoctorSummary {
   first_name: string;
   last_name: string;
   email?: string;
+  is_active?: boolean;
 }
 
 export function useAdminDoctors() {
@@ -13,7 +14,8 @@ export function useAdminDoctors() {
     queryKey: ["admin-doctors"],
     queryFn: async () => {
       const { data } = await api.get("/admin/users", { params: { role: "DOCTOR" } });
-      return data as AdminDoctorSummary[];
+      // Filter out deactivated doctors so they don't appear in queueing/appointment selectors
+      return (data as AdminDoctorSummary[]).filter((d) => d.is_active !== false);
     },
   });
 

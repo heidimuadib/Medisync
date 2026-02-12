@@ -90,7 +90,7 @@ export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, 
       setDoctors(data);
 
       if (data.length === 0) {
-        setError('No doctors available at the moment. Please try again later.');
+        setError('No doctors are listed under this specialty yet.');
       }
     } catch (error) {
       setError('Failed to load doctors. Please check your connection and try again.');

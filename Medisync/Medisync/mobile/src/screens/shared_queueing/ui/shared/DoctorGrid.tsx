@@ -80,6 +80,7 @@ const getAvatarColor = (index: number) => {
 
 const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, index = 0 }: DoctorCardProps) => {
   const viewDoctorHandler = onViewDoctor || onViewDetails;
+  console.log('[DoctorCard] viewDoctorHandler exists:', !!viewDoctorHandler, 'doctor:', doctor.firstName);
   const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
   const lastName = doctor.lastName || doctor.last_name || doctor.lastname || '';
 
@@ -243,9 +244,9 @@ const DoctorGrid = React.memo(({
     return (
       <View style={styles.emptyContainer}>
         <Text style={styles.emptyIcon}>👨‍⚕️</Text>
-        <Text style={styles.emptyTitle}>No Doctors Available</Text>
+        <Text style={styles.emptyTitle}>No Doctors Found</Text>
         <Text style={styles.emptyText}>
-          There are currently no doctors available. Please try again later.
+          No doctors are listed under this specialty yet.
         </Text>
         {onRetry && (
           <TouchableOpacity style={styles.refreshButton} onPress={handleRetry}>

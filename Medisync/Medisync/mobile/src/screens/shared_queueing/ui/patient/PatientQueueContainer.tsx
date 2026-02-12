@@ -22,6 +22,9 @@ import notificationService from '../../../../services/notificationService';
 import axios from 'axios';
 import { getApiUrl } from '../../../../utils/networkConfig';
 import { secureStorage } from '../../../../utils/secureStorage';
+import DoctorProfile from '../../../shared_appointments/ui/patient/DoctorProfile';
+import { useDoctorDetails } from '../../../shared_appointments/hooks/useDoctorDetails';
+import { prefetchDoctorSchedule } from '../../../shared_appointments/hooks/useDoctorScheduleQuery';
 
 
 interface Doctor {
@@ -116,6 +119,13 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const [forceRefresh, setForceRefresh] = useState(0);
   const [localQueueStatus, setLocalQueueStatus] = useState<any>(null);
   const [hasLeftQueue, setHasLeftQueue] = useState(false);
+  const [viewingDoctor, setViewingDoctor] = useState<any>(null);
+
+  // Doctor details for viewing doctor profile (reuses appointment module's hook)
+  const { doctor: viewingDocDetail, loading: viewingDocLoading, scheduleBlocks: viewingDocSchedule } = useDoctorDetails(
+    viewingDoctor ? (viewingDoctor.userid || viewingDoctor.userId || viewingDoctor.id) : undefined,
+    viewingDoctor || null
+  );
 
   const joinedDoctorIdRef = useRef<string | null>(null);
 
@@ -765,9 +775,52 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const containerStyle = Platform.OS === 'web' ? styles.containerWeb : styles.container;
   const scrollContentStyle = Platform.OS === 'web' ? styles.scrollContentWeb : styles.scrollContent;
 
+  // Handle viewing doctor details from doctor selection
+  const handleDoctorView = useCallback((doctor: any) => {
+    console.log('[Queue] handleDoctorView called:', doctor);
+    setViewingDoctor(doctor);
+    // Prefetch schedule data
+    const doctorId = doctor.userid || doctor.userId || doctor.id;
+    if (doctorId) {
+      prefetchDoctorSchedule(doctorId).catch(() => {});
+    }
+  }, []);
+
   // Show doctor selection screen first
   if (showDoctorSelection) {
-    return <DoctorSelectionScreen onDoctorSelected={handleDoctorSelected as (doctor: any) => void} />;
+    return (
+      <>
+        <DoctorSelectionScreen
+          onDoctorSelected={handleDoctorSelected as (doctor: any) => void}
+          onDoctorView={handleDoctorView}
+        />
+        {/* Doctor Profile Modal (visible from doctor selection) */}
+        <Modal
+          visible={!!viewingDoctor}
+          onRequestClose={() => setViewingDoctor(null)}
+          animationType="slide"
+          transparent={false}
+        >
+          {viewingDocLoading ? (
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
+              <ActivityIndicator size="large" color="#3B82F6" />
+            </View>
+          ) : (
+            <DoctorProfile
+              doctor={{ ...viewingDoctor, ...viewingDocDetail }}
+              scheduleBlocks={viewingDocSchedule}
+              bookButtonText="Join Queue"
+              onBook={() => {
+                const selected = viewingDocDetail ?? viewingDoctor;
+                setViewingDoctor(null);
+                handleDoctorSelected(selected);
+              }}
+              onClose={() => setViewingDoctor(null)}
+            />
+          )}
+        </Modal>
+      </>
+    );
   }
 
   return (

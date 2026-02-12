@@ -47,7 +47,7 @@ router.get('/list-all-doctors', async (req, res) => {
       SELECT d.user_id, d.first_name, d.last_name, u.email 
       FROM doctors d 
       JOIN users u ON d.user_id = u.id 
-      WHERE u.role = 'DOCTOR'
+      WHERE u.role = 'DOCTOR' AND u.is_active = true
     `);
     
     res.json({

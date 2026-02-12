@@ -10,14 +10,20 @@ import { socketService } from '../../../services/socket.service.js';
 // Helper functions to reduce redundancy
 const resolveDoctorId = async (doctorId: string): Promise<string | null> => {
   try {
-    // Try direct ID first
-    const byInternal = await pool.query('SELECT id FROM doctors WHERE id = $1', [doctorId]);
+    // Try direct ID first (only active doctors)
+    const byInternal = await pool.query(
+      'SELECT d.id FROM doctors d JOIN users u ON d.user_id = u.id WHERE d.id = $1 AND u.is_active = true',
+      [doctorId]
+    );
     if (byInternal.rowCount && byInternal.rowCount > 0) {
       return byInternal.rows[0].id;
     }
 
-    // Try user_id lookup
-    const byUser = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorId]);
+    // Try user_id lookup (only active doctors)
+    const byUser = await pool.query(
+      'SELECT d.id FROM doctors d JOIN users u ON d.user_id = u.id WHERE d.user_id = $1 AND u.is_active = true',
+      [doctorId]
+    );
     if (byUser.rowCount && byUser.rowCount > 0) {
       return byUser.rows[0].id;
     }
@@ -210,10 +216,13 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
       }
       targetPatientId = patientResult.rows[0].id;
     }
-    const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
+    const doctorResult = await pool.query(
+      `SELECT d.id FROM doctors d JOIN users u ON d.user_id = u.id WHERE d.user_id = $1 AND u.is_active = true`,
+      [doctorUserId]
+    );
 
     if (!doctorResult.rowCount || doctorResult.rowCount === 0) {
-      return res.status(404).json({ message: 'Doctor not found' });
+      return res.status(404).json({ message: 'Doctor not found or is currently deactivated' });
     }
     const doctorId = doctorResult.rows[0].id;
     try { const existingQueue = await queueService.getPatientQueueStatus(patientUserId); if (existingQueue) { return res.status(400).json({ message: 'Patient is already in a queue', currentQueue: existingQueue }); } } catch { }
@@ -1034,10 +1043,13 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       }
     }
 
-    // Get doctor ID from user ID
-    const doctorRes = await pool.query('SELECT id, first_name, last_name FROM doctors WHERE user_id = $1', [doctorId]);
+    // Get doctor ID from user ID (only active doctors)
+    const doctorRes = await pool.query(
+      `SELECT d.id, d.first_name, d.last_name FROM doctors d JOIN users u ON d.user_id = u.id WHERE d.user_id = $1 AND u.is_active = true`,
+      [doctorId]
+    );
     if (doctorRes.rowCount === 0) {
-      return res.status(404).json({ message: 'Doctor not found' });
+      return res.status(404).json({ message: 'Doctor not found or is currently deactivated' });
     }
     const actualDoctorId = doctorRes.rows[0].id;
     const doctorName = `${doctorRes.rows[0].first_name} ${doctorRes.rows[0].last_name}`.trim();
