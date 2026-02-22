@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const CHAT_AUDIO_DIR = path.join(__dirname, '../../../uploads/chat-audio');
+const CHAT_AUDIO_DIR = path.join(process.cwd(), 'uploads/chat-audio');
 
 if (!fs.existsSync(CHAT_AUDIO_DIR)) {
     fs.mkdirSync(CHAT_AUDIO_DIR, { recursive: true });

@@ -1,7 +1,7 @@
 import React, { useMemo, useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform, AccessibilityInfo, findNodeHandle, ViewStyle } from 'react-native';
 import { Stethoscope, Bell, Pause, Clock } from 'lucide-react-native';
-import { MediSyncColors } from '../../theme';
+import { GSYPharmaColors } from '../../theme';
 
 /*
 Global CSS animations for enhanced interactions (add to your global styles):
@@ -112,7 +112,7 @@ const NowServingCardComponent = React.memo(function NowServingCard({
     if (consultationStartTime && cardState === 'active') {
       // Update immediately on mount/change
       setCurrentTime(Date.now());
-      
+
       const interval = setInterval(() => {
         setCurrentTime(Date.now());
       }, 10000); // Update every 10 seconds for more accurate display

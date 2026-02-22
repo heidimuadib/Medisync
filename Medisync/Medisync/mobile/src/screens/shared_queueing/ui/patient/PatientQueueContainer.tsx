@@ -26,6 +26,7 @@ import { secureStorage } from '../../../../utils/secureStorage';
 import DoctorProfile from '../../../shared_appointments/ui/patient/DoctorProfile';
 import { useDoctorDetails } from '../../../shared_appointments/hooks/useDoctorDetails';
 import { prefetchDoctorSchedule } from '../../../shared_appointments/hooks/useDoctorScheduleQuery';
+import Logo from '../../../lsmobileandweb/sharedUI/components/Logo';
 
 
 interface Doctor {
@@ -156,7 +157,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
       (statusDoctorInternalId && selectedDoctorInternalId && String(statusDoctorInternalId) === String(selectedDoctorInternalId)) ||
       // Fallback: check if we just joined this doctor locally
       (joinedDoctorIdRef.current && (
-        String(joinedDoctorIdRef.current) === String(selectedDoctorUserId) || 
+        String(joinedDoctorIdRef.current) === String(selectedDoctorUserId) ||
         String(joinedDoctorIdRef.current) === String(selectedDoctorInternalId)
       ))
     )
@@ -164,7 +165,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
 
   // Check if patient is queued with a different doctor
   const isQueuedWithOtherDoctor = isInQueue && !isInSelectedDoctorQueue;
-  const otherDoctorName = isQueuedWithOtherDoctor 
+  const otherDoctorName = isQueuedWithOtherDoctor
     ? `${status?.doctor?.firstName || ''} ${status?.doctor?.lastName || ''}`.trim() || 'another doctor'
     : undefined;
 
@@ -172,8 +173,8 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   // But if we've left the queue, always show as not joined until server confirms
   // If queued with other doctor, show as not joined for THIS doctor (so card shows "Ready to Join" state)
   const baseStatus = (localQueueStatus || status || {}) as any;
-  const effectiveStatus = hasLeftQueue 
-    ? { joined: false, status: baseStatus?.status, message: 'Left queue successfully' } 
+  const effectiveStatus = hasLeftQueue
+    ? { joined: false, status: baseStatus?.status, message: 'Left queue successfully' }
     : (isQueuedWithOtherDoctor ? { joined: false, status: baseStatus?.status } : baseStatus);
 
   // Safe ref to always call the latest refreshQueue without re-subscribing listeners
@@ -251,47 +252,47 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
 
     const handleDoctorQueueUpdate = (data: any) => {
       // Check for optimistic add (Superadmin added patient)
-      const isJoinEvent = data.message?.includes('added') || 
-                          data.queueEntry?.status === 'WAITING';
+      const isJoinEvent = data.message?.includes('added') ||
+        data.queueEntry?.status === 'WAITING';
 
       if (data.queueEntry && isJoinEvent) {
-         console.log('[PatientQueueContainer] Optimistic update for add event');
-         const q = data.queueEntry;
-         const optimisticStatus = {
-            joined: true,
-            id: q.id,
-            doctorId: q.doctor_id || q.doctorId,
-            doctorUserId: q.doctorUserId || data.doctorId, // Ensure ID mapping for doctor selection check
-            queueType: q.queue_type || q.queueType || 'walk-in',
-            queueNumber: `MS-${q.queue_number || q.queueNumber}`,
-            status: q.status || 'WAITING',
-            reasonForVisit: q.reason_for_visit || q.reasonForVisit,
-            checkInTime: q.check_in_time || q.checkInTime || new Date().toISOString(),
-            peopleAhead: 0,
-            etaMinutes: 0,
-            doctor: {
-              specialization: 'Updating...',
-              firstName: '',
-              lastName: ''
-            }
-         };
-         setLocalQueueStatus(optimisticStatus);
-         setHasLeftQueue(false); // Reset "Left Queue" flag if we just got added
+        console.log('[PatientQueueContainer] Optimistic update for add event');
+        const q = data.queueEntry;
+        const optimisticStatus = {
+          joined: true,
+          id: q.id,
+          doctorId: q.doctor_id || q.doctorId,
+          doctorUserId: q.doctorUserId || data.doctorId, // Ensure ID mapping for doctor selection check
+          queueType: q.queue_type || q.queueType || 'walk-in',
+          queueNumber: `MS-${q.queue_number || q.queueNumber}`,
+          status: q.status || 'WAITING',
+          reasonForVisit: q.reason_for_visit || q.reasonForVisit,
+          checkInTime: q.check_in_time || q.checkInTime || new Date().toISOString(),
+          peopleAhead: 0,
+          etaMinutes: 0,
+          doctor: {
+            specialization: 'Updating...',
+            firstName: '',
+            lastName: ''
+          }
+        };
+        setLocalQueueStatus(optimisticStatus);
+        setHasLeftQueue(false); // Reset "Left Queue" flag if we just got added
       } else if (data.queueEntry && data.queueEntry.status === 'DONE') {
-         // Handle completion
-         setLocalQueueStatus(null);
+        // Handle completion
+        setLocalQueueStatus(null);
       }
 
       // Immediately trigger child component refresh
       setLastUpdate(new Date());
-      
+
       // Then refresh our own queue status
       (refreshQueueRef.current || refreshQueue)(true)
-        .then((newStatus: any) => { 
-           // If we got a real status that matches our optimistic one, clear the local override
-           if (newStatus?.joined) {
-             setLocalQueueStatus(null);
-           }
+        .then((newStatus: any) => {
+          // If we got a real status that matches our optimistic one, clear the local override
+          if (newStatus?.joined) {
+            setLocalQueueStatus(null);
+          }
         })
         .catch((error: any) => { });
     };
@@ -301,7 +302,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     socket.on('queue:updated', handleDoctorQueueUpdate);
     socket.on('queue:update', handleDoctorQueueUpdate);
     socket.on('queue:status:changed', handleDoctorQueueUpdate);
-    
+
     // Listen for patient join/leave events to update position/ETA
     socket.on('queue:patient_joined', handleDoctorQueueUpdate);
     socket.on('queue:patient:joined', handleDoctorQueueUpdate);
@@ -590,10 +591,10 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
 
     try {
       console.log('[handleJoin] Starting join queue...');
-      
+
       // Reset the left queue flag immediately
       setHasLeftQueue(false);
-      
+
       const res = await joinQueue(selectedDoctor.userid || selectedDoctor.id, reasonForVisit, targetPatientId);
       if (!isMounted.current) return;
       console.log('[handleJoin] Join queue result:', res);
@@ -626,7 +627,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
       refreshQueue(true).catch((refreshErr) => {
         console.warn('[handleJoin] Post-join refresh error:', refreshErr);
       });
-      
+
       setLastUpdate(new Date());
       setPendingAction(null);
       console.log('[handleJoin] Join queue completed successfully');
@@ -652,7 +653,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
       }
 
       const errorMessage = error.message || 'Failed to join queue. Please try again.';
-      
+
       // Show modal for queue time restrictions (before 8 AM or after 12 PM)
       if (errorMessage.includes('closed') || errorMessage.includes('not yet open') || errorMessage.includes('8:00') || errorMessage.includes('12:00')) {
         setQueueClosedMessage(errorMessage);
@@ -683,10 +684,10 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
       } catch (leaveError: any) {
         console.warn('[handleLeave] Leave queue API error:', leaveError);
         // If error is "not in queue", treat as success
-        if (leaveError?.message?.toLowerCase()?.includes('not in') || 
-            leaveError?.message?.toLowerCase()?.includes('not found') ||
-            leaveError?.code === '404' ||
-            leaveError?.code === '400') {
+        if (leaveError?.message?.toLowerCase()?.includes('not in') ||
+          leaveError?.message?.toLowerCase()?.includes('not found') ||
+          leaveError?.code === '404' ||
+          leaveError?.code === '400') {
           console.log('[handleLeave] Patient already not in queue, treating as success');
         } else {
           throw leaveError;
@@ -695,7 +696,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
 
       // Leave socket rooms (with null checks)
       const docId = String((joinedDoctorIdRef.current) || (status as any)?.doctorUserId || status?.doctorId || status?.doctor?.id || '');
-      
+
       // Only leave socket rooms if we are NOT currently viewing this doctor
       // (The useEffect hook manages the room for the selected doctor)
       const isCurrentDoctor = selectedDoctor && (
@@ -721,15 +722,15 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         type: 'error', // Red color as requested
         visible: true,
       });
-      
+
       // Set persistent flag that we've left the queue
       setHasLeftQueue(true);
-      
+
       // Refresh queue status (non-blocking)
       refreshQueue(true).catch((refreshErr) => {
         console.warn('[handleLeave] Post-leave refresh error:', refreshErr);
       });
-      
+
       setLastUpdate(new Date());
       setForceRefresh(prev => prev + 1);
       console.log('[handleLeave] Leave queue completed successfully');
@@ -804,7 +805,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     // Prefetch schedule data
     const doctorId = doctor.userid || doctor.userId || doctor.id;
     if (doctorId) {
-      prefetchDoctorSchedule(doctorId).catch(() => {});
+      prefetchDoctorSchedule(doctorId).catch(() => { });
     }
   }, []);
 
@@ -844,7 +845,6 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
       </>
     );
   }
-
   return (
     <View
       style={[
@@ -875,9 +875,13 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
               )}
             </TouchableOpacity>
           )}
-          <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
-            Queue - Dr. {(selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || '')} {(selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || '')}
-          </Text>
+
+          <View style={styles.headerLeft}>
+            <Logo size="small" showSubtitle={false} />
+            <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
+              Dr. {(selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || '')} {(selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || '')}
+            </Text>
+          </View>
         </View>
 
         <ScrollView
@@ -1100,6 +1104,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#3B82F6',
     fontWeight: '600',
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
   },
   title: {
     fontSize: 16,

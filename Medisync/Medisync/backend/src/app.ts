@@ -95,6 +95,8 @@ const uploadsDir = path.join(process.cwd(), 'uploads');
 const avatarsDir = path.join(uploadsDir, 'avatars');
 const productsDir = path.join(uploadsDir, 'products');
 const chatImagesDir = path.join(uploadsDir, 'chat-images');
+const chatAudioDir = path.join(uploadsDir, 'chat-audio');
+
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -107,12 +109,39 @@ if (!fs.existsSync(productsDir)) {
 if (!fs.existsSync(chatImagesDir)) {
   fs.mkdirSync(chatImagesDir, { recursive: true });
 }
+if (!fs.existsSync(chatAudioDir)) {
+  fs.mkdirSync(chatAudioDir, { recursive: true });
+}
 
-// Serve uploads statically
+app.get('/uploads/chat-audio/:filename', (req, res) => {
+  const filename = req.params.filename;
+  const filePath = path.join(process.cwd(), 'uploads/chat-audio', filename);
+
+  if (fs.existsSync(filePath)) {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.sendFile(filePath);
+  } else {
+    // Log the failure for debugging
+    console.error(`❌ Manual 404 for audio: ${filePath}`);
+    return res.status(404).json({
+      error: 'Audio file not found',
+      path: filePath,
+      cwd: process.cwd()
+    });
+  }
+});
+
+// Serve uploads statically (backup/generic)
 app.use('/uploads', (req, res, next) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Access-Control-Allow-Origin', '*');
   next();
-}, express.static(path.join(process.cwd(), 'uploads')));
+}, express.static(path.join(process.cwd(), 'uploads'), {
+  maxAge: '1d',
+  index: false,
+  fallthrough: true
+}));
 
 // Serve product images statically
 app.use('/images', (req, res, next) => {
@@ -144,19 +173,35 @@ app.get('/test-uploads', (req, res) => {
   try {
     const uploadsDir = path.join(process.cwd(), 'uploads');
     const avatarsDir = path.join(uploadsDir, 'avatars');
+    const chatAudioDir = path.join(uploadsDir, 'chat-audio');
+    const chatImagesDir = path.join(uploadsDir, 'chat-images');
+
     const uploadsExists = fs.existsSync(uploadsDir);
     const avatarsExists = fs.existsSync(avatarsDir);
-    const uploadsFiles = uploadsExists ? fs.readdirSync(uploadsDir) : [];
+    const chatAudioExists = fs.existsSync(chatAudioDir);
+    const chatImagesExists = fs.existsSync(chatImagesDir);
+
+    const uploadsFiles = uploadsExists ? fs.readdirSync(uploadsDir).filter(f => !fs.statSync(path.join(uploadsDir, f)).isDirectory()) : [];
     const avatarsFiles = avatarsExists ? fs.readdirSync(avatarsDir) : [];
+    const chatAudioFiles = chatAudioExists ? fs.readdirSync(chatAudioDir) : [];
+    const chatImagesFiles = chatImagesExists ? fs.readdirSync(chatImagesDir) : [];
 
     res.json({
-      uploadsDir,
-      avatarsDir,
-      uploadsExists,
-      avatarsExists,
-      uploadsFiles,
-      avatarsFiles,
-      cwd: process.cwd()
+      process: {
+        cwd: process.cwd(),
+        argv: process.argv,
+        env: {
+          NODE_ENV: process.env.NODE_ENV,
+          PORT: process.env.PORT
+        }
+      },
+      directories: {
+        uploads: { path: uploadsDir, exists: uploadsExists, files: uploadsFiles },
+        avatars: { path: avatarsDir, exists: avatarsExists, files: avatarsFiles },
+        chatAudio: { path: chatAudioDir, exists: chatAudioExists, files: chatAudioFiles },
+        chatImages: { path: chatImagesDir, exists: chatImagesExists, files: chatImagesFiles }
+      },
+      timestamp: new Date().toISOString()
     });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });

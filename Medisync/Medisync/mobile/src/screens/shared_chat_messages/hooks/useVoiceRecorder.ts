@@ -16,10 +16,11 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
             return;
         }
         try {
+            console.log('[VoiceRecorder] Starting recording...');
             const permission = await Audio.requestPermissionsAsync();
 
             if (permission.status !== 'granted') {
-                console.warn('⚠️ Permission to access microphone was denied');
+                console.warn('[VoiceRecorder] Permission to access microphone was denied');
                 return;
             }
 
@@ -41,13 +42,16 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
             timerRef.current = setInterval(() => {
                 setRecordingDuration((prev) => prev + 1);
             }, 1000);
+            console.log('[VoiceRecorder] Recording started');
         } catch (err) {
+            console.error('[VoiceRecorder] Failed to start recording:', err);
         }
     };
 
     const stopRecording = async () => {
         if (!recording) return;
 
+        console.log('[VoiceRecorder] Stopping recording...');
         setIsRecording(false);
         if (timerRef.current) clearInterval(timerRef.current);
 
@@ -55,6 +59,8 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
             await recording.stopAndUnloadAsync();
             const uri = recording.getURI();
             setRecording(null);
+
+            // Reset audio mode for normal use
             await Audio.setAudioModeAsync({
                 allowsRecordingIOS: false,
                 playsInSilentModeIOS: true,
@@ -62,22 +68,29 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
             });
 
             if (uri) {
+                console.log('[VoiceRecorder] Recording stopped, URI:', uri);
                 // Allow file to finalize and ensure it exists with some bytes before uploading
                 await new Promise(res => setTimeout(res, 250));
-                const info = await FileSystem.getInfoAsync(uri) as FileSystem.FileInfo;
-                const size = info && (info as any).exists ? ((info as any).size ?? 0) : 0;
-                if (!info.exists || size < 1500) {
-                    throw new Error(`Audio file not ready. exists=${info.exists} size=${size}`);
+
+                const info = await FileSystem.getInfoAsync(uri);
+                const size = info.exists ? (info.size ?? 0) : 0;
+
+                if (!info.exists || size < 100) { // Relaxed size check slightly but still ensuring some data
+                    throw new Error(`Audio file not ready or empty. exists=${info.exists} size=${size}`);
                 }
+
+                console.log(`[VoiceRecorder] File ready for upload. Size: ${size} bytes`);
                 await handleAudioUpload(uri);
             }
         } catch (error) {
+            console.error('[VoiceRecorder] Error stopping recording:', error);
         }
     };
 
     const cancelRecording = async () => {
         if (!recording) return;
 
+        console.log('[VoiceRecorder] Cancelling recording...');
         setIsRecording(false);
         if (timerRef.current) clearInterval(timerRef.current);
 
@@ -89,7 +102,9 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
                 playsInSilentModeIOS: true,
                 staysActiveInBackground: false,
             });
+            console.log('[VoiceRecorder] Recording cancelled');
         } catch (error) {
+            console.error('[VoiceRecorder] Error cancelling recording:', error);
         }
     };
 
@@ -100,6 +115,7 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
                 return await fn();
             } catch (e) {
                 lastErr = e;
+                console.warn(`[VoiceRecorder] Upload attempt ${i + 1} failed, retrying...`, e);
                 await new Promise(res => setTimeout(res, 400 * (i + 1)));
             }
         }
@@ -107,20 +123,18 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
     };
 
     const handleAudioUpload = async (uri: string) => {
+        console.log('[VoiceRecorder] Preparing upload for:', uri);
         let uploadToken = token;
         if (!uploadToken) {
             try {
                 const { secureStorage } = await import('../../../utils/secureStorage');
                 uploadToken = await secureStorage.getItem('access_token') || undefined;
             } catch (err) {
+                console.error('[VoiceRecorder] Failed to get token from storage:', err);
             }
             if (!uploadToken) {
+                console.error('[VoiceRecorder] No auth token available for upload');
                 setIsUploading(false);
-                await Audio.setAudioModeAsync({
-                    allowsRecordingIOS: false,
-                    playsInSilentModeIOS: true,
-                    staysActiveInBackground: false,
-                });
                 return;
             }
         }
@@ -130,9 +144,14 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
             const formData = new FormData();
             const filename = uri.split('/').pop() || 'recording.m4a';
 
+            // IMPORTANT: For React Native fetch + FormData, keep the URI prefix if present
+            const uploadUri = Platform.OS === 'ios' && !uri.startsWith('file://')
+                ? `file://${uri}`
+                : uri;
+
             // @ts-ignore
             formData.append('audio', {
-                uri: Platform.OS === 'android' ? uri : uri.replace('file://', ''),
+                uri: uploadUri,
                 name: filename,
                 type: 'audio/m4a',
             });
@@ -144,7 +163,7 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
                 .replace('upload-auudio', 'upload-audio')
                 .replace('/cchat/', '/chat/');
 
-            const debugInfo = getDebugInfo();
+            console.log('[VoiceRecorder] Uploading to:', uploadEndpoint);
 
             await uploadWithRetry(async () => {
                 const response = await fetch(uploadEndpoint, {
@@ -158,30 +177,28 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
 
                 const text = await response.text();
                 if (!response.ok) {
-                    throw new Error(`upload failed: ${response.status}`);
+                    throw new Error(`Upload failed with status ${response.status}: ${text}`);
                 }
+
                 let data: any = {};
                 try {
                     data = text ? JSON.parse(text) : {};
                 } catch (jsonErr) {
-                    throw new Error(`upload response not JSON`);
+                    throw new Error(`Upload response was not valid JSON: ${text}`);
                 }
+
                 const uploadedUrl = data.audioUrl || data.audio_url || data.url;
                 if (uploadedUrl) {
+                    console.log('[VoiceRecorder] Upload successful, URL:', uploadedUrl);
                     onAudioSent(uploadedUrl);
                 } else {
-                    throw new Error('upload missing audio url');
+                    throw new Error('Upload succeeded but no audio URL was returned in response');
                 }
             });
         } catch (error: any) {
-            
+            console.error('[VoiceRecorder] Upload error:', error);
         } finally {
             setIsUploading(false);
-            await Audio.setAudioModeAsync({
-                allowsRecordingIOS: false,
-                playsInSilentModeIOS: true,
-                staysActiveInBackground: false,
-            });
         }
     };
 

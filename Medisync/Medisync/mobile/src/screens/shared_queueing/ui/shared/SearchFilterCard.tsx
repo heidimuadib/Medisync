@@ -1,7 +1,7 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ViewStyle, Platform } from 'react-native';
 import { Search } from 'lucide-react-native';
-import { MediSyncColors } from '../../theme';
+import { GSYPharmaColors } from '../../theme';
 
 interface SearchFilterCardProps {
   searchQuery: string;

@@ -1,22 +1,32 @@
 {
   "expo": {
-    "name": "medisync-mobile",
-    "slug": "medisync-mobile",
+    "name": "Medisync",
+    "slug": "gsy-pharma",
     "version": "1.0.0",
-    "scheme": "medisync",
+    "icon": "./assets/icon.png",
+    "scheme": "gsypharma",
     "sdkVersion": "54.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": [
       "**/*"
     ],
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.zilchh.medisyncmobile",
+      "bundleIdentifier": "com.zilchh.gsypharma",
       "bitcode": false
     },
     "android": {
-      "package": "com.zilchh.medisyncmobile",
+      "package": "com.zilchh.gsypharma",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
       "softwareKeyboardLayoutMode": "resize",
       "googleServicesFile": "./google-services.json",
       "permissions": [
@@ -56,26 +66,25 @@
       [
         "expo-av",
         {
-          "microphonePermission": "Allow Medisync to access your microphone for voice messages."
+          "microphonePermission": "Allow GSY Pharma to access your microphone for voice messages."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Medisync to access your photos to share images.",
-          "cameraPermission": "Allow Medisync to access your camera for video calls."
+          "photosPermission": "Allow GSY Pharma to access your photos to share images.",
+          "cameraPermission": "Allow GSY Pharma to access your camera for video calls."
         }
       ],
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "Allow Medisync to access your camera for video calls.",
-          "microphonePermission": "Allow Medisync to access your microphone for calls."
+          "cameraPermission": "Allow GSY Pharma to access your camera for video calls.",
+          "microphonePermission": "Allow GSY Pharma to access your microphone for calls."
         }
       ]
     ],
     "extra": {
-      "_apiBaseUrl_production": "https://medisync-production-4d43.up.railway.app",
       "eas": {
         "projectId": "cf0df5bc-ab33-41a0-970f-1a42583efecc"
       },

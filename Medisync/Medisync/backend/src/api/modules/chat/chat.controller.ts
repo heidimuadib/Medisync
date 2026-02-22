@@ -631,9 +631,9 @@ export const sendMessage = async (req: Request, res: Response) => {
 
         // Insert into clean messages table
         const messageQuery = `
-          INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration_seconds, created_at)
+          INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration, created_at)
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-          RETURNING id, sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration_seconds, created_at
+          RETURNING id, sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration, created_at
         `;
 
         const messageResult = await client.query(messageQuery, [
@@ -741,6 +741,10 @@ export const sendMessage = async (req: Request, res: Response) => {
         sender_id: senderId,
         sent_via_staff_id: sent_via_staff_id,
         content,
+        image_url,
+        file_url,
+        audio_url,
+        duration: audio_duration,
         created_at: new Date().toISOString(),
       };
       socketService.broadcastNewMessage(mockMessage);

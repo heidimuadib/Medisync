@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
-import { Stethoscope, Activity } from 'lucide-react-native';
-import { MediSyncColors } from '../../theme';
+import { Stethoscope } from 'lucide-react-native';
+import { GSYPharmaColors } from '../../theme';
+import Logo from '../../../lsmobileandweb/sharedUI/components/Logo';
 
 interface HeaderCardProps {
   title?: string;
@@ -22,7 +23,7 @@ const HeaderCard = React.memo(function HeaderCard({
       <View style={styles.headerContent}>
         <View style={styles.titleSection}>
           <View style={styles.titleRow}>
-            <Activity size={24} {...({ color: MediSyncColors.primary.main, strokeWidth: 2.5 } as any)} />
+            <Logo size="small" showSubtitle={false} style={styles.logoStyle} />
             <Text style={styles.mainTitle}>{title}</Text>
           </View>
           <View style={styles.taglineRow}>
@@ -31,7 +32,7 @@ const HeaderCard = React.memo(function HeaderCard({
         </View>
         {subtitle && (
           <View style={styles.badgeContainer}>
-            <Stethoscope size={14} {...({ color: MediSyncColors.primary.main } as any)} style={{ marginRight: 5 }} />
+            <Stethoscope size={14} {...({ color: GSYPharmaColors.primary.main } as any)} style={{ marginRight: 5 }} />
             <Text style={styles.badgeText}>{subtitle}</Text>
           </View>
         )}
@@ -53,8 +54,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     backgroundColor: '#FFFFFF',
     // Flat white aesthetic
-    // borderWidth: 1,
-    // borderColor: '#e2e8f0',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
     // shadowColor: '#3B82F6',
     // shadowOffset: { width: 0, height: 4 },
     // shadowOpacity: 0.05,
@@ -84,6 +85,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     gap: 10,
   },
+  logoStyle: {
+    marginRight: 0,
+  },
+  mainTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
   badgeContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -98,12 +107,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0284c7',
     letterSpacing: 0.2,
-  },
-  mainTitle: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: -0.5,
   },
   taglineRow: {
     flexDirection: 'row',

@@ -1,19 +1,19 @@
 import React, { useMemo, useEffect, useState } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  Modal, 
-  TouchableOpacity, 
-  ActivityIndicator, 
-  Platform, 
-  ScrollView, 
+import {
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  TouchableOpacity,
+  ActivityIndicator,
+  Platform,
+  ScrollView,
   Dimensions
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { QueueStatus, QueueType, Patient, Doctor } from '../../types/queue.types';
 import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
-import { MediSyncColors } from '../../theme';
+import { GSYPharmaColors } from '../../theme';
 import type { ReactNode } from 'react';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -158,7 +158,7 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
           // Fallback for dependents/partial patients: try primary patient's ID
           try {
             v = await fetchLatestVitals((patient as any).primaryPatientId);
-          } catch {}
+          } catch { }
         }
         if (!cancelled) setLatestVitals(v || null);
       } catch {
@@ -201,11 +201,11 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
             <Text style={styles.headerTitle}>{title}</Text>
             <Text style={styles.headerSubtitle}>{subtitle}</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <MaterialIcons name="close" size={24} color={MediSyncColors.neutral.gray500} />
+              <MaterialIcons name="close" size={24} color={GSYPharmaColors.neutral.gray500} />
             </TouchableOpacity>
           </View>
-          
-          <ScrollView 
+
+          <ScrollView
             style={styles.scrollView}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={true}
@@ -227,17 +227,17 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                     </View>
                   )}
                 </View>
-                
+
                 <View style={styles.patientInfo}>
-                  <ProfileImage 
-                    user={patient} 
-                    size={48} 
-                    backgroundColor={isDependentPatient ? '#F59E0B' : MediSyncColors.primary.main}
-                    textColor={MediSyncColors.neutral.white}
+                  <ProfileImage
+                    user={patient}
+                    size={48}
+                    backgroundColor={isDependentPatient ? '#F59E0B' : GSYPharmaColors.primary.main}
+                    textColor={GSYPharmaColors.neutral.white}
                     showBorder={true}
-                    borderColor={isDependentPatient ? '#F59E0B' : MediSyncColors.primary.main}
+                    borderColor={isDependentPatient ? '#F59E0B' : GSYPharmaColors.primary.main}
                   />
-                  
+
                   <View style={styles.patientDetails}>
                     <Text style={styles.patientName}>{patientName}</Text>
                     {isDependentPatient && (
@@ -350,17 +350,17 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                   </View>
                 </View>
                 <View style={styles.primaryInfoRow}>
-                  <ProfileImage 
+                  <ProfileImage
                     user={{
                       firstName: patient.primaryUserFirstName,
                       lastName: patient.primaryUserLastName,
                       email: patient.primaryUserEmail || patient.email,
-                    }} 
-                    size={48} 
-                    backgroundColor={MediSyncColors.primary.main}
-                    textColor={MediSyncColors.neutral.white}
+                    }}
+                    size={48}
+                    backgroundColor={GSYPharmaColors.primary.main}
+                    textColor={GSYPharmaColors.neutral.white}
                     showBorder={true}
-                    borderColor={MediSyncColors.primary.main}
+                    borderColor={GSYPharmaColors.primary.main}
                   />
                   <View style={styles.primaryDetails}>
                     <Text style={styles.primaryName}>
@@ -369,7 +369,7 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                     <Text style={styles.primarySubtitle}>Account Holder</Text>
                   </View>
                 </View>
-                
+
                 {/* Primary Patient Details */}
                 {patient.primaryUserEmail && (
                   <View style={styles.detailRow}>
@@ -436,11 +436,11 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                     </View>
                   </View>
                 )}
-                
+
                 {!patient.primaryUserEmail && !patient.primaryUserPhone && !patient.primaryUserAddress && !patient.primaryUserDOB && !patient.primaryUserGender && (
                   <View style={styles.detailRow}>
                     <View style={styles.detailContent}>
-                      <Text style={[styles.detailValue, { fontStyle: 'italic', color: MediSyncColors.neutral.gray500 }]}>
+                      <Text style={[styles.detailValue, { fontStyle: 'italic', color: GSYPharmaColors.neutral.gray500 }]}>
                         Primary patient information not available
                       </Text>
                     </View>
@@ -551,7 +551,7 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                 ) : (
                   <View style={styles.detailRow}>
                     <View style={styles.detailContent}>
-                      <Text style={[styles.detailValue, { fontStyle: 'italic', color: MediSyncColors.neutral.gray500 }]}>No vitals recorded</Text>
+                      <Text style={[styles.detailValue, { fontStyle: 'italic', color: GSYPharmaColors.neutral.gray500 }]}>No vitals recorded</Text>
                     </View>
                   </View>
                 )}
@@ -563,13 +563,13 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
               <View style={styles.detailsCard}>
                 <Text style={styles.cardTitle}>Doctor Information</Text>
                 <View style={styles.doctorInfoRow}>
-                  <ProfileImage 
-                    user={doctor} 
-                    size={48} 
-                    backgroundColor={MediSyncColors.primary.main}
-                    textColor={MediSyncColors.neutral.white}
+                  <ProfileImage
+                    user={doctor}
+                    size={48}
+                    backgroundColor={GSYPharmaColors.primary.main}
+                    textColor={GSYPharmaColors.neutral.white}
                     showBorder={true}
-                    borderColor={MediSyncColors.primary.main}
+                    borderColor={GSYPharmaColors.primary.main}
                   />
                   <View style={styles.doctorTextInfo}>
                     <Text style={styles.doctorName}>
@@ -592,7 +592,7 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
             {/* Queue Information Card */}
             <View style={[styles.detailsCard, styles.queueInfoCard]}>
               <Text style={styles.cardTitle}>Queue Information</Text>
-              
+
               {queueNumber !== undefined && (
                 <View style={styles.detailRow}>
                   <View style={[styles.detailIcon, styles.detailIconQueue]}>
@@ -746,10 +746,10 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                   activeOpacity={0.8}
                 >
                   {action.isLoading ? (
-                    <ActivityIndicator size="small" color={action.variant === 'secondary' ? '#6366F1' : MediSyncColors.neutral.white} />
+                    <ActivityIndicator size="small" color={action.variant === 'secondary' ? '#6366F1' : GSYPharmaColors.neutral.white} />
                   ) : (
                     <>
-                      <MaterialIcons name={action.icon as any} size={18} color={action.variant === 'secondary' ? '#6366F1' : MediSyncColors.neutral.white} />
+                      <MaterialIcons name={action.icon as any} size={18} color={action.variant === 'secondary' ? '#6366F1' : GSYPharmaColors.neutral.white} />
                       <Text style={[
                         styles.actionButtonText,
                         action.variant === 'secondary' && { color: '#6366F1' }
@@ -771,25 +771,25 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: MediSyncColors.background.overlay,
+    backgroundColor: GSYPharmaColors.background.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: Platform.OS === 'web' ? 16 : 12,
   },
   modalContent: {
-    backgroundColor: MediSyncColors.neutral.white,
+    backgroundColor: GSYPharmaColors.neutral.white,
     borderRadius: 20,
     width: Platform.OS === 'web' ? Math.min(screenWidth * 0.9, 600) : screenWidth * 0.95,
     maxWidth: Platform.OS === 'web' ? Math.min(screenWidth * 0.9, 600) : screenWidth * 0.95,
     height: Platform.OS === 'web' ? Math.min(screenHeight * 0.85, 700) : screenHeight * 0.9,
     maxHeight: Platform.OS === 'web' ? Math.min(screenHeight * 0.85, 700) : screenHeight * 0.9,
-    shadowColor: MediSyncColors.shadow.dark,
+    shadowColor: GSYPharmaColors.shadow.dark,
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.2,
     shadowRadius: 24,
     elevation: 12,
     borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
+    borderColor: GSYPharmaColors.border.light,
     overflow: 'hidden',
     display: 'flex',
     flexDirection: 'column',
@@ -800,7 +800,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderBottomWidth: 0.5,
-    borderBottomColor: MediSyncColors.border.light,
+    borderBottomColor: GSYPharmaColors.border.light,
     flexShrink: 0,
   },
   closeButton: {
@@ -812,12 +812,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: MediSyncColors.neutral.gray900,
+    color: GSYPharmaColors.neutral.gray900,
     marginBottom: 1,
   },
   headerSubtitle: {
     fontSize: 12,
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
     textAlign: 'center',
     lineHeight: 14,
   },
@@ -835,11 +835,11 @@ const styles = StyleSheet.create({
     marginTop: 0,
     marginBottom: 12,
     padding: 12,
-    backgroundColor: MediSyncColors.neutral.gray50,
+    backgroundColor: GSYPharmaColors.neutral.gray50,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
-    shadowColor: MediSyncColors.shadow.primary,
+    borderColor: GSYPharmaColors.border.light,
+    shadowColor: GSYPharmaColors.shadow.primary,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -854,7 +854,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: MediSyncColors.neutral.gray900,
+    color: GSYPharmaColors.neutral.gray900,
   },
   dependentBadge: {
     backgroundColor: '#FEF3C7',
@@ -896,19 +896,19 @@ const styles = StyleSheet.create({
   patientName: {
     fontSize: 16,
     fontWeight: '700',
-    color: MediSyncColors.neutral.gray900,
+    color: GSYPharmaColors.neutral.gray900,
     marginBottom: 3,
     lineHeight: 20,
   },
   patientType: {
     fontSize: 12,
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
     marginBottom: 2,
     lineHeight: 16,
   },
   patientSubtitle: {
     fontSize: 12,
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
     lineHeight: 16,
   },
   primaryInfoRow: {
@@ -924,23 +924,23 @@ const styles = StyleSheet.create({
   primaryName: {
     fontSize: 14,
     fontWeight: '700',
-    color: MediSyncColors.neutral.gray900,
+    color: GSYPharmaColors.neutral.gray900,
     marginBottom: 2,
     lineHeight: 18,
   },
   primarySubtitle: {
     fontSize: 12,
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
     lineHeight: 14,
   },
   detailsCard: {
     marginBottom: 12,
     padding: 12,
-    backgroundColor: MediSyncColors.neutral.gray50,
+    backgroundColor: GSYPharmaColors.neutral.gray50,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
-    shadowColor: MediSyncColors.shadow.primary,
+    borderColor: GSYPharmaColors.border.light,
+    shadowColor: GSYPharmaColors.shadow.primary,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -961,18 +961,18 @@ const styles = StyleSheet.create({
   doctorName: {
     fontSize: 14,
     fontWeight: '700',
-    color: MediSyncColors.neutral.gray900,
+    color: GSYPharmaColors.neutral.gray900,
     marginBottom: 1,
   },
   doctorSpecialization: {
     fontSize: 12,
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
     fontStyle: 'italic',
     marginBottom: 2,
   },
   doctorEmail: {
     fontSize: 12,
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
   },
   detailRow: {
     flexDirection: 'row',
@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: MediSyncColors.border.light,
+    borderTopColor: GSYPharmaColors.border.light,
   },
   detailIcon: {
     width: 28,
@@ -1056,7 +1056,7 @@ const styles = StyleSheet.create({
   detailLabel: {
     fontSize: 10,
     fontWeight: '600',
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
     marginBottom: 1,
@@ -1064,18 +1064,18 @@ const styles = StyleSheet.create({
   detailValue: {
     fontSize: 14,
     fontWeight: '600',
-    color: MediSyncColors.neutral.gray900,
+    color: GSYPharmaColors.neutral.gray900,
     lineHeight: 18,
   },
   detailValueTime: {
     fontSize: 12,
     fontWeight: '400',
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
     marginTop: 2,
   },
   reasonValue: {
     fontSize: 14,
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
     fontStyle: 'italic',
     lineHeight: 20,
   },
@@ -1088,7 +1088,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 10,
     fontWeight: '700',
-    color: MediSyncColors.neutral.white,
+    color: GSYPharmaColors.neutral.white,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -1097,10 +1097,10 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 16,
     borderTopWidth: 1,
-    borderTopColor: MediSyncColors.border.light,
+    borderTopColor: GSYPharmaColors.border.light,
     gap: 8,
     flexShrink: 0,
-    backgroundColor: MediSyncColors.neutral.white,
+    backgroundColor: GSYPharmaColors.neutral.white,
   },
   actionButton: {
     flex: 1,
@@ -1111,7 +1111,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 8,
     gap: 6,
-    shadowColor: MediSyncColors.shadow.primary,
+    shadowColor: GSYPharmaColors.shadow.primary,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -1120,24 +1120,24 @@ const styles = StyleSheet.create({
   actionButtonText: {
     fontSize: 12,
     fontWeight: '700',
-    color: MediSyncColors.neutral.white,
+    color: GSYPharmaColors.neutral.white,
   },
   primaryActionButton: {
-    backgroundColor: MediSyncColors.primary.main,
+    backgroundColor: GSYPharmaColors.primary.main,
   },
   successButton: {
-    backgroundColor: MediSyncColors.status.success,
+    backgroundColor: GSYPharmaColors.status.success,
   },
   errorButton: {
-    backgroundColor: MediSyncColors.status.error,
+    backgroundColor: GSYPharmaColors.status.error,
   },
   warningButton: {
     backgroundColor: '#F59E0B',
   },
   secondaryButton: {
-    backgroundColor: MediSyncColors.neutral.gray100,
+    backgroundColor: GSYPharmaColors.neutral.gray100,
     borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
+    borderColor: GSYPharmaColors.border.light,
   },
   actionButtonDisabled: {
     opacity: 0.6,

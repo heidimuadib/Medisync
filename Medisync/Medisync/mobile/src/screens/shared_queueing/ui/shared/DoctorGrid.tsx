@@ -1,7 +1,7 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, ScrollView, StyleSheet, ActivityIndicator, Text, TouchableOpacity, Platform } from 'react-native';
 import { Users, ArrowRight, Clock, Eye } from 'lucide-react-native';
-import { MediSyncColors } from '../../theme';
+import { GSYPharmaColors } from '../../theme';
 import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 
 interface Doctor {

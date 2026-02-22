@@ -73,13 +73,13 @@ const Sidebar: React.FC = () => {
   }, [collapsed]);
 
   // Section open state for grouped navigation
-  const [openMedisync, setOpenMedisync] = React.useState(true);
+  const [openGsyPharma, setOpenGsyPharma] = React.useState(true);
   const [openInventory, setOpenInventory] = React.useState(true);
   const [openPOS, setOpenPOS] = React.useState(true);
 
   // Auto-open relevant sections based on current route
   React.useEffect(() => {
-    if (isActiveStartsWith('/admin')) setOpenMedisync(true);
+    if (isActiveStartsWith('/admin')) setOpenGsyPharma(true);
     if (isActiveStartsWith('/inventory')) setOpenInventory(true);
     if (isActiveStartsWith('/pos')) setOpenPOS(true);
   }, [location.pathname]);
@@ -155,7 +155,7 @@ const Sidebar: React.FC = () => {
                 fontSize: '1.25rem',
               }}
             >
-              Medisync
+              GSY Pharma
             </Typography>
           )}
         </Box>
@@ -200,7 +200,7 @@ const Sidebar: React.FC = () => {
         msOverflowStyle: 'none'
       }}>
         <List disablePadding>
-          {/* Admin (MediSync) Section */}
+          {/* Admin (GSY Pharma) Section */}
           {(user?.role === 'ADMIN' || user?.role === 'SUPERADMIN') && (
             <Box sx={{ mb: 2 }}>
               {!collapsed && (
@@ -222,7 +222,7 @@ const Sidebar: React.FC = () => {
               )}
               <ListItem disablePadding sx={{ mb: 0.5 }}>
                 <ListItemButton
-                  onClick={() => setOpenMedisync(v => !v)}
+                  onClick={() => setOpenGsyPharma(v => !v)}
                   sx={{
                     borderRadius: '12px',
                     py: 1.5,
@@ -246,16 +246,16 @@ const Sidebar: React.FC = () => {
                   {!collapsed && (
                     <>
                       <ListItemText
-                        primary="Medisync"
+                        primary="GSY Pharma"
                         primaryTypographyProps={{ fontWeight: 600, fontSize: '0.9rem' }}
                       />
-                      {openMedisync ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
+                      {openGsyPharma ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
                     </>
                   )}
                 </ListItemButton>
               </ListItem>
 
-              <Collapse in={openMedisync && !collapsed} timeout="auto" unmountOnExit>
+              <Collapse in={openGsyPharma && !collapsed} timeout="auto" unmountOnExit>
                 <List component="div" disablePadding>
                   {adminNavItems.map((item) => (
                     <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
@@ -687,7 +687,7 @@ const Sidebar: React.FC = () => {
               fontSize: '0.7rem'
             }}
           >
-            © 2024 MediSync v1.0
+            © 2024 GSY Pharma v1.0
           </Typography>
         )}
       </Box>

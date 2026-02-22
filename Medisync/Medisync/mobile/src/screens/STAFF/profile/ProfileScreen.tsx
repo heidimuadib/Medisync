@@ -1,10 +1,10 @@
 import React, { useState, useCallback } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  ScrollView, 
-  TouchableOpacity, 
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
   useWindowDimensions,
   Platform,
   StatusBar,
@@ -42,13 +42,13 @@ const SafeGradient = ({ colors, style, children, ...props }: any) => {
 };
 
 // NavRow Component
-const NavRow = ({ 
-  icon, 
-  iconBgColor, 
-  iconColor, 
-  label, 
-  subtitle, 
-  onPress, 
+const NavRow = ({
+  icon,
+  iconBgColor,
+  iconColor,
+  label,
+  subtitle,
+  onPress,
   rightElement,
   showChevron = true,
   danger = false
@@ -63,8 +63,8 @@ const NavRow = ({
   showChevron?: boolean;
   danger?: boolean;
 }) => (
-  <TouchableOpacity 
-    style={styles.navRow} 
+  <TouchableOpacity
+    style={styles.navRow}
     onPress={onPress}
     activeOpacity={onPress ? 0.7 : 1}
     disabled={!onPress && !rightElement}
@@ -81,17 +81,17 @@ const NavRow = ({
 );
 
 // Section Component
-const ProfileSection = ({ 
-  title, 
-  icon, 
-  iconBgColor, 
-  iconColor, 
-  children 
-}: { 
-  title: string; 
-  icon: string; 
-  iconBgColor: string; 
-  iconColor: string; 
+const ProfileSection = ({
+  title,
+  icon,
+  iconBgColor,
+  iconColor,
+  children
+}: {
+  title: string;
+  icon: string;
+  iconBgColor: string;
+  iconColor: string;
   children: React.ReactNode;
 }) => (
   <View style={styles.section}>
@@ -112,7 +112,7 @@ export default function StaffProfileScreen({ navigation }: any) {
   const { width } = useWindowDimensions();
   const isWide = width > 768;
   const [loading, setLoading] = useState(false);
-  
+
   // Preferences state
   const [pushEnabled, setPushEnabled] = useState(true);
   const [emailEnabled, setEmailEnabled] = useState(true);
@@ -145,8 +145,8 @@ export default function StaffProfileScreen({ navigation }: any) {
       'Are you sure you want to sign out?',
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Sign Out', 
+        {
+          text: 'Sign Out',
           style: 'destructive',
           onPress: async () => {
             setLoading(true);
@@ -170,7 +170,7 @@ export default function StaffProfileScreen({ navigation }: any) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar barStyle="light-content" backgroundColor="#2563eb" />
-      
+
       {/* Compact Header with Gradient */}
       <SafeGradient
         colors={['#1e40af', '#3b82f6', '#60a5fa']}
@@ -183,7 +183,7 @@ export default function StaffProfileScreen({ navigation }: any) {
           <View style={styles.headerTitleWrap}>
             <Text style={styles.headerTitle}>My Profile</Text>
           </View>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.settingsBtn}
             onPress={() => safeNavigate('SecurityScreen')}
           >
@@ -197,7 +197,7 @@ export default function StaffProfileScreen({ navigation }: any) {
           <View style={styles.avatarWrap}>
             <ProfileAvatar avatarUrl={undefined} size={56} />
           </View>
-          
+
           <View style={styles.profileInfo}>
             <View style={styles.nameRow}>
               <Text style={styles.profileName} numberOfLines={1}>
@@ -222,7 +222,7 @@ export default function StaffProfileScreen({ navigation }: any) {
         </View>
       </SafeGradient>
 
-      <ScrollView 
+      <ScrollView
         style={styles.container}
         contentContainerStyle={[
           styles.scrollContent,
@@ -348,8 +348,8 @@ export default function StaffProfileScreen({ navigation }: any) {
 
         {/* Logout Section */}
         <View style={styles.logoutSection}>
-          <TouchableOpacity 
-            style={styles.logoutButton} 
+          <TouchableOpacity
+            style={styles.logoutButton}
             onPress={handleLogout}
             disabled={loading}
             activeOpacity={0.8}
@@ -367,8 +367,8 @@ export default function StaffProfileScreen({ navigation }: any) {
 
         {/* Footer */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>MediSync Staff Portal v1.0.0</Text>
-          <Text style={styles.footerSubtext}>© 2024 MediSync Healthcare</Text>
+          <Text style={styles.footerText}>GSY Pharma Staff Portal v1.0.0</Text>
+          <Text style={styles.footerSubtext}>© 2024 GSY Pharma Healthcare</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f8fafc',
   },
-  
+
   // Compact Header Gradient
   headerGradient: {
     paddingBottom: 16,
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  
+
   // Compact Profile Row
   profileRow: {
     flexDirection: 'row',
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#3b82f6',
   },
-  
+
   // Inline Stats
   statsInline: {
     alignItems: 'center',
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.75)',
     marginTop: 1,
   },
-  
+
   // Container & Scroll
   container: {
     flex: 1,
@@ -494,7 +494,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
   },
-  
+
   // Section
   section: {
     marginBottom: 20,
@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 1,
   },
-  
+
   // Nav Row
   navRow: {
     flexDirection: 'row',
@@ -561,7 +561,7 @@ const styles = StyleSheet.create({
   dangerText: {
     color: '#dc2626',
   },
-  
+
   // Logout
   logoutSection: {
     marginTop: 8,
@@ -583,7 +583,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#dc2626',
   },
-  
+
   // Footer
   footer: {
     alignItems: 'center',

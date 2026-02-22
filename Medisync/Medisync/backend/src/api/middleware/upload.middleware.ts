@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const MEDICAL_RECORDS_DIR = path.join(__dirname, '../../../uploads/medical-records');
+const MEDICAL_RECORDS_DIR = path.join(process.cwd(), 'uploads/medical-records');
 
 // Ensure directory exists
 if (!fs.existsSync(MEDICAL_RECORDS_DIR)) {

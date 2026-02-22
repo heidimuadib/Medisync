@@ -58,15 +58,24 @@ export default function VoiceMessage({ uri, duration, mine }: Props) {
 
     const playPause = async () => {
         if (!resolvedUri) {
+            console.warn('[VoiceMessage] No resolved URI for playback');
             return;
         }
+
         try {
+            // Ensure audio mode is set correctly for playback
+            await Audio.setAudioModeAsync({
+                allowsRecordingIOS: false,
+                playsInSilentModeIOS: true,
+                staysActiveInBackground: true,
+                shouldDuckAndroid: true,
+            });
+
             if (sound) {
                 if (isPlaying) {
                     await sound.pauseAsync();
                     setIsPlaying(false);
                 } else {
-                    // If we already reached the end, reset to start before replaying
                     const status = await sound.getStatusAsync();
                     if (status.isLoaded && status.positionMillis >= (status.durationMillis || 0)) {
                         await sound.setPositionAsync(0);
@@ -76,21 +85,28 @@ export default function VoiceMessage({ uri, duration, mine }: Props) {
                 }
             } else {
                 setIsLoading(true);
+                console.log('[VoiceMessage] Loading sound from:', resolvedUri);
+
                 const { sound: newSound } = await Audio.Sound.createAsync(
-                    { uri: resolvedUri || uri },
+                    { uri: resolvedUri },
                     { shouldPlay: true },
                     onPlaybackStatusUpdate
                 );
+
                 setSound(newSound);
                 setIsPlaying(true);
                 setIsLoading(false);
+                console.log('[VoiceMessage] Sound loaded and playing');
             }
         } catch (error) {
+            console.error('[VoiceMessage] Playback error:', error);
             setIsLoading(false);
+            setIsPlaying(false);
         }
     };
 
     const formatTime = (millis: number) => {
+        if (!millis || millis < 0) return '0:00';
         const totalSeconds = millis / 1000;
         const minutes = Math.floor(totalSeconds / 60);
         const seconds = Math.floor(totalSeconds % 60);

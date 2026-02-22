@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, AccessibilityInfo, findNodeHandle, TouchableOpacity } from 'react-native';
 import { Clock, Users, CheckCircle, Loader } from 'lucide-react-native';
 import { queueService } from '../../services/queue.service';
-import { MediSyncColors } from '../../theme';
+import { GSYPharmaColors } from '../../theme';
 
 /*
 Global CSS animations for enhanced interactions (add to your global styles):
@@ -129,33 +129,33 @@ const setCachedData = (doctorId: string, next: any, upcoming: any[]) => {
 export const prefetchQueueData = async (doctorId: string): Promise<void> => {
   try {
     const currentDoctorId = String(doctorId);
-    
+
     // Skip if we have fresh cache
     if (getCachedData(currentDoctorId)) {
       return;
     }
-    
+
     const resp = await queueService.getDoctorQueueForPatients(currentDoctorId);
-    
+
     let apiNext: any = null;
     let apiUpcoming: any[] = [];
-    
+
     const respNext = (resp as any)?.next || null;
     const respUpcoming = (resp as any)?.upcoming || [];
-    
+
     if (respNext || (respUpcoming && respUpcoming.length > 0)) {
       apiNext = respNext ? { queueNumber: respNext.queueNumber } : null;
-      apiUpcoming = (respUpcoming || []).map((p:any)=>({ queueNumber: p.queueNumber }));
+      apiUpcoming = (respUpcoming || []).map((p: any) => ({ queueNumber: p.queueNumber }));
     } else {
       // Fallback derive from queue list
       const q = (resp as any)?.queue || [];
-      const firstNonServing = q.find((p:any)=>p.status !== 'SERVING');
-      const rest = q.filter((p:any)=>p.status !== 'SERVING' && p.id !== (firstNonServing && firstNonServing.id))
-                    .map((p:any)=>({ queueNumber: p.queueNumber }));
+      const firstNonServing = q.find((p: any) => p.status !== 'SERVING');
+      const rest = q.filter((p: any) => p.status !== 'SERVING' && p.id !== (firstNonServing && firstNonServing.id))
+        .map((p: any) => ({ queueNumber: p.queueNumber }));
       apiNext = firstNonServing ? { queueNumber: firstNonServing.queueNumber } : null;
       apiUpcoming = rest;
     }
-    
+
     // Cache the data
     setCachedData(currentDoctorId, apiNext, apiUpcoming);
   } catch (error) {
@@ -240,51 +240,51 @@ const NextAndUpcomingCardComponent = React.memo(({
       onQueueItemPress(queueNumber);
     }
   }, [onQueueItemPress]);
-  
+
   // Track if we're currently loading to prevent duplicate requests
   const loadingRef = useRef(false);
 
   const load = useCallback(async () => {
     // Prevent duplicate concurrent loads
     if (loadingRef.current) return;
-    
+
     const currentDoctorId = String(doctorId);
-    
+
     try {
       loadingRef.current = true;
-      
+
       // Only show loading if we don't have cached data
       if (!getCachedData(currentDoctorId)) {
         setLoading(true);
       }
-      
+
       setError(null);
       const resp = await queueService.getDoctorQueueForPatients(currentDoctorId);
-      
+
       let apiNext: any = null;
       let apiUpcoming: any[] = [];
-      
+
       const respNext = (resp as any)?.next || null;
       const respUpcoming = (resp as any)?.upcoming || [];
-      
+
       if (respNext || (respUpcoming && respUpcoming.length > 0)) {
         apiNext = respNext ? { queueNumber: respNext.queueNumber } : null;
-        apiUpcoming = (respUpcoming || []).map((p:any)=>({ queueNumber: p.queueNumber }));
+        apiUpcoming = (respUpcoming || []).map((p: any) => ({ queueNumber: p.queueNumber }));
       } else {
         // Fallback derive from queue list
         const q = (resp as any)?.queue || [];
-        const firstNonServing = q.find((p:any)=>p.status !== 'SERVING');
-        const rest = q.filter((p:any)=>p.status !== 'SERVING' && p.id !== (firstNonServing && firstNonServing.id))
-                      .map((p:any)=>({ queueNumber: p.queueNumber }));
+        const firstNonServing = q.find((p: any) => p.status !== 'SERVING');
+        const rest = q.filter((p: any) => p.status !== 'SERVING' && p.id !== (firstNonServing && firstNonServing.id))
+          .map((p: any) => ({ queueNumber: p.queueNumber }));
         apiNext = firstNonServing ? { queueNumber: firstNonServing.queueNumber } : null;
         apiUpcoming = rest;
       }
-      
+
       // Update cache and state atomically
       setCachedData(currentDoctorId, apiNext, apiUpcoming);
       setNext(apiNext);
       setUpcoming(apiUpcoming);
-    } catch (e:any) {
+    } catch (e: any) {
       setError(e?.message || 'Failed to load queue');
       // Don't clear cache on error - keep showing old data
     } finally {
@@ -299,7 +299,7 @@ const NextAndUpcomingCardComponent = React.memo(({
       // Don't reload automatically - keep it stable
       return;
     }
-    
+
     // Only load if we don't have cached data OR if lastUpdate changed
     load();
   }, [load, cachedData, doctorId]);
@@ -315,7 +315,7 @@ const NextAndUpcomingCardComponent = React.memo(({
   // Memoize computed values to prevent recalculations
   const hasNext = useMemo(() => !!next, [next]);
   const hasUpcoming = useMemo(() => upcoming && upcoming.length > 0, [upcoming]);
-  const displayUpcoming = useMemo(() => hasUpcoming ? upcoming.slice(0,3) : [], [hasUpcoming, upcoming]);
+  const displayUpcoming = useMemo(() => hasUpcoming ? upcoming.slice(0, 3) : [], [hasUpcoming, upcoming]);
 
   return (
     <View
@@ -354,9 +354,9 @@ const NextAndUpcomingCardComponent = React.memo(({
           </Text>
           <Text style={[styles.subtitle, { color: themeColors.secondary }]}>
             {cardState === 'active' ? 'Patients waiting in line' :
-             cardState === 'empty' ? 'No patients waiting' :
-             cardState === 'loading' ? 'Loading queue status...' :
-             'Unable to load queue status'}
+              cardState === 'empty' ? 'No patients waiting' :
+                cardState === 'loading' ? 'Loading queue status...' :
+                  'Unable to load queue status'}
           </Text>
         </View>
         {cardState === 'active' && (
@@ -373,7 +373,7 @@ const NextAndUpcomingCardComponent = React.memo(({
 
       {loading ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color={MediSyncColors.primary.main} />
+          <ActivityIndicator size="large" color={GSYPharmaColors.primary.main} />
           <Text style={styles.loadingText}>Loading queue status...</Text>
         </View>
       ) : error ? (
@@ -463,13 +463,13 @@ const NextAndUpcomingCardComponent = React.memo(({
         </View>
       ) : (
         <View style={styles.emptyStateContainer}>
-            <View style={styles.emptyState}>
-              <View style={styles.emptyIconContainer}>
-                <CheckCircle size={20} {...({ color: '#10B981' } as any)} />
-              </View>
-              <Text style={styles.emptyTitle}>No Queue Activity</Text>
-              <Text style={styles.emptyDescription}>All patients have been served</Text>
+          <View style={styles.emptyState}>
+            <View style={styles.emptyIconContainer}>
+              <CheckCircle size={20} {...({ color: '#10B981' } as any)} />
             </View>
+            <Text style={styles.emptyTitle}>No Queue Activity</Text>
+            <Text style={styles.emptyDescription}>All patients have been served</Text>
+          </View>
         </View>
       )}
     </View>
@@ -477,14 +477,14 @@ const NextAndUpcomingCardComponent = React.memo(({
 }, (prevProps, nextProps) => {
   // Check if doctorId changed
   if (prevProps.doctorId !== nextProps.doctorId) return false;
-  
+
   // Check if lastUpdate changed (crucial for real-time updates)
   if (prevProps.lastUpdate !== nextProps.lastUpdate) return false;
-  
+
   // Check if loading or error states changed
   if (prevProps.loading !== nextProps.loading) return false;
   if (prevProps.error !== nextProps.error) return false;
-  
+
   return true;
 });
 
@@ -544,8 +544,8 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  titleContainer: { 
-    flex: 1 
+  titleContainer: {
+    flex: 1
   },
   title: {
     fontSize: 14, // Reduced from 16
@@ -555,9 +555,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     lineHeight: 18, // Reduced from 20
   },
-  subtitle: { 
+  subtitle: {
     fontSize: 11, // Reduced from 12
-    color: '#64748B', 
+    color: '#64748B',
     fontWeight: '600',
     letterSpacing: 0.1,
   },
@@ -581,15 +581,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
     fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
   },
-  loadingWrap: { 
-    alignItems: 'center', 
+  loadingWrap: {
+    alignItems: 'center',
     paddingVertical: 10, // Reduced from 12
   },
-  loadingText: { 
+  loadingText: {
     marginTop: 4, // Reduced from 6
     fontSize: 11, // Reduced from 12
-    color: MediSyncColors.neutral.gray500, 
-    fontWeight: '500' 
+    color: GSYPharmaColors.neutral.gray500,
+    fontWeight: '500'
   },
   // Error States
   errorOverlay: {
@@ -641,22 +641,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
-  nextSection: { 
+  nextSection: {
     marginBottom: 8, // Reduced from 12
     paddingBottom: 8, // Reduced from 12
-    borderBottomWidth: 1, 
-    borderBottomColor: '#e2e8f0' 
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0'
   },
   upcomingSection: {},
-  sectionHeader: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'space-between', 
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 8 // Reduced from 10
   },
-  sectionTitle: { 
+  sectionTitle: {
     fontSize: 11, // Reduced from 12
-    fontWeight: '700', 
+    fontWeight: '700',
     color: '#475569',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
@@ -693,32 +693,32 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
-  queueNumberContainer: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
+  queueNumberContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 4 // Reduced from 6
   },
-  queueNumberLabel: { 
+  queueNumberLabel: {
     fontSize: 9, // Reduced from 10
-    color: '#64748B', 
-    fontWeight: '700', 
+    color: '#64748B',
+    fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 1,
     textAlign: 'center',
   },
-  queueNumber: { 
+  queueNumber: {
     fontSize: 28, // Reduced from 32
-    fontWeight: '900', 
-    color: '#0f172a', 
+    fontWeight: '900',
+    color: '#0f172a',
     letterSpacing: -1,
     lineHeight: 32, // Reduced from 36
     marginVertical: 4, // Reduced from 6
     textAlign: 'center',
   },
-  statusIndicator: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
+  statusIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4, // Reduced from 6
     backgroundColor: '#e0f2fe',
@@ -726,17 +726,17 @@ const styles = StyleSheet.create({
     paddingVertical: 4, // Reduced from 6
     borderRadius: 100,
   },
-  statusText: { 
+  statusText: {
     fontSize: 10, // Reduced from 11
-    color: '#0284C7', 
+    color: '#0284C7',
     fontWeight: '700',
     letterSpacing: 0.2,
   },
-  scrollContent: { 
+  scrollContent: {
     paddingRight: 12 // Reduced from 16
   },
-  queueItem: { 
-    backgroundColor: '#ffffff', 
+  queueItem: {
+    backgroundColor: '#ffffff',
     paddingHorizontal: 8, // Reduced from 12
     paddingVertical: 8, // Reduced from 10
     borderRadius: 10, // Reduced from 12
@@ -764,35 +764,35 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.2,
   },
-  moreItem: { 
-    backgroundColor: '#F1F5F9', 
+  moreItem: {
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 8, // Reduced from 12
     paddingVertical: 8, // Reduced from 10
     borderRadius: 10, // Reduced from 12
     marginRight: 8, // Reduced from 10
-    borderWidth: 1, 
-    borderColor: '#e2e8f0', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
     minWidth: 48, // Reduced from 52
   },
-  moreText: { 
+  moreText: {
     fontSize: 12, // Reduced from 13
-    fontWeight: '700', 
+    fontWeight: '700',
     color: '#64748B',
     letterSpacing: 0.2,
   },
-  emptyStateContainer: { 
-    backgroundColor: '#f8fafc', 
-    borderRadius: 12, 
+  emptyStateContainer: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
     padding: 12, // Reduced from 16
     position: 'relative',
     zIndex: 1,
     borderWidth: 0,
     alignItems: 'center',
   },
-  emptyState: { 
-    alignItems: 'center', 
+  emptyState: {
+    alignItems: 'center',
   },
   emptyIconContainer: {
     width: 40, // Reduced from 48
@@ -811,10 +811,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     textAlign: 'center',
   },
-  emptyDescription: { 
+  emptyDescription: {
     fontSize: 12, // Reduced from 13
-    color: '#64748B', 
-    textAlign: 'center', 
+    color: '#64748B',
+    textAlign: 'center',
     lineHeight: 16, // Reduced from 18
     fontWeight: '500',
   },

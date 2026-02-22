@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, TouchableOpacity, Platform, PanResponder } from 'react-native';
 import { QueueToast as QueueToastType } from '../../types/queue.types';
 import { CheckCircle, AlertCircle, AlertTriangle, Info, X } from 'lucide-react-native';
-import { MediSyncColors } from '../../theme';
+import { GSYPharmaColors } from '../../theme';
 
 type Props = {
   toast: QueueToastType;
@@ -221,8 +221,8 @@ export default function QueueToast({ toast, hideToast }: Props) {
       {...panResponder.panHandlers}
     >
       <View style={[
-        styles.toastContent, 
-        { 
+        styles.toastContent,
+        {
           borderColor: '#E5E7EB', // Clean gray border for structure
         }
       ]}>

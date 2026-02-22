@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const CHAT_FILES_DIR = path.join(__dirname, '../../../uploads/chat-images'); // Share directory for now
+const CHAT_FILES_DIR = path.join(process.cwd(), 'uploads/chat-images'); // Share directory for now
 
 if (!fs.existsSync(CHAT_FILES_DIR)) {
     fs.mkdirSync(CHAT_FILES_DIR, { recursive: true });

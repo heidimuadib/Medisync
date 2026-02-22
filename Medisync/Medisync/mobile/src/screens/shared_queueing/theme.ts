@@ -6,7 +6,7 @@ export const isWeb = Platform.OS === 'web';
 export const isMobile = Platform.OS === 'ios' || Platform.OS === 'android';
 
 // Centralized Color System - Using AppTheme as source of truth
-export const MediSyncColors = {
+export const GSYPharmaColors = {
   // Primary Brand Colors (Mapped from AppTheme)
   primary: {
     main: AppTheme.colors.primary,
@@ -98,43 +98,43 @@ export const MediSyncColors = {
 // Role-based themes using centralized colors
 export const roleThemes = {
   DOCTOR: {
-    primary: MediSyncColors.primary.main,
-    secondary: MediSyncColors.primary.dark,
-    accent: MediSyncColors.primary.light,
-    background: MediSyncColors.background.primary,
-    surface: MediSyncColors.background.card,
-    text: MediSyncColors.neutral.gray900,
-    textSecondary: MediSyncColors.neutral.gray500,
-    success: MediSyncColors.status.success,
-    warning: MediSyncColors.status.warning,
-    error: MediSyncColors.status.error,
-    info: MediSyncColors.status.info,
+    primary: GSYPharmaColors.primary.main,
+    secondary: GSYPharmaColors.primary.dark,
+    accent: GSYPharmaColors.primary.light,
+    background: GSYPharmaColors.background.primary,
+    surface: GSYPharmaColors.background.card,
+    text: GSYPharmaColors.neutral.gray900,
+    textSecondary: GSYPharmaColors.neutral.gray500,
+    success: GSYPharmaColors.status.success,
+    warning: GSYPharmaColors.status.warning,
+    error: GSYPharmaColors.status.error,
+    info: GSYPharmaColors.status.info,
   },
   PATIENT: {
-    primary: MediSyncColors.secondary.main,
-    secondary: MediSyncColors.secondary.dark,
-    accent: MediSyncColors.secondary.light,
-    background: MediSyncColors.secondary.background,
-    surface: MediSyncColors.background.card,
-    text: MediSyncColors.neutral.gray900,
-    textSecondary: MediSyncColors.neutral.gray500,
-    success: MediSyncColors.status.success,
-    warning: MediSyncColors.status.warning,
-    error: MediSyncColors.status.error,
-    info: MediSyncColors.status.info,
+    primary: GSYPharmaColors.secondary.main,
+    secondary: GSYPharmaColors.secondary.dark,
+    accent: GSYPharmaColors.secondary.light,
+    background: GSYPharmaColors.secondary.background,
+    surface: GSYPharmaColors.background.card,
+    text: GSYPharmaColors.neutral.gray900,
+    textSecondary: GSYPharmaColors.neutral.gray500,
+    success: GSYPharmaColors.status.success,
+    warning: GSYPharmaColors.status.warning,
+    error: GSYPharmaColors.status.error,
+    info: GSYPharmaColors.status.info,
   },
   STAFF: {
-    primary: MediSyncColors.tertiary.main,
-    secondary: MediSyncColors.tertiary.dark,
-    accent: MediSyncColors.tertiary.light,
-    background: MediSyncColors.tertiary.background,
-    surface: MediSyncColors.background.card,
-    text: MediSyncColors.neutral.gray900,
-    textSecondary: MediSyncColors.neutral.gray500,
-    success: MediSyncColors.status.success,
-    warning: MediSyncColors.status.warning,
-    error: MediSyncColors.status.error,
-    info: MediSyncColors.status.info,
+    primary: GSYPharmaColors.tertiary.main,
+    secondary: GSYPharmaColors.tertiary.dark,
+    accent: GSYPharmaColors.tertiary.light,
+    background: GSYPharmaColors.tertiary.background,
+    surface: GSYPharmaColors.background.card,
+    text: GSYPharmaColors.neutral.gray900,
+    textSecondary: GSYPharmaColors.neutral.gray500,
+    success: GSYPharmaColors.status.success,
+    warning: GSYPharmaColors.status.warning,
+    error: GSYPharmaColors.status.error,
+    info: GSYPharmaColors.status.info,
   },
 };
 
@@ -148,7 +148,7 @@ export const platformStyles = {
     },
     card: {
       borderRadius: 12,
-      boxShadow: `0 4px 6px -1px ${MediSyncColors.shadow.secondary}, 0 2px 4px -1px ${MediSyncColors.shadow.light}`,
+      boxShadow: `0 4px 6px -1px ${GSYPharmaColors.shadow.secondary}, 0 2px 4px -1px ${GSYPharmaColors.shadow.light}`,
     },
     button: {
       borderRadius: 8,
@@ -158,7 +158,7 @@ export const platformStyles = {
     input: {
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: MediSyncColors.border.light,
+      borderColor: GSYPharmaColors.border.light,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
@@ -170,7 +170,7 @@ export const platformStyles = {
     },
     card: {
       borderRadius: 12,
-      shadowColor: MediSyncColors.shadow.secondary,
+      shadowColor: GSYPharmaColors.shadow.secondary,
       shadowOpacity: 0.1,
       shadowRadius: 4,
       elevation: 2,
@@ -183,7 +183,7 @@ export const platformStyles = {
     input: {
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: MediSyncColors.border.light,
+      borderColor: GSYPharmaColors.border.light,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
@@ -194,17 +194,17 @@ export const platformStyles = {
 export const commonStyles = {
   container: {
     flex: 1,
-    backgroundColor: MediSyncColors.background.primary,
+    backgroundColor: GSYPharmaColors.background.primary,
   },
   card: {
-    backgroundColor: MediSyncColors.background.card,
+    backgroundColor: GSYPharmaColors.background.card,
     borderRadius: 12,
     padding: 16,
     marginVertical: 8,
     marginHorizontal: 16,
     borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
-    shadowColor: MediSyncColors.shadow.primary,
+    borderColor: GSYPharmaColors.border.light,
+    shadowColor: GSYPharmaColors.shadow.primary,
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
@@ -212,23 +212,23 @@ export const commonStyles = {
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: MediSyncColors.neutral.gray900,
+    color: GSYPharmaColors.neutral.gray900,
     marginBottom: 16,
   },
   subtitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: MediSyncColors.neutral.gray700,
+    color: GSYPharmaColors.neutral.gray700,
     marginBottom: 12,
   },
   text: {
     fontSize: 16,
-    color: MediSyncColors.neutral.gray700,
+    color: GSYPharmaColors.neutral.gray700,
     lineHeight: 24,
   },
   textSecondary: {
     fontSize: 14,
-    color: MediSyncColors.neutral.gray500,
+    color: GSYPharmaColors.neutral.gray500,
     lineHeight: 20,
   },
   button: {
@@ -239,37 +239,37 @@ export const commonStyles = {
     justifyContent: 'center',
   },
   buttonPrimary: {
-    backgroundColor: MediSyncColors.primary.main,
+    backgroundColor: GSYPharmaColors.primary.main,
   },
   buttonSecondary: {
-    backgroundColor: MediSyncColors.neutral.gray500,
+    backgroundColor: GSYPharmaColors.neutral.gray500,
   },
   buttonSuccess: {
-    backgroundColor: MediSyncColors.status.success,
+    backgroundColor: GSYPharmaColors.status.success,
   },
   buttonWarning: {
-    backgroundColor: MediSyncColors.status.warning,
+    backgroundColor: GSYPharmaColors.status.warning,
   },
   buttonError: {
-    backgroundColor: MediSyncColors.status.error,
+    backgroundColor: GSYPharmaColors.status.error,
   },
   buttonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: MediSyncColors.neutral.white,
+    color: GSYPharmaColors.neutral.white,
   },
   input: {
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
+    borderColor: GSYPharmaColors.border.light,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 16,
-    color: MediSyncColors.neutral.gray700,
-    backgroundColor: MediSyncColors.neutral.white,
+    color: GSYPharmaColors.neutral.gray700,
+    backgroundColor: GSYPharmaColors.neutral.white,
   },
   inputFocused: {
-    borderColor: MediSyncColors.border.focus,
+    borderColor: GSYPharmaColors.border.focus,
     borderWidth: 2,
   },
   loadingContainer: {
@@ -287,20 +287,20 @@ export const commonStyles = {
     marginVertical: 8,
   },
   errorText: {
-    color: MediSyncColors.status.error,
+    color: GSYPharmaColors.status.error,
     fontSize: 14,
     fontWeight: '500',
   },
   successContainer: {
     padding: 16,
-    backgroundColor: MediSyncColors.secondary.lightest,
+    backgroundColor: GSYPharmaColors.secondary.lightest,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: MediSyncColors.secondary.lighter,
+    borderColor: GSYPharmaColors.secondary.lighter,
     marginVertical: 8,
   },
   successText: {
-    color: MediSyncColors.secondary.dark,
+    color: GSYPharmaColors.secondary.dark,
     fontSize: 14,
     fontWeight: '500',
   },
@@ -319,14 +319,14 @@ export const commonStyles = {
   },
   infoContainer: {
     padding: 16,
-    backgroundColor: MediSyncColors.primary.lightest,
+    backgroundColor: GSYPharmaColors.primary.lightest,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: MediSyncColors.primary.lighter,
+    borderColor: GSYPharmaColors.primary.lighter,
     marginVertical: 8,
   },
   infoText: {
-    color: MediSyncColors.primary.dark,
+    color: GSYPharmaColors.primary.dark,
     fontSize: 14,
     fontWeight: '500',
   },
@@ -335,19 +335,19 @@ export const commonStyles = {
 // Utility functions
 export const getStatusColor = (status: string, role: string = 'DOCTOR'): string => {
   const theme = roleThemes[role as keyof typeof roleThemes] || roleThemes.DOCTOR;
-  
+
   switch (status.toLowerCase()) {
     case 'waiting':
-      return MediSyncColors.status.info;
+      return GSYPharmaColors.status.info;
     case 'in_consultation':
       return theme.primary;
     case 'finished':
-      return MediSyncColors.status.success;
+      return GSYPharmaColors.status.success;
     case 'called':
-      return MediSyncColors.status.warning;
+      return GSYPharmaColors.status.warning;
     case 'no_show':
     case 'cancelled':
-      return MediSyncColors.status.error;
+      return GSYPharmaColors.status.error;
     default:
       return theme.textSecondary;
   }
@@ -365,50 +365,50 @@ export const getPlatformStyles = (platform: 'web' | 'mobile' = isWeb ? 'web' : '
 export const getRoleColor = (role: string): string => {
   switch (role.toUpperCase()) {
     case 'DOCTOR':
-      return MediSyncColors.primary.main;
+      return GSYPharmaColors.primary.main;
     case 'PATIENT':
-      return MediSyncColors.secondary.main;
+      return GSYPharmaColors.secondary.main;
     case 'STAFF':
-      return MediSyncColors.tertiary.main;
+      return GSYPharmaColors.tertiary.main;
     case 'ADMIN':
-      return MediSyncColors.status.error;
+      return GSYPharmaColors.status.error;
     default:
-      return MediSyncColors.neutral.gray500;
+      return GSYPharmaColors.neutral.gray500;
   }
 };
 
 export const getRoleBackgroundColor = (role: string): string => {
   switch (role.toUpperCase()) {
     case 'DOCTOR':
-      return MediSyncColors.primary.background;
+      return GSYPharmaColors.primary.background;
     case 'PATIENT':
-      return MediSyncColors.secondary.background;
+      return GSYPharmaColors.secondary.background;
     case 'STAFF':
-      return MediSyncColors.tertiary.background;
+      return GSYPharmaColors.tertiary.background;
     default:
-      return MediSyncColors.background.primary;
+      return GSYPharmaColors.background.primary;
   }
 };
 
 // Glass effect styles (inspired by Inventory system)
 export const glassStyles = {
   container: {
-    backgroundColor: MediSyncColors.background.glass,
+    backgroundColor: GSYPharmaColors.background.glass,
     backdropFilter: 'blur(18px)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.25)',
     borderRadius: 12,
-    shadowColor: MediSyncColors.shadow.primary,
+    shadowColor: GSYPharmaColors.shadow.primary,
     shadowOpacity: 0.25,
     shadowRadius: 12,
     elevation: 8,
   },
   card: {
-    backgroundColor: MediSyncColors.background.glassDark,
+    backgroundColor: GSYPharmaColors.background.glassDark,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: MediSyncColors.border.light,
-    shadowColor: MediSyncColors.shadow.light,
+    borderColor: GSYPharmaColors.border.light,
+    shadowColor: GSYPharmaColors.shadow.light,
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
@@ -418,21 +418,21 @@ export const glassStyles = {
 // POS-inspired styles for mobile queueing
 export const posInspiredStyles = {
   container: {
-    backgroundColor: MediSyncColors.background.secondary, // POS-style background
+    backgroundColor: GSYPharmaColors.background.secondary, // POS-style background
     flex: 1,
   },
   sidebar: {
-    backgroundColor: MediSyncColors.primary.lightest, // POS sidebar style
+    backgroundColor: GSYPharmaColors.primary.lightest, // POS sidebar style
     borderRightWidth: 1,
-    borderRightColor: MediSyncColors.border.light,
+    borderRightColor: GSYPharmaColors.border.light,
   },
   card: {
-    backgroundColor: MediSyncColors.neutral.white,
+    backgroundColor: GSYPharmaColors.neutral.white,
     borderRadius: 12,
     padding: 16,
     marginVertical: 8,
     marginHorizontal: 16,
-    shadowColor: MediSyncColors.shadow.secondary,
+    shadowColor: GSYPharmaColors.shadow.secondary,
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
@@ -448,7 +448,7 @@ export const gradientStyles = {
   },
   container: {
     flex: 1,
-    backgroundColor: MediSyncColors.background.secondary, // Fallback solid color
+    backgroundColor: GSYPharmaColors.background.secondary, // Fallback solid color
   },
 };
 

@@ -35,9 +35,10 @@ import { queueService } from '../../services/queue.service';
 import StaffQueueuingDetails from './staffQueueuingDetails';
 import { PatientInfoStepper } from '../../../sharedqueueingandappointment';
 import PatientQueueContainer from '../patient/PatientQueueContainer';
-import { MediSyncColors, commonStyles, getRoleBackgroundColor } from '../../theme';
+import { GSYPharmaColors, commonStyles, getRoleBackgroundColor } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import { appointmentTheme } from '../../../shared_appointments/theme';
+import Logo from '../../../lsmobileandweb/sharedUI/components/Logo';
 
 /* ── Design tokens ─────────────────────────────────────────────── */
 const BRAND = {
@@ -246,8 +247,11 @@ export default function StaffQueueContainer() {
             {/* ── Header ── */}
             <View style={styles.pageHeader}>
               <View style={styles.pageHeaderLeft}>
-                <Text style={styles.pageTitle}>Queue Management</Text>
-                <Text style={styles.pageSubtitle}>Monitor and manage today's patient queue</Text>
+                <Logo size="small" showSubtitle={false} />
+                <View>
+                  <Text style={styles.pageTitle}>Queue Management</Text>
+                  <Text style={styles.pageSubtitle}>Monitor and manage today's patient queue</Text>
+                </View>
               </View>
             </View>
 
