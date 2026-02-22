@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { patientService } from '../../../services/patientService';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import ProfileSwitcher from '../../../components/ProfileSwitcher';
 
 interface Prescription {
   record_id: string;
@@ -29,13 +30,15 @@ export default function PrescriptionsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedPrescription, setSelectedPrescription] = useState<Prescription | null>(null);
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [selectedPatientName, setSelectedPatientName] = useState<string>('');
 
-  const loadPrescriptions = async () => {
+  const loadPrescriptions = useCallback(async (patientId?: string) => {
     if (!user?.id) return;
     
     try {
       setLoading(true);
-      const response = await patientService.getMyMedicalRecords(1, 50);
+      const response = await patientService.getMyMedicalRecords(1, 50, patientId || undefined);
       
       // Filter records that have prescriptions
       const recordsWithPrescriptions = (response.records || []).filter(
@@ -48,13 +51,19 @@ export default function PrescriptionsScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.id]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadPrescriptions();
+    await loadPrescriptions(selectedPatientId || undefined);
     setRefreshing(false);
   };
+
+  const handleSelectPatient = useCallback((patientId: string, patientName: string) => {
+    setSelectedPatientId(patientId);
+    setSelectedPatientName(patientName);
+    loadPrescriptions(patientId);
+  }, [loadPrescriptions]);
 
   useEffect(() => {
     loadPrescriptions();
@@ -178,6 +187,11 @@ export default function PrescriptionsScreen() {
         <Text style={styles.headerTitle}>Prescriptions</Text>
         <View style={styles.headerSpacer} />
       </View>
+
+      <ProfileSwitcher
+        selectedPatientId={selectedPatientId}
+        onSelectPatient={handleSelectPatient}
+      />
 
       {loading ? (
         <View style={styles.loadingContainer}>

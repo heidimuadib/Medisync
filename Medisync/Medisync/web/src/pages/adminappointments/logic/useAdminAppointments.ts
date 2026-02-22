@@ -1,9 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
 import { appointmentService } from '../../../services/appointment.service';
 import { AppointmentStatus } from '../../../types/appointment.types';
 import { useAdminDoctors, AdminDoctorSummary } from '../../adminsharedqueueingandappointment/hooks/useAdminDoctors';
+import { useSocket } from '../../../context/SocketContext';
 export type { AdminDoctorSummary };
 
 export interface AdminAppointment {
@@ -17,6 +18,8 @@ export interface AdminAppointment {
 }
 
 export function useAdminAppointments() {
+  const queryClient = useQueryClient();
+  const { socket, isConnected } = useSocket();
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | 'ALL'>('ALL');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [selectedStatus, setSelectedStatus] = useState<AppointmentStatus | 'ALL'>('ALL');
@@ -26,6 +29,20 @@ export function useAdminAppointments() {
 
   // Doctors for filters and reassignments
   const { doctors: doctorsFromHook, isLoading: loadingDoctors } = useAdminDoctors();
+
+  // Listen for real-time user status changes (activate/deactivate) to refresh appointments
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    const handleUserStatusChanged = () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-appt-appointments'] });
+    };
+
+    socket.on('user:status_changed', handleUserStatusChanged);
+    return () => {
+      socket.off('user:status_changed', handleUserStatusChanged);
+    };
+  }, [socket, isConnected, queryClient]);
   const doctors: AdminDoctorSummary[] = (doctorsFromHook ?? []) as AdminDoctorSummary[];
 
   // Calculate date range - for calendar view use current month, but we'll also fetch a wider range

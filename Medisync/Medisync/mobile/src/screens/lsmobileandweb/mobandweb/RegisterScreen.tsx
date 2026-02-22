@@ -18,7 +18,8 @@ import {
   LinkButton,
   GoogleButton,
   AccountExistsModal,
-  TermsAndConditionsModal
+  TermsAndConditionsModal,
+  GsPharmaLogo
 } from '../sharedUI';
 
 // Platform-specific imports
@@ -400,7 +401,7 @@ export default function RegisterScreen() {
 
   const getTitle = () => {
     switch (currentStep) {
-      case 'email': return 'Join GYS Pharma';
+      case 'email': return 'Join GSY Pharma';
       case 'verification': return 'Verify Your Email';
       case 'password': return 'Set Your Password';
       default: return 'Sign Up';
@@ -418,21 +419,6 @@ export default function RegisterScreen() {
 
   const renderEmailStep = () => (
     <ContentSection variant="form" spacing="small">
-      {/* Google Sign-Up at top for quick access */}
-      <GoogleButton
-        title="Sign up with Google"
-        onPress={handleGoogleSignUp}
-        loading={loading}
-        style={styles.googleBtn}
-      />
-      
-      {/* Divider */}
-      <View style={styles.dividerRow}>
-        <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>or continue with email</Text>
-        <View style={styles.dividerLine} />
-      </View>
-
       <FloatingLabelInput
         label="Email"
         icon="email"
@@ -448,6 +434,21 @@ export default function RegisterScreen() {
         onPress={() => handleRegister({ email })}
         disabled={loading || !email}
         style={styles.buttonFullWidth}
+      />
+      
+      {/* Divider */}
+      <View style={styles.dividerRow}>
+        <View style={styles.dividerLine} />
+        <Text style={styles.dividerText}>or continue with Google</Text>
+        <View style={styles.dividerLine} />
+      </View>
+
+      {/* Google Sign-Up below email/password flow */}
+      <GoogleButton
+        title="Sign up with Google"
+        onPress={handleGoogleSignUp}
+        loading={loading}
+        style={styles.googleBtn}
       />
       
       <View style={styles.termsContainer}>
@@ -524,47 +525,29 @@ export default function RegisterScreen() {
   const styles = StyleSheet.create({
     headerContainer: {
       alignItems: 'center',
-      marginBottom: 8,
-    },
-    logoIcon: {
-      width: 72,
-      height: 72,
-      borderRadius: 20,
       marginBottom: 20,
-      backgroundColor: '#10B981',
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#059669',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.25,
-      shadowRadius: 8,
-      elevation: 6,
-    },
-    logoText: {
-      fontSize: 36,
-      fontWeight: '800',
-      color: '#ffffff',
     },
     welcomeTitle: {
-      fontSize: 28,
+      fontSize: 24,
       fontWeight: '800',
       color: '#0f172a',
-      marginBottom: 8,
+      marginTop: 12,
+      marginBottom: 4,
       letterSpacing: -0.5,
       textAlign: 'center',
     },
     welcomeSubtitle: {
-      fontSize: 15,
+      fontSize: 14,
       color: '#64748b',
       textAlign: 'center',
-      lineHeight: 22,
+      lineHeight: 20,
       fontWeight: '500',
     },
     dividerRow: {
       flexDirection: 'row',
       alignItems: 'center',
       width: '100%',
-      marginVertical: 20,
+      marginVertical: 24,
       justifyContent: 'center',
     },
     dividerLine: {
@@ -603,7 +586,7 @@ export default function RegisterScreen() {
       fontSize: 13,
     },
     termsLink: {
-      color: '#10B981',
+      color: '#1E40AF',
       fontSize: 13,
       fontWeight: '600',
     },
@@ -621,20 +604,17 @@ export default function RegisterScreen() {
       fontSize: 15,
     },
     footerLinkText: {
-      color: '#10B981',
+      color: '#1E40AF',
       fontSize: 15,
       fontWeight: '700',
     },
   });
 
   return (
-    <ScreenLayout variant="form">
+    <ScreenLayout variant="form" plain>
       <ContentSection variant="header" spacing="small">
         <View style={styles.headerContainer}>
-          {/* Logo Icon */}
-          <View style={styles.logoIcon}>
-            <Text style={styles.logoText}>G</Text>
-          </View>
+          <GsPharmaLogo size={60} />
           <Text style={styles.welcomeTitle}>{getTitle()}</Text>
           <Text style={styles.welcomeSubtitle}>{getSubtitle()}</Text>
         </View>

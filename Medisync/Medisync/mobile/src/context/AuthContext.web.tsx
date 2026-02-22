@@ -44,7 +44,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User>(null);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
-  const { socket } = useSocket();
+  const { socket, connectSocket } = useSocket();
 
   // Listen for real-time profile updates
   useEffect(() => {
@@ -80,6 +80,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Set user optimistically first (show dashboard immediately)
           const parsedUser = JSON.parse(storedUser);
           setUser(parsedUser);
+          
+          // Connect to socket with the restored user's ID
+          if (parsedUser?.id) {
+            connectSocket(parsedUser.id);
+          }
+          
           setIsInitializing(false);
           
           // Then verify token in background
@@ -90,6 +96,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const realUser = response.data as User;
             localStorage.setItem('user', JSON.stringify(realUser));
             setUser(realUser);
+            
+            // Re-connect if user changed
+            if (realUser?.id && realUser.id !== parsedUser.id) {
+              connectSocket(realUser.id);
+            }
+            
             console.log('User session restored from stored token (web)');
           } catch (error) {
             // Token is invalid, clear it and show login
@@ -110,7 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     initializeAuth();
-  }, []);
+  }, [connectSocket]);
 
   const value = useMemo<AuthContextType>(() => ({
     user,
@@ -122,6 +134,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('access_token', token);
       localStorage.setItem('user', JSON.stringify(u));
       setUser(u);
+      
+      // Connect socket on successful login
+      if (u?.id) {
+        connectSocket(u.id);
+      }
+      
       console.log('User logged in successfully (web):', u);
     },
     logout: async () => {

@@ -2,12 +2,14 @@ import React from 'react';
 import { View, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { Ticket, Calendar, LucideProps, User } from 'lucide-react-native';
 import dayjs from 'dayjs';
+import { useNavigation } from '@react-navigation/native';
 import Header from '../sharedUI/dashboard/mobileUI/Header';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 import HealthTipsCard from '../sharedUI/dashboard/mobileUI/HealthTipsCard';
 import { usePatientDashboard } from './usePatientDashboard';
 
 export default function PatientDashboard() {
+  const navigation = useNavigation();
   const {
     user,
     handleNotificationsPress,
@@ -27,6 +29,7 @@ export default function PatientDashboard() {
         userName={user?.first_name}
         onNotificationsPress={handleNotificationsPress}
         profilePicture={user?.profile_picture_url}
+        onProfilePress={() => navigation.navigate('Profile' as never)}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>

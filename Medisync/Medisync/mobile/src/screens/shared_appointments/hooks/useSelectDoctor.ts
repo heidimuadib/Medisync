@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useLayoutEffect } from 'react';
 import { Doctor } from '../types';
 import { appointmentService } from '../services';
 import { getCachedDataSync, saveToCache } from './useDoctorsQuery';
+import { useSocket } from '../../../context/SocketContext';
 
 export interface UseSelectDoctorReturn {
   doctors: Doctor[];
@@ -14,6 +15,7 @@ export interface UseSelectDoctorReturn {
 }
 
 export const useSelectDoctor = (): UseSelectDoctorReturn => {
+  const { socket } = useSocket();
   // Try to get cached data immediately (synchronous, no flicker)
   const syncCachedData = getCachedDataSync();
   const [doctors, setDoctors] = useState<Doctor[]>(syncCachedData?.doctors || []);
@@ -110,6 +112,22 @@ export const useSelectDoctor = (): UseSelectDoctorReturn => {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Refresh doctor list when a doctor user is created/activated by superadmin
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleUserStatusChanged = (data: any) => {
+      if (data?.role === 'DOCTOR') {
+        load();
+      }
+    };
+
+    socket.on('user:status_changed', handleUserStatusChanged);
+    return () => {
+      socket.off('user:status_changed', handleUserStatusChanged);
+    };
+  }, [socket, load]);
 
   return { 
     doctors, 

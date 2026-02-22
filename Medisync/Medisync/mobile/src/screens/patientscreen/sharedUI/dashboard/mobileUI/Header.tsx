@@ -9,9 +9,10 @@ type Props = {
   userName?: string;
   onNotificationsPress?: () => void;
   profilePicture?: string;
+  onProfilePress?: () => void;
 };
 
-export default function Header({ userName = 'Maria', onNotificationsPress, profilePicture }: Props) {
+export default function Header({ userName = 'Maria', onNotificationsPress, profilePicture, onProfilePress }: Props) {
   const [imageError, setImageError] = useState(false);
   const profilePictureUrl = useMemo(() => getProfilePictureUrl(profilePicture), [profilePicture]);
   const showSilhouette = !profilePictureUrl || imageError;
@@ -19,7 +20,12 @@ export default function Header({ userName = 'Maria', onNotificationsPress, profi
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
-        <View style={styles.profileContainer}>
+        <TouchableOpacity 
+          style={styles.profileContainer}
+          onPress={onProfilePress}
+          activeOpacity={0.7}
+          disabled={!onProfilePress}
+        >
           <View style={styles.avatar}>
             {showSilhouette ? (
               <View style={styles.silhouetteContainer}>
@@ -42,7 +48,7 @@ export default function Header({ userName = 'Maria', onNotificationsPress, profi
             <Text style={styles.welcomeLabel}>Welcome back,</Text>
             <Text style={styles.userName}>{userName}</Text>
           </View>
-        </View>
+        </TouchableOpacity>
         <View style={styles.actions}>
           <NotificationPopover />
         </View>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity, RefreshControl, Alert, StatusBar } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { usePatientQueue, useQueueActions } from '../../hooks/useQueue';
@@ -76,6 +77,13 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   // Get safe area insets and lock them on first render to prevent recalculation
   const insets = useSafeAreaInsets();
   const insetsRef = useRef<{ top: number; bottom: number } | null>(null);
+  let navigation: any = null;
+  try {
+    navigation = useNavigation();
+  } catch (err) {
+    // On web, this component may render outside a NavigationContainer; fall back to null navigation
+    navigation = null;
+  }
 
   if (!insetsRef.current) {
     insetsRef.current = { top: insets.top, bottom: insets.bottom };
@@ -420,6 +428,20 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     setShowPatientSelector(false);
     setShowJoinModal(true);
   };
+
+  const navigateToProfileCompletion = useCallback(() => {
+    setShowProfileModal(false);
+    const targetPatientId = selectedPatientForQueue?.id || patients.find(p => p.relationship_to_user === 'SELF')?.id;
+    try {
+      if (navigation?.navigate) {
+        navigation.navigate('PatientProfileSettingsScreen', targetPatientId ? { patientId: targetPatientId } : undefined);
+      } else {
+        console.warn('[ProfileCompletion] Navigation unavailable (web without NavigationContainer)');
+      }
+    } catch (err) {
+      console.warn('[ProfileCompletion] Navigation failed', err);
+    }
+  }, [navigation, patients, selectedPatientForQueue]);
 
   const handleJoin = async (reasonForVisit?: string, patientId?: string) => {
     if (!selectedDoctor) return;
@@ -957,7 +979,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         visible={showProfileModal}
         onClose={() => setShowProfileModal(false)}
         actionType="queue"
-        onCompleteProfile={() => { }}
+        onCompleteProfile={navigateToProfileCompletion}
       />
 
       {/* Leave Queue Confirmation Modal (Web) */}

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Alert, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
@@ -13,12 +12,11 @@ const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavig
 import {
   ScreenLayout,
   ContentSection,
-  Typography,
   FloatingLabelInput,
   Button,
-  LinkButton,
   GoogleButton,
-  AccountNotExistsModal
+  AccountNotExistsModal,
+  GsPharmaLogo
 } from '../sharedUI';
 
 // Import shared logic hooks
@@ -141,7 +139,7 @@ export default function LoginScreen() {
             const { secureStorage } = require('../../../utils/secureStorage');
             await secureStorage.setItem('access_token', token);
             setUserState(loggedInUser);
-            Alert.alert('Success', 'Welcome back to GYS Pharma!');
+            Alert.alert('Success', 'Welcome back to GSY Pharma!');
           }
         } catch (backendError: any) {
           if (backendError.response?.status === 400 || backendError.response?.status === 404) {
@@ -169,33 +167,18 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScreenLayout variant="auth">
-      <ContentSection variant="header" spacing="small">
+    <ScreenLayout variant="auth" showLogo={false} plain>
+      <ContentSection variant="header" spacing="small" style={styles.headerSection}>
         <View style={styles.headerContainer}>
-          {/* Logo Icon */}
-          <View style={styles.logoIcon}>
-            <Text style={styles.logoText}>G</Text>
+          <GsPharmaLogo size={60} />
+          <View style={styles.titleContainer}>
+            <Text style={styles.welcomeTitle}>Welcome Back</Text>
+            <Text style={styles.welcomeSubtitle}>Sign in to GSY Pharma</Text>
           </View>
-          <Text style={styles.welcomeTitle}>Welcome Back</Text>
-          <Text style={styles.welcomeSubtitle}>Sign in to GYS Pharma</Text>
         </View>
       </ContentSection>
 
-      <ContentSection variant="form" spacing="small">
-        {/* Google Sign-In at top for quick access */}
-        <GoogleButton
-          onPress={handleGoogleSignIn}
-          loading={loading}
-          style={styles.googleBtn}
-        />
-        
-        {/* Divider */}
-        <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
+      <ContentSection variant="form" spacing="small" style={styles.formCard}>
         <FloatingLabelInput
           label="Email Address"
           icon="email"
@@ -213,8 +196,7 @@ export default function LoginScreen() {
           secureTextEntry
           autoCapitalize="none"
         />
-        
-        {/* Forgot Password inline */}
+
         <TouchableOpacity 
           onPress={() => handleNavigate('ForgotPassword')} 
           style={styles.forgotBtn}
@@ -228,15 +210,27 @@ export default function LoginScreen() {
           onPress={handleSubmit}
           style={styles.signInBtn}
         />
+
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>or continue with</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        <GoogleButton
+          onPress={handleGoogleSignIn}
+          loading={loading}
+          style={styles.googleBtn}
+        />
+
+        {error ? (
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
       </ContentSection>
 
-      {error && (
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      <ContentSection variant="footer" spacing="small">
+      <ContentSection variant="footer" spacing="small" style={styles.footerSection}>
         <TouchableOpacity onPress={() => handleNavigate('Register')} style={styles.footerLink}>
           <Text style={styles.footerText}>Don't have an account? </Text>
           <Text style={styles.footerLinkText}>Sign Up</Text>
@@ -257,47 +251,51 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerSection: {
+    marginBottom: 20,
+  },
   headerContainer: {
     alignItems: 'center',
-    marginBottom: 8,
+    width: '100%',
+    paddingTop: 5,
   },
-  logoIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    marginBottom: 20,
-    backgroundColor: '#10B981',
+  titleContainer: {
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#059669',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  logoText: {
-    fontSize: 36,
-    fontWeight: '800',
-    color: '#ffffff',
+    marginTop: 12,
   },
   welcomeTitle: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: '800',
     color: '#0f172a',
-    marginBottom: 8,
+    marginBottom: 4,
     letterSpacing: -0.5,
   },
   welcomeSubtitle: {
-    fontSize: 15,
+    fontSize: 14,
     color: '#64748b',
     textAlign: 'center',
     fontWeight: '500',
+    lineHeight: 20,
+  },
+  formCard: {
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: 28,
+    paddingHorizontal: 24,
+    paddingVertical: 32,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.6)',
+    shadowColor: '#1e293b',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 4,
   },
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     width: '100%',
-    marginVertical: 20,
+    marginTop: 24,
+    marginBottom: 16,
     justifyContent: 'center',
   },
   dividerLine: {
@@ -308,23 +306,23 @@ const styles = StyleSheet.create({
   dividerText: {
     marginHorizontal: 16,
     color: '#9CA3AF',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
   },
   forgotBtn: {
     alignSelf: 'flex-end',
-    marginTop: 4,
-    marginBottom: 8,
+    marginTop: -4,
+    marginBottom: 10,
   },
   forgotText: {
-    color: '#10B981',
+    color: '#1D4ED8',
     fontSize: 14,
     fontWeight: '600',
   },
   signInBtn: {
-    marginTop: 8,
+    marginTop: 4,
     width: '100%',
   },
   googleBtn: {
@@ -344,6 +342,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
   },
+  footerSection: {
+    marginTop: 8,
+  },
   footerLink: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -355,10 +356,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   footerLinkText: {
-    color: '#10B981',
+    color: '#1E40AF',
     fontSize: 15,
     fontWeight: '700',
   },
 });
-
-// Add more social login options or branding enhancement below if needed.

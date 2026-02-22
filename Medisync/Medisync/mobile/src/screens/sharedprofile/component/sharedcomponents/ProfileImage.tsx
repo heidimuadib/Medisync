@@ -143,7 +143,7 @@ export const ProfileImage: React.FC<ProfileImageProps> = ({
       },
       style,
     ]}>
-      <View style={{ marginTop: size * 0.15 }}> {/* Push icon down slightly for head/shoulders look */}
+      <View style={{ marginTop: size * 0.15 }}>
         <User
           size={size * 0.85}
           {...({ color: fbIconColor, fill: fbIconColor, strokeWidth: 0 } as any)}

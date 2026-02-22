@@ -177,9 +177,10 @@ export default function registerSocketHandlers(io: Server) {
       });
     });
 
-    socket.on('chat:message', async ({ roomId, receiverId, messageText, imageUrl, fileUrl, fileName, audioUrl, duration, sentViaStaffId, forDoctorId }) => {
+    socket.on('chat:message', async ({ roomId, receiverId, messageText, imageUrl, fileUrl, fileName, audioUrl, audio_url, duration, sentViaStaffId, forDoctorId }) => {
       try {
-        console.log('🔵 chat:message event received:', { roomId, receiverId, messageText: messageText?.substring(0, 50), sentViaStaffId });
+        const finalAudioUrl = audioUrl || audio_url || null;
+        console.log('🔵 chat:message event received:', { roomId, receiverId, messageText: messageText?.substring(0, 50), sentViaStaffId, audioUrl: finalAudioUrl, duration });
 
         let senderId = (socket as any).data?.user?.id;
         console.log('🔵 senderId from socket.data:', senderId);
@@ -249,7 +250,7 @@ export default function registerSocketHandlers(io: Server) {
             messageText: messageText?.substring(0, 50),
             imageUrl: imageUrl ? 'YES' : 'NO',
             fileUrl: fileUrl ? 'YES' : 'NO',
-            audioUrl: audioUrl ? 'YES' : 'NO'
+            audioUrl: finalAudioUrl ? 'YES' : 'NO'
           });
           const messageResult = await client.query(messageQuery, [
             senderId,
@@ -258,7 +259,7 @@ export default function registerSocketHandlers(io: Server) {
             imageUrl || null,
             fileUrl || null,
             fileName || null,
-            audioUrl || null,
+            finalAudioUrl || null,
             duration || null
           ]);
           savedMessage = messageResult.rows[0];
@@ -391,6 +392,9 @@ export default function registerSocketHandlers(io: Server) {
           imageUrl: savedMessage.image_url,
           fileUrl: savedMessage.file_url,
           fileName: savedMessage.file_name,
+          audioUrl: savedMessage.audio_url,
+          audio_url: savedMessage.audio_url, // keep snake_case for mobile fallback
+          duration: savedMessage.duration,
           sent_at: timestamp,
           timestamp: timestamp,
           senderName: senderInfo.sender_name,
@@ -545,6 +549,16 @@ export default function registerSocketHandlers(io: Server) {
       io.to(`user:${data.targetId}`).emit('call:ice-candidate', {
         from: user.id,
         candidate: data.candidate
+      });
+    });
+
+    socket.on('call:track-state', (data: { targetId: string; type: 'audio' | 'video'; enabled: boolean }) => {
+      if (!user) return;
+      console.log(`[Socket] Emitting track-state (${data.type}: ${data.enabled}) to user:${data.targetId}`);
+      io.to(`user:${data.targetId}`).emit('call:track-state', {
+        from: user.id,
+        type: data.type,
+        enabled: data.enabled
       });
     });
 

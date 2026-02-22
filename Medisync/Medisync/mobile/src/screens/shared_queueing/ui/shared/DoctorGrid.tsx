@@ -106,16 +106,6 @@ const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, 
 
   return (
     <View style={[styles.cardWrapper, { marginTop: index === 0 ? 0 : 16 }]}>
-      {viewDoctorHandler && (
-        <TouchableOpacity
-          onPress={handleViewDetails}
-          activeOpacity={0.7}
-          style={styles.viewIconButton}
-        >
-          <Eye size={16} {...({ color: '#3B82F6' } as any)} />
-        </TouchableOpacity>
-      )}
-
       <TouchableOpacity
         style={styles.card}
         onPress={handlePress}
@@ -133,7 +123,7 @@ const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, 
               showBorder={false}
             />
           </View>
-          <View style={[styles.headerContent, viewDoctorHandler && { paddingRight: 40 }]}>
+          <View style={[styles.headerContent, viewDoctorHandler && { paddingRight: 48 }]}>
             <Text style={styles.doctorName} numberOfLines={1} ellipsizeMode="tail">
               Dr. {firstName} {lastName}
             </Text>
@@ -142,6 +132,16 @@ const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, 
               {doctor.specialization || 'General Consultation'}
             </Text>
           </View>
+
+          {viewDoctorHandler && (
+            <TouchableOpacity
+              onPress={handleViewDetails}
+              activeOpacity={0.7}
+              style={styles.viewIconButton}
+            >
+              <Eye size={15} {...({ color: '#3B82F6', strokeWidth: 2.5 } as any)} />
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.statusRow}>
@@ -317,20 +317,17 @@ const styles = StyleSheet.create({
   },
   viewIconButton: {
     position: 'absolute',
-    right: 16,
-    top: 16,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    right: 0,
+    top: 0,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: '#EFF6FF',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
-    shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
   },
   card: {
     backgroundColor: '#FFFFFF',

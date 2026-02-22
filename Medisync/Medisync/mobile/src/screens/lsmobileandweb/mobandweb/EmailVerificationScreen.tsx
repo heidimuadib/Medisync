@@ -1,33 +1,46 @@
 import React from 'react';
+import { View } from 'react-native';
 import { 
   ScreenLayout, 
   ContentSection, 
   Typography, 
-  Icon, 
   Button, 
-  LinkButton 
+  LinkButton,
+  GsPharmaLogo
 } from '../sharedUI';
 
 export default function EmailVerificationScreen() {
   return (
     <ScreenLayout variant="auth">
-      <ContentSection variant="icon" spacing="large">
-        <Icon emoji="📧" size="medium" />
-      </ContentSection>
-      
-      <ContentSection variant="header" spacing="large">
-        <Typography variant="h2" color="primary" align="center">
+      <ContentSection variant="header" spacing="medium">
+        <View style={{ alignItems: 'center', marginBottom: 24 }}>
+          <GsPharmaLogo size={60} />
+        </View>
+        <Typography variant="h2" color="primary" align="center" style={{ fontWeight: '800', fontSize: 24 }}>
           Check Your Email
         </Typography>
-        <Typography variant="subtitle" color="secondary" align="center">
+        <Typography variant="subtitle" color="secondary" align="center" style={{ marginTop: 8 }}>
           We've sent a verification link to your email address.
-        </Typography>
-        <Typography variant="body" color="muted" align="center">
-          Click the link in your email to verify your account and complete the registration process.
         </Typography>
       </ContentSection>
       
-      <ContentSection variant="actions" spacing="large">
+      <ContentSection variant="form" spacing="medium" style={{ 
+        backgroundColor: 'rgba(255, 255, 255, 0.9)', 
+        borderRadius: 28, 
+        paddingHorizontal: 24, 
+        paddingVertical: 32,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.6)',
+        shadowColor: '#1e293b',
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.08,
+        shadowRadius: 24,
+        elevation: 4,
+      }}>
+        <Typography variant="body" color="muted" align="center" style={{ marginBottom: 24, lineHeight: 22 }}>
+          Click the link in your email to verify your account and complete the registration process.
+        </Typography>
+
         <Button 
           title="Go to Login" 
           onPress={() => {/* navigation logic */}}
@@ -36,6 +49,7 @@ export default function EmailVerificationScreen() {
           title="Resend Email" 
           variant="secondary"
           onPress={() => {/* resend logic */}}
+          style={{ marginTop: 12 }}
         />
       </ContentSection>
       

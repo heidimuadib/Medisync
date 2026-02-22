@@ -571,6 +571,9 @@ export const sendMessage = async (req: Request, res: Response) => {
     const image_url = req.body.image_url as string | undefined;
     const file_url = req.body.file_url as string | undefined;
     const file_name = req.body.file_name as string | undefined;
+    // Audio payload (from mobile emits audioUrl & audio_url + optional duration)
+    const audio_url = (req.body.audioUrl || req.body.audio_url) as string | undefined;
+    const audio_duration = req.body.duration ? Number(req.body.duration) : undefined;
     let sent_via_staff_id = (req.body.sent_via_staff_id || req.body.sentViaStaffId) as string | undefined;
     const senderId = (req as any).user.id;
 
@@ -613,9 +616,9 @@ export const sendMessage = async (req: Request, res: Response) => {
       sent_via_staff_id = await resolveToUserId(sent_via_staff_id, 'SentViaStaff');
     }
 
-    if (!receiverId || (!content && !image_url && !file_url)) {
-      console.error('❌ Missing required fields:', { receiverId, content, image_url, file_url });
-      return res.status(400).json({ message: 'Receiver ID and either content, image, or file are required' });
+    if (!receiverId || (!content && !image_url && !file_url && !audio_url)) {
+      console.error('❌ Missing required fields:', { receiverId, content, image_url, file_url, audio_url });
+      return res.status(400).json({ message: 'Receiver ID and either content, image, file, or audio are required' });
     }
 
     try {
@@ -628,9 +631,9 @@ export const sendMessage = async (req: Request, res: Response) => {
 
         // Insert into clean messages table
         const messageQuery = `
-          INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, file_url, file_name, created_at)
-          VALUES ($1, $2, $3, $4, $5, $6, NOW())
-          RETURNING id, sender_id, sent_via_staff_id, content, image_url, file_url, file_name, created_at
+          INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration_seconds, created_at)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+          RETURNING id, sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration_seconds, created_at
         `;
 
         const messageResult = await client.query(messageQuery, [
@@ -639,7 +642,9 @@ export const sendMessage = async (req: Request, res: Response) => {
           content || null,
           image_url || null,
           file_url || null,
-          file_name || null
+          file_name || null,
+          audio_url || null,
+          audio_duration || null,
         ]);
         savedMessage = messageResult.rows[0];
 

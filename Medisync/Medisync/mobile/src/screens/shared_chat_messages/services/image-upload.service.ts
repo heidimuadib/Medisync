@@ -1,5 +1,5 @@
-import axios from 'axios';
 import { Platform } from 'react-native';
+import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import { getBackendUrl } from '../../../utils/networkConfig';
 
@@ -23,20 +23,41 @@ export const uploadChatImage = async (imageUri: string, token: string): Promise<
       } as any);
     }
 
-    console.log(`📤 uploadChatImage: starting upload of ${imageUri} to ${getBackendUrl()}/api/chat/upload-image`);
-    const response = await axios.post(`${getBackendUrl()}/api/chat/upload-image`, formData, {
+    const endpoint = `${getBackendUrl().replace(/\/+$/, '')}/api/chat/upload-image`;
+    console.log(`📤 uploadChatImage: starting upload of ${imageUri} to ${endpoint}`);
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
+        'Content-Type': 'multipart/form-data',
       },
+      body: formData,
     });
 
-    console.log('✅ uploadChatImage: upload successful', response.data);
-    return response.data.imageUrl;
+    const text = await response.text();
+    if (!response.ok) {
+      throw new Error(`upload failed ${response.status}: ${text}`);
+    }
+    let data: any = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      throw new Error(`upload response not JSON: ${text}`);
+    }
+
+    if (!data.imageUrl) {
+      throw new Error('upload missing image url');
+    }
+
+    console.log('✅ uploadChatImage: upload successful', data);
+    return data.imageUrl;
   } catch (error: any) {
     console.error('❌ uploadChatImage: upload failed', {
       error: error?.message,
       status: error?.response?.status,
-      data: error?.response?.data
+      data: error?.response?.data,
+      endpoint: `${getBackendUrl().replace(/\/+$/, '')}/api/chat/upload-image`,
     });
     throw error;
   }

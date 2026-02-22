@@ -97,10 +97,17 @@ const getExplicitBackendBaseUrl = (): string | null => {
   return null;
 };
 
+const DEFAULT_PROD_BASE = 'https://medisync-production-4d43.up.railway.app';
+const DEFAULT_LOCAL_BASE = 'http://10.23.228.86:3001';
+
 // --- Network Configuration ---
 export const getNetworkConfig = () => {
   try {
-    const explicit = getExplicitBackendBaseUrl();
+    // Optional env toggle: set EXPO_PUBLIC_USE_LOCAL=true to force local base
+    const useLocal = (process as any)?.env?.EXPO_PUBLIC_USE_LOCAL === 'true';
+    const localOverride = (process as any)?.env?.EXPO_PUBLIC_LOCAL_BASE_URL as string | undefined;
+    // Default to local for testing; set EXPO_PUBLIC_USE_LOCAL=false or EXPO_PUBLIC_API_BASE_URL to force prod
+    const explicit = getExplicitBackendBaseUrl() || (useLocal !== false ? (localOverride || DEFAULT_LOCAL_BASE) : DEFAULT_PROD_BASE);
     if (explicit) {
       try {
         const url = new URL(explicit);
@@ -195,12 +202,24 @@ export const getSocketUrl = () => {
 export const getApiUrl = (endpoint: string) => {
   try {
     const backendUrl = getBackendUrl();
-    const apiUrl = `${backendUrl}/api${endpoint}`;
+    // If backendUrl already includes /api, strip it to avoid /api/api
+    const baseSansApi = backendUrl.replace(/\/+$/, '').replace(/\/api$/, '');
+    const cleanedBase = baseSansApi;
+    const cleanedEndpoint = (endpoint.startsWith('/') ? endpoint : `/${endpoint}`).replace(/^\/+/, '/');
+    // Build and collapse double slashes without breaking protocol
+    let apiUrl = `${cleanedBase}/api${cleanedEndpoint}`;
+    const protocolPlaceholder = '___PROTO___';
+    apiUrl = apiUrl.replace(/^https?:\/\//, (m) => m.replace('://', protocolPlaceholder));
+    apiUrl = apiUrl.replace(/\/{2,}/g, '/');
+    apiUrl = apiUrl.replace(protocolPlaceholder, '://');
+    // Safety: fix common double-"u" typo in upload-audio
+    if (apiUrl.includes('upload-auudio')) {
+      apiUrl = apiUrl.replace('upload-auudio', 'upload-audio');
+    }
     return apiUrl;
   } catch (error) {
     const fallbackIP = getSmartFallbackIP();
-    const fallbackUrl = `http://${fallbackIP}:3001/api${endpoint}`;
-    return fallbackUrl;
+    return `http://${fallbackIP}:3001/api${endpoint}`;
   }
 };
 

@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
+import { getBackendUrl } from '../../../../utils/networkConfig';
 
 interface Props {
     uri: string;
@@ -16,6 +17,14 @@ export default function VoiceMessage({ uri, duration, mine }: Props) {
     const [totalDuration, setTotalDuration] = useState(duration ? duration * 1000 : 0);
     const [isLoading, setIsLoading] = useState(false);
 
+    const resolvedUri = useMemo(() => {
+        if (!uri) return uri;
+        if (uri.startsWith('http')) return uri;
+        const base = getBackendUrl();
+        const full = `${base}${uri.startsWith('/') ? '' : '/'}${uri}`;
+        return full;
+    }, [uri]);
+
     useEffect(() => {
         return sound
             ? () => {
@@ -23,6 +32,17 @@ export default function VoiceMessage({ uri, duration, mine }: Props) {
             }
             : undefined;
     }, [sound]);
+
+    // Reset player when a new audio URI arrives (fixes stale player requiring navigation back)
+    useEffect(() => {
+        if (sound) {
+            sound.unloadAsync();
+            setSound(null);
+        }
+        setIsPlaying(false);
+        setPosition(0);
+        setTotalDuration(duration ? duration * 1000 : 0);
+    }, [resolvedUri, duration]);
 
     const onPlaybackStatusUpdate = (status: any) => {
         if (status.isLoaded) {
@@ -37,33 +57,35 @@ export default function VoiceMessage({ uri, duration, mine }: Props) {
     };
 
     const playPause = async () => {
-        console.log('VoiceMessage: Play/Pause clicked. URI:', uri);
+        if (!resolvedUri) {
+            return;
+        }
         try {
             if (sound) {
                 if (isPlaying) {
-                    console.log('VoiceMessage: Pausing');
                     await sound.pauseAsync();
                     setIsPlaying(false);
                 } else {
-                    console.log('VoiceMessage: Resuming');
+                    // If we already reached the end, reset to start before replaying
+                    const status = await sound.getStatusAsync();
+                    if (status.isLoaded && status.positionMillis >= (status.durationMillis || 0)) {
+                        await sound.setPositionAsync(0);
+                    }
                     await sound.playAsync();
                     setIsPlaying(true);
                 }
             } else {
-                console.log('VoiceMessage: Loading new sound from', uri);
                 setIsLoading(true);
                 const { sound: newSound } = await Audio.Sound.createAsync(
-                    { uri },
+                    { uri: resolvedUri || uri },
                     { shouldPlay: true },
                     onPlaybackStatusUpdate
                 );
                 setSound(newSound);
                 setIsPlaying(true);
                 setIsLoading(false);
-                console.log('VoiceMessage: Sound loaded and playing');
             }
         } catch (error) {
-            console.error('Error playing sound:', error);
             setIsLoading(false);
         }
     };
@@ -89,7 +111,7 @@ export default function VoiceMessage({ uri, duration, mine }: Props) {
                 )}
             </TouchableOpacity>
             <View style={styles.waveformContainer}>
-                {/* Simple progress bar as placeholder for waveform */}
+                <Text style={[styles.label, { color: mine ? '#e8f2ff' : '#1f2937' }]}>Voice message</Text>
                 <View style={[styles.progressBar, { backgroundColor: mine ? 'rgba(255,255,255,0.3)' : 'rgba(0,132,255,0.1)' }]}>
                     <View
                         style={[
@@ -101,7 +123,7 @@ export default function VoiceMessage({ uri, duration, mine }: Props) {
                         ]}
                     />
                 </View>
-                <Text style={[styles.durationText, { color: mine ? 'rgba(255,255,255,0.8)' : '#666' }]}>
+                <Text style={[styles.durationText, { color: mine ? 'rgba(255,255,255,0.9)' : '#374151' }]}>
                     {isPlaying ? formatTime(position) : formatTime(totalDuration)}
                 </Text>
             </View>
@@ -113,8 +135,8 @@ const styles = StyleSheet.create({
     container: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 4,
-        minWidth: 150,
+        paddingVertical: 6,
+        minWidth: 170,
     },
     mine: {},
     other: {},
@@ -124,11 +146,17 @@ const styles = StyleSheet.create({
         borderRadius: 18,
         justifyContent: 'center',
         alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.06)',
     },
     waveformContainer: {
         flex: 1,
-        marginLeft: 8,
+        marginLeft: 10,
         justifyContent: 'center',
+    },
+    label: {
+        fontSize: 12,
+        fontWeight: '600',
+        marginBottom: 4,
     },
     progressBar: {
         height: 3,

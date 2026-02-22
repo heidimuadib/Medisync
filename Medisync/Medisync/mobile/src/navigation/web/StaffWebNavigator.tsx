@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ticket, Calendar, MessageCircle, Users, User, LogOut, Phone } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
+import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
 import { StaffMessagesScreen } from '../../screens/STAFF/messages';
@@ -12,10 +13,10 @@ import StaffCallScreen from '../../screens/STAFF/calls/CallScreen';
 import { usePendingAppointments } from '../../screens/shared_appointments/hooks/useAppointments';
 
 interface MenuItem {
-  id: 'appointments' | 'queue' | 'messages' | 'profile' | 'patients';
+  id: string;
   label: string;
   icon: LucideIcon;
-  component: React.ComponentType;
+  component: React.ComponentType<any>;
 }
 
 const allMenuItems: MenuItem[] = [
@@ -27,10 +28,9 @@ const allMenuItems: MenuItem[] = [
 ];
 
 function NavigatorInner() {
-  const [activeScreen, setActiveScreen] = useState<MenuItem['id'] | 'call'>('queue');
-  const [callParams, setCallParams] = useState<{ targetId: string; targetName: string } | null>(null);
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+  const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
   const { user, logout } = useAuth();
 
   const { appointments: pendingAppointments } = usePendingAppointments();
@@ -46,12 +46,27 @@ function NavigatorInner() {
     setCallParams(null);
   };
 
-  const ActiveComponent = activeScreen === 'call' 
-    ? () => <StaffCallScreen 
-        route={{ params: { targetId: callParams?.targetId, targetName: callParams?.targetName, type: 'video' } }} 
-        navigation={{ goBack: handleEndCall }}
-      />
-    : (allMenuItems.find(item => item.id === activeScreen)?.component || StaffQueueScreen);
+  const ActiveComponent = (allMenuItems.find(item => item.id === activeScreen)?.component || StaffQueueScreen);
+  let componentProps: any = {};
+
+  if (activeScreen === 'call' && callParams) {
+    const handleEndCall = () => {
+      setActiveScreen('messages' as any);
+      setCallParams(null);
+    };
+    componentProps = {
+      route: {
+        params: {
+          ...callParams,
+          onCallEnded: handleEndCall
+        }
+      },
+      navigation: {
+        goBack: handleEndCall,
+        canGoBack: () => true
+      }
+    };
+  }
 
   const handleLogout = async () => {
     const confirmed = window.confirm('Are you sure you want to logout?');
@@ -65,7 +80,10 @@ function NavigatorInner() {
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      // @ts-ignore
+      className="staff-navigator-container"
+      style={styles.container}>
       {/* Top Navigation Bar - Only show on desktop */}
       {!isMobile && (
         <View style={styles.topNav}>
@@ -73,7 +91,7 @@ function NavigatorInner() {
             <Text style={styles.appTitle}>MediSync</Text>
             <Text style={styles.appSubtitle}>Staff Portal</Text>
           </View>
-          
+
           <View style={styles.topNavMenu}>
             {allMenuItems.map((item) => {
               const Icon = item.icon;
@@ -85,11 +103,11 @@ function NavigatorInner() {
                     styles.topNavItem,
                     activeScreen === item.id && styles.activeTopNavItem
                   ]}
-                  onPress={() => setActiveScreen(item.id)}
+                  onPress={() => setActiveScreen(item.id as any)}
                 >
                   <View style={{ position: 'relative', marginRight: 6 }}>
-                    <Icon 
-                      size={14} 
+                    <Icon
+                      size={14}
                       {...({ color: activeScreen === item.id ? '#2563eb' : '#64748b' } as any)}
                       style={styles.topNavIcon}
                     />
@@ -145,25 +163,44 @@ function NavigatorInner() {
       )}
 
       {/* Main Content */}
-      <View style={[
-        styles.main, 
-        isMobile && styles.mobileMain,
-        !isMobile && styles.desktopMain
-      ]}>
+      <View
+        // @ts-ignore
+        className="staff-main-content"
+        style={[
+          styles.main,
+          isMobile && styles.mobileMain,
+          !isMobile && styles.desktopMain
+        ]}>
         {activeScreen === 'call' && callParams ? (
-          <StaffCallScreen 
-            route={{ params: { targetId: callParams.targetId, targetName: callParams.targetName, type: 'video' } }} 
-            navigation={{ goBack: handleEndCall }}
+          <StaffCallScreen
+            {...componentProps}
           />
         ) : activeScreen === 'messages' ? (
           <StaffMessagesScreen onNavigateToCall={handleNavigateToCall} />
         ) : (
-          <ActiveComponent />
+          <ActiveComponent {...componentProps} />
         )}
       </View>
 
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          .staff-navigator-container {
+            height: 100vh !important;
+            width: 100vw !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+          }
+          .staff-main-content > div {
+            flex: 1 !important;
+            height: 100% !important;
+            min-height: 0 !important;
+          }
+        `
+      }} />
+
       {/* Bottom Navigation Bar - Only show on mobile */}
-      {isMobile && (
+      {isMobile && activeScreen !== 'call' && (
         <View style={styles.bottomNav}>
           {allMenuItems.map((item) => {
             const Icon = item.icon;
@@ -175,11 +212,11 @@ function NavigatorInner() {
                   styles.bottomNavItem,
                   activeScreen === item.id && styles.activeBottomNavItem
                 ]}
-                onPress={() => setActiveScreen(item.id)}
+                onPress={() => setActiveScreen(item.id as any)}
               >
                 <View style={{ position: 'relative' }}>
-                  <Icon 
-                    size={20} 
+                  <Icon
+                    size={20}
                     {...({ color: activeScreen === item.id ? '#f59e0b' : '#64748b' } as any)}
                     style={styles.bottomNavIcon}
                   />
@@ -227,7 +264,9 @@ function NavigatorInner() {
 }
 
 export default function StaffWebNavigator() {
-  return <NavigatorInner />;
+  return (
+    <NavigatorInner />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -318,12 +357,16 @@ const styles = StyleSheet.create({
   main: {
     flex: 1,
     backgroundColor: '#ffffff',
+    overflow: 'hidden', // Prevent whole-page scroll
+    display: 'flex',
+    flexDirection: 'column',
+    position: 'relative'
   },
   desktopMain: {
-    paddingTop: 16,
+    paddingTop: 0,
   },
   mobileMain: {
-    paddingBottom: 80, // Space for bottom nav
+    paddingBottom: 70, // Space for bottom nav (matches height 70)
   },
   bottomNav: {
     position: 'absolute',

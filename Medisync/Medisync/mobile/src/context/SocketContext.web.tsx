@@ -24,25 +24,28 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [isConnected, setIsConnected] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const currentUserIdRef = useRef<string | null>(null);
 
-  const createSocketConnection = async (): Promise<Socket | null> => {
+  const createSocketConnection = async (userId: string): Promise<Socket | null> => {
     try {
       const token = localStorage.getItem('access_token');
       if (!token) {
         return null;
       }
 
+      currentUserIdRef.current = userId;
       const SOCKET_URL = getSocketUrl();
+      console.log(`[SocketContext (web)] Connecting to ${SOCKET_URL} for user ${userId}`);
 
       const newSocket = io(SOCKET_URL, { 
         auth: { token },
         transports: ['websocket', 'polling'],
         timeout: 15000,
         reconnection: true,
-        reconnectionAttempts: 3,
+        reconnectionAttempts: 5,
         reconnectionDelay: 2000,
         reconnectionDelayMax: 10000,
-        forceNew: false,
+        forceNew: true,
         autoConnect: true,
         extraHeaders: {
           'Authorization': `Bearer ${token}`
@@ -53,12 +56,25 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       newSocket.on('connect', () => {
         setIsConnected(true);
         setConnectionError(null);
+        console.log(`[SocketContext (web)] Socket connected: ${newSocket.id}`);
         
         if (reconnectTimeoutRef.current) {
           clearTimeout(reconnectTimeoutRef.current);
           reconnectTimeoutRef.current = null;
         }
         
+        // Use the most up-to-date userId from ref
+        const activeUserId = currentUserIdRef.current;
+        if (activeUserId) {
+          // Join the user-specific room
+          console.log(`[SocketContext (web)] Emitting join for room: user:${activeUserId}`);
+          newSocket.emit('join', { room: `user:${activeUserId}` });
+          
+          // Join the patient queue room for call/recall notifications
+          console.log(`[SocketContext (web)] Emitting join for room: queue:patient:${activeUserId}`);
+          newSocket.emit('join', { room: `queue:patient:${activeUserId}` });
+        }
+
         // Join staff room for real-time updates
         newSocket.emit('join', { room: 'staff:all' });
       });
@@ -110,10 +126,16 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const initializeSocket = async () => {
       try {
-        const newSocket = await createSocketConnection();
-        if (newSocket) {
-          socketRef.current = newSocket;
-          setSocket(newSocket);
+        const storedUser = localStorage.getItem('user');
+        if (storedUser) {
+          const user = JSON.parse(storedUser);
+          if (user?.id) {
+            const newSocket = await createSocketConnection(user.id);
+            if (newSocket) {
+              socketRef.current = newSocket;
+              setSocket(newSocket);
+            }
+          }
         }
       } catch (error) {
         console.error('SocketContext (web) - Failed to initialize socket:', error);
@@ -133,28 +155,36 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const connectSocket = async (_userId?: string) => {
+  const connectSocket = async (userId?: string) => {
+    if (!userId) return;
+    
     try {
       const token = localStorage.getItem('access_token');
-      if (!token) {
+      if (!token) return;
+
+      currentUserIdRef.current = userId;
+
+      // If a socket already exists and is connected, just join the room.
+      if (socketRef.current && socketRef.current.connected) {
+        console.log(`[SocketContext (web)] Socket already connected, joining room: user:${userId}`);
+        socketRef.current.emit('join', { room: `user:${userId}` });
+        socketRef.current.emit('join', { room: `queue:patient:${userId}` });
         return;
       }
 
-      // If a socket already exists, ensure it's connected
+      // If socket exists but is not connected, just connect.
       if (socketRef.current) {
-        if (!socketRef.current.connected) {
-          socketRef.current.connect();
-        }
+        console.log('[SocketContext (web)] Socket exists but disconnected, connecting...');
+        socketRef.current.connect();
         return;
       }
 
       // Otherwise create a new socket
-      const SOCKET_URL = getSocketUrl();
-      
-      const newSocket = await createSocketConnection();
+      console.log('[SocketContext (web)] Creating new socket connection...');
+      const newSocket = await createSocketConnection(userId);
       if (newSocket) {
-        setConnectionError(null);
-        setIsConnected(newSocket.connected);
+        socketRef.current = newSocket;
+        setSocket(newSocket);
       }
     } catch (error) {
       console.error('SocketContext (web) - Failed to manually connect socket:', error);
@@ -175,8 +205,14 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     // Wait a bit before retrying
     await new Promise(resolve => setTimeout(resolve, 1000));
     
-    // Try to connect again
-    await connectSocket();
+    // Try to connect again with stored user ID
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      const user = JSON.parse(storedUser);
+      if (user?.id) {
+        await connectSocket(user.id);
+      }
+    }
   };
 
   const value = {

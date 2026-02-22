@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView, SafeAreaView } from 'react-native';
-import { useAuth } from '../../../../context/AuthContext';
 import NotificationsSettings from './notifications/NotificationsSettings';
 import AppearanceSettings from './chatappearance/AppearanceSettings';
 // import SettingsLayout from './SettingsLayout'; // Removed
@@ -9,22 +8,13 @@ import AppearanceSettings from './chatappearance/AppearanceSettings';
 interface Props {
   visible: boolean;
   onClose: () => void;
+  onGoToMessages?: () => void;
 }
 
-export default function ChatSettingsModal({ visible, onClose }: Props) {
-  const { user, logout } = useAuth();
+export default function ChatSettingsModal({ visible, onClose, onGoToMessages }: Props) {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [showOnlineStatus, setShowOnlineStatus] = useState(true);
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-      onClose();
-    } catch (error) {
-      console.error('Logout error:', error);
-    }
-  };
 
   return (
     <Modal
@@ -80,12 +70,20 @@ export default function ChatSettingsModal({ visible, onClose }: Props) {
             {/* Help Center, Contact Support, About, etc. can go here if needed */}
           </View>
 
-          {/* Logout */}
-          <View style={styles.sectionBox}>
-            <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
-              <Text style={styles.logoutText}>Sign Out</Text>
-            </TouchableOpacity>
-          </View>
+          {/* Quick Actions */}
+          {onGoToMessages && (
+            <View style={styles.sectionBox}>
+              <TouchableOpacity
+                onPress={() => {
+                  onClose();
+                  onGoToMessages();
+                }}
+                style={styles.primaryButton}
+              >
+                <Text style={styles.primaryButtonText}>Go to Messages</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           {/* Bottom spacing */}
           <View style={styles.bottomSpacer} />
@@ -147,14 +145,14 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
   },
-  logoutButton: {
-    backgroundColor: '#ef4444',
+  primaryButton: {
+    backgroundColor: '#1E40AF',
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 8,
   },
-  logoutText: {
+  primaryButtonText: {
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '700',

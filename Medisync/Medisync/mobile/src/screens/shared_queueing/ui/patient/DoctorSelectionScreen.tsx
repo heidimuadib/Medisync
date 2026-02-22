@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { View, StyleSheet, Platform, StatusBar } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchDoctors } from '../../../../services/patientService';
+import { useSocket } from '../../../../context/SocketContext';
 import HeaderCard from '../shared/HeaderCard';
 import SearchFilterCard from '../shared/SearchFilterCard';
 import DoctorGrid from '../shared/DoctorGrid';
@@ -55,6 +56,7 @@ const normalizeDoctor = (d: any): Doctor => {
 };
 
 export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, hideHeader = false }: DoctorSelectionScreenProps) {
+  const { socket } = useSocket();
   // Get safe area insets and lock them on first render to prevent recalculation
   const insets = useSafeAreaInsets();
   const insetsRef = useRef<{ top: number; bottom: number } | null>(null);
@@ -102,6 +104,22 @@ export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, 
   useEffect(() => {
     loadDoctors();
   }, [loadDoctors]);
+
+  // Refresh doctor list when a user is activated/deactivated by superadmin
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleUserStatusChanged = (data: any) => {
+      if (data?.role === 'DOCTOR') {
+        loadDoctors();
+      }
+    };
+
+    socket.on('user:status_changed', handleUserStatusChanged);
+    return () => {
+      socket.off('user:status_changed', handleUserStatusChanged);
+    };
+  }, [socket, loadDoctors]);
 
   // Stable handler with useCallback
   const handleDoctorSelect = useCallback((doctor: Doctor) => {

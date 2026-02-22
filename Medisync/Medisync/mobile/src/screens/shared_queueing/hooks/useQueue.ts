@@ -139,10 +139,13 @@ export const useDoctorQueue = (
     // Listen for queue status updates
     socket.on('queue:status_update', handleQueueStatusUpdate);
     socket.on('queue:patient_joined', handlePatientJoined);
+    // Refresh when a user is activated/deactivated by superadmin
+    socket.on('user:status_changed', handleQueueStatusUpdate);
 
     return () => {
       socket.off('queue:status_update', handleQueueStatusUpdate);
       socket.off('queue:patient_joined', handlePatientJoined);
+      socket.off('user:status_changed', handleQueueStatusUpdate);
     };
   }, [socket, refreshQueue]);
 
@@ -490,12 +493,15 @@ export const useStaffQueue = (
     socket.on('queue:patient_joined', handlePatientJoined);
     socket.on('queue:patient:joined', handlePatientJoined); // Legacy
     socket.on('queue:update', handlePatientJoined); // General update
+    // Refresh when a user is activated/deactivated by superadmin
+    socket.on('user:status_changed', handleQueueStatusUpdate);
 
     return () => {
       socket.off('queue:status_update', handleQueueStatusUpdate);
       socket.off('queue:patient_joined', handlePatientJoined);
       socket.off('queue:patient:joined', handlePatientJoined);
       socket.off('queue:update', handlePatientJoined);
+      socket.off('user:status_changed', handleQueueStatusUpdate);
     };
   }, [socket, refreshQueue]);
 

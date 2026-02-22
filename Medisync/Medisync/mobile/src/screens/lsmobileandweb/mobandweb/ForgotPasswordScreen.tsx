@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Platform, Alert } from 'react-native';
+import { Platform, Alert, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -9,9 +9,10 @@ import {
   ScreenLayout, 
   ContentSection, 
   Typography, 
-  Input, 
+  FloatingLabelInput, 
   Button, 
-  LinkButton 
+  LinkButton,
+  GsPharmaLogo
 } from '../sharedUI';
 
 // Platform-specific imports
@@ -34,7 +35,7 @@ export default function ForgotPasswordScreen() {
   const { requestPasswordReset } = useAuth();
   
   // Platform-specific navigation
-  const navigation = isWeb ? null : useNavigation<NavigationProp>();
+  const navigation = isWeb ? null : useNavigation();
   const navigate = isWeb ? useNavigate() : null;
 
   useEffect(() => {
@@ -87,14 +88,17 @@ export default function ForgotPasswordScreen() {
   if (success) {
     return (
       <ScreenLayout variant="auth">
-        <ContentSection variant="header" spacing="large">
-          <Typography variant="h2" color="primary" align="center">
+        <ContentSection variant="header" spacing="medium">
+          <View style={{ alignItems: 'center', marginBottom: 20 }}>
+            <GsPharmaLogo size={60} />
+          </View>
+          <Typography variant="h2" color="primary" align="center" style={{ fontWeight: '800', fontSize: 24 }}>
             Check Your Email
           </Typography>
-          <Typography variant="subtitle" color="secondary" align="center">
+          <Typography variant="subtitle" color="secondary" align="center" style={{ marginTop: 8 }}>
             We've sent password reset instructions to:
           </Typography>
-          <Typography variant="body" color="accent" align="center">
+          <Typography variant="body" color="accent" align="center" style={{ fontWeight: '700', color: '#1E40AF', marginTop: 4 }}>
             {email}
           </Typography>
         </ContentSection>
@@ -117,18 +121,34 @@ export default function ForgotPasswordScreen() {
 
   return (
     <ScreenLayout variant="auth">
-      <ContentSection variant="header" spacing="large">
-        <Typography variant="h2" color="primary" align="center">
+      <ContentSection variant="header" spacing="medium">
+        <View style={{ alignItems: 'center', marginBottom: 20 }}>
+          <GsPharmaLogo size={60} />
+        </View>
+        <Typography variant="h2" color="primary" align="center" style={{ fontWeight: '800', fontSize: 24 }}>
           Forgot Password?
         </Typography>
-        <Typography variant="subtitle" color="secondary" align="center">
+        <Typography variant="subtitle" color="secondary" align="center" style={{ marginTop: 8 }}>
           Enter your email address and we'll send you instructions to reset your password.
         </Typography>
       </ContentSection>
       
-      <ContentSection variant="form" spacing="large">
-        <Input
-          placeholder="Enter your email"
+      <ContentSection variant="form" spacing="medium" style={{ 
+        backgroundColor: 'rgba(255, 255, 255, 0.9)', 
+        borderRadius: 28, 
+        paddingHorizontal: 24, 
+        paddingVertical: 32,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.6)',
+        shadowColor: '#1e293b',
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.08,
+        shadowRadius: 24,
+        elevation: 4,
+      }}>
+        <FloatingLabelInput
+          label="Email Address"
+          icon="email"
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
@@ -140,10 +160,11 @@ export default function ForgotPasswordScreen() {
           title={loading ? 'Sending...' : 'Send Reset Instructions'}
           onPress={handleRequestReset}
           disabled={loading}
+          style={{ marginTop: 16 }}
         />
       </ContentSection>
       
-      <ContentSection variant="actions" spacing="large">
+      <ContentSection variant="actions" spacing="medium">
         <LinkButton
           title="← Back to Login"
           variant="secondary"

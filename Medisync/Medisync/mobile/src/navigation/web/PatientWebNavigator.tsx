@@ -2,7 +2,7 @@ import React from 'react';
 import { useWindowDimensions } from 'react-native';
 import { Home, Ticket, MessageCircle, Calendar, User, Bell } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
-import { PatientWebNavProvider, usePatientWebNav } from './PatientWebNavContext';
+import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
 import { getProfilePictureUrl } from '../../services/userService';
 
@@ -13,12 +13,13 @@ import AppointmentsScreenBaseWeb from '../../screens/patientscreen/appointmentst
 import MessagesScreen from '../../screens/patientscreen/messagestab/MessagesScreen.web';
 import PatientChatScreen from '../../screens/patientscreen/messagestab/ChatScreen.web';
 import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
+import PatientCallScreen from '../../screens/patientscreen/calls/CallScreen';
 
 interface MenuItem {
   id: string;
   label: string;
   icon: LucideIcon;
-  component: React.ComponentType;
+  component: React.ComponentType<any>;
 }
 
 const allMenuItems: MenuItem[] = [
@@ -34,12 +35,35 @@ const bottomNavItems: MenuItem[] = allMenuItems;
 function NavigatorInner() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
-  const { activeScreen, setActiveScreen } = usePatientWebNav();
+  const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
   const { user } = useAuth();
-  const ActiveComponent =
-    activeScreen === 'chat'
-      ? PatientChatScreen
-      : (allMenuItems.find((item) => item.id === activeScreen)?.component || PatientDashboard);
+
+  let ActiveComponent: React.ComponentType<any> = PatientDashboard;
+  let componentProps: any = {};
+
+  if (activeScreen === 'chat') {
+    ActiveComponent = PatientChatScreen;
+  } else if (activeScreen === 'call' && callParams) {
+    ActiveComponent = PatientCallScreen;
+    const handleEndCall = () => {
+      setCallParams(null);
+      setActiveScreen('messages' as any);
+    };
+    componentProps = {
+      route: {
+        params: {
+          ...callParams,
+          onCallEnded: handleEndCall
+        }
+      },
+      navigation: {
+        goBack: handleEndCall,
+        canGoBack: () => true
+      }
+    };
+  } else {
+    ActiveComponent = (allMenuItems.find((item) => item.id === activeScreen)?.component || PatientDashboard);
+  }
   const displayName =
     (user?.first_name || user?.last_name
       ? `${user?.first_name || ''} ${user?.last_name || ''}`.trim()
@@ -56,21 +80,21 @@ function NavigatorInner() {
             <div className="app-title">MediSync</div>
             <div className="app-subtitle">Patient Portal</div>
           </div>
-          
+
           <div className="top-nav-menu">
             {allMenuItems.map((item) => {
               const Icon = item.icon;
               return (
-              <button
-                key={item.id}
-                className={`top-nav-item ${activeScreen === item.id ? 'active' : ''}`}
-                onClick={() => setActiveScreen(item.id as any)}
-              >
+                <button
+                  key={item.id}
+                  className={`top-nav-item ${activeScreen === item.id ? 'active' : ''}`}
+                  onClick={() => setActiveScreen(item.id as any)}
+                >
                   <span className="top-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Icon size={14} {...({ color: activeScreen === item.id ? '#ffffff' : '#1e293b' } as any)} />
                   </span>
-                <span className="top-nav-label">{item.label}</span>
-              </button>
+                  <span className="top-nav-label">{item.label}</span>
+                </button>
               );
             })}
           </div>
@@ -108,28 +132,28 @@ function NavigatorInner() {
 
       {/* Main Content */}
       <div className={`main ${isMobile ? `mobile-main ${activeScreen === 'chat' ? 'chat-mode' : ''}` : 'desktop-main'}`}>
-        <ActiveComponent />
+        <ActiveComponent {...componentProps} />
       </div>
 
       {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
-      {isMobile && activeScreen !== 'chat' && (
+      {isMobile && activeScreen !== 'chat' && activeScreen !== 'call' && (
         <div className="bottom-nav">
           {bottomNavItems.map((item) => {
             const Icon = item.icon;
             return (
-            <button
-              key={item.id}
-              className={`bottom-nav-item ${activeScreen === item.id ? 'active' : ''}`}
-              onClick={() => setActiveScreen(item.id as any)}
-            >
+              <button
+                key={item.id}
+                className={`bottom-nav-item ${activeScreen === item.id ? 'active' : ''}`}
+                onClick={() => setActiveScreen(item.id as any)}
+              >
                 <span className="bottom-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon size={20} {...({ color: activeScreen === item.id ? '#3b82f6' : '#64748b' } as any)} />
                 </span>
-              <span className="bottom-nav-label">{item.label}</span>
-            </button>
+                <span className="bottom-nav-label">{item.label}</span>
+              </button>
             );
           })}
-          
+
         </div>
       )}
 
@@ -138,17 +162,32 @@ function NavigatorInner() {
           .navigator-container {
             display: flex;
             flex-direction: column;
-            min-height: 100vh;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
             background-color: #f8fafc;
           }
-          .top-nav { background: white; border-bottom: 1px solid #e2e8f0; padding: 12px 24px; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+          .top-nav { 
+            background: white; 
+            border-bottom: 1px solid #e2e8f0; 
+            padding: 0 24px; 
+            height: 64px;
+            display: flex; 
+            flex-direction: row; 
+            align-items: center; 
+            justify-content: space-between; 
+            gap: 16px; 
+            flex-shrink: 0;
+            z-index: 1100;
+          }
           .top-nav-header { display: flex; flex-direction: row; align-items: center; gap: 12px; }
           .app-title { font-size: 20px; font-weight: 700; color: #1e293b; }
           .app-subtitle { font-size: 12px; color: #64748b; }
-          .top-nav-menu { display: flex; justify-content: center; gap: 8px; flex: 1; }
-          .top-nav-item { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: none; background: none; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+          .top-nav-menu { display: flex; justify-content: center; gap: 8px; flex: 1; height: 100%; }
+          .top-nav-item { display: flex; align-items: center; gap: 6px; padding: 0 12px; height: 100%; border: none; background: none; border-radius: 0; cursor: pointer; transition: all 0.2s; position: relative; }
           .top-nav-item:hover { background-color: #f1f5f9; }
-          .top-nav-item.active { background-color: #3b82f6; color: white; }
+          .top-nav-item.active { color: #3b82f6; }
+          .top-nav-item.active::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background-color: #3b82f6; }
           .top-nav-icon { font-size: 14px; }
           .top-nav-label { font-size: 13px; font-weight: 500; }
           .top-nav-actions { display: flex; align-items: center; gap: 12px; }
@@ -162,12 +201,29 @@ function NavigatorInner() {
           .top-nav-profile-texts { display: flex; flex-direction: column; align-items: flex-start; }
           .top-nav-profile-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; }
           .top-nav-profile-name { font-size: 13px; font-weight: 600; color: #0f172a; }
-          .main { flex: 1; overflow: auto; }
-          .desktop-main { padding: 16px; }
-          .mobile-main { padding-bottom: 80px; }
+          
+          .main { 
+            flex: 1; 
+            overflow: hidden; 
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background-color: white;
+            min-height: 0; /* Important for flex child overflow */
+          }
+          .desktop-main { padding: 0; }
+          .mobile-main { padding-bottom: 70px; }
           .mobile-main.chat-mode { padding-bottom: 0; }
-          .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #e2e8f0; display: flex; padding: 8px 0; z-index: 1000; }
-          .bottom-nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: none; background: none; cursor: pointer; transition: all 0.2s; }
+          
+          /* Force React Native Web views inside main to be height restricted */
+          .main > div {
+            flex: 1 !important;
+            height: 100% !important;
+            min-height: 0 !important;
+          }
+
+          .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 70px; background: white; border-top: 1px solid #e2e8f0; display: flex; padding: 0; z-index: 1000; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); }
+          .bottom-nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: none; background: none; cursor: pointer; transition: all 0.2s; }
           .bottom-nav-item:hover { background-color: #f1f5f9; }
           .bottom-nav-item.active { color: #3b82f6; }
           .bottom-nav-icon { font-size: 20px; }
@@ -180,9 +236,7 @@ function NavigatorInner() {
 
 export default function PatientWebNavigator() {
   return (
-    <PatientWebNavProvider>
-      <NavigatorInner />
-    </PatientWebNavProvider>
+    <NavigatorInner />
   );
 }
 

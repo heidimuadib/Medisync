@@ -75,10 +75,11 @@
       ]
     ],
     "extra": {
-      "apiBaseUrl": "https://medisync-production-4d43.up.railway.app",
+      "_apiBaseUrl_production": "https://medisync-production-4d43.up.railway.app",
       "eas": {
         "projectId": "cf0df5bc-ab33-41a0-970f-1a42583efecc"
-      }
+      },
+      "meteredApiKey": "c894110990b6ff2e4f529060618e4d42b22b"
     },
     "runtimeVersion": {
       "policy": "appVersion"

@@ -15,6 +15,7 @@ import {
   NativeScrollEvent,
   Modal,
   Linking,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,7 +39,8 @@ interface Props {
   loading?: boolean;
   isTyping?: boolean;
   onBack?: () => void;
-  onCall?: () => void;
+  onVideoCall?: () => void;
+  onAudioCall?: () => void;
   onChangeMessage: (v: string) => void;
   onSend: () => void;
   onAttach?: () => void;
@@ -67,7 +69,8 @@ export default function ChatLayout({
   newMessage,
   isTyping,
   onBack,
-  onCall,
+  onVideoCall,
+  onAudioCall,
   onChangeMessage,
   onSend,
   onAttach,
@@ -233,13 +236,39 @@ export default function ChatLayout({
 
   const handleSend = () => { if (newMessage.trim()) onSend(); };
 
+  const resolveMediaUrl = (url?: string) => {
+    if (!url) return url;
+    const base = getBackendUrl().replace(/\/$/, '');
+    // If already absolute, but points to a different host and includes /uploads/, rewrite to current base
+    if (url.startsWith('http')) {
+      try {
+        const parsed = new URL(url);
+        const baseHost = new URL(base).host;
+        if (parsed.host !== baseHost && url.includes('/uploads/')) {
+          const idx = url.indexOf('/uploads/');
+          return `${base}${url.substring(idx)}`;
+        }
+      } catch {
+        // fall through
+      }
+      return url;
+    }
+    return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
+  };
+
+  const RootView = Platform.OS === 'web' ? View : SafeAreaView;
+  const { width } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === 'web' && width >= 768;
+
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <RootView style={styles.container} {...(Platform.OS !== 'web' ? { edges: ['top', 'bottom'] } : {})}>
       {/* HEADER */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color="#0084ff" />
-        </TouchableOpacity>
+        {(!isDesktopWeb && onBack) && (
+          <TouchableOpacity onPress={onBack} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={24} color="#0084ff" />
+          </TouchableOpacity>
+        )}
         <View style={styles.avatarWrap}>
           {contactAvatar ? (
             <Image source={{ uri: contactAvatar }} style={styles.avatarImage} />
@@ -256,11 +285,18 @@ export default function ChatLayout({
           <Text style={styles.contactName} numberOfLines={1}>{contactName}</Text>
           {isTyping ? <Text style={styles.typingText}>typing...</Text> : null}
         </View>
-        {onCall && (
-          <TouchableOpacity onPress={onCall} style={styles.callBtn}>
-            <Ionicons name="call-outline" size={24} color="#0084ff" />
-          </TouchableOpacity>
-        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {onAudioCall && (
+            <TouchableOpacity onPress={onAudioCall} style={[styles.callBtn, { marginRight: 8 }]}>
+              <Ionicons name="call" size={24} color="#0084ff" />
+            </TouchableOpacity>
+          )}
+          {onVideoCall && (
+            <TouchableOpacity onPress={onVideoCall} style={styles.callBtn}>
+              <Ionicons name="videocam" size={26} color="#0084ff" />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* MESSAGES (inverted FlatList) */}
@@ -319,17 +355,17 @@ export default function ChatLayout({
                 <View style={{ flex: 1, alignItems: mine ? 'flex-end' : 'flex-start' }}>
                   <View style={[styles.bubble, { backgroundColor: mine ? '#0084ff' : '#f0f0f0', borderBottomRightRadius: mine ? 4 : 18, borderBottomLeftRadius: mine ? 18 : 4 }]}>
                     {m.imageUrl ? (
-                      <TouchableOpacity onPress={() => setPreviewImage(m.imageUrl?.startsWith('http') ? m.imageUrl : `${getBackendUrl()}${m.imageUrl}`)}>
+                      <TouchableOpacity onPress={() => setPreviewImage(resolveMediaUrl(m.imageUrl) || null)}>
                         <Image
-                          source={{ uri: m.imageUrl.startsWith('http') ? m.imageUrl : `${getBackendUrl()}${m.imageUrl}` }}
-                          style={{ width: 200, height: 200, borderRadius: 12, marginBottom: m.content ? 8 : 0 }}
+                          source={{ uri: resolveMediaUrl(m.imageUrl) || '' }}
+                          style={{ width: 200, height: 200, borderRadius: 12, marginBottom: m.content ? 8 : 0, backgroundColor: '#e5e7eb' }}
                           resizeMode="cover"
                         />
                       </TouchableOpacity>
                     ) : null}
                     {m.audioUrl ? (
                       <VoiceMessage
-                        uri={m.audioUrl.startsWith('http') ? m.audioUrl : `${getBackendUrl()}${m.audioUrl}`}
+                        uri={resolveMediaUrl(m.audioUrl) || ''}
                         duration={m.duration}
                         mine={mine}
                       />
@@ -338,8 +374,8 @@ export default function ChatLayout({
                       <TouchableOpacity
                         style={styles.fileContainer}
                         onPress={() => {
-                          const url = m.fileUrl?.startsWith('http') ? m.fileUrl : `${getBackendUrl()}${m.fileUrl}`;
-                          Linking.openURL(url);
+                          const url = resolveMediaUrl(m.fileUrl);
+                          if (url) Linking.openURL(url);
                         }}
                       >
                         <Ionicons name="document-text" size={24} color={mine ? 'white' : '#0084ff'} />
@@ -520,13 +556,21 @@ export default function ChatLayout({
           )}
         </View>
       </Modal>
-    </SafeAreaView>
+    </RootView>
   );
 }
 
 /* ---------- STYLES ---------- */
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', marginBottom: 0, paddingBottom: 0 },
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
+    marginBottom: 0,
+    paddingBottom: 0,
+    height: Platform.OS === 'web' ? '100%' : undefined,
+    overflow: Platform.OS === 'web' ? 'hidden' : undefined,
+    position: 'relative'
+  },
 
   header: {
     flexDirection: 'row',

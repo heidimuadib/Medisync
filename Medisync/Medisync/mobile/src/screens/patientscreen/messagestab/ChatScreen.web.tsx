@@ -31,15 +31,30 @@ export default function ChatScreen() {
     getInitials,
   } = useChat(fixedContact);
 
-  const handleCall = () => {
-    console.log('[ChatScreen.web] Call button clicked. FixedContact:', fixedContact);
+  const handleVideoCall = () => {
+    console.log('[ChatScreen.web] Video call clicked. FixedContact:', fixedContact);
     if (fixedContact?.id) {
-      console.log('[ChatScreen.web] Attempting to navigate to Call with targetId:', fixedContact.id);
       try {
         navigation.navigate('Call' as never, {
           targetId: fixedContact.id,
           targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
           type: 'video'
+        } as never);
+      } catch (error) {
+        console.error('[ChatScreen.web] Navigation error:', error);
+        alert('Call feature is not available on web yet. Please use the mobile app.');
+      }
+    }
+  };
+
+  const handleAudioCall = () => {
+    console.log('[ChatScreen.web] Audio call clicked. FixedContact:', fixedContact);
+    if (fixedContact?.id) {
+      try {
+        navigation.navigate('Call' as never, {
+          targetId: fixedContact.id,
+          targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
+          type: 'audio'
         } as never);
       } catch (error) {
         console.error('[ChatScreen.web] Navigation error:', error);
@@ -64,7 +79,8 @@ export default function ChatScreen() {
         loading={loading}
         isTyping={isTyping}
         onBack={goBack}
-        onCall={handleCall}
+        onVideoCall={handleVideoCall}
+        onAudioCall={handleAudioCall}
         onChangeMessage={setNewMessage}
         onSend={sendMessage}
         formatTime={formatTime}

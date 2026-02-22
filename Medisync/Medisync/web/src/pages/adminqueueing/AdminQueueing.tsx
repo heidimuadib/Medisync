@@ -47,25 +47,25 @@ export default function AdminQueueing() {
 
     // Sort all by queue number first
     const sorted = [...mapped].sort((a, b) => a.queueNo - b.queueNo);
-    
+
     // Build result: insert skipped right after the next active patient
     const result: typeof mapped = [];
     const pendingSkipped: typeof mapped = [];
-    
+
     for (let i = 0; i < sorted.length; i++) {
       const entry = sorted[i];
-      
+
       if (entry.status === 'SKIPPED') {
         // Collect skipped entries
         pendingSkipped.push(entry);
       } else {
         // For each non-skipped entry, insert it and any skipped entries that should come after it
         result.push(entry);
-        
+
         // Find skipped entries that should come right after this non-skipped entry
         // (skipped entries with queue number less than current entry)
         const skippedToInsert = pendingSkipped.filter(s => s.queueNo < entry.queueNo);
-        
+
         if (skippedToInsert.length > 0) {
           // Sort by queue number and insert
           skippedToInsert.sort((a, b) => a.queueNo - b.queueNo);
@@ -78,13 +78,13 @@ export default function AdminQueueing() {
         }
       }
     }
-    
+
     // Add any remaining skipped entries at the end
     if (pendingSkipped.length > 0) {
       pendingSkipped.sort((a, b) => a.queueNo - b.queueNo);
       result.push(...pendingSkipped);
     }
-    
+
     return result;
   }, [queue]);
 
@@ -464,37 +464,37 @@ export default function AdminQueueing() {
             <CircularProgress size={48} />
           </Box>
         ) : (
-        <QueueList queue={transformedQueue} onAction={async (action, entry) => {
-          try {
-            switch (action) {
-              case 'markArrived':
-                await markArrived(entry.id);
-                break;
-              case 'callPatient':
-                await callPatient(entry.id);
-                break;
-              case 'skip':
-                await skipQueue(entry.id);
-                break;
-              case 'recall':
-                await recallQueue(entry.id);
-                break;
-              case 'startConsultation':
-                await startConsultation({ queueId: entry.id, status: 'SERVING', queueType: 'walk-in' });
-                break;
-              case 'finishConsultation':
-                await finishConsultation(entry.id);
-                break;
-              case 'markAsDone':
-                // Mark as done is same as finish consultation
-                await finishConsultation(entry.id);
-                break;
+          <QueueList queue={transformedQueue} onAction={async (action, entry) => {
+            try {
+              switch (action) {
+                case 'markArrived':
+                  await markArrived(entry.id);
+                  break;
+                case 'callPatient':
+                  await callPatient(entry.id);
+                  break;
+                case 'skip':
+                  await skipQueue(entry.id);
+                  break;
+                case 'recall':
+                  await recallQueue(entry.id);
+                  break;
+                case 'startConsultation':
+                  await startConsultation({ queueId: entry.id, status: 'SERVING', queueType: 'walk-in' });
+                  break;
+                case 'finishConsultation':
+                  await finishConsultation(entry.id);
+                  break;
+                case 'markAsDone':
+                  // Mark as done is same as finish consultation
+                  await finishConsultation(entry.id);
+                  break;
+              }
+              await refetch(); // Refresh queue after action
+            } catch (error) {
+              console.error('Error performing queue action:', error);
             }
-            await refetch(); // Refresh queue after action
-          } catch (error) {
-            console.error('Error performing queue action:', error);
-          }
-        }} />
+          }} />
         )}
       </Box>
 

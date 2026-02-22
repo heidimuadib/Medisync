@@ -14,3 +14,4 @@ export { default as Icon } from './components/Icon';
 export { default as AccountExistsModal } from './components/AccountExistsModal';
 export { default as AccountNotExistsModal } from './components/AccountNotExistsModal';
 export { default as TermsAndConditionsModal } from './components/TermsAndConditionsModal';
+export { default as GsPharmaLogo } from './components/GsPharmaLogo';

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useWebRTC } from './useWebRTC';
 import { Socket } from 'socket.io-client';
 import { Audio } from 'expo-av';
@@ -9,64 +9,129 @@ interface UseCallProps {
   userId: string;
   targetId: string | null;
   initialOffer?: any;
-  onCallEnded?: () => void;
+  initialType?: 'audio' | 'video';
+  onCallEnded?: (duration?: number, initiator?: boolean) => void;
 }
 
-export function useCall({ socket, userId, targetId, initialOffer, onCallEnded }: UseCallProps) {
-  // Try to use navigation, but handle case where it might not be available (web navigator)
-  let navigation: any = null;
-  try {
-    navigation = useNavigation();
-  } catch (error) {
-    // Navigation not available (e.g., web navigator), use fallback
-    navigation = null;
-  }
-  
+export function useCall({ socket, userId, targetId, initialOffer, initialType = 'video', onCallEnded }: UseCallProps) {
+  // Use a safer way to access navigation that won't crash on web/outside NavigationContainer
+  const navigation = (() => {
+    try {
+      return useNavigation();
+    } catch (e) {
+      return null;
+    }
+  })();
+
   const [isMuted, setIsMuted] = useState(false);
-  const [isVideoEnabled, setIsVideoEnabled] = useState(true);
+  const [isVideoEnabled, setIsVideoEnabled] = useState(initialType === 'video');
   const [isSpeakerOn, setIsSpeakerOn] = useState(false);
   const [inCall, setInCall] = useState(!!initialOffer);
-  const [callType, setCallType] = useState<'audio' | 'video'>('video');
+  const [callType, setCallType] = useState<'video' | 'audio'>(initialType);
+  const [startTime, setStartTime] = useState<number | null>(null);
+  const [remoteVideoEnabled, setRemoteVideoEnabled] = useState(true);
+  const [remoteMuted, setRemoteMuted] = useState(false);
+  const [isInitiator, setIsInitiator] = useState(false);
+  const [formattedDuration, setFormattedDuration] = useState('00:00');
+  const hasHandledInitialOffer = useRef(false);
 
-  const handleCallEnded = useCallback(() => {
+  const handleCallEnded = useCallback((durationOverride?: number, wasInitiatorOverride?: boolean) => {
+    const endTime = Date.now();
+    let duration = durationOverride || 0;
+    if (!duration && startTime) {
+      duration = Math.floor((endTime - startTime) / 1000);
+    }
+
+    // Capture values for callback before resetting
+    const finalWasInitiator = wasInitiatorOverride !== undefined ? wasInitiatorOverride : isInitiator;
+
+    console.log('[useCall] handleCallEnded. Duration:', duration, 'WasInitiator:', finalWasInitiator);
+
     setInCall(false);
+    setStartTime(null);
+    setIsInitiator(false);
+
     if (onCallEnded) {
-      onCallEnded();
+      onCallEnded(duration, finalWasInitiator);
     } else if (navigation && navigation.canGoBack && navigation.canGoBack()) {
       navigation.goBack();
     }
-  }, [navigation, onCallEnded]);
+  }, [navigation, onCallEnded, startTime, isInitiator]);
+
+  const onRemoteStreamCallback = useCallback((stream: any) => {
+    console.log('[useCall] onRemoteStreamCallback. StreamID:', stream?.id);
+    if (!startTime) setStartTime(Date.now());
+    setInCall(true);
+  }, [startTime]);
+
+  const onRemoteTrackStateChangeCallback = useCallback((data: { type: 'audio' | 'video'; enabled: boolean }) => {
+    console.log('[useCall] onRemoteTrackStateChange:', data);
+    if (data.type === 'video') setRemoteVideoEnabled(data.enabled);
+    if (data.type === 'audio') setRemoteMuted(!data.enabled);
+  }, []);
 
   const {
     localStream,
     remoteStream,
     initiateCall,
     endCall: webrtcEndCall,
+    trackUpdateTrigger,
   } = useWebRTC({
     socket,
     userId,
     targetId,
     initialOffer,
+    onRemoteStream: onRemoteStreamCallback,
     onCallEnded: handleCallEnded,
+    onRemoteTrackStateChange: onRemoteTrackStateChangeCallback,
+    callType
   });
 
   const toggleMute = useCallback(() => {
     if (localStream) {
-      localStream.getAudioTracks().forEach((track: any) => {
-        track.enabled = !track.enabled;
+      const tracks = localStream.getAudioTracks();
+      const nextState = !isMuted;
+      tracks.forEach((track: any) => {
+        track.enabled = !nextState;
       });
-      setIsMuted(m => !m);
-    }
-  }, [localStream]);
+      setIsMuted(nextState);
 
-  const toggleVideo = useCallback(() => {
-    if (localStream) {
-      localStream.getVideoTracks().forEach((track: any) => {
-        track.enabled = !track.enabled;
-      });
-      setIsVideoEnabled(v => !v);
+      if (socket && targetId) {
+        socket.emit('call:track-state', {
+          targetId,
+          type: 'audio',
+          enabled: !nextState
+        });
+      }
+      console.log('[useCall] Mute toggled:', nextState);
     }
-  }, [localStream]);
+  }, [localStream, isMuted, socket, targetId]);
+
+  const toggleVideo = useCallback(async () => {
+    if (localStream) {
+      const tracks = localStream.getVideoTracks();
+      const nextState = !isVideoEnabled;
+
+      if (tracks.length > 0) {
+        tracks.forEach((track: any) => {
+          track.enabled = nextState;
+        });
+        setIsVideoEnabled(nextState);
+
+        if (socket && targetId) {
+          socket.emit('call:track-state', {
+            targetId,
+            type: 'video',
+            enabled: nextState
+          });
+        }
+        console.log('[useCall] Video toggled via track.enabled:', nextState);
+      } else if (nextState) {
+        console.warn('[useCall] Cannot toggle video: No video tracks found in current stream.');
+        setInCall(prev => prev); // dummy to trigger re-render
+      }
+    }
+  }, [localStream, isVideoEnabled, socket, targetId]);
 
   const toggleSpeaker = useCallback(async () => {
     try {
@@ -89,10 +154,12 @@ export function useCall({ socket, userId, targetId, initialOffer, onCallEnded }:
   }, [isSpeakerOn]);
 
   const startCall = useCallback(async (type: 'audio' | 'video' = 'video') => {
+    if (inCall) return;
     console.log('[useCall] Starting call. Type:', type, 'Target:', targetId);
     setCallType(type);
+    setIsInitiator(true);
     setInCall(true);
-    
+
     // Default to speaker for video calls
     if (type === 'video') {
       try {
@@ -126,20 +193,66 @@ export function useCall({ socket, userId, targetId, initialOffer, onCallEnded }:
   }, [socket, targetId, webrtcEndCall, handleCallEnded]);
 
   useEffect(() => {
+    if (socket && targetId && initialOffer && !hasHandledInitialOffer.current) {
+      console.log('[useCall] Initial offer detected, ensuring inCall is true');
+      setInCall(true);
+    }
+  }, [socket, targetId, initialOffer]);
+
+  useEffect(() => {
+    if (socket && targetId && initialOffer && inCall && !startTime) {
+      setStartTime(Date.now());
+    }
+  }, [socket, targetId, initialOffer, inCall, startTime]);
+
+  useEffect(() => {
     if (!initialOffer && targetId && socket && !inCall) {
       console.log('[useCall] No initial offer, but have targetId. Auto-initiating call...');
-      startCall('video');
+      startCall(callType);
     }
-  }, [initialOffer, targetId, socket, startCall, inCall]);
+  }, [initialOffer, targetId, socket, startCall, inCall, callType]);
+
+  // Effect to handle initial track state based on callType
+  useEffect(() => {
+    if (localStream && callType === 'audio' && isVideoEnabled) {
+      console.log('[useCall] Disabling video tracks for audio call');
+      const tracks = localStream.getVideoTracks();
+      tracks.forEach((track: any) => {
+        track.enabled = false;
+      });
+      setIsVideoEnabled(false);
+    }
+  }, [localStream, callType]);
+
+  useEffect(() => {
+    if (!inCall || !startTime) {
+      setFormattedDuration('00:00');
+      return;
+    }
+
+    const interval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const mins = Math.floor(elapsed / 60);
+      const secs = elapsed % 60;
+      setFormattedDuration(`${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [inCall, startTime]);
 
   return {
     isMuted,
     isVideoEnabled,
     isSpeakerOn,
     inCall,
+    isInitiator,
     callType,
     localStream,
     remoteStream,
+    remoteVideoEnabled,
+    remoteMuted,
+    formattedDuration,
+    trackUpdateTrigger,
     toggleMute,
     toggleVideo,
     toggleSpeaker,

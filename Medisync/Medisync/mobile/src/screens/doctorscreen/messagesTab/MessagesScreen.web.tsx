@@ -10,6 +10,7 @@ import { useChat } from '../../shared_chat_messages/hooks/useChat';
 import MessagesLayout from '../../shared_chat_messages/ui/chat/MessagesLayout';
 import ChatLayout from '../../shared_chat_messages/ui/chat/ChatLayout';
 import StaffSelector from './StaffSelector';
+import { useWebNav } from '../../../navigation/web/WebNavContext';
 
 interface Staff {
   id: string;
@@ -22,7 +23,7 @@ interface Staff {
 type Props = { onChatModeChange?: (active: boolean) => void };
 
 export default function MessagesScreen({ onChatModeChange }: Props) {
-  const navigation = useNavigation();
+  const { setActiveScreen, setCallParams } = useWebNav();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
@@ -44,7 +45,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
             if (raw) setSelectedStaff(JSON.parse(raw));
           }
         }
-      } catch {}
+      } catch { }
       finally { setStaffLoaded(true); }
     })();
   }, []);
@@ -62,19 +63,19 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
           if (val && typeof setItemAsync === 'function') await setItemAsync('doctor_selected_staff', val);
           else if (!val && typeof deleteItemAsync === 'function') await deleteItemAsync('doctor_selected_staff');
         }
-      } catch {}
+      } catch { }
     })();
   }, [selectedStaff]);
-  
+
   // PATCH: ensure contact has valid id
   const fixedContact = selectedContact
     ? {
-        ...selectedContact,
-        id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
-      }
+      ...selectedContact,
+      id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
+    }
     : null;
 
-  
+
 
   const {
     loading,
@@ -85,9 +86,9 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
     getInitials,
     formatLastMessageTime,
     refresh,
-  } = useContacts({ 
-    includePatients: user?.role === 'STAFF' || selectedStaff ? true : false, 
-    includeDoctors: user?.role === 'PATIENT' ? true : false, 
+  } = useContacts({
+    includePatients: user?.role === 'STAFF' || selectedStaff ? true : false,
+    includeDoctors: user?.role === 'PATIENT' ? true : false,
     includeStaff: user?.role === 'PATIENT' || user?.role === 'DOCTOR' ? true : false,
     selectedStaffId: (user?.role === 'DOCTOR' && selectedStaff) ? selectedStaff.id : undefined // Only filter for doctors with selected staff
   });
@@ -95,15 +96,15 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
   React.useEffect(() => {
     if (user?.role === 'DOCTOR' && selectedStaff && allConversations.length > 0) {
       const staffId = selectedStaff.id;
-      
-      
+
+
       const filtered = allConversations.filter((conv: any) => {
         const isPatientConv = String(conv.role || '').toUpperCase() === 'PATIENT';
         if (!isPatientConv) return false;
         const sentViaMatch = conv.sentViaStaffId === staffId;
         return sentViaMatch && conv.lastMessage;
       });
-      
+
       setConversationsCache(prev => {
         const updated = new Map(prev);
         updated.set(staffId, filtered);
@@ -189,7 +190,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
     setSelectedContact(contact);
     if (isMobile) onChatModeChange?.(true);
   };
-  
+
   const handleStaffSelect = (staff: Staff | null) => {
     setSelectedStaff(staff);
     setSelectedContact(null); // Clear selected contact when staff changes
@@ -211,17 +212,30 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
       if (RN?.DeviceEventEmitter?.emit) {
         RN.DeviceEventEmitter.emit('contacts:refresh');
       }
-    } catch {}
+    } catch { }
   };
 
-  const handleCall = () => {
+  const handleVideoCall = () => {
     if (fixedContact?.id) {
-      // @ts-ignore
-      navigation.navigate('DoctorCall', {
+      console.log('[DoctorMessagesScreen.web] Initiating video call via Doctor Web Nav to targetId:', fixedContact.id);
+      setCallParams({
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
         type: 'video'
       });
+      setActiveScreen('call');
+    }
+  };
+
+  const handleAudioCall = () => {
+    if (fixedContact?.id) {
+      console.log('[DoctorMessagesScreen.web] Initiating audio call via Doctor Web Nav to targetId:', fixedContact.id);
+      setCallParams({
+        targetId: fixedContact.id,
+        targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
+        type: 'audio'
+      });
+      setActiveScreen('call');
     }
   };
 
@@ -232,21 +246,21 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
           <MessagesLayout
             userName={user ? `${user.first_name} ${user.last_name}` : ''}
             initials={getInitials(user?.first_name || '', user?.last_name || '')}
-          searchQuery={user?.role === 'DOCTOR' ? (selectedStaff ? searchQuery : '') : searchQuery}
-          onSearchChange={user?.role === 'DOCTOR' ? (selectedStaff ? setSearchQuery : () => {}) : setSearchQuery}
-          contacts={contactsToShow}
-          conversations={conversationsToShow}
-          onSelect={handleSelect}
-          formatTimeAgo={formatLastMessageTime}
-          loading={user?.role === 'DOCTOR' ? (selectedStaff ? loading : false) : loading}
-          currentUserId={user?.id}
-          staffSelector={user?.role === 'DOCTOR' ? (
-            <StaffSelector 
-              selectedStaff={selectedStaff}
-              onStaffSelect={handleStaffSelect}
-              compact={true}
-            />
-          ) : undefined}
+            searchQuery={user?.role === 'DOCTOR' ? (selectedStaff ? searchQuery : '') : searchQuery}
+            onSearchChange={user?.role === 'DOCTOR' ? (selectedStaff ? setSearchQuery : () => { }) : setSearchQuery}
+            contacts={contactsToShow}
+            conversations={conversationsToShow}
+            onSelect={handleSelect}
+            formatTimeAgo={formatLastMessageTime}
+            loading={user?.role === 'DOCTOR' ? (selectedStaff ? loading : false) : loading}
+            currentUserId={user?.id}
+            staffSelector={user?.role === 'DOCTOR' ? (
+              <StaffSelector
+                selectedStaff={selectedStaff}
+                onStaffSelect={handleStaffSelect}
+                compact={true}
+              />
+            ) : undefined}
           />
         </View>
       );
@@ -274,7 +288,8 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
           isTyping={isTyping}
           messagesEndRef={messagesEndRef}
           onBack={handleBack}
-          onCall={handleCall}
+          onVideoCall={handleVideoCall}
+          onAudioCall={handleAudioCall}
           onChangeMessage={setNewMessage}
           onSend={sendMessage}
           formatTime={formatTime}
@@ -285,54 +300,60 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
     );
   }
 
-  // Desktop: show both panels
+  // Desktop: show both panels side by side
   return (
     <View style={styles.desktopWrap}>
       <View style={styles.leftPanel}>
         <MessagesLayout
           userName={user ? `${user.first_name} ${user.last_name}` : ''}
           initials={getInitials(user?.first_name || '', user?.last_name || '')}
-          searchQuery={user?.role === 'DOCTOR' ? (selectedStaff ? searchQuery : '') : searchQuery}
-          onSearchChange={user?.role === 'DOCTOR' ? (selectedStaff ? setSearchQuery : () => {}) : setSearchQuery}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           contacts={contactsToShow}
           conversations={conversationsToShow}
           onSelect={handleSelect}
           formatTimeAgo={formatLastMessageTime}
-          loading={user?.role === 'DOCTOR' ? (selectedStaff ? loading : false) : loading}
+          loading={loading}
           currentUserId={user?.id}
-          staffSelector={user?.role === 'DOCTOR' ? (
-            <StaffSelector 
+          selectedStaffId={selectedStaff?.id}
+          staffSelector={
+            <StaffSelector
               selectedStaff={selectedStaff}
               onStaffSelect={handleStaffSelect}
             />
-          ) : undefined}
+          }
         />
       </View>
       <View style={styles.rightPanel}>
         {selectedContact ? (
-          <ChatLayout
-            contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
-            contactEmail={selectedContact.email}
-            initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
-            userId={user?.id}
-            messages={messages}
-            newMessage={newMessage}
-            loading={chatLoading}
-            loadingMore={loadingMore}
-            hasMoreMessages={hasMoreMessages}
-            onLoadMore={loadMoreMessages}
-            isTyping={isTyping}
-            messagesEndRef={messagesEndRef}
-            onBack={handleBack}
-            onCall={handleCall}
-            onChangeMessage={setNewMessage}
-            onSend={sendMessage}
-            formatTime={formatTime}
-            formatDate={formatDate}
-            selectedStaffId={selectedStaff?.id}
-          />
+          <View style={{ flex: 1, height: '100%' }}>
+            <ChatLayout
+              contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
+              contactEmail={selectedContact.email}
+              initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
+              userId={user?.id}
+              messages={messages}
+              newMessage={newMessage}
+              loading={chatLoading}
+              loadingMore={loadingMore}
+              hasMoreMessages={hasMoreMessages}
+              onLoadMore={loadMoreMessages}
+              isTyping={isTyping}
+              messagesEndRef={messagesEndRef}
+              onBack={handleBack}
+              onVideoCall={handleVideoCall}
+              onAudioCall={handleAudioCall}
+              onChangeMessage={setNewMessage}
+              onSend={sendMessage}
+              formatTime={formatTime}
+              formatDate={formatDate}
+              selectedStaffId={selectedStaff?.id}
+            />
+          </View>
         ) : (
-          <View style={styles.emptyChat}><Text style={styles.emptyText}>Select a contact to start chatting.</Text></View>
+          <View style={styles.emptyChat}>
+            <Text style={styles.emptyText}>Select a contact to start chatting.</Text>
+          </View>
         )}
       </View>
     </View>
@@ -340,10 +361,27 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  desktopWrap: { flex: 1, flexDirection: 'row' },
-  leftPanel: { width: 360, maxWidth: 400, flex: 1 },
-  rightPanel: { flex: 2, borderLeftWidth: 1, borderLeftColor: '#e0e7ef' },
+  container: { flex: 1, height: '100%' },
+  desktopWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    height: '100%',
+    width: '100%',
+    backgroundColor: '#fff',
+    overflow: 'hidden'
+  },
+  leftPanel: {
+    width: 360,
+    height: '100%',
+    borderRightWidth: 1,
+    borderRightColor: '#e2e8f0',
+    backgroundColor: '#fff',
+  },
+  rightPanel: {
+    flex: 1,
+    height: '100%',
+    backgroundColor: '#fff',
+  },
   emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: '#64748b', fontSize: 18 },
   headerRow: {

@@ -4,11 +4,10 @@ import { useAuth } from '../../../context/AuthContext';
 import { useChatSocket } from '../../shared_chat_messages/hooks/useChatSocket';
 import { useCall } from '../../shared_chat_messages/hooks/useCall';
 import CallLayout from '../../shared_chat_messages/ui/calls/CallLayout';
-import LocalPreview from '../../shared_chat_messages/ui/calls/LocalPreview';
-import RemoteStream from '../../shared_chat_messages/ui/calls/RemoteStream';
+import { sendMessageViaAPI } from '../../shared_chat_messages/services/chat.service';
 import { secureStorage } from '../../../utils/secureStorage';
 
-export default function DoctorCallScreen({ route }: any) {
+export default function DoctorCallScreen({ route, navigation }: any) {
   const { user } = useAuth();
   const [token, setToken] = React.useState<string | null>(null);
 
@@ -22,6 +21,7 @@ export default function DoctorCallScreen({ route }: any) {
   const targetId = route?.params?.targetId || null;
   const targetName = route?.params?.targetName || 'Patient';
   const initialOffer = route?.params?.offer || null;
+  const initialType = (route?.params?.type as 'audio' | 'video') || 'video';
 
   const {
     isMuted,
@@ -29,6 +29,11 @@ export default function DoctorCallScreen({ route }: any) {
     isSpeakerOn,
     localStream,
     remoteStream,
+    remoteVideoEnabled,
+    remoteMuted,
+    trackUpdateTrigger,
+    isInitiator,
+    formattedDuration,
     toggleMute,
     toggleVideo,
     toggleSpeaker,
@@ -37,14 +42,36 @@ export default function DoctorCallScreen({ route }: any) {
     socket,
     userId: user?.id || '',
     targetId,
-    initialOffer
+    initialOffer,
+    initialType,
+    onCallEnded: async (duration, wasInitiator) => {
+      // Only the initiator sends the call summary to avoid duplicates
+      if (wasInitiator && duration && duration > 0 && targetId) {
+        const mins = Math.floor(duration / 60);
+        const secs = duration % 60;
+        const durationStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+        const callTypeLabel = initialType === 'video' ? 'Video' : 'Audio';
+        try {
+          await sendMessageViaAPI({
+            receiverId: targetId,
+            messageText: `📞 ${callTypeLabel} call ended • ${durationStr}`,
+          });
+        } catch (error) {
+          console.error('[DoctorCallScreen] Failed to send call summary:', error);
+        }
+      }
+
+      if (navigation?.goBack) {
+        navigation.goBack();
+      }
+    }
   });
 
   return (
     <View style={styles.container}>
       <CallLayout
         participantName={targetName}
-        callStatus={'In Call'}
+        callStatus={localStream ? 'In Call' : 'Connecting...'}
         isMuted={isMuted}
         isVideoEnabled={isVideoEnabled}
         isSpeakerOn={isSpeakerOn}
@@ -54,6 +81,11 @@ export default function DoctorCallScreen({ route }: any) {
         onEnd={endCall}
         localStream={localStream}
         remoteStream={remoteStream}
+        remoteVideoEnabled={remoteVideoEnabled}
+        remoteMuted={remoteMuted}
+        callType={initialType}
+        formattedDuration={formattedDuration}
+        trackUpdateTrigger={trackUpdateTrigger}
       />
     </View>
   );

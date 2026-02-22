@@ -8,12 +8,24 @@ export interface Emoji {
     unicode: string[];
 }
 
+export interface EmojiWithChar extends Emoji {
+    char: string;
+}
+
 export const useEmojiHub = () => {
-    const [emojis, setEmojis] = useState<Emoji[]>([]);
+    const [emojis, setEmojis] = useState<EmojiWithChar[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [cache, setCache] = useState<Record<string, EmojiWithChar[]>>({});
 
     const fetchEmojis = async (category: string = 'smileys-and-people') => {
+        // If cached, reuse immediately without network or spinner
+        if (cache[category]?.length) {
+            setEmojis(cache[category]);
+            setLoading(false);
+            return;
+        }
+
         setLoading(true);
         setError(null);
         try {
@@ -22,10 +34,14 @@ export const useEmojiHub = () => {
                 throw new Error('Failed to fetch emojis');
             }
             const data = await response.json();
-            setEmojis(data);
+            const decoded: EmojiWithChar[] = (data || []).map((item: Emoji) => ({
+                ...item,
+                char: decodeEmoji(item.htmlCode),
+            }));
+            setEmojis(decoded);
+            setCache(prev => ({ ...prev, [category]: decoded }));
         } catch (err: any) {
             setError(err.message);
-            console.error('Error fetching emojis:', err);
         } finally {
             setLoading(false);
         }

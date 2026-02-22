@@ -98,14 +98,28 @@ export default function ChatScreen() {
     showImageOptions();
   };
 
-  const handleCall = () => {
-    console.log('[ChatScreen] Call button pressed. FixedContact:', fixedContact);
+  const handleVideoCall = () => {
+    console.log('[ChatScreen] Video call button pressed. FixedContact:', fixedContact);
     if (fixedContact?.id) {
       console.log('[ChatScreen] Navigating to Call with targetId:', fixedContact.id);
       navigation.navigate('Call' as never, {
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
         type: 'video'
+      } as never);
+    } else {
+      console.error('[ChatScreen] Cannot start call: fixedContact.id is missing', fixedContact);
+    }
+  };
+
+  const handleAudioCall = () => {
+    console.log('[ChatScreen] Audio call button pressed. FixedContact:', fixedContact);
+    if (fixedContact?.id) {
+      console.log('[ChatScreen] Navigating to Call with targetId:', fixedContact.id);
+      navigation.navigate('Call' as never, {
+        targetId: fixedContact.id,
+        targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
+        type: 'audio'
       } as never);
     } else {
       console.error('[ChatScreen] Cannot start call: fixedContact.id is missing', fixedContact);
@@ -135,7 +149,8 @@ export default function ChatScreen() {
         onLoadMore={loadMoreMessages}
         isTyping={isTyping}
         onBack={goBackToMessages}
-        onCall={handleCall}
+        onVideoCall={handleVideoCall}
+        onAudioCall={handleAudioCall}
         onChangeMessage={setNewMessage}
         onSend={sendMessage}
         onAttach={handleAttach}

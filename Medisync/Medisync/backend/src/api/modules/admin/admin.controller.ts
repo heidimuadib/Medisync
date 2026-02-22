@@ -594,6 +594,23 @@ export const createUser = async (req: Request, res: Response) => {
         updated_at: user.updated_at,
       };
 
+      // Broadcast real-time event so clients refresh doctor lists on creation
+      try {
+        const { socketService } = await import('../../../services/socket.service.js');
+        const io = socketService.getIO();
+        if (io) {
+          io.emit('user:status_changed', {
+            userId: user.id,
+            role: user.role,
+            is_active: true,
+            action: 'created',
+            ts: Date.now(),
+          });
+        }
+      } catch (socketError) {
+        console.error('Socket emission failed for user creation:', socketError);
+      }
+
       res.status(201).json(formattedUser);
     } catch (error) {
       await client.query('ROLLBACK');
@@ -798,8 +815,26 @@ export const setUserActiveStatus = async (req: Request, res: Response) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ message: 'User not found' });
     }
-    
-    res.json(result.rows[0]);
+
+    const updatedUser = result.rows[0];
+
+    // Broadcast real-time event so all connected clients refresh their lists
+    try {
+      const { socketService } = await import('../../../services/socket.service.js');
+      const io = socketService.getIO();
+      if (io) {
+        io.emit('user:status_changed', {
+          userId: updatedUser.id,
+          role: updatedUser.role,
+          is_active: updatedUser.is_active,
+          ts: Date.now(),
+        });
+      }
+    } catch (socketError) {
+      console.error('Socket emission failed for user status change:', socketError);
+    }
+
+    res.json(updatedUser);
   } catch (error) {
     console.error('Error updating user active status:', error);
     res.status(500).json({ message: 'Failed to update user status' });

@@ -46,6 +46,9 @@ export function useAdminQueue(filters: UseAdminQueueFilters = {}) {
     socket.on('queue:patient:joined', handleQueueUpdate); // Patient joined (colon - legacy)
     socket.on('queue:update', handleQueueUpdate); // General update
 
+    // Listen for user activate/deactivate (e.g. doctor deactivated by superadmin)
+    socket.on('user:status_changed', handleQueueUpdate);
+
     return () => {
       socket.off('queue:updated', handleQueueUpdate);
       socket.off('queue:global_update', handleQueueUpdate);
@@ -53,6 +56,7 @@ export function useAdminQueue(filters: UseAdminQueueFilters = {}) {
       socket.off('queue:patient_joined', handleQueueUpdate);
       socket.off('queue:patient:joined', handleQueueUpdate);
       socket.off('queue:update', handleQueueUpdate);
+      socket.off('user:status_changed', handleQueueUpdate);
     };
   }, [socket, isConnected, queryClient]);
 

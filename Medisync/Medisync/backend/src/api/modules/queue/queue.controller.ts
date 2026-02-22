@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+const WALK_IN_TZ = process.env.QUEUE_TZ || 'Asia/Manila';
 import * as queueService from './queue.service.js';
 import * as doctorService from '../doctor/doctor.service.js';
 import * as queueModel from './queue.model.js';
@@ -152,19 +153,51 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
     if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
     if (!doctorUserId) { return res.status(400).json({ message: 'Doctor ID is required' }); }
 
-    const timeCheckResult = await pool.query(`
+    const timeCheckResult = await pool.query(
+      `
       SELECT 
-        (CURRENT_TIME < TIME '08:00') AS too_early,
-        (CURRENT_TIME >= TIME '12:00') AS too_late
-    `);
+        (((CURRENT_TIMESTAMP AT TIME ZONE $1)::time) < TIME '08:00') AS too_early,
+        (((CURRENT_TIMESTAMP AT TIME ZONE $1)::time) >= TIME '12:00') AS too_late,
+        (CURRENT_TIMESTAMP) AS server_now,
+        (CURRENT_TIMESTAMP AT TIME ZONE $1) AS tz_now
+    `,
+      [WALK_IN_TZ]
+    );
 
-    if (timeCheckResult.rows[0]?.too_early) {
-      return res.status(400).json({ message: 'Walk-in queue is not yet open. Queue opens at 8:00 AM.' });
-    }
+    const timeRow = timeCheckResult.rows[0];
+    console.log('[walk-in time check] patient join', {
+      queueTz: WALK_IN_TZ,
+      serverNow: timeRow?.server_now,
+      tzNow: timeRow?.tz_now,
+      tooEarly: timeRow?.too_early,
+      tooLate: timeRow?.too_late,
+    });
 
-    if (timeCheckResult.rows[0]?.too_late) {
-      return res.status(400).json({ message: 'Walk-in queue is closed for today. New joins are accepted from 8:00 AM to 12:00 PM only.' });
-    }
+    // if (timeCheckResult.rows[0]?.too_early) {
+    //   return res.status(400).json({
+    //     message: 'Walk-in queue is not yet open. Queue opens at 8:00 AM.',
+    //     details: {
+    //       queueTz: WALK_IN_TZ,
+    //       serverNow: timeRow?.server_now,
+    //       tzNow: timeRow?.tz_now,
+    //       tooEarly: timeRow?.too_early,
+    //       tooLate: timeRow?.too_late,
+    //     }
+    //   });
+    // }
+
+    // if (timeCheckResult.rows[0]?.too_late) {
+    //   return res.status(400).json({
+    //     message: 'Walk-in queue is closed for today. New joins are accepted from 8:00 AM to 12:00 PM only.',
+    //     details: {
+    //       queueTz: WALK_IN_TZ,
+    //       serverNow: timeRow?.server_now,
+    //       tzNow: timeRow?.tz_now,
+    //       tooEarly: timeRow?.too_early,
+    //       tooLate: timeRow?.too_late,
+    //     }
+    //   });
+    // }
 
     let targetPatientId: string;
 
@@ -825,18 +858,50 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       return res.status(401).json({ message: 'User not authenticated' });
     }
 
-    const timeCheckResult = await pool.query(`
+    const timeCheckResult = await pool.query(
+      `
       SELECT 
-        (CURRENT_TIME < TIME '08:00') AS too_early,
-        (CURRENT_TIME >= TIME '12:00') AS too_late
-    `);
+        (((CURRENT_TIMESTAMP AT TIME ZONE $1)::time) < TIME '08:00') AS too_early,
+        (((CURRENT_TIMESTAMP AT TIME ZONE $1)::time) >= TIME '12:00') AS too_late,
+        (CURRENT_TIMESTAMP) AS server_now,
+        (CURRENT_TIMESTAMP AT TIME ZONE $1) AS tz_now
+    `,
+      [WALK_IN_TZ]
+    );
+
+    const timeRow = timeCheckResult.rows[0];
+    console.log('[walk-in time check] staff join', {
+      queueTz: WALK_IN_TZ,
+      serverNow: timeRow?.server_now,
+      tzNow: timeRow?.tz_now,
+      tooEarly: timeRow?.too_early,
+      tooLate: timeRow?.too_late,
+    });
 
     if (timeCheckResult.rows[0]?.too_early) {
-      return res.status(400).json({ message: 'Walk-in queue is not yet open. Queue opens at 8:00 AM.' });
+      return res.status(400).json({
+        message: 'Walk-in queue is not yet open. Queue opens at 8:00 AM.',
+        details: {
+          queueTz: WALK_IN_TZ,
+          serverNow: timeRow?.server_now,
+          tzNow: timeRow?.tz_now,
+          tooEarly: timeRow?.too_early,
+          tooLate: timeRow?.too_late,
+        }
+      });
     }
 
     if (timeCheckResult.rows[0]?.too_late) {
-      return res.status(400).json({ message: 'Walk-in queue is closed for today. New joins are accepted from 8:00 AM to 12:00 PM only.' });
+      return res.status(400).json({
+        message: 'Walk-in queue is closed for today. New joins are accepted from 8:00 AM to 12:00 PM only.',
+        details: {
+          queueTz: WALK_IN_TZ,
+          serverNow: timeRow?.server_now,
+          tzNow: timeRow?.tz_now,
+          tooEarly: timeRow?.too_early,
+          tooLate: timeRow?.too_late,
+        }
+      });
     }
 
     const {

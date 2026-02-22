@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert, Platform }
 import { useWindowDimensions } from 'react-native';
 import { Home, Ticket, Calendar, Users, MessageCircle, Bell } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
-import { DoctorWebNavProvider, useDoctorWebNav } from './DoctorWebNavContext';
+import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
 import { getProfilePictureUrl } from '../../services/userService';
 
@@ -14,12 +14,13 @@ import DoctorMessagesScreen from '../../screens/doctorscreen/messagesTab/Message
 import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
 import DoctorQueueScreen from '../../screens/doctorscreen/queuetab/QueueScreen.web';
 import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
+import DoctorCallScreen from '../../screens/doctorscreen/calls/CallScreen';
 
 interface MenuItem {
-  id: 'dashboard' | 'queue' | 'appointments' | 'patients' | 'messages' | 'profile';
+  id: string;
   label: string;
   icon: LucideIcon;
-  component: React.ComponentType;
+  component: React.ComponentType<any>;
 }
 
 const allMenuItems: MenuItem[] = [
@@ -37,12 +38,35 @@ function NavigatorInner() {
   const [isChatActive, setIsChatActive] = useState(false);
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
-  const { activeScreen, setActiveScreen } = useDoctorWebNav();
+  const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
   const { user, logout } = useAuth();
 
-  const ActiveComponent = activeScreen === 'profile' 
-    ? ProfileScreen 
-    : (allMenuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard);
+  let ActiveComponent: React.ComponentType<any> = DoctorDashboard;
+  let componentProps: any = {};
+
+  if (activeScreen === 'profile') {
+    ActiveComponent = ProfileScreen;
+  } else if (activeScreen === 'call' && callParams) {
+    ActiveComponent = DoctorCallScreen;
+    const handleEndCall = () => {
+      setCallParams(null);
+      setActiveScreen('messages' as any);
+    };
+    componentProps = {
+      route: {
+        params: {
+          ...callParams,
+          onCallEnded: handleEndCall
+        }
+      },
+      navigation: {
+        goBack: handleEndCall,
+        canGoBack: () => true
+      }
+    };
+  } else {
+    ActiveComponent = (allMenuItems.find(item => item.id === activeScreen)?.component || DoctorDashboard);
+  }
 
   const displayName =
     (user?.first_name || user?.last_name
@@ -89,7 +113,10 @@ function NavigatorInner() {
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      // @ts-ignore
+      className="doctor-navigator-container"
+      style={styles.container}>
       {/* Top Navigation Bar - Only show on desktop */}
       {!isMobile && (
         <View style={styles.topNav}>
@@ -97,31 +124,31 @@ function NavigatorInner() {
             <Text style={styles.appTitle}>MediSync</Text>
             <Text style={styles.appSubtitle}>Doctor Portal</Text>
           </View>
-          
+
           <View style={styles.topNavMenu}>
             {allMenuItems.map((item) => {
               const Icon = item.icon;
               return (
-              <TouchableOpacity
-                key={item.id}
-                style={[
-                  styles.topNavItem,
-                  activeScreen === item.id && styles.activeTopNavItem
-                ]}
-                onPress={() => setActiveScreen(item.id)}
-              >
-                  <Icon 
-                    size={14} 
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.topNavItem,
+                    activeScreen === item.id && styles.activeTopNavItem
+                  ]}
+                  onPress={() => setActiveScreen(item.id as any)}
+                >
+                  <Icon
+                    size={14}
                     {...({ color: activeScreen === item.id ? '#ffffff' : '#94a3b8' } as any)}
                     style={styles.topNavIcon}
                   />
-                <Text style={[
-                  styles.topNavLabel,
-                  activeScreen === item.id && styles.activeTopNavLabel
-                ]}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
+                  <Text style={[
+                    styles.topNavLabel,
+                    activeScreen === item.id && styles.activeTopNavLabel
+                  ]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
               );
             })}
           </View>
@@ -138,7 +165,7 @@ function NavigatorInner() {
                 <Bell size={16} {...({ color: '#0f172a' } as any)} />
               </View>
             </TouchableOpacity>
-            
+
             <TouchableOpacity
               style={styles.topNavProfile}
               onPress={() => setActiveScreen('profile' as any)}
@@ -161,59 +188,78 @@ function NavigatorInner() {
       )}
 
       {/* Main Content */}
-      <View style={[
-        styles.main, 
-        isMobile && styles.mobileMain,
-        isMobile && isChatActive && styles.mobileMainChat,
-        !isMobile && styles.desktopMain
-      ]}>
+      <View
+        // @ts-ignore
+        className="doctor-main-content"
+        style={[
+          styles.main,
+          isMobile && styles.mobileMain,
+          isMobile && isChatActive && styles.mobileMainChat,
+          !isMobile && styles.desktopMain
+        ]}>
         {activeScreen === 'messages' ? (
           <DoctorMessagesScreen onChatModeChange={handleChatModeChange} />
         ) : (
-          <ActiveComponent />
+          <ActiveComponent {...componentProps} />
         )}
       </View>
 
       {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
-      {isMobile && !isChatActive && (
+      {isMobile && !isChatActive && activeScreen !== 'call' && (
         <View style={styles.bottomNav}>
           {bottomNavItems.map((item) => {
             const Icon = item.icon;
             return (
-            <TouchableOpacity
-              key={item.id}
-              style={[
-                styles.bottomNavItem,
-                activeScreen === item.id && styles.activeBottomNavItem
-              ]}
-              onPress={() => setActiveScreen(item.id)}
-            >
-                <Icon 
-                  size={20} 
+              <TouchableOpacity
+                key={item.id}
+                style={[
+                  styles.bottomNavItem,
+                  activeScreen === item.id && styles.activeBottomNavItem
+                ]}
+                onPress={() => setActiveScreen(item.id as any)}
+              >
+                <Icon
+                  size={20}
                   {...({ color: activeScreen === item.id ? '#3b82f6' : '#94a3b8' } as any)}
                   style={styles.bottomNavIcon}
                 />
-              <Text style={[
-                styles.bottomNavLabel,
-                activeScreen === item.id && styles.activeBottomNavLabel
-              ]}>
-                {item.label}
-              </Text>
-            </TouchableOpacity>
+                <Text style={[
+                  styles.bottomNavLabel,
+                  activeScreen === item.id && styles.activeBottomNavLabel
+                ]}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
             );
           })}
-          
+
         </View>
       )}
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          .doctor-navigator-container,
+          .staff-navigator-container {
+            height: 100vh !important;
+            width: 100vw !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+          }
+          .doctor-main-content > div,
+          .staff-main-content > div {
+            flex: 1 !important;
+            height: 100% !important;
+            min-height: 0 !important;
+          }
+        `
+      }} />
     </View>
   );
 }
 
 export default function DoctorWebNavigator() {
   return (
-    <DoctorWebNavProvider>
-      <NavigatorInner />
-    </DoctorWebNavProvider>
+    <NavigatorInner />
   );
 }
 
@@ -351,12 +397,16 @@ const styles = StyleSheet.create({
   main: {
     flex: 1,
     backgroundColor: '#ffffff',
+    overflow: 'hidden', // Prevent whole-page scroll
+    display: 'flex',
+    flexDirection: 'column',
+    position: 'relative'
   },
   desktopMain: {
-    paddingTop: 16,
+    paddingTop: 0,
   },
   mobileMain: {
-    paddingBottom: 80, // Space for bottom nav
+    paddingBottom: 70, // Space for bottom nav (matches height 70)
   },
   mobileMainChat: {
     paddingBottom: 0, // Remove bottom padding when chat is active

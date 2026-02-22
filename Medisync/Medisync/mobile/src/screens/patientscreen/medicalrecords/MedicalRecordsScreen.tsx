@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { patientService } from '../../../services/patientService';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import ProfileSwitcher from '../../../components/ProfileSwitcher';
 
 interface MedicalRecord {
   record_id: string;
@@ -31,26 +32,34 @@ export default function MedicalRecordsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<MedicalRecord | null>(null);
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [selectedPatientName, setSelectedPatientName] = useState<string>('');
 
-  const loadRecords = async () => {
+  const loadRecords = useCallback(async (patientId?: string) => {
     if (!user?.id) return;
     
     try {
       setLoading(true);
-      const response = await patientService.getMyMedicalRecords(1, 50);
+      const response = await patientService.getMyMedicalRecords(1, 50, patientId || undefined);
       setRecords(response.records || []);
     } catch (error) {
       console.error('Error loading medical records:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.id]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadRecords();
+    await loadRecords(selectedPatientId || undefined);
     setRefreshing(false);
   };
+
+  const handleSelectPatient = useCallback((patientId: string, patientName: string) => {
+    setSelectedPatientId(patientId);
+    setSelectedPatientName(patientName);
+    loadRecords(patientId);
+  }, [loadRecords]);
 
   useEffect(() => {
     loadRecords();
@@ -182,6 +191,11 @@ export default function MedicalRecordsScreen() {
         <Text style={styles.headerTitle}>Medical Records</Text>
         <View style={styles.headerSpacer} />
       </View>
+
+      <ProfileSwitcher
+        selectedPatientId={selectedPatientId}
+        onSelectPatient={handleSelectPatient}
+      />
 
       {loading ? (
         <View style={styles.loadingContainer}>

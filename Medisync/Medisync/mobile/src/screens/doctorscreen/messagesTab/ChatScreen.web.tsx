@@ -39,7 +39,7 @@ export default function ChatScreen({ onChatModeChange }: Props) {
             if (raw) setSelectedStaff(JSON.parse(raw));
           }
         }
-      } catch {}
+      } catch { }
     })();
   }, []);
   useEffect(() => {
@@ -56,19 +56,19 @@ export default function ChatScreen({ onChatModeChange }: Props) {
           if (val && typeof setItemAsync === 'function') await setItemAsync('doctor_selected_staff', val);
           else if (!val && typeof deleteItemAsync === 'function') await deleteItemAsync('doctor_selected_staff');
         }
-      } catch {}
+      } catch { }
     })();
   }, [selectedStaff]);
-  
+
   // PATCH: ensure contact has valid id
   const fixedContact = selectedContact
     ? {
-        ...selectedContact,
-        id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
-      }
+      ...selectedContact,
+      id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
+    }
     : null;
 
-  
+
 
   const {
     loading,
@@ -78,10 +78,10 @@ export default function ChatScreen({ onChatModeChange }: Props) {
     filteredConversations,
     getInitials,
     formatLastMessageTime,
-  } = useContacts({ 
-    includePatients: selectedStaff ? true : false, 
-    includeDoctors: false, 
-    includeStaff: true 
+  } = useContacts({
+    includePatients: selectedStaff ? true : false,
+    includeDoctors: false,
+    includeStaff: true
   });
 
   const {
@@ -104,7 +104,7 @@ export default function ChatScreen({ onChatModeChange }: Props) {
     setSelectedContact(contact);
     if (isMobile) onChatModeChange?.(true);
   };
-  
+
   const handleStaffSelect = (staff: Staff | null) => {
     setSelectedStaff(staff);
     setSelectedContact(null); // Clear selected contact when staff changes
@@ -116,10 +116,9 @@ export default function ChatScreen({ onChatModeChange }: Props) {
     if (isMobile) onChatModeChange?.(false);
   };
 
-  const handleCall = () => {
-    console.log('[ChatScreen.web] Call button clicked. FixedContact:', fixedContact);
+  const handleVideoCall = () => {
+    console.log('[ChatScreen.web] Video call button clicked. FixedContact:', fixedContact);
     if (fixedContact?.id) {
-      console.log('[ChatScreen.web] Attempting to navigate to DoctorCall with targetId:', fixedContact.id);
       try {
         // @ts-ignore
         navigation.navigate('DoctorCall', {
@@ -131,8 +130,23 @@ export default function ChatScreen({ onChatModeChange }: Props) {
         console.error('[ChatScreen.web] Navigation error:', error);
         alert('Call feature is not available on web yet. Please use the mobile app.');
       }
-    } else {
-      console.error('[ChatScreen.web] Cannot start call: fixedContact.id is missing', fixedContact);
+    }
+  };
+
+  const handleAudioCall = () => {
+    console.log('[ChatScreen.web] Audio call button clicked. FixedContact:', fixedContact);
+    if (fixedContact?.id) {
+      try {
+        // @ts-ignore
+        navigation.navigate('DoctorCall', {
+          targetId: fixedContact.id,
+          targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
+          type: 'audio'
+        });
+      } catch (error) {
+        console.error('[ChatScreen.web] Navigation error:', error);
+        alert('Call feature is not available on web yet. Please use the mobile app.');
+      }
     }
   };
 
@@ -141,7 +155,7 @@ export default function ChatScreen({ onChatModeChange }: Props) {
     if (!selectedContact) {
       return (
         <View style={styles.container}>
-          <StaffSelector 
+          <StaffSelector
             selectedStaff={selectedStaff}
             onStaffSelect={handleStaffSelect}
           />
@@ -169,7 +183,7 @@ export default function ChatScreen({ onChatModeChange }: Props) {
 
     return (
       <View style={{ flex: 1 }}>
-        <StaffSelector 
+        <StaffSelector
           selectedStaff={selectedStaff}
           onStaffSelect={handleStaffSelect}
           disabled={!!selectedContact}
@@ -188,7 +202,8 @@ export default function ChatScreen({ onChatModeChange }: Props) {
           isTyping={isTyping}
           messagesEndRef={messagesEndRef}
           onBack={handleBack}
-          onCall={handleCall}
+          onVideoCall={handleVideoCall}
+          onAudioCall={handleAudioCall}
           onChangeMessage={setNewMessage}
           onSend={sendMessage}
           formatTime={formatTime}
@@ -202,7 +217,7 @@ export default function ChatScreen({ onChatModeChange }: Props) {
   return (
     <View style={styles.desktopWrap}>
       <View style={styles.leftPanel}>
-        <StaffSelector 
+        <StaffSelector
           selectedStaff={selectedStaff}
           onStaffSelect={handleStaffSelect}
         />
@@ -240,7 +255,8 @@ export default function ChatScreen({ onChatModeChange }: Props) {
             onLoadMore={loadMoreMessages}
             isTyping={isTyping}
             messagesEndRef={messagesEndRef}
-            onCall={handleCall}
+            onVideoCall={handleVideoCall}
+            onAudioCall={handleAudioCall}
             onChangeMessage={setNewMessage}
             onSend={sendMessage}
             formatTime={formatTime}

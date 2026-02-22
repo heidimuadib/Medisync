@@ -1,13 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, useWindowDimensions, TouchableOpacity, RefreshControl, TextInput, Modal, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  useWindowDimensions,
+  TouchableOpacity,
+  RefreshControl,
+  Modal,
+  Platform,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { 
-  Clock, 
-  Megaphone, 
-  SkipForward, 
-  CheckCircle2, 
-  XCircle 
+import {
+  Clock,
+  Megaphone,
+  SkipForward,
+  CheckCircle2,
+  XCircle,
+  Users,
+  Stethoscope,
+  Plus,
+  ArrowRight,
+  CheckCircle,
 } from 'lucide-react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
@@ -22,6 +39,42 @@ import { MediSyncColors, commonStyles, getRoleBackgroundColor } from '../../them
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import { appointmentTheme } from '../../../shared_appointments/theme';
 
+/* ── Design tokens ─────────────────────────────────────────────── */
+const BRAND = {
+  indigo: '#6366f1',
+  indigoDark: '#4f46e5',
+  indigoDeep: '#4338ca',
+  indigoLight: '#e0e7ff',
+  indigoMid: '#818cf8',
+  bg: '#f1f5f9',
+  surface: '#ffffff',
+  surfaceAlt: '#f8fafc',
+  border: '#e2e8f0',
+  text: '#0f172a',
+  textSecondary: '#64748b',
+  textMuted: '#94a3b8',
+  amber: '#f59e0b',
+  amberLight: '#fef3c7',
+  purple: '#8b5cf6',
+  purpleLight: '#f3e8ff',
+  emerald: '#10b981',
+  emeraldLight: '#d1fae5',
+  red: '#ef4444',
+  redLight: '#fee2e2',
+  sky: '#0ea5e9',
+  skyLight: '#e0f2fe',
+};
+
+const STATUS_CONFIG: Record<string, { label: string; color: string; light: string; borderColor: string }> = {
+  WAITING: { label: 'Waiting', color: BRAND.amber, light: BRAND.amberLight, borderColor: '#fbbf24' },
+  ARRIVED: { label: 'Arrived', color: BRAND.sky, light: BRAND.skyLight, borderColor: BRAND.sky },
+  CALLING: { label: 'Calling', color: BRAND.purple, light: BRAND.purpleLight, borderColor: BRAND.purple },
+  SERVING: { label: 'In Consult', color: BRAND.emerald, light: BRAND.emeraldLight, borderColor: BRAND.emerald },
+  SKIPPED: { label: 'Skipped', color: BRAND.red, light: BRAND.redLight, borderColor: BRAND.red },
+  DONE: { label: 'Finished', color: '#64748b', light: '#f1f5f9', borderColor: '#cbd5e1' },
+  CANCELLED: { label: 'Cancelled', color: BRAND.red, light: BRAND.redLight, borderColor: BRAND.red },
+};
+
 const getRelationshipLabel = (relationship: string): string => {
   switch (relationship?.toUpperCase()) {
     case 'SELF': return 'Self';
@@ -35,6 +88,24 @@ const getRelationshipLabel = (relationship: string): string => {
   }
 };
 
+/* ── Stat Card Component ───────────────────────────────────────── */
+interface StatCardProps {
+  icon: React.ReactNode;
+  count: number;
+  label: string;
+  iconBg: string;
+  iconColor: string;
+  countColor: string;
+}
+const StatCard = ({ icon, count, label, iconBg, iconColor, countColor }: StatCardProps) => (
+  <View style={styles.statCard}>
+    <View style={[styles.statIconBox, { backgroundColor: iconBg }]}>{icon}</View>
+    <Text style={[styles.statCount, { color: countColor }]}>{count}</Text>
+    <Text style={styles.statLabel}>{label}</Text>
+  </View>
+);
+
+/* ── Main Component ─────────────────────────────────────────────── */
 export default function StaffQueueContainer() {
   const { user } = useAuth();
   const { socket, isConnected } = useSocket();
@@ -42,17 +113,9 @@ export default function StaffQueueContainer() {
   const insets = useSafeAreaInsets();
   const staffId = user?.id || '';
 
-  // Responsive breakpoints
   const isMobile = width < 768;
-  const isTablet = width >= 768 && width < 1024;
-  const isDesktop = width >= 1024;
 
-  // State for real-time updates
-  const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
   const [refreshing, setRefreshing] = useState(false);
-  
-  // Advanced UI state
-  const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'active' | 'history' | 'consultation'>('active');
   const [filterDropdownOpen, setFilterDropdownOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<any>(null);
@@ -62,1137 +125,602 @@ export default function StaffQueueContainer() {
   const [selectedDoctorForQueue, setSelectedDoctorForQueue] = useState<any>(null);
   const [patientInfoForQueue, setPatientInfoForQueue] = useState<any>(null);
 
-  const {
-    queue,
-    stats,
-    loading,
-    error,
-    filters,
-    setFilters,
-    refreshQueue,
-  } = useStaffQueue({}, { autoRefresh: false, refreshInterval: 30000 });
+  const { queue, stats, loading, error, refreshQueue } = useStaffQueue(
+    {},
+    { autoRefresh: false, refreshInterval: 30000 }
+  );
+  const { loading: actionLoading } = useQueueActions(UserRole.STAFF);
 
-  // Removed verbose debug logs
-
-  const {
-    loading: actionLoading,
-  } = useQueueActions(UserRole.STAFF);
-
-  // Categorized queue entries
-  const waiting = useMemo(() => {
-    return queue.filter((q: any) => q.status === QueueStatus.WAITING);
-  }, [queue]);
-  
-  const called = useMemo(() => {
-    return queue.filter((q: any) => q.status === QueueStatus.CALLING);
-  }, [queue]);
-  
+  /* Categorize */
+  const waiting = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.WAITING), [queue]);
+  const called = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.CALLING), [queue]);
   const skipped = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.SKIPPED), [queue]);
   const inConsultation = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.SERVING), [queue]);
   const arrived = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.ARRIVED), [queue]);
   const finished = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.DONE), [queue]);
-  const cancelled = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.CANCELLED), [queue]);
 
-  // Tab-based filtering with search
+  /* Tab filtered queue */
   const filteredQueue = useMemo(() => {
     let filtered = [...queue];
-    
-    // Filter by active tab
+
     if (activeTab === 'active') {
-      filtered = filtered.filter((entry: any) => 
-        entry.status === QueueStatus.WAITING ||
-        entry.status === QueueStatus.ARRIVED ||
-        entry.status === QueueStatus.CALLING ||
-        entry.status === QueueStatus.SERVING ||
-        entry.status === QueueStatus.SKIPPED
+      filtered = filtered.filter((e: any) =>
+        [QueueStatus.WAITING, QueueStatus.ARRIVED, QueueStatus.CALLING, QueueStatus.SERVING, QueueStatus.SKIPPED].includes(e.status)
       );
     } else if (activeTab === 'history') {
-      filtered = filtered.filter((entry: any) =>
-        entry.status === QueueStatus.DONE ||
-        entry.status === QueueStatus.CANCELLED
-      );
+      filtered = filtered.filter((e: any) => [QueueStatus.DONE, QueueStatus.CANCELLED].includes(e.status));
     } else if (activeTab === 'consultation') {
-      filtered = filtered.filter((entry: any) =>
-        entry.status === QueueStatus.SERVING ||
-        entry.status === QueueStatus.DONE
-      );
+      filtered = filtered.filter((e: any) => [QueueStatus.SERVING, QueueStatus.DONE].includes(e.status));
     }
-    
-    // Apply search query
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter((entry: any) =>
-        `${entry.patient.firstName} ${entry.patient.lastName}`.toLowerCase().includes(query) ||
-        entry.patient.email?.toLowerCase().includes(query) ||
-        entry.queueNumber.toString().includes(query) ||
-        entry.reasonForVisit?.toLowerCase().includes(query)
-      );
-    }
-    
     return filtered;
-  }, [queue, activeTab, searchQuery]);
+  }, [queue, activeTab]);
 
-  // Real-time socket listeners with debouncing
+  /* Sorted display queue */
+  const displayQueue = useMemo(() => {
+    const notSkipped = [...filteredQueue].filter(e => e.status !== 'SKIPPED').sort((a, b) => Number(a.queueNumber) - Number(b.queueNumber));
+    const sk = [...filteredQueue].filter(e => e.status === 'SKIPPED').sort((a, b) => Number(a.queueNumber) - Number(b.queueNumber));
+    return notSkipped.concat(sk);
+  }, [filteredQueue]);
+
+  /* Socket refresh */
   useEffect(() => {
     if (!socket || !isConnected) return;
-
-    let refreshTimeout: ReturnType<typeof setTimeout>;
-
-    const debouncedRefresh = () => {
-      clearTimeout(refreshTimeout);
-      refreshTimeout = setTimeout(() => {
-        setLastUpdate(new Date());
-        refreshQueue();
-      }, 500); // 500ms debounce
-    };
-
-    const handleQueueUpdate = (data: any) => {
-      debouncedRefresh();
-    };
-
-    const handlePatientJoined = (data: any) => {
-      debouncedRefresh();
-    };
-
-    const handlePatientLeft = (data: any) => {
-      debouncedRefresh();
-    };
-
-    const handleStatusChange = (data: any) => {
-      debouncedRefresh();
-    };
-
-    // Listen for queue events
-    socket.on('queue:update', handleQueueUpdate);
-    socket.on('queue:patient_joined', handlePatientJoined);
-    socket.on('queue:patient_left', handlePatientLeft);
-    socket.on('queue:status:changed', handleStatusChange);
-
+    let t: ReturnType<typeof setTimeout>;
+    const debounced = () => { clearTimeout(t); t = setTimeout(() => refreshQueue(), 500); };
+    socket.on('queue:update', debounced);
+    socket.on('queue:patient_joined', debounced);
+    socket.on('queue:patient_left', debounced);
+    socket.on('queue:status:changed', debounced);
     return () => {
-      clearTimeout(refreshTimeout);
-      socket.off('queue:update', handleQueueUpdate);
-      socket.off('queue:patient_joined', handlePatientJoined);
-      socket.off('queue:patient_left', handlePatientLeft);
-      socket.off('queue:status:changed', handleStatusChange);
+      clearTimeout(t);
+      socket.off('queue:update', debounced);
+      socket.off('queue:patient_joined', debounced);
+      socket.off('queue:patient_left', debounced);
+      socket.off('queue:status:changed', debounced);
     };
   }, [socket, isConnected, refreshQueue]);
 
-
-  // Handle refresh
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     await refreshQueue();
-    setLastUpdate(new Date());
     setRefreshing(false);
   }, [refreshQueue]);
 
-  // Helper functions
   const handleEntryPress = useCallback((entry: any) => {
     setSelectedEntry(entry);
     setShowEntryModal(true);
   }, []);
 
-  const handleAddQueue = useCallback(() => {
-    setShowAddQueueModal(true);
-  }, []);
-
-  // Queue Management Actions
-  const handleCallPatient = useCallback(async (queueEntryId: string) => {
-    try {
-      const result = await queueService.callPatient(queueEntryId);
-      await refreshQueue();
-    } catch (error: unknown) {
-      console.error('Error calling patient:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      Alert.alert('Error', `Failed to call patient: ${errorMessage}`);
-    }
+  /* Actions */
+  const handleCallPatient = useCallback(async (id: string) => {
+    try { await queueService.callPatient(id); await refreshQueue(); }
+    catch (e: any) { Alert.alert('Error', `Failed to call patient: ${e.message}`); }
   }, [refreshQueue]);
 
-  const handleRecallPatient = useCallback(async (queueEntryId: string) => {
-    try {
-      const result = await queueService.recallPatient(queueEntryId);
-      await refreshQueue();
-    } catch (error: unknown) {
-      console.error('Error recalling patient:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      Alert.alert('Error', `Failed to recall patient: ${errorMessage}`);
-    }
+  const handleRecallPatient = useCallback(async (id: string) => {
+    try { await queueService.recallPatient(id); await refreshQueue(); }
+    catch (e: any) { Alert.alert('Error', `Failed to recall: ${e.message}`); }
   }, [refreshQueue]);
 
-  const handleMarkAsDone = useCallback(async (queueEntryId: string) => {
-    try {
-      await queueService.markPatientAsDone(queueEntryId);
-      await refreshQueue();
-    } catch (error: unknown) {
-      console.error('Error marking patient as done:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      Alert.alert('Error', `Failed to mark patient as done: ${errorMessage}`);
-    }
+  const handleMarkAsDone = useCallback(async (id: string) => {
+    try { await queueService.markPatientAsDone(id); await refreshQueue(); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
-  const handleMarkAsNoShow = useCallback(async (queueEntryId: string) => {
-    try {
-      await queueService.markPatientAsNoShow(queueEntryId);
-      await refreshQueue();
-    } catch (error: unknown) {
-      console.error('Error marking patient as no show:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      Alert.alert('Error', `Failed to mark patient as no show: ${errorMessage}`);
-    }
+  const handleMarkAsNoShow = useCallback(async (id: string) => {
+    try { await queueService.markPatientAsNoShow(id); await refreshQueue(); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
-  const handleMarkAsArrived = useCallback(async (queueEntryId: string) => {
-    try {
-      await queueService.markPatientAsArrived(queueEntryId);
-      await refreshQueue();
-    } catch (error: unknown) {
-      console.error('Error marking patient as arrived:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      Alert.alert('Error', `Failed to mark patient as arrived: ${errorMessage}`);
-    }
+  const handleMarkAsArrived = useCallback(async (id: string) => {
+    try { await queueService.markPatientAsArrived(id); await refreshQueue(); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
-  const handleSkipPatient = useCallback(async (queueEntryId: string) => {
-    try {
-      await queueService.skipPatient(queueEntryId);
-      await refreshQueue();
-    } catch (error: unknown) {
-      console.error('Error skipping patient:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      Alert.alert('Error', `Failed to skip patient: ${errorMessage}`);
-    }
+  const handleSkipPatient = useCallback(async (id: string) => {
+    try { await queueService.skipPatient(id); await refreshQueue(); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
-  const handleFinishConsultation = useCallback(async (queueEntryId: string) => {
-    try {
-      await queueService.finishConsultation(queueEntryId);
-      await refreshQueue();
-    } catch (error: unknown) {
-      console.error('Error finishing consultation:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      Alert.alert('Error', `Failed to finish consultation: ${errorMessage}`);
-    }
+  const handleFinishConsultation = useCallback(async (id: string) => {
+    try { await queueService.finishConsultation(id); await refreshQueue(); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case QueueStatus.WAITING: return '#f59e0b';
-      case QueueStatus.CALLING: return '#8b5cf6';
-      case QueueStatus.SERVING: return '#10b981';
-      case QueueStatus.DONE: return '#6b7280';
-      case QueueStatus.CANCELLED: return '#ef4444';
-      default: return '#6b7280';
-    }
-  };
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case QueueStatus.WAITING: return 'Waiting';
-      case QueueStatus.ARRIVED: return 'Arrived';
-      case QueueStatus.CALLING: return 'Called';
-      case QueueStatus.SERVING: return 'In Consultation';
-      case QueueStatus.SKIPPED: return 'Skipped';
-      case QueueStatus.DONE: return 'Finished';
-      case QueueStatus.CANCELLED: return 'Cancelled';
-      default: return status;
-    }
-  };
-
-
+  /* ── Render ──────────────────────────────────────────────────── */
   return (
-    <View style={[
-      styles.container,
-      Platform.OS !== 'web' && {
-        paddingTop: Math.max(insets.top, 8),
-        paddingBottom: Math.max(insets.bottom, 8),
-      }
-    ]}>
-      <View style={[Platform.OS === 'web' && styles.contentWebOuter, Platform.OS !== 'web' && styles.contentNative]}>
-        <View style={Platform.OS === 'web' ? styles.contentWebInner : styles.contentNativeInner}>
-      {/* Statistics Dashboard */}
-        <View style={[styles.statsGrid, isMobile ? styles.statsGridMobile : styles.statsGridWeb]}>
-          {/* Waiting */}
-          <View style={[
-            styles.statCard, 
-            isMobile ? styles.statCardMobile : styles.statCardWeb, 
-            { backgroundColor: '#ffffff', shadowColor: '#000' }
-          ]}>
-            <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: '#FEF3C7' }]}>
-                <Clock size={14} {...({ color: '#f59e0b', strokeWidth: 2.5 } as any)} />
+    <View
+      style={[
+        styles.root,
+        Platform.OS !== 'web' && {
+          paddingTop: Math.max(insets.top, 0),
+          paddingBottom: Math.max(insets.bottom, 0),
+        },
+      ]}
+    >
+      <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
+        <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
+
+          {/* ── Header & Stats Wrapper ── */}
+          <View style={styles.headerStatsContainer}>
+            {/* ── Header ── */}
+            <View style={styles.pageHeader}>
+              <View style={styles.pageHeaderLeft}>
+                <Text style={styles.pageTitle}>Queue Management</Text>
+                <Text style={styles.pageSubtitle}>Monitor and manage today's patient queue</Text>
               </View>
-              <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#f59e0b' }]}>{waiting.length}</Text>
             </View>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#f59e0b' }]}>Waiting</Text>
-          </View>
 
-          {/* Called */}
-          <View style={[
-            styles.statCard, 
-            isMobile ? styles.statCardMobile : styles.statCardWeb, 
-            { backgroundColor: '#ffffff', shadowColor: '#000' }
-          ]}>
-            <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: '#F3E8FF' }]}>
-                <Megaphone size={14} {...({ color: '#8b5cf6', strokeWidth: 2.5 } as any)} />
-              </View>
-              <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#8b5cf6' }]}>{called.length}</Text>
-            </View>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#8b5cf6' }]}>Called</Text>
-          </View>
-
-          {/* Skipped */}
-          <View style={[
-            styles.statCard, 
-            isMobile ? styles.statCardMobile : styles.statCardWeb, 
-            { backgroundColor: '#ffffff', shadowColor: '#000' }
-          ]}>
-            <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: '#FFF7ED' }]}>
-                <SkipForward size={14} {...({ color: '#f59e0b', strokeWidth: 2.5 } as any)} />
-              </View>
-              <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#f59e0b' }]}>{skipped.length}</Text>
-            </View>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#f59e0b' }]}>Skipped</Text>
-          </View>
-
-          {/* Finished */}
-          <View style={[
-            styles.statCard, 
-            isMobile ? styles.statCardMobile : styles.statCardWeb, 
-            { backgroundColor: '#ffffff', shadowColor: '#000' }
-          ]}>
-            <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: '#DCFCE7' }]}>
-                <CheckCircle2 size={14} {...({ color: '#10b981', strokeWidth: 2.5 } as any)} />
-              </View>
-              <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#10b981' }]}>{finished.length}</Text>
-            </View>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#10b981' }]}>Finished</Text>
-          </View>
-
-          {/* Cancelled */}
-          <View style={[
-            styles.statCard, 
-            isMobile ? styles.statCardMobile : styles.statCardWeb, 
-            { backgroundColor: '#ffffff', shadowColor: '#000' }
-          ]}>
-            <View style={styles.statCardHeader}>
-              <View style={[styles.statIconBox, { backgroundColor: '#FEE2E2' }]}>
-                <XCircle size={14} {...({ color: '#ef4444', strokeWidth: 2.5 } as any)} />
-              </View>
-              <Text style={[styles.statNumber, isMobile && styles.statNumberMobile, { color: '#ef4444' }]}>{stats.cancelled || 0}</Text>
-            </View>
-            <Text style={[styles.statLabel, isMobile && styles.statLabelMobile, { color: '#ef4444' }]}>Cancelled</Text>
-          </View>
-        </View>
-
-      {/* Search and Action Bar */}
-      <View style={styles.searchFilterBar}>
-        {/* Now Serving Card */}
-        <View style={styles.nowServingCard}>
-          <View style={styles.nowServingContent}>
-            <View style={styles.nowServingIcon}>
-              <Text style={styles.nowServingIconText}>🎯</Text>
-            </View>
-            <View style={styles.nowServingInfo}>
-              <Text style={styles.nowServingLabel}>Now Serving</Text>
-              <Text style={styles.nowServingNumber}>
-                {inConsultation.length > 0 ? `MS-${inConsultation[0]?.queueNumber || 'N/A'}` : 'None'}
-              </Text>
+            {/* ── Stat Cards ── */}
+            <View style={styles.statsRow}>
+              <StatCard
+                icon={<Clock size={16} strokeWidth={2.5} {...{ color: BRAND.amber } as any} />}
+                count={waiting.length}
+                label="Waiting"
+                iconBg={BRAND.amberLight}
+                iconColor={BRAND.amber}
+                countColor={BRAND.amber}
+              />
+              <StatCard
+                icon={<Megaphone size={16} strokeWidth={2.5} {...{ color: BRAND.purple } as any} />}
+                count={called.length}
+                label="Called"
+                iconBg={BRAND.purpleLight}
+                iconColor={BRAND.purple}
+                countColor={BRAND.purple}
+              />
+              <StatCard
+                icon={<SkipForward size={16} strokeWidth={2.5} {...{ color: "#f97316" } as any} />}
+                count={skipped.length}
+                label="Skipped"
+                iconBg="#fff7ed"
+                iconColor="#f97316"
+                countColor="#f97316"
+              />
+              <StatCard
+                icon={<CheckCircle2 size={16} strokeWidth={2.5} {...{ color: BRAND.emerald } as any} />}
+                count={finished.length}
+                label="Done"
+                iconBg={BRAND.emeraldLight}
+                iconColor={BRAND.emerald}
+                countColor={BRAND.emerald}
+              />
+              <StatCard
+                icon={<XCircle size={16} strokeWidth={2.5} {...{ color: BRAND.red } as any} />}
+                count={stats.cancelled || 0}
+                label="Cancelled"
+                iconBg={BRAND.redLight}
+                iconColor={BRAND.red}
+                countColor={BRAND.red}
+              />
             </View>
           </View>
-          <View style={styles.queueStatusInfo}>
-            <Text style={styles.queueStatusText}>
-              {waiting.length} waiting • {finished.length} completed
-            </Text>
-          </View>
-        </View>
 
-        <View style={styles.searchRow}>
-          <TouchableOpacity
-            style={styles.filterDropdownTrigger}
-            onPress={() => setFilterDropdownOpen(true)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.filterDropdownText}>
-              {activeTab === 'active' ? 'Active' : activeTab === 'history' ? 'History' : 'Consultation'}
-            </Text>
-            <MaterialIcons name="keyboard-arrow-down" size={20} color="#64748b" />
-          </TouchableOpacity>
-        
-        <TouchableOpacity 
-            style={styles.addQueueButton} 
-            onPress={handleAddQueue}
-        >
-            <Text style={styles.addQueueButtonText}>Add Queue</Text>
-            <Text style={styles.addQueueIcon}>➕</Text>
-        </TouchableOpacity>
-            </View>
-          </View>
-          
-
-      {/* Error States */}
-      {!staffId && <Text style={styles.error}>Missing staff ID (user context not loaded)</Text>}
-      {error && <Text style={styles.error}>{error.message}</Text>}
-
-      <ScrollView 
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            colors={['#3b82f6']}
-            tintColor="#3b82f6"
-          />
-        }
-        showsVerticalScrollIndicator={false}
-      >
-        {loading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#3b82f6" />
-            <Text style={styles.loadingText}>Loading queue data...</Text>
-          </View>
-        ) : (
-          <>
-            {/* Queue Entries */}
-            <View style={styles.queueContainer}>
-                {searchQuery && (
-                <View style={styles.queueHeader}>
-                  <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearFiltersSmall}>
-                    <Text style={styles.clearFiltersSmallText}>Clear Search</Text>
-                  </TouchableOpacity>
-              </View>
-              )}
-              
-              {filteredQueue.length === 0 ? (
-                <View style={styles.emptyState}>
-                  <Text style={styles.emptyIcon}>📋</Text>
-                  <Text style={styles.emptyTitle}>
-                    {queue.length === 0 ? 'No Queue Entries' : 'No Matching Entries'}
-                  </Text>
-                  <Text style={styles.emptyDescription}>
-                    {queue.length === 0 
-                      ? 'No patients are currently in the queue'
-                      : 'Try adjusting your search or filter criteria'
-                    }
+          {/* Search and Action Bar */}
+          <View style={styles.searchFilterBar}>
+            {/* Now Serving Card */}
+            <View style={styles.nowServingCard}>
+              <View style={styles.nowServingContent}>
+                <View style={styles.nowServingIcon}>
+                  <Text style={styles.nowServingIconText}>🎯</Text>
+                </View>
+                <View style={styles.nowServingInfo}>
+                  <Text style={styles.nowServingLabel}>Now Serving</Text>
+                  <Text style={styles.nowServingNumber}>
+                    {inConsultation.length > 0 ? `MS-${inConsultation[0]?.queueNumber || 'N/A'}` : 'None'}
                   </Text>
                 </View>
-              ) : (
-                <View style={styles.queueList}>
-                  {(() => {
-                    const QueueStatus = {
-                      SKIPPED: 'SKIPPED',
-                    };
-                    const notSkipped = [...filteredQueue].filter(e => e.status !== QueueStatus.SKIPPED).sort((a, b) => Number(a.queueNumber) - Number(b.queueNumber));
-                    const skipped = [...filteredQueue].filter(e => e.status === QueueStatus.SKIPPED).sort((a, b) => Number(a.queueNumber) - Number(b.queueNumber));
-                    const allEntries = notSkipped.concat(skipped);
-                    return (
-                      <>
-                        {allEntries.map((entry, index) => (
-                          <TouchableOpacity 
-                            key={entry.id} 
-                            style={[styles.queueCard, index < allEntries.length - 1 && styles.queueCardSpacing]}
-                            onPress={() => handleEntryPress(entry)}
-                            activeOpacity={0.7}
-                          >
-                        <View style={styles.cardHeader}>
-                          <View style={styles.queueNumberContainer}>
-                            <Text style={styles.queueNumberLabel}>#</Text>
-                            <Text style={styles.queueNumber}>MS-{entry.queueNumber}</Text>
-                          </View>
-                          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(entry.status) }]}>
-                            <Text style={styles.statusText}>{getStatusText(entry.status)}</Text>
-                          </View>
-                        </View>
-                        <View style={styles.cardContent}>
-                          {/* Patient Information Section */}
-                          <View style={styles.patientInfoRow}>
-                            <ProfileImage 
-                              user={entry.patient} 
-                              size={48} 
-                              backgroundColor={appointmentTheme.colors.primary}
-                              textColor={appointmentTheme.colors.white}
-                              showBorder={true}
-                              borderColor={appointmentTheme.colors.primary}
-                            />
-                            <View style={styles.patientTextInfo}>
-                          <View style={styles.patientNameRow}>
-                          <Text style={styles.patientName}>
+              </View>
+              <View style={styles.queueStatusInfo}>
+                <Text style={styles.queueStatusText}>
+                  {waiting.length} waiting • {finished.length} completed
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.actionsContainer}>
+              <View style={styles.searchRow}>
+                <TouchableOpacity
+                  style={styles.filterDropdownTrigger}
+                  onPress={() => setFilterDropdownOpen(true)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.filterDropdownText}>
+                    {activeTab === 'active' ? 'Active' : activeTab === 'history' ? 'History' : 'Consultation'}
+                  </Text>
+                  <MaterialIcons name="keyboard-arrow-down" size={20} color="#64748b" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.addQueueButton}
+                  onPress={() => setShowAddQueueModal(true)}
+                >
+                  <Text style={styles.addQueueButtonText}>Add Queue</Text>
+                  <Text style={styles.addQueueIcon}>➕</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+
+          {/* ── Error ── */}
+          {error && <Text style={styles.errorText}>{error.message}</Text>}
+
+          {/* ── Queue List ── */}
+          <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={[
+              styles.scrollContent,
+              Platform.OS !== 'web' && { paddingBottom: Math.max(insets.bottom + 24, 40) },
+            ]}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
+                colors={[BRAND.indigo]}
+                tintColor={BRAND.indigo}
+              />
+            }
+            showsVerticalScrollIndicator={false}
+          >
+            {loading ? (
+              <View style={styles.loadingBox}>
+                <ActivityIndicator size="large" color={BRAND.indigo} />
+                <Text style={styles.loadingText}>Loading queue…</Text>
+              </View>
+            ) : displayQueue.length === 0 ? (
+              <View style={styles.emptyBox}>
+                <View style={styles.emptyIconWrap}>
+                  <Users size={40} strokeWidth={1.5} {...{ color: BRAND.indigoMid } as any} />
+                </View>
+                <Text style={styles.emptyTitle}>No Queue Entries</Text>
+                <Text style={styles.emptyDesc}>
+                  {queue.length === 0
+                    ? 'No patients are currently in the queue'
+                    : 'No entries match the selected filter'}
+                </Text>
+              </View>
+            ) : (
+              displayQueue.map((entry, index) => {
+                const cfg = STATUS_CONFIG[entry.status] ?? STATUS_CONFIG['DONE'];
+                const initials = `${entry.patient.firstName?.[0] ?? ''}${entry.patient.lastName?.[0] ?? ''}`.toUpperCase();
+                const isDependent = entry.patient.relationshipToUser && entry.patient.relationshipToUser !== 'SELF';
+                const isPartial = (entry as any).createdByStaffId || !entry.patient.userId;
+
+                return (
+                  <TouchableOpacity
+                    key={entry.id}
+                    style={[styles.queueCard, { borderLeftColor: cfg.color }, index < displayQueue.length - 1 && styles.queueCardSpacing]}
+                    onPress={() => handleEntryPress(entry)}
+                    activeOpacity={0.75}
+                  >
+                    {/* Card Top */}
+                    <View style={styles.cardTop}>
+                      {/* Queue Number */}
+                      <View style={[styles.queueNumBadge, { backgroundColor: BRAND.indigoLight }]}>
+                        <Text style={styles.queueNumText}>MS-{entry.queueNumber}</Text>
+                      </View>
+
+                      {/* Status Pill */}
+                      <View style={[styles.statusPill, { backgroundColor: cfg.light }]}>
+                        <View style={[styles.statusDot, { backgroundColor: cfg.color }]} />
+                        <Text style={[styles.statusPillText, { color: cfg.color }]}>{cfg.label}</Text>
+                      </View>
+                    </View>
+
+                    {/* Patient Row */}
+                    <View style={styles.patientRow}>
+                      <ProfileImage
+                        user={entry.patient}
+                        size={44}
+                        backgroundColor={BRAND.indigo}
+                        textColor="#ffffff"
+                        showBorder={true}
+                        borderColor={BRAND.indigoLight}
+                      />
+                      <View style={styles.patientInfo}>
+                        <View style={styles.patientNameRow}>
+                          <Text style={styles.patientName} numberOfLines={1}>
                             {entry.patient.firstName} {entry.patient.lastName}
                           </Text>
-                            {/* Show "Partial Email" badge if created by staff or patient has no user_id */}
-                            {((entry as any).createdByStaffId || !entry.patient.userId) && entry.patient.email && (
-                              <View style={styles.partialEmailBadge}>
-                                <MaterialIcons name="info" size={10} color="#F59E0B" />
-                                <Text style={styles.partialEmailBadgeText}>Partial</Text>
-                              </View>
-                            )}
-                          </View>
-                              <View style={styles.patientMetaRow}>
-                                <MaterialIcons name="email" size={12} color="#059669" />
-                                <Text style={styles.patientEmail} numberOfLines={1}>
-                                  {entry.patient.email || 'No email'}
-                            </Text>
-                              </View>
-                              {/* Show relationship and primary link for dependents */}
-                              {entry.patient.relationshipToUser && entry.patient.relationshipToUser !== 'SELF' && (
-                                <View style={styles.dependentInfoRow}>
-                                  <MaterialIcons name="family-restroom" size={12} color="#8B5CF6" />
-                                  <View style={{ flex: 1 }}>
-                                    <Text style={styles.dependentInfoText}>
-                                      {getRelationshipLabel(entry.patient.relationshipToUser)}
-                                    </Text>
-                                    {entry.patient.primaryUserFirstName && entry.patient.primaryUserLastName && (
-                                      <View style={styles.linkedToContainer}>
-                                        <MaterialIcons name="link" size={12} color="#8B5CF6" />
-                                        <Text style={styles.linkedToText}>
-                                          Linked to: {entry.patient.primaryUserFirstName} {entry.patient.primaryUserLastName}
-                                        </Text>
-                                      </View>
-                                    )}
-                                  </View>
-                                </View>
-                              )}
-                            </View>
-                          </View>
-                          <View style={styles.cardDivider} />
-
-                          {/* Details Grid */}
-                          <View style={styles.detailsGrid}>
-                            <View style={styles.detailGridItem}>
-                              <View style={[styles.detailIconContainer, styles.detailIconType]}>
-                                <MaterialIcons name="event-note" size={14} color="#8B5CF6" />
-                              </View>
-                              <View style={styles.detailTextContainer}>
-                                <Text style={styles.detailLabel}>Type</Text>
-                                <Text style={styles.detailValue}>
-                                  {entry.type === QueueType.WALK_IN ? 'Walk-in' : 'Scheduled'}
-                                </Text>
-                              </View>
-                            </View>
-                            <View style={styles.detailGridItem}>
-                              <View style={[styles.detailIconContainer, styles.detailIconTime]}>
-                                <MaterialIcons name="schedule" size={14} color="#06B6D4" />
-                              </View>
-                              <View style={styles.detailTextContainer}>
-                                <Text style={styles.detailLabel}>Joined</Text>
-                                <Text style={styles.detailValue}>
-                                  {new Date(entry.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                                </Text>
-                              </View>
-                            </View>
-                          </View>
-
-                          {/* Reason for Visit */}
-                          {entry.reasonForVisit && (
-                            <View style={styles.reasonContainer}>
-                              <MaterialIcons name="note" size={14} color="#6366F1" />
-                              <Text style={styles.reasonText} numberOfLines={2}>
-                                {entry.reasonForVisit}
-                              </Text>
+                          {isPartial && entry.patient.email && (
+                            <View style={styles.partialBadge}>
+                              <Text style={styles.partialBadgeText}>Partial</Text>
                             </View>
                           )}
                         </View>
-                      </TouchableOpacity>
-                    ))}
-                      </>
-                    );
-                  })()}
-                </View>
-              )}
-            </View>
-          </>
-        )}
-      </ScrollView>
 
-      {/* Filter Dropdown Modal */}
-      <Modal 
-        visible={filterDropdownOpen} 
-        transparent 
-        animationType="fade" 
-        onRequestClose={() => setFilterDropdownOpen(false)}
-      >
-        <TouchableOpacity 
-          style={styles.modalContainer}
-          activeOpacity={1}
-          onPress={() => setFilterDropdownOpen(false)}
-        >
-          <View style={styles.dropdownMenu} onStartShouldSetResponder={() => true}>
-            <Text style={styles.dropdownTitle}>Filter by</Text>
-            {[
-              { value: 'active', label: 'Active' },
-              { value: 'history', label: 'History' },
-              { value: 'consultation', label: 'Consultation' },
-            ].map((option) => {
-              const isSelected = activeTab === option.value;
-              return (
-              <TouchableOpacity
-                  key={option.value}
-                  style={[
-                    styles.dropdownItem,
-                    isSelected && styles.dropdownItemSelected
-                  ]}
-                onPress={() => {
-                    setActiveTab(option.value as 'active' | 'history' | 'consultation');
-                    setFilterDropdownOpen(false);
-                }}
-                  activeOpacity={0.7}
-              >
-                  <Text style={[
-                    styles.dropdownItemText,
-                    isSelected && styles.dropdownItemTextSelected
-                  ]}>
-                    {option.label}
-                  </Text>
-                  {isSelected && (
-                    <MaterialIcons name="check" size={20} color="#3b82f6" />
-                  )}
-              </TouchableOpacity>
-              );
-            })}
-          </View>
-        </TouchableOpacity>
-      </Modal>
+                        <View style={styles.metaRow}>
+                          <MaterialIcons name="email" size={11} color={BRAND.emerald} />
+                          <Text style={styles.metaText} numberOfLines={1}>
+                            {entry.patient.email || 'No email'}
+                          </Text>
+                        </View>
 
-      {/* Entry Detail Modal */}
-      <StaffQueueuingDetails
-        visible={showEntryModal}
-        onClose={() => setShowEntryModal(false)}
-        selectedEntry={selectedEntry}
-        onMarkAsArrived={handleMarkAsArrived}
-        onSkipPatient={handleSkipPatient}
-        onCallPatient={handleCallPatient}
-        onRecallPatient={handleRecallPatient}
-        onFinishConsultation={handleFinishConsultation}
-        onMarkAsDone={handleMarkAsDone}
-        onMarkAsNoShow={handleMarkAsNoShow}
-      />
+                        {isDependent && (
+                          <View style={styles.metaRow}>
+                            <MaterialIcons name="family-restroom" size={11} color={BRAND.purple} />
+                            <Text style={[styles.metaText, { color: BRAND.purple }]}>
+                              {getRelationshipLabel(entry.patient.relationshipToUser)}
+                              {entry.patient.primaryUserFirstName ? ` · ${entry.patient.primaryUserFirstName} ${entry.patient.primaryUserLastName}` : ''}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    </View>
 
-      {/* Patient Queue Container - reused from patient side */}
-      {showPatientQueue && selectedDoctorForQueue && patientInfoForQueue && (
-        <View style={{ flex: 1, position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000, backgroundColor: '#fff' }}>
-          <PatientQueueContainer 
-            preselectedDoctor={selectedDoctorForQueue}
-            patientInfo={patientInfoForQueue}
-            isStaffMode={true}
-            onClose={() => {
-              setShowPatientQueue(false);
-              setSelectedDoctorForQueue(null);
-              setPatientInfoForQueue(null);
-              refreshQueue();
-            }}
+                    {/* Divider */}
+                    <View style={styles.divider} />
+
+                    {/* Details Grid */}
+                    <View style={styles.detailsGrid}>
+                      <View style={styles.detailItem}>
+                        <View style={[styles.detailIconBox, { backgroundColor: '#8B5CF615' }]}>
+                          <MaterialIcons name="event-note" size={13} color={BRAND.purple} />
+                        </View>
+                        <View>
+                          <Text style={styles.detailLabel}>TYPE</Text>
+                          <Text style={styles.detailValue}>
+                            {entry.type === QueueType.WALK_IN ? 'Walk-in' : 'Scheduled'}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.detailItem}>
+                        <View style={[styles.detailIconBox, { backgroundColor: '#06B6D415' }]}>
+                          <MaterialIcons name="schedule" size={13} color={BRAND.sky} />
+                        </View>
+                        <View>
+                          <Text style={styles.detailLabel}>JOINED</Text>
+                          <Text style={styles.detailValue}>
+                            {new Date(entry.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    {/* Reason */}
+                    {entry.reasonForVisit && (
+                      <View style={styles.reasonBox}>
+                        <MaterialIcons name="note" size={13} color={BRAND.indigo} />
+                        <Text style={styles.reasonText} numberOfLines={2}>
+                          {entry.reasonForVisit}
+                        </Text>
+                      </View>
+                    )}
+
+                    {/* Tap hint */}
+                    <View style={styles.cardFooter}>
+                      <MaterialIcons name="touch-app" size={12} color={BRAND.textMuted} />
+                      <Text style={styles.cardFooterText}>Tap to manage</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })
+            )}
+          </ScrollView>
+
+          {/* ── Filter Dropdown Modal ── */}
+          <Modal
+            visible={filterDropdownOpen}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setFilterDropdownOpen(false)}
+          >
+            <TouchableOpacity
+              style={styles.modalBackdrop}
+              activeOpacity={1}
+              onPress={() => setFilterDropdownOpen(false)}
+            >
+              <View style={styles.dropdownCard} onStartShouldSetResponder={() => true}>
+                <Text style={styles.dropdownTitle}>Filter Queue</Text>
+                {[
+                  { value: 'active', label: 'Active Patients' },
+                  { value: 'history', label: 'History' },
+                  { value: 'consultation', label: 'Consultation' },
+                ].map((opt) => {
+                  const isSelected = activeTab === opt.value;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      style={[styles.dropdownOption, isSelected && styles.dropdownOptionSelected]}
+                      onPress={() => { setActiveTab(opt.value as any); setFilterDropdownOpen(false); }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.dropdownOptionText, isSelected && styles.dropdownOptionTextSelected]}>
+                        {opt.label}
+                      </Text>
+                      {isSelected && <CheckCircle size={16} strokeWidth={2.5} {...{ color: BRAND.indigo } as any} />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </TouchableOpacity>
+          </Modal>
+
+          {/* ── Entry Detail Modal ── */}
+          <StaffQueueuingDetails
+            visible={showEntryModal}
+            onClose={() => setShowEntryModal(false)}
+            selectedEntry={selectedEntry}
+            onMarkAsArrived={handleMarkAsArrived}
+            onSkipPatient={handleSkipPatient}
+            onCallPatient={handleCallPatient}
+            onRecallPatient={handleRecallPatient}
+            onFinishConsultation={handleFinishConsultation}
+            onMarkAsDone={handleMarkAsDone}
+            onMarkAsNoShow={handleMarkAsNoShow}
           />
-        </View>
-      )}
 
-      {/* Enhanced Queue Creation Modal with Email-First Approach */}
-      {!showPatientQueue && (() => {
-        return (
-    <PatientInfoStepper 
-      mode="queue"
-      visible={showAddQueueModal}
-      onSuccess={() => {
-        refreshQueue();
-        setShowAddQueueModal(false);
-              setShowPatientQueue(false);
-      }}
-            onClose={() => {
-              setShowAddQueueModal(false);
-              setShowPatientQueue(false);
-            }}
-            onNavigateToQueue={(doctor, patientInfo) => {
-              // Store selected doctor and patient info, then show patient queue screen
-              setSelectedDoctorForQueue(doctor);
-              setPatientInfoForQueue(patientInfo);
-              setShowAddQueueModal(false);
-              setShowPatientQueue(true);
-            }}
-    />
-        );
-      })()}
+          {/* ── Patient Queue Overlay ── */}
+          {showPatientQueue && selectedDoctorForQueue && patientInfoForQueue && (
+            <View style={styles.fullOverlay}>
+              <PatientQueueContainer
+                preselectedDoctor={selectedDoctorForQueue}
+                patientInfo={patientInfoForQueue}
+                isStaffMode={true}
+                onClose={() => {
+                  setShowPatientQueue(false);
+                  setSelectedDoctorForQueue(null);
+                  setPatientInfoForQueue(null);
+                  refreshQueue();
+                }}
+              />
+            </View>
+          )}
+
+          {/* ── Add Queue Modal ── */}
+          {!showPatientQueue && (
+            <PatientInfoStepper
+              mode="queue"
+              visible={showAddQueueModal}
+              onSuccess={() => { refreshQueue(); setShowAddQueueModal(false); setShowPatientQueue(false); }}
+              onClose={() => { setShowAddQueueModal(false); setShowPatientQueue(false); }}
+              onNavigateToQueue={(doctor, patientInfo) => {
+                setSelectedDoctorForQueue(doctor);
+                setPatientInfoForQueue(patientInfo);
+                setShowAddQueueModal(false);
+                setShowPatientQueue(true);
+              }}
+            />
+          )}
+
         </View>
       </View>
     </View>
   );
 }
 
+/* ── Styles ──────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: BRAND.bg,
   },
-  contentWebOuter: {
+  webOuter: {
     flex: 1,
     alignItems: 'center',
     width: '100%',
   },
-  contentWebInner: {
+  webInner: {
     flex: 1,
     width: '100%',
     maxWidth: 1165,
   },
-  contentNative: {
+  nativeOuter: {
     flex: 1,
     width: '100%',
   },
-  contentNativeInner: {
+  nativeInner: {
     flex: 1,
     width: '100%',
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+
+  /* Header & Stats Container */
+  headerStatsContainer: {
+    backgroundColor: BRAND.surface,
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
+    paddingTop: 16,
+    paddingBottom: 12,
   },
-  headerLeft: {
+  /* Header */
+  pageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingHorizontal: 20,
+    marginBottom: 12,
+  },
+  pageHeaderLeft: {
     flex: 1,
   },
-  headerRight: {
-    alignItems: 'flex-end',
-  },
-  leftTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#0f172a',
+  pageTitle: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: BRAND.text,
+    letterSpacing: -0.5,
     marginBottom: 2,
   },
-  rightTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#3b82f6',
-  },
-  connectionStatus: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    marginBottom: 4,
-  },
-  connectionText: {
+  pageSubtitle: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#ffffff',
-  },
-  lastUpdateText: {
-    fontSize: 11,
-    color: '#64748b',
-  },
-  error: {
-    color: '#ef4444',
-    marginHorizontal: 20,
-    marginTop: 8,
-    textAlign: 'center',
-    fontSize: 14,
+    color: BRAND.textSecondary,
     fontWeight: '500',
   },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 20,
-    paddingTop: appointmentTheme.spacing.xs,
-    paddingBottom: appointmentTheme.spacing.xs,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#64748b',
-    fontWeight: '500',
-  },
-  statsContainer: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 0,
-    borderRadius: 12,
-    marginHorizontal: 20,
-    marginVertical: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#0f172a',
-    marginBottom: 16,
-    letterSpacing: -0.5,
-  },
-  statCard: {
-    flex: 0,
-    flexBasis: '31%',
-    maxWidth: '31%',
-    minWidth: 0,
-    marginHorizontal: 2,
-    marginBottom: 8,
-    padding: 10,
-    borderRadius: 14,
-    borderWidth: 0,
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 3,
-    overflow: 'hidden',
-    minHeight: 72,
-  },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#0f172a',
-    marginBottom: 0,
-    lineHeight: 28,
-    letterSpacing: -0.5,
-    zIndex: 2,
-  },
-  statLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#64748b',
-    textAlign: 'left',
-    lineHeight: 12,
-    textTransform: 'uppercase',
-    marginBottom: 0,
-    marginTop: 8,
-    zIndex: 2,
-  },
-  statCardHeader: {
+
+  /* Stat Cards */
+  statsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-    marginBottom: 0,
-  },
-  statIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    marginVertical: 8,
-  },
-  // Mobile-specific styles for stats (2-column wrapped layout)
-  statsGridMobile: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  statCardMobile: {
-    flex: 1,
-    minWidth: 0,
-    maxWidth: '48%',
-    marginHorizontal: 1,
-    marginBottom: 6,
-    padding: 6,
-    borderRadius: 6,
-  },
-  statNumberMobile: {
-    fontSize: 16,
-  },
-  statLabelMobile: {
-    fontSize: 9,
-    lineHeight: 11,
-  },
-  // Web-specific styles for stats (5 items horizontal in single row)
-  statsGridWeb: {
-    flexDirection: 'row',
-    flexWrap: 'nowrap',
-    justifyContent: 'space-between',
+    paddingHorizontal: 12,
     gap: 8,
   },
-  statCardWeb: {
+  statCard: {
     flex: 1,
-    minWidth: 0,
-    marginHorizontal: 0,
-    marginBottom: 0,
-    padding: 12,
+    backgroundColor: BRAND.surfaceAlt,
     borderRadius: 14,
-  },
-  queueContainer: {
-    marginBottom: 0,
-  },
-  queueList: {
-    gap: appointmentTheme.spacing.sm,
-    // Fallback for older RN versions - gap might not be supported
-  },
-  queueCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: appointmentTheme.borderRadius.md,
-    padding: appointmentTheme.spacing.sm,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 3,
-    borderWidth: 0,
-    // Margin fallback for when gap is not supported
-  },
-  queueCardSpacing: {
-    marginBottom: appointmentTheme.spacing.xs,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
     alignItems: 'center',
-    marginBottom: appointmentTheme.spacing.sm,
-  },
-  queueNumberContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  queueNumberLabel: {
-    fontSize: appointmentTheme.typography.sizes.md,
-    fontWeight: appointmentTheme.typography.weights.semibold,
-    color: appointmentTheme.colors.text.secondary,
-    marginRight: 4,
-  },
-  queueNumber: {
-    fontSize: appointmentTheme.typography.sizes.lg,
-    fontWeight: appointmentTheme.typography.weights.bold,
-    color: appointmentTheme.colors.primary,
-  },
-  statusBadge: {
-    paddingHorizontal: appointmentTheme.spacing.sm,
-    paddingVertical: 4,
-    borderRadius: appointmentTheme.borderRadius.md,
-  },
-  statusText: {
-    fontSize: appointmentTheme.typography.sizes.xs,
-    fontWeight: appointmentTheme.typography.weights.bold,
-    color: '#ffffff',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  cardContent: {
-    marginBottom: 0,
-  },
-  patientInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: appointmentTheme.spacing.sm,
-  },
-  patientTextInfo: {
-    flex: 1,
-    marginLeft: appointmentTheme.spacing.sm,
-  },
-  patientNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 3,
-  },
-  patientName: {
-    fontSize: appointmentTheme.typography.sizes.md,
-    fontWeight: appointmentTheme.typography.weights.bold,
-    color: appointmentTheme.colors.text.primary,
-    lineHeight: 20,
-    flexShrink: 1,
-  },
-  partialEmailBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    gap: 4,
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: BRAND.border,
   },
-  partialEmailBadgeText: {
-    fontSize: 9,
-    fontWeight: appointmentTheme.typography.weights.semibold,
-    color: '#F59E0B',
-    letterSpacing: 0.2,
-  },
-  dependentInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-    marginBottom: 2,
-  },
-  linkedToContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-    marginBottom: 2,
-  },
-  dependentInfoText: {
-    fontSize: appointmentTheme.typography.sizes.xs,
-    color: appointmentTheme.colors.text.secondary,
-    flex: 1,
-  },
-  linkedToText: {
-    fontSize: appointmentTheme.typography.sizes.xs,
-    color: appointmentTheme.colors.primary,
-    fontWeight: appointmentTheme.typography.weights.semibold,
-  },
-  patientMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 2,
-  },
-  patientEmail: {
-    fontSize: appointmentTheme.typography.sizes.sm,
-    color: appointmentTheme.colors.text.secondary,
-    flex: 1,
-  },
-  doctorMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: appointmentTheme.colors.border,
-  },
-  doctorName: {
-    fontSize: appointmentTheme.typography.sizes.sm,
-    fontWeight: appointmentTheme.typography.weights.semibold,
-    color: appointmentTheme.colors.primary,
-  },
-  doctorSpecialization: {
-    fontSize: appointmentTheme.typography.sizes.xs,
-    color: appointmentTheme.colors.text.secondary,
-    fontStyle: 'italic',
-  },
-  cardDivider: {
-    height: 1,
-    backgroundColor: appointmentTheme.colors.border,
-    marginVertical: appointmentTheme.spacing.sm,
-    marginHorizontal: -appointmentTheme.spacing.sm,
-  },
-  detailsGrid: {
-    flexDirection: 'row',
-    gap: appointmentTheme.spacing.sm,
-    marginBottom: appointmentTheme.spacing.xs,
-  },
-  detailGridItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: appointmentTheme.spacing.xs,
-  },
-  detailIconContainer: {
-    width: 28,
-    height: 28,
-    borderRadius: 6,
-    backgroundColor: appointmentTheme.colors.primaryLight,
+  statIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
+    marginBottom: 2,
   },
-  detailIconType: {
-    backgroundColor: '#8B5CF615',
-  },
-  detailIconTime: {
-    backgroundColor: '#06B6D415',
-  },
-  detailTextContainer: {
-    flex: 1,
-  },
-  detailLabel: {
-    fontSize: appointmentTheme.typography.sizes.xs,
-    fontWeight: appointmentTheme.typography.weights.semibold,
-    color: appointmentTheme.colors.text.secondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-    marginBottom: 1,
-  },
-  detailValue: {
-    fontSize: appointmentTheme.typography.sizes.xs,
-    fontWeight: appointmentTheme.typography.weights.semibold,
-    color: appointmentTheme.colors.text.primary,
-    lineHeight: 16,
-  },
-  reasonContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: appointmentTheme.spacing.xs,
-    marginTop: appointmentTheme.spacing.xs,
-    paddingTop: appointmentTheme.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: appointmentTheme.colors.border,
-    backgroundColor: appointmentTheme.colors.background.secondary,
-    padding: appointmentTheme.spacing.xs,
-    borderRadius: appointmentTheme.borderRadius.sm,
-    marginHorizontal: -appointmentTheme.spacing.xs,
-  },
-  reasonText: {
-    flex: 1,
-    fontSize: appointmentTheme.typography.sizes.sm,
-    color: appointmentTheme.colors.text.secondary,
-    fontStyle: 'italic',
-    lineHeight: 18,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 20,
-  },
-  emptyIcon: {
-    fontSize: 48,
-    marginBottom: 16,
-  },
-  emptyTitle: {
+  statCount: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#374151',
-    marginBottom: 8,
-  },
-  emptyDescription: {
-    fontSize: 16,
-    color: '#6b7280',
-    textAlign: 'center',
+    fontWeight: '900',
+    letterSpacing: -0.5,
     lineHeight: 24,
   },
-  
+  statLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: BRAND.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    textAlign: 'center',
+  },
+
+  // Search and Filter Styles
+  searchFilterBar: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    backgroundColor: BRAND.surface,
+    borderRadius: 16,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+    gap: 16,
+    borderWidth: 1,
+    borderColor: BRAND.border,
+  },
   // Now Serving Card Styles
   nowServingCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderRadius: 12,
+    backgroundColor: BRAND.indigoLight,
+    borderRadius: 14,
     padding: 16,
-    borderWidth: 0,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1,
+    borderWidth: 1,
+    borderColor: 'rgba(99, 102, 241, 0.2)', // branding indigo
   },
   nowServingContent: {
     flexDirection: 'row',
@@ -1200,43 +728,56 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   nowServingIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#3b82f6',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: BRAND.indigo,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 14,
+    shadowColor: BRAND.indigo,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
   },
   nowServingIconText: {
-    fontSize: 18,
+    fontSize: 20,
   },
   nowServingInfo: {
     flex: 1,
   },
   nowServingLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#64748b',
-    marginBottom: 2,
+    fontSize: 11,
+    fontWeight: '700',
+    color: BRAND.indigo,
+    marginBottom: 4,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.8,
   },
   nowServingNumber: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#3b82f6',
+    fontSize: 22,
+    fontWeight: '900',
+    color: BRAND.text,
+    letterSpacing: -0.5,
   },
   queueStatusInfo: {
     alignItems: 'flex-end',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
   queueStatusText: {
     fontSize: 11,
-    color: '#9ca3af',
-    fontWeight: '500',
+    color: BRAND.textSecondary,
+    fontWeight: '700',
   },
-  
-  // Search Row Styles
+  // Actions Container
+  actionsContainer: {
+    gap: 12,
+  },
+  // Dropdown & Buttons
   searchRow: {
     flexDirection: 'row',
     gap: 12,
@@ -1245,310 +786,322 @@ const styles = StyleSheet.create({
   filterDropdownTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: BRAND.bg,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 10,
+    borderColor: BRAND.border,
+    borderRadius: 12,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
     gap: 8,
     flex: 1,
-    maxWidth: 150,
   },
   filterDropdownText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-    flex: 1,
-  },
-  
-  // Search and Filter Styles
-  searchFilterBar: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-    borderRadius: 12,
-    marginHorizontal: 20,
-    marginVertical: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-    gap: 12,
-  },
-  searchContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    gap: 8,
-  },
-  dropdownTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginLeft: 8,
-    gap: 6,
-  },
-  dropdownTriggerText: {
-    fontSize: 14,
-    color: '#374151',
-    fontWeight: '600',
-  },
-  dropdownCaret: {
-    fontSize: 12,
-    color: '#6b7280',
-  },
-  modalContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  dropdownOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-  dropdownMenu: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    ...appointmentTheme.shadows.lg,
-    zIndex: 1000,
-  },
-  dropdownTitle: {
-    fontSize: 16,
     fontWeight: '700',
-    color: '#111827',
-    marginBottom: 12,
-  },
-  dropdownItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6',
-  },
-  dropdownItemSelected: {
-    backgroundColor: '#f3f4f6',
-  },
-  dropdownItemText: {
-    fontSize: 14,
-    color: '#374151',
-    fontWeight: '500',
-  },
-  dropdownItemTextSelected: {
-    fontWeight: '700',
-    color: '#3b82f6',
-  },
-  searchInput: {
+    color: BRAND.text,
     flex: 1,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#374151',
-  },
-  clearButton: {
-    padding: 4,
-  },
-  clearButtonText: {
-    fontSize: 16,
-    color: '#9ca3af',
   },
   addQueueButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: '#10b981',
-    borderRadius: 10,
-    gap: 6,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    backgroundColor: BRAND.emerald,
+    borderRadius: 12,
+    gap: 8,
+    shadowColor: BRAND.emerald,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
     flex: 1,
   },
   addQueueButtonText: {
     color: '#ffffff',
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   addQueueIcon: {
     fontSize: 14,
   },
-  
-  // Queue Header Styles
-  queueHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
+
+  /* Error */
+  errorText: {
+    color: BRAND.red,
+    marginHorizontal: 20,
+    marginBottom: 8,
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
   },
-  clearFiltersSmall: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 6,
-  },
-  clearFiltersSmallText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#6b7280',
-  },
-  
-  // Modal Styles
-  modalOverlay: {
+
+  /* ScrollView */
+  scrollView: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 40,
+  },
+
+  /* Loading / Empty */
+  loadingBox: {
+    flex: 1,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalContent: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    width: '100%',
-    maxHeight: '80%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-  modalCloseButton: {
-    fontSize: 24,
-    color: '#6b7280',
-    fontWeight: '600',
-  },
-  modalBody: {
-    padding: 20,
-  },
-  detailSection: {
-    marginBottom: 24,
-  },
-  detailSectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#374151',
-    marginBottom: 12,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6',
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
+    paddingVertical: 80,
     gap: 12,
   },
-  modalButton: {
+  loadingText: {
+    fontSize: 14,
+    color: BRAND.textSecondary,
+    fontWeight: '500',
+  },
+  emptyBox: {
+    alignItems: 'center',
+    paddingVertical: 70,
+    paddingHorizontal: 24,
+  },
+  emptyIconWrap: {
+    width: 80,
+    height: 80,
+    borderRadius: 24,
+    backgroundColor: BRAND.indigoLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: BRAND.text,
+    marginBottom: 6,
+  },
+  emptyDesc: {
+    fontSize: 13,
+    color: BRAND.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+
+  /* Queue Card */
+  queueCard: {
+    backgroundColor: BRAND.surface,
+    borderRadius: 18,
+    padding: 16,
+    borderLeftWidth: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  queueCardSpacing: {
+    marginBottom: 12,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  queueNumBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  queueNumText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: BRAND.indigoDark,
+    letterSpacing: 0.2,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  patientRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: 14,
+  },
+  patientInfo: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    gap: 4,
+  },
+  patientNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  patientName: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: BRAND.text,
+    flex: 1,
+  },
+  partialBadge: {
+    backgroundColor: BRAND.amberLight,
+    borderWidth: 1,
+    borderColor: BRAND.amber,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  partialBadgeText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: BRAND.amber,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metaText: {
+    fontSize: 12,
+    color: BRAND.textSecondary,
+    fontWeight: '500',
+    flex: 1,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: BRAND.border,
+    marginVertical: 12,
+    marginHorizontal: -2,
+  },
+  detailsGrid: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 4,
+  },
+  detailItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  detailIconBox: {
+    width: 28,
+    height: 28,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalCloseBtn: {
-    backgroundColor: '#f3f4f6',
+  detailLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: BRAND.textMuted,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    marginBottom: 1,
   },
-  modalApproveBtn: {
-    backgroundColor: '#10b981',
-  },
-  modalRejectBtn: {
-    backgroundColor: '#ef4444',
-  },
-  modalButtonText: {
-    fontSize: 14,
+  detailValue: {
+    fontSize: 12,
     fontWeight: '600',
-    color: '#ffffff',
+    color: BRAND.text,
+  },
+  reasonBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: 10,
+    backgroundColor: '#f0f0ff',
+    borderRadius: 10,
+    padding: 10,
+  },
+  reasonText: {
+    flex: 1,
+    fontSize: 12,
+    color: BRAND.textSecondary,
+    fontStyle: 'italic',
+    lineHeight: 18,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+    marginTop: 12,
+  },
+  cardFooterText: {
+    fontSize: 10,
+    color: BRAND.textMuted,
+    fontWeight: '500',
   },
 
-  // Queue Management Action Button Styles
-  callButton: {
-    backgroundColor: '#3b82f6',
+  /* Filter Dropdown Modal */
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
   },
-  arrivedButton: {
-    backgroundColor: '#8b5cf6',
+  dropdownCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: BRAND.surface,
+    borderRadius: 20,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 12,
   },
-  recallButton: {
-    backgroundColor: '#f59e0b',
+  dropdownTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: BRAND.text,
+    marginBottom: 14,
+    letterSpacing: -0.3,
   },
-  doneButton: {
-    backgroundColor: '#10b981',
+  dropdownOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    marginBottom: 4,
   },
-  noShowButton: {
-    backgroundColor: '#ef4444',
+  dropdownOptionSelected: {
+    backgroundColor: BRAND.indigoLight,
   },
-  skipButton: {
-    backgroundColor: '#f59e0b',
-  },
-  finishButton: {
-    backgroundColor: '#059669',
-  },
-
-  // Add Queue Modal Styles
-  addQueueForm: {
-    paddingVertical: 16,
-  },
-  formGroup: {
-    marginBottom: 20,
-  },
-  formLabel: {
+  dropdownOptionText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#374151',
-    marginBottom: 8,
+    color: BRAND.text,
   },
-  formInput: {
-    backgroundColor: '#f8fafc',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#374151',
+  dropdownOptionTextSelected: {
+    color: BRAND.indigoDark,
+    fontWeight: '700',
   },
-  textArea: {
-    height: 80,
-    textAlignVertical: 'top',
+
+  /* Full overlay for patient queue */
+  fullOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1000,
+    backgroundColor: BRAND.surface,
   },
 });
-

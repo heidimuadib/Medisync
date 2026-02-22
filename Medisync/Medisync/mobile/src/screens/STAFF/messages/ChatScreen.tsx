@@ -121,14 +121,28 @@ export default function StaffChatScreen() {
     showImageOptions();
   };
 
-  const handleCall = () => {
-    console.log('[StaffChatScreen] Call button pressed. FixedContact:', fixedContact);
+  const handleVideoCall = () => {
+    console.log('[StaffChatScreen] Video call button pressed. FixedContact:', fixedContact);
     if (fixedContact?.id && navigation) {
       console.log('[StaffChatScreen] Navigating to StaffCall with targetId:', fixedContact.id);
       navigation.navigate('StaffCall' as never, {
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`,
         type: 'video'
+      } as never);
+    } else {
+      console.error('[StaffChatScreen] Cannot start call: fixedContact.id or navigation missing', { id: fixedContact?.id, nav: !!navigation });
+    }
+  };
+
+  const handleAudioCall = () => {
+    console.log('[StaffChatScreen] Audio call button pressed. FixedContact:', fixedContact);
+    if (fixedContact?.id && navigation) {
+      console.log('[StaffChatScreen] Navigating to StaffCall with targetId:', fixedContact.id);
+      navigation.navigate('StaffCall' as never, {
+        targetId: fixedContact.id,
+        targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`,
+        type: 'audio'
       } as never);
     } else {
       console.error('[StaffChatScreen] Cannot start call: fixedContact.id or navigation missing', { id: fixedContact?.id, nav: !!navigation });
@@ -169,7 +183,8 @@ export default function StaffChatScreen() {
         isTyping={isTyping}
         messagesEndRef={messagesEndRef}
         onBack={handleBack}
-        onCall={handleCall}
+        onVideoCall={handleVideoCall}
+        onAudioCall={handleAudioCall}
         onChangeMessage={setNewMessage}
         onSend={sendMessage}
         onAttach={handleAttach}

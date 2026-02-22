@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, View } from 'react-native';
 import { 
   ScreenLayout, 
   ContentSection, 
   Typography, 
-  Input, 
-  Button 
+  FloatingLabelInput, 
+  Button,
+  GsPharmaLogo
 } from '../sharedUI';
 
 export default function ResendPasswordScreen() {
@@ -43,18 +44,34 @@ export default function ResendPasswordScreen() {
 
   return (
     <ScreenLayout variant="form">
-      <ContentSection variant="header" spacing="large">
-        <Typography variant="h1" color="primary" align="center">
+      <ContentSection variant="header" spacing="medium">
+        <View style={{ alignItems: 'center', marginBottom: 24 }}>
+          <GsPharmaLogo size={60} />
+        </View>
+        <Typography variant="h2" color="primary" align="center" style={{ fontWeight: '800', fontSize: 24 }}>
           Reset Password
         </Typography>
-        <Typography variant="subtitle" color="secondary" align="center">
+        <Typography variant="subtitle" color="secondary" align="center" style={{ marginTop: 8 }}>
           Enter the reset code from your email and your new password.
         </Typography>
       </ContentSection>
       
-      <ContentSection variant="form" spacing="large">
-        <Input
-          placeholder="Reset Code (6 digits)"
+      <ContentSection variant="form" spacing="medium" style={{ 
+        backgroundColor: 'rgba(255, 255, 255, 0.9)', 
+        borderRadius: 28, 
+        paddingHorizontal: 24, 
+        paddingVertical: 32,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.6)',
+        shadowColor: '#1e293b',
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.08,
+        shadowRadius: 24,
+        elevation: 4,
+      }}>
+        <FloatingLabelInput
+          label="Reset Code (6 digits)"
+          icon="verified-user"
           value={resetCode}
           onChangeText={setResetCode}
           keyboardType="numeric"
@@ -62,16 +79,18 @@ export default function ResendPasswordScreen() {
           autoCapitalize="none"
         />
         
-        <Input
-          placeholder="New Password"
+        <FloatingLabelInput
+          label="New Password"
+          icon="lock"
           value={password}
           onChangeText={setPassword}
           secureTextEntry
           autoCapitalize="none"
         />
 
-        <Input
-          placeholder="Confirm New Password"
+        <FloatingLabelInput
+          label="Confirm New Password"
+          icon="lock-outline"
           value={confirmPassword}
           onChangeText={setConfirmPassword}
           secureTextEntry
@@ -82,6 +101,7 @@ export default function ResendPasswordScreen() {
           title={loading ? 'Resetting...' : 'Reset Password'}
           onPress={handleResetPassword}
           disabled={loading}
+          style={{ marginTop: 16 }}
         />
       </ContentSection>
     </ScreenLayout>

@@ -112,22 +112,17 @@ export default function MessagesLayout(props: Props) {
 
 
   // Force re-render every minute to keep relative time fresh (e.g., "Just now" → "2m ago")
-  useEffect(() => {
-    const id = setInterval(() => {
-      // no-op: change state by toggling a dummy update
-      // We can trigger re-render by updating a ref-less state if needed; simplest is forcing state update
-      // but to keep clean, just call setSettingsVisible to same value doesn't re-render; so use a dummy state
-    }, 60000);
-    return () => clearInterval(id);
-  }, []);
+  const RootView = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <RootView style={styles.safeArea}>
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.menuButton} onPress={() => setSettingsVisible(true)}>
-            <Text style={styles.menuIcon}>☰</Text>
+            <View style={styles.menuAvatar}>
+              <Text style={styles.menuAvatarText}>{initials}</Text>
+            </View>
           </TouchableOpacity>
           {staffSelector && (
             <View style={styles.staffSelectorContainer}>
@@ -135,7 +130,7 @@ export default function MessagesLayout(props: Props) {
             </View>
           )}
           <View style={styles.titleContainer}>
-            <Text style={styles.title}>Messages</Text>
+            <Text style={styles.title}>Chats</Text>
           </View>
         </View>
 
@@ -260,7 +255,7 @@ export default function MessagesLayout(props: Props) {
           onClose={() => setSettingsVisible(false)}
         />
       </View>
-    </SafeAreaView>
+    </RootView>
   );
 }
 
@@ -268,7 +263,8 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#ffffff',
-    paddingTop: -8,
+    height: Platform.OS === 'web' ? '100%' : undefined,
+    overflow: Platform.OS === 'web' ? 'hidden' : undefined,
   },
   container: {
     flex: 1,
@@ -299,15 +295,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  menuIcon: {
-    fontSize: 16,
-    color: '#3b82f6',
-    fontWeight: '600',
+  menuAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#3b82f6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuAvatarText: {
+    fontSize: 12,
+    color: '#fff',
+    fontWeight: '800',
   },
   titleContainer: {
     flex: 1,
-    alignItems: 'flex-end',
-    paddingRight: 8,
+    alignItems: 'flex-start',
+    marginLeft: 12,
   },
   staffSelectorContainer: {
     minWidth: 140,
@@ -380,17 +384,17 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   searchWrap: {
-    marginBottom: 12,
+    marginBottom: 16,
+    paddingHorizontal: 0,
   },
   searchInput: {
-    backgroundColor: 'rgba(255,255,255,0.5)',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e0e7ef',
-    color: '#0f172a',
-    paddingVertical: Platform.OS === 'web' ? 8 : 10,
-    paddingHorizontal: 14,
+    backgroundColor: '#f3f4f6',
+    borderRadius: 20,
+    color: '#000',
+    paddingVertical: Platform.OS === 'web' ? 10 : 8,
+    paddingHorizontal: 16,
     fontSize: 16,
+    borderWidth: 0,
   },
   loadingWrap: {
     flex: 1,
@@ -489,6 +493,18 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(59,130,246,0.08)',
     gap: 12,
+  },
+  leftPanel: {
+    width: 360,
+    height: '100%',
+    borderRightWidth: 1,
+    borderRightColor: '#e2e8f0',
+    backgroundColor: '#fff',
+  },
+  rightPanel: {
+    flex: 1,
+    height: '100%',
+    backgroundColor: '#fff',
   },
   avatarImg: {
     width: 40,

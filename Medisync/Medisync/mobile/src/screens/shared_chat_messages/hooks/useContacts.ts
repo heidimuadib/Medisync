@@ -91,6 +91,21 @@ export function useContacts(options: ContactsFetchOptions) {
 
 	useEffect(() => { load(); }, [load]);
 
+	// Listen for user status changes (activate/deactivate) to refresh contacts
+	useEffect(() => {
+		if (!socket || !user?.id) return;
+
+		const handleUserStatusChanged = () => {
+			invalidateContactsCache();
+			load(true);
+		};
+
+		socket.on('user:status_changed', handleUserStatusChanged);
+		return () => {
+			socket.off('user:status_changed', handleUserStatusChanged);
+		};
+	}, [socket, user?.id, load]);
+
 	// Listen for real-time socket messages to update conversation list
 	useEffect(() => {
 		if (!socket || !user?.id) {

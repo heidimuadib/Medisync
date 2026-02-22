@@ -27,6 +27,7 @@ export default function PatientDashboard() {
         userName={user?.first_name}
         onNotificationsPress={handleNotificationsPress}
         profilePicture={user?.profile_picture_url}
+        onProfilePress={undefined} // Web doesn't have navigation
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>

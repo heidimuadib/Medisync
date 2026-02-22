@@ -219,11 +219,14 @@ class PatientService {
   /**
    * Get medical records for the authenticated patient
    */
-  async getMyMedicalRecords(page: number = 1, limit: number = 20): Promise<any> {
+  async getMyMedicalRecords(page: number = 1, limit: number = 20, patientId?: string): Promise<any> {
     try {
       const params = new URLSearchParams();
       params.append('page', page.toString());
       params.append('limit', limit.toString());
+      if (patientId) {
+        params.append('patientId', patientId);
+      }
       
       const response = await axios.get(
         getApiUrl(`/patient/medical-records?${params.toString()}`),

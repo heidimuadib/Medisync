@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator, Dimensions } from 'react-native';
 import { useEmojiHub, Emoji } from '../../hooks/useEmojiHub';
 
@@ -21,6 +21,11 @@ const CATEGORIES = [
 export default function EmojiPicker({ onSelect, onClose }: Props) {
     const { emojis, loading, fetchEmojis, decodeEmoji } = useEmojiHub();
     const [activeCategory, setActiveCategory] = useState('smileys-and-people');
+    const [visibleCount, setVisibleCount] = useState(40);
+
+    useEffect(() => {
+        setVisibleCount((prev) => Math.min(emojis.length || 40, 40));
+    }, [emojis]);
 
     const handleCategoryPress = (categoryId: string) => {
         setActiveCategory(categoryId);
@@ -28,7 +33,7 @@ export default function EmojiPicker({ onSelect, onClose }: Props) {
     };
 
     const renderEmoji = ({ item }: { item: Emoji }) => {
-        const emojiStr = decodeEmoji(item.htmlCode);
+        const emojiStr = (item as any).char || decodeEmoji(item.htmlCode);
         return (
             <TouchableOpacity
                 style={styles.emojiItem}
@@ -70,11 +75,24 @@ export default function EmojiPicker({ onSelect, onClose }: Props) {
                 </View>
             ) : (
                 <FlatList
-                    data={emojis}
+                    data={emojis.slice(0, visibleCount)}
                     numColumns={8}
                     keyExtractor={(item, index) => `${item.name}-${index}`}
                     renderItem={renderEmoji}
                     contentContainerStyle={styles.emojiList}
+                    initialNumToRender={24}
+                    windowSize={4}
+                    maxToRenderPerBatch={24}
+                    onEndReachedThreshold={0.3}
+                    onEndReached={() => {
+                        if (visibleCount < emojis.length) {
+                            setVisibleCount((count) => Math.min(count + 40, emojis.length));
+                        }
+                    }}
+                    getItemLayout={(_, index) => {
+                        const size = Dimensions.get('window').width / 8 - 4;
+                        return { length: size, offset: Math.floor(index / 8) * size, index };
+                    }}
                 />
             )}
         </View>

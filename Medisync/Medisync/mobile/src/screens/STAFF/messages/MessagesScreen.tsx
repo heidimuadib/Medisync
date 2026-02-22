@@ -27,15 +27,15 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const [selectedContact, setSelectedContact] = useState<any | null>(null);
-  
+
   // PATCH: ensure contact has valid id
   const fixedContact = selectedContact
     ? {
-        ...selectedContact,
-        id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
-      }
+      ...selectedContact,
+      id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
+    }
     : null;
-  
+
   const {
     loading,
     searchQuery,
@@ -44,9 +44,9 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
     filteredConversations,
     getInitials,
     formatLastMessageTime,
-  } = useContacts({ 
-    includePatients: true, 
-    includeStaff: false, 
+  } = useContacts({
+    includePatients: true,
+    includeStaff: false,
     includeDoctors: false // Explicitly exclude doctors from staff view
   });
   // UI guard: ensure staff only see patients in both contacts and conversations
@@ -56,7 +56,7 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
   const patientsOnlyConversations = React.useMemo(() => (
     (filteredConversations || []).filter((c: any) => String(c?.role || '').toUpperCase() === 'PATIENT')
   ), [filteredConversations]);
-  
+
   const {
     messages,
     newMessage,
@@ -72,35 +72,7 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
     formatDate,
   } = useChat(fixedContact);
 
-  // Hide tab bar when chat is active on mobile - only when navigation is available
-  useEffect(() => {
-    if (!navigation || !isFocused) return; // Don't execute when not focused or no navigation
-    
-    if (isMobile && selectedContact) {
-      try {
-        navigation.getParent()?.setOptions({
-          tabBarStyle: { display: 'none' }
-        });
-      } catch (error) {
-        console.warn('Tab bar hide error:', error);
-      }
-    } else {
-      try {
-        navigation.getParent()?.setOptions({
-          tabBarStyle: {
-            backgroundColor: '#ffffff',
-            borderTopWidth: 1,
-            borderTopColor: '#e0e7ef',
-            paddingBottom: 16,
-            paddingTop: 12,
-            height: 85,
-          }
-        });
-      } catch (error) {
-        console.warn('Tab bar show error:', error);
-      }
-    }
-  }, [selectedContact, isMobile, navigation, isFocused]);
+
 
   // Invalidate contacts cache on mount to ensure fresh data
   useEffect(() => {
@@ -109,7 +81,7 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
 
   const handleSelect = (contact: any) => {
     if (!isFocused) return; // Don't navigate when not focused
-    
+
     if (isMobile && navigation) {
       // Navigate to StaffChatScreen for mobile - with safety check
       try {
@@ -122,7 +94,7 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
       setSelectedContact(contact);
     }
   };
-  
+
   const handleBack = () => {
     setSelectedContact(null);
   };
@@ -161,24 +133,43 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
     input.click();
   };
 
-  const handleCall = () => {
+  const handleVideoCall = () => {
     if (fixedContact?.id) {
-      console.log('[StaffMessagesScreen] Call button clicked for:', fixedContact.id);
       const targetName = `${fixedContact.first_name} ${fixedContact.last_name}`;
-      
-      // Use web navigator callback if available
       if (onNavigateToCall) {
         onNavigateToCall(fixedContact.id, targetName);
         return;
       }
-      
-      // Fallback to React Navigation
       try {
         if (navigation) {
           navigation.navigate('StaffCall' as never, {
             targetId: fixedContact.id,
             targetName,
             type: 'video'
+          } as never);
+        } else {
+          alert('Call feature requires navigation. Please use the mobile app.');
+        }
+      } catch (error) {
+        console.error('[StaffMessagesScreen] Navigation error:', error);
+        alert('Call feature is not available on web yet. Please use the mobile app.');
+      }
+    }
+  };
+
+  const handleAudioCall = () => {
+    if (fixedContact?.id) {
+      const targetName = `${fixedContact.first_name} ${fixedContact.last_name}`;
+      if (onNavigateToCall) {
+        onNavigateToCall(fixedContact.id, targetName);
+        return;
+      }
+      try {
+        if (navigation) {
+          navigation.navigate('StaffCall' as never, {
+            targetId: fixedContact.id,
+            targetName,
+            type: 'audio'
           } as never);
         } else {
           alert('Call feature requires navigation. Please use the mobile app.');
@@ -240,7 +231,8 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
             isTyping={isTyping}
             messagesEndRef={messagesEndRef}
             onBack={handleBack}
-            onCall={handleCall}
+            onVideoCall={handleVideoCall}
+            onAudioCall={handleAudioCall}
             onCamera={handleCamera}
             onAttach={handleAttach}
             onChangeMessage={setNewMessage}
@@ -259,10 +251,27 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  desktopWrap: { flex: 1, flexDirection: 'row' },
-  leftPanel: { width: 360, maxWidth: 400, flex: 1 },
-  rightPanel: { flex: 2, borderLeftWidth: 1, borderLeftColor: '#e0e7ef' },
+  container: { flex: 1, height: '100%' },
+  desktopWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    height: '100%',
+    width: '100%',
+    backgroundColor: '#fff',
+    overflow: 'hidden'
+  },
+  leftPanel: {
+    width: 360,
+    height: '100%',
+    borderRightWidth: 1,
+    borderRightColor: '#e2e8f0',
+    backgroundColor: '#fff',
+  },
+  rightPanel: {
+    flex: 1,
+    height: '100%',
+    backgroundColor: '#fff',
+  },
   emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: '#64748b', fontSize: 18 },
 });

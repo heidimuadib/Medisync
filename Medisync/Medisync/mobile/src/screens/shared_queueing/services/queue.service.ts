@@ -33,11 +33,11 @@ const isMobile = Platform.OS === 'ios' || Platform.OS === 'android';
 // Auth headers utility
 const getAuthHeaders = async () => {
   const token = await secureStorage.getItem('access_token');
-  
+
   if (!token) {
     // If user missing, allow component to handle it
   }
-  
+
   return {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -50,13 +50,13 @@ const getAuthHeaders = async () => {
 const handleApiError = (error: any): QueueError => {
   if (error.response) {
     const errorData = error.response.data;
-    
+
     // Handle specific authentication errors
     if (errorData?.code === 'USER_NOT_FOUND' || errorData?.message?.includes('User session invalid')) {
       // This means the user account was deleted but the JWT is still valid
       // The component will handle the logout - we just need to pass the error through
     }
-    
+
     return {
       code: error.response.status.toString(),
       message: errorData?.message || 'An error occurred',
@@ -92,7 +92,8 @@ class QueueService {
   private baseUrl: string;
 
   constructor() {
-    this.baseUrl = getApiUrl('');
+    // getApiUrl('') returns something like 'https://host/api/' — strip trailing slash
+    this.baseUrl = getApiUrl('').replace(/\/+$/, '');
   }
 
   // ========================================
@@ -101,14 +102,14 @@ class QueueService {
 
   // Get doctor's queue with filters and pagination
   async getDoctorQueue(
-    filters: DoctorQueueFilters = {}, 
-    page = 1, 
+    filters: DoctorQueueFilters = {},
+    page = 1,
     limit = 20
   ): Promise<{ queue: DoctorQueueEntry[]; stats: DoctorQueueStats; pagination?: any }> {
     try {
       const headers = await getAuthHeaders();
       const params = new URLSearchParams();
-      
+
       if (filters.status) params.append('status', filters.status);
       if (filters.type) params.append('type', filters.type);
       if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
@@ -116,7 +117,7 @@ class QueueService {
       if (filters.patientName) params.append('patientName', filters.patientName);
       if (filters.searchQuery) params.append('search', filters.searchQuery);
       if (filters.showOnlyWaiting) params.append('showOnlyWaiting', String(filters.showOnlyWaiting));
-      
+
       params.append('page', page.toString());
       params.append('limit', limit.toString());
 
@@ -125,7 +126,7 @@ class QueueService {
       if (!token) {
         throw new Error('No authentication token found');
       }
-      
+
       // Decode the JWT token to get the user ID
       const payload = JSON.parse(atob(token.split('.')[1]));
       const doctorId = payload.id;
@@ -212,7 +213,7 @@ class QueueService {
   }
 
   // Public view for patients: get full queue for a specific doctor (even if not joined)
-  async getDoctorQueueForPatients(doctorId: string): Promise<{ 
+  async getDoctorQueueForPatients(doctorId: string): Promise<{
     queue: Array<{ id: string; queueNumber: number; status: string; patientUserId?: string }>,
     next?: { queueNumber: number | string; patientUserId?: string } | null,
     upcoming?: Array<{ queueNumber: number | string }>
@@ -239,7 +240,7 @@ class QueueService {
         reasonForVisit,
         patientId,
       };
-      
+
       const response = await axios.post(url, requestData, headers);
 
       // Backend returns { message: 'Successfully joined walk-in queue', queueEntry }
@@ -297,18 +298,18 @@ class QueueService {
 
   // Get staff queue with filters and pagination
   async getStaffQueue(
-    filters: StaffQueueFilters = {}, 
-    page = 1, 
+    filters: StaffQueueFilters = {},
+    page = 1,
     limit = 20
   ): Promise<{ queue: StaffQueueEntry[]; stats: StaffQueueStats; pagination?: any }> {
     try {
       const headers = await getAuthHeaders();
-      
+
       // Build query parameters
       const params = new URLSearchParams();
       params.append('page', page.toString());
       params.append('limit', limit.toString());
-      
+
       if (filters.status) params.append('status', filters.status);
       if (filters.type) params.append('type', filters.type);
       if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
@@ -328,7 +329,7 @@ class QueueService {
       }) || [];
       const stats = response.data.stats || {};
       const pagination = response.data.pagination;
-      
+
       return { queue, stats, pagination };
     } catch (error) {
       throw handleApiError(error);
@@ -409,9 +410,9 @@ class QueueService {
   async getQueueDetails(queueEntryId: string, userRole: UserRole): Promise<BaseQueueEntry> {
     try {
       const headers = await getAuthHeaders();
-      const endpoint = userRole === UserRole.DOCTOR ? 'doctor' : 
-                      userRole === UserRole.PATIENT ? 'patient' : 'staff';
-      
+      const endpoint = userRole === UserRole.DOCTOR ? 'doctor' :
+        userRole === UserRole.PATIENT ? 'patient' : 'staff';
+
       const response = await axios.get(
         `${this.baseUrl}/${endpoint}/queue/${queueEntryId}`,
         headers
@@ -427,9 +428,9 @@ class QueueService {
   async searchQueueEntries(query: string, userRole: UserRole): Promise<BaseQueueEntry[]> {
     try {
       const headers = await getAuthHeaders();
-      const endpoint = userRole === UserRole.DOCTOR ? 'doctor' : 
-                      userRole === UserRole.PATIENT ? 'patient' : 'staff';
-      
+      const endpoint = userRole === UserRole.DOCTOR ? 'doctor' :
+        userRole === UserRole.PATIENT ? 'patient' : 'staff';
+
       const response = await axios.get(
         `${this.baseUrl}/${endpoint}/queue/search?q=${encodeURIComponent(query)}`,
         headers
@@ -549,7 +550,7 @@ class QueueService {
       specialization: raw.doctor_specialization,
       consultationFee: raw.doctor_consultation_fee
     };
-    
+
     const patient: Patient = {
       id: patientRaw.id,
       userId: patientRaw.userId || patientRaw.id,
@@ -675,8 +676,8 @@ class QueueService {
         {},
         headers
       );
-      
-      
+
+
       return { success: true, message: response.data.message };
     } catch (error) {
       throw handleApiError(error);
@@ -723,7 +724,7 @@ export const {
   getDoctorQueue,
   startServingPatient,
   markPatientAsDone,
-  
+
   // Patient functions
   getPatientQueueStatus,
   getPatientQueueList,
@@ -731,7 +732,7 @@ export const {
   joinWalkInQueue,
   leaveQueue,
   confirmReady,
-  
+
   // Staff functions
   getStaffQueue,
   markPatientAsArrived,
@@ -741,7 +742,7 @@ export const {
   startConsultation,
   finishConsultation,
   markPatientAsNoShow,
-  
+
   // Shared functions
   getQueueDetails,
   searchQueueEntries,
@@ -763,10 +764,10 @@ export async function joinWalkInQueueAsStaff(
     target: target,
     ...extraFields
   };
-  
+
   try {
-  const response = await axios.post(url, requestData, headers);
-  return response.data;
+    const response = await axios.post(url, requestData, headers);
+    return response.data;
   } catch (error: any) {
     throw error;
   }

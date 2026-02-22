@@ -1,31 +1,31 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, useWindowDimensions, Text } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
 import { useContacts } from '../../shared_chat_messages/hooks/useContacts';
 import { useChat } from '../../shared_chat_messages/hooks/useChat';
 import MessagesLayout from '../../shared_chat_messages/ui/chat/MessagesLayout';
 import ChatLayout from '../../shared_chat_messages/ui/chat/ChatLayout';
+import { useWebNav } from '../../../navigation/web/WebNavContext';
 
 export default function MessagesScreen() {
-  const navigation = useNavigation();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
+  const { setActiveScreen, setCallParams } = useWebNav();
   const isMobile = width < 768;
   const [selectedContact, setSelectedContact] = useState<any | null>(null);
-  
+
   console.log('[MessagesScreen.web] RENDER - Width:', width, 'isMobile:', isMobile, 'selectedContact:', !!selectedContact);
-  
+
   // PATCH: ensure contact has valid id
   const fixedContact = selectedContact
     ? {
-        ...selectedContact,
-        id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
-      }
+      ...selectedContact,
+      id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
+    }
     : null;
 
-  
-  
+
+
   const {
     loading,
     searchQuery,
@@ -35,7 +35,7 @@ export default function MessagesScreen() {
     getInitials,
     formatLastMessageTime,
   } = useContacts({ includeDoctors: true, includeStaff: true });
-  
+
   const {
     messages,
     newMessage,
@@ -53,33 +53,34 @@ export default function MessagesScreen() {
     setSelectedContact(contact);
     // Don't change screen - stay in messages screen
   };
-  
+
   const handleBack = () => {
     setSelectedContact(null);
   };
 
-  const handleCall = () => {
-    console.log('[MessagesScreen.web] Call button clicked. FixedContact:', fixedContact);
-    console.log('[MessagesScreen.web] onCall prop exists:', !!handleCall);
+  const handleVideoCall = () => {
     if (fixedContact?.id) {
-      console.log('[MessagesScreen.web] Attempting to navigate to Call with targetId:', fixedContact.id);
-      try {
-        // @ts-ignore
-        navigation.navigate('Call', {
-          targetId: fixedContact.id,
-          targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
-          type: 'video'
-        });
-      } catch (error) {
-        console.error('[MessagesScreen.web] Navigation error:', error);
-        alert('Call feature is not available on web yet. Please use the mobile app.');
-      }
-    } else {
-      console.error('[MessagesScreen.web] Cannot start call: fixedContact.id is missing', fixedContact);
+      setCallParams({
+        targetId: fixedContact.id,
+        targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
+        type: 'video'
+      });
+      setActiveScreen('call');
     }
   };
 
-  console.log('[MessagesScreen.web] Rendering. SelectedContact:', !!selectedContact, 'HandleCall defined:', !!handleCall);
+  const handleAudioCall = () => {
+    if (fixedContact?.id) {
+      setCallParams({
+        targetId: fixedContact.id,
+        targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
+        type: 'audio'
+      });
+      setActiveScreen('call');
+    }
+  };
+
+  console.log('[MessagesScreen.web] Rendering. SelectedContact:', !!selectedContact);
 
   // Mobile: show either messages list OR chat (like before)
   if (isMobile) {
@@ -103,9 +104,6 @@ export default function MessagesScreen() {
     }
     return (
       <View style={styles.container}>
-        <View style={{backgroundColor: 'yellow', padding: 4}}>
-          <Text style={{fontSize: 10}}>DEBUG: MessagesScreen.web | handleCall: YES</Text>
-        </View>
         <ChatLayout
           contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
           contactEmail={fixedContact.email}
@@ -117,7 +115,8 @@ export default function MessagesScreen() {
           isTyping={isTyping}
           messagesEndRef={messagesEndRef}
           onBack={handleBack}
-          onCall={handleCall}
+          onVideoCall={handleVideoCall}
+          onAudioCall={handleAudioCall}
           onChangeMessage={setNewMessage}
           onSend={sendMessage}
           formatTime={formatTime}
@@ -146,10 +145,7 @@ export default function MessagesScreen() {
       </View>
       <View style={styles.rightPanel}>
         {selectedContact ? (
-          <View style={{flex: 1}}>
-            <View style={{backgroundColor: 'yellow', padding: 4}}>
-              <Text style={{fontSize: 10}}>DEBUG: Desktop Layout | handleCall: YES | fixedContact: {fixedContact?.id || 'NO'}</Text>
-            </View>
+          <View style={{ flex: 1, height: '100%' }}>
             <ChatLayout
               contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
               contactEmail={fixedContact.email}
@@ -161,7 +157,8 @@ export default function MessagesScreen() {
               isTyping={isTyping}
               messagesEndRef={messagesEndRef}
               onBack={handleBack}
-              onCall={handleCall}
+              onVideoCall={handleVideoCall}
+              onAudioCall={handleAudioCall}
               onChangeMessage={setNewMessage}
               onSend={sendMessage}
               formatTime={formatTime}
@@ -179,10 +176,27 @@ export default function MessagesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  desktopWrap: { flex: 1, flexDirection: 'row' },
-  leftPanel: { width: 360, maxWidth: 400, flex: 1 },
-  rightPanel: { flex: 2, borderLeftWidth: 1, borderLeftColor: '#e0e7ef' },
+  container: { flex: 1, height: '100%' },
+  desktopWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    height: '100%',
+    width: '100%',
+    backgroundColor: '#fff',
+    overflow: 'hidden'
+  },
+  leftPanel: {
+    width: 360,
+    height: '100%',
+    borderRightWidth: 1,
+    borderRightColor: '#e2e8f0',
+    backgroundColor: '#fff',
+  },
+  rightPanel: {
+    flex: 1,
+    height: '100%',
+    backgroundColor: '#fff',
+  },
   emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: '#64748b', fontSize: 18 },
 });

@@ -85,6 +85,13 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			const result = await fetchMessages(contact.id, page, limit, staffId);
 			const contactIdStr = contact ? String(contact.id) : '';
 			const newMessages = result.messages.map((m) => {
+				// Fallback: derive audioUrl if backend returns audio path under different keys or inside content
+				const contentString = typeof m.content === 'string' ? m.content : '';
+				const audioFromContent = (() => {
+					const match = contentString.match(/(\/uploads\/chat-audio\/[^\s]+)/);
+					return match ? match[1] : undefined;
+				})();
+				const audioUrl = m.audioUrl || (m as any).audio_url || (m as any).audio || audioFromContent;
 				if (
 					user?.role === 'STAFF' &&
 					m.sentViaStaffId &&
@@ -102,7 +109,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				if (!m.receiverId && contactIdStr) {
 					return { ...m, receiverId: contactIdStr };
 				}
-				return m;
+				return { ...m, audioUrl };
 			});
 
 			const sortedMessages = dedupeAndSort(newMessages);
@@ -277,78 +284,67 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				}
 			}
 
-			// Ensure we have a valid timestamp - use sent_at, timestamp, or current time as fallback
-			const msgTimestamp = msg.sent_at || msg.timestamp || new Date().toISOString();
-			// Normalize ids
-			const senderIdStr = String(msg.senderId);
-			let receiverIdStr = String(msg.receiverId);
-			const viaStaffIdStr = String(msg.sentViaStaffId || msg.sent_via_staff_id || '');
-			// STAFF normalization:
-			// - If the message is in this staff's conversation (viaStaffId == me) and we know the current contact (patient),
-			//   then force receiverId as follows to make bubble alignment deterministic:
-			//   * patient -> staff: receiverId = staff (me)
-			//   * doctor -> patient via staff: receiverId = patient (contact)
-			if (user?.role === 'STAFF' && viaStaffIdStr && String(viaStaffIdStr) === String(user.id) && contact?.id) {
-				const contactIdStr = String(contact.id);
-				if (senderIdStr === contactIdStr) {
-					// Patient sent to staff
-					receiverIdStr = String(user.id);
-				} else if (senderIdStr !== String(user.id)) {
-					// Doctor sent to patient via this staff
-					receiverIdStr = contactIdStr;
-				}
-			}
+			// Extract audio path from content if backend stuffed it into text (fallback)
+			const contentString = typeof msg.content === 'string' ? msg.content : '';
+			const audioFromContent = (() => {
+				const match = contentString.match(/(\/uploads\/chat-audio\/[^\s]+)/);
+				return match ? match[1] : undefined;
+			})();
+
+			// Map incoming message into local shape
 			const mapped: Message = {
 				id: String(msg.id),
-				senderId: senderIdStr,
-				receiverId: receiverIdStr,
-				content: msg.messageText || msg.content || '',
+				senderId: String(msg.senderId || msg.sender_id),
+				receiverId: String(msg.receiverId || msg.receiver_id || contact?.id || ''),
+				sentViaStaffId: msg.sentViaStaffId || msg.sent_via_staff_id,
+				content: msg.content || msg.messageText || '',
 				imageUrl: msg.imageUrl || msg.image_url,
 				fileUrl: msg.fileUrl || msg.file_url,
 				fileName: msg.fileName || msg.file_name,
-				audioUrl: msg.audioUrl || msg.audio_url,
+				audioUrl: msg.audioUrl || msg.audio_url || msg.audio || audioFromContent,
 				duration: msg.duration,
-				timestamp: msgTimestamp,
+				timestamp: msg.created_at || msg.timestamp || new Date().toISOString(),
 				isRead: false,
 				status: 'delivered',
 				senderName: msg.senderName || msg.sender_name,
 				senderAvatar: msg.senderAvatar || msg.sender_avatar,
-				sentViaStaffId: viaStaffIdStr || undefined,
+				recipientRole: msg.recipient_role,
 			};
-			setMessages((prev) => {
-				// Prefer replacing a recent optimistic message from the same sender/content
-				const nowMs = new Date(mapped.timestamp || Date.now()).getTime();
+
+			setMessages(prev => {
+				const nowMs = Date.now();
+				// First try to reconcile an optimistic "sending" message that matches this payload
 				const optimisticIndex = prev.findIndex(m =>
-					m.id.startsWith('temp_') &&
-					m.content === mapped.content &&
-					m.imageUrl === mapped.imageUrl &&
-					m.fileUrl === mapped.fileUrl &&
+					m.status === 'sending' &&
 					m.senderId === mapped.senderId &&
+					(
+						(mapped.audioUrl && m.audioUrl === mapped.audioUrl) ||
+						(!mapped.audioUrl && m.content === mapped.content)
+					) &&
 					Math.abs(new Date(m.timestamp).getTime() - nowMs) < 60 * 1000
 				);
 				if (optimisticIndex !== -1) {
 					const newMessages = [...prev];
-					newMessages[optimisticIndex] = mapped;
+					newMessages[optimisticIndex] = { ...mapped, status: 'delivered' };
 					return dedupeAndSort(newMessages);
 				}
 
-				// If already have this id, ignore
+				// avoid duplicates by id
 				if (prev.some(m => m.id === mapped.id)) return prev;
 
-				// Fallback: guard against duplicates by same content/media within short window
+				// Fallback: guard against accidental duplicates of same content/media within a short window
 				const existsSimilar = prev.some(m =>
 					m.senderId === mapped.senderId &&
 					m.content === mapped.content &&
 					m.imageUrl === mapped.imageUrl &&
 					m.fileUrl === mapped.fileUrl &&
+					m.audioUrl === mapped.audioUrl &&
 					Math.abs(new Date(m.timestamp).getTime() - nowMs) < 5000
 				);
 				if (existsSimilar) return prev;
 
 				return dedupeAndSort([...prev, mapped]);
 			});
-
-
 		};
 		const onTyping = (data: { userId: string; isTyping: boolean; roomId: string }) => {
 			if (data.roomId === roomId && data.userId === contact?.id) setIsTyping(data.isTyping);
@@ -678,7 +674,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			receiverId: String(contact.id),
 			content: '',
 			audioUrl,
-			duration,
+			duration: Number(duration) || undefined,
 			timestamp: new Date().toISOString(),
 			isRead: false,
 			status: 'sending',
@@ -690,7 +686,8 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			roomId,
 			receiverId: contact.id,
 			audioUrl,
-			duration,
+			audio_url: audioUrl,
+			duration: Number(duration) || undefined,
 			senderId: actualSenderId,
 			sent_via_staff_id: selectedStaff?.id || undefined,
 		};
@@ -699,7 +696,8 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		socketInstance.emit('chat:message', emitData);
 
 		setTimeout(() => setMessages(prev => prev.map(m => {
-			if (m.id === optimistic.id && m.status === 'sending') {
+			const lastSegment = audioUrl ? audioUrl.split('/').pop() : '';
+			if (m.id === optimistic.id && m.status === 'sending' && lastSegment && m.audioUrl?.endsWith(lastSegment)) {
 				console.log('❌ sendAudio: timeout, marking as failed', m.id);
 				return { ...m, status: 'failed' };
 			}

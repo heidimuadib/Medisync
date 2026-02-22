@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, View } from 'react-native';
 import { 
   ScreenLayout, 
   ContentSection, 
   Typography, 
-  Input, 
+  FloatingLabelInput, 
   Button, 
-  LinkButton 
+  LinkButton,
+  GsPharmaLogo
 } from '../sharedUI';
 
 export default function ResendVerificationScreen() {
@@ -31,19 +32,35 @@ export default function ResendVerificationScreen() {
   };
 
   return (
-    <ScreenLayout variant="form">
-      <ContentSection variant="header" spacing="large">
-        <Typography variant="h2" color="primary" align="center">
+    <ScreenLayout variant="auth">
+      <ContentSection variant="header" spacing="medium">
+        <View style={{ alignItems: 'center', marginBottom: 24 }}>
+          <GsPharmaLogo size={60} />
+        </View>
+        <Typography variant="h2" color="primary" align="center" style={{ fontWeight: '800', fontSize: 24 }}>
           Resend Verification
         </Typography>
-        <Typography variant="subtitle" color="secondary" align="center">
+        <Typography variant="subtitle" color="secondary" align="center" style={{ marginTop: 8 }}>
           Enter your email address to resend the verification email
         </Typography>
       </ContentSection>
       
-      <ContentSection variant="form" spacing="large">
-        <Input
-          placeholder="Enter your email"
+      <ContentSection variant="form" spacing="medium" style={{ 
+        backgroundColor: 'rgba(255, 255, 255, 0.9)', 
+        borderRadius: 28, 
+        paddingHorizontal: 24, 
+        paddingVertical: 32,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.6)',
+        shadowColor: '#1e293b',
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.08,
+        shadowRadius: 24,
+        elevation: 4,
+      }}>
+        <FloatingLabelInput
+          label="Email Address"
+          icon="email"
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
@@ -55,12 +72,13 @@ export default function ResendVerificationScreen() {
           title={loading ? 'Sending...' : 'Resend Verification Email'} 
           onPress={handleResendVerification}
           disabled={loading}
+          style={{ marginTop: 16 }}
         />
       </ContentSection>
       
-      <ContentSection variant="actions" spacing="large">
+      <ContentSection variant="actions" spacing="medium">
         <LinkButton 
-          title="← Back" 
+          title="← Back to Login" 
           variant="secondary"
           onPress={() => {/* navigation logic */}}
         />

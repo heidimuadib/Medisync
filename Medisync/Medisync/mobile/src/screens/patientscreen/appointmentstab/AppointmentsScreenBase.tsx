@@ -5,6 +5,9 @@ import { useAuth } from '../../../context/AuthContext';
 import { usePatient } from '../../../context/PatientContext';
 import ProfileCompletionModal from '../sharedUI/dashboard/mobileUI/ProfileCompletionModal';
 import PatientSelectorModal from '../../sharedprofile/PatientSelectorModal';
+import axios from 'axios';
+import { getApiUrl } from '../../../utils/networkConfig';
+import { secureStorage } from '../../../utils/secureStorage';
 import {
   PatientAppointment,
   BaseAppointment,
@@ -31,8 +34,9 @@ export default function AppointmentsScreenBase() {
   }, []);
   
   const navigation = useNavigation();
-  const { user } = useAuth();
+  const { user, setUserState } = useAuth();
   const { patients, hasMultiplePatients } = usePatient();
+  const selfPatientId = useMemo(() => patients.find(p => p.relationship_to_user === 'SELF')?.id, [patients]);
   
   // Modal state
   const [selectedAppointment, setSelectedAppointment] = useState<PatientAppointment | null>(null);
@@ -88,21 +92,31 @@ export default function AppointmentsScreenBase() {
     }
   }, [hasMore, loading, loadMoreAppointments]);
 
-  // Optimized: Use cached user data from context (no API call delay)
-  const handleBookNewAppointment = useCallback(() => {
-    // Check profile completion from cached user (instant, no API call)
-    if (!user?.profile_completed) {
-        setShowProfileModal(true);
-        return;
+  const ensureProfileComplete = useCallback(async (): Promise<boolean> => {
+    try {
+      const token = await secureStorage.getItem('access_token');
+      const { data } = await axios.get(getApiUrl('/auth/me'), { headers: { Authorization: `Bearer ${token}` } });
+      if (data?.profile_completed) {
+        setUserState?.(data);
+        return true;
       }
-      
-    // Navigate immediately (no delay)
-      if (hasMultiplePatients()) {
-        setShowPatientSelector(true);
-      } else {
-        navigation.navigate('PatientBooking' as never, { onBookingSuccess: refreshAppointments });
-      }
-  }, [navigation, refreshAppointments, hasMultiplePatients, user]);
+    } catch (error) {
+      console.warn('[Appointments] profile check failed, defaulting to incomplete');
+    }
+    setShowProfileModal(true);
+    return false;
+  }, [setUserState]);
+
+  const handleBookNewAppointment = useCallback(async () => {
+    const isComplete = await ensureProfileComplete();
+    if (!isComplete) return;
+
+    if (hasMultiplePatients()) {
+      setShowPatientSelector(true);
+    } else {
+      navigation.navigate('PatientBooking' as never, { onBookingSuccess: refreshAppointments });
+    }
+  }, [ensureProfileComplete, hasMultiplePatients, navigation, refreshAppointments]);
 
   const handlePatientSelect = useCallback((patient: any) => {
     setSelectedPatientForBooking(patient);
@@ -213,7 +227,7 @@ export default function AppointmentsScreenBase() {
         actionType="booking"
         onCompleteProfile={() => {
           setShowProfileModal(false);
-          // Navigation to profile screen will be handled by the modal
+          navigation.navigate('PatientProfileSettingsScreen' as never, selfPatientId ? { patientId: selfPatientId } as never : undefined as never);
         }}
       />
 

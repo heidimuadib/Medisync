@@ -6,10 +6,29 @@ import { useAuth } from '../context/AuthContext';
 import { useChatSocket } from '../screens/shared_chat_messages/hooks/useChatSocket';
 import { secureStorage } from '../utils/secureStorage';
 import { getBackendUrl } from '../utils/networkConfig';
+import { useWebNav } from '../navigation/web/WebNavContext';
 
 export default function IncomingCallHandler() {
   const { user } = useAuth();
-  const navigation = useNavigation();
+
+  // Conditionally use navigation hooks based on platform
+  let nativeNavigation: any = null;
+  let webNav: any = null;
+
+  if (Platform.OS === 'web') {
+    try {
+      webNav = useWebNav();
+    } catch (e) {
+      console.warn('[IncomingCallHandler] Web nav context not found');
+    }
+  } else {
+    try {
+      nativeNavigation = useNavigation();
+    } catch (e) {
+      console.warn('[IncomingCallHandler] Native navigation context not found');
+    }
+  }
+
   const [token, setToken] = useState<string | null>(null);
   const [incomingCall, setIncomingCall] = useState<{
     from: string;
@@ -28,13 +47,13 @@ export default function IncomingCallHandler() {
   useEffect(() => {
     if (socket) {
       console.log('[IncomingCallHandler] Socket state changed. Connected:', socket.connected, 'ID:', socket.id);
-      
+
       const onConnect = () => console.log('[IncomingCallHandler] Socket connected manually:', socket.id);
       const onDisconnect = (reason: string) => console.log('[IncomingCallHandler] Socket disconnected:', reason);
-      
+
       socket.on('connect', onConnect);
       socket.on('disconnect', onDisconnect);
-      
+
       return () => {
         socket.off('connect', onConnect);
         socket.off('disconnect', onDisconnect);
@@ -48,12 +67,12 @@ export default function IncomingCallHandler() {
       return;
     }
 
-    const handleOffer = (data: { 
-      from: string; 
+    const handleOffer = (data: {
+      from: string;
       fromName?: string;
       fromAvatar?: string;
-      offer: any; 
-      type: 'audio' | 'video' 
+      offer: any;
+      type: 'audio' | 'video'
     }) => {
       console.log('[IncomingCallHandler] 📞 Received call:offer event:', {
         from: data.from,
@@ -64,7 +83,7 @@ export default function IncomingCallHandler() {
       setIncomingCall(data);
     };
 
-    console.log('[IncomingCallHandler] Subscribing to call:offer on socket:', socket.id);
+    console.log('[IncomingCallHandler] Subscribing to call:offer on socket:', socket.id, '| connected:', socket.connected);
     socket.on('call:offer', handleOffer);
 
     return () => {
@@ -78,20 +97,34 @@ export default function IncomingCallHandler() {
       console.warn('[IncomingCallHandler] Cannot accept call: no incomingCall data');
       return;
     }
-    
+
     console.log('[IncomingCallHandler] Accepting call from:', incomingCall.from);
-    const screenName = user?.role === 'PATIENT' ? 'Call' : 
-                      user?.role === 'DOCTOR' ? 'DoctorCall' : 'StaffCall';
-    
-    console.log('[IncomingCallHandler] Navigating to:', screenName, 'with offer');
-    // @ts-ignore
-    navigation.navigate(screenName, {
-      targetId: incomingCall.from,
-      targetName: incomingCall.fromName || 'Incoming Call',
-      type: incomingCall.type,
-      offer: incomingCall.offer
-    });
-    
+
+    if (Platform.OS === 'web' && webNav) {
+      console.log('[IncomingCallHandler] Navigating to Call on Web');
+      webNav.setCallParams({
+        targetId: incomingCall.from,
+        targetName: incomingCall.fromName || 'Incoming Call',
+        offer: incomingCall.offer,
+        type: incomingCall.type
+      });
+      webNav.setActiveScreen('call');
+    } else if (nativeNavigation) {
+      const screenName = user?.role === 'PATIENT' ? 'Call' :
+        user?.role === 'DOCTOR' ? 'DoctorCall' : 'StaffCall';
+
+      console.log('[IncomingCallHandler] Navigating to:', screenName, 'on Native with offer');
+      // @ts-ignore
+      nativeNavigation.navigate(screenName, {
+        targetId: incomingCall.from,
+        targetName: incomingCall.fromName || 'Incoming Call',
+        type: incomingCall.type,
+        offer: incomingCall.offer
+      });
+    } else {
+      console.error('[IncomingCallHandler] No navigation context available to accept call');
+    }
+
     setIncomingCall(null);
   };
 
@@ -114,9 +147,9 @@ export default function IncomingCallHandler() {
           <View style={styles.header}>
             <View style={styles.iconContainer}>
               {incomingCall.fromAvatar ? (
-                <Image 
-                  source={{ uri: incomingCall.fromAvatar.startsWith('http') ? incomingCall.fromAvatar : `${getBackendUrl()}${incomingCall.fromAvatar}` }} 
-                  style={styles.avatar} 
+                <Image
+                  source={{ uri: incomingCall.fromAvatar.startsWith('http') ? incomingCall.fromAvatar : `${getBackendUrl()}${incomingCall.fromAvatar}` }}
+                  style={styles.avatar}
                 />
               ) : (
                 <Ionicons name={incomingCall.type === 'video' ? "videocam" : "call"} size={32} color="#fff" />
@@ -125,13 +158,13 @@ export default function IncomingCallHandler() {
             <Text style={styles.title}>Incoming {incomingCall.type === 'video' ? 'Video' : 'Audio'} Call</Text>
             <Text style={styles.subtitle}>{incomingCall.fromName || 'Someone'} is calling you...</Text>
           </View>
-          
+
           <View style={styles.actions}>
             <TouchableOpacity style={[styles.btn, styles.declineBtn]} onPress={handleDecline}>
               <Ionicons name="close" size={24} color="#fff" />
               <Text style={styles.btnText}>Decline</Text>
             </TouchableOpacity>
-            
+
             <TouchableOpacity style={[styles.btn, styles.acceptBtn]} onPress={handleAccept}>
               <Ionicons name="checkmark" size={24} color="#fff" />
               <Text style={styles.btnText}>Accept</Text>

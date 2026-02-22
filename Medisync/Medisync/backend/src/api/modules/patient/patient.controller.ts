@@ -847,17 +847,33 @@ export const getMyMedicalRecords = async (req: Request, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    // Get patient ID from user ID
-    const patientResult = await pool.query(
-      'SELECT id FROM patients WHERE user_id = $1',
-      [userId]
-    );
+    // Support optional patientId query param for viewing dependent records
+    const requestedPatientId = req.query.patientId as string | undefined;
 
-    if (patientResult.rowCount === 0) {
-      return res.status(404).json({ message: 'Patient profile not found' });
+    let patientId: string;
+
+    if (requestedPatientId) {
+      // Verify the requested patient belongs to this user (ownership check)
+      const ownershipCheck = await pool.query(
+        'SELECT id FROM patients WHERE id = $1 AND user_id = $2',
+        [requestedPatientId, userId]
+      );
+      if (ownershipCheck.rowCount === 0) {
+        return res.status(403).json({ message: 'Access denied. This patient does not belong to you.' });
+      }
+      patientId = requestedPatientId;
+    } else {
+      // Default: get primary (SELF) patient
+      const patientResult = await pool.query(
+        'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2',
+        [userId, 'SELF']
+      );
+
+      if (patientResult.rowCount === 0) {
+        return res.status(404).json({ message: 'Patient profile not found' });
+      }
+      patientId = patientResult.rows[0].id;
     }
-
-    const patientId = patientResult.rows[0].id;
 
     // Get pagination params
     const page = parseInt(req.query.page as string) || 1;
