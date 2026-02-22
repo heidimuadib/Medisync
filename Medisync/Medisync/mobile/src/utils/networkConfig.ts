@@ -106,8 +106,11 @@ export const getNetworkConfig = () => {
     // Optional env toggle: set EXPO_PUBLIC_USE_LOCAL=true to force local base
     const useLocal = (process as any)?.env?.EXPO_PUBLIC_USE_LOCAL === 'true';
     const localOverride = (process as any)?.env?.EXPO_PUBLIC_LOCAL_BASE_URL as string | undefined;
-    // Default to local for testing; set EXPO_PUBLIC_USE_LOCAL=false or EXPO_PUBLIC_API_BASE_URL to force prod
-    const explicit = getExplicitBackendBaseUrl() || (useLocal !== false ? (localOverride || DEFAULT_LOCAL_BASE) : DEFAULT_PROD_BASE);
+
+    // If running on web and no explicit override, default to production backend
+    const explicit =
+      getExplicitBackendBaseUrl()
+      || (isWeb ? DEFAULT_PROD_BASE : (useLocal !== false ? (localOverride || DEFAULT_LOCAL_BASE) : DEFAULT_PROD_BASE));
     if (explicit) {
       try {
         const url = new URL(explicit);
