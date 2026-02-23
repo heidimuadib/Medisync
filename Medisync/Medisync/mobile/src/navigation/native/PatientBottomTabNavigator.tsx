@@ -103,9 +103,9 @@ const tabBarStyle = {
   backgroundColor: '#ffffff',
   borderTopWidth: 1,
   borderTopColor: '#e2e8f0',
-  paddingBottom: 16,
-  paddingTop: 12,
-  height: 85,
+  paddingBottom: 10,
+  paddingTop: 8,
+  height: 64,
   // boxShadow for web compatibility
   boxShadow: '0px -2px 6px rgba(0,0,0,0.1)',
   elevation: 8,

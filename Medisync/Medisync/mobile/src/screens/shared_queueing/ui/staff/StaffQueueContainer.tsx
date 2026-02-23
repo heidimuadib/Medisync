@@ -38,7 +38,6 @@ import PatientQueueContainer from '../patient/PatientQueueContainer';
 import { GSYPharmaColors, commonStyles, getRoleBackgroundColor } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import { appointmentTheme } from '../../../shared_appointments/theme';
-import Logo from '../../../lsmobileandweb/sharedUI/components/Logo';
 
 /* ── Design tokens ─────────────────────────────────────────────── */
 const BRAND = {
@@ -76,7 +75,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; light: strin
   CANCELLED: { label: 'Cancelled', color: BRAND.red, light: BRAND.redLight, borderColor: BRAND.red },
 };
 
-const getRelationshipLabel = (relationship: string): string => {
+const getRelationshipLabel = (relationship?: string): string => {
   switch (relationship?.toUpperCase()) {
     case 'SELF': return 'Self';
     case 'SON': return 'Son';
@@ -246,12 +245,9 @@ export default function StaffQueueContainer() {
           <View style={styles.headerStatsContainer}>
             {/* ── Header ── */}
             <View style={styles.pageHeader}>
-              <View style={styles.pageHeaderLeft}>
-                <Logo size="small" showSubtitle={false} />
-                <View>
-                  <Text style={styles.pageTitle}>Queue Management</Text>
-                  <Text style={styles.pageSubtitle}>Monitor and manage today's patient queue</Text>
-                </View>
+              <View>
+                <Text style={styles.pageTitle}>Queue Management</Text>
+                <Text style={styles.pageSubtitle}>Monitor and manage today's patient queue</Text>
               </View>
             </View>
 

@@ -26,7 +26,6 @@ import { secureStorage } from '../../../../utils/secureStorage';
 import DoctorProfile from '../../../shared_appointments/ui/patient/DoctorProfile';
 import { useDoctorDetails } from '../../../shared_appointments/hooks/useDoctorDetails';
 import { prefetchDoctorSchedule } from '../../../shared_appointments/hooks/useDoctorScheduleQuery';
-import Logo from '../../../lsmobileandweb/sharedUI/components/Logo';
 
 
 interface Doctor {
@@ -877,7 +876,6 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
           )}
 
           <View style={styles.headerLeft}>
-            <Logo size="small" showSubtitle={false} />
             <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
               Dr. {(selectedDoctor?.firstName || selectedDoctor?.first_name || selectedDoctor?.firstname || '')} {(selectedDoctor?.lastName || selectedDoctor?.last_name || selectedDoctor?.lastname || '')}
             </Text>

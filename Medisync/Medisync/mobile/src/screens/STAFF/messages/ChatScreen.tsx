@@ -45,10 +45,15 @@ export default function StaffChatScreen() {
           tabBarStyle: {
             backgroundColor: '#ffffff',
             borderTopWidth: 1,
-            borderTopColor: '#e0e7ef',
-            paddingBottom: 16,
-            paddingTop: 12,
-            height: 85,
+            borderTopColor: '#e5e7eb',
+            paddingTop: 8,
+            paddingBottom: 8,
+            height: 70,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: -2 },
+            shadowOpacity: 0.1,
+            shadowRadius: 3,
+            elevation: 8,
           }
         });
       } catch (error) {
