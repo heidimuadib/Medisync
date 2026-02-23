@@ -2,7 +2,6 @@ import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Stethoscope } from 'lucide-react-native';
 import { GSYPharmaColors } from '../../theme';
-import Logo from '../../../lsmobileandweb/sharedUI/components/Logo';
 
 interface HeaderCardProps {
   title?: string;
@@ -23,7 +22,6 @@ const HeaderCard = React.memo(function HeaderCard({
       <View style={styles.headerContent}>
         <View style={styles.titleSection}>
           <View style={styles.titleRow}>
-            <Logo size="small" showSubtitle={false} style={styles.logoStyle} />
             <Text style={styles.mainTitle}>{title}</Text>
           </View>
           <View style={styles.taglineRow}>
@@ -84,9 +82,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 4,
     gap: 10,
-  },
-  logoStyle: {
-    marginRight: 0,
   },
   mainTitle: {
     fontSize: 20,

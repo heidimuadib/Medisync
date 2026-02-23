@@ -1002,7 +1002,6 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
               <View style={styles.queueFlowContent}>
                 {/* Import and use the patient-side DoctorSelectionScreen */}
                 <DoctorSelectionScreen
-                  hideHeader={true}
                   onDoctorSelected={doc => {
                     const userId = doc.userid || doc.id;
                     const fixed = {
