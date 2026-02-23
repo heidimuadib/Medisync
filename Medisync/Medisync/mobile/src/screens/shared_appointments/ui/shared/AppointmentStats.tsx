@@ -303,17 +303,17 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.staffStatCardCompact,
                     { 
                       backgroundColor: '#FFFFFF', 
-                      borderRadius: 12, 
-                      padding: 12, 
+                      borderRadius: 10, 
+                      padding: 8, 
                       borderWidth: 1, 
                       borderColor: '#f1f5f9',
-                      minHeight: 80,
+                      minHeight: 68,
                       alignItems: 'flex-start',
                       justifyContent: 'space-between',
                       shadowColor: '#64748b',
                       shadowOffset: { width: 0, height: 2 },
                       shadowOpacity: 0.05,
-                      shadowRadius: 8,
+                      shadowRadius: 6,
                       elevation: 2,
                     }
                   ]}
@@ -321,16 +321,16 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginBottom: 8 }}>
                     <View style={{ 
                       backgroundColor: item.bgColor, 
-                      padding: 6, 
+                      padding: 5, 
                       borderRadius: 8 
                     }}>
-                      <IconComponent size={16} color={item.color} />
+                      <IconComponent size={14} color={item.color} />
                     </View>
                     <Text style={[
                       styles.statValue,
                       {
                         color: '#0f172a',
-                        fontSize: 20,
+                        fontSize: 17,
                         fontWeight: '700',
                         marginBottom: 0,
                       }
@@ -343,7 +343,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.statLabel,
                     {
                       color: '#64748b',
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: '600',
                       textTransform: 'none',
                       marginTop: 0

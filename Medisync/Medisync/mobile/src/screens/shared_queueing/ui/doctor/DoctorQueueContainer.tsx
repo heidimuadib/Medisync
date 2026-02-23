@@ -14,7 +14,6 @@ import axios from 'axios';
 import { getApiUrl } from '../../../../utils/networkConfig';
 import { secureStorage } from '../../../../utils/secureStorage';
 import { GSYPharmaColors } from '../../theme';
-import Logo from '../../../lsmobileandweb/sharedUI/components/Logo';
 
 type StatusTab = 'ALL' | 'ACTIVE' | 'SERVING' | 'DONE';
 
@@ -142,9 +141,9 @@ export default function DoctorQueueContainer() {
       width: '100%' as any,
       maxWidth: layoutConfig.containerMaxWidth as any,
       alignSelf: 'center' as any,
-      paddingHorizontal: 12
+      paddingHorizontal: 12,
+      paddingTop: 12,
     },
-    scrollContent: { paddingTop: 20, paddingBottom: 20 },
     leftColumn: { width: '100%' as any },
     rightColumn: { width: '100%' as any },
   }), [layoutConfig]);
@@ -160,18 +159,8 @@ export default function DoctorQueueContainer() {
           <View style={styles.loadingWrap}><ActivityIndicator size="large" color={GSYPharmaColors.primary.main} /><Text style={styles.loadingText}>Loading queue...</Text></View>
         ) : (
           <View style={{ flex: 1 }}>
-            {/* Header with Logo */}
-            <View style={styles.pageHeader}>
-              <View style={styles.headerLeft}>
-                <Logo size="small" showSubtitle={false} />
-                <View style={styles.headerTextContainer}>
-                  <Text style={styles.pageTitle}>Queue Management</Text>
-                  <Text style={styles.pageSubtitle}>Doctor Dashboard</Text>
-                </View>
-              </View>
-            </View>
-
-            <ScrollView contentContainerStyle={dynamicStyles.scrollContent} showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+            {/* Static top section */}
+            <View style={styles.topSectionWrapper}>
               <View style={styles.topSection}>
                 <View style={dynamicStyles.leftColumn}>
                   <NowServingCard
@@ -220,15 +209,20 @@ export default function DoctorQueueContainer() {
                   </View>
                 </View>
               </View>
+            </View>
 
-              <View style={dynamicStyles.rightColumn}>
-                <View style={styles.patientsMainContainer}>
-                  {displayPatients.length === 0 ? (
-                    <View style={styles.emptyState}><Text style={styles.emptyStateIcon}>👥</Text><Text style={styles.emptyStateText}>No patients yet</Text></View>
-                  ) : (
-                    displayPatients.map((patient: any) => <PatientQueueCard key={patient.id} patient={patient} onPress={handlePatientPress} />)
-                  )}
-                </View>
+            {/* Scrollable patient list only */}
+            <ScrollView
+              contentContainerStyle={{ paddingTop: 8, paddingBottom: 20, paddingHorizontal: 16, marginTop: 8 }}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View style={styles.patientsMainContainer}>
+                {displayPatients.length === 0 ? (
+                  <View style={styles.emptyState}><Text style={styles.emptyStateIcon}>👥</Text><Text style={styles.emptyStateText}>No patients yet</Text></View>
+                ) : (
+                  displayPatients.map((patient: any) => <PatientQueueCard key={patient.id} patient={patient} onPress={handlePatientPress} />)
+                )}
               </View>
             </ScrollView>
           </View>
@@ -290,6 +284,7 @@ const styles = StyleSheet.create({
   pageTitle: { fontSize: 18, fontWeight: '800', color: '#0f172a' },
   pageSubtitle: { fontSize: 12, color: '#64748b' },
   topSection: { padding: 8 },
+  topSectionWrapper: { paddingHorizontal: 4, paddingBottom: 4 },
   filtersCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16, margin: 8, borderWidth: 1, borderColor: '#e2e8f0' },
   filtersRow: { marginBottom: 12 },
   filtersRowNoWrap: { flexDirection: 'row', gap: 12 },
