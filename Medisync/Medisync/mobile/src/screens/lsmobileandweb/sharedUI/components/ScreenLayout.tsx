@@ -36,12 +36,14 @@ export default function ScreenLayout({
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {showLogo && (
-            <View style={styles.logoContainer}>
-              <Logo />
-            </View>
-          )}
-          {children}
+          <View style={styles.plainInner}>
+            {showLogo && (
+              <View style={styles.logoContainer}>
+                <Logo />
+              </View>
+            )}
+            {children}
+          </View>
         </ScrollView>
       </Wrapper>
     );
@@ -221,5 +223,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 20,
     paddingBottom: 40,
+    alignItems: 'center',
+  },
+  plainInner: {
+    width: '100%',
+    maxWidth: 460,
   },
 });
