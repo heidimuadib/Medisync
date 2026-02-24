@@ -30,22 +30,37 @@ export default function ScreenLayout({
   // Plain mode: no gradients, no watermarks.
   if (plain) {
     return (
-      <Wrapper style={[styles.plainContainer, style]}>
-        <ScrollView
-          contentContainerStyle={styles.plainScrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.plainInner}>
-            {showLogo && (
-              <View style={styles.logoContainer}>
-                <Logo />
+      <LinearGradient
+        colors={["#F8FAFC", "#EEF2FF", "#E0EAFF"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.plainGradient}
+      >
+        <Wrapper style={[styles.plainContainer, style]}>
+          <ScrollView
+            contentContainerStyle={styles.plainScrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.plainInner}>
+              {showLogo && (
+                <View style={styles.logoContainer}>
+                  <Logo />
+                </View>
+              )}
+              <View style={styles.authCardSurface}>
+                <LinearGradient
+                  colors={["rgba(30,64,175,0.08)", "rgba(30,64,175,0.0)"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.cardAccent}
+                />
+                {children}
               </View>
-            )}
-            {children}
-          </View>
-        </ScrollView>
-      </Wrapper>
+            </View>
+          </ScrollView>
+        </Wrapper>
+      </LinearGradient>
     );
   }
 
@@ -214,9 +229,12 @@ const styles = StyleSheet.create({
     marginBottom: 32,
     alignItems: 'center',
   },
+  plainGradient: {
+    flex: 1,
+  },
   plainContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'transparent',
   },
   plainScrollContent: {
     flexGrow: 1,
@@ -227,6 +245,31 @@ const styles = StyleSheet.create({
   },
   plainInner: {
     width: '100%',
-    maxWidth: 460,
+    maxWidth: 520,
+    gap: 16,
+  },
+  authCardSurface: {
+    position: 'relative',
+    width: '100%',
+    backgroundColor: '#ffffff',
+    borderRadius: 24,
+    paddingHorizontal: 24,
+    paddingVertical: 28,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(15, 23, 42, 0.06)',
+    shadowColor: '#1E3A8A',
+    shadowOffset: { width: 0, height: 16 },
+    shadowOpacity: 0.08,
+    shadowRadius: 32,
+    elevation: 10,
+    overflow: 'hidden',
+  },
+  cardAccent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 86,
+    opacity: 0.8,
   },
 });
