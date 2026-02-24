@@ -155,7 +155,13 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
 
   const startCall = useCallback(async (type: 'audio' | 'video' = 'video') => {
     // Always reset the WebRTC stack before starting a new call to avoid stuck peer connections
-    console.log('[useCall] Starting call. Type:', type, 'Target:', targetId, 'wasInCall:', inCall);
+    console.log('[useCall] Starting call. Type:', type, 'Target:', targetId, 'wasInCall:', inCall, 'hasSocket:', !!socket);
+
+    if (!socket || !targetId) {
+      console.warn('[useCall] Cannot start call: missing socket or targetId');
+      setInCall(false);
+      return;
+    }
 
     try {
       webrtcEndCall();
@@ -189,7 +195,7 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
       // If initiation fails, release inCall flag so the user can retry immediately
       setInCall(false);
     }
-  }, [initiateCall, targetId, inCall, webrtcEndCall]);
+  }, [initiateCall, targetId, inCall, webrtcEndCall, socket]);
 
   const endCall = useCallback(() => {
     console.log('[useCall] Ending call. Target:', targetId);
