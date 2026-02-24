@@ -154,8 +154,15 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
   }, [isSpeakerOn]);
 
   const startCall = useCallback(async (type: 'audio' | 'video' = 'video') => {
-    if (inCall) return;
-    console.log('[useCall] Starting call. Type:', type, 'Target:', targetId);
+    // Always reset the WebRTC stack before starting a new call to avoid stuck peer connections
+    console.log('[useCall] Starting call. Type:', type, 'Target:', targetId, 'wasInCall:', inCall);
+
+    try {
+      webrtcEndCall();
+    } catch (e) {
+      console.warn('[useCall] webrtcEndCall pre-cleanup failed (safe to ignore if no PC):', e);
+    }
+
     setCallType(type);
     setIsInitiator(true);
     setInCall(true);
@@ -179,8 +186,10 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
       console.log('[useCall] initiateCall() completed');
     } catch (error) {
       console.error('[useCall] Error in initiateCall:', error);
+      // If initiation fails, release inCall flag so the user can retry immediately
+      setInCall(false);
     }
-  }, [initiateCall, targetId]);
+  }, [initiateCall, targetId, inCall, webrtcEndCall]);
 
   const endCall = useCallback(() => {
     console.log('[useCall] Ending call. Target:', targetId);
