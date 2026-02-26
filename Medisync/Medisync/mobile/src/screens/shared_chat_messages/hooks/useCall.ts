@@ -164,6 +164,11 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     }
 
     try {
+      // Proactively tell the other side the previous call is over to avoid stuck busy state
+      if (socket && targetId) {
+        console.log('[useCall] Emitting call:ended pre-start to clear remote state');
+        socket.emit('call:ended', { targetId });
+      }
       webrtcEndCall();
     } catch (e) {
       console.warn('[useCall] webrtcEndCall pre-cleanup failed (safe to ignore if no PC):', e);
@@ -200,8 +205,8 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
   const endCall = useCallback(() => {
     console.log('[useCall] Ending call. Target:', targetId);
     if (socket && targetId) {
-      console.log('[useCall] Emitting call:end to', targetId);
-      socket.emit('call:end', { targetId });
+      console.log('[useCall] Emitting call:ended to', targetId);
+      socket.emit('call:ended', { targetId });
     }
     webrtcEndCall();
     handleCallEnded();
