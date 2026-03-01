@@ -81,11 +81,19 @@ export default function ChatScreen() {
     messagesEndRef,
     sendMessage,
     sendImage,
+    sendVideo,
     sendFile,
     sendAudio,
     formatTime,
     formatDate,
     hasLoadedOnce,
+    // Edit/Delete
+    isEditing,
+    startEdit,
+    cancelEdit,
+    saveEdit,
+    deleteMe,
+    deleteEveryone,
   } = useChat(fixedContact, selectedStaff);
 
   const { uploading, showImageOptions } = useImagePicker(
@@ -95,6 +103,9 @@ export default function ChatScreen() {
     },
     (fileUrl, fileName) => {
       sendFile(fileUrl, fileName);
+    },
+    (videoUrl) => {
+      sendVideo(videoUrl);
     }
   );
 
@@ -166,7 +177,7 @@ export default function ChatScreen() {
         <View style={styles.uploadingOverlay}>
           <ActivityIndicator size="large" color="#0084ff" />
           <Text style={styles.uploadingText}>
-            {uploadingFile ? 'Uploading document...' : 'Uploading image...'}
+            {uploadingFile ? 'Uploading document...' : 'Uploading...'}
           </Text>
         </View>
       )}
@@ -195,6 +206,13 @@ export default function ChatScreen() {
         formatDate={formatDate}
         selectedStaffId={selectedStaff?.id}
         hasLoadedOnce={hasLoadedOnce}
+        // Edit/Delete props
+        onEdit={startEdit}
+        onDeleteForMe={deleteMe}
+        onDeleteForEveryone={deleteEveryone}
+        isEditing={isEditing}
+        onCancelEdit={cancelEdit}
+        onSaveEdit={saveEdit}
       />
     </View>
   );

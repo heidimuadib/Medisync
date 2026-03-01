@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import type { Contact, ContactsResult, ContactRole } from '../types/chat.types';
-import { fetchContactsAndConversations, invalidateContactsCache, type ContactsFetchOptions } from '../services/contacts.service';
+import { fetchContactsAndConversations, invalidateContactsCache, getCachedContacts, type ContactsFetchOptions } from '../services/contacts.service';
 import { useSocket } from '../../../context/SocketContext';
 import { useAuth } from '../../../context/AuthContext';
 
@@ -36,7 +36,15 @@ export function useContacts(options: ContactsFetchOptions) {
 
 		// Otherwise, fetch normally
 		if (!silent) {
-			setLoading(true);
+			const cached = await getCachedContacts(options);
+			if (cached && cached.contacts.length > 0) {
+				setContacts(cached.contacts);
+				setConversations(cached.conversations);
+				// We have valid cache, so do the actual network fetch silently
+				silent = true;
+			} else {
+				setLoading(true);
+			}
 		}
 		try {
 			const res: ContactsResult = await fetchContactsAndConversations(options);

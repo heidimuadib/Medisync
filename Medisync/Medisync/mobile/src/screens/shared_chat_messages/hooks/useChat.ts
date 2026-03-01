@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Contact, Message } from '../types/chat.types';
-import { buildRoomId, createSocket, fetchMessages } from '../services/chat.service';
+import { buildRoomId, createSocket, fetchMessages, getCachedMessages } from '../services/chat.service';
 import { invalidateContactsCache } from '../services/contacts.service';
 import { useAuth } from '../../../context/AuthContext';
 
@@ -24,6 +24,8 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	const [hasMoreMessages, setHasMoreMessages] = useState<boolean>(true);
 	const [currentPage, setCurrentPage] = useState<number>(1);
 	const [isTyping, setIsTyping] = useState<boolean>(false);
+	const [isEditing, setIsEditing] = useState<boolean>(false);
+	const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
 	const [socketInstance, setSocketInstance] = useState<any>(null);
 	const typingTimeoutRef = useRef<any>(null);
 	const messagesEndRef = useRef<any>(null);
@@ -107,9 +109,9 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				}
 				// Fallback: if receiverId missing from API, assume the other party in this chat
 				if (!m.receiverId && contactIdStr) {
-					return { ...m, receiverId: contactIdStr };
+					return { ...m, receiverId: contactIdStr, audioUrl, videoUrl: m.videoUrl || (m as any).video_url };
 				}
-				return { ...m, audioUrl };
+				return { ...m, audioUrl, videoUrl: m.videoUrl || (m as any).video_url };
 			});
 
 			const sortedMessages = dedupeAndSort(newMessages);
@@ -187,16 +189,28 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 
 		// Hydrate from cache if available and if we don't have a staff filter
 		// We don't use cache when staff is selected to always get fresh data
-		if (!selectedStaff) {
-			const cachedMessages = sessionMessageCache.get(roomId) || [];
-			if (cachedMessages.length > 0) {
-				setMessages(cachedMessages);
-				setHasLoadedOnce(true);
+		const hydrateAndLoad = async () => {
+			if (!selectedStaff) {
+				const memCached = sessionMessageCache.get(roomId) || [];
+				if (memCached.length > 0) {
+					setMessages(memCached);
+					setHasLoadedOnce(true);
+				} else {
+					// Try persistent disk cache
+					const diskCached = await getCachedMessages(contact.id, 1, 25, undefined);
+					if (diskCached && diskCached.messages && diskCached.messages.length > 0) {
+						// Only set if we haven't loaded network messages yet
+						setMessages(prev => prev.length === 0 ? dedupeAndSort(diskCached.messages) : prev);
+						sessionMessageCache.set(roomId, dedupeAndSort(diskCached.messages));
+						setHasLoadedOnce(true);
+					}
+				}
 			}
-		}
 
-		// Then fetch fresh messages
-		loadMessages(1);
+			// Then fetch fresh messages
+			loadMessages(1);
+		};
+		hydrateAndLoad();
 
 		// Mark any unread messages as read
 		if (user && contact) {
@@ -299,6 +313,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				sentViaStaffId: msg.sentViaStaffId || msg.sent_via_staff_id,
 				content: msg.content || msg.messageText || '',
 				imageUrl: msg.imageUrl || msg.image_url,
+				videoUrl: msg.videoUrl || msg.video_url,
 				fileUrl: msg.fileUrl || msg.file_url,
 				fileName: msg.fileName || msg.file_name,
 				audioUrl: msg.audioUrl || msg.audio_url || msg.audio || audioFromContent,
@@ -378,9 +393,21 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			}
 		};
 
+		const onEdited = (data: { messageId: string; content: string }) => {
+			setMessages(prev => prev.map(m => m.id === data.messageId ? { ...m, content: data.content, isEdited: true } : m));
+		};
+
+		const onDeleted = (data: { messageId: string; everyone: boolean }) => {
+			if (data.everyone) {
+				setMessages(prev => prev.filter(m => m.id !== data.messageId));
+			}
+		};
+
 		socketInstance.on('chat:message', onMessage);
 		socketInstance.on('chat:typing', onTyping);
 		socketInstance.on('chat:read_receipt', onRead);
+		socketInstance.on('chat:edited', onEdited);
+		socketInstance.on('chat:deleted', onDeleted);
 
 		return () => {
 			socketInstance.emit('chat:leave', { roomId });
@@ -390,6 +417,8 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			socketInstance.off('chat:message', onMessage);
 			socketInstance.off('chat:typing', onTyping);
 			socketInstance.off('chat:read_receipt', onRead);
+			socketInstance.off('chat:edited', onEdited);
+			socketInstance.off('chat:deleted', onDeleted);
 		};
 	}, [socketInstance, roomId, contact?.id, user?.role, selectedStaff?.id]);
 
@@ -705,6 +734,63 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		})), 10000);
 	}, [socketInstance, contact?.id, user?.id, user?.role, actualSenderId, roomId, selectedStaff]);
 
+	const sendVideo = useCallback((videoUrl: string) => {
+		if (!socketInstance) {
+			console.error('❌ sendVideo: socketInstance is null');
+			return;
+		}
+		if (!contact?.id) {
+			console.error('❌ sendVideo: contact.id is null');
+			return;
+		}
+		if (!user?.id) {
+			console.error('❌ sendVideo: user.id is null');
+			return;
+		}
+
+		console.log('🔵 sendVideo: preparing to send', {
+			videoUrl,
+			contactId: contact.id,
+			senderId: user.id,
+			roomId
+		});
+
+		const uniqueId = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+		const optimistic: Message = {
+			id: uniqueId,
+			senderId: String(actualSenderId),
+			receiverId: String(contact.id),
+			content: '',
+			videoUrl: videoUrl,
+			timestamp: new Date().toISOString(),
+			isRead: false,
+			status: 'sending',
+		};
+
+		setMessages((prev) => [...prev, optimistic]);
+
+		const emitData = {
+			roomId,
+			receiverId: contact.id,
+			videoUrl: videoUrl,
+			video_url: videoUrl,
+			senderId: actualSenderId,
+			sent_via_staff_id: selectedStaff?.id || undefined,
+		};
+
+		console.log('📡 sendVideo: emitting chat:message', emitData);
+		socketInstance.emit('chat:message', emitData);
+
+		setTimeout(() => setMessages(prev => prev.map(m => {
+			if (m.id === optimistic.id && (m.status === 'sending' || m.status === 'failed')) {
+				console.log('❌ sendVideo: timeout/check, status:', m.id, m.status);
+				if (m.status === 'sending') return { ...m, status: 'failed' };
+			}
+			return m;
+		})), 10000);
+	}, [socketInstance, contact?.id, user?.id, user?.role, actualSenderId, roomId, selectedStaff]);
+
 	const handleTyping = useCallback(() => {
 		if (!socketInstance || !contact?.id || !actualSenderId) return;
 		socketInstance.emit('chat:typing', { roomId, isTyping: true, userId: actualSenderId });
@@ -838,6 +924,50 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	const formatDate = (t: string) => { const d = new Date(t); const today = new Date(); const y = new Date(today); y.setDate(y.getDate() - 1); if (d.toDateString() === today.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday'; return d.toLocaleDateString(); };
 	const getInitials = (name: string) => name.split(' ').map(n => n[0]).join('').toUpperCase();
 
+	const startEdit = (messageId: string, content: string) => {
+		setEditingMessageId(messageId);
+		setNewMessage(content);
+		setIsEditing(true);
+	};
+
+	const cancelEdit = () => {
+		setEditingMessageId(null);
+		setNewMessage('');
+		setIsEditing(false);
+	};
+
+	const saveEdit = async () => {
+		if (!editingMessageId || !newMessage.trim()) return;
+		try {
+			const { editMessage: apiEditMessage } = await import('../services/chat.service');
+			await apiEditMessage(editingMessageId, newMessage.trim());
+			setMessages(prev => prev.map(m => m.id === editingMessageId ? { ...m, content: newMessage.trim(), isEdited: true } : m));
+			cancelEdit();
+		} catch (error) {
+			console.error('Failed to save edit:', error);
+		}
+	};
+
+	const deleteMe = async (messageId: string) => {
+		try {
+			const { deleteMessageForMe: apiDeleteForMe } = await import('../services/chat.service');
+			await apiDeleteForMe(messageId);
+			setMessages(prev => prev.filter(m => m.id !== messageId));
+		} catch (error) {
+			console.error('Failed to delete message for me:', error);
+		}
+	};
+
+	const deleteEveryone = async (messageId: string) => {
+		try {
+			const { deleteMessageForEveryone: apiDeleteForEveryone } = await import('../services/chat.service');
+			await apiDeleteForEveryone(messageId);
+			setMessages(prev => prev.filter(m => m.id !== messageId));
+		} catch (error) {
+			console.error('Failed to delete message for everyone:', error);
+		}
+	};
+
 	return {
 		messages,
 		newMessage,
@@ -850,6 +980,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		messagesEndRef,
 		sendMessage,
 		sendImage,
+		sendVideo,
 		sendFile,
 		sendAudio,
 		handleTyping,
@@ -857,7 +988,14 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		formatTime,
 		formatDate,
 		getInitials,
-		hasLoadedOnce
+		hasLoadedOnce,
+		// Edit/Delete
+		isEditing,
+		startEdit,
+		cancelEdit,
+		saveEdit,
+		deleteMe,
+		deleteEveryone,
 	};
 }
 

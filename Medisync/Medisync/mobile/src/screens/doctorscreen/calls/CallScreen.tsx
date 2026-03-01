@@ -37,7 +37,8 @@ export default function DoctorCallScreen({ route, navigation }: any) {
     toggleMute,
     toggleVideo,
     toggleSpeaker,
-    endCall
+    endCall,
+    isEnding
   } = useCall({
     socket,
     userId: user?.id || '',
@@ -71,7 +72,7 @@ export default function DoctorCallScreen({ route, navigation }: any) {
     <View style={styles.container}>
       <CallLayout
         participantName={targetName}
-        callStatus={localStream ? 'In Call' : 'Connecting...'}
+        callStatus={isEnding ? 'Ending...' : (localStream ? 'In Call' : 'Connecting...')}
         isMuted={isMuted}
         isVideoEnabled={isVideoEnabled}
         isSpeakerOn={isSpeakerOn}
@@ -86,6 +87,7 @@ export default function DoctorCallScreen({ route, navigation }: any) {
         callType={initialType}
         formattedDuration={formattedDuration}
         trackUpdateTrigger={trackUpdateTrigger}
+        isEnding={isEnding}
       />
     </View>
   );

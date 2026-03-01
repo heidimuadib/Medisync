@@ -104,6 +104,7 @@ export function useWebRTC({
   const reconnectAttempts = useRef(0);
   const maxReconnectAttempts = 3;
   const iceCandidatesQueue = useRef<any[]>([]);
+  const intentionalEndRef = useRef(false);
 
   // Use refs for callbacks to prevent re-initialization loops
   const onRemoteStreamRef = useRef(onRemoteStream);
@@ -137,6 +138,7 @@ export function useWebRTC({
 
   const cleanup = useCallback(() => {
     console.log('[WebRTC] Cleaning up WebRTC resources...');
+    intentionalEndRef.current = true; // Prevent reconnection attempts
     if (pcRef.current) {
       pcRef.current.close();
       pcRef.current = null;
@@ -155,6 +157,9 @@ export function useWebRTC({
   }, []);
 
   const createPeerConnection = useCallback(async () => {
+    // Reset intentional end flag for new connection
+    intentionalEndRef.current = false;
+
     // Always close existing connection before creating new one
     if (pcRef.current) {
       console.log('[WebRTC] Closing existing PeerConnection before creating new one');
@@ -198,6 +203,10 @@ export function useWebRTC({
       console.log('[WebRTC] ICE Connection State:', state);
 
       if (state === 'failed' || state === 'disconnected') {
+        if (intentionalEndRef.current) {
+          console.log('[WebRTC] ICE disconnected after intentional end – ignoring.');
+          return;
+        }
         console.warn('[WebRTC] ICE connection failed/disconnected. Attempting to reconnect...');
         handleConnectionFailure();
       } else if (state === 'connected' || state === 'completed') {
@@ -217,15 +226,25 @@ export function useWebRTC({
       }
 
       if (state === 'failed') {
+        if (intentionalEndRef.current) {
+          console.log('[WebRTC] Connection failed after intentional end – ignoring.');
+          return;
+        }
         console.error('[WebRTC] Connection failed completely');
         showToast('Call connection failed. Please try again.', 'error');
         handleConnectionFailure();
       } else if (state === 'disconnected') {
+        if (intentionalEndRef.current) {
+          console.log('[WebRTC] Connection disconnected after intentional end – ignoring.');
+          return;
+        }
         console.warn('[WebRTC] Connection disconnected');
         showToast('Connection lost. Reconnecting...', 'info');
       } else if (state === 'connected') {
         console.log('[WebRTC] Connection established successfully');
-        showToast('Call connected', 'success');
+        if (!intentionalEndRef.current) {
+          showToast('Call connected', 'success');
+        }
       }
     };
 
@@ -751,45 +770,51 @@ export function useWebRTC({
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('call:offer', ({ from, offer }) => {
+    const handleOfferEvent = ({ from, offer }: any) => {
       if (from === targetId) {
         handleOffer(offer);
       }
-    });
+    };
 
-    socket.on('call:answer', ({ from, answer }) => {
+    const handleAnswerEvent = ({ from, answer }: any) => {
       if (from === targetId) {
         handleAnswer(answer);
       }
-    });
+    };
 
-    socket.on('call:ice-candidate', ({ from, candidate }) => {
+    const handleIceCandidateEvent = ({ from, candidate }: any) => {
       if (from === targetId) {
         handleIceCandidate(candidate);
       }
-    });
+    };
 
-    socket.on('call:track-state', ({ from, type, enabled }) => {
+    const handleTrackStateEvent = ({ from, type, enabled }: any) => {
       if (from === targetId && onRemoteTrackStateChangeRef.current) {
         console.log(`[WebRTC] Remote track state changed: ${type} enabled=${enabled}`);
         onRemoteTrackStateChangeRef.current({ type, enabled });
         setTrackUpdateTrigger(prev => prev + 1);
       }
-    });
+    };
 
-    socket.on('call:ended', ({ from }) => {
+    const handleEndedEvent = ({ from }: any) => {
       if (from === targetId) {
         cleanup();
         if (onCallEndedRef.current) onCallEndedRef.current();
       }
-    });
+    };
+
+    socket.on('call:offer', handleOfferEvent);
+    socket.on('call:answer', handleAnswerEvent);
+    socket.on('call:ice-candidate', handleIceCandidateEvent);
+    socket.on('call:track-state', handleTrackStateEvent);
+    socket.on('call:ended', handleEndedEvent);
 
     return () => {
-      socket.off('call:offer');
-      socket.off('call:answer');
-      socket.off('call:ice-candidate');
-      socket.off('call:track-state');
-      socket.off('call:ended');
+      socket.off('call:offer', handleOfferEvent);
+      socket.off('call:answer', handleAnswerEvent);
+      socket.off('call:ice-candidate', handleIceCandidateEvent);
+      socket.off('call:track-state', handleTrackStateEvent);
+      socket.off('call:ended', handleEndedEvent);
     };
   }, [socket, targetId, handleOffer, handleAnswer, handleIceCandidate, cleanup]);
 

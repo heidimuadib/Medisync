@@ -487,10 +487,10 @@ export default function registerSocketHandlers(io: Server) {
     socket.on('call:initiate', async (data: { targetId: string; offer: any; type: 'audio' | 'video' }) => {
       if (!user) return;
       console.log(`📞 Call initiate from ${user.id} to ${data.targetId}`);
-      
+
       const targetRoom = io.sockets.adapter.rooms.get(`user:${data.targetId}`);
       console.log(`[Socket] Target room user:${data.targetId} has ${targetRoom ? targetRoom.size : 0} clients`);
-      
+
       try {
         // Fetch caller info to show on receiver's screen
         const callerQuery = `
@@ -533,14 +533,18 @@ export default function registerSocketHandlers(io: Server) {
     socket.on('call:respond', (data: { targetId: string; answer: any }) => {
       if (!user) return;
       console.log(`📞 Call respond from ${user.id} to ${data.targetId}`);
-      
+
       const targetRoom = io.sockets.adapter.rooms.get(`user:${data.targetId}`);
       console.log(`[Socket] Target room user:${data.targetId} has ${targetRoom ? targetRoom.size : 0} clients`);
-      
+
       io.to(`user:${data.targetId}`).emit('call:answer', {
         from: user.id,
         answer: data.answer
       });
+
+      // Notify other devices of the responder that the call was answered elsewhere
+      // so they can dismiss the incoming call modal.
+      socket.broadcast.to(`user:${user.id}`).emit('call:dismissed');
     });
 
     socket.on('call:ice-candidate', (data: { targetId: string; candidate: any }) => {
@@ -565,9 +569,12 @@ export default function registerSocketHandlers(io: Server) {
     socket.on('call:end', (data: { targetId: string }) => {
       if (!user) return;
       console.log(`[Socket] Call end from ${user.id} to ${data.targetId}`);
+      // Notify the other person
       io.to(`user:${data.targetId}`).emit('call:ended', {
         from: user.id
       });
+      // Notify this user's other devices to dismiss any ringing modals
+      socket.broadcast.to(`user:${user.id}`).emit('call:dismissed');
     });
 
     // --- End WebRTC Signaling ---
@@ -576,7 +583,7 @@ export default function registerSocketHandlers(io: Server) {
       if (!user) return;
       console.log(`[Socket] User ${user.id} joining room: ${data.room}`);
       socket.join(data.room);
-      
+
       // Verify room join
       const rooms = Array.from(socket.rooms);
       console.log(`[Socket] User ${user.id} now in rooms:`, rooms);

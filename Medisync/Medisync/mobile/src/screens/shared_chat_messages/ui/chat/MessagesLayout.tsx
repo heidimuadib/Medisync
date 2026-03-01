@@ -119,19 +119,17 @@ export default function MessagesLayout(props: Props) {
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.menuButton} onPress={() => setSettingsVisible(true)}>
-            <View style={styles.menuAvatar}>
-              <Text style={styles.menuAvatarText}>{initials}</Text>
-            </View>
-          </TouchableOpacity>
+          <View style={styles.titleContainer}>
+            <Text style={styles.brandName}>GSY Pharma</Text>
+          </View>
           {staffSelector && (
             <View style={styles.staffSelectorContainer}>
               {staffSelector}
             </View>
           )}
-          <View style={styles.titleContainer}>
+          <TouchableOpacity onPress={() => setSettingsVisible(true)} style={styles.settingsTrigger}>
             <Text style={styles.title}>Chats</Text>
-          </View>
+          </TouchableOpacity>
         </View>
 
         {/* Search - Only show when there are contacts */}
@@ -268,7 +266,7 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: '#ffffff',
     borderRadius: 0,
     borderWidth: 0,
     borderColor: 'transparent',
@@ -283,35 +281,23 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'space-between',
     marginBottom: 8,
     paddingVertical: 6,
   },
-  menuButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(59, 130, 246, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#3b82f6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuAvatarText: {
-    fontSize: 12,
-    color: '#fff',
-    fontWeight: '800',
+  settingsTrigger: {
+    alignItems: 'flex-end',
+    paddingVertical: 4,
+    paddingHorizontal: 2,
   },
   titleContainer: {
-    flex: 1,
     alignItems: 'flex-start',
-    marginLeft: 12,
+  },
+  brandName: {
+    color: '#0f172a',
+    fontWeight: '900',
+    fontSize: 22,
+    letterSpacing: -0.5,
   },
   staffSelectorContainer: {
     minWidth: 140,

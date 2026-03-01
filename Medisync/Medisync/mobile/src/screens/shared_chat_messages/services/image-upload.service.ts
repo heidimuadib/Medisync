@@ -3,18 +3,28 @@ import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import { getBackendUrl } from '../../../utils/networkConfig';
 
-export const uploadChatImage = async (imageUri: string, token: string): Promise<string> => {
+export const uploadChatImage = async (imageUri: string, token: string): Promise<{ imageUrl?: string, videoUrl?: string }> => {
   try {
     const formData = new FormData();
 
     if (Platform.OS === 'web') {
       const response = await fetch(imageUri);
       const blob = await response.blob();
-      formData.append('image', blob, 'chat-image.jpg');
+      const filename = imageUri.split('/').pop() || 'chat-image.jpg';
+      formData.append('image', blob, filename);
     } else {
       const filename = imageUri.split('/').pop() || 'chat-image.jpg';
       const match = /\.(\w+)$/.exec(filename);
-      const type = match ? `image/${match[1]}` : 'image/jpeg';
+      const ext = match ? match[1].toLowerCase() : 'jpg';
+
+      let type = 'image/jpeg';
+      if (['mp4', 'mov', 'avi', 'mpeg', 'webm', 'quicktime'].includes(ext)) {
+        type = `video/${ext === 'mov' ? 'quicktime' : (ext === 'avi' ? 'x-msvideo' : ext)}`;
+      } else if (['png', 'gif', 'webp'].includes(ext)) {
+        type = `image/${ext}`;
+      } else {
+        type = 'image/jpeg';
+      }
 
       formData.append('image', {
         uri: imageUri,
@@ -46,12 +56,15 @@ export const uploadChatImage = async (imageUri: string, token: string): Promise<
       throw new Error(`upload response not JSON: ${text}`);
     }
 
-    if (!data.imageUrl) {
-      throw new Error('upload missing image url');
+    if (!data.imageUrl && !data.videoUrl) {
+      throw new Error('upload missing media url');
     }
 
     console.log('✅ uploadChatImage: upload successful', data);
-    return data.imageUrl;
+    return {
+      imageUrl: data.imageUrl,
+      videoUrl: data.videoUrl
+    };
   } catch (error: any) {
     console.error('❌ uploadChatImage: upload failed', {
       error: error?.message,

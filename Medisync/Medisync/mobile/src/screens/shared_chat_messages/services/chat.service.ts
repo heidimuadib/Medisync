@@ -2,6 +2,7 @@ import axios from 'axios';
 import { io, Socket } from 'socket.io-client';
 import { getApiUrl, getSocketUrl } from '../../../utils/networkConfig';
 import type { Message } from '../types/chat.types';
+import { cacheStorage } from '../../../utils/cacheStorage';
 
 const getToken = async (): Promise<string | null> => {
 	// Try localStorage first (web)
@@ -51,6 +52,19 @@ export async function sendMessageViaAPI(data: {
 	}
 }
 
+export async function getCachedMessages(otherUserId: string, page: number = 1, limit: number = 50, sentViaStaffId?: string): Promise<{ messages: Message[], pagination: any } | null> {
+	const cacheKey = `messages_cache_${otherUserId}_${page}_${limit}_${sentViaStaffId || ''}`;
+	try {
+		const stringified = await cacheStorage.getItem(cacheKey);
+		if (stringified) {
+			return JSON.parse(stringified);
+		}
+	} catch (e) {
+		// Ignore JSON/disk errors
+	}
+	return null;
+}
+
 export async function fetchMessages(otherUserId: string, page: number = 1, limit: number = 50, sentViaStaffId?: string): Promise<{ messages: Message[], pagination: any }> {
 	const token = await getToken();
 	if (!token) return { messages: [], pagination: { hasMore: false } };
@@ -81,7 +95,7 @@ export async function fetchMessages(otherUserId: string, page: number = 1, limit
 		console.log('🔍 fetchMessages first message sample', JSON.stringify(messages[0], null, 2)?.slice(0, 300));
 	}
 
-	return {
+	const result = {
 		messages: messages.map((m: any) => {
 			// Get timestamp from various possible fields
 			let timestamp = m.created_at ?? m.timestamp ?? m.sent_at;
@@ -123,16 +137,24 @@ export async function fetchMessages(otherUserId: string, page: number = 1, limit
 				duration: m.duration,
 				timestamp: timestamp,
 				isRead: computedIsRead,
-				status: computedIsRead ? 'read' : 'delivered',
+				status: (computedIsRead ? 'read' : 'delivered') as 'read' | 'delivered',
 				senderName: m.sender_name ?? m.senderName,
 				senderAvatar: m.sender_avatar ?? m.senderAvatar,
 				// Clean structure - only sent_via_staff_id from messages table
 				sentViaStaffId: m.sent_via_staff_id,
 				recipientRole: m.recipient_role, // from message_recipients join
+				isEdited: Boolean(m.is_edited),
+				lastEditedAt: m.last_edited_at,
 			};
 		}),
 		pagination: data.pagination || { hasMore: false }
 	};
+
+	// Save to persistent cache fire-and-forget
+	const cacheKey = `messages_cache_${otherUserId}_${page}_${limit}_${sentViaStaffId || ''}`;
+	cacheStorage.setItem(cacheKey, JSON.stringify(result)).catch(() => { });
+
+	return result;
 }
 
 // Legacy function for backward compatibility
@@ -157,6 +179,15 @@ export async function deleteMessageForMe(messageId: string): Promise<void> {
 	const token = await getToken();
 	if (!token) throw new Error('No authentication token');
 	await axios.delete(getApiUrl(`/chat/messages/${messageId}/me`), {
+		headers: { Authorization: `Bearer ${token}` }
+	});
+}
+
+// Edit message (sender only)
+export async function editMessage(messageId: string, content: string): Promise<void> {
+	const token = await getToken();
+	if (!token) throw new Error('No authentication token');
+	await axios.put(getApiUrl(`/chat/messages/${messageId}`), { content }, {
 		headers: { Authorization: `Bearer ${token}` }
 	});
 }

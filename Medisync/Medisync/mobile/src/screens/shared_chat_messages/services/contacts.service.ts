@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getApiUrl } from '../../../utils/networkConfig';
 import type { Contact, ContactRole, ContactsResult } from '../types/chat.types';
+import { cacheStorage } from '../../../utils/cacheStorage';
 
 // Simple in-memory cache with size limits
 const cache = new Map<string, { data: ContactsResult; timestamp: number }>();
@@ -9,12 +10,12 @@ const MAX_CACHE_SIZE = 1000; // Maximum cache entries
 
 // Clean up cache when it gets too large
 const cleanupCache = () => {
-  if (cache.size > MAX_CACHE_SIZE) {
-    const entries = Array.from(cache.entries());
-    // Remove oldest 20% of entries
-    const toRemove = entries.slice(0, Math.floor(entries.length * 0.2));
-    toRemove.forEach(([key]) => cache.delete(key));
-  }
+	if (cache.size > MAX_CACHE_SIZE) {
+		const entries = Array.from(cache.entries());
+		// Remove oldest 20% of entries
+		const toRemove = entries.slice(0, Math.floor(entries.length * 0.2));
+		toRemove.forEach(([key]) => cache.delete(key));
+	}
 };
 
 const getToken = async (): Promise<string | null> => {
@@ -25,35 +26,35 @@ const getToken = async (): Promise<string | null> => {
 		const SecureStore: any = await import('expo-secure-store');
 		const getItemAsync = SecureStore?.getItemAsync || SecureStore?.default?.getItemAsync;
 		if (typeof getItemAsync === 'function') return await getItemAsync('access_token');
-	} catch {}
+	} catch { }
 	return null;
 };
 
 const mapToContact = (raw: any, role: ContactRole): Contact => ({
-    // Prefer underlying user account id for messaging, then fall back to profile id
-    id: String(
-        raw.user_id ??
-        raw.userId ??
-        raw.user?.id ??
-        raw.id ??
-        raw.uuid ??
-        raw._id ??
-        ''
-    ),
-    first_name: raw.first_name || raw.firstName || '',
-    last_name: raw.last_name || raw.lastName || '',
-    email: raw.email,
-    role,
-    specialization: raw.specialization,
-    profile_picture_url: raw.profile_picture_url,
-    lastMessage: raw.lastMessage,
-    lastMessageTime: raw.lastMessageTime,
-    lastMessageSenderId: raw.lastMessageSenderId,
-    sentViaStaffId: raw.sentViaStaffId ?? raw.sent_via_staff_id ?? raw.sentviastaffid, // Handle all possible casings
-    unreadCount: Number(raw.unreadCount ?? 0),
-    isOnline: !!raw.isOnline,
-    lastSeen: raw.lastSeen,
-    conversation_id: raw.conversation_id // Add conversation_id for staff-patient pair identification
+	// Prefer underlying user account id for messaging, then fall back to profile id
+	id: String(
+		raw.user_id ??
+		raw.userId ??
+		raw.user?.id ??
+		raw.id ??
+		raw.uuid ??
+		raw._id ??
+		''
+	),
+	first_name: raw.first_name || raw.firstName || '',
+	last_name: raw.last_name || raw.lastName || '',
+	email: raw.email,
+	role,
+	specialization: raw.specialization,
+	profile_picture_url: raw.profile_picture_url,
+	lastMessage: raw.lastMessage,
+	lastMessageTime: raw.lastMessageTime,
+	lastMessageSenderId: raw.lastMessageSenderId,
+	sentViaStaffId: raw.sentViaStaffId ?? raw.sent_via_staff_id ?? raw.sentviastaffid, // Handle all possible casings
+	unreadCount: Number(raw.unreadCount ?? 0),
+	isOnline: !!raw.isOnline,
+	lastSeen: raw.lastSeen,
+	conversation_id: raw.conversation_id // Add conversation_id for staff-patient pair identification
 });
 
 export type ContactsFetchOptions = {
@@ -63,14 +64,38 @@ export type ContactsFetchOptions = {
 	selectedStaffId?: string; // Add this to force different cache keys per staff
 };
 
+export async function getCachedContacts(options: ContactsFetchOptions, page: number = 1, search?: string): Promise<ContactsResult | null> {
+	const cacheKey = JSON.stringify({ options, page, search });
+
+	// Check in-memory fast cache first
+	const memCached = cache.get(cacheKey);
+	if (memCached) {
+		return memCached.data;
+	}
+
+	// Fallback to slower persistent disk storage
+	try {
+		const stringified = await cacheStorage.getItem(`contacts_cache_${cacheKey}`);
+		if (stringified) {
+			const diskCached = JSON.parse(stringified);
+			// Hydrate memory cache so next read is instant
+			cache.set(cacheKey, { data: diskCached, timestamp: Date.now() });
+			return diskCached;
+		}
+	} catch (e) {
+		// Ignore JSON/disk errors
+	}
+	return null;
+}
+
 export async function fetchContactsAndConversations(options: ContactsFetchOptions, page: number = 1, search?: string): Promise<ContactsResult> {
 	const cacheKey = JSON.stringify({ options, page, search });
 	const cached = cache.get(cacheKey);
-	
+
 	if (cached && (Date.now() - cached.timestamp) < CACHE_TTL) {
 		return cached.data;
 	}
-	
+
 	const token = await getToken();
 	if (!token) return { contacts: [], conversations: [] };
 	const headers = { headers: { Authorization: `Bearer ${token}` } } as const;
@@ -123,10 +148,10 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 			if (idx < requests.length) {
 				const role = roles[idx] as ContactRole;
 				const responseData = res.value.data;
-				
+
 				// Handle paginated response format
 				const list = responseData[role.toLowerCase() + 's'] || responseData.doctors || responseData.patients || responseData.staff || [];
-				
+
 				list.forEach((item: any) => {
 					// Exclude current user from contacts
 					if (currentUserId && item.id === currentUserId) {
@@ -158,42 +183,45 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 			unreadCount: Number(metaUnread ?? c.unreadCount ?? 0),
 		};
 	});
-    // Prefer using backend conversations directly to ensure lastMessage is present
-    const conversationsDirect: Contact[] = (Array.isArray(conversationsRaw) ? conversationsRaw : []).map((row: any) => {
-        const roleFromRaw = String(row.role || 'PATIENT').toUpperCase() as ContactRole;
-        const mapped = mapToContact(row, roleFromRaw);
-        // Normalize backend field casings explicitly
-        const lastMessage = row.lastMessage ?? row.lastmessage ?? row.content;
-        const lastMessageTime = row.lastMessageTime ?? row.lastmessagetime ?? row.last_message_time ?? row.created_at;
-        const lastMessageSenderId = row.lastMessageSenderId ?? row.lastmessagesenderid ?? row.last_message_sender_id ?? row.sender_id;
-        const sentViaStaffId = row.sentViaStaffId ?? row.sent_via_staff_id ?? row.sentviastaffid;
-        const unreadCount = Number(row.unreadCount ?? row.unreadcount ?? 0);
-        return {
-            ...mapped,
-            lastMessage: lastMessage ?? mapped.lastMessage,
-            lastMessageTime: lastMessageTime ?? mapped.lastMessageTime,
-            lastMessageSenderId: lastMessageSenderId ?? mapped.lastMessageSenderId,
-            sentViaStaffId: sentViaStaffId ?? mapped.sentViaStaffId,
-            unreadCount: Number(unreadCount ?? mapped.unreadCount ?? 0),
-        } as Contact;
-    });
+	// Prefer using backend conversations directly to ensure lastMessage is present
+	const conversationsDirect: Contact[] = (Array.isArray(conversationsRaw) ? conversationsRaw : []).map((row: any) => {
+		const roleFromRaw = String(row.role || 'PATIENT').toUpperCase() as ContactRole;
+		const mapped = mapToContact(row, roleFromRaw);
+		// Normalize backend field casings explicitly
+		const lastMessage = row.lastMessage ?? row.lastmessage ?? row.content;
+		const lastMessageTime = row.lastMessageTime ?? row.lastmessagetime ?? row.last_message_time ?? row.created_at;
+		const lastMessageSenderId = row.lastMessageSenderId ?? row.lastmessagesenderid ?? row.last_message_sender_id ?? row.sender_id;
+		const sentViaStaffId = row.sentViaStaffId ?? row.sent_via_staff_id ?? row.sentviastaffid;
+		const unreadCount = Number(row.unreadCount ?? row.unreadcount ?? 0);
+		return {
+			...mapped,
+			lastMessage: lastMessage ?? mapped.lastMessage,
+			lastMessageTime: lastMessageTime ?? mapped.lastMessageTime,
+			lastMessageSenderId: lastMessageSenderId ?? mapped.lastMessageSenderId,
+			sentViaStaffId: sentViaStaffId ?? mapped.sentViaStaffId,
+			unreadCount: Number(unreadCount ?? mapped.unreadCount ?? 0),
+		} as Contact;
+	});
 
-    // Fallback to merged contacts when backend conversations are empty
-    const conversationsOnly = conversationsDirect.length > 0
-        ? conversationsDirect
-        : mapWithMeta.filter(c => {
-            const lm = (c.lastMessage || '').toString().trim();
-            return (lm.length > 0) || !!c.lastMessageTime;
-        });
+	// Fallback to merged contacts when backend conversations are empty
+	const conversationsOnly = conversationsDirect.length > 0
+		? conversationsDirect
+		: mapWithMeta.filter(c => {
+			const lm = (c.lastMessage || '').toString().trim();
+			return (lm.length > 0) || !!c.lastMessageTime;
+		});
 
-    const result = { contacts: mapWithMeta, conversations: conversationsOnly };
-	
-	// Cache the result
+	const result = { contacts: mapWithMeta, conversations: conversationsOnly };
+
+	// Cache the result in memory
 	cache.set(cacheKey, { data: result, timestamp: Date.now() });
-	
+
+	// Cache the result to persistent disk asynchronously (no await needed, fire and forget)
+	cacheStorage.setItem(`contacts_cache_${cacheKey}`, JSON.stringify(result)).catch(() => { });
+
 	// Clean up cache if needed
 	cleanupCache();
-	
+
 	return result;
 }
 

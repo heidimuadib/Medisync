@@ -29,6 +29,7 @@ export interface Message {
 	receiverId: string;
 	content: string;
 	imageUrl?: string; // URL of attached image
+	videoUrl?: string; // URL of attached video
 	fileUrl?: string; // URL of attached document
 	fileName?: string; // Original name of the document
 	audioUrl?: string; // URL of attached audio/voice message
@@ -42,6 +43,8 @@ export interface Message {
 	sentViaStaffId?: string; // Staff account message is sent through (if doctor sent via staff)
 	sentByDoctorId?: string; // Doctor who authored the message (if sent via staff)
 	recipientRole?: 'doctor' | 'staff' | 'patient'; // Role of the recipient (from message_recipients)
+	isEdited?: boolean;
+	lastEditedAt?: string;
 }
 
 export interface RoleConfig {

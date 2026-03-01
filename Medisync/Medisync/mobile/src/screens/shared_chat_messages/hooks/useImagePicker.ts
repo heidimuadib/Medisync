@@ -7,7 +7,8 @@ import { uploadChatImage, uploadChatDocument } from '../services/image-upload.se
 export const useImagePicker = (
   token: string | undefined,
   onImageSent: (imageUrl: string) => void,
-  onFileSent: (fileUrl: string, fileName: string) => void
+  onFileSent: (fileUrl: string, fileName: string) => void,
+  onVideoSent?: (videoUrl: string) => void
 ) => {
   const [uploading, setUploading] = useState(false);
 
@@ -34,7 +35,7 @@ export const useImagePicker = (
       if (!hasPermission) return;
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
+        mediaTypes: ['images', 'videos'], // Support both images and videos
         allowsEditing: false,
         quality: 0.7,
       });
@@ -54,7 +55,7 @@ export const useImagePicker = (
       if (!hasPermission) return;
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
+        mediaTypes: ['images', 'videos'], // Support both images and videos
         allowsEditing: false,
         quality: 0.7,
       });
@@ -112,11 +113,17 @@ export const useImagePicker = (
 
     setUploading(true);
     try {
-      const imageUrl = await uploadChatImage(imageUri, token);
-      onImageSent(imageUrl);
+      const result = await uploadChatImage(imageUri, token);
+      if (result.videoUrl && onVideoSent) {
+        onVideoSent(result.videoUrl);
+      } else if (result.videoUrl) {
+        onImageSent(result.videoUrl); // Fallback
+      } else if (result.imageUrl) {
+        onImageSent(result.imageUrl);
+      }
     } catch (error) {
-      console.error('Error uploading image:', error);
-      Alert.alert('Error', 'Failed to upload image');
+      console.error('Error uploading media:', error);
+      Alert.alert('Error', 'Failed to upload media');
     } finally {
       setUploading(false);
     }
@@ -129,8 +136,8 @@ export const useImagePicker = (
     }
 
     Alert.alert(
-      'Choose Photo Source',
-      'Would you like to take a new photo or choose one from your gallery?',
+      'Choose Source',
+      'Would you like to take a photo/video or choose from your gallery?',
       [
         {
           text: 'Camera',

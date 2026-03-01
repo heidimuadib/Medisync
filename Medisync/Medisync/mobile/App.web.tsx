@@ -26,23 +26,23 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-    <Router>
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <PaperProvider theme={AppTheme}>
-          <SocketProvider>
-            <AuthProvider>
-              <PatientProvider>
-                <AppointmentProvider>
-                  <ToastProvider>
-                    <RootNavigator />
-                  </ToastProvider>
-                </AppointmentProvider>
-              </PatientProvider>
-            </AuthProvider>
-          </SocketProvider>
-        </PaperProvider>
-      </GestureHandlerRootView>
-    </Router>
+      <Router>
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <PaperProvider theme={AppTheme}>
+            <SocketProvider>
+              <AuthProvider>
+                <PatientProvider>
+                  <AppointmentProvider>
+                    <ToastProvider>
+                      <RootNavigator />
+                    </ToastProvider>
+                  </AppointmentProvider>
+                </PatientProvider>
+              </AuthProvider>
+            </SocketProvider>
+          </PaperProvider>
+        </GestureHandlerRootView>
+      </Router>
     </QueryClientProvider>
   );
 }

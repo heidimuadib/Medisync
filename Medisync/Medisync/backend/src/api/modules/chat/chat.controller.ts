@@ -53,6 +53,46 @@ export const deleteMessageForEveryone = async (req: Request, res: Response) => {
   }
 };
 
+export const editMessage = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    const { messageId } = req.params as { messageId: string };
+    const { content } = req.body as { content: string };
+
+    if (!messageId || !content) {
+      return res.status(400).json({ message: 'messageId and content are required' });
+    }
+
+    // Verify requester is the sender of the message
+    const msg = await pool.query('SELECT sender_id FROM messages WHERE id = $1', [messageId]);
+    if (msg.rows.length === 0) return res.status(404).json({ message: 'Message not found' });
+    if (String(msg.rows[0].sender_id) !== String(userId)) return res.status(403).json({ message: 'Not allowed' });
+
+    // Update message
+    await pool.query(
+      'UPDATE messages SET content = $1, is_edited = true, last_edited_at = NOW() WHERE id = $2',
+      [content, messageId]
+    );
+
+    // Get all recipients to notify them
+    const rec = await pool.query('SELECT user_id FROM message_recipients WHERE message_id = $1', [messageId]);
+    const recipients: string[] = rec.rows.map((r: any) => String(r.user_id));
+
+    // Notify all recipients + sender
+    try {
+      const notifyIds = new Set<string>([String(userId), ...recipients]);
+      for (const uid of notifyIds) {
+        socketService.emitToRoom(`user:${uid}`, 'chat:edited', { messageId, content });
+      }
+    } catch { }
+
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error('Error editing message:', error);
+    return res.status(500).json({ message: 'Failed to edit message' });
+  }
+};
+
 import { Request, Response } from 'express';
 import { pool } from '../../../config/database.js';
 import { socketService } from '../../../services/socket.service.js';
@@ -127,6 +167,7 @@ export const getMessages = async (req: Request, res: Response) => {
             m.sent_via_staff_id,
             m.content,
             m.image_url,
+            m.video_url,
             m.file_url,
             m.file_name,
             m.audio_url,
@@ -210,6 +251,7 @@ export const getMessages = async (req: Request, res: Response) => {
             m.sent_via_staff_id,
             m.content,
             m.image_url,
+            m.video_url,
             m.file_url,
             m.file_name,
             m.audio_url,
@@ -310,6 +352,7 @@ export const getMessages = async (req: Request, res: Response) => {
             m.sent_via_staff_id,
             m.content,
             m.image_url,
+            m.video_url,
             m.file_url,
             m.file_name,
             m.audio_url,
@@ -394,6 +437,7 @@ export const getMessages = async (req: Request, res: Response) => {
             m.sent_via_staff_id,
             m.content,
             m.image_url,
+            m.video_url,
             m.file_url,
             m.file_name,
             m.audio_url,
@@ -569,6 +613,7 @@ export const sendMessage = async (req: Request, res: Response) => {
     let receiverId = (req.body.receiverId || req.body.receiver_id) as string;
     const content = (req.body.content || req.body.messageText) as string;
     const image_url = req.body.image_url as string | undefined;
+    const video_url = req.body.video_url as string | undefined;
     const file_url = req.body.file_url as string | undefined;
     const file_name = req.body.file_name as string | undefined;
     // Audio payload (from mobile emits audioUrl & audio_url + optional duration)
@@ -616,9 +661,9 @@ export const sendMessage = async (req: Request, res: Response) => {
       sent_via_staff_id = await resolveToUserId(sent_via_staff_id, 'SentViaStaff');
     }
 
-    if (!receiverId || (!content && !image_url && !file_url && !audio_url)) {
-      console.error('❌ Missing required fields:', { receiverId, content, image_url, file_url, audio_url });
-      return res.status(400).json({ message: 'Receiver ID and either content, image, file, or audio are required' });
+    if (!receiverId || (!content && !image_url && !video_url && !file_url && !audio_url)) {
+      console.error('❌ Missing required fields:', { receiverId, content, image_url, video_url, file_url, audio_url });
+      return res.status(400).json({ message: 'Receiver ID and either content, image, video, file, or audio are required' });
     }
 
     try {
@@ -631,9 +676,9 @@ export const sendMessage = async (req: Request, res: Response) => {
 
         // Insert into clean messages table
         const messageQuery = `
-          INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration, created_at)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-          RETURNING id, sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration, created_at
+          INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+          RETURNING id, sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at
         `;
 
         const messageResult = await client.query(messageQuery, [
@@ -641,6 +686,7 @@ export const sendMessage = async (req: Request, res: Response) => {
           sent_via_staff_id || null,
           content || null,
           image_url || null,
+          video_url || null,
           file_url || null,
           file_name || null,
           audio_url || null,
@@ -762,13 +808,21 @@ export const sendMessage = async (req: Request, res: Response) => {
 export const uploadChatImage = async (req: Request, res: Response) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ message: 'No image file provided' });
+      return res.status(400).json({ message: 'No file provided' });
     }
 
-    const imageUrl = `/uploads/chat-images/${req.file.filename}`;
+    const isVideo = req.file.mimetype.startsWith('video/');
+    const url = `/uploads/chat-images/${req.file.filename}`;
+
+    if (isVideo) {
+      return res.status(200).json({
+        videoUrl: url,
+        message: 'Video uploaded successfully'
+      });
+    }
 
     res.status(200).json({
-      imageUrl,
+      imageUrl: url,
       message: 'Image uploaded successfully'
     });
   } catch (error) {

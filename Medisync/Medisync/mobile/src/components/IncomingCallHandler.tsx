@@ -83,12 +83,21 @@ export default function IncomingCallHandler() {
       setIncomingCall(data);
     };
 
+    const handleClearCall = () => {
+      console.log('[IncomingCallHandler] 📞 Received call clear event (ended or accepted elsewhere)');
+      setIncomingCall(null);
+    };
+
     console.log('[IncomingCallHandler] Subscribing to call:offer on socket:', socket.id, '| connected:', socket.connected);
     socket.on('call:offer', handleOffer);
+    socket.on('call:ended', handleClearCall);
+    socket.on('call:dismissed', handleClearCall);
 
     return () => {
-      console.log('[IncomingCallHandler] Unsubscribing from call:offer');
+      console.log('[IncomingCallHandler] Unsubscribing from call events');
       socket.off('call:offer', handleOffer);
+      socket.off('call:ended', handleClearCall);
+      socket.off('call:dismissed', handleClearCall);
     };
   }, [socket, user]);
 
@@ -125,6 +134,12 @@ export default function IncomingCallHandler() {
       console.error('[IncomingCallHandler] No navigation context available to accept call');
     }
 
+    // 🔥 MULTI-DEVICE SYNC: Tell the backend that we've taken this call 
+    // so other sessions/devices of this same user can hide their incoming call modal.
+    if (socket && incomingCall) {
+      socket.emit('call:dismissed', { from: incomingCall.from });
+    }
+
     setIncomingCall(null);
   };
 
@@ -132,6 +147,8 @@ export default function IncomingCallHandler() {
     if (socket && incomingCall) {
       console.log('[IncomingCallHandler] Declining call from:', incomingCall.from);
       socket.emit('call:end', { targetId: incomingCall.from });
+      // 🔥 MULTI-DEVICE SYNC: Tell other devices of this user to hide the modal
+      socket.emit('call:dismissed', { from: incomingCall.from });
     } else {
       console.warn('[IncomingCallHandler] Cannot decline call: socket or incomingCall missing', { hasSocket: !!socket, hasCall: !!incomingCall });
     }

@@ -1,8 +1,21 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useWebRTC } from './useWebRTC';
 import { Socket } from 'socket.io-client';
-import { Audio } from 'expo-av';
+import { Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+
+// Use InCallManager for proper Android/iOS speaker & audio routing during WebRTC calls.
+// expo-av's Audio.setAudioModeAsync does NOT control WebRTC audio output – it only
+// manages the expo-av playback session, which react-native-webrtc's native layer overrides.
+let InCallManager: any = null;
+if (Platform.OS !== 'web') {
+  try {
+    InCallManager = require('react-native-incall-manager').default;
+    console.log('[useCall] InCallManager loaded successfully');
+  } catch (e) {
+    console.warn('[useCall] react-native-incall-manager not available, speaker control will be limited');
+  }
+}
 
 interface UseCallProps {
   socket: Socket | null;
@@ -25,6 +38,7 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
 
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoEnabled, setIsVideoEnabled] = useState(initialType === 'video');
+  // Speaker is always OFF by default – user must manually tap to enable
   const [isSpeakerOn, setIsSpeakerOn] = useState(false);
   const [inCall, setInCall] = useState(!!initialOffer);
   const [callType, setCallType] = useState<'video' | 'audio'>(initialType);
@@ -33,7 +47,100 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
   const [remoteMuted, setRemoteMuted] = useState(false);
   const [isInitiator, setIsInitiator] = useState(false);
   const [formattedDuration, setFormattedDuration] = useState('00:00');
+  const [isEnding, setIsEnding] = useState(false);
   const hasHandledInitialOffer = useRef(false);
+  const hasAutoDialed = useRef(false);
+
+  // ---------- InCallManager helpers ----------
+
+  /** Start InCallManager audio session.
+   *  Messenger-like defaults:
+   *    • Video calls → speaker ON  (loud, everyone can hear)
+   *    • Audio calls → speaker OFF (earpiece, private)
+   */
+  const startAudioSession = useCallback((mediaType: 'audio' | 'video') => {
+    if (!InCallManager) return;
+    try {
+      // Platform-independent start
+      InCallManager.start({ media: mediaType, auto: true });
+      InCallManager.setKeepScreenOn(true);
+      InCallManager.setMicrophoneMute(false);
+
+      const useSpeaker = mediaType === 'video';
+
+      if (Platform.OS === 'ios') {
+        // iOS: PLAY_AND_RECORD with 'VIDEO' or 'VOICE' categories ensures high quality
+        InCallManager.setCategory(useSpeaker ? 'PLAY_AND_RECORD' : 'PLAY_AND_RECORD', useSpeaker ? 'VIDEO' : 'VOICE', 'DEFAULT');
+      }
+
+      // Force route to speaker for video
+      InCallManager.setForceSpeakerphoneOn(useSpeaker);
+      InCallManager.setSpeakerphoneOn(useSpeaker);
+
+      // Proximity sensor should be OFF for video calls to prevent screen dimming/volume capping that feels "lower" than standard.
+      try {
+        InCallManager.setProximitySensor(!useSpeaker);
+      } catch (e) {
+        console.warn('[useCall] setProximitySensor failed:', e);
+      }
+
+      if (useSpeaker) {
+        // Explicitly choose speaker route
+        InCallManager.chooseAudioRoute('SPEAKER');
+      }
+
+      console.log('[useCall] InCallManager started. Media:', mediaType, '| Speaker:', useSpeaker ? 'ON' : 'OFF');
+
+      // Safety re-check: hardware sometimes needs a moment to catch up after stream starts
+      setTimeout(() => {
+        if (useSpeaker && InCallManager) {
+          InCallManager.setSpeakerphoneOn(true);
+          InCallManager.setForceSpeakerphoneOn(true);
+          try {
+            InCallManager.setProximitySensor(false);
+          } catch (e) { }
+        }
+      }, 2000);
+
+    } catch (e) {
+      console.warn('[useCall] InCallManager.start failed:', e);
+    }
+  }, []);
+
+  /** Stop InCallManager audio session */
+  const stopAudioSession = useCallback(() => {
+    if (!InCallManager) return;
+    try {
+      InCallManager.stop();
+      console.log('[useCall] InCallManager stopped');
+    } catch (e) {
+      console.warn('[useCall] InCallManager.stop failed:', e);
+    }
+  }, []);
+
+  /** Toggle the hardware speaker on/off via InCallManager */
+  const setSpeaker = useCallback((on: boolean) => {
+    if (!InCallManager) {
+      console.warn('[useCall] InCallManager not available – cannot toggle speaker');
+      return;
+    }
+    try {
+      InCallManager.setForceSpeakerphoneOn(on);
+      InCallManager.setSpeakerphoneOn(on);
+
+      if (on) {
+        InCallManager.chooseAudioRoute('SPEAKER');
+      } else {
+        InCallManager.chooseAudioRoute('EARPIECE');
+      }
+
+      console.log('[useCall] Speaker set to:', on);
+    } catch (e) {
+      console.warn('[useCall] setSpeaker failed:', e);
+    }
+  }, []);
+
+  // ---------- End helpers ----------
 
   const handleCallEnded = useCallback((durationOverride?: number, wasInitiatorOverride?: boolean) => {
     const endTime = Date.now();
@@ -46,17 +153,22 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     const finalWasInitiator = wasInitiatorOverride !== undefined ? wasInitiatorOverride : isInitiator;
 
     console.log('[useCall] handleCallEnded. Duration:', duration, 'WasInitiator:', finalWasInitiator);
+    setIsEnding(true);
 
     setInCall(false);
     setStartTime(null);
     setIsInitiator(false);
+    setIsSpeakerOn(false);
+
+    // Stop InCallManager audio session
+    stopAudioSession();
 
     if (onCallEnded) {
       onCallEnded(duration, finalWasInitiator);
     } else if (navigation && navigation.canGoBack && navigation.canGoBack()) {
       navigation.goBack();
     }
-  }, [navigation, onCallEnded, startTime, isInitiator]);
+  }, [navigation, onCallEnded, startTime, isInitiator, stopAudioSession]);
 
   const onRemoteStreamCallback = useCallback((stream: any) => {
     console.log('[useCall] onRemoteStreamCallback. StreamID:', stream?.id);
@@ -133,25 +245,12 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     }
   }, [localStream, isVideoEnabled, socket, targetId]);
 
-  const toggleSpeaker = useCallback(async () => {
-    try {
-      const newSpeakerState = !isSpeakerOn;
-      // Note: fine-grained speaker control on iOS often requires native modules 
-      // or specific Audio.setAudioModeAsync configurations.
-      // On Android, we can use playThroughEarpieceAndroid.
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
-        staysActiveInBackground: true,
-        // interruptionModeIOS: InterruptionModeIOS.DoNotMix, // Requires enum import
-        // interruptionModeAndroid: InterruptionModeAndroid.DoNotMix, // Requires enum import
-      });
-      setIsSpeakerOn(newSpeakerState);
-      console.log('[useCall] Speaker toggle requested:', newSpeakerState);
-    } catch (error) {
-      console.error('[useCall] Error toggling speaker:', error);
-    }
-  }, [isSpeakerOn]);
+  const toggleSpeaker = useCallback(() => {
+    const newSpeakerState = !isSpeakerOn;
+    setSpeaker(newSpeakerState);
+    setIsSpeakerOn(newSpeakerState);
+    console.log('[useCall] Speaker toggled:', newSpeakerState);
+  }, [isSpeakerOn, setSpeaker]);
 
   const startCall = useCallback(async (type: 'audio' | 'video' = 'video') => {
     // Always reset the WebRTC stack before starting a new call to avoid stuck peer connections
@@ -166,8 +265,8 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     try {
       // Proactively tell the other side the previous call is over to avoid stuck busy state
       if (socket && targetId) {
-        console.log('[useCall] Emitting call:ended pre-start to clear remote state');
-        socket.emit('call:ended', { targetId });
+        console.log('[useCall] Emitting call:end pre-start to clear remote state');
+        socket.emit('call:end', { targetId, from: userId });
       }
       webrtcEndCall();
     } catch (e) {
@@ -178,19 +277,9 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     setIsInitiator(true);
     setInCall(true);
 
-    // Default to speaker for video calls
-    if (type === 'video') {
-      try {
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS: true,
-          playsInSilentModeIOS: true,
-          staysActiveInBackground: true,
-        });
-        setIsSpeakerOn(true);
-      } catch (e) {
-        console.warn('[useCall] Failed to set initial speaker mode:', e);
-      }
-    }
+    // Start InCallManager audio session – Messenger-like: video=speaker ON, audio=speaker OFF
+    startAudioSession(type);
+    setIsSpeakerOn(type === 'video');
 
     try {
       await initiateCall();
@@ -199,25 +288,36 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
       console.error('[useCall] Error in initiateCall:', error);
       // If initiation fails, release inCall flag so the user can retry immediately
       setInCall(false);
+      stopAudioSession();
     }
-  }, [initiateCall, targetId, inCall, webrtcEndCall, socket]);
+  }, [initiateCall, targetId, inCall, webrtcEndCall, socket, startAudioSession, stopAudioSession]);
 
   const endCall = useCallback(() => {
-    console.log('[useCall] Ending call. Target:', targetId);
-    if (socket && targetId) {
-      console.log('[useCall] Emitting call:ended to', targetId);
-      socket.emit('call:ended', { targetId });
-    }
-    webrtcEndCall();
-    handleCallEnded();
-  }, [socket, targetId, webrtcEndCall, handleCallEnded]);
+    console.log('[useCall] endCall triggered. Setting isEnding=true');
+    setIsEnding(true);
+
+    // Small delay ensures the UI re-renders with 'isEnding=true' 
+    // before the streams are nullified and navigation starts.
+    setTimeout(() => {
+      console.log('[useCall] Proceeding with call termination teardown');
+      if (socket && targetId) {
+        socket.emit('call:end', { targetId, from: userId });
+      }
+      webrtcEndCall();
+      handleCallEnded();
+    }, 100);
+  }, [socket, targetId, userId, webrtcEndCall, handleCallEnded]);
 
   useEffect(() => {
     if (socket && targetId && initialOffer && !hasHandledInitialOffer.current) {
       console.log('[useCall] Initial offer detected, ensuring inCall is true');
       setInCall(true);
+
+      // Start InCallManager for incoming calls – Messenger-like: video=speaker ON, audio=speaker OFF
+      startAudioSession(initialType);
+      setIsSpeakerOn(initialType === 'video');
     }
-  }, [socket, targetId, initialOffer]);
+  }, [socket, targetId, initialOffer, initialType, startAudioSession]);
 
   useEffect(() => {
     if (socket && targetId && initialOffer && inCall && !startTime) {
@@ -226,8 +326,9 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
   }, [socket, targetId, initialOffer, inCall, startTime]);
 
   useEffect(() => {
-    if (!initialOffer && targetId && socket && !inCall) {
-      console.log('[useCall] No initial offer, but have targetId. Auto-initiating call...');
+    if (!initialOffer && targetId && socket && !inCall && !hasAutoDialed.current) {
+      console.log('[useCall] No initial offer, auto-initiating call once...');
+      hasAutoDialed.current = true;
       startCall(callType);
     }
   }, [initialOffer, targetId, socket, startCall, inCall, callType]);
@@ -260,6 +361,13 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     return () => clearInterval(interval);
   }, [inCall, startTime]);
 
+  // Cleanup InCallManager on unmount
+  useEffect(() => {
+    return () => {
+      stopAudioSession();
+    };
+  }, [stopAudioSession]);
+
   return {
     isMuted,
     isVideoEnabled,
@@ -278,5 +386,6 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     toggleSpeaker,
     startCall,
     endCall,
+    isEnding,
   };
 }

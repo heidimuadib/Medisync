@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { protect } from '../middleware/auth.middleware.js';
-import { getMessages, sendMessage, deleteMessageForMe, deleteMessageForEveryone, uploadChatImage, uploadChatFile, uploadChatAudio } from '../modules/chat/chat.controller.js';
+import { getMessages, sendMessage, deleteMessageForMe, deleteMessageForEveryone, editMessage, uploadChatImage, uploadChatFile, uploadChatAudio } from '../modules/chat/chat.controller.js';
 import { chatImageUpload } from '../middleware/chat-upload.middleware.js';
 import { chatFileUpload } from '../middleware/chat-file-upload.middleware.js';
 import { chatAudioUpload } from '../middleware/chat-audio-upload.middleware.js';
@@ -17,16 +17,43 @@ router.post('/send', protect, sendMessage);
 router.post('/messages', protect, sendMessage);
 
 // Upload chat image
-router.post('/upload-image', protect, chatImageUpload.single('image'), uploadChatImage);
+router.post('/upload-image', protect, (req, res, next) => {
+    chatImageUpload.single('image')(req, res, (err) => {
+        if (err) {
+            console.error('❌ Multer error (image):', err.message);
+            return res.status(400).json({ message: err.message });
+        }
+        next();
+    });
+}, uploadChatImage);
 
 // Upload chat file
-router.post('/upload-file', protect, chatFileUpload.single('image'), uploadChatFile);
+router.post('/upload-file', protect, (req, res, next) => {
+    chatFileUpload.single('image')(req, res, (err) => {
+        if (err) {
+            console.error('❌ Multer error (file):', err.message);
+            return res.status(400).json({ message: err.message });
+        }
+        next();
+    });
+}, uploadChatFile);
 
 // Upload chat audio
-router.post('/upload-audio', protect, chatAudioUpload.single('audio'), uploadChatAudio);
+router.post('/upload-audio', protect, (req, res, next) => {
+    chatAudioUpload.single('audio')(req, res, (err) => {
+        if (err) {
+            console.error('❌ Multer error (audio):', err.message);
+            return res.status(400).json({ message: err.message });
+        }
+        next();
+    });
+}, uploadChatAudio);
 
 // Soft delete for me
 router.delete('/messages/:messageId/me', protect, deleteMessageForMe);
+
+// Edit message (sender only)
+router.put('/messages/:messageId', protect, editMessage);
 
 // Soft delete for everyone (sender only)
 router.delete('/messages/:messageId/everyone', protect, deleteMessageForEveryone);

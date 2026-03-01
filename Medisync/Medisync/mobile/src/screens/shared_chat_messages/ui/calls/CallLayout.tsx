@@ -1,9 +1,18 @@
-import React from 'react';
-import { View, StyleSheet, Text, StatusBar, useWindowDimensions } from 'react-native';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  View,
+  StyleSheet,
+  Text,
+  StatusBar,
+  useWindowDimensions,
+  PanResponder,
+  Animated,
+  TouchableWithoutFeedback,
+  Platform,
+} from 'react-native';
 import CallControls from './CallControls';
 import LocalPreview from './LocalPreview';
 import RemoteStream from './RemoteStream';
-import { Platform } from 'react-native';
 
 interface Props {
   participantName: string;
@@ -23,6 +32,7 @@ interface Props {
   trackUpdateTrigger?: number;
   callType?: 'audio' | 'video';
   formattedDuration?: string;
+  isEnding?: boolean;
   children?: React.ReactNode;
 }
 
@@ -37,12 +47,20 @@ if (Platform.OS !== 'web') {
   }
 }
 
+// ── Draggable self-view dimensions ──
+const PIP_W = 126;
+const PIP_H = 170;
+const PIP_MARGIN = 14;
+
+// ── Auto-hide delay for controls (ms) ──
+const CONTROLS_HIDE_DELAY = 4000;
+
 export default function CallLayout(props: Props) {
-  const { width } = useWindowDimensions();
-  const isDesktop = Platform.OS === 'web' && width >= 1024;
-  const isWebMobile = Platform.OS === 'web' && width < 768;
-  const isTablet = width >= 768;
-  const isCompact = width < 390;
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const isDesktop = Platform.OS === 'web' && screenW >= 1024;
+  const isWebMobile = Platform.OS === 'web' && screenW < 768;
+  const isTablet = screenW >= 768;
+  const isCompact = screenW < 390;
 
   const {
     participantName,
@@ -61,18 +79,144 @@ export default function CallLayout(props: Props) {
     trackUpdateTrigger = 0,
     callType = 'video',
     formattedDuration,
-    children
+    isEnding = false,
+    children,
   } = props;
 
-  const containerStyle = [
-    styles.container,
-    isDesktop && styles.messengerContainer
-  ];
+  // ────── Controls visibility (tap-to-toggle) ──────
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const controlsOpacity = useRef(new Animated.Value(1)).current;
+  const hideTimer = useRef<any>(null);
+
+  const showControls = useCallback(() => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    setControlsVisible(true);
+    Animated.timing(controlsOpacity, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+    // Auto-hide after delay
+    hideTimer.current = setTimeout(() => {
+      Animated.timing(controlsOpacity, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }).start(() => setControlsVisible(false));
+    }, CONTROLS_HIDE_DELAY);
+  }, [controlsOpacity]);
+
+  const toggleControls = useCallback(() => {
+    if (controlsVisible) {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+      Animated.timing(controlsOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }).start(() => setControlsVisible(false));
+    } else {
+      showControls();
+    }
+  }, [controlsVisible, controlsOpacity, showControls]);
+
+  // Show controls on mount + start auto-hide timer
+  useEffect(() => {
+    showControls();
+    return () => {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, []);
+
+  // ────── Draggable PiP (self-view) ──────
+  // Corner snap positions
+  const pipW = isCompact ? 108 : isTablet ? 160 : PIP_W;
+  const pipH = isCompact ? 150 : isTablet ? 210 : PIP_H;
+
+  const getCorners = useCallback(() => {
+    const m = PIP_MARGIN;
+    return {
+      topRight: { x: screenW - pipW - m, y: 50 },
+      topLeft: { x: m, y: 50 },
+      bottomRight: { x: screenW - pipW - m, y: screenH - pipH - 140 },
+      bottomLeft: { x: m, y: screenH - pipH - 140 },
+    };
+  }, [screenW, screenH, pipW, pipH]);
+
+  // Start top-right
+  const corners = getCorners();
+  const pipPos = useRef(new Animated.ValueXY(corners.topRight)).current;
+  const lastPos = useRef({ x: corners.topRight.x, y: corners.topRight.y });
+  const isDragging = useRef(false);
+
+  const snapToNearestCorner = useCallback(
+    (currentX: number, currentY: number) => {
+      const c = getCorners();
+      const allCorners = [c.topRight, c.topLeft, c.bottomRight, c.bottomLeft];
+      let nearest = allCorners[0];
+      let minDist = Infinity;
+      for (const corner of allCorners) {
+        const dist = Math.sqrt(
+          Math.pow(currentX - corner.x, 2) + Math.pow(currentY - corner.y, 2)
+        );
+        if (dist < minDist) {
+          minDist = dist;
+          nearest = corner;
+        }
+      }
+      lastPos.current = { x: nearest.x, y: nearest.y };
+      Animated.spring(pipPos, {
+        toValue: nearest,
+        useNativeDriver: false,
+        friction: 7,
+        tension: 80,
+      }).start();
+    },
+    [pipPos, getCorners]
+  );
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        Math.abs(gesture.dx) > 5 || Math.abs(gesture.dy) > 5,
+      onPanResponderGrant: () => {
+        isDragging.current = false;
+        pipPos.setOffset({
+          x: lastPos.current.x,
+          y: lastPos.current.y,
+        });
+        pipPos.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: (_, gesture) => {
+        if (Math.abs(gesture.dx) > 5 || Math.abs(gesture.dy) > 5) {
+          isDragging.current = true;
+        }
+        Animated.event(
+          [null, { dx: pipPos.x, dy: pipPos.y }],
+          { useNativeDriver: false }
+        )(_, gesture);
+      },
+      onPanResponderRelease: (_, gesture) => {
+        pipPos.flattenOffset();
+        const finalX = lastPos.current.x + gesture.dx;
+        const finalY = lastPos.current.y + gesture.dy;
+        snapToNearestCorner(finalX, finalY);
+
+        // If it was a tap (not a drag), toggle controls
+        if (!isDragging.current) {
+          toggleControls();
+        }
+      },
+    })
+  ).current;
+
+  const containerStyle = [styles.container, isDesktop && styles.messengerContainer];
 
   // Check if WebRTC is supported in the current environment
-  const isWebRTCSupported = Platform.OS === 'web'
-    ? (typeof window !== 'undefined' && !!window.RTCPeerConnection)
-    : isNativeWebRTCAvailable;
+  const isWebRTCSupported =
+    Platform.OS === 'web'
+      ? typeof window !== 'undefined' && !!window.RTCPeerConnection
+      : isNativeWebRTCAvailable;
 
   return (
     <View style={containerStyle}>
@@ -101,104 +245,136 @@ export default function CallLayout(props: Props) {
         </View>
       )}
 
-      {/* Main video stage */}
-      <View style={[styles.videoContainer, isDesktop && styles.videoContainerDesktop, isWebMobile && styles.videoContainerWebMobile]}>
-        <View style={styles.videoSurface}>
-          {(() => {
-            console.log('[CallLayout] Render decision:', {
-              hasRemoteStream: !!remoteStream,
-              remoteVideoEnabled,
-              remoteMuted,
-              participantName,
-              trackUpdateTrigger
-            });
-            return (
-              <View style={{ flex: 1 }}>
-                {remoteStream && (
-                  <RemoteStream
-                    stream={remoteStream}
-                    muted={remoteMuted}
-                    videoEnabled={remoteVideoEnabled}
-                    key={`remote-view-${trackUpdateTrigger}`}
-                  />
-                )}
+      {/* Main video stage — tap to toggle controls */}
+      <TouchableWithoutFeedback onPress={toggleControls}>
+        <View
+          style={[
+            styles.videoContainer,
+            isDesktop && styles.videoContainerDesktop,
+            isWebMobile && styles.videoContainerWebMobile,
+          ]}
+        >
+          <View style={styles.videoSurface}>
+            <View style={{ flex: 1 }}>
+              {remoteStream && !isEnding && (
+                <RemoteStream
+                  stream={remoteStream}
+                  muted={remoteMuted}
+                  videoEnabled={remoteVideoEnabled}
+                  key={`remote-view-${trackUpdateTrigger}`}
+                />
+              )}
 
-                {(!remoteStream || !remoteVideoEnabled) && (
-                  <View style={[styles.noVideoPlaceholder, remoteStream && { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 5 }]}>
-                    <View style={styles.placeholderRing}>
-                      <View style={styles.avatarCircle}>
-                        <Text style={styles.avatarText}>{participantName.charAt(0)}</Text>
-                      </View>
+              {(!remoteStream || !remoteVideoEnabled || isEnding) && (
+                <View
+                  style={[
+                    styles.noVideoPlaceholder,
+                    remoteStream && {
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      zIndex: 5,
+                    },
+                  ]}
+                >
+                  <View style={styles.placeholderRing}>
+                    <View style={styles.avatarCircle}>
+                      <Text style={styles.avatarText}>{participantName.charAt(0)}</Text>
                     </View>
-                    <Text style={styles.noVideoText}>
-                      {!remoteStream ? (callType === 'video' ? 'Connecting secure video…' : 'Connecting secure audio…') : `Voice Call with ${participantName}`}
-                    </Text>
-                    <Text style={styles.noVideoSubText}>
-                      {!remoteStream ? 'Searching for stable connection' : 'Camera is disabled for this session'}
-                    </Text>
-                    {remoteMuted && (
-                      <View style={styles.remoteMuteIndicator}>
-                        <Text style={styles.remoteMuteText}>Partner muted</Text>
-                      </View>
-                    )}
                   </View>
-                )}
-              </View>
-            );
-          })()}
-        </View>
-
-        <View style={styles.callInfoOverlay}>
-          <Text style={styles.participantName}>{participantName}</Text>
-          <View style={styles.callStatusRow}>
-            <View style={[styles.statusDot, { backgroundColor: callStatus === 'Connecting...' ? '#FBBF24' : '#2DD4BF' }]} />
-            <Text style={styles.callStatus}>{formattedDuration || callStatus}</Text>
+                  <Text style={styles.noVideoText}>
+                    {isEnding ? 'Call Ended' : (!remoteStream ? (callType === 'video' ? 'Connecting secure video...' : 'Connecting secure audio...') : `Voice Call with ${participantName}`)}
+                  </Text>
+                  <Text style={styles.noVideoSubText}>
+                    {isEnding ? 'Closing session...' : (!remoteStream ? 'Searching for stable connection' : 'Camera is disabled for this session')}
+                  </Text>
+                  {remoteMuted && (
+                    <View style={styles.remoteMuteIndicator}>
+                      <Text style={styles.remoteMuteText}>Partner muted</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+            </View>
           </View>
+
+          {/* ── Call info overlay (fades with controls) ── */}
+          <Animated.View style={[styles.callInfoOverlay, { opacity: controlsOpacity }]}>
+            <Text style={styles.participantName}>{participantName}</Text>
+            <View style={styles.callStatusRow}>
+              <View
+                style={[
+                  styles.statusDot,
+                  {
+                    backgroundColor:
+                      callStatus === 'Connecting...' ? '#FBBF24' : '#2DD4BF',
+                  },
+                ]}
+              />
+              <Text style={styles.callStatus}>{formattedDuration || callStatus}</Text>
+            </View>
+          </Animated.View>
+
+          {children}
         </View>
+      </TouchableWithoutFeedback>
 
-        {localStream && (
-          <View
-            style={[
-              styles.localPreviewContainer,
-              isDesktop && styles.localPreviewDesktop,
-              isTablet && !isDesktop && styles.localPreviewTablet,
-              isWebMobile && styles.localPreviewWebMobile,
-              isCompact && styles.localPreviewCompact,
-            ]}
-          >
-            <LocalPreview
-              stream={localStream}
-              muted={isMuted}
-              videoEnabled={isVideoEnabled}
-              key={`local-view-${trackUpdateTrigger}`}
-            />
-          </View>
-        )}
-
-        {children}
-      </View>
+      {/* ── Draggable self-view (PiP) ── */}
+      {localStream && (
+        <Animated.View
+          {...panResponder.panHandlers}
+          style={[
+            styles.localPreviewContainer,
+            {
+              width: pipW,
+              height: pipH,
+              left: pipPos.x,
+              top: pipPos.y,
+              // Remove right/position styling — we use absolute x/y from Animated
+            },
+          ]}
+        >
+          <LocalPreview
+            stream={localStream}
+            muted={isMuted}
+            videoEnabled={isVideoEnabled}
+            key={`local-view-${trackUpdateTrigger}`}
+          />
+        </Animated.View>
+      )}
 
       {/* Warning banner */}
       {!isWebRTCSupported && Platform.OS !== 'web' && (
         <View style={styles.warningBanner}>
           <Text style={styles.warningText}>
-            ⚠️ WebRTC Native library not detected. Install react-native-webrtc and rebuild.
+            ⚠️ WebRTC Native library not detected. Install react-native-webrtc and
+            rebuild.
           </Text>
         </View>
       )}
 
-      {/* Controls */}
-      <View style={[styles.controlsContainer, isDesktop && styles.controlsContainerDesktop, isWebMobile && styles.controlsContainerWebMobile]}>
+      {/* ── Controls (fade in/out) ── */}
+      <Animated.View
+        pointerEvents={controlsVisible ? 'auto' : 'none'}
+        style={[
+          styles.controlsContainer,
+          isDesktop && styles.controlsContainerDesktop,
+          isWebMobile && styles.controlsContainerWebMobile,
+          { opacity: controlsOpacity },
+        ]}
+      >
         <CallControls
           isMuted={isMuted}
           isVideoEnabled={isVideoEnabled}
           isSpeakerOn={isSpeakerOn}
-          onMute={onMute}
-          onVideo={onVideo}
-          onSpeaker={onSpeaker}
+          onMute={() => { onMute(); showControls(); }}
+          onVideo={() => { onVideo(); showControls(); }}
+          onSpeaker={() => { onSpeaker(); showControls(); }}
           onEnd={onEnd}
         />
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -308,43 +484,20 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#020617',
   },
+  // ── Draggable PiP container ──
   localPreviewContainer: {
     position: 'absolute',
-    top: 60,
-    right: 20,
-    width: 126,
-    height: 170,
     borderRadius: 18,
     overflow: 'hidden',
     backgroundColor: '#020617',
-    borderWidth: 1,
-    borderColor: 'rgba(226, 232, 240, 0.45)',
-    zIndex: 10,
-    elevation: 18,
+    borderWidth: 1.5,
+    borderColor: 'rgba(226, 232, 240, 0.5)',
+    zIndex: 20,
+    elevation: 24,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
-  },
-  localPreviewTablet: {
-    width: 160,
-    height: 210,
-  },
-  localPreviewDesktop: {
-    width: 210,
-    height: 150,
-  },
-  localPreviewWebMobile: {
-    width: 94,
-    height: 128,
-    right: 12,
-    top: 20,
-  },
-  localPreviewCompact: {
-    width: 108,
-    height: 150,
-    right: 14,
-    top: 24,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.55,
+    shadowRadius: 20,
   },
   callInfoOverlay: {
     position: 'absolute',

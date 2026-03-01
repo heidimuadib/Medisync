@@ -69,6 +69,7 @@ export default function VoiceMessage({ uri, duration, mine }: Props) {
                 playsInSilentModeIOS: true,
                 staysActiveInBackground: true,
                 shouldDuckAndroid: true,
+                playThroughEarpieceAndroid: false, // Force loud speaker
             });
 
             if (sound) {

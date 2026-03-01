@@ -24,16 +24,19 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
-  const allowed = ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp'];
+  const allowed = [
+    'image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp',
+    'video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/mpeg', 'video/webm'
+  ];
   if (allowed.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Only image files (JPEG, PNG, GIF, WebP) are allowed'));
+    cb(new Error('Only images (JPEG, PNG, GIF, WebP) and videos (MP4, QuickTime, AVI, MPEG, WebM) are allowed'));
   }
 };
 
 export const chatImageUpload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 50 * 1024 * 1024 }, // Increase to 50MB for videos
 });

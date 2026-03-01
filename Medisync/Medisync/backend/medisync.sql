@@ -6,100 +6,22 @@
 -- - Set default to PENDING on appointments.status
 -- - Preserve existing data via USING mapping
 -- =============================
+
+-- Drop existing appointment_status type if it exists, then recreate
+DROP TYPE IF EXISTS appointment_status CASCADE;
+
+-- Create appointment_status enum type
+CREATE TYPE appointment_status AS ENUM (
+    'PENDING', 'APPROVED', 'IN_PROGRESS', 'REJECTED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW', 'COMPLETED', 'EXPIRED'
+);
+
+-- 3. Data Mapping & Default (Run only if table exists)
 DO $$
 BEGIN
-  -- If appointment_status already contains the desired labels, just ensure default and exit
-  IF EXISTS (
-    SELECT 1
-    FROM pg_type t
-    JOIN pg_enum e ON e.enumtypid = t.oid
-    WHERE t.typname = 'appointment_status'
-    GROUP BY t.oid
-    HAVING array_agg(e.enumlabel::text ORDER BY e.enumsortorder) = ARRAY[
-      'PENDING','APPROVED','IN_PROGRESS','REJECTED','CANCELLED','RESCHEDULED','NO_SHOW','COMPLETED'
-    ]::text[]
-  ) THEN
-    IF EXISTS (
-      SELECT 1 FROM information_schema.columns
-      WHERE table_name = 'appointments' AND column_name = 'status'
-    ) THEN
-      ALTER TABLE appointments ALTER COLUMN status SET DEFAULT 'PENDING';
-    END IF;
-    RETURN;
-  END IF;
-
-  -- Clean any leftover temp type to avoid name collision
-  IF EXISTS (
-    SELECT 1 FROM pg_type t WHERE t.typname = 'appointment_status_new'
-  ) THEN
-    DROP TYPE appointment_status_new;
-  END IF;
-
-  -- Create the new enum with desired values
-  CREATE TYPE appointment_status_new AS ENUM (
-    'PENDING',
-    'APPROVED',
-    'IN_PROGRESS',
-    'REJECTED',
-    'CANCELLED',
-    'RESCHEDULED',
-    'NO_SHOW',
-    'COMPLETED',
-    'EXPIRED'
-  );
-
-  -- Ensure the target column exists before attempting to alter
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_name = 'appointments' AND column_name = 'status'
-  ) THEN
-    -- Drop default, change type using mapped values
-    ALTER TABLE appointments
-      ALTER COLUMN status DROP DEFAULT,
-      ALTER COLUMN status TYPE appointment_status_new
-      USING (
-        CASE status::text
-          WHEN 'SCHEDULED'   THEN 'PENDING'
-          WHEN 'IN_PROGRESS' THEN 'APPROVED'
-          WHEN 'COMPLETED'   THEN 'COMPLETED'
-          WHEN 'CANCELLED'   THEN 'CANCELLED'
-          WHEN 'NO_SHOW'     THEN 'NO_SHOW'
-          ELSE 'PENDING'
-        END
-      )::appointment_status_new;
-  END IF;
-
-  -- If target name already exists, skip rename and align the column back to it; otherwise rename
-  IF EXISTS (
-    SELECT 1 FROM pg_type t WHERE t.typname = 'appointment_status'
-  ) THEN
-    -- If appointments.status currently uses the temporary type, cast it back to appointment_status
-    IF EXISTS (
-      SELECT 1 FROM information_schema.columns
-      WHERE table_name = 'appointments' AND column_name = 'status' AND udt_name = 'appointment_status_new'
-    ) THEN
-      ALTER TABLE appointments
-        ALTER COLUMN status TYPE appointment_status
-        USING (status::text::appointment_status);
-    END IF;
-
-    -- Try to drop the temporary type if it's no longer in use
-    BEGIN
-      DROP TYPE appointment_status_new;
-    EXCEPTION WHEN others THEN
-      -- ignore if still referenced elsewhere
-      NULL;
-    END;
-  ELSE
-    ALTER TYPE appointment_status_new RENAME TO appointment_status;
-  END IF;
-
-  -- Set the default to PENDING
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_name = 'appointments' AND column_name = 'status'
-  ) THEN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'appointments' AND column_name = 'status') THEN
     ALTER TABLE appointments ALTER COLUMN status SET DEFAULT 'PENDING';
+    UPDATE appointments SET status = 'PENDING' WHERE status::text = 'SCHEDULED' OR status::text = 'pending';
+    UPDATE appointments SET status = 'APPROVED' WHERE status::text = 'active' OR status::text = 'approved';
   END IF;
 END $$;
 
@@ -579,10 +501,13 @@ CREATE TABLE messages (
     sent_via_staff_id UUID REFERENCES users(id),       -- Staff if doctor sent via staff
     content TEXT,
     image_url TEXT,
+    video_url TEXT,
     file_url TEXT,
     file_name TEXT,
     audio_url TEXT,
     duration INTEGER,
+    is_edited BOOLEAN DEFAULT FALSE,
+    last_edited_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -2301,3 +2226,12 @@ LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
 LEFT JOIN inventory_stock_items si ON si.product_id = p.id;
 
 -- END OF FILE - Clean messages structure implemented above
+
+-- Migration: Add is_edited, last_edited_at, and video_url to messages if missing
+DO $$
+BEGIN
+  ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_edited BOOLEAN DEFAULT FALSE;
+  ALTER TABLE messages ADD COLUMN IF NOT EXISTS last_edited_at TIMESTAMPTZ;
+  ALTER TABLE messages ADD COLUMN IF NOT EXISTS video_url TEXT;
+  RAISE NOTICE 'Added edit columns to messages table';
+END $$;

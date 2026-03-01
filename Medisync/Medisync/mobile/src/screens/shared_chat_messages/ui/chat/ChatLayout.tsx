@@ -27,6 +27,7 @@ import { getBackendUrl } from '../../../../utils/networkConfig';
 import EmojiPicker from './EmojiPicker';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import VoiceMessage from './VoiceMessage';
+import { Video, ResizeMode } from 'expo-av';
 
 interface Props {
   contactName: string;
@@ -57,7 +58,168 @@ interface Props {
   hasLoadedOnce?: boolean;
   messagesEndRef?: any;
   selectedStaffId?: string; // For doctor: ID of selected staff member
+  // Options
+  onEdit?: (messageId: string, content: string) => void;
+  onDeleteForMe?: (messageId: string) => void;
+  onDeleteForEveryone?: (messageId: string) => void;
+  // Editing state
+  isEditing?: boolean;
+  onCancelEdit?: () => void;
+  onSaveEdit?: () => void;
 }
+
+const MessageItem = React.memo((props: any) => {
+  const { m, mine, senderName, senderAvatar, timeDisplay, resolveMediaUrl, setPreviewImage, onLongPress } = props;
+  const isImageOnly = !!(m.imageUrl && !m.content && !m.audioUrl && !m.fileUrl && !m.videoUrl);
+  const isVideoOnly = !!(m.videoUrl && !m.content && !m.audioUrl && !m.fileUrl && !m.imageUrl);
+  const isMediaOnly = isImageOnly || isVideoOnly;
+  const isEdited = !!m.isEdited;
+
+  const bubbleRadius = {
+    borderTopRightRadius: mine ? 4 : 18,
+    borderTopLeftRadius: mine ? 18 : 4,
+    borderBottomRightRadius: mine ? 4 : 18,
+    borderBottomLeftRadius: mine ? 18 : 4,
+  };
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginVertical: 4 }}>
+      {!mine && (
+        <View style={{ marginLeft: 0, marginRight: -2, marginBottom: 4 }}>
+          <MessageAvatar name={senderName} src={senderAvatar} size={32} />
+        </View>
+      )}
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onLongPress={() => onLongPress(m)}
+        style={{ flex: 1, alignItems: mine ? 'flex-end' : 'flex-start' }}
+      >
+        <View style={[
+          styles.bubble,
+          {
+            backgroundColor: isMediaOnly ? 'transparent' : (mine ? '#0084ff' : '#f0f0f0'),
+            paddingHorizontal: 0,
+            paddingVertical: 0,
+            overflow: 'hidden',
+          },
+          bubbleRadius,
+          isMediaOnly && { elevation: 0, shadowOpacity: 0 }
+        ]}>
+          {m.imageUrl && (
+            <TouchableOpacity onPress={() => setPreviewImage(resolveMediaUrl(m.imageUrl) || null)}>
+              <Image
+                source={{ uri: resolveMediaUrl(m.imageUrl) || '' }}
+                style={{ width: 240, height: 240, backgroundColor: '#e5e7eb' }}
+                resizeMode="cover"
+              />
+            </TouchableOpacity>
+          )}
+
+          {m.videoUrl && (
+            <View style={{ width: 240, height: 240, backgroundColor: '#000' }}>
+              <Video
+                source={{ uri: resolveMediaUrl(m.videoUrl) || '' }}
+                rate={1.0}
+                volume={1.0}
+                isMuted={false}
+                resizeMode={ResizeMode.COVER}
+                shouldPlay={false}
+                useNativeControls
+                style={{ width: 240, height: 240 }}
+              />
+            </View>
+          )}
+
+          <View style={{
+            paddingHorizontal: isMediaOnly ? 0 : 12,
+            paddingVertical: isMediaOnly ? 0 : 8,
+            paddingTop: (m.imageUrl && m.content) ? 4 : (isMediaOnly ? 0 : 8),
+            position: isMediaOnly ? 'absolute' : 'relative',
+            bottom: isMediaOnly ? 0 : undefined,
+            right: isMediaOnly ? 0 : undefined,
+            backgroundColor: isMediaOnly ? 'rgba(0,0,0,0.35)' : 'transparent',
+            paddingRight: isMediaOnly ? 8 : 12,
+            paddingLeft: isMediaOnly ? 8 : 12,
+            borderBottomRightRadius: mine ? 4 : 18,
+            borderBottomLeftRadius: mine ? 18 : 4,
+          }}>
+            {m.audioUrl ? (
+              <VoiceMessage uri={resolveMediaUrl(m.audioUrl) || ''} duration={m.duration} mine={mine} />
+            ) : null}
+
+            {m.fileUrl && !m.videoUrl ? (
+              <TouchableOpacity
+                style={styles.fileContainer}
+                onPress={() => {
+                  const url = resolveMediaUrl(m.fileUrl);
+                  if (url) Linking.openURL(url);
+                }}
+              >
+                <Ionicons name="document-text" size={24} color={mine ? 'white' : '#0084ff'} />
+                <Text style={[styles.fileName, { color: mine ? 'white' : '#1f2937' }]} numberOfLines={1}>
+                  {m.fileName || 'Attached document'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {m.content ? (
+              <View>
+                <Text style={{ color: mine ? 'white' : '#374151', fontSize: 15, lineHeight: 20 }}>
+                  {m.content}
+                </Text>
+                {isEdited && (
+                  <Text style={{
+                    color: mine ? 'rgba(255,255,255,0.7)' : '#9ca3af',
+                    fontSize: 10,
+                    fontStyle: 'italic',
+                    marginTop: 2,
+                    alignSelf: 'flex-start'
+                  }}>
+                    edited
+                  </Text>
+                )}
+              </View>
+            ) : null}
+
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              marginTop: isMediaOnly ? 0 : 4,
+              marginBottom: 2
+            }}>
+              {timeDisplay ? (
+                <Text style={{
+                  color: isMediaOnly ? '#fff' : (mine ? 'rgba(255,255,255,0.85)' : '#64748b'),
+                  fontSize: 10,
+                  fontWeight: '500',
+                  marginRight: 4
+                }}>{timeDisplay}</Text>
+              ) : null}
+              {mine && m.status && (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons
+                    name={m.status === 'read' ? "checkmark-done" : (m.status === 'delivered' ? "checkmark-done-outline" : m.status === 'sent' ? "checkmark-outline" : "time-outline")}
+                    size={12}
+                    color={isMediaOnly ? "#fff" : (mine ? "rgba(255,255,255,0.6)" : "#64748b")}
+                  />
+                </View>
+              )}
+            </View>
+          </View>
+        </View>
+      </TouchableOpacity>
+    </View>
+  );
+}, (prev, next) => {
+  return prev.m.id === next.m.id &&
+    prev.m.status === next.m.status &&
+    prev.m.isRead === next.m.isRead &&
+    prev.m.content === next.m.content &&
+    prev.mine === next.mine &&
+    prev.senderAvatar === next.senderAvatar &&
+    prev.m.isEdited === next.m.isEdited;
+});
 
 export default function ChatLayout({
   contactName,
@@ -86,6 +248,12 @@ export default function ChatLayout({
   hasLoadedOnce,
   messagesEndRef,
   selectedStaffId,
+  onEdit,
+  onDeleteForMe,
+  onDeleteForEveryone,
+  isEditing,
+  onCancelEdit,
+  onSaveEdit,
 }: Props) {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
@@ -98,6 +266,8 @@ export default function ChatLayout({
   const [timeKey, setTimeKey] = useState(0);
   const [messagesKey, setMessagesKey] = useState(0);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
+  const [showContextMenu, setShowContextMenu] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const pickerHeightAnim = useRef(new Animated.Value(0)).current;
 
@@ -256,6 +426,23 @@ export default function ChatLayout({
     return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
   };
 
+  const handleLongPress = (m: Message) => {
+    setSelectedMessage(m);
+    setShowContextMenu(true);
+  };
+
+  const handleOptionSelect = (type: 'edit' | 'deleteMe' | 'deleteEveryone') => {
+    if (!selectedMessage) return;
+    setShowContextMenu(false);
+    if (type === 'edit') {
+      if (onEdit) onEdit(selectedMessage.id, selectedMessage.content);
+    } else if (type === 'deleteMe') {
+      if (onDeleteForMe) onDeleteForMe(selectedMessage.id);
+    } else if (type === 'deleteEveryone') {
+      if (onDeleteForEveryone) onDeleteForEveryone(selectedMessage.id);
+    }
+  };
+
   const RootView = Platform.OS === 'web' ? View : SafeAreaView;
   const { width } = useWindowDimensions();
   const isDesktopWeb = Platform.OS === 'web' && width >= 768;
@@ -346,84 +533,16 @@ export default function ChatLayout({
             }
 
             return (
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginVertical: 4 }}>
-                {!mine && (
-                  <View style={{ marginLeft: 0, marginRight: -2, marginBottom: 4 }}>
-                    <MessageAvatar name={senderName} src={senderAvatar} size={32} />
-                  </View>
-                )}
-                <View style={{ flex: 1, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                  <View style={[styles.bubble, { backgroundColor: mine ? '#0084ff' : '#f0f0f0', borderBottomRightRadius: mine ? 4 : 18, borderBottomLeftRadius: mine ? 18 : 4 }]}>
-                    {m.imageUrl ? (
-                      <TouchableOpacity onPress={() => setPreviewImage(resolveMediaUrl(m.imageUrl) || null)}>
-                        <Image
-                          source={{ uri: resolveMediaUrl(m.imageUrl) || '' }}
-                          style={{ width: 200, height: 200, borderRadius: 12, marginBottom: m.content ? 8 : 0, backgroundColor: '#e5e7eb' }}
-                          resizeMode="cover"
-                        />
-                      </TouchableOpacity>
-                    ) : null}
-                    {m.audioUrl ? (
-                      <VoiceMessage
-                        uri={resolveMediaUrl(m.audioUrl) || ''}
-                        duration={m.duration}
-                        mine={mine}
-                      />
-                    ) : null}
-                    {m.fileUrl ? (
-                      <TouchableOpacity
-                        style={styles.fileContainer}
-                        onPress={() => {
-                          const url = resolveMediaUrl(m.fileUrl);
-                          if (url) Linking.openURL(url);
-                        }}
-                      >
-                        <Ionicons name="document-text" size={24} color={mine ? 'white' : '#0084ff'} />
-                        <Text style={[styles.fileName, { color: mine ? 'white' : '#1f2937' }]} numberOfLines={1}>
-                          {m.fileName || 'Attached document'}
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-                    {m.content ? <Text style={{ color: mine ? 'white' : '#374151', fontSize: 15, lineHeight: 20 }}>{m.content}</Text> : null}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 4 }}>
-                      {timeDisplay ? (
-                        <Text style={{
-                          color: mine ? 'rgba(255,255,255,0.85)' : '#64748b',
-                          fontSize: 11,
-                          fontWeight: '500',
-                          marginRight: 4
-                        }}>{timeDisplay}</Text>
-                      ) : null}
-                      {/* Show read status for sent messages */}
-                      {mine && m.status && (
-                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                          {m.status === 'sending' && (
-                            <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.6)" />
-                          )}
-                          {m.status === 'sent' && (
-                            <Ionicons name="checkmark-outline" size={12} color="rgba(255,255,255,0.6)" />
-                          )}
-                          {m.status === 'delivered' && (
-                            <Ionicons name="checkmark-done-outline" size={12} color="rgba(255,255,255,0.6)" />
-                          )}
-                          {m.status === 'read' && (
-                            <Ionicons name="checkmark-done" size={12} color="rgba(255,255,255,0.9)" />
-                          )}
-                        </View>
-                      )}
-                      {/* Show "Read" indicator for received messages that have been read */}
-                      {!mine && m.isRead && (
-                        <Text style={{
-                          color: '#64748b',
-                          fontSize: 10,
-                          fontWeight: '500',
-                          fontStyle: 'italic'
-                        }}>Read</Text>
-                      )}
-                    </View>
-                  </View>
-                </View>
-              </View>
+              <MessageItem
+                m={m}
+                mine={mine}
+                senderName={senderName}
+                senderAvatar={senderAvatar}
+                timeDisplay={timeDisplay}
+                resolveMediaUrl={resolveMediaUrl}
+                setPreviewImage={setPreviewImage}
+                onLongPress={handleLongPress}
+              />
             );
           }}
           extraData={messagesKey}
@@ -437,13 +556,13 @@ export default function ChatLayout({
               onLoadMore();
             }
           }}
-          maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+          maintainVisibleContentPosition={{ minIndexForVisible: 1, autoscrollToTopThreshold: 10 }}
           contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8 }}
           showsVerticalScrollIndicator={false}
-          removeClippedSubviews={Platform.OS === 'android'}
-          maxToRenderPerBatch={10}
-          windowSize={5}
-          initialNumToRender={15}
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={5}
+          windowSize={3}
+          initialNumToRender={8}
           updateCellsBatchingPeriod={50}
           legacyImplementation={false}
           getItemLayout={(data, index) => ({
@@ -464,6 +583,14 @@ export default function ChatLayout({
           ]
         }
       ]}>
+        {isEditing && (
+          <View style={styles.editingBanner}>
+            <Text style={styles.editingText}>Editing message...</Text>
+            <TouchableOpacity onPress={onCancelEdit}>
+              <Ionicons name="close-circle" size={20} color="#666" />
+            </TouchableOpacity>
+          </View>
+        )}
         {isRecording ? (
           <View style={styles.recordingRow}>
             <View style={styles.recordingIndicator}>
@@ -509,8 +636,8 @@ export default function ChatLayout({
               )}
             </View>
             {newMessage.trim() ? (
-              <TouchableOpacity onPress={handleSend} style={styles.sendBtn}>
-                <Ionicons name="send" size={20} color="white" />
+              <TouchableOpacity onPress={isEditing ? onSaveEdit : handleSend} style={styles.sendBtn}>
+                <Ionicons name={isEditing ? "checkmark" : "send"} size={isEditing ? 24 : 20} color="white" />
               </TouchableOpacity>
             ) : (
               <TouchableOpacity onPress={startRecording} style={styles.voiceBtn}>
@@ -555,6 +682,55 @@ export default function ChatLayout({
             />
           )}
         </View>
+      </Modal>
+
+      {/* CONTEXT MENU MODAL */}
+      <Modal
+        visible={showContextMenu}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowContextMenu(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowContextMenu(false)}
+        >
+          <View style={styles.contextMenu}>
+            {(selectedMessage?.senderId === userId || selectedMessage?.senderId === String(userId)) && (
+              <>
+                <TouchableOpacity
+                  style={styles.menuItem}
+                  onPress={() => handleOptionSelect('edit')}
+                >
+                  <Ionicons name="pencil-outline" size={20} color="#374151" />
+                  <Text style={styles.menuText}>Edit</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.menuItem}
+                  onPress={() => handleOptionSelect('deleteEveryone')}
+                >
+                  <Ionicons name="trash-outline" size={20} color="#ef4444" />
+                  <Text style={[styles.menuText, { color: '#ef4444' }]}>Unsend (Delete for everyone)</Text>
+                </TouchableOpacity>
+              </>
+            )}
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => handleOptionSelect('deleteMe')}
+            >
+              <Ionicons name="trash-outline" size={20} color="#374151" />
+              <Text style={styles.menuText}>Remove for me</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.menuItem, { borderBottomWidth: 0 }]}
+              onPress={() => setShowContextMenu(false)}
+            >
+              <Ionicons name="close-outline" size={20} color="#374151" />
+              <Text style={styles.menuText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
       </Modal>
     </RootView>
   );
@@ -753,5 +929,44 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 12,
+  },
+  contextMenu: {
+    backgroundColor: 'white',
+    borderRadius: 12,
+    width: '80%',
+    padding: 8,
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 10,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#f3f4f6',
+  },
+  menuText: {
+    fontSize: 16,
+    marginLeft: 12,
+    color: '#374151',
+  },
+  editingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#f3f4f6',
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    borderTopWidth: 0.5,
+    borderTopColor: '#e5e7eb',
+  },
+  editingText: {
+    fontSize: 12,
+    color: '#666',
+    fontStyle: 'italic',
   },
 });
