@@ -131,6 +131,7 @@ export async function fetchMessages(otherUserId: string, page: number = 1, limit
 				receiverId: String(m.recipient_user_id ?? m.receiver_id ?? m.receiverId),
 				content: m.content ?? m.messageText,
 				imageUrl: m.image_url ?? m.imageUrl,
+				videoUrl: m.video_url ?? m.videoUrl,
 				fileUrl: m.file_url ?? m.fileUrl,
 				fileName: m.file_name ?? m.fileName,
 				audioUrl: m.audio_url ?? m.audioUrl,

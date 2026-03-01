@@ -144,8 +144,11 @@ class SocketService {
     sent_via_staff_id?: string;
     content: string;
     image_url?: string;
+    video_url?: string;
     file_url?: string;
     file_name?: string;
+    audio_url?: string;
+    duration?: number;
     created_at: string;
   }) {
     if (!this.io) {
@@ -175,8 +178,11 @@ class SocketService {
         content: message.content,
         messageText: message.content,
         imageUrl: message.image_url,
+        videoUrl: (message as any).video_url || (message as any).videoUrl,
         fileUrl: (message as any).file_url || (message as any).fileUrl,
         fileName: (message as any).file_name || (message as any).fileName,
+        audioUrl: (message as any).audio_url || (message as any).audioUrl,
+        duration: (message as any).duration,
         senderId: senderIdStr,
         receiverId: firstOther,
         sentViaStaffId: message.sent_via_staff_id || staffRecipient,

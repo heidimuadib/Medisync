@@ -40,9 +40,18 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Using ENUMs for fixed sets of values ensures data consistency.
 -- -------------------------------------------
 
+-- Drop existing types if they exist, then recreate
+DROP TYPE IF EXISTS user_role CASCADE;
+DROP TYPE IF EXISTS gender_type CASCADE;
+DROP TYPE IF EXISTS relationship_type CASCADE;
+DROP TYPE IF EXISTS queue_status CASCADE;
+DROP TYPE IF EXISTS notification_type CASCADE;
+
 CREATE TYPE user_role AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN', 'STAFF', 'SUPERADMIN');
 CREATE TYPE gender_type AS ENUM ('MALE', 'FEMALE', 'OTHER', 'NON_BINARY', 'PREFER_NOT_TO_SAY');
 CREATE TYPE relationship_type AS ENUM ('SELF', 'SON', 'DAUGHTER', 'SPOUSE', 'FATHER', 'MOTHER', 'BROTHER', 'SISTER', 'GRANDFATHER', 'GRANDMOTHER', 'UNCLE', 'AUNT', 'COUSIN', 'OTHER');
+CREATE TYPE queue_status AS ENUM ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'DONE', 'CANCELLED', 'SKIPPED');
+CREATE TYPE notification_type AS ENUM ('APPOINTMENT_REMINDER', 'QUEUE_UPDATE', 'CHAT_MESSAGE', 'ANNOUNCEMENT');
 
 -- Add SUPERADMIN to user_role if not present (safe migration)
 DO $$
@@ -52,19 +61,7 @@ EXCEPTION
   WHEN duplicate_object THEN null;
   WHEN others THEN null; -- Ignore if type doesn't exist yet (handled by CREATE TYPE above for new DBs)
 END $$;
--- Use IF NOT EXISTS to avoid conflicts and prefer final canonical values
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_type t WHERE t.typname = 'appointment_status'
-  ) THEN
-    CREATE TYPE appointment_status AS ENUM (
-      'PENDING', 'APPROVED', 'IN_PROGRESS', 'REJECTED', 'CANCELLED', 'RESCHEDULED', 'NO_SHOW', 'COMPLETED', 'EXPIRED'
-    );
-  END IF;
-END $$;
-CREATE TYPE queue_status AS ENUM ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'DONE', 'CANCELLED', 'SKIPPED');
-CREATE TYPE notification_type AS ENUM ('APPOINTMENT_REMINDER', 'QUEUE_UPDATE', 'CHAT_MESSAGE', 'ANNOUNCEMENT');
+-- appointment_status is already handled at the top of the file
 
 
 -- -------------------------------------------
@@ -85,6 +82,7 @@ DROP TYPE IF EXISTS discount_type CASCADE;
 
 -- Table: users
 -- Stores login and basic profile information for all individuals.
+DROP TABLE IF EXISTS users CASCADE;
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     email VARCHAR(255) UNIQUE NOT NULL,
@@ -112,6 +110,7 @@ CREATE INDEX idx_users_google_id ON users(google_id);
 
 -- Table: doctors
 -- Extends the 'users' table with doctor-specific information.
+DROP TABLE IF EXISTS doctors CASCADE;
 CREATE TABLE doctors (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -144,6 +143,7 @@ CREATE INDEX idx_doctors_specialization ON doctors(specialization);
 
 -- Table: patients
 -- Stores patient information - can be self or dependents managed by a guardian
+DROP TABLE IF EXISTS patients CASCADE;
 CREATE TABLE patients (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID REFERENCES users(id) ON DELETE CASCADE, -- Guardian who manages this patient
@@ -220,6 +220,7 @@ END $$;
 
 -- Table: staff
 -- Extends the 'users' table with staff-specific information.
+DROP TABLE IF EXISTS staff CASCADE;
 CREATE TABLE staff (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -328,6 +329,7 @@ END $$;
 -- Table: doctor_exceptions
 -- Stores specific days when doctors are unavailable (or available overrides).
 -- Only stores exceptions - by default, all doctors are available 9 AM to 12 PM.
+DROP TABLE IF EXISTS doctor_exceptions CASCADE;
 CREATE TABLE doctor_exceptions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
@@ -467,7 +469,8 @@ BEGIN
 END $$;
 
 -- New: recurring weekly schedule blocks
-CREATE TABLE IF NOT EXISTS doctor_schedule_blocks (
+DROP TABLE IF EXISTS doctor_schedule_blocks CASCADE;
+CREATE TABLE doctor_schedule_blocks (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
     weekday TEXT NOT NULL CHECK (weekday IN ('MON','TUE','WED','THU','FRI','SAT','SUN')),
@@ -550,6 +553,7 @@ END $$;
 
 -- Table: appointments
 -- The core table for managing all appointment bookings.
+DROP TABLE IF EXISTS appointments CASCADE;
 CREATE TABLE appointments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
@@ -569,6 +573,7 @@ CREATE INDEX idx_appointments_date_status ON appointments(appointment_date, stat
 
 -- Table: queue
 -- Unified queue table for both walk-in and scheduled appointments
+DROP TABLE IF EXISTS queue CASCADE;
 CREATE TABLE queue (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
@@ -724,6 +729,7 @@ $$ LANGUAGE plpgsql;
 -- Table: medical_records
 -- Stores patient medical history and documents.
 -- Each consultation = one record.
+DROP TABLE IF EXISTS medical_records CASCADE;
 CREATE TABLE medical_records (
     record_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
@@ -747,7 +753,8 @@ CREATE INDEX idx_medical_records_visit_date ON medical_records(visit_date);
 
 -- Table: patient_vitals
 -- Stores vital sign entries for patients, recorded by staff or doctors
-CREATE TABLE IF NOT EXISTS patient_vitals (
+DROP TABLE IF EXISTS patient_vitals CASCADE;
+CREATE TABLE patient_vitals (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
     recorded_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -799,7 +806,8 @@ ORDER BY pv.patient_id, pv.recorded_at DESC;
 -- -------------------------------------------
 
 -- Notifications table
-CREATE TABLE IF NOT EXISTS notifications (
+DROP TABLE IF EXISTS notifications CASCADE;
+CREATE TABLE notifications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     notification_type VARCHAR(50) NOT NULL,
@@ -842,6 +850,7 @@ END $$;
 -- -------------------------------------------
 
 -- Stores Expo push tokens per user/device for mobile notifications
+DROP TABLE IF EXISTS device_tokens CASCADE;
 CREATE TABLE device_tokens (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -857,6 +866,7 @@ CREATE INDEX idx_device_tokens_user_id ON device_tokens(user_id);
 -- -------------------------------------------
 
 -- Table: inventory_suppliers
+DROP TABLE IF EXISTS inventory_suppliers CASCADE;
 CREATE TABLE inventory_suppliers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(255) NOT NULL,
@@ -893,6 +903,7 @@ BEGIN
 END $$;
 
 -- Table: inventory_products (simplified structure)
+DROP TABLE IF EXISTS inventory_products CASCADE;
 CREATE TABLE inventory_products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     brand_name VARCHAR(150) NOT NULL,          -- e.g., "Biogesic 500mg"
@@ -980,7 +991,8 @@ END $$;
 
 -- Create inventory tables BEFORE views (views depend on them)
 -- Header table: inventory_receive_stocks
-CREATE TABLE IF NOT EXISTS inventory_receive_stocks (
+DROP TABLE IF EXISTS inventory_receive_stocks CASCADE;
+CREATE TABLE inventory_receive_stocks (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   supplier_id UUID REFERENCES inventory_suppliers(id) ON DELETE SET NULL,
   reference_no VARCHAR(100),
@@ -1010,7 +1022,8 @@ CREATE INDEX IF NOT EXISTS idx_inventory_receive_stocks_supplier_id ON inventory
 CREATE INDEX IF NOT EXISTS idx_inventory_receive_stocks_receive_date ON inventory_receive_stocks(receive_date);
 
 -- Detail table: inventory_receive_stock_items
-CREATE TABLE IF NOT EXISTS inventory_receive_stock_items (
+DROP TABLE IF EXISTS inventory_receive_stock_items CASCADE;
+CREATE TABLE inventory_receive_stock_items (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   receive_stock_id UUID NOT NULL REFERENCES inventory_receive_stocks(id) ON DELETE CASCADE,
   product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE RESTRICT,
@@ -1025,7 +1038,8 @@ CREATE INDEX IF NOT EXISTS idx_inventory_receive_items_product_id ON inventory_r
 CREATE INDEX IF NOT EXISTS idx_inventory_receive_items_expiry ON inventory_receive_stock_items(expiry_date);
 
 -- Live stock table: inventory_stock_items (batch-level tracking - one row per product+batch+cost combination)
-CREATE TABLE IF NOT EXISTS inventory_stock_items (
+DROP TABLE IF EXISTS inventory_stock_items CASCADE;
+CREATE TABLE inventory_stock_items (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   product_id UUID NOT NULL REFERENCES inventory_products(id) ON DELETE CASCADE,
   batch_no VARCHAR(100),                      -- batch number from receive_stock_items (must not be NULL after BEFORE trigger)
@@ -1526,7 +1540,8 @@ END $$;
 
 -- Table: pos_sales (Header / Transaction)
 -- Represents one full transaction (like one receipt or invoice)
-CREATE TABLE IF NOT EXISTS pos_sales (
+DROP TABLE IF EXISTS pos_sales CASCADE;
+CREATE TABLE pos_sales (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     sale_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     total_amount NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
@@ -1539,7 +1554,8 @@ CREATE TABLE IF NOT EXISTS pos_sales (
 
 -- Table: pos_sales_items (Line Items)
 -- Represents each product sold within that transaction
-CREATE TABLE IF NOT EXISTS pos_sales_items (
+DROP TABLE IF EXISTS pos_sales_items CASCADE;
+CREATE TABLE pos_sales_items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     sale_id UUID NOT NULL REFERENCES pos_sales(id) ON DELETE CASCADE,
     product_id UUID REFERENCES inventory_products(id) ON DELETE SET NULL,

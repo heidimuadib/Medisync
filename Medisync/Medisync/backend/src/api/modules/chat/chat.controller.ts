@@ -788,6 +788,7 @@ export const sendMessage = async (req: Request, res: Response) => {
         sent_via_staff_id: sent_via_staff_id,
         content,
         image_url,
+        video_url,
         file_url,
         audio_url,
         duration: audio_duration,
