@@ -177,9 +177,10 @@ export default function registerSocketHandlers(io: Server) {
       });
     });
 
-    socket.on('chat:message', async ({ roomId, receiverId, messageText, imageUrl, fileUrl, fileName, audioUrl, audio_url, duration, sentViaStaffId, forDoctorId }) => {
+    socket.on('chat:message', async ({ roomId, receiverId, messageText, imageUrl, videoUrl, video_url, fileUrl, fileName, audioUrl, audio_url, duration, sentViaStaffId, forDoctorId }) => {
       try {
         const finalAudioUrl = audioUrl || audio_url || null;
+        const finalVideoUrl = videoUrl || video_url || null;
         console.log('🔵 chat:message event received:', { roomId, receiverId, messageText: messageText?.substring(0, 50), sentViaStaffId, audioUrl: finalAudioUrl, duration });
 
         let senderId = (socket as any).data?.user?.id;
@@ -239,9 +240,9 @@ export default function registerSocketHandlers(io: Server) {
 
           // Insert into clean messages table
           const messageQuery = `
-            INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-            RETURNING id, sender_id, sent_via_staff_id, content, image_url, file_url, file_name, audio_url, duration, created_at
+            INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+            RETURNING id, sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at
           `;
 
           console.log('💾 Inserting message:', {
@@ -249,6 +250,7 @@ export default function registerSocketHandlers(io: Server) {
             finalSentViaStaffId,
             messageText: messageText?.substring(0, 50),
             imageUrl: imageUrl ? 'YES' : 'NO',
+            videoUrl: finalVideoUrl ? 'YES' : 'NO',
             fileUrl: fileUrl ? 'YES' : 'NO',
             audioUrl: finalAudioUrl ? 'YES' : 'NO'
           });
@@ -257,6 +259,7 @@ export default function registerSocketHandlers(io: Server) {
             finalSentViaStaffId || null,
             messageText || null,
             imageUrl || null,
+            finalVideoUrl || null,
             fileUrl || null,
             fileName || null,
             finalAudioUrl || null,
@@ -390,6 +393,8 @@ export default function registerSocketHandlers(io: Server) {
           receiverId: receiverId, // Use the receiverId from the event data
           messageText: savedMessage.content,
           imageUrl: savedMessage.image_url,
+          videoUrl: savedMessage.video_url,
+          video_url: savedMessage.video_url,
           fileUrl: savedMessage.file_url,
           fileName: savedMessage.file_name,
           audioUrl: savedMessage.audio_url,
