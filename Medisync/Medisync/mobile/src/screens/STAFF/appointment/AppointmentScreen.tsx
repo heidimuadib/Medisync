@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, Alert, Platform } from 'react-native';
+import { View, StyleSheet, Alert, Platform, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStaffAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentActions } from '../../shared_appointments/hooks/useAppointmentActions';
@@ -32,7 +32,7 @@ export default function StaffAppointmentScreen() {
     dateFrom: `${currentYear}-01-01`,
     dateTo: `${currentYear}-12-31`,
   });
-  
+
   // Modal and UI state
   const [selectedAppointment, setSelectedAppointment] = useState<StaffAppointment | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -77,7 +77,7 @@ export default function StaffAppointmentScreen() {
   }, [loadOverallStats]);
 
   const { updateStatus, approveAppointment, rejectAppointment } = useAppointmentActions(UserRole.STAFF);
-  
+
   // Enable real-time socket updates for staff appointments
   useAppointmentSocket(loadOverallStats);
 
@@ -104,8 +104,8 @@ export default function StaffAppointmentScreen() {
   const formatDate = (dateString: string): string => {
     const [year, month, day] = dateString.split('-');
     const appointmentDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-    return appointmentDate.toLocaleDateString('en-US', { 
-      month: 'short', 
+    return appointmentDate.toLocaleDateString('en-US', {
+      month: 'short',
       day: 'numeric',
       year: 'numeric'
     });
@@ -175,14 +175,25 @@ export default function StaffAppointmentScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }] }>
-      {/* Stats Overview */}
-      <AppointmentStats 
-        stats={overallStats || stats}
-        loading={loading}
-        userRole={UserRole.STAFF}
-        variant="compact"
-      />
+    <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }]}>
+      {/* ── Header & Stats Wrapper ── */}
+      <View style={styles.headerStatsContainer}>
+        {/* ── Header ── */}
+        <View style={styles.pageHeader}>
+          <View>
+            <Text style={styles.pageTitle}>Appointment Management</Text>
+            <Text style={styles.pageSubtitle}>Monitor and manage upcoming consultations</Text>
+          </View>
+        </View>
+
+        {/* Stats Overview */}
+        <AppointmentStats
+          stats={overallStats || stats}
+          loading={loading}
+          userRole={UserRole.STAFF}
+          variant="compact"
+        />
+      </View>
 
       {/* Appointments List */}
       <AppointmentList
@@ -208,16 +219,16 @@ export default function StaffAppointmentScreen() {
         onStatusUpdate={handleStatusUpdate}
         isUpdatingStatus={isUpdatingStatus}
       />
-          
+
       {/* Create Flow - Full Screen (like patient side, no modal) */}
-      <PatientInfoStepper 
-        mode="appointment" 
+      <PatientInfoStepper
+        mode="appointment"
         visible={createModalVisible}
         onSuccess={() => {
           handleRefresh();
           setCreateModalVisible(false);
-        }} 
-        onClose={() => setCreateModalVisible(false)} 
+        }}
+        onClose={() => setCreateModalVisible(false)}
       />
 
       <ReasonPromptModal
@@ -261,7 +272,44 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: StaffTheme.colors.background,
   },
-  
+
+  /* Header & Stats Container */
+  headerStatsContainer: {
+    backgroundColor: StaffTheme.colors.cardBackground,
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+    paddingTop: 10,
+    paddingBottom: 8,
+  },
+
+  /* Header */
+  pageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingHorizontal: 20,
+    marginBottom: 8,
+  },
+  pageTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: StaffTheme.colors.textPrimary,
+    letterSpacing: -0.5,
+    marginBottom: 0,
+  },
+  pageSubtitle: {
+    fontSize: 11,
+    color: StaffTheme.colors.textSecondary,
+    fontWeight: '500',
+  },
+
   listContent: {
     paddingBottom: StaffTheme.spacing.xl,
   },

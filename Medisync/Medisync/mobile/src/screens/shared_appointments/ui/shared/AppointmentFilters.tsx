@@ -42,7 +42,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
     filters.dateFrom ? filters.dateFrom.split('-')[0] : new Date().getFullYear().toString()
   );
   const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
-  
+
   // Sync local controls from external filters (prevents label desync)
   useEffect(() => {
     if (userRole !== UserRole.STAFF) return;
@@ -162,7 +162,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   const updateDateFilter = (month: string, year: string) => {
     const firstDay = `${year}-${month}-01`;
     const lastDay = new Date(parseInt(year), parseInt(month), 0).toISOString().split('T')[0];
-    
+
     onFiltersChange({
       ...filters,
       dateFrom: firstDay,
@@ -235,7 +235,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         backgroundColor: '#FFFFFF',
         paddingHorizontal: isWeb ? 16 : 14,
         paddingVertical: 12,
-        marginHorizontal: isLargeScreen ? 0 : 20,
+        marginHorizontal: isLargeScreen ? 0 : 16,
         marginVertical: 8,
         borderRadius: 16,
         borderWidth: 1,
@@ -333,7 +333,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                   activeOpacity={1}
                   onPress={() => setShowMonthDropdown(false)}
                 >
-                  <View 
+                  <View
                     style={styles.modalContent}
                     onStartShouldSetResponder={() => true}
                     onResponderTerminationRequest={() => false}
@@ -392,15 +392,15 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                       data={yearOptions}
                       keyExtractor={(item) => item.value}
                       renderItem={({ item: option }) => (
-                      <TouchableOpacity
-                        style={styles.modalOption}
-                        onPress={() => handleYearSelect(option.value)}
-                        accessibilityRole="button"
-                        accessible={true}
-                        {...(isWeb ? { 'aria-label': option.label } : {})}
-                      >
-                        <Text style={styles.modalOptionText}>{option.label}</Text>
-                      </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.modalOption}
+                          onPress={() => handleYearSelect(option.value)}
+                          accessibilityRole="button"
+                          accessible={true}
+                          {...(isWeb ? { 'aria-label': option.label } : {})}
+                        >
+                          <Text style={styles.modalOptionText}>{option.label}</Text>
+                        </TouchableOpacity>
                       )}
                       initialNumToRender={3}
                       maxToRenderPerBatch={2}
@@ -465,15 +465,15 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
           </View>
           {/* Create Button */}
           <View style={styles.dropdownContainerFlex}>
-          <TouchableOpacity
-            style={styles.createButton}
-            onPress={onCreateAppointment}
-            accessibilityRole="button"
-            accessible={true}
-            {...(isWeb ? { 'aria-label': 'Add Appointment' } : {})}
-          >
+            <TouchableOpacity
+              style={styles.createButton}
+              onPress={onCreateAppointment}
+              accessibilityRole="button"
+              accessible={true}
+              {...(isWeb ? { 'aria-label': 'Add Appointment' } : {})}
+            >
               <Text style={styles.createButtonLabel}>Add Appointment</Text>
-          </TouchableOpacity>
+            </TouchableOpacity>
           </View>
         </View>
       </View>
@@ -494,9 +494,9 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         borderWidth: 1,
         borderColor: '#e0e7ef',
         marginBottom: 24
-      }]}>  
+      }]}>
         {/* First Row: Month + Year chips (glassy) */}
-        <View style={[styles.firstRow, { marginBottom: 2 }]}> 
+        <View style={[styles.firstRow, { marginBottom: 2 }]}>
           <View style={styles.dropdownContainerFlex}>
             <TouchableOpacity
               style={[
@@ -519,13 +519,13 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
               accessible={true}
               {...(isWeb ? { 'aria-label': 'Select Month' } : {})}
             >
-              <Text style={{fontSize: 15, color: '#0369a1', fontWeight: 'bold', marginRight: 6}}>
+              <Text style={{ fontSize: 15, color: '#0369a1', fontWeight: 'bold', marginRight: 6 }}>
                 📅
               </Text>
               <Text style={styles.dropdownButtonText}>
                 {monthOptions.find(m => m.value === selectedMonth)?.label || 'Month'}
               </Text>
-              <Text style={[styles.dropdownIcon, {color:'#0ea5e9'}]}>▼</Text>
+              <Text style={[styles.dropdownIcon, { color: '#0ea5e9' }]}>▼</Text>
             </TouchableOpacity>
             {/* Month modal unchanged below */}
             {showMonthDropdown && (
@@ -540,7 +540,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                   activeOpacity={1}
                   onPress={() => setShowMonthDropdown(false)}
                 >
-                  <View 
+                  <View
                     style={styles.modalContent}
                     onStartShouldSetResponder={() => true}
                     onResponderTerminationRequest={() => false}
@@ -589,13 +589,13 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
               accessible={true}
               {...(isWeb ? { 'aria-label': 'Select Year' } : {})}
             >
-              <Text style={{fontSize: 15, color: '#0369a1', fontWeight: 'bold', marginRight: 6}}>
+              <Text style={{ fontSize: 15, color: '#0369a1', fontWeight: 'bold', marginRight: 6 }}>
                 🗓️
               </Text>
               <Text style={styles.dropdownButtonText}>
                 {selectedYear || 'Year'}
               </Text>
-              <Text style={[styles.dropdownIcon, {color:'#0ea5e9'}]}>▼</Text>
+              <Text style={[styles.dropdownIcon, { color: '#0ea5e9' }]}>▼</Text>
             </TouchableOpacity>
             {/* Year modal unchanged below */}
             {showYearDropdown && (
@@ -615,15 +615,15 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                       data={yearOptions}
                       keyExtractor={(item) => item.value}
                       renderItem={({ item: option }) => (
-                      <TouchableOpacity
-                        style={styles.modalOption}
-                        onPress={() => handleYearSelect(option.value)}
-                        accessibilityRole="button"
-                        accessible={true}
-                        {...(isWeb ? { 'aria-label': option.label } : {})}
-                      >
-                        <Text style={styles.modalOptionText}>{option.label}</Text>
-                      </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.modalOption}
+                          onPress={() => handleYearSelect(option.value)}
+                          accessibilityRole="button"
+                          accessible={true}
+                          {...(isWeb ? { 'aria-label': option.label } : {})}
+                        >
+                          <Text style={styles.modalOptionText}>{option.label}</Text>
+                        </TouchableOpacity>
                       )}
                       initialNumToRender={3}
                       maxToRenderPerBatch={2}
@@ -640,7 +640,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         </View>
 
         {/* Second Row: Status filter glassy neumorphic, add icon and chip for current filter */}
-        <View style={[styles.secondRow, {marginBottom:3}]}> 
+        <View style={[styles.secondRow, { marginBottom: 3 }]}>
           <View style={styles.dropdownContainerFlex}>
             <TouchableOpacity
               style={[
@@ -663,13 +663,13 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
               accessible={true}
               {...(isWeb ? { 'aria-label': 'Select Status' } : {})}
             >
-              <Text style={{fontSize: 15, color: '#f59e0b', fontWeight: 'bold', marginRight: 7}}>
-                {selectedStatus==='PENDING'? '⏳' : selectedStatus==='COMPLETED' ? '✅' : selectedStatus === 'APPROVED' ? '🟢' : selectedStatus === 'REJECTED' ? '❌' : '🔎'}
+              <Text style={{ fontSize: 15, color: '#f59e0b', fontWeight: 'bold', marginRight: 7 }}>
+                {selectedStatus === 'PENDING' ? '⏳' : selectedStatus === 'COMPLETED' ? '✅' : selectedStatus === 'APPROVED' ? '🟢' : selectedStatus === 'REJECTED' ? '❌' : '🔎'}
               </Text>
-              <Text style={[styles.dropdownButtonText, {color:'#a16207',textTransform:'uppercase'}]}>
+              <Text style={[styles.dropdownButtonText, { color: '#a16207', textTransform: 'uppercase' }]}>
                 {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'All'}
               </Text>
-              <Text style={[styles.dropdownIcon, {color:'#f59e0b'}]}>▼</Text>
+              <Text style={[styles.dropdownIcon, { color: '#f59e0b' }]}>▼</Text>
             </TouchableOpacity>
             {/* Status modal unchanged below */}
             {showStatusDropdown && (
@@ -704,37 +704,37 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
           </View>
           {/* Filter chips row for active filter */}
           {selectedStatus !== '' && (
-            <View style={{flexDirection:'row', alignItems: 'center', marginLeft:12, gap:5}}>
-              <Text style={{backgroundColor:'#e0e7ef', color:'#374151', borderRadius:11.5, fontSize:12, paddingHorizontal:11, paddingVertical:4, fontWeight:'bold', elevation:2}}
-                onPress={()=>handleStatusSelect('')}>  
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 12, gap: 5 }}>
+              <Text style={{ backgroundColor: '#e0e7ef', color: '#374151', borderRadius: 11.5, fontSize: 12, paddingHorizontal: 11, paddingVertical: 4, fontWeight: 'bold', elevation: 2 }}
+                onPress={() => handleStatusSelect('')}>
                 {statusOptions.find(s => s.value === selectedStatus)?.label} ✕
-              </Text> 
+              </Text>
             </View>
           )}
         </View>
         {/* Floating Action Button (FAB) Book-Plus, absolute position bottom right */}
         <TouchableOpacity
           style={{
-            position:'absolute',
-            right:14,
-            bottom:-44,
-            backgroundColor:'#3B82F6',
-            borderRadius:50,
-            width:64,
-            height:64,
-            alignItems:'center',
-            justifyContent:'center',
-            shadowColor:'#3B82F6',
-            shadowOpacity:0.22,
-            shadowRadius:16,
-            elevation:9,
-            zIndex:99
+            position: 'absolute',
+            right: 14,
+            bottom: -44,
+            backgroundColor: '#3B82F6',
+            borderRadius: 50,
+            width: 64,
+            height: 64,
+            alignItems: 'center',
+            justifyContent: 'center',
+            shadowColor: '#3B82F6',
+            shadowOpacity: 0.22,
+            shadowRadius: 16,
+            elevation: 9,
+            zIndex: 99
           }}
           onPress={onCreateAppointment}
           accessibilityLabel="Book appointment"
           activeOpacity={0.8}
         >
-          <Text style={{color:'#fff',fontSize:37,lineHeight:40, fontWeight:'900'}}>+</Text>
+          <Text style={{ color: '#fff', fontSize: 37, lineHeight: 40, fontWeight: '900' }}>+</Text>
         </TouchableOpacity>
       </View>
     );
@@ -772,7 +772,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                 activeOpacity={1}
                 onPress={() => setShowMonthDropdown(false)}
               >
-                <View 
+                <View
                   style={styles.modalContent}
                   onStartShouldSetResponder={() => true}
                   onResponderTerminationRequest={() => false}

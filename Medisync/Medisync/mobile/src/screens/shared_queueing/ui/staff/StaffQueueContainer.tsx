@@ -254,7 +254,7 @@ export default function StaffQueueContainer() {
             {/* ── Stat Cards ── */}
             <View style={styles.statsRow}>
               <StatCard
-                icon={<Clock size={16} strokeWidth={2.5} {...{ color: BRAND.amber } as any} />}
+                icon={<Clock size={12} strokeWidth={2.5} {...{ color: BRAND.amber } as any} />}
                 count={waiting.length}
                 label="Waiting"
                 iconBg={BRAND.amberLight}
@@ -262,7 +262,15 @@ export default function StaffQueueContainer() {
                 countColor={BRAND.amber}
               />
               <StatCard
-                icon={<Megaphone size={16} strokeWidth={2.5} {...{ color: BRAND.purple } as any} />}
+                icon={<Users size={12} strokeWidth={2.5} {...{ color: BRAND.sky } as any} />}
+                count={arrived.length}
+                label="Arrived"
+                iconBg={BRAND.skyLight}
+                iconColor={BRAND.sky}
+                countColor={BRAND.sky}
+              />
+              <StatCard
+                icon={<Megaphone size={12} strokeWidth={2.5} {...{ color: BRAND.purple } as any} />}
                 count={called.length}
                 label="Called"
                 iconBg={BRAND.purpleLight}
@@ -270,7 +278,7 @@ export default function StaffQueueContainer() {
                 countColor={BRAND.purple}
               />
               <StatCard
-                icon={<SkipForward size={16} strokeWidth={2.5} {...{ color: "#f97316" } as any} />}
+                icon={<SkipForward size={12} strokeWidth={2.5} {...{ color: "#f97316" } as any} />}
                 count={skipped.length}
                 label="Skipped"
                 iconBg="#fff7ed"
@@ -278,7 +286,7 @@ export default function StaffQueueContainer() {
                 countColor="#f97316"
               />
               <StatCard
-                icon={<CheckCircle2 size={16} strokeWidth={2.5} {...{ color: BRAND.emerald } as any} />}
+                icon={<CheckCircle2 size={12} strokeWidth={2.5} {...{ color: BRAND.emerald } as any} />}
                 count={finished.length}
                 label="Done"
                 iconBg={BRAND.emeraldLight}
@@ -286,7 +294,7 @@ export default function StaffQueueContainer() {
                 countColor={BRAND.emerald}
               />
               <StatCard
-                icon={<XCircle size={16} strokeWidth={2.5} {...{ color: BRAND.red } as any} />}
+                icon={<XCircle size={12} strokeWidth={2.5} {...{ color: BRAND.red } as any} />}
                 count={stats.cancelled || 0}
                 label="Cancelled"
                 iconBg={BRAND.redLight}
@@ -620,15 +628,15 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND.surface,
     borderRadius: 12,
     marginHorizontal: 16,
-    marginTop: 16,
+    marginTop: 4,
     marginBottom: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
-    paddingTop: 16,
-    paddingBottom: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
   },
   /* Header */
   pageHeader: {
@@ -636,20 +644,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     paddingHorizontal: 20,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   pageHeaderLeft: {
     flex: 1,
   },
   pageTitle: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '900',
     color: BRAND.text,
     letterSpacing: -0.5,
-    marginBottom: 2,
+    marginBottom: 0,
   },
   pageSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     color: BRAND.textSecondary,
     fontWeight: '500',
   },
@@ -657,40 +665,44 @@ const styles = StyleSheet.create({
   /* Stat Cards */
   statsRow: {
     flexDirection: 'row',
-    paddingHorizontal: 12,
+    flexWrap: 'wrap',
+    paddingHorizontal: 16,
+    paddingBottom: 4,
     gap: 8,
+    justifyContent: 'flex-start',
   },
   statCard: {
-    flex: 1,
+    width: '31%',
     backgroundColor: BRAND.surfaceAlt,
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
+    borderRadius: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 2,
     alignItems: 'center',
-    gap: 4,
+    gap: 1,
     borderWidth: 1,
     borderColor: BRAND.border,
+    marginBottom: 6,
   },
   statIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 22,
+    height: 22,
+    borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
+    marginBottom: 1,
   },
   statCount: {
-    fontSize: 20,
+    fontSize: 14,
     fontWeight: '900',
-    letterSpacing: -0.5,
-    lineHeight: 24,
+    letterSpacing: -0.2,
+    lineHeight: 18,
   },
   statLabel: {
-    fontSize: 9,
-    fontWeight: '700',
+    fontSize: 7.5,
+    fontWeight: '800',
     color: BRAND.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
     textAlign: 'center',
   },
 

@@ -1491,8 +1491,11 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       SELECT 
         COUNT(*) as total,
         COUNT(CASE WHEN status = 'WAITING' THEN 1 END) as waiting,
-        COUNT(CASE WHEN status = 'SERVING' THEN 1 END) as in_consultation,
-        COUNT(CASE WHEN status = 'DONE' THEN 1 END) as finished,
+        COUNT(CASE WHEN status = 'ARRIVED' THEN 1 END) as arrived,
+        COUNT(CASE WHEN status = 'CALLING' THEN 1 END) as calling,
+        COUNT(CASE WHEN status = 'SERVING' THEN 1 END) as serving,
+        COUNT(CASE WHEN status = 'SKIPPED' THEN 1 END) as skipped,
+        COUNT(CASE WHEN status = 'DONE' THEN 1 END) as done,
         COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled,
         COUNT(CASE WHEN queue_type = 'walk-in' THEN 1 END) as walk_in_count,
         COUNT(CASE WHEN queue_type = 'appointment' THEN 1 END) as scheduled_count
@@ -1638,8 +1641,11 @@ export const getStaffQueue = async (req: Request, res: Response) => {
       stats: {
         total: parseInt(stats.total),
         waiting: parseInt(stats.waiting),
-        inConsultation: parseInt(stats.in_consultation),
-        finished: parseInt(stats.finished),
+        arrived: parseInt(stats.arrived),
+        calling: parseInt(stats.calling),
+        serving: parseInt(stats.serving),
+        skipped: parseInt(stats.skipped),
+        done: parseInt(stats.done),
         cancelled: parseInt(stats.cancelled),
         walkInCount: parseInt(stats.walk_in_count),
         scheduledCount: parseInt(stats.scheduled_count)

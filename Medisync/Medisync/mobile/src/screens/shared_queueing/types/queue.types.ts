@@ -104,6 +104,7 @@ export interface QueueStats {
   serving: number;
   done: number;
   cancelled: number;
+  skipped: number;
   walkInCount: number;
   scheduledCount: number;
 }

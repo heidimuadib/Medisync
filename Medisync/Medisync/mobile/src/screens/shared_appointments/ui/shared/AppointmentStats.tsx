@@ -2,13 +2,13 @@ import React from 'react';
 import { View, Text, StyleSheet, Platform, useWindowDimensions, TouchableOpacity } from 'react-native';
 import { AppointmentStats as AppointmentStatsType, UserRole } from '../../types/appointment.types';
 import { appointmentTheme, getRoleTheme } from '../../theme';
-import { 
-  Calendar, 
-  Clock, 
-  CheckCircle2, 
-  XCircle, 
-  AlertCircle, 
-  FileText, 
+import {
+  Calendar,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  FileText,
   Users,
   TrendingUp,
   Activity
@@ -52,7 +52,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const getMotivationalGreeting = () => {
     const now = new Date();
     const hour = now.getHours();
-    
+
     // Determine time of day
     let timeGreeting = '';
     if (hour < 12) {
@@ -62,7 +62,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
     } else {
       timeGreeting = 'Good evening';
     }
-    
+
     // Determine appointment message
     let appointmentMessage = '';
     if (today > 0) {
@@ -70,7 +70,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
     } else {
       appointmentMessage = 'You have no appointments today.';
     }
-    
+
     return {
       greeting: `${timeGreeting}, ${doctorName}`,
       message: appointmentMessage
@@ -129,9 +129,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const currentDateTime = getCurrentDateTime();
 
   // Always render the UI, but show loading indicator when refreshing
-  const containerStyle = variant === 'compact' ? styles.compactContainer : 
-                        variant === 'detailed' ? styles.detailedContainer : 
-                        styles.defaultContainer;
+  const containerStyle = variant === 'compact' ? styles.compactContainer :
+    variant === 'detailed' ? styles.detailedContainer :
+      styles.defaultContainer;
 
   // Enhanced platform-specific styles for patient stats
   const getPlatformStyles = () => {
@@ -185,34 +185,34 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   };
 
   const platformStyles = getPlatformStyles();
-  
+
   // For patient role, keep the main container even with compact variant
   // For staff compact, use transparent container
   // For doctor compact, use transparent container like staff
   const isStaffCompact = variant === 'compact' && userRole === UserRole.STAFF;
   const isDoctorCompact = variant === 'compact' && userRole === UserRole.DOCTOR;
   const isPatientCompact = variant === 'compact' && userRole === UserRole.PATIENT;
-  
+
   // Only dim stats on loading for staff/doctor views.
   // For patients, keep the stats visually stable (no opacity blink) while numbers update.
   const shouldDimOnLoading = loading && userRole !== UserRole.PATIENT;
-  
+
   const finalContainerStyle = isStaffCompact || isDoctorCompact ? platformStyles.compactContainer :
-                             isPatientCompact ? platformStyles.container : // Patient keeps container
-                             variant === 'compact' ? platformStyles.compactContainer : 
-                             variant === 'detailed' ? platformStyles.detailedContainer : 
-                             platformStyles.container;
-  
+    isPatientCompact ? platformStyles.container : // Patient keeps container
+      variant === 'compact' ? platformStyles.compactContainer :
+        variant === 'detailed' ? platformStyles.detailedContainer :
+          platformStyles.container;
+
   return (
     <View style={[
-      !isStaffCompact && !isDoctorCompact && styles.container, 
+      !isStaffCompact && !isDoctorCompact && styles.container,
       finalContainerStyle,
       (isStaffCompact || isDoctorCompact) && styles.staffContainerCompact
     ]}>
       {/* Regular Greeting for Doctors (non-compact) */}
       {userRole === UserRole.DOCTOR && !isDoctorCompact && (
         <View style={styles.greetingSection}>
-          <View style={[styles.greetingRow, variant === 'compact' && { marginBottom: 2 }] }>
+          <View style={[styles.greetingRow, variant === 'compact' && { marginBottom: 2 }]}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={[styles.greetingText, variant === 'compact' && { fontSize: 14 }]}>
                 {greeting.greeting}
@@ -227,15 +227,15 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         </View>
       )}
 
-       {/* Enhanced Header Section for Patient Stats */}
-       {userRole === UserRole.PATIENT && (
-         <View style={styles.patientHeaderSection}>
-           <View style={styles.patientHeaderContent}>
-             <Text style={styles.patientHeaderTitle}>Your Appointments</Text>
-             <Text style={styles.patientHeaderSubtitle}>Stay on top of your healthcare schedule</Text>
-           </View>
-         </View>
-       )}
+      {/* Enhanced Header Section for Patient Stats */}
+      {userRole === UserRole.PATIENT && (
+        <View style={styles.patientHeaderSection}>
+          <View style={styles.patientHeaderContent}>
+            <Text style={styles.patientHeaderTitle}>Your Appointments</Text>
+            <Text style={styles.patientHeaderSubtitle}>Stay on top of your healthcare schedule</Text>
+          </View>
+        </View>
+      )}
 
       {/* Modern Stats Grid */}
       {(isStaffCompact || isDoctorCompact) ? (
@@ -258,14 +258,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
               </View>
             </View>
           )}
-          {/* Header with loading indicator - for staff */}
-          {userRole === UserRole.STAFF && (
-            <View style={styles.header}>
-              <Text style={styles.subtitle}>
-                Today's appointment statistics
-              </Text>
-            </View>
-          )}
+
           <View style={[
             styles.statsGrid,
             shouldDimOnLoading && styles.loadingStats,
@@ -279,7 +272,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                 const colIndex = index % 3;
                 const isLastInRow = colIndex === 2;
                 const isFirstRow = rowIndex === 0;
-                
+
                 const IconComponent = (item as any).icon || Activity;
 
                 return (
@@ -295,67 +288,67 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       }
                     ]}
                   >
-                <TouchableOpacity
-                  activeOpacity={onStatPress ? 0.7 : 1}
-                  onPress={() => onStatPress && onStatPress(item.key)}
-                  style={[
-                    styles.statCard,
-                    styles.staffStatCardCompact,
-                    { 
-                      backgroundColor: '#FFFFFF', 
-                      borderRadius: 10, 
-                      padding: 8, 
-                      borderWidth: 1, 
-                      borderColor: '#f1f5f9',
-                      minHeight: 68,
-                      alignItems: 'flex-start',
-                      justifyContent: 'space-between',
-                      shadowColor: '#64748b',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 6,
-                      elevation: 2,
-                    }
-                  ]}
-                >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginBottom: 8 }}>
-                    <View style={{ 
-                      backgroundColor: item.bgColor, 
-                      padding: 5, 
-                      borderRadius: 8 
-                    }}>
-                      <IconComponent size={14} color={item.color} />
-                    </View>
-                    <Text style={[
-                      styles.statValue,
-                      {
-                        color: '#0f172a',
-                        fontSize: 17,
-                        fontWeight: '700',
-                        marginBottom: 0,
-                      }
-                    ]}>
-                      {item.value}
-                    </Text>
+                    <TouchableOpacity
+                      activeOpacity={onStatPress ? 0.7 : 1}
+                      onPress={() => onStatPress && onStatPress(item.key)}
+                      style={[
+                        styles.statCard,
+                        styles.staffStatCardCompact,
+                        {
+                          backgroundColor: '#FFFFFF',
+                          borderRadius: 10,
+                          padding: 8,
+                          borderWidth: 1,
+                          borderColor: '#f1f5f9',
+                          minHeight: 68,
+                          alignItems: 'flex-start',
+                          justifyContent: 'space-between',
+                          shadowColor: '#64748b',
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowOpacity: 0.05,
+                          shadowRadius: 6,
+                          elevation: 2,
+                        }
+                      ]}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginBottom: 8 }}>
+                        <View style={{
+                          backgroundColor: item.bgColor,
+                          padding: 5,
+                          borderRadius: 8
+                        }}>
+                          <IconComponent size={14} color={item.color} />
+                        </View>
+                        <Text style={[
+                          styles.statValue,
+                          {
+                            color: '#0f172a',
+                            fontSize: 17,
+                            fontWeight: '700',
+                            marginBottom: 0,
+                          }
+                        ]}>
+                          {item.value}
+                        </Text>
+                      </View>
+
+                      <Text style={[
+                        styles.statLabel,
+                        {
+                          color: '#64748b',
+                          fontSize: 10,
+                          fontWeight: '600',
+                          textTransform: 'none',
+                          marginTop: 0
+                        }
+                      ]}>
+                        {item.label}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
-                  
-                  <Text style={[
-                    styles.statLabel,
-                    {
-                      color: '#64748b',
-                      fontSize: 10,
-                      fontWeight: '600',
-                      textTransform: 'none',
-                      marginTop: 0
-                    }
-                  ]}>
-                    {item.label}
-                  </Text>
-                  </TouchableOpacity>
-                </View>
                 );
               }
-              
+
               // For staff compact (single row)
               const staffRowIndex = Math.floor(index / 3); // 0 or 1
               const staffColIndex = index % 3; // 0, 1, or 2
@@ -372,89 +365,56 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.staffStatItemCompact,
                     {
                       width: '31%',
-                      marginBottom: isStaffFirstRow ? 10 : 0,
-                      marginRight: isStaffLastInRow ? 0 : '2%',
+                      marginBottom: 8,
                     }
                   ]}
                 >
-                  <TouchableOpacity
-                    activeOpacity={onStatPress ? 0.7 : 1}
-                    onPress={() => onStatPress && onStatPress(item.key)}
-                    style={[
-                      styles.statCard,
-                      styles.staffStatCardCompact,
-                      { 
-                        backgroundColor: '#ffffff', 
-                        borderRadius: 14, 
-                        padding: 10, 
-                        borderWidth: 0, 
-                        borderColor: 'transparent',
-                        minHeight: 72,
-                        alignItems: 'flex-start',
-                        justifyContent: 'space-between',
-                        overflow: 'hidden',
-                        shadowColor: '#000',
-                        shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.12,
-                        shadowRadius: 8,
-                        elevation: 3,
-                      }
-                    ]}
-                  >
-                    <View style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
+                  <View style={[
+                    styles.statCard,
+                    styles.staffStatCardCompact,
+                    {
+                      backgroundColor: '#f8fafc',
+                      borderRadius: 10,
+                      paddingVertical: 6,
+                      paddingHorizontal: 2,
                       alignItems: 'center',
-                      width: '100%',
-                      marginBottom: 8,
+                      gap: 1,
+                      borderWidth: 1,
+                      borderColor: '#e2e8f0',
+                      minHeight: 0,
+                    }
+                  ]}>
+                    <View style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: 6,
+                      backgroundColor: item.bgColor,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: 1,
                     }}>
-                      <View style={{ 
-                        backgroundColor: item.bgColor, 
-                        padding: 6, 
-                        borderRadius: 8,
-                        width: 28,
-                        height: 28,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                        <IconComponent size={14} color={item.color} strokeWidth={2.5} />
-                      </View>
-                      <Text style={[
-                        styles.statValue,
-                        styles.staffStatValueCompact,
-                        {
-                          color: item.color,
-                          fontSize: 24,
-                          lineHeight: 28,
-                          letterSpacing: -0.5,
-                          marginBottom: 0,
-                          fontWeight: '800',
-                          textShadowColor: 'transparent',
-                          textShadowOffset: {width:0, height:0},
-                          textShadowRadius: 0
-                        }
-                      ]}>
-                        {item.value}
-                      </Text>
+                      <IconComponent size={12} color={item.color} strokeWidth={2.5} />
                     </View>
-
-                    <Text style={[
-                      styles.statLabel,
-                      styles.staffStatLabelCompact,
-                      {
-                        color: item.color,
-                        fontSize: 10,
-                        textAlign: 'left',
-                        textTransform: 'uppercase',
-                        fontWeight: '700',
-                        opacity: 0.8,
-                        marginBottom: 0,
-                        marginTop: 0
-                      }
-                    ]}>
+                    <Text style={{
+                      color: item.color,
+                      fontSize: 14,
+                      fontWeight: '900',
+                      letterSpacing: -0.2,
+                      lineHeight: 18,
+                    }}>
+                      {item.value}
+                    </Text>
+                    <Text style={{
+                      fontSize: 7.5,
+                      fontWeight: '800',
+                      color: '#94a3b8', // BRAND.textMuted
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.2,
+                      textAlign: 'center',
+                    }}>
                       {item.label}
                     </Text>
-                  </TouchableOpacity>
+                  </View>
                 </View>
               );
             })}
@@ -475,87 +435,87 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             shouldDimOnLoading && styles.loadingStats,
             variant === 'compact' && { marginTop: 2 }
           ]}>
-          {statItems.map((item, index) => (
-            <View
-              key={index}
-              style={[
-                styles.statItem,
-                {
-                  shadowColor: item.color,
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.16,
-                  shadowRadius: 14,
-                  elevation: 8,
-                  borderRadius: 18,
-                  backgroundColor: 'rgba(255,255,255,0.60)',
-                  overflow: 'hidden',
-                  marginBottom: 18,
-                },
-                { 
-                  width: userRole === UserRole.DOCTOR
-                    ? (index < 3 ? '32%' : '48%')
-                    : (variant === 'compact' ? (statItems.length === 3 ? '31%' : '31%') : (statItems.length === 3 ? '32%' : '48%')),
-                  marginBottom: variant === 'compact' ? 2 : 18
-                }
-              ]}
-            >
-              <TouchableOpacity
-                activeOpacity={onStatPress ? 0.7 : 1}
-                onPress={() => onStatPress && onStatPress(item.key)}
+            {statItems.map((item, index) => (
+              <View
+                key={index}
                 style={[
-                  styles.statCard,
-                  { backgroundColor: 'rgba(255,255,255,0.80)', borderRadius: 18, padding: 18, borderWidth: 1.5, borderColor: item.color },
-                  variant === 'compact' && { padding: 12, minHeight: 24, borderRadius: 10 },
-                  userRole === UserRole.PATIENT && styles.patientStatCard,
-                  // subtle glass border
-                  { borderBottomWidth: 3, borderBottomColor: `${item.color}80` }
+                  styles.statItem,
+                  {
+                    shadowColor: item.color,
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowOpacity: 0.16,
+                    shadowRadius: 14,
+                    elevation: 8,
+                    borderRadius: 18,
+                    backgroundColor: 'rgba(255,255,255,0.60)',
+                    overflow: 'hidden',
+                    marginBottom: 18,
+                  },
+                  {
+                    width: userRole === UserRole.DOCTOR
+                      ? (index < 3 ? '32%' : '48%')
+                      : (variant === 'compact' ? (statItems.length === 3 ? '31%' : '31%') : (statItems.length === 3 ? '32%' : '48%')),
+                    marginBottom: variant === 'compact' ? 2 : 18
+                  }
                 ]}
               >
-                {userRole === UserRole.PATIENT && (
-                  <View style={styles.statIconContainer}>
-                    {/* Optionally replace emoji with animated Lottie or SVG icon in future */}
-                    <Text style={[styles.statIcon, { fontSize: 30, marginBottom: 2 }]}>
-                      {item.key === 'upcoming' ? '🗓️' : 
-                       item.key === 'today' ? '⏰' : 
-                       item.key === 'completed' ? '✅' : '📊'}
-                    </Text>
-                  </View>
-                )}
-                <Text style={[
-                  styles.statValue,
-                  {
-                    color: item.color,
-                    fontSize: variant === 'compact' ? 28 : variant === 'detailed' ? 56 : 48,
-                    lineHeight: variant === 'compact' ? 32 : 56,
-                    letterSpacing: -1,
-                    marginBottom: 2,
-                    fontWeight: '900',
-                    textShadowColor: `${item.color}99`,
-                    textShadowOffset: {width:0, height:2},
-                    textShadowRadius: 6
-                  },
-                  userRole === UserRole.PATIENT && styles.patientStatValue,
-                ]}>
-                  {item.value}
-                </Text>
-                <Text style={[
-                  styles.statLabel,
-                  {
-                    color: item.color,
-                    fontSize: variant === 'compact' ? 12 : 16,
-                    textAlign: 'center',
-                    textTransform: 'uppercase',
-                    fontWeight: '900',
-                    marginTop: 2
-                  },
-                  userRole === UserRole.PATIENT && styles.patientStatLabel,
-                ]}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
+                <TouchableOpacity
+                  activeOpacity={onStatPress ? 0.7 : 1}
+                  onPress={() => onStatPress && onStatPress(item.key)}
+                  style={[
+                    styles.statCard,
+                    { backgroundColor: 'rgba(255,255,255,0.80)', borderRadius: 18, padding: 18, borderWidth: 1.5, borderColor: item.color },
+                    variant === 'compact' && { padding: 12, minHeight: 24, borderRadius: 10 },
+                    userRole === UserRole.PATIENT && styles.patientStatCard,
+                    // subtle glass border
+                    { borderBottomWidth: 3, borderBottomColor: `${item.color}80` }
+                  ]}
+                >
+                  {userRole === UserRole.PATIENT && (
+                    <View style={styles.statIconContainer}>
+                      {/* Optionally replace emoji with animated Lottie or SVG icon in future */}
+                      <Text style={[styles.statIcon, { fontSize: 30, marginBottom: 2 }]}>
+                        {item.key === 'upcoming' ? '🗓️' :
+                          item.key === 'today' ? '⏰' :
+                            item.key === 'completed' ? '✅' : '📊'}
+                      </Text>
+                    </View>
+                  )}
+                  <Text style={[
+                    styles.statValue,
+                    {
+                      color: item.color,
+                      fontSize: variant === 'compact' ? 28 : variant === 'detailed' ? 56 : 48,
+                      lineHeight: variant === 'compact' ? 32 : 56,
+                      letterSpacing: -1,
+                      marginBottom: 2,
+                      fontWeight: '900',
+                      textShadowColor: `${item.color}99`,
+                      textShadowOffset: { width: 0, height: 2 },
+                      textShadowRadius: 6
+                    },
+                    userRole === UserRole.PATIENT && styles.patientStatValue,
+                  ]}>
+                    {item.value}
+                  </Text>
+                  <Text style={[
+                    styles.statLabel,
+                    {
+                      color: item.color,
+                      fontSize: variant === 'compact' ? 12 : 16,
+                      textAlign: 'center',
+                      textTransform: 'uppercase',
+                      fontWeight: '900',
+                      marginTop: 2
+                    },
+                    userRole === UserRole.PATIENT && styles.patientStatLabel,
+                  ]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
         </>
       )}
     </View>
@@ -579,9 +539,9 @@ const styles = StyleSheet.create({
   staffStatsMainContainer: {
     backgroundColor: 'transparent',
     borderRadius: 0,
-    padding: 4,
-    marginHorizontal: 8,
-    marginVertical: 6,
+    padding: 0,
+    marginHorizontal: 0,
+    marginVertical: 0,
     width: '100%',
     alignSelf: 'center',
     borderWidth: 0,
@@ -595,9 +555,9 @@ const styles = StyleSheet.create({
   staffStatsGridCompact: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 0,
-    paddingHorizontal: 0,
+    justifyContent: 'flex-start',
+    gap: 8,
+    paddingHorizontal: 16,
   },
   doctorStatsGridCompact: {
     flexDirection: 'row',
@@ -616,6 +576,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0,
     shadowRadius: 0,
     elevation: 0,
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+    borderRadius: 10,
+    minHeight: 0,
   },
   staffStatValueCompact: {
     textAlign: 'center',
@@ -629,7 +593,7 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     padding: 0,
     marginVertical: 0,
-    marginHorizontal: 20,
+    marginHorizontal: 0,
     shadowColor: 'transparent',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0,
