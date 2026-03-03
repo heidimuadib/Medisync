@@ -63,14 +63,14 @@ export default function Button({
   const buttonContent = (
     <View style={styles.contentRow}>
       {loading ? (
-        <ActivityIndicator size="small" color={variant === 'primary' ? '#fff' : '#3B82F6'} style={styles.loader} />
+        <ActivityIndicator size="small" color={variant === 'primary' ? '#fff' : '#6366F1'} style={styles.loader} />
       ) : null}
       <Text style={getTextStyle()}>{loading ? 'Please wait...' : title}</Text>
     </View>
   );
 
-  // Primary button with gradient - WEB ONLY
-  if (variant === 'primary' && !disabled && !loading && isWeb) {
+  // Primary button with gradient
+  if (variant === 'primary' && !disabled && !loading) {
     return (
       <TouchableOpacity
         style={[styles.button, styles[size], styles.primaryWrapper, style]}
@@ -79,7 +79,7 @@ export default function Button({
         {...props}
       >
         <LinearGradient
-          colors={['#3B82F6', '#2563EB', '#1D4ED8']}
+          colors={['#6366F1', '#4F46E5', '#4338CA']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.gradient}
@@ -90,7 +90,7 @@ export default function Button({
     );
   }
 
-  // Primary button solid color - for mobile or disabled state
+  // Primary button disabled state
   if (variant === 'primary') {
     return (
       <TouchableOpacity
@@ -144,20 +144,20 @@ const styles = StyleSheet.create({
     minHeight: 60,
   },
   primary: {
-    backgroundColor: '#3B82F6',
-    shadowColor: '#3B82F6',
+    backgroundColor: '#6366F1',
+    shadowColor: '#6366F1',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 6,
   },
   primaryWrapper: {
-    shadowColor: '#1D4ED8',
+    shadowColor: '#4F46E5',
     shadowOffset: {
       width: 0,
       height: 8,
     },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.3,
     shadowRadius: 16,
     elevation: 12,
   },
@@ -168,9 +168,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 16,
     paddingVertical: 18,
-  },
-  primaryDisabled: {
-    backgroundColor: '#93c5fd',
   },
   secondary: {
     backgroundColor: '#F8FAFC',
@@ -194,7 +191,7 @@ const styles = StyleSheet.create({
       width: 0,
       height: 4,
     },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -202,8 +199,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   disabled: {
-    backgroundColor: '#f1f5f9',
-    borderColor: '#e2e8f0',
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
     shadowOpacity: 0,
     elevation: 0,
   },
@@ -214,7 +211,7 @@ const styles = StyleSheet.create({
   },
   primaryText: {
     color: '#ffffff',
-    textShadowColor: 'rgba(0,0,0,0.1)',
+    textShadowColor: 'rgba(0,0,0,0.15)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
   },
@@ -225,10 +222,9 @@ const styles = StyleSheet.create({
     color: '#374151',
   },
   textVariantText: {
-    color: '#2563eb',
+    color: '#6366F1',
   },
   disabledText: {
-    color: '#94a3b8',
+    color: '#94A3B8',
   },
 });
-

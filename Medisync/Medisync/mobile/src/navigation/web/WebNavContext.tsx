@@ -28,6 +28,8 @@ interface WebNavContextValue {
   // Legacy support for doctor/patient specific fields if needed
   selectedDoctor?: any;
   setSelectedDoctor?: (d: any) => void;
+  selectedContact: any | null;
+  setSelectedContact: (c: any | null) => void;
 }
 
 const WebNavContext = createContext<WebNavContextValue | undefined>(undefined);
@@ -36,6 +38,7 @@ export function WebNavProvider({ children }: { children: ReactNode }) {
   const [activeScreen, setActiveScreen] = useState<WebActiveScreen>('home');
   const [callParams, setCallParams] = useState<WebCallParams | null>(null);
   const [selectedDoctor, setSelectedDoctor] = useState<any>(null);
+  const [selectedContact, setSelectedContact] = useState<any | null>(null);
 
   return (
     <WebNavContext.Provider value={{
@@ -44,7 +47,9 @@ export function WebNavProvider({ children }: { children: ReactNode }) {
       callParams,
       setCallParams,
       selectedDoctor,
-      setSelectedDoctor
+      setSelectedDoctor,
+      selectedContact,
+      setSelectedContact
     }}>
       {children}
     </WebNavContext.Provider>
@@ -53,6 +58,16 @@ export function WebNavProvider({ children }: { children: ReactNode }) {
 
 export function useWebNav(): WebNavContextValue {
   const ctx = useContext(WebNavContext);
-  if (!ctx) throw new Error('useWebNav must be used within WebNavProvider');
+  if (!ctx) {
+    // Return a dummy context to avoid crashing on native platforms where WebNavProvider isn't used
+    return {
+      activeScreen: 'home',
+      setActiveScreen: () => { },
+      callParams: null,
+      setCallParams: () => { },
+      selectedContact: null,
+      setSelectedContact: () => { },
+    };
+  }
   return ctx;
 }

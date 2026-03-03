@@ -52,13 +52,13 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   primary: {
-    color: '#2c3e50',
+    color: '#0f172a',
   },
   secondary: {
-    color: '#7f8c8d',
+    color: '#64748b',
   },
   accent: {
-    color: '#667eea',
+    color: '#6366F1',
   },
   muted: {
     color: '#94a3b8',

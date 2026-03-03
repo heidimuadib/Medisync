@@ -210,7 +210,7 @@ export default function CallLayout(props: Props) {
     })
   ).current;
 
-  const containerStyle = [styles.container, isDesktop && styles.messengerContainer];
+  const containerStyle = [styles.container];
 
   // Check if WebRTC is supported in the current environment
   const isWebRTCSupported =
@@ -224,26 +224,6 @@ export default function CallLayout(props: Props) {
       <View pointerEvents="none" style={[styles.backgroundOrb, styles.orbOne]} />
       <View pointerEvents="none" style={[styles.backgroundOrb, styles.orbTwo]} />
 
-      {/* Desktop companion pane */}
-      {isDesktop && (
-        <View style={styles.sidebar}>
-          <View style={styles.sidebarHeader}>
-            <Text style={styles.sidebarTitle}>Live Call</Text>
-          </View>
-          <View style={styles.sidebarContent}>
-            <View style={styles.participantInfo}>
-              <View style={styles.avatarCircle}>
-                <Text style={styles.avatarText}>{participantName.charAt(0)}</Text>
-              </View>
-              <Text style={styles.sidebarParticipantName}>{participantName}</Text>
-              <View style={styles.sidebarStatusPill}>
-                <View style={styles.statusDot} />
-                <Text style={styles.sidebarCallStatus}>{callStatus}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-      )}
 
       {/* Main video stage — tap to toggle controls */}
       <TouchableWithoutFeedback onPress={toggleControls}>
@@ -254,7 +234,7 @@ export default function CallLayout(props: Props) {
             isWebMobile && styles.videoContainerWebMobile,
           ]}
         >
-          <View style={styles.videoSurface}>
+          <View style={[styles.videoSurface, isDesktop && styles.videoSurfaceDesktop]}>
             <View style={{ flex: 1 }}>
               {remoteStream && !isEnding && (
                 <RemoteStream
@@ -384,9 +364,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#070B14',
   },
-  messengerContainer: {
-    flexDirection: 'row',
-  },
   backgroundOrb: {
     position: 'absolute',
     borderRadius: 999,
@@ -407,59 +384,7 @@ const styles = StyleSheet.create({
     bottom: -120,
     left: -120,
   },
-  sidebar: {
-    width: 292,
-    backgroundColor: 'rgba(8, 14, 27, 0.88)',
-    borderRightWidth: 1,
-    borderRightColor: 'rgba(148, 163, 184, 0.18)',
-    zIndex: 2,
-  },
-  sidebarHeader: {
-    padding: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(148, 163, 184, 0.14)',
-    backgroundColor: 'rgba(8, 14, 27, 0.85)',
-  },
-  sidebarTitle: {
-    color: '#E2E8F0',
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-  },
-  sidebarContent: {
-    flex: 1,
-    padding: 24,
-    paddingTop: 32,
-  },
-  participantInfo: {
-    alignItems: 'center',
-    gap: 16,
-  },
-  sidebarParticipantName: {
-    color: '#F8FAFC',
-    fontSize: 22,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  sidebarStatusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(15, 118, 110, 0.2)',
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(45, 212, 191, 0.45)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  sidebarCallStatus: {
-    color: '#5EEAD4',
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
+
   videoContainer: {
     flex: 1,
     position: 'absolute',
@@ -470,8 +395,10 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   videoContainerDesktop: {
-    paddingHorizontal: 18,
-    paddingTop: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+    paddingTop: 32,
     paddingBottom: 110,
   },
   videoContainerWebMobile: {
@@ -481,8 +408,23 @@ const styles = StyleSheet.create({
   },
   videoSurface: {
     flex: 1,
+    width: '100%',
     overflow: 'hidden',
     backgroundColor: '#020617',
+  },
+  videoSurfaceDesktop: {
+    width: '100%',
+    maxWidth: 1100,
+    height: 700,
+    maxHeight: '100%',
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 24 },
+    shadowOpacity: 0.5,
+    shadowRadius: 48,
+    elevation: 24,
   },
   // ── Draggable PiP container ──
   localPreviewContainer: {
@@ -501,25 +443,28 @@ const styles = StyleSheet.create({
   },
   callInfoOverlay: {
     position: 'absolute',
-    top: 60,
-    left: 20,
+    top: 36,
+    alignSelf: 'center',
     backgroundColor: 'rgba(7, 11, 20, 0.72)',
     borderWidth: 1,
     borderColor: 'rgba(148, 163, 184, 0.24)',
     paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    paddingHorizontal: 24,
+    borderRadius: 20,
     maxWidth: '66%',
+    alignItems: 'center',
   },
   participantName: {
     color: '#F8FAFC',
     fontSize: 18,
     fontWeight: '700',
     letterSpacing: -0.1,
+    textAlign: 'center',
   },
   callStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     marginTop: 4,
   },

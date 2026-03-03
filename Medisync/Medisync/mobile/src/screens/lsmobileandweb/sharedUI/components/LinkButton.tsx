@@ -7,16 +7,16 @@ interface LinkButtonProps extends TouchableOpacityProps {
   size?: 'small' | 'medium';
 }
 
-export default function LinkButton({ 
-  title, 
-  variant = 'primary', 
-  size = 'medium', 
-  style, 
-  ...props 
+export default function LinkButton({
+  title,
+  variant = 'primary',
+  size = 'medium',
+  style,
+  ...props
 }: LinkButtonProps) {
   const getTextStyle = () => {
     const baseStyle: any[] = [styles.text, styles[size]];
-    
+
     if (variant === 'primary') {
       baseStyle.push(styles.primaryText);
     } else if (variant === 'secondary') {
@@ -24,7 +24,7 @@ export default function LinkButton({
     } else if (variant === 'accent') {
       baseStyle.push(styles.accentText);
     }
-    
+
     return baseStyle;
   };
 
@@ -53,13 +53,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   primaryText: {
-    color: '#2563eb',
+    color: '#6366F1',
   },
   secondaryText: {
     color: '#64748b',
   },
   accentText: {
-    color: '#2563eb',
+    color: '#6366F1',
   },
 });
 

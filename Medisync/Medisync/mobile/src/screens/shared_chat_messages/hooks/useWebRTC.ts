@@ -242,9 +242,6 @@ export function useWebRTC({
         showToast('Connection lost. Reconnecting...', 'info');
       } else if (state === 'connected') {
         console.log('[WebRTC] Connection established successfully');
-        if (!intentionalEndRef.current) {
-          showToast('Call connected', 'success');
-        }
       }
     };
 

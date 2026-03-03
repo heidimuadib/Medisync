@@ -43,6 +43,7 @@ export default function LocalPreview({ stream, muted, videoEnabled = true }: Str
         autoPlay
         playsInline
         muted
+        disablePictureInPicture
         style={{
           width: '100%',
           height: '100%',

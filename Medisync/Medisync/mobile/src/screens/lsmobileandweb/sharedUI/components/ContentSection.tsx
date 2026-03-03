@@ -7,12 +7,12 @@ interface ContentSectionProps extends ViewProps {
   spacing?: 'small' | 'medium' | 'large';
 }
 
-export default function ContentSection({ 
-  children, 
+export default function ContentSection({
+  children,
   variant = 'form',
   spacing = 'medium',
-  style, 
-  ...props 
+  style,
+  ...props
 }: ContentSectionProps) {
   return (
     <View style={[styles.section, styles[variant], styles[spacing], style]} {...props}>
@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     borderTopWidth: 1,
-    borderTopColor: '#e9ecef',
+    borderTopColor: '#E5E7EB',
     paddingTop: 24,
     width: '100%',
   },

@@ -10,9 +10,8 @@ import { useWebNav } from '../../../navigation/web/WebNavContext';
 export default function MessagesScreen() {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
-  const { setActiveScreen, setCallParams } = useWebNav();
+  const { setActiveScreen, setCallParams, selectedContact, setSelectedContact } = useWebNav();
   const isMobile = width < 768;
-  const [selectedContact, setSelectedContact] = useState<any | null>(null);
 
   console.log('[MessagesScreen.web] RENDER - Width:', width, 'isMobile:', isMobile, 'selectedContact:', !!selectedContact);
 

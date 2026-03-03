@@ -5,13 +5,10 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import axios from 'axios';
 import { getApiUrl } from '../../../utils/networkConfig';
-// Conditional import for web-only
 const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavigate : () => null;
 
-// Import shared UI components (Lego pieces)
 import {
   ScreenLayout,
-  ContentSection,
   FloatingLabelInput,
   Button,
   GoogleButton,
@@ -19,7 +16,6 @@ import {
   GsPharmaLogo
 } from '../sharedUI';
 
-// Import shared logic hooks
 import { useAuthForm } from '../sharedlogic/hooks/useAuthForm';
 import { useAuthActions } from '../sharedlogic/hooks/useAuthActions';
 import { useAuth } from '../../../context/AuthContext';
@@ -31,159 +27,92 @@ type RootStackParamList = {
   Home: undefined;
 };
 
-type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
-
-// Platform-specific imports
 const isWeb = Platform.OS === 'web';
 
 export default function LoginScreen() {
-  // Account not exists modal state
   const [showAccountNotExistsModal, setShowAccountNotExistsModal] = useState(false);
   const [userEmail, setUserEmail] = useState('');
 
-  // Platform-specific navigation
   const navigation = isWeb ? null : useNavigation();
   const navigate = isWeb ? useNavigate() : null;
 
-  // Use shared logic hooks
   const { formState, updateField, validateForm, getFormData } = useAuthForm('login');
   const { loading, error, handleLogin } = useAuthActions();
   const { googleSignIn, setUserState } = useAuth();
 
-  useEffect(() => {
-    console.log('LoginScreen rendered');
-  }, []);
+  useEffect(() => { console.log('LoginScreen rendered'); }, []);
 
-  // Modal handlers
-  const handleCloseModal = () => {
-    setShowAccountNotExistsModal(false);
-    setUserEmail('');
-  };
-
-  const handleSignUpInstead = () => {
-    handleCloseModal();
-    handleNavigate('Register');
-  };
-
+  const handleCloseModal = () => { setShowAccountNotExistsModal(false); setUserEmail(''); };
+  const handleSignUpInstead = () => { handleCloseModal(); handleNavigate('Register'); };
   const handleTryDifferentAccount = async () => {
     handleCloseModal();
-    // Force sign-out to show account picker again
-    try {
-      await GoogleSignin.signOut();
-      await handleGoogleSignIn();
-    } catch (error) {
-      console.log('Error in handleTryDifferentAccount:', error);
-      await handleGoogleSignIn();
-    }
+    try { await GoogleSignin.signOut(); await handleGoogleSignIn(); }
+    catch (e) { console.log('Error:', e); await handleGoogleSignIn(); }
   };
 
   const handleSubmit = async () => {
     const validationError = validateForm();
-    if (validationError) {
-      // Handle validation error
-      if (!isWeb) {
-        Alert.alert('Error', validationError);
-      }
-      return;
-    }
-
+    if (validationError) { if (!isWeb) Alert.alert('Error', validationError); return; }
     await handleLogin(getFormData());
   };
 
   const handleNavigate = (screen: keyof RootStackParamList) => {
-    if (isWeb) {
-      navigate?.(`/${screen.toLowerCase()}`);
-    } else {
-      navigation?.navigate(screen);
-    }
+    if (isWeb) navigate?.(`/${screen.toLowerCase()}`);
+    else navigation?.navigate(screen);
   };
 
   const handleGoogleSignIn = async () => {
     try {
       if (isWeb) {
-        // Use web-specific Google auth
         const result = await googleSignIn();
-        if (result?.isNewUser) {
-          // Account doesn't exist - show modal
-          console.log('⚠️ Account does not exist, showing warning modal');
-          setUserEmail('this email address');
-          setShowAccountNotExistsModal(true);
-        }
-        // If existing user, the googleSignIn already handled login
+        if (result?.isNewUser) { setUserEmail('this email address'); setShowAccountNotExistsModal(true); }
       } else {
-        // Use mobile Google Sign-In
         await GoogleSignin.signOut();
-
         const userInfo = await GoogleSignin.signIn();
         const idToken = (userInfo as any).data?.idToken;
-
-        if (!idToken) {
-          console.log('ℹ️ User canceled Google Sign-In');
-          return;
-        }
-
+        if (!idToken) { console.log('ℹ️ User canceled'); return; }
         const email = (userInfo as any).data?.user?.email;
-
         try {
           const response = await axios.post(getApiUrl('/auth/google'), { idToken });
           const { user: loggedInUser, token, isNewUser } = response.data;
-
           if (isNewUser) {
-            console.log('⚠️ Account does not exist, showing warning modal');
-            setUserEmail(email || 'this email address');
-            setShowAccountNotExistsModal(true);
-            await GoogleSignin.signOut();
+            setUserEmail(email || 'this email address'); setShowAccountNotExistsModal(true); await GoogleSignin.signOut();
           } else {
-            console.log('✅ Google Sign-In completed successfully');
-
             const { secureStorage } = require('../../../utils/secureStorage');
-            await secureStorage.setItem('access_token', token);
-            setUserState(loggedInUser);
+            await secureStorage.setItem('access_token', token); setUserState(loggedInUser);
             Alert.alert('Success', 'Welcome back to GSY Pharma!');
           }
         } catch (backendError: any) {
           if (backendError.response?.status === 400 || backendError.response?.status === 404) {
-            console.log('⚠️ Account does not exist, showing warning modal');
-            setUserEmail(email || 'this email address');
-            setShowAccountNotExistsModal(true);
-            await GoogleSignin.signOut();
-          } else {
-            throw backendError;
-          }
+            setUserEmail(email || 'this email address'); setShowAccountNotExistsModal(true); await GoogleSignin.signOut();
+          } else throw backendError;
         }
       }
     } catch (error: any) {
-      // Check if it's a user cancellation error
-      if (error.code === 'SIGN_IN_CANCELLED' || error.message?.includes('cancelled') || error.message?.includes('canceled')) {
-        console.log('ℹ️ User canceled Google Sign-In');
-        return; // Don't show error for user cancellation
-      }
-
+      if (error.code === 'SIGN_IN_CANCELLED' || error.message?.includes('cancelled') || error.message?.includes('canceled')) return;
       console.error('❌ Google Sign-In error:', error);
-      if (!isWeb) {
-        Alert.alert('Error', error.message || 'Google Sign-In failed');
-      }
+      if (!isWeb) Alert.alert('Error', error.message || 'Google Sign-In failed');
     }
   };
 
   return (
-    <ScreenLayout variant="auth" showLogo={false} plain>
-      <ContentSection variant="header" spacing="small" style={styles.headerSection}>
-        <View style={styles.headerContainer}>
-          <GsPharmaLogo size={60} />
-          <View style={styles.titleContainer}>
-            <Text style={styles.welcomeTitle}>Welcome Back</Text>
-            <Text style={styles.welcomeSubtitle}>Sign in to GSY Pharma</Text>
-          </View>
-        </View>
-      </ContentSection>
+    <ScreenLayout variant="auth">
+      {/* Logo */}
+      <View style={s.logoRow}>
+        <GsPharmaLogo size={56} />
+      </View>
 
-      <ContentSection variant="form" spacing="small" style={styles.formCard}>
+      {/* Title */}
+      <Text style={s.title}>Welcome Back</Text>
+      <Text style={s.subtitle}>Sign in to continue</Text>
+
+      {/* Form */}
+      <View style={s.form}>
         <FloatingLabelInput
           label="Email Address"
           icon="email"
           value={formState.email}
-          onChangeText={(value) => updateField('email', value)}
+          onChangeText={(v) => updateField('email', v)}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
@@ -192,52 +121,39 @@ export default function LoginScreen() {
           label="Password"
           icon="lock"
           value={formState.password}
-          onChangeText={(value) => updateField('password', value)}
+          onChangeText={(v) => updateField('password', v)}
           secureTextEntry
           autoCapitalize="none"
         />
 
-        <TouchableOpacity 
-          onPress={() => handleNavigate('ForgotPassword')} 
-          style={styles.forgotBtn}
-        >
-          <Text style={styles.forgotText}>Forgot Password?</Text>
+        <TouchableOpacity onPress={() => handleNavigate('ForgotPassword')} style={s.forgotBtn}>
+          <Text style={s.forgotText}>Forgot Password?</Text>
         </TouchableOpacity>
 
-        <Button
-          title="Sign In"
-          loading={loading}
-          onPress={handleSubmit}
-          style={styles.signInBtn}
-        />
+        <Button title="Sign In" loading={loading} onPress={handleSubmit} />
 
-        <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or continue with</Text>
-          <View style={styles.dividerLine} />
+        {/* Divider */}
+        <View style={s.divider}>
+          <View style={s.dividerLine} />
+          <Text style={s.dividerText}>OR</Text>
+          <View style={s.dividerLine} />
         </View>
 
-        <GoogleButton
-          onPress={handleGoogleSignIn}
-          loading={loading}
-          style={styles.googleBtn}
-        />
+        <GoogleButton onPress={handleGoogleSignIn} loading={loading} />
 
         {error ? (
-          <View style={styles.errorContainer}>
-            <Text style={styles.errorText}>{error}</Text>
+          <View style={s.errorBox}>
+            <Text style={s.errorText}>{error}</Text>
           </View>
         ) : null}
-      </ContentSection>
+      </View>
 
-      <ContentSection variant="footer" spacing="small" style={styles.footerSection}>
-        <TouchableOpacity onPress={() => handleNavigate('Register')} style={styles.footerLink}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
-          <Text style={styles.footerLinkText}>Sign Up</Text>
-        </TouchableOpacity>
-      </ContentSection>
+      {/* Footer */}
+      <TouchableOpacity onPress={() => handleNavigate('Register')} style={s.footerRow}>
+        <Text style={s.footerText}>Don't have an account? </Text>
+        <Text style={s.footerLink}>Sign Up</Text>
+      </TouchableOpacity>
 
-      {/* Account Not Exists Modal */}
       <AccountNotExistsModal
         visible={showAccountNotExistsModal}
         onClose={handleCloseModal}
@@ -245,58 +161,46 @@ export default function LoginScreen() {
         onTryDifferentAccount={handleTryDifferentAccount}
         userEmail={userEmail}
       />
-
     </ScreenLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  headerSection: {
-    marginBottom: 20,
-  },
-  headerContainer: {
+const s = StyleSheet.create({
+  logoRow: {
     alignItems: 'center',
-    width: '100%',
-    paddingTop: 5,
+    marginBottom: 24,
   },
-  titleContainer: {
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  welcomeTitle: {
-    fontSize: 24,
+  title: {
+    fontSize: 30,
     fontWeight: '800',
-    color: '#0f172a',
-    marginBottom: 4,
+    color: '#1E1B4B',
+    textAlign: 'center',
     letterSpacing: -0.5,
   },
-  welcomeSubtitle: {
-    fontSize: 14,
-    color: '#64748b',
+  subtitle: {
+    fontSize: 15,
+    color: '#6B7280',
     textAlign: 'center',
-    fontWeight: '500',
-    lineHeight: 20,
+    marginTop: 4,
+    marginBottom: 32,
   },
-  formCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: 28,
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
-    shadowColor: '#1e293b',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.08,
-    shadowRadius: 24,
-    elevation: 4,
+  form: {
+    width: '100%',
   },
-  dividerRow: {
+  forgotBtn: {
+    alignSelf: 'flex-end',
+    marginTop: -6,
+    marginBottom: 16,
+  },
+  forgotText: {
+    color: '#6366F1',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
-    marginTop: 24,
-    marginBottom: 16,
-    justifyContent: 'center',
+    marginVertical: 24,
   },
   dividerLine: {
     flex: 1,
@@ -304,36 +208,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#E5E7EB',
   },
   dividerText: {
-    marginHorizontal: 16,
+    marginHorizontal: 14,
     color: '#9CA3AF',
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 1,
   },
-  forgotBtn: {
-    alignSelf: 'flex-end',
-    marginTop: -4,
-    marginBottom: 10,
-  },
-  forgotText: {
-    color: '#1D4ED8',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  signInBtn: {
-    marginTop: 4,
-    width: '100%',
-  },
-  googleBtn: {
-    marginBottom: 0,
-  },
-  errorContainer: {
+  errorBox: {
     backgroundColor: '#FEF2F2',
     borderRadius: 12,
     padding: 12,
     marginTop: 16,
-    width: '100%',
     borderWidth: 1,
     borderColor: '#FECACA',
   },
@@ -342,21 +227,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
   },
-  footerSection: {
-    marginTop: 8,
-  },
-  footerLink: {
+  footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
+    marginTop: 32,
     paddingVertical: 8,
   },
   footerText: {
-    color: '#64748b',
+    color: '#6B7280',
     fontSize: 15,
   },
-  footerLinkText: {
-    color: '#1E40AF',
+  footerLink: {
+    color: '#6366F1',
     fontSize: 15,
     fontWeight: '700',
   },

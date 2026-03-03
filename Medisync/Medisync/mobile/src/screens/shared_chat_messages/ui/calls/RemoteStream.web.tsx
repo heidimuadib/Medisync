@@ -87,6 +87,7 @@ export default function RemoteStream({ stream, muted, videoEnabled = true }: Str
       autoPlay
       playsInline
       muted={isAutoplayMuted}
+      disablePictureInPicture
       style={{
         width: '100%',
         height: '100%',
@@ -186,24 +187,7 @@ export default function RemoteStream({ stream, muted, videoEnabled = true }: Str
           pointerEvents: 'none'
         }}
       />
-      <div
-        style={{
-          position: 'absolute',
-          top: 14,
-          left: 14,
-          background: 'rgba(15,23,42,0.58)',
-          border: '1px solid rgba(148,163,184,0.35)',
-          borderRadius: 999,
-          padding: '5px 10px',
-          color: '#f8fafc',
-          fontSize: 11,
-          fontWeight: 700,
-          letterSpacing: 0.5,
-          textTransform: 'uppercase'
-        }}
-      >
-        Live
-      </div>
+
       {isAutoplayMuted && (
         <div
           onClick={tryUnmute}

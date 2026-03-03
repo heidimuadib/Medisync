@@ -20,7 +20,8 @@ export default function FloatingLabelInput({
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const animatedLabel = useRef(new Animated.Value(value ? 1 : 0)).current;
-  
+  const animatedBorder = useRef(new Animated.Value(0)).current;
+
   const isPasswordField = secureTextEntry === true;
 
   useEffect(() => {
@@ -31,6 +32,14 @@ export default function FloatingLabelInput({
     }).start();
   }, [isFocused, value]);
 
+  useEffect(() => {
+    Animated.timing(animatedBorder, {
+      toValue: isFocused ? 1 : 0,
+      duration: 250,
+      useNativeDriver: false,
+    }).start();
+  }, [isFocused]);
+
   const labelStyle = {
     position: 'absolute' as const,
     left: icon ? 48 : 18,
@@ -40,30 +49,42 @@ export default function FloatingLabelInput({
     }),
     fontSize: animatedLabel.interpolate({
       inputRange: [0, 1],
-      outputRange: [16, 12],
+      outputRange: [15, 11],
     }),
     color: animatedLabel.interpolate({
       inputRange: [0, 1],
-      outputRange: [error ? '#EF4444' : '#9CA3AF', error ? '#EF4444' : isFocused ? '#3B82F6' : '#6B7280'],
+      outputRange: [
+        error ? '#EF4444' : '#9CA3AF',
+        error ? '#EF4444' : isFocused ? '#6366F1' : '#6B7280',
+      ],
     }),
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 4,
+    paddingHorizontal: 5,
     fontWeight: '600' as const,
+    letterSpacing: 0.3,
   };
+
+  const borderColor = animatedBorder.interpolate({
+    inputRange: [0, 1],
+    outputRange: [
+      error ? '#FCA5A5' : '#E5E7EB',
+      error ? '#EF4444' : '#6366F1',
+    ],
+  });
 
   return (
     <View style={styles.container}>
-      <View style={[
+      <Animated.View style={[
         styles.inputContainer,
-        isFocused && styles.inputContainerFocused,
+        { borderColor },
         error && styles.inputContainerError,
       ]}>
         {icon && (
           <View style={styles.iconContainer}>
-            <MaterialIcons 
-              name={icon} 
-              size={20} 
-              color={error ? '#EF4444' : isFocused ? '#3B82F6' : '#9CA3AF'} 
+            <MaterialIcons
+              name={icon}
+              size={20}
+              color={error ? '#EF4444' : isFocused ? '#6366F1' : '#9CA3AF'}
             />
           </View>
         )}
@@ -74,6 +95,7 @@ export default function FloatingLabelInput({
           {...props}
           value={value}
           secureTextEntry={isPasswordField && !isPasswordVisible}
+          placeholderTextColor="#C0C7D0"
           onFocus={(e) => {
             setIsFocused(true);
             props.onFocus?.(e);
@@ -98,11 +120,11 @@ export default function FloatingLabelInput({
             <MaterialIcons
               name={isPasswordVisible ? 'visibility' : 'visibility-off'}
               size={20}
-              color={isFocused ? '#3B82F6' : '#9CA3AF'}
+              color={isFocused ? '#6366F1' : '#9CA3AF'}
             />
           </TouchableOpacity>
         )}
-      </View>
+      </Animated.View>
       {error && (
         <Text style={styles.errorText}>{error}</Text>
       )}
@@ -113,30 +135,22 @@ export default function FloatingLabelInput({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   inputContainer: {
     position: 'relative',
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
     borderWidth: 2,
     borderColor: '#E5E7EB',
     borderRadius: 14,
-    shadowColor: '#000',
+    shadowColor: '#6366F1',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  inputContainerFocused: {
-    borderColor: '#3B82F6',
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#3B82F6',
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
   inputContainerError: {
-    borderColor: '#EF4444',
+    borderColor: '#FCA5A5',
   },
   iconContainer: {
     position: 'absolute',
@@ -146,11 +160,12 @@ const styles = StyleSheet.create({
   },
   input: {
     paddingHorizontal: 18,
-    paddingTop: 24,
+    paddingTop: 22,
     paddingBottom: 12,
     fontSize: 16,
     color: '#1F2937',
     minHeight: 56,
+    letterSpacing: 0.2,
   },
   inputWithIcon: {
     paddingLeft: 48,
@@ -168,7 +183,7 @@ const styles = StyleSheet.create({
   errorText: {
     color: '#EF4444',
     fontSize: 12,
-    marginTop: 4,
+    marginTop: 5,
     marginLeft: 4,
     fontWeight: '500',
   },

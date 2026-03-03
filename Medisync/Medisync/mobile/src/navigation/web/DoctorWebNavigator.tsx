@@ -259,7 +259,9 @@ function NavigatorInner() {
 
 export default function DoctorWebNavigator() {
   return (
-    <NavigatorInner />
+    <WebNavProvider>
+      <NavigatorInner />
+    </WebNavProvider>
   );
 }
 

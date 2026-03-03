@@ -28,6 +28,7 @@ import EmojiPicker from './EmojiPicker';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import VoiceMessage from './VoiceMessage';
 import { Video, ResizeMode } from 'expo-av';
+import ConversationDetails from './ConversationDetails';
 
 interface Props {
   contactName: string;
@@ -67,6 +68,36 @@ interface Props {
   onCancelEdit?: () => void;
   onSaveEdit?: () => void;
 }
+
+const VideoMessage = React.memo(({ videoUrl, resolveMediaUrl }: { videoUrl: string, resolveMediaUrl: (url?: string) => string | undefined }) => {
+  const videoRef = useRef<Video>(null);
+
+  // Use useMemo for the source object to prevent rapid re-mounting
+  const source = React.useMemo(() => ({ uri: resolveMediaUrl(videoUrl) || '' }), [videoUrl, resolveMediaUrl]);
+
+  return (
+    <View style={{ width: 240, height: 240, backgroundColor: '#000', borderRadius: 12, overflow: 'hidden' }}>
+      <Video
+        ref={videoRef}
+        source={source}
+        rate={1.0}
+        volume={1.0}
+        isMuted={false}
+        resizeMode={ResizeMode.COVER}
+        shouldPlay={false}
+        usePoster={true}
+        useNativeControls
+        progressUpdateIntervalMillis={2000} // Reduce bridge traffic
+        onPlaybackStatusUpdate={(status) => {
+          if (status.isLoaded && status.didJustFinish) {
+            videoRef.current?.setPositionAsync(0);
+          }
+        }}
+        style={{ width: 240, height: 240 }}
+      />
+    </View>
+  );
+});
 
 const MessageItem = React.memo((props: any) => {
   const { m, mine, senderName, senderAvatar, timeDisplay, resolveMediaUrl, setPreviewImage, onLongPress } = props;
@@ -116,18 +147,7 @@ const MessageItem = React.memo((props: any) => {
           )}
 
           {m.videoUrl && (
-            <View style={{ width: 240, height: 240, backgroundColor: '#000' }}>
-              <Video
-                source={{ uri: resolveMediaUrl(m.videoUrl) || '' }}
-                rate={1.0}
-                volume={1.0}
-                isMuted={false}
-                resizeMode={ResizeMode.COVER}
-                shouldPlay={false}
-                useNativeControls
-                style={{ width: 240, height: 240 }}
-              />
-            </View>
+            <VideoMessage videoUrl={m.videoUrl} resolveMediaUrl={resolveMediaUrl} />
           )}
 
           <View style={{
@@ -269,6 +289,7 @@ export default function ChatLayout({
   const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
   const [showContextMenu, setShowContextMenu] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const pickerHeightAnim = useRef(new Animated.Value(0)).current;
 
   // State for token
@@ -456,22 +477,28 @@ export default function ChatLayout({
             <Ionicons name="arrow-back" size={24} color="#0084ff" />
           </TouchableOpacity>
         )}
-        <View style={styles.avatarWrap}>
-          {contactAvatar ? (
-            <Image source={{ uri: contactAvatar }} style={styles.avatarImage} />
-          ) : (
-            <View style={{ marginTop: 40 * 0.15 }}>
-              <User
-                size={40 * 0.85}
-                {...({ color: '#FFFFFF', fill: '#FFFFFF', strokeWidth: 0 } as any)}
-              />
-            </View>
-          )}
-        </View>
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <Text style={styles.contactName} numberOfLines={1}>{contactName}</Text>
-          {isTyping ? <Text style={styles.typingText}>typing...</Text> : null}
-        </View>
+        <TouchableOpacity
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+          onPress={() => setShowDetails(true)}
+          activeOpacity={0.7}
+        >
+          <View style={styles.avatarWrap}>
+            {contactAvatar ? (
+              <Image source={{ uri: contactAvatar }} style={styles.avatarImage} />
+            ) : (
+              <View style={{ marginTop: 40 * 0.15 }}>
+                <User
+                  size={40 * 0.85}
+                  {...({ color: '#FFFFFF', fill: '#FFFFFF', strokeWidth: 0 } as any)}
+                />
+              </View>
+            )}
+          </View>
+          <View style={{ flex: 1, marginLeft: 8 }}>
+            <Text style={styles.contactName} numberOfLines={1}>{contactName}</Text>
+            {isTyping ? <Text style={styles.typingText}>typing...</Text> : null}
+          </View>
+        </TouchableOpacity>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           {onAudioCall && (
             <TouchableOpacity onPress={onAudioCall} style={[styles.callBtn, { marginRight: 8 }]}>
@@ -732,6 +759,17 @@ export default function ChatLayout({
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* CONVERSATION DETAILS OVERLAY */}
+      <ConversationDetails
+        isVisible={showDetails}
+        onClose={() => setShowDetails(false)}
+        contactName={contactName}
+        contactAvatar={contactAvatar}
+        messages={messages}
+        resolveMediaUrl={resolveMediaUrl}
+        setPreviewImage={setPreviewImage}
+      />
     </RootView>
   );
 }

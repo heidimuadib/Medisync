@@ -265,7 +265,9 @@ function NavigatorInner() {
 
 export default function StaffWebNavigator() {
   return (
-    <NavigatorInner />
+    <WebNavProvider>
+      <NavigatorInner />
+    </WebNavProvider>
   );
 }
 

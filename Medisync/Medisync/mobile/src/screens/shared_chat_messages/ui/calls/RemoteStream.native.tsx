@@ -15,16 +15,16 @@ export default function RemoteStream({ stream, muted, videoEnabled = true }: Str
   const streamId = stream?.id || stream?._id;
   const videoTracks = stream ? stream.getVideoTracks() : [];
   const hasActiveVideoTrack = videoTracks.length > 0 && videoTracks[0].enabled && videoTracks[0].readyState === 'live';
-  
+
   console.log('[RemoteStream] Rendering. StreamId:', streamId, 'VideoEnabled:', videoEnabled, 'HasActiveVideoTrack:', hasActiveVideoTrack, 'Muted:', muted);
-  
+
   if (!stream || !RTCView || !videoEnabled || !hasActiveVideoTrack) {
-    console.log('[RemoteStream] Showing placeholder. Reason:', 
-      !stream ? 'No stream' : 
-      !RTCView ? 'No RTCView' : 
-      !videoEnabled ? 'Video disabled' : 
-      'No active video tracks');
-      
+    console.log('[RemoteStream] Showing placeholder. Reason:',
+      !stream ? 'No stream' :
+        !RTCView ? 'No RTCView' :
+          !videoEnabled ? 'Video disabled' :
+            'No active video tracks');
+
     return (
       <View style={styles.preview} collapsable={false}>
         <View style={styles.avatarCircle}>
@@ -65,9 +65,7 @@ export default function RemoteStream({ stream, muted, videoEnabled = true }: Str
         objectFit="cover"
         zOrder={1}
       />
-      <View style={styles.liveBadge}>
-        <Text style={styles.liveBadgeText}>LIVE</Text>
-      </View>
+
       {muted && (
         <View style={styles.muteOverlay}>
           <Text style={styles.muteText}>Partner Muted</Text>
@@ -150,23 +148,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.7,
   },
-  liveBadge: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    backgroundColor: 'rgba(15, 23, 42, 0.62)',
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.35)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  liveBadgeText: {
-    color: '#F8FAFC',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
+
   muteOverlay: {
     position: 'absolute',
     top: 16,

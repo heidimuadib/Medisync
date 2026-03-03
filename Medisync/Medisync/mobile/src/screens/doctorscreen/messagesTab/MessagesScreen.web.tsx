@@ -23,11 +23,10 @@ interface Staff {
 type Props = { onChatModeChange?: (active: boolean) => void };
 
 export default function MessagesScreen({ onChatModeChange }: Props) {
-  const { setActiveScreen, setCallParams } = useWebNav();
+  const { setActiveScreen, setCallParams, selectedContact, setSelectedContact } = useWebNav();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
-  const [selectedContact, setSelectedContact] = useState<any | null>(null);
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const [staffLoaded, setStaffLoaded] = useState(false);
   const [conversationsCache, setConversationsCache] = useState<Map<string, any[]>>(new Map());

@@ -236,7 +236,9 @@ function NavigatorInner() {
 
 export default function PatientWebNavigator() {
   return (
-    <NavigatorInner />
+    <WebNavProvider>
+      <NavigatorInner />
+    </WebNavProvider>
   );
 }
 

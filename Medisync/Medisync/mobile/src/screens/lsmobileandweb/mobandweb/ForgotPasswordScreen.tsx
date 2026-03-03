@@ -1,185 +1,88 @@
 import React, { useState, useEffect } from 'react';
-import { Platform, Alert, View } from 'react-native';
+import { Platform, Alert, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-// Conditional import for web-only
 const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavigate : () => null;
-import { 
-  ScreenLayout, 
-  ContentSection, 
-  Typography, 
-  FloatingLabelInput, 
-  Button, 
+import {
+  ScreenLayout,
+  FloatingLabelInput,
+  Button,
   LinkButton,
   GsPharmaLogo
 } from '../sharedUI';
 
-// Platform-specific imports
 const isWeb = Platform.OS === 'web';
 
-type RootStackParamList = {
-  Login: undefined;
-  Register: undefined;
-  Home: undefined;
-};
-
-type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type RootStackParamList = { Login: undefined; Register: undefined; Home: undefined; };
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
-  
+
   const { requestPasswordReset } = useAuth();
-  
-  // Platform-specific navigation
   const navigation = isWeb ? null : useNavigation();
   const navigate = isWeb ? useNavigate() : null;
 
-  useEffect(() => {
-    console.log(`ForgotPasswordScreen rendered on ${isWeb ? 'web' : 'mobile'}`);
-  }, []);
-
   const handleRequestReset = async () => {
-    if (!email) {
-      const errorMsg = 'Please enter your email address';
-      setError(errorMsg);
-      if (!isWeb) {
-        Alert.alert('Error', errorMsg);
-      }
-      return;
-    }
-
-    setLoading(true);
-    setError('');
-    setSuccess(false);
-
+    if (!email) { setError('Please enter your email address'); if (!isWeb) Alert.alert('Error', 'Please enter your email address'); return; }
+    setLoading(true); setError(''); setSuccess(false);
     try {
-      await requestPasswordReset(email);
-      setSuccess(true);
-      const successMsg = 'Password reset instructions have been sent to your email';
-      
-      if (isWeb) {
-        setError(''); // Clear any previous errors
-      } else {
-        Alert.alert('Success', successMsg);
-      }
+      await requestPasswordReset(email); setSuccess(true);
+      if (!isWeb) Alert.alert('Success', 'Password reset instructions have been sent to your email');
     } catch (err: any) {
-      const errorMessage = err.message || 'Failed to send password reset email. Please try again.';
-      setError(errorMessage);
-      if (!isWeb) {
-        Alert.alert('Error', errorMessage);
-      }
-    } finally {
-      setLoading(false);
-    }
+      const msg = err.message || 'Failed to send reset email';
+      setError(msg); if (!isWeb) Alert.alert('Error', msg);
+    } finally { setLoading(false); }
   };
 
   const handleNavigate = (screen: string) => {
-    if (isWeb) {
-      navigate?.(`/${screen.toLowerCase()}`);
-    } else {
-      navigation?.navigate(screen as keyof RootStackParamList);
-    }
+    if (isWeb) navigate?.(`/${screen.toLowerCase()}`);
+    else navigation?.navigate(screen as any);
   };
 
   if (success) {
     return (
       <ScreenLayout variant="auth">
-        <ContentSection variant="header" spacing="medium">
-          <View style={{ alignItems: 'center', marginBottom: 20 }}>
-            <GsPharmaLogo size={60} />
-          </View>
-          <Typography variant="h2" color="primary" align="center" style={{ fontWeight: '800', fontSize: 24 }}>
-            Check Your Email
-          </Typography>
-          <Typography variant="subtitle" color="secondary" align="center" style={{ marginTop: 8 }}>
-            We've sent password reset instructions to:
-          </Typography>
-          <Typography variant="body" color="accent" align="center" style={{ fontWeight: '700', color: '#1E40AF', marginTop: 4 }}>
-            {email}
-          </Typography>
-        </ContentSection>
-        
-        <ContentSection variant="actions" spacing="large">
-          <Button
-            title="Back to Login"
-            onPress={() => handleNavigate('Login')}
-          />
-        </ContentSection>
-        
-        <ContentSection variant="footer" spacing="medium">
-          <Typography variant="caption" color="muted" align="center">
-            Didn't receive the email? Check your spam folder or try again.
-          </Typography>
-        </ContentSection>
+        <View style={s.logoRow}><GsPharmaLogo size={56} /></View>
+        <Text style={s.title}>Check Your Email</Text>
+        <Text style={s.subtitle}>We've sent password reset instructions to:</Text>
+        <Text style={s.emailHighlight}>{email}</Text>
+        <View style={{ marginTop: 32, width: '100%' }}>
+          <Button title="Back to Login" onPress={() => handleNavigate('Login')} />
+        </View>
+        <Text style={s.hint}>Didn't receive the email? Check your spam folder.</Text>
       </ScreenLayout>
     );
   }
 
   return (
     <ScreenLayout variant="auth">
-      <ContentSection variant="header" spacing="medium">
-        <View style={{ alignItems: 'center', marginBottom: 20 }}>
-          <GsPharmaLogo size={60} />
-        </View>
-        <Typography variant="h2" color="primary" align="center" style={{ fontWeight: '800', fontSize: 24 }}>
-          Forgot Password?
-        </Typography>
-        <Typography variant="subtitle" color="secondary" align="center" style={{ marginTop: 8 }}>
-          Enter your email address and we'll send you instructions to reset your password.
-        </Typography>
-      </ContentSection>
-      
-      <ContentSection variant="form" spacing="medium" style={{ 
-        backgroundColor: 'rgba(255, 255, 255, 0.9)', 
-        borderRadius: 28, 
-        paddingHorizontal: 24, 
-        paddingVertical: 32,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.6)',
-        shadowColor: '#1e293b',
-        shadowOffset: { width: 0, height: 12 },
-        shadowOpacity: 0.08,
-        shadowRadius: 24,
-        elevation: 4,
-      }}>
-        <FloatingLabelInput
-          label="Email Address"
-          icon="email"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        
-        <Button
-          title={loading ? 'Sending...' : 'Send Reset Instructions'}
-          onPress={handleRequestReset}
-          disabled={loading}
-          style={{ marginTop: 16 }}
-        />
-      </ContentSection>
-      
-      <ContentSection variant="actions" spacing="medium">
-        <LinkButton
-          title="← Back to Login"
-          variant="secondary"
-          onPress={() => handleNavigate('Login')}
-        />
-      </ContentSection>
-      
-      {error && (
-        <ContentSection variant="footer" spacing="medium">
-          <Typography variant="caption" color="muted" align="center">
-            {error}
-          </Typography>
-        </ContentSection>
-      )}
+      <View style={s.logoRow}><GsPharmaLogo size={56} /></View>
+      <Text style={s.title}>Forgot Password?</Text>
+      <Text style={s.subtitle}>Enter your email and we'll send you reset instructions.</Text>
+
+      <View style={s.form}>
+        <FloatingLabelInput label="Email Address" icon="email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+        <Button title={loading ? 'Sending...' : 'Send Reset Instructions'} onPress={handleRequestReset} disabled={loading} />
+      </View>
+
+      <LinkButton title="← Back to Login" variant="secondary" onPress={() => handleNavigate('Login')} />
+
+      {error ? <View style={s.errorBox}><Text style={s.errorText}>{error}</Text></View> : null}
     </ScreenLayout>
   );
 }
 
+const s = StyleSheet.create({
+  logoRow: { alignItems: 'center', marginBottom: 24 },
+  title: { fontSize: 30, fontWeight: '800', color: '#1E1B4B', textAlign: 'center', letterSpacing: -0.5 },
+  subtitle: { fontSize: 15, color: '#6B7280', textAlign: 'center', marginTop: 4, marginBottom: 32, lineHeight: 22 },
+  emailHighlight: { fontSize: 16, fontWeight: '700', color: '#6366F1', textAlign: 'center', marginTop: 4 },
+  hint: { fontSize: 13, color: '#9CA3AF', textAlign: 'center', marginTop: 24 },
+  form: { width: '100%', marginBottom: 16 },
+  errorBox: { backgroundColor: '#FEF2F2', borderRadius: 12, padding: 12, marginTop: 16, borderWidth: 1, borderColor: '#FECACA' },
+  errorText: { color: '#DC2626', fontSize: 14, textAlign: 'center' },
+});

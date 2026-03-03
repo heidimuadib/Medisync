@@ -35,9 +35,12 @@ export const useImagePicker = (
       if (!hasPermission) return;
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images', 'videos'], // Support both images and videos
+        mediaTypes: ['images', 'videos'],
         allowsEditing: false,
         quality: 0.7,
+        videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
+        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+        videoMaxDuration: 60,
       });
 
       if (!result.canceled && result.assets[0]) {
@@ -58,6 +61,9 @@ export const useImagePicker = (
         mediaTypes: ['images', 'videos'], // Support both images and videos
         allowsEditing: false,
         quality: 0.7,
+        videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
+        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+        videoMaxDuration: 60,
       });
 
       if (!result.canceled && result.assets[0]) {

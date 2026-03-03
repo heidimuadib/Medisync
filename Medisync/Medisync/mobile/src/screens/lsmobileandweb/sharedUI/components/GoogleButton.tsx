@@ -40,6 +40,7 @@ export default function GoogleButton({
     <TouchableOpacity
       style={[styles.button, disabled && styles.disabled, style]}
       disabled={disabled || loading}
+      activeOpacity={0.8}
       {...props}
     >
       <View style={styles.content}>
@@ -64,7 +65,7 @@ const styles = StyleSheet.create({
     width: '100%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 4,
   },
