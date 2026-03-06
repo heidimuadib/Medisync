@@ -36,7 +36,7 @@ export const verifyGoogleToken = async (idToken: string): Promise<GoogleUserInfo
       throw new Error('Invalid Google token');
     }
 
-    const tokenInfo = await response.json();
+    const tokenInfo: any = await response.json();
 
     // Verify the token is valid and not expired
     if (!tokenInfo.email || !tokenInfo.email_verified) {
@@ -87,7 +87,7 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
           if (partialPatient.rows.length > 0) {
             // Merge existing partial patient record with existing user
             const partial = partialPatient.rows[0];
-            
+
             await pool.query(
               `UPDATE patients 
                SET user_id = $1, 
@@ -119,7 +119,7 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
 
             if (dependentPatients.rows.length > 0) {
               console.log(`🔄 Merging ${dependentPatients.rows.length} dependent patient records for existing user ${existingUser.email}`);
-              
+
               for (const dependent of dependentPatients.rows) {
                 await pool.query(
                   `UPDATE patients 
@@ -190,7 +190,7 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
           if (partialPatient.rows.length > 0) {
             // Merge existing partial patient record
             const partial = partialPatient.rows[0];
-            
+
             await pool.query(
               `UPDATE patients 
                SET user_id = $1, 
@@ -223,7 +223,7 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
 
             if (dependentPatients.rows.length > 0) {
               console.log(`🔄 Merging ${dependentPatients.rows.length} dependent patient records for user ${user.email}`);
-              
+
               for (const dependent of dependentPatients.rows) {
                 await pool.query(
                   `UPDATE patients 
@@ -239,13 +239,13 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
             await pool.query(
               'INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, email) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
               [
-                user.id, 
-                patientInfo?.firstName || googleUserInfo.given_name || 'First Name', 
-                null, 
-                patientInfo?.lastName || googleUserInfo.family_name || 'Last Name', 
-                patientInfo?.phone || null, 
-                '1990-01-01', 
-                'OTHER', 
+                user.id,
+                patientInfo?.firstName || googleUserInfo.given_name || 'First Name',
+                null,
+                patientInfo?.lastName || googleUserInfo.family_name || 'Last Name',
+                patientInfo?.phone || null,
+                '1990-01-01',
+                'OTHER',
                 patientInfo?.address || 'Address not provided',
                 user.email
               ]
