@@ -14,15 +14,6 @@
     "strict": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "types": [
-      "node",
-      "express",
-      "cors",
-      "helmet",
-      "pg",
-      "nodemailer",
-      "jsonwebtoken"
-    ],
     "lib": [
       "ESNext"
     ]
