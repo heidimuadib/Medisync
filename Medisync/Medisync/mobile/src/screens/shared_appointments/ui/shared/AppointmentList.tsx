@@ -39,7 +39,7 @@ const EmptyState = memo(({ filters, activeTab }: { filters?: AppointmentFilters;
         return {
           icon: '🗓️',
           title: 'No Appointments',
-          message: filters?.status 
+          message: filters?.status
             ? `No ${filters.status.toLowerCase()} appointments found for the selected criteria.`
             : 'No appointments found for the selected criteria.',
         };
@@ -59,8 +59,8 @@ const EmptyState = memo(({ filters, activeTab }: { filters?: AppointmentFilters;
   );
 }, (prevProps, nextProps) => {
   // Re-render if filter status or active tab changes
-  return prevProps.filters?.status === nextProps.filters?.status && 
-         prevProps.activeTab === nextProps.activeTab;
+  return prevProps.filters?.status === nextProps.filters?.status &&
+    prevProps.activeTab === nextProps.activeTab;
 });
 
 // Type for grouped appointments
@@ -89,6 +89,8 @@ interface AppointmentListProps {
   doctors?: Array<{ id: string; firstName: string; lastName: string; specialization?: string }>;
   patients?: Array<{ id: string; firstName: string; lastName: string }>;
   onCreateAppointment?: () => void;
+  onViewModeChange?: (mode: 'card' | 'calendar') => void;
+  onMonthYearChange?: (month: number, year: number) => void;
 }
 
 const AppointmentListComponent: React.FC<AppointmentListProps> = ({
@@ -110,8 +112,10 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
   doctors = [],
   patients = [],
   onCreateAppointment,
+  onViewModeChange,
+  onMonthYearChange,
 }) => {
-  
+
   // Handle filter reset
   const handleFilterReset = () => {
     if (onFiltersChange) {
@@ -171,7 +175,7 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
     if (userRole === UserRole.DOCTOR && variant === 'list') {
       return sortedAppointments; // Always all months for doctor card view
     }
-    
+
     // For other views, respect date filters if they exist
     if (!filters?.dateFrom || !filters?.dateTo) return sortedAppointments;
     const from = filters.dateFrom;
@@ -222,19 +226,19 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
   const renderDateGroup = useCallback(({ item }: { item: GroupedAppointment }) => (
     <View style={styles.dateGroup}>
       {item.appointments.map((appointment) => (
-          <AppointmentCard
-            key={appointment.id}
-            appointment={appointment}
-            onPress={onAppointmentPress}
-            onAction={onAppointmentAction}
+        <AppointmentCard
+          key={appointment.id}
+          appointment={appointment}
+          onPress={onAppointmentPress}
+          onAction={onAppointmentAction}
           variant={userRole === UserRole.DOCTOR ? 'detailed' : 'default'}
-            showActions={false}
-            userRole={userRole}
-          />
+          showActions={false}
+          userRole={userRole}
+        />
       ))}
     </View>
   ), [onAppointmentPress, onAppointmentAction, userRole, variant]);
-  
+
   // Memoized key extractor for grouped appointments
   const keyExtractorGrouped = useCallback((item: GroupedAppointment) => item.date, []);
 
@@ -301,9 +305,11 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
           doctors={doctors}
           patients={patients}
           onCreateAppointment={onCreateAppointment}
+          onViewModeChange={onViewModeChange}
+          onMonthYearChange={onMonthYearChange}
         />
       )}
-      
+
       {variant === 'grid' ? (
         <View style={platformStyles.gridContainer}>
           {dateFilteredAppointments.map((appointment) => (
@@ -475,19 +481,19 @@ const AppointmentList = memo(AppointmentListComponent, (prevProps: AppointmentLi
   // Only re-render if critical props actually change
   const prevAppsLength = prevProps.appointments?.length || 0;
   const nextAppsLength = nextProps.appointments?.length || 0;
-  
+
   // Quick length check first (fastest)
   if (prevAppsLength !== nextAppsLength) return false;
-  
+
   // If lengths match, check first item ID (cheap comparison)
   const prevFirstId = prevProps.appointments?.[0]?.id;
   const nextFirstId = nextProps.appointments?.[0]?.id;
   if (prevFirstId !== nextFirstId) return false;
-  
+
   // Check other props - more aggressive comparison to prevent re-renders
   const prevLastId = prevProps.appointments?.[prevAppsLength - 1]?.id;
   const nextLastId = nextProps.appointments?.[nextAppsLength - 1]?.id;
-  
+
   return (
     prevFirstId === nextFirstId &&
     prevLastId === nextLastId &&

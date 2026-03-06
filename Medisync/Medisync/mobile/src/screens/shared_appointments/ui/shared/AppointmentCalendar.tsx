@@ -33,24 +33,24 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
   // Also filter by current month/year for calendar display
   const filteredAppointments = useMemo(() => {
     let filtered = appointments;
-    
+
     // Filter by role if doctor
     if (userRole === UserRole.DOCTOR) {
-      filtered = appointments.filter(appointment => 
-        appointment.status === AppointmentStatus.APPROVED || 
+      filtered = appointments.filter(appointment =>
+        appointment.status === AppointmentStatus.APPROVED ||
         appointment.status === AppointmentStatus.SCHEDULED ||
         appointment.status === AppointmentStatus.IN_PROGRESS ||
         appointment.status === AppointmentStatus.COMPLETED ||
         appointment.status === AppointmentStatus.CANCELLED
       );
     }
-    
+
     // Filter by current month/year for calendar view
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
-    
+
     return filtered.filter(appointment => {
       const appointmentDate = new Date(appointment.appointmentDate);
       return appointmentDate >= firstDay && appointmentDate <= lastDay;
@@ -61,36 +61,36 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
   const calendarDays = useMemo(() => {
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
-    
+
     // First day of month and last day of month
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
-    
+
     // Start from Sunday of the week containing first day
     const startDate = new Date(firstDay);
     startDate.setDate(startDate.getDate() - firstDay.getDay());
-    
+
     const days: CalendarDay[] = [];
     const currentDateObj = new Date(startDate);
     const today = new Date();
-    
+
     // Generate 42 days (6 weeks)
     for (let i = 0; i < 42; i++) {
       const dayAppointments = filteredAppointments.filter(appointment => {
         const appointmentDate = new Date(appointment.appointmentDate);
         return appointmentDate.toDateString() === currentDateObj.toDateString();
       });
-      
+
       days.push({
         date: new Date(currentDateObj),
         isCurrentMonth: currentDateObj.getMonth() === month,
         isToday: currentDateObj.toDateString() === today.toDateString(),
         appointments: dayAppointments,
       });
-      
+
       currentDateObj.setDate(currentDateObj.getDate() + 1);
     }
-    
+
     return days;
   }, [currentDate, filteredAppointments]);
 
@@ -181,7 +181,7 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
                     <Text style={styles.moreText}>+{day.appointments.length - 1}</Text>
                   </View>
                 )}
-                
+
                 {/* Green check on left side */}
                 {day.appointments.length > 0 && (
                   <View
@@ -195,7 +195,7 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
                     </Text>
                   </View>
                 )}
-                
+
                 {/* Date number */}
                 <Text
                   style={[

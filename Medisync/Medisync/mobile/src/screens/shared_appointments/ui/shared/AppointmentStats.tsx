@@ -20,7 +20,7 @@ interface AppointmentStatsProps {
   variant?: 'default' | 'compact' | 'detailed';
   userRole?: UserRole;
   doctorName?: string;
-  onStatPress?: (key: 'total' | 'today' | 'upcoming' | 'completed' | 'cancelled' | 'pending' | 'approved' | 'rejected') => void;
+  onStatPress?: (key: 'total' | 'today' | 'upcoming' | 'completed' | 'cancelled' | 'pending' | 'approved' | 'rejected' | 'noshow' | 'expired') => void;
 }
 
 const AppointmentStats: React.FC<AppointmentStatsProps> = ({
@@ -45,6 +45,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const cancelled = num(stats.cancelled);
   const rejected = num(stats.rejected);
   const pending = num(stats.pending);
+  const noShow = num(stats.noShow);
+  const expired = num(stats.expired);
   // Upcoming should include approved ones as they are future/ready
   const upcoming = scheduled + approved;
 
@@ -108,7 +110,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
         { key: 'approved' as const, label: 'Approved', value: approved, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
         { key: 'completed' as const, label: 'Completed', value: completed, color: '#3B82F6', bgColor: '#EFF6FF', icon: FileText },
-        { key: 'rejected' as const, label: 'Rejected', value: rejected, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
+        { key: 'rejected' as const, label: 'Rejected/Cancelled', value: rejected + cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
+        { key: 'noshow' as const, label: 'No Show', value: noShow, color: '#DC2626', bgColor: '#FEF2F2', icon: AlertCircle },
+        { key: 'expired' as const, label: 'Expired', value: expired, color: '#6B7280', bgColor: '#F3F4F6', icon: Clock },
         { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE', icon: Calendar },
       ];
     } else {
@@ -266,105 +270,19 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             isDoctorCompact && styles.doctorStatsGridCompact
           ]}>
             {statItems.map((item, index) => {
-              // For doctors: 2 rows of 3 stats each (horizontal layout)
-              if (isDoctorCompact) {
-                const rowIndex = Math.floor(index / 3);
-                const colIndex = index % 3;
-                const isLastInRow = colIndex === 2;
-                const isFirstRow = rowIndex === 0;
-
-                const IconComponent = (item as any).icon || Activity;
-
-                return (
-                  <View
-                    key={index}
-                    style={[
-                      styles.statItem,
-                      styles.staffStatItemCompact,
-                      {
-                        width: '31%',
-                        marginBottom: isFirstRow ? 12 : 0,
-                        marginRight: isLastInRow ? 0 : '2%',
-                      }
-                    ]}
-                  >
-                    <TouchableOpacity
-                      activeOpacity={onStatPress ? 0.7 : 1}
-                      onPress={() => onStatPress && onStatPress(item.key)}
-                      style={[
-                        styles.statCard,
-                        styles.staffStatCardCompact,
-                        {
-                          backgroundColor: '#FFFFFF',
-                          borderRadius: 10,
-                          padding: 8,
-                          borderWidth: 1,
-                          borderColor: '#f1f5f9',
-                          minHeight: 68,
-                          alignItems: 'flex-start',
-                          justifyContent: 'space-between',
-                          shadowColor: '#64748b',
-                          shadowOffset: { width: 0, height: 2 },
-                          shadowOpacity: 0.05,
-                          shadowRadius: 6,
-                          elevation: 2,
-                        }
-                      ]}
-                    >
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginBottom: 8 }}>
-                        <View style={{
-                          backgroundColor: item.bgColor,
-                          padding: 5,
-                          borderRadius: 8
-                        }}>
-                          <IconComponent size={14} color={item.color} />
-                        </View>
-                        <Text style={[
-                          styles.statValue,
-                          {
-                            color: '#0f172a',
-                            fontSize: 17,
-                            fontWeight: '700',
-                            marginBottom: 0,
-                          }
-                        ]}>
-                          {item.value}
-                        </Text>
-                      </View>
-
-                      <Text style={[
-                        styles.statLabel,
-                        {
-                          color: '#64748b',
-                          fontSize: 10,
-                          fontWeight: '600',
-                          textTransform: 'none',
-                          marginTop: 0
-                        }
-                      ]}>
-                        {item.label}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                );
-              }
-
-              // For staff compact (single row)
-              const staffRowIndex = Math.floor(index / 3); // 0 or 1
-              const staffColIndex = index % 3; // 0, 1, or 2
-              const isStaffLastInRow = staffColIndex === 2;
-              const isStaffFirstRow = staffRowIndex === 0;
-
+              // Unified mini vertical style for both Staff and Doctor
               const IconComponent = (item as any).icon || Activity;
 
               return (
-                <View
+                <TouchableOpacity
                   key={index}
+                  activeOpacity={onStatPress ? 0.7 : 1}
+                  onPress={() => onStatPress && onStatPress(item.key)}
                   style={[
                     styles.statItem,
                     styles.staffStatItemCompact,
                     {
-                      width: '31%',
+                      width: '23.5%',
                       marginBottom: 8,
                     }
                   ]}
@@ -391,7 +309,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       backgroundColor: item.bgColor,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      marginBottom: 1,
+                      marginBottom: 2,
                     }}>
                       <IconComponent size={12} color={item.color} strokeWidth={2.5} />
                     </View>
@@ -415,7 +333,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       {item.label}
                     </Text>
                   </View>
-                </View>
+                </TouchableOpacity>
               );
             })}
           </View>
@@ -555,9 +473,8 @@ const styles = StyleSheet.create({
   staffStatsGridCompact: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'flex-start',
-    gap: 8,
-    paddingHorizontal: 16,
+    justifyContent: 'space-between',
+    paddingHorizontal: 6,
   },
   doctorStatsGridCompact: {
     flexDirection: 'row',

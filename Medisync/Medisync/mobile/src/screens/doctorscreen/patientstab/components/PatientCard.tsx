@@ -4,6 +4,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import type { Patient } from '../types/patient.types';
 import { calculateAge, maskEmail, getRelationshipInfo } from '../utils/patient.utils';
+import { VitalsManager } from './PatientDetailsModal';
 
 interface PatientCardProps {
   patient: Patient;
@@ -14,6 +15,14 @@ interface PatientCardProps {
 }
 
 export default function PatientCard({ patient, onPress, onDetailsPress, onMedicalRecordsPress, onVitalsPress }: PatientCardProps) {
+  // Prefetch vitals in background as soon as card renders
+  // This makes the details modal "instant" as data is ready before you click.
+  React.useEffect(() => {
+    if (patient?.id) {
+      VitalsManager.prefetchVitals(patient.id);
+    }
+  }, [patient?.id]);
+
   const age = calculateAge(patient.dateOfBirth);
   const { isPrimary, relationshipLabel } = getRelationshipInfo(patient);
 
@@ -53,7 +62,7 @@ export default function PatientCard({ patient, onPress, onDetailsPress, onMedica
               </Text>
             </View>
           </View>
-          
+
           <View style={styles.detailsGrid}>
             {!isPrimary && (
               <View style={styles.patientDetailRow}>
@@ -61,33 +70,33 @@ export default function PatientCard({ patient, onPress, onDetailsPress, onMedica
                 <Text style={styles.patientDetailText}>{relationshipLabel}</Text>
               </View>
             )}
-            
+
             {patient.email && (
               <View style={styles.patientDetailRow}>
                 <MaterialIcons name="email" size={16} color="#3b82f6" style={styles.detailIcon} />
                 <Text style={styles.patientEmail} numberOfLines={1}>{maskEmail(patient.email)}</Text>
               </View>
             )}
-            
+
             <View style={styles.patientDetailRow}>
               <MaterialIcons name="phone" size={16} color="#10b981" style={styles.detailIcon} />
               <Text style={styles.patientPhone}>{patient.phoneNumber}</Text>
             </View>
-            
+
             {age !== null && (
               <View style={styles.patientDetailRow}>
                 <MaterialIcons name="cake" size={16} color="#f97316" style={styles.detailIcon} />
                 <Text style={styles.patientDetailText}>{age} years old</Text>
               </View>
             )}
-            
+
             {patient.address && (
               <View style={styles.patientDetailRow}>
                 <MaterialIcons name="location-on" size={16} color="#ef4444" style={styles.detailIcon} />
                 <Text style={styles.patientAddress} numberOfLines={1}>{patient.address}</Text>
               </View>
             )}
-            
+
             {!isPrimary && patient.primaryPatient?.email && (
               <View style={styles.patientDetailRow}>
                 <MaterialIcons name="email" size={16} color="#8b5cf6" style={styles.detailIcon} />
@@ -97,7 +106,7 @@ export default function PatientCard({ patient, onPress, onDetailsPress, onMedica
               </View>
             )}
           </View>
-          
+
           {!isPrimary && patient.primaryPatient && (
             <View style={styles.primaryPatientInfo}>
               <View style={styles.primaryPatientHeader}>
@@ -121,7 +130,7 @@ export default function PatientCard({ patient, onPress, onDetailsPress, onMedica
           )}
         </View>
       </View>
-      
+
       {(onDetailsPress || onMedicalRecordsPress || onVitalsPress) && (
         <View style={styles.actionsContainer}>
           {onDetailsPress && (

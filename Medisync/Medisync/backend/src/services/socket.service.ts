@@ -25,7 +25,7 @@ class SocketService {
   private setupConnectionTracking() {
     if (!this.io) return;
 
-    this.io.on('connection', (socket) => {
+    this.io.on('connection', (socket: any) => {
       // client connected
 
       // Track room joins

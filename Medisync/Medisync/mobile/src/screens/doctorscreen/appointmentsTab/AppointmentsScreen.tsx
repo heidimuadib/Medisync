@@ -44,10 +44,10 @@ export default function AppointmentsScreen() {
   // Track if we came from calendar modal to restore it when closing details
   const [calendarModalState, setCalendarModalState] = useState<{ appointments: DoctorAppointment[]; date: string } | null>(null);
   const insets = useSafeAreaInsets();
-  
+
   // Calculate modal height for native
-  const modalHeight = Platform.OS === 'web' 
-    ? '85%' 
+  const modalHeight = Platform.OS === 'web'
+    ? '85%'
     : Math.min(screenHeight * 0.85, screenHeight - 100);
 
   const {
@@ -83,12 +83,12 @@ export default function AppointmentsScreen() {
 
   const handleAppointmentPress = useCallback((appointment: BaseAppointment) => {
     const doctorAppointment = appointment as DoctorAppointment;
-    
+
     // Check if this is multiple appointments from calendar
     if ((appointment as any)._isMultipleAppointments && (appointment as any)._allAppointments) {
       const allAppointments = (appointment as any)._allAppointments as DoctorAppointment[];
       const appointmentCount = allAppointments.length;
-      
+
       if (appointmentCount === 1) {
         // Single appointment - show details modal
         setSelectedAppointment(allAppointments[0]);
@@ -163,7 +163,7 @@ export default function AppointmentsScreen() {
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     // Instant view mode change - no delay
     setViewMode(mode);
-    
+
     if (mode === 'card') {
       // Card view: Clear date filters immediately to show all months
       // This ensures card view always shows all months, not just current calendar month
@@ -210,11 +210,20 @@ export default function AppointmentsScreen() {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 } ]}>
-      {/* Fixed Stats Section */}
-      <View style={styles.fixedHeader}>
-        <AppointmentStats 
-          stats={stats} 
+    <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }]}>
+      {/* ── Header & Stats Wrapper ── */}
+      <View style={styles.headerStatsContainer}>
+        {/* ── Header ── */}
+        <View style={styles.pageHeader}>
+          <View>
+            <Text style={styles.pageTitle}>Appointments</Text>
+            <Text style={styles.pageSubtitle}>View and manage your patient schedule</Text>
+          </View>
+        </View>
+
+        {/* Stats Overview */}
+        <AppointmentStats
+          stats={stats}
           loading={loading}
           variant="compact"
           userRole={UserRole.DOCTOR}
@@ -239,7 +248,7 @@ export default function AppointmentsScreen() {
       <View style={styles.scrollableContent}>
         {/* Card View - Hidden when not active, but stays mounted */}
         <View style={[
-          styles.viewContainer, 
+          styles.viewContainer,
           viewMode !== 'card' && styles.hiddenView
         ]}>
           <AppointmentList
@@ -260,7 +269,7 @@ export default function AppointmentsScreen() {
 
         {/* Calendar View - Hidden when not active, but stays mounted */}
         <View style={[
-          styles.viewContainer, 
+          styles.viewContainer,
           viewMode !== 'calendar' && styles.hiddenView
         ]}>
           <AppointmentCalendar
@@ -329,16 +338,47 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
-  fixedHeader: {
+  /* Header & Stats Container */
+  headerStatsContainer: {
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 2,
-    paddingTop: 1,
-    paddingBottom: 2,
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+    paddingTop: 10,
+    paddingBottom: 8,
     zIndex: 10,
   },
+
+  /* Header */
+  pageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingHorizontal: 20,
+    marginBottom: 8,
+  },
+  pageTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1e293b',
+    letterSpacing: -0.5,
+    marginBottom: 0,
+  },
+  pageSubtitle: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+
   fixedFilters: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 2,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
     paddingBottom: 2,
     zIndex: 10,
   },

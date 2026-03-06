@@ -124,7 +124,7 @@ export interface StaffAppointment extends BaseAppointment {
 
 // Appointment filters
 export interface AppointmentFilters {
-  status?: AppointmentStatus;
+  status?: AppointmentStatus | string;
   dateFrom?: string;
   dateTo?: string;
   searchQuery?: string;
@@ -411,7 +411,7 @@ export const getAppointmentStatusColor = (status: AppointmentStatus): string => 
     [AppointmentStatus.RESCHEDULED]: '#F59E0B',
     [AppointmentStatus.EXPIRED]: '#9CA3AF', // Gray for expired
   };
-  
+
   return statusColors[status] || '#6B7280';
 };
 
@@ -428,7 +428,7 @@ export const getAppointmentStatusLabel = (status: AppointmentStatus): string => 
     [AppointmentStatus.RESCHEDULED]: 'Rescheduled',
     [AppointmentStatus.EXPIRED]: 'Expired',
   };
-  
+
   return statusLabels[status] || 'Unknown';
 };
 

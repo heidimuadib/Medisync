@@ -5,7 +5,7 @@ import { useStaffAppointments } from '../../shared_appointments/hooks/useAppoint
 import { useAppointmentActions } from '../../shared_appointments/hooks/useAppointmentActions';
 import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
 import { StaffAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../shared_appointments/types/appointment.types';
-import { AppointmentList, AppointmentStats } from '../../shared_appointments/ui/shared';
+import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent } from '../../shared_appointments/ui/shared';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
 import { StaffTheme } from '../shared';
 import { useSocket } from '../../../context/SocketContext';
@@ -14,6 +14,8 @@ import { useToast } from '../../../context/ToastContext';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
 import ReasonPromptModal from '../../shared_appointments/ui/shared/ReasonPromptModal';
 import { PatientInfoStepper } from '../../sharedqueueingandappointment';
+import AppointmentCalendar from '../../shared_appointments/ui/shared/AppointmentCalendar';
+import { InteractionManager } from 'react-native';
 
 
 export default function StaffAppointmentScreen() {
@@ -26,11 +28,10 @@ export default function StaffAppointmentScreen() {
     connectSocket();
   }, [connectSocket]);
 
-  const currentYear = new Date().getFullYear();
+  const initialYearValue = new Date().getFullYear();
   const [filters, setFilters] = useState<AppointmentFilters>({
-    status: AppointmentStatus.PENDING,
-    dateFrom: `${currentYear}-01-01`,
-    dateTo: `${currentYear}-12-31`,
+    dateFrom: `${initialYearValue}-01-01`,
+    dateTo: `${initialYearValue}-12-31`,
   });
 
   // Modal and UI state
@@ -43,6 +44,10 @@ export default function StaffAppointmentScreen() {
   const [pendingRejectId, setPendingRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectLoading, setRejectLoading] = useState(false);
+
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
+  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
+  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
 
 
   const {
@@ -170,6 +175,70 @@ export default function StaffAppointmentScreen() {
     setFilters(newFilters);
   }, []);
 
+  const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
+    setViewMode(mode);
+    if (mode === 'card') {
+      // Clear date range when switching to card view to show all
+      setFilters(prev => {
+        const newFilters = { ...prev };
+        delete newFilters.dateFrom;
+        delete newFilters.dateTo;
+        return newFilters;
+      });
+    } else {
+      // Set to current month when switching to calendar
+      const y = new Date().getFullYear();
+      const m = new Date().getMonth();
+      setCurrentMonth(m);
+      setCurrentYear(y);
+      setFilters(prev => ({
+        ...prev,
+        dateFrom: `${y}-${String(m + 1).padStart(2, '0')}-01`,
+        dateTo: new Date(y, m + 1, 0).toISOString().split('T')[0],
+      }));
+    }
+  }, []);
+
+  const handleMonthYearChange = useCallback((month: number, year: number) => {
+    setCurrentMonth(month);
+    setCurrentYear(year);
+  }, []);
+
+  const handleStatPress = useCallback((key: string) => {
+    setViewMode('card');
+    switch (key) {
+      case 'total':
+        setFilters(prev => ({ ...prev, status: undefined }));
+        break;
+      case 'today':
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        setFilters(prev => ({ ...prev, dateFrom: todayStr, dateTo: todayStr, status: undefined }));
+        break;
+      case 'pending':
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.PENDING }));
+        break;
+      case 'approved':
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.APPROVED }));
+        break;
+      case 'completed':
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.COMPLETED }));
+        break;
+      case 'rejected':
+        // Show both Rejected and Cancelled as requested "rejected/cancelled in same"
+        setFilters(prev => ({ ...prev, status: 'REJECTED,CANCELLED' }));
+        break;
+      case 'noshow':
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.NO_SHOW }));
+        break;
+      case 'expired':
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.EXPIRED }));
+        break;
+      default:
+        break;
+    }
+  }, []);
+
   const handleCreateAppointment = () => {
     setCreateModalVisible(true);
   };
@@ -192,24 +261,68 @@ export default function StaffAppointmentScreen() {
           loading={loading}
           userRole={UserRole.STAFF}
           variant="compact"
+          onStatPress={handleStatPress}
         />
       </View>
 
-      {/* Appointments List */}
-      <AppointmentList
-        appointments={appointments}
-        loading={loading}
-        onAppointmentPress={(appointment) => handleAppointmentPress(appointment as StaffAppointment)}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        userRole={UserRole.STAFF}
-        variant="list"
-        emptyMessage="No appointments found for today"
-        showFilters={true}
-        filters={filters}
-        onFiltersChange={handleFiltersChange}
-        onCreateAppointment={handleCreateAppointment}
-      />
+      {/* ── Persistence Filters Section ── */}
+      <View style={styles.fixedFilters}>
+        <AppointmentFiltersComponent
+          filters={filters}
+          onFiltersChange={handleFiltersChange}
+          onReset={() => setFilters({
+            status: AppointmentStatus.PENDING,
+            dateFrom: `${initialYearValue}-01-01`,
+            dateTo: `${initialYearValue}-12-31`,
+          })}
+          loading={loading}
+          userRole={UserRole.STAFF}
+          onViewModeChange={handleViewModeChange}
+          onMonthYearChange={handleMonthYearChange}
+          onCreateAppointment={handleCreateAppointment}
+        />
+      </View>
+
+      {/* Appointments View Container */}
+      <View style={styles.viewContainer}>
+        {/* Appointments List - Hide when in calendar view */}
+        <View style={[
+          styles.contentWrapper,
+          viewMode !== 'card' && styles.hiddenView
+        ]}>
+          <AppointmentList
+            appointments={appointments}
+            loading={loading}
+            onAppointmentPress={(appointment) => handleAppointmentPress(appointment as StaffAppointment)}
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            userRole={UserRole.STAFF}
+            variant="list"
+            emptyMessage="No appointments found"
+            showFilters={false}
+            filters={filters}
+            onFiltersChange={handleFiltersChange}
+            onCreateAppointment={handleCreateAppointment}
+            onViewModeChange={handleViewModeChange}
+            onMonthYearChange={handleMonthYearChange}
+          />
+        </View>
+
+        {/* Appointment Calendar - Hide when in list view */}
+        <View style={[
+          styles.contentWrapper,
+          viewMode !== 'calendar' && styles.hiddenView
+        ]}>
+          <AppointmentCalendar
+            appointments={appointments}
+            onAppointmentPress={(apt) => handleAppointmentPress(apt as StaffAppointment)}
+            userRole={UserRole.STAFF}
+            loading={loading}
+            currentMonth={currentMonth}
+            currentYear={currentYear}
+          />
+        </View>
+      </View>
 
       {/* Appointment Details Modal */}
       <AppointmentDetailsModal
@@ -277,7 +390,7 @@ const styles = StyleSheet.create({
   headerStatsContainer: {
     backgroundColor: StaffTheme.colors.cardBackground,
     borderRadius: 12,
-    marginHorizontal: 16,
+    marginHorizontal: 12,
     marginTop: 4,
     marginBottom: 8,
     shadowColor: '#000',
@@ -285,7 +398,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 2,
-    paddingTop: 10,
+    paddingTop: 4,
     paddingBottom: 8,
   },
 
@@ -294,7 +407,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    paddingHorizontal: 20,
+    paddingHorizontal: 8,
     marginBottom: 8,
   },
   pageTitle: {
@@ -310,7 +423,34 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
+  fixedFilters: {
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    paddingBottom: 2,
+    zIndex: 1000,
+    elevation: 10,
+  },
+
   listContent: {
     paddingBottom: StaffTheme.spacing.xl,
+  },
+  viewContainer: {
+    flex: 1,
+    position: 'relative',
+    zIndex: 1,
+  },
+  contentWrapper: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flex: 1,
+  },
+  hiddenView: {
+    opacity: 0,
+    pointerEvents: 'none',
+    zIndex: -1,
+    ...(Platform.OS === 'web' ? { display: 'none' } : {}),
   },
 });

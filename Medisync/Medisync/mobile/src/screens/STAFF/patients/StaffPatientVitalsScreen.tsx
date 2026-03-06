@@ -140,14 +140,14 @@ export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVital
       iconColor: string;
       iconBg: string;
     }> = [
-      { label: 'Weight', value: item.weight_kg, unit: item.weight_kg != null ? 'kg' : undefined, icon: 'fitness-center', iconColor: '#2563eb', iconBg: 'rgba(37, 99, 235, 0.12)' },
-      { label: 'Height', value: item.height_cm, unit: item.height_cm != null ? 'cm' : undefined, icon: 'accessibility', iconColor: '#f97316', iconBg: 'rgba(249, 115, 22, 0.12)' },
-      { label: 'Blood Pressure', value: item.systolic_bp != null && item.diastolic_bp != null ? `${item.systolic_bp}/${item.diastolic_bp}` : null, unit: item.systolic_bp != null && item.diastolic_bp != null ? 'mmHg' : undefined, icon: 'monitor-heart', iconColor: '#ec4899', iconBg: 'rgba(236, 72, 153, 0.12)' },
-      { label: 'Temperature', value: item.temperature_c, unit: item.temperature_c != null ? '°C' : undefined, icon: 'thermostat', iconColor: '#f59e0b', iconBg: 'rgba(245, 158, 11, 0.12)' },
-      { label: 'Heart Rate', value: item.heart_rate_bpm, unit: item.heart_rate_bpm != null ? 'bpm' : undefined, icon: 'favorite', iconColor: '#ef4444', iconBg: 'rgba(239, 68, 68, 0.12)' },
-      { label: 'Respiratory Rate', value: item.respiratory_rate_bpm, unit: item.respiratory_rate_bpm != null ? 'bpm' : undefined, icon: 'air', iconColor: '#0ea5e9', iconBg: 'rgba(14, 165, 233, 0.12)' },
-      { label: 'Oxygen Saturation', value: item.oxygen_saturation_pct, unit: item.oxygen_saturation_pct != null ? '%' : undefined, icon: 'water-drop', iconColor: '#10b981', iconBg: 'rgba(16, 185, 129, 0.12)' },
-    ];
+        { label: 'Weight', value: item.weight_kg, unit: item.weight_kg != null ? 'kg' : undefined, icon: 'fitness-center', iconColor: '#2563eb', iconBg: 'rgba(37, 99, 235, 0.12)' },
+        { label: 'Height', value: item.height_cm, unit: item.height_cm != null ? 'cm' : undefined, icon: 'accessibility', iconColor: '#f97316', iconBg: 'rgba(249, 115, 22, 0.12)' },
+        { label: 'Blood Pressure', value: item.systolic_bp != null && item.diastolic_bp != null ? `${item.systolic_bp}/${item.diastolic_bp}` : null, unit: item.systolic_bp != null && item.diastolic_bp != null ? 'mmHg' : undefined, icon: 'monitor-heart', iconColor: '#ec4899', iconBg: 'rgba(236, 72, 153, 0.12)' },
+        { label: 'Temperature', value: item.temperature_c, unit: item.temperature_c != null ? '°C' : undefined, icon: 'thermostat', iconColor: '#f59e0b', iconBg: 'rgba(245, 158, 11, 0.12)' },
+        { label: 'Heart Rate', value: item.heart_rate_bpm, unit: item.heart_rate_bpm != null ? 'bpm' : undefined, icon: 'favorite', iconColor: '#ef4444', iconBg: 'rgba(239, 68, 68, 0.12)' },
+        { label: 'Respiratory Rate', value: item.respiratory_rate_bpm, unit: item.respiratory_rate_bpm != null ? 'bpm' : undefined, icon: 'air', iconColor: '#0ea5e9', iconBg: 'rgba(14, 165, 233, 0.12)' },
+        { label: 'Oxygen Saturation', value: item.oxygen_saturation_pct, unit: item.oxygen_saturation_pct != null ? '%' : undefined, icon: 'water-drop', iconColor: '#10b981', iconBg: 'rgba(16, 185, 129, 0.12)' },
+      ];
 
     const metricsToDisplay = measurementDetails
       .filter(metric => metric.value !== null && metric.value !== undefined && metric.value !== '')

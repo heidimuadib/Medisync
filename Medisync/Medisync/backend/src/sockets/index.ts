@@ -7,7 +7,7 @@ import { pool } from '../config/database.js';
 const onlineUsers = new Map<string, { socketId: string; lastSeen: Date; isTyping: Map<string, boolean> }>();
 
 export default function registerSocketHandlers(io: Server) {
-  io.use((socket, next) => {
+  io.use((socket: any, next: (err?: Error) => void) => {
     try {
       const token = socket.handshake.auth?.token;
 
@@ -62,38 +62,38 @@ export default function registerSocketHandlers(io: Server) {
       });
     }
 
-    socket.on('queue:join', ({ doctorId }) => {
+    socket.on('queue:join', ({ doctorId }: any) => {
       socket.join(`queue:doctor:${doctorId}`);
     });
 
-    socket.on('queue:leave', ({ doctorId }) => {
+    socket.on('queue:leave', ({ doctorId }: any) => {
       socket.leave(`queue:doctor:${doctorId}`);
     });
 
-    socket.on('queue:patient:join', ({ patientUserId }) => {
+    socket.on('queue:patient:join', ({ patientUserId }: any) => {
       socket.join(`queue:patient:${patientUserId}`);
     });
 
-    socket.on('queue:patient:leave', ({ patientUserId }) => {
+    socket.on('queue:patient:leave', ({ patientUserId }: any) => {
       socket.leave(`queue:patient:${patientUserId}`);
     });
 
     // Notification handlers
-    socket.on('notifications:join', ({ userId }) => {
+    socket.on('notifications:join', ({ userId }: any) => {
       socket.join(`notifications:${userId}`);
     });
 
-    socket.on('notifications:leave', ({ userId }) => {
+    socket.on('notifications:leave', ({ userId }: any) => {
       socket.leave(`notifications:${userId}`);
     });
 
     // Appointment handlers
-    socket.on('appointment:join', ({ userId }) => {
+    socket.on('appointment:join', ({ userId }: any) => {
       socket.join(`appointment:patient:${userId}`);
       socket.join(`appointment:doctor:${userId}`);
     });
 
-    socket.on('appointment:leave', ({ userId }) => {
+    socket.on('appointment:leave', ({ userId }: any) => {
       socket.leave(`appointment:patient:${userId}`);
       socket.leave(`appointment:doctor:${userId}`);
     });
@@ -110,25 +110,25 @@ export default function registerSocketHandlers(io: Server) {
       }
     });
 
-    socket.on('chat:join', ({ roomId }) => {
+    socket.on('chat:join', ({ roomId }: any) => {
       // Join only the standardized roomId to avoid duplicate deliveries
       socket.join(roomId);
     });
 
     // Generic join used by some clients (e.g., useContacts) to join user:<id>
-    socket.on('join', ({ room }) => {
+    socket.on('join', ({ room }: any) => {
       if (typeof room === 'string' && room.length > 0 && room.length < 128) {
         socket.join(room);
       }
     });
 
-    socket.on('chat:leave', ({ roomId }) => {
+    socket.on('chat:leave', ({ roomId }: any) => {
       // Leave only the standardized roomId
       socket.leave(roomId);
     });
 
     // Handle typing indicators
-    socket.on('chat:typing', ({ roomId, isTyping }) => {
+    socket.on('chat:typing', ({ roomId, isTyping }: any) => {
       if (!user) return;
       // Update typing status for the user
       const userStatus = onlineUsers.get(user.id);
@@ -177,7 +177,7 @@ export default function registerSocketHandlers(io: Server) {
       });
     });
 
-    socket.on('chat:message', async ({ roomId, receiverId, messageText, imageUrl, videoUrl, video_url, fileUrl, fileName, audioUrl, audio_url, duration, sentViaStaffId, forDoctorId }) => {
+    socket.on('chat:message', async ({ roomId, receiverId, messageText, imageUrl, videoUrl, video_url, fileUrl, fileName, audioUrl, audio_url, duration, sentViaStaffId, forDoctorId }: any) => {
       try {
         const finalAudioUrl = audioUrl || audio_url || null;
         const finalVideoUrl = videoUrl || video_url || null;
@@ -483,7 +483,7 @@ export default function registerSocketHandlers(io: Server) {
     });
 
     // Handle message read receipts with SHARED DOCTOR-STAFF READ STATE
-    socket.on('chat:read', async ({ messageId, roomId }) => {
+    socket.on('chat:read', async ({ messageId, roomId }: any) => {
       if (!user) return;
       // ... existing code ...
     });
@@ -604,7 +604,7 @@ export default function registerSocketHandlers(io: Server) {
       }
     });
 
-    socket.on('disconnect', (reason) => {
+    socket.on('disconnect', (reason: string) => {
 
       // Update offline status
       if (user) {

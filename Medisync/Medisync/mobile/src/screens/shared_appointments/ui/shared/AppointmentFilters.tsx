@@ -34,7 +34,8 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [showMonthDropdown, setShowMonthDropdown] = useState(false);
   const [showYearDropdown, setShowYearDropdown] = useState(false);
-  const [selectedStatus, setSelectedStatus] = useState<string>(filters.status || 'PENDING');
+  const [showViewModeDropdown, setShowViewModeDropdown] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState<string>(filters.status || '');
   const [selectedMonth, setSelectedMonth] = useState<string>(
     filters.dateFrom ? filters.dateFrom.split('-')[1] : 'ALL'
   );
@@ -48,7 +49,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
     if (userRole !== UserRole.STAFF) return;
 
     // Status
-    setSelectedStatus(filters.status || 'PENDING');
+    setSelectedStatus(filters.status || '');
 
     // Year and Month
     const df = filters.dateFrom;
@@ -81,6 +82,9 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
     { value: 'SCHEDULED', label: 'Scheduled' },
     { value: 'COMPLETED', label: 'Completed' },
     { value: 'CANCELLED', label: 'Cancelled' },
+    { value: 'REJECTED,CANCELLED', label: 'Rejected/Cancelled' },
+    { value: 'NO_SHOW', label: 'No Show' },
+    { value: 'EXPIRED', label: 'Expired' },
   ];
 
   // Month options
@@ -214,13 +218,13 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   };
 
   const handleResetAll = () => {
-    setSelectedStatus('PENDING');
+    setSelectedStatus('');
     setSelectedMonth('ALL');
     setSelectedYear(new Date().getFullYear().toString());
     setViewMode('card');
     onFiltersChange({
       ...filters,
-      status: 'PENDING' as any,
+      status: '' as any,
       dateFrom: `${new Date().getFullYear()}-01-01`,
       dateTo: `${new Date().getFullYear()}-12-31`,
     });
@@ -416,53 +420,70 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
           </View>
         </View>
 
-        {/* Second Row: Status + Create Button */}
+        {/* Second Row: View Mode + Create Button */}
         <View style={styles.secondRow}>
-          {/* Status Dropdown */}
+          {/* View Mode Dropdown */}
           <View style={styles.dropdownContainerFlex}>
             <TouchableOpacity
               style={styles.dropdownButton}
-              onPress={() => setShowStatusDropdown(!showStatusDropdown)}
+              onPress={() => setShowViewModeDropdown(!showViewModeDropdown)}
               disabled={loading}
               accessibilityRole="button"
               accessible={true}
-              {...(isWeb ? { 'aria-label': 'Select Status' } : {})}
+              {...(isWeb ? { 'aria-label': 'Select View Mode' } : {})}
             >
               <Text style={styles.dropdownButtonText}>
-                {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'Pending'}
+                {viewMode === 'card' ? 'Card View' : 'Calendar View'}
               </Text>
               <Text style={styles.dropdownIcon}>▼</Text>
             </TouchableOpacity>
-            {showStatusDropdown && (
+            {showViewModeDropdown && (
               <Modal
                 transparent={true}
-                visible={showStatusDropdown}
+                visible={showViewModeDropdown}
                 animationType="fade"
-                onRequestClose={() => setShowStatusDropdown(false)}
+                onRequestClose={() => setShowViewModeDropdown(false)}
               >
                 <TouchableOpacity
                   style={styles.modalOverlay}
                   activeOpacity={1}
-                  onPress={() => setShowStatusDropdown(false)}
+                  onPress={() => setShowViewModeDropdown(false)}
                 >
                   <View style={styles.modalContent}>
-                    {statusOptions.map((option) => (
-                      <TouchableOpacity
-                        key={option.value}
-                        style={styles.modalOption}
-                        onPress={() => handleStatusSelect(option.value)}
-                        accessibilityRole="button"
-                        accessible={true}
-                        {...(isWeb ? { 'aria-label': option.label } : {})}
-                      >
-                        <Text style={styles.modalOptionText}>{option.label}</Text>
-                      </TouchableOpacity>
-                    ))}
+                    <TouchableOpacity
+                      style={styles.modalOption}
+                      onPress={() => {
+                        handleViewModeChange('card');
+                        setShowViewModeDropdown(false);
+                      }}
+                      accessibilityRole="button"
+                      accessible={true}
+                    >
+                      <Text style={[
+                        styles.modalOptionText,
+                        viewMode === 'card' && { color: '#3B82F6', fontWeight: 'bold' }
+                      ]}>Card View</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.modalOption}
+                      onPress={() => {
+                        handleViewModeChange('calendar');
+                        setShowViewModeDropdown(false);
+                      }}
+                      accessibilityRole="button"
+                      accessible={true}
+                    >
+                      <Text style={[
+                        styles.modalOptionText,
+                        viewMode === 'calendar' && { color: '#3B82F6', fontWeight: 'bold' }
+                      ]}>Calendar View</Text>
+                    </TouchableOpacity>
                   </View>
                 </TouchableOpacity>
               </Modal>
             )}
           </View>
+
           {/* Create Button */}
           <View style={styles.dropdownContainerFlex}>
             <TouchableOpacity

@@ -1,13 +1,14 @@
 import React from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  Modal, 
-  TouchableOpacity, 
-  ScrollView, 
+import {
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  TouchableOpacity,
+  ScrollView,
   Dimensions,
-  Platform
+  Platform,
+  ActivityIndicator
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import type { Patient } from '../types/patient.types';
@@ -16,6 +17,46 @@ import { calculateAge, maskEmail, getRelationshipInfo } from '../utils/patient.u
 import { fetchLatestPatientVitals } from '../../../../services/staffService';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
+
+/**
+ * GLOBAL VITALS MANAGER
+ * Handles memory caching and pre-fetching of patient vitals
+ * so they are ready BEFORE the modal even opens.
+ */
+export const VitalsManager = {
+  cache: new Map<string, { data: any; timestamp: number }>(),
+  loading: new Map<string, Promise<any>>(),
+
+  // Get from cache or fetch if not available
+  async getVitals(patientId: string, forceRefresh = false) {
+    const cached = this.cache.get(patientId);
+    if (!forceRefresh && cached && (Date.now() - cached.timestamp < 300000)) { // 5 min cache
+      return cached.data;
+    }
+    return this.prefetchVitals(patientId);
+  },
+
+  // Start a fetch ahead of time
+  async prefetchVitals(patientId: string) {
+    if (this.loading.has(patientId)) return this.loading.get(patientId);
+
+    const fetchPromise = (async () => {
+      try {
+        const res = await fetchLatestPatientVitals(patientId);
+        const data = res?.vitals || null;
+        this.cache.set(patientId, { data, timestamp: Date.now() });
+        return data;
+      } catch (e) {
+        return null; // Silent fail for prefetch
+      } finally {
+        this.loading.delete(patientId);
+      }
+    })();
+
+    this.loading.set(patientId, fetchPromise);
+    return fetchPromise;
+  }
+};
 
 interface PatientDetailsModalProps {
   visible: boolean;
@@ -48,21 +89,44 @@ const IconWrapper: React.FC<{ name: string; size: number; color: string }> = ({ 
 
 export default function PatientDetailsModal({ visible, patient, onClose }: PatientDetailsModalProps) {
   const [latestVitals, setLatestVitals] = React.useState<any | null>(null);
+  const [vitalsLoading, setVitalsLoading] = React.useState(false);
+  const [fetchAttempted, setFetchAttempted] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
+
     const load = async () => {
       if (!visible || !patient?.id) {
-        if (!cancelled) setLatestVitals(null);
+        if (!cancelled) setFetchAttempted(false);
         return;
       }
+
+      // 1. Check if Manager already has it (Prefetched by PatientCard)
+      const cached = VitalsManager.cache.get(patient.id);
+      if (cached) {
+        setLatestVitals(cached.data);
+        setFetchAttempted(true);
+      } else {
+        setLatestVitals(null);
+        setFetchAttempted(false);
+      }
+
+      // 2. Refresh from Manager (this updates cache automatically)
+      if (!cancelled) setVitalsLoading(true);
+
       try {
-        const res = await fetchLatestPatientVitals(patient.id);
-        if (!cancelled) setLatestVitals(res?.vitals || null);
-      } catch {
-        if (!cancelled) setLatestVitals(null);
+        const freshVitals = await VitalsManager.getVitals(patient.id);
+        if (!cancelled) {
+          setLatestVitals(freshVitals);
+          setFetchAttempted(true);
+        }
+      } catch (error) {
+        if (!cancelled) setFetchAttempted(true);
+      } finally {
+        if (!cancelled) setVitalsLoading(false);
       }
     };
+
     load();
     return () => { cancelled = true; };
   }, [visible, patient?.id]);
@@ -99,7 +163,7 @@ export default function PatientDetailsModal({ visible, patient, onClose }: Patie
             </View>
           </View>
 
-          <ScrollView 
+          <ScrollView
             style={styles.scrollView}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={true}
@@ -117,17 +181,17 @@ export default function PatientDetailsModal({ visible, patient, onClose }: Patie
                   </Text>
                 </View>
               </View>
-              
+
               <View style={styles.patientInfo}>
-                <ProfileImage 
-                  user={patient} 
-                  size={48} 
+                <ProfileImage
+                  user={patient}
+                  size={48}
                   backgroundColor={isPrimary ? '#3b82f6' : '#f59e0b'}
                   textColor="#ffffff"
                   showBorder={true}
                   borderColor={isPrimary ? '#3b82f6' : '#f59e0b'}
                 />
-                
+
                 <View style={styles.patientDetails}>
                   <Text style={styles.patientName}>{patientName}</Text>
                   {!isPrimary && (
@@ -325,12 +389,22 @@ export default function PatientDetailsModal({ visible, patient, onClose }: Patie
                       </View>
                     )}
                   </>
-                ) : (
+                ) : vitalsLoading && !fetchAttempted ? (
+                  // Subtle "searching" state instead of blocking UI
+                  <View style={[styles.detailRow, { paddingVertical: 10 }]}>
+                    <ActivityIndicator size="small" color="#3b82f6" />
+                    <Text style={{ marginLeft: 12, color: '#64748B', fontStyle: 'italic' }}>Checking vitals...</Text>
+                  </View>
+                ) : fetchAttempted ? (
+                  // Only show "No vitals" once we are SURE there are none
                   <View style={styles.detailRow}>
                     <View style={styles.detailContent}>
                       <Text style={[styles.detailValue, { fontStyle: 'italic', color: '#64748B' }]}>No vitals recorded</Text>
                     </View>
                   </View>
+                ) : (
+                  // Initial micro-state while modal is popping up
+                  <View style={{ height: 40 }} />
                 )}
               </View>
             </View>
@@ -345,24 +419,24 @@ export default function PatientDetailsModal({ visible, patient, onClose }: Patie
                   </View>
                 </View>
 
-                {patient.primaryPatient && (patient.primaryPatient.firstName || patient.primaryPatient.lastName || patient.primaryPatient.email || 
-                 patient.primaryPatient.phoneNumber || patient.primaryPatient.address || 
-                 patient.primaryPatient.dateOfBirth || patient.primaryPatient.gender) ? (
+                {patient.primaryPatient && (patient.primaryPatient.firstName || patient.primaryPatient.lastName || patient.primaryPatient.email ||
+                  patient.primaryPatient.phoneNumber || patient.primaryPatient.address ||
+                  patient.primaryPatient.dateOfBirth || patient.primaryPatient.gender) ? (
                   <>
                     <View style={styles.patientInfo}>
-                      <ProfileImage 
+                      <ProfileImage
                         user={{
                           firstName: patient.primaryPatient.firstName || '',
                           lastName: patient.primaryPatient.lastName || '',
                           email: patient.primaryPatient.email || '',
-                        }} 
-                        size={56} 
+                        }}
+                        size={56}
                         backgroundColor="#3b82f6"
                         textColor="#ffffff"
                         showBorder={true}
                         borderColor="#3b82f6"
                       />
-                      
+
                       <View style={styles.patientDetails}>
                         <Text style={styles.patientName}>
                           {patient.primaryPatient.firstName || ''} {patient.primaryPatient.lastName || ''}
