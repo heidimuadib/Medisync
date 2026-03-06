@@ -11,16 +11,16 @@ const getNetworkIP = (): string => {
     // For web environment, safely get IP from current location
     if (isWeb && typeof window !== 'undefined' && window.location) {
       const hostname = window.location.hostname;
-      
+
       // If we're on localhost, try to detect the real IP
       if (hostname === 'localhost' || hostname === '127.0.0.1') {
         return 'localhost';
       }
-      
+
       // If we're on a network IP, use it
       return hostname;
     }
-    
+
     // For mobile, use Expo logic with multiple fallbacks
     if (isMobile) {
       // Check if the expoConfig is available (modern Expo versions)
@@ -33,7 +33,7 @@ const getNetworkIP = (): string => {
           }
         }
       }
-      
+
       // Fallback for older Expo manifest formats
       if (Constants.manifest && 'debuggerHost' in Constants.manifest) {
         const debuggerHost = (Constants.manifest as any).debuggerHost;
@@ -44,7 +44,7 @@ const getNetworkIP = (): string => {
           }
         }
       }
-      
+
       // Additional fallback for development builds
       if (__DEV__) {
         // Try to get from Constants.manifest2 if available
@@ -58,7 +58,7 @@ const getNetworkIP = (): string => {
           }
         }
       }
-      
+
       // Try to detect from Expo development server
       if (Constants.expoConfig?.hostUri) {
         const hostUri = Constants.expoConfig.hostUri;
@@ -68,7 +68,7 @@ const getNetworkIP = (): string => {
         }
       }
     }
-    
+
     // Final fallback
     return 'localhost';
   } catch (error) {
@@ -93,11 +93,11 @@ const getExplicitBackendBaseUrl = (): string | null => {
     if (envBaseUrl && typeof envBaseUrl === 'string') {
       return envBaseUrl;
     }
-  } catch {}
+  } catch { }
   return null;
 };
 
-const DEFAULT_PROD_BASE = 'https://medisync-production-4d43.up.railway.app';
+const DEFAULT_PROD_BASE = 'https://gsy-pharma.onrender.com';
 const DEFAULT_LOCAL_BASE = 'http://10.23.228.86:3001';
 
 // --- Network Configuration ---
@@ -132,11 +132,11 @@ export const getNetworkConfig = () => {
       // For web development, safely use the current hostname
       let hostname = 'localhost';
       let port = '3001'; // Backend port
-      
+
       if (typeof window !== 'undefined' && window.location) {
         hostname = window.location.hostname;
       }
-      
+
       let backendUrl;
       if (hostname === 'localhost' || hostname === '127.0.0.1') {
         // If on localhost, use localhost for backend
@@ -145,13 +145,13 @@ export const getNetworkConfig = () => {
         // If on network IP, use that IP for backend
         backendUrl = `http://${hostname}:${port}`;
       }
-      
+
       return {
         backendUrl,
         socketUrl: backendUrl,
       };
     }
-    
+
     // For mobile, use smart fallback system
     const backendIP = getSmartFallbackIP();
     // Handle emulators and avoid localhost on device
@@ -165,7 +165,7 @@ export const getNetworkConfig = () => {
       resolvedHost = 'localhost';
     }
     const mobileBackendUrl = `http://${resolvedHost}:3001`;
-    
+
     return {
       backendUrl: mobileBackendUrl,
       socketUrl: mobileBackendUrl,
@@ -244,17 +244,17 @@ const getSmartFallbackIP = (): string => {
   if (manualBackendIP) {
     return manualBackendIP;
   }
-  
+
   if (LOCAL_IP && LOCAL_IP !== 'localhost' && LOCAL_IP !== '127.0.0.1') {
     return LOCAL_IP;
   }
-  
+
   // Try to detect from current network context
   const detectedIP = getNetworkIP();
   if (detectedIP && detectedIP !== 'localhost' && detectedIP !== '127.0.0.1') {
     return detectedIP;
   }
-  
+
   // Common development IPs as last resort
   const commonIPs = ['10.58.225.86', '192.168.1.100', '192.168.0.100', 'localhost'];
   return 'localhost';
@@ -282,26 +282,26 @@ export const testNetworkConnection = async (): Promise<{ success: boolean; error
     // Create an AbortController for timeout functionality
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
-    
-    const response = await fetch(`${url}/api/health`, { 
+
+    const response = await fetch(`${url}/api/health`, {
       method: 'GET',
       signal: controller.signal
     });
-    
+
     clearTimeout(timeoutId);
     return { success: response.ok, url };
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      return { 
-        success: false, 
+      return {
+        success: false,
         error: 'Connection timeout after 5 seconds',
-        url 
+        url
       };
     }
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: error instanceof Error ? error.message : 'Unknown error',
-      url 
+      url
     };
   }
 };
@@ -311,24 +311,24 @@ export const autoDetectAndSetIP = async (): Promise<{ success: boolean; detected
   try {
     // Get the current detected IP
     const detectedIP = getSmartFallbackIP();
-    
+
     // Test the connection
     const testResult = await testNetworkConnection();
-    
+
     if (testResult.success) {
       return { success: true, detectedIP };
     } else {
-      return { 
-        success: false, 
+      return {
+        success: false,
         error: 'Could not connect to backend with detected IP',
-        detectedIP 
+        detectedIP
       };
     }
   } catch (error) {
     console.error('NetworkConfig: Auto-detection error:', error);
-    return { 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error' 
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error'
     };
   }
 };
