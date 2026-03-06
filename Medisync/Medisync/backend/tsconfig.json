@@ -13,7 +13,19 @@
     "forceConsistentCasingInFileNames": true,
     "strict": true,
     "skipLibCheck": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "types": [
+      "node",
+      "express",
+      "cors",
+      "helmet",
+      "pg",
+      "nodemailer",
+      "jsonwebtoken"
+    ],
+    "lib": [
+      "ESNext"
+    ]
   },
   "include": [
     "src",

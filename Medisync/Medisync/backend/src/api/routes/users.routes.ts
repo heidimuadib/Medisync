@@ -11,29 +11,13 @@ import { pool } from '../../config/database.js';
 
 const router = Router();
 
-// Multer storage for avatars
-const avatarsDir = path.join(process.cwd(), 'uploads', 'avatars');
-if (!fs.existsSync(avatarsDir)) {
-  fs.mkdirSync(avatarsDir, { recursive: true });
-}
+import { avatarStorage } from '../../config/cloudinary.js';
 
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, avatarsDir);
-  },
-  filename: function (req, file, cb) {
-    const ext = path.extname(file.originalname) || '.jpg';
-    const base = path.basename(file.originalname, ext).replace(/[^a-zA-Z0-9_-]/g, '');
-    const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, `${unique}${ext}`);
-  }
-});
-
-const upload = multer({ storage });
+const upload = multer({ storage: avatarStorage });
 
 // Add working endpoints for chat/messages
 // Get all doctors with pagination
-router.get('/doctors', protect, async (req, res) => {
+router.get('/doctors', protect, async (req: any, res: any) => {
   try {
     const { page = 1, limit = 50, search } = req.query;
     const offset = (Number(page) - 1) * Number(limit);
@@ -119,7 +103,7 @@ router.get('/doctors', protect, async (req, res) => {
 });
 
 // Get schedule and exceptions for a doctor by user id
-router.get('/doctors/:id/schedule', protect, async (req, res) => {
+router.get('/doctors/:id/schedule', protect, async (req: any, res: any) => {
   try {
     const { id } = req.params;
     // 1. Fetch doctor and user info
@@ -155,7 +139,7 @@ router.get('/doctors/:id/schedule', protect, async (req, res) => {
 });
 
 // Update basic schedule (doctors table) for a doctor by user id
-router.put('/doctors/:id/schedule', protect, async (req, res) => {
+router.put('/doctors/:id/schedule', protect, async (req: any, res: any) => {
   try {
     const { id } = req.params;
     const {
@@ -192,7 +176,7 @@ router.put('/doctors/:id/schedule', protect, async (req, res) => {
 });
 
 // Replace weekly schedule blocks for a doctor by user id
-router.put('/doctors/:id/schedule-blocks', protect, async (req, res) => {
+router.put('/doctors/:id/schedule-blocks', protect, async (req: any, res: any) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
@@ -228,7 +212,7 @@ router.put('/doctors/:id/schedule-blocks', protect, async (req, res) => {
 });
 
 // Replace exception blocks for a doctor by user id
-router.put('/doctors/:id/exception-blocks', protect, async (req, res) => {
+router.put('/doctors/:id/exception-blocks', protect, async (req: any, res: any) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
@@ -268,7 +252,7 @@ router.put('/doctors/:id/exception-blocks', protect, async (req, res) => {
 });
 
 // Get all staff with pagination
-router.get('/staff', protect, async (req, res) => {
+router.get('/staff', protect, async (req: any, res: any) => {
   try {
     const { page = 1, limit = 50, search } = req.query;
     const offset = (Number(page) - 1) * Number(limit);
@@ -351,7 +335,7 @@ router.get('/staff', protect, async (req, res) => {
 });
 
 // Get doctors with conversations for a specific user (patient) - NEW CLEAN STRUCTURE
-router.get('/doctors/conversations', protect, async (req, res) => {
+router.get('/doctors/conversations', protect, async (req: any, res: any) => {
   try {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
@@ -376,7 +360,7 @@ router.get('/doctors/conversations', protect, async (req, res) => {
     `, [userId]);
 
     // Process rows to set a descriptive lastMessage for media
-    const processedRows = rows.map(r => {
+    const processedRows = rows.map((r: any) => {
       let msg = r.lastMessage;
       if (!msg) {
         if (r.audio_url) msg = '🎤 Voice Message';
@@ -393,7 +377,7 @@ router.get('/doctors/conversations', protect, async (req, res) => {
 });
 
 // Get staff with conversations for a specific user (patient) - NEW CLEAN STRUCTURE
-router.get('/staff/conversations', protect, async (req, res) => {
+router.get('/staff/conversations', protect, async (req: any, res: any) => {
   try {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
@@ -433,7 +417,7 @@ router.get('/staff/conversations', protect, async (req, res) => {
       console.log('🔍 First raw row:', JSON.stringify(rows[0], null, 2));
     }
 
-    const processedRows = rows.map(r => {
+    const processedRows = rows.map((r: any) => {
       let msg = r.lastMessage || r.lastmessage; // Try both cases
       const originalMsg = msg;
       if (!msg) {
@@ -461,7 +445,7 @@ router.get('/staff/conversations', protect, async (req, res) => {
 });
 
 // Get all patients with pagination
-router.get('/patients', protect, async (req, res) => {
+router.get('/patients', protect, async (req: any, res: any) => {
   try {
     const { page = 1, limit = 50, search } = req.query;
     const offset = (Number(page) - 1) * Number(limit);
@@ -547,7 +531,7 @@ router.get('/patients', protect, async (req, res) => {
 });
 
 // Get patients with conversations for current user (staff) - UPDATED TO INCLUDE DOCTOR-VIA-STAFF MESSAGES
-router.get('/patients/conversations', protect, async (req, res) => {
+router.get('/patients/conversations', protect, async (req: any, res: any) => {
   try {
     const userId = (req as any).user?.id;
     if (!userId) { return res.status(401).json({ message: 'Unauthorized' }); }
@@ -603,7 +587,7 @@ router.get('/patients/conversations', protect, async (req, res) => {
     );
 
     // Process rows to set a descriptive lastMessage for media
-    const processedRows = rows.map(r => {
+    const processedRows = rows.map((r: any) => {
       let msg = r.lastMessage;
       if (!msg) {
         if (r.audio_url) msg = '🎤 Voice Message';

@@ -15,11 +15,7 @@ export const updateProfilePicture = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'No file uploaded' });
     }
 
-    const filePath = req.file.path;
-    const fileName = req.file.filename;
-    
-    // Create the URL for the uploaded file
-    const profilePictureUrl = `/uploads/avatars/${fileName}`;
+    const profilePictureUrl = req.file.path; // Cloudinary URL
 
     // Update the user's profile picture URL in the database
     const result = await pool.query(
@@ -28,8 +24,6 @@ export const updateProfilePicture = async (req: Request, res: Response) => {
     );
 
     if (result.rowCount === 0) {
-      // If user not found, clean up the uploaded file
-      fs.unlinkSync(filePath);
       return res.status(404).json({ message: 'User not found' });
     }
 
@@ -56,7 +50,7 @@ export const updateProfilePicture = async (req: Request, res: Response) => {
 
   } catch (error: any) {
     console.error('Error updating profile picture:', error);
-    
+
     // Clean up the uploaded file if there was an error
     if (req.file?.path) {
       try {
@@ -65,10 +59,10 @@ export const updateProfilePicture = async (req: Request, res: Response) => {
         console.error('Error cleaning up uploaded file:', unlinkError);
       }
     }
-    
-    res.status(500).json({ 
-      message: 'Failed to update profile picture', 
-      error: error.message 
+
+    res.status(500).json({
+      message: 'Failed to update profile picture',
+      error: error.message
     });
   }
 };
@@ -77,7 +71,7 @@ export const getUserById = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const userId = (req as any).user?.id;
-    
+
     if (!userId) {
       return res.status(401).json({ message: 'Unauthorized' });
     }
@@ -101,9 +95,9 @@ export const getUserById = async (req: Request, res: Response) => {
 
   } catch (error: any) {
     console.error('Error fetching user:', error);
-    res.status(500).json({ 
-      message: 'Failed to fetch user', 
-      error: error.message 
+    res.status(500).json({
+      message: 'Failed to fetch user',
+      error: error.message
     });
   }
 };

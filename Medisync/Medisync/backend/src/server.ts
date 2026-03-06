@@ -6,12 +6,12 @@ import registerSocketHandlers from './sockets/index.js';
 import { socketService } from './services/socket.service.js';
 
 // Handle uncaught exceptions and unhandled rejections
-process.on('uncaughtException', (error) => {
+process.on('uncaughtException', (error: Error) => {
   console.error('Uncaught Exception:', error);
   // Don't exit the process, just log the error
 });
 
-process.on('unhandledRejection', (reason, promise) => {
+process.on('unhandledRejection', (reason: any, promise: Promise<any>) => {
   console.error('Unhandled Rejection at:', promise, 'reason:', reason);
   // Don't exit the process, just log the error
 });
@@ -28,16 +28,16 @@ const socketOrigins: (string | RegExp)[] = [
   'http://localhost:8081', // Alternative port
   'http://localhost:4173', // Vite preview
   'http://localhost:5174', // Vite alternative
-  
+
   // Allow any localhost port for development
   /^http:\/\/localhost:\d+$/,
-  
+
   // Allow any network IP on any port (for mobile access)
   /^http:\/\/10\.\d+\.\d+\.\d+:\d+$/, // 10.x.x.x network
   /^http:\/\/192\.168\.\d+\.\d+:\d+$/, // 192.168.x.x network
   /^http:\/\/172\.\d+\.\d+\.\d+:\d+$/, // 172.x.x.x network
   /^http:\/\/169\.254\.\d+\.\d+:\d+$/, // Link-local addresses
-  
+
   // Allow any private network IP (covers all common private IP ranges)
   /^http:\/\/(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|169\.254\.)\d+\.\d+:\d+$/,
 

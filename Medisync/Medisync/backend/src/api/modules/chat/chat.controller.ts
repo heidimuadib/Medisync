@@ -813,7 +813,7 @@ export const uploadChatImage = async (req: Request, res: Response) => {
     }
 
     const isVideo = req.file.mimetype.startsWith('video/');
-    const url = `/uploads/chat-images/${req.file.filename}`;
+    const url = req.file.path; // Multer-Storage-Cloudinary provides the URL in req.file.path
 
     if (isVideo) {
       return res.status(200).json({
@@ -834,20 +834,11 @@ export const uploadChatImage = async (req: Request, res: Response) => {
 
 export const uploadChatFile = async (req: Request, res: Response) => {
   try {
-    console.log('📂 uploadChatFile: Request received', {
-      file: req.file ? {
-        originalname: req.file.originalname,
-        filename: req.file.filename,
-        mimetype: req.file.mimetype,
-        size: req.file.size
-      } : 'No file'
-    });
-
     if (!req.file) {
       return res.status(400).json({ message: 'No file provided' });
     }
 
-    const fileUrl = `/uploads/chat-images/${req.file.filename}`;
+    const fileUrl = req.file.path; // Cloudinary URL
 
     res.status(200).json({
       fileUrl,
@@ -862,20 +853,11 @@ export const uploadChatFile = async (req: Request, res: Response) => {
 
 export const uploadChatAudio = async (req: Request, res: Response) => {
   try {
-    console.log('🎙️ uploadChatAudio: Request received', {
-      file: req.file ? {
-        originalname: req.file.originalname,
-        filename: req.file.filename,
-        mimetype: req.file.mimetype,
-        size: req.file.size
-      } : 'No file'
-    });
-
     if (!req.file) {
       return res.status(400).json({ message: 'No audio file provided' });
     }
 
-    const audioUrl = `/uploads/chat-audio/${req.file.filename}`;
+    const audioUrl = req.file.path; // Cloudinary URL
 
     res.status(200).json({
       audioUrl,

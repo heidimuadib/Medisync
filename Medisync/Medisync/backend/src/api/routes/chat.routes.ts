@@ -17,8 +17,8 @@ router.post('/send', protect, sendMessage);
 router.post('/messages', protect, sendMessage);
 
 // Upload chat image
-router.post('/upload-image', protect, (req, res, next) => {
-    chatImageUpload.single('image')(req, res, (err) => {
+router.post('/upload-image', protect, (req: any, res: any, next: any) => {
+    chatImageUpload.single('image')(req, res, (err: any) => {
         if (err) {
             console.error('❌ Multer error (image):', err.message);
             return res.status(400).json({ message: err.message });
@@ -28,8 +28,8 @@ router.post('/upload-image', protect, (req, res, next) => {
 }, uploadChatImage);
 
 // Upload chat file
-router.post('/upload-file', protect, (req, res, next) => {
-    chatFileUpload.single('image')(req, res, (err) => {
+router.post('/upload-file', protect, (req: any, res: any, next: any) => {
+    chatFileUpload.single('image')(req, res, (err: any) => {
         if (err) {
             console.error('❌ Multer error (file):', err.message);
             return res.status(400).json({ message: err.message });
@@ -39,8 +39,8 @@ router.post('/upload-file', protect, (req, res, next) => {
 }, uploadChatFile);
 
 // Upload chat audio
-router.post('/upload-audio', protect, (req, res, next) => {
-    chatAudioUpload.single('audio')(req, res, (err) => {
+router.post('/upload-audio', protect, (req: any, res: any, next: any) => {
+    chatAudioUpload.single('audio')(req, res, (err: any) => {
         if (err) {
             console.error('❌ Multer error (audio):', err.message);
             return res.status(400).json({ message: err.message });

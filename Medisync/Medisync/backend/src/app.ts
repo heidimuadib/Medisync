@@ -25,7 +25,7 @@ const baseOrigins = [
 ];
 const extraOrigins = (process.env.CORS_ORIGINS || '')
   .split(',')
-  .map(o => o.trim())
+  .map((o: string) => o.trim())
   .filter(Boolean);
 const allowedOrigins = Array.from(new Set([...baseOrigins, ...extraOrigins]));
 
@@ -113,7 +113,7 @@ if (!fs.existsSync(chatAudioDir)) {
   fs.mkdirSync(chatAudioDir, { recursive: true });
 }
 
-app.get('/uploads/chat-audio/:filename', (req, res) => {
+app.get('/uploads/chat-audio/:filename', (req: any, res: any) => {
   const filename = req.params.filename;
   const filePath = path.join(process.cwd(), 'uploads/chat-audio', filename);
 
@@ -133,7 +133,7 @@ app.get('/uploads/chat-audio/:filename', (req, res) => {
 });
 
 // Serve uploads statically (backup/generic)
-app.use('/uploads', (req, res, next) => {
+app.use('/uploads', (req: any, res: any, next: any) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.setHeader('Access-Control-Allow-Origin', '*');
   next();
@@ -144,7 +144,7 @@ app.use('/uploads', (req, res, next) => {
 }));
 
 // Serve product images statically
-app.use('/images', (req, res, next) => {
+app.use('/images', (req: any, res: any, next: any) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   next();
 }, express.static(path.join(__dirname, '../../web/public/images')));
@@ -157,7 +157,7 @@ import apiRouter from './api/routes/index.js';
 app.use('/api', apiRouter);
 
 // Test endpoint to verify backend is working
-app.get('/test', (req, res) => {
+app.get('/test', (req: any, res: any) => {
   res.json({
     message: 'Backend is running!',
     timestamp: new Date().toISOString(),
@@ -169,7 +169,7 @@ app.get('/test', (req, res) => {
 });
 
 // Test uploads directory
-app.get('/test-uploads', (req, res) => {
+app.get('/test-uploads', (req: any, res: any) => {
   try {
     const uploadsDir = path.join(process.cwd(), 'uploads');
     const avatarsDir = path.join(uploadsDir, 'avatars');
@@ -181,7 +181,7 @@ app.get('/test-uploads', (req, res) => {
     const chatAudioExists = fs.existsSync(chatAudioDir);
     const chatImagesExists = fs.existsSync(chatImagesDir);
 
-    const uploadsFiles = uploadsExists ? fs.readdirSync(uploadsDir).filter(f => !fs.statSync(path.join(uploadsDir, f)).isDirectory()) : [];
+    const uploadsFiles = uploadsExists ? fs.readdirSync(uploadsDir).filter((f: string) => !fs.statSync(path.join(uploadsDir, f)).isDirectory()) : [];
     const avatarsFiles = avatarsExists ? fs.readdirSync(avatarsDir) : [];
     const chatAudioFiles = chatAudioExists ? fs.readdirSync(chatAudioDir) : [];
     const chatImagesFiles = chatImagesExists ? fs.readdirSync(chatImagesDir) : [];
@@ -209,7 +209,7 @@ app.get('/test-uploads', (req, res) => {
 });
 
 // Health endpoint for network testing
-app.get('/api/health', (req, res) => {
+app.get('/api/health', (req: any, res: any) => {
   res.json({
     status: 'OK',
     message: 'Backend is healthy!',
@@ -222,7 +222,7 @@ app.get('/api/health', (req, res) => {
 });
 
 // Test Socket.IO broadcasting endpoint
-app.post('/api/test-socket', (req, res) => {
+app.post('/api/test-socket', async (req: any, res: any) => {
   try {
     const { message } = req.body;
     if (!message) {
@@ -230,16 +230,14 @@ app.post('/api/test-socket', (req, res) => {
     }
 
     // Import socket service here to avoid circular dependencies
-    const { socketService } = require('./services/socket.service');
+    const { socketService } = await import('./services/socket.service.js');
 
     // Broadcast a test message
     socketService.broadcastNewMessage({
       id: 'test-' + Date.now(),
       sender_id: 'test-sender',
-      receiver_id: 'test-receiver',
       content: message,
-      created_at: new Date().toISOString(),
-      is_read: false
+      created_at: new Date().toISOString()
     });
 
     res.json({
