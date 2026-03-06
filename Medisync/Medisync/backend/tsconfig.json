@@ -11,19 +11,14 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "allowJs": true,
-    "types": [
-      "node",
-      "express",
-      "multer"
-    ],
     "lib": [
       "ESNext"
     ]
   },
   "include": [
-    "src/**/*",
-    "INVENTORY/**/*",
-    "POS/**/*"
+    "src",
+    "INVENTORY",
+    "POS"
   ],
   "exclude": [
     "node_modules",
