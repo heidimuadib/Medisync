@@ -29,8 +29,8 @@ export const chatAudioStorage = new CloudinaryStorage({
     params: async (req, file) => {
         return {
             folder: 'medisync/chat/audio',
-            resource_type: 'raw', // Audio files often need raw or video resource type
-            allowed_formats: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'webm'],
+            resource_type: 'video', // Cloudinary treats audio as 'video' resource type
+            allowed_formats: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'webm', 'mp4', 'mpeg', '3gp'],
             public_id: `audio-${Date.now()}-${Math.round(Math.random() * 1e9)}`,
         };
     },
