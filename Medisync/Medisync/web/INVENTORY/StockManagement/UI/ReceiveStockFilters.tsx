@@ -9,6 +9,7 @@ import {
   IconButton,
   InputAdornment,
   Collapse,
+  Autocomplete,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import FilterListIcon from '@mui/icons-material/FilterList';
@@ -182,21 +183,22 @@ export default function ReceiveStockFilters({
         <Box sx={{ mt: 2, pt: 2, borderTop: '1px solid #e2e8f0' }}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2 }}>
             {/* Supplier Filter */}
-            <TextField
-              select
+            <Autocomplete
               size="small"
-              label="Supplier"
-              value={filters.supplierId}
-              onChange={(e) => handleFilterChange('supplierId', e.target.value)}
+              options={suppliers || []}
+              getOptionLabel={(option) => option.name || ''}
+              value={suppliers?.find(s => s.id === filters.supplierId) || null}
+              onChange={(_, newValue) => handleFilterChange('supplierId', newValue ? newValue.id : '')}
+              isOptionEqualToValue={(option, value) => option.id === value?.id}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Supplier"
+                  placeholder="Seach supplier..."
+                />
+              )}
               sx={{ minWidth: 200 }}
-            >
-              <MenuItem value="">All Suppliers</MenuItem>
-              {suppliers.map((supplier) => (
-                <MenuItem key={supplier.id} value={supplier.id}>
-                  {supplier.name}
-                </MenuItem>
-              ))}
-            </TextField>
+            />
 
             {/* Date From */}
             <TextField

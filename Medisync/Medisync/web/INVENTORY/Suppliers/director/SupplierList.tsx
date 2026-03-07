@@ -5,23 +5,32 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import SupplierTable from '../UI/SupplierTable';
 import SupplierModal from '../UI/SupplierModal';
-import { useSupplierList } from '../brain/useSupplierList';
+import { useSupplierList, Supplier } from '../brain/useSupplierList';
 
 export default function SupplierList() {
-  const { suppliers, loading, error, toggleActive, addSupplier } = useSupplierList();
+  const { suppliers, loading, error, toggleActive, addSupplier, updateSupplier } = useSupplierList();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
 
   const handleAdd = () => {
+    setEditingSupplier(null);
     setIsModalOpen(true);
   };
-  
-  const handleEdit = (id: string) => {
-    // TODO: navigate to Edit Supplier screen or open edit modal
-    alert('Edit supplier ' + id);
+
+  const handleEdit = (supplierId: string) => {
+    const supplier = suppliers.find(s => s.id === supplierId);
+    if (supplier) {
+      setEditingSupplier(supplier);
+      setIsModalOpen(true);
+    }
   };
 
-  const handleCreateSupplier = async (data: any) => {
-    await addSupplier(data);
+  const handleModalSubmit = async (data: any) => {
+    if (editingSupplier) {
+      await updateSupplier(editingSupplier.id, data);
+    } else {
+      await addSupplier(data);
+    }
   };
 
   const activeCount = suppliers.filter(s => s.isActive).length;
@@ -193,12 +202,13 @@ export default function SupplierList() {
           onToggleActive={toggleActive}
         />
       )}
-      
-      {/* Add Supplier Modal */}
-      <SupplierModal 
-        open={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        onSubmit={handleCreateSupplier}
+
+      {/* Supplier Modal */}
+      <SupplierModal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleModalSubmit}
+        supplier={editingSupplier}
       />
     </Box>
   );

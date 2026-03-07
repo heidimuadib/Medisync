@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -6,19 +6,20 @@ import {
   DialogActions,
   TextField,
   Button,
-  Box,
-  Grid,
   CircularProgress,
   Alert,
+  Grid,
 } from '@mui/material';
+import { Supplier } from '../brain/useSupplierList';
 
 interface SupplierModalProps {
   open: boolean;
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
+  supplier?: Supplier | null;
 }
 
-export default function SupplierModal({ open, onClose, onSubmit }: SupplierModalProps) {
+export default function SupplierModal({ open, onClose, onSubmit, supplier }: SupplierModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
@@ -29,6 +30,29 @@ export default function SupplierModal({ open, onClose, onSubmit }: SupplierModal
     email: '',
     address: '',
   });
+
+  useEffect(() => {
+    if (supplier) {
+      setFormData({
+        name: supplier.name || '',
+        code: (supplier as any).code || '', // Assuming it might be in the raw object
+        contact_person: supplier.contactPerson || '',
+        phone_number: supplier.phoneNumber || '',
+        email: supplier.email || '',
+        address: supplier.address || '',
+      });
+    } else {
+      setFormData({
+        name: '',
+        code: '',
+        contact_person: '',
+        phone_number: '',
+        email: '',
+        address: '',
+      });
+    }
+    setError(null);
+  }, [supplier, open]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -41,17 +65,8 @@ export default function SupplierModal({ open, onClose, onSubmit }: SupplierModal
     try {
       await onSubmit(formData);
       onClose();
-      // Reset form
-      setFormData({
-        name: '',
-        code: '',
-        contact_person: '',
-        phone_number: '',
-        email: '',
-        address: '',
-      });
     } catch (err: any) {
-      setError(err.message || 'Failed to add supplier');
+      setError(err.message || `Failed to ${supplier ? 'update' : 'add'} supplier`);
     } finally {
       setLoading(false);
     }
@@ -59,7 +74,9 @@ export default function SupplierModal({ open, onClose, onSubmit }: SupplierModal
 
   return (
     <Dialog open={open} onClose={loading ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 700 }}>Add New Supplier</DialogTitle>
+      <DialogTitle sx={{ fontWeight: 700 }}>
+        {supplier ? 'Edit Supplier' : 'Add New Supplier'}
+      </DialogTitle>
       <form onSubmit={handleSubmit}>
         <DialogContent>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -146,7 +163,7 @@ export default function SupplierModal({ open, onClose, onSubmit }: SupplierModal
               fontWeight: 700,
             }}
           >
-            {loading ? 'Adding...' : 'Add Supplier'}
+            {loading ? (supplier ? 'Updating...' : 'Adding...') : (supplier ? 'Update Supplier' : 'Add Supplier')}
           </Button>
         </DialogActions>
       </form>

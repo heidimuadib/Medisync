@@ -14,6 +14,7 @@ router.delete('/:id', protect, productController.deleteProduct);
 
 // Image management routes
 router.delete('/:id/image', protect, productController.deleteProductImage);
+router.patch('/:id/toggle-active', protect, productController.toggleActive);
 
 
 // Stock management routes
@@ -77,7 +78,7 @@ router.post('/:id/adjust', protect, async (req, res) => {
       return res.status(400).json({ message: 'new_quantity is required' });
     }
     await client.query('BEGIN');
-    
+
     // Note: Manual stock adjustment now requires batch_no
     // This endpoint should be updated to accept batch_no, or create a default batch
     // For now, we'll update the first batch found for this product
@@ -86,7 +87,7 @@ router.post('/:id/adjust', protect, async (req, res) => {
       'SELECT id, batch_no FROM inventory_stock_items WHERE product_id = $1 LIMIT 1',
       [productId]
     );
-    
+
     if (batchCheck.rows.length > 0) {
       // Update existing batch
       await client.query(
@@ -94,14 +95,14 @@ router.post('/:id/adjust', protect, async (req, res) => {
          SET quantity_on_hand = $1, last_updated = NOW() 
          WHERE id = $2`,
         [q, batchCheck.rows[0].id]
-    );
+      );
     } else {
       // Create new batch with default batch_no
-    await client.query(
+      await client.query(
         `INSERT INTO inventory_stock_items(product_id, batch_no, quantity_on_hand, last_updated)
          VALUES ($1, 'ADJ-' || TO_CHAR(NOW(), 'YYYYMMDD'), $2, NOW())`,
         [productId, q]
-    );
+      );
     }
 
     await client.query('COMMIT');

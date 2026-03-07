@@ -21,7 +21,7 @@ export function useSupplierList() {
     // Prevent duplicate fetches
     if (hasFetched.current) return;
     hasFetched.current = true;
-    
+
     setLoading(true);
     try {
       const res = await api.get('/inventory/supplier');
@@ -96,10 +96,44 @@ export function useSupplierList() {
     }
   }, []);
 
+  const updateSupplier = useCallback(async (id: string, supplierData: {
+    name: string;
+    code?: string;
+    contact_person?: string;
+    phone_number?: string;
+    email?: string;
+    address?: string;
+  }) => {
+    try {
+      const res = await api.put(`/inventory/supplier/${id}`, supplierData);
+      const updated = res.data;
+      setSuppliers(prev =>
+        prev.map(s =>
+          s.id === id
+            ? {
+              ...s,
+              name: updated.name,
+              contactPerson: updated.contact_person || '',
+              phoneNumber: updated.phone_number || '',
+              email: updated.email || '',
+              address: updated.address || '',
+              isActive: updated.is_active !== false,
+            }
+            : s
+        )
+      );
+      return updated;
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to update supplier';
+      setError(msg);
+      throw new Error(msg);
+    }
+  }, []);
+
   const refetch = useCallback(() => {
     hasFetched.current = false;
     fetchSuppliers();
   }, [fetchSuppliers]);
 
-  return { suppliers, loading, error, toggleActive, addSupplier, refetch };
+  return { suppliers, loading, error, toggleActive, addSupplier, updateSupplier, refetch };
 }

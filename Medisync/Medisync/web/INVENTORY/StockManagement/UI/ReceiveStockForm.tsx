@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, TextField, Button, Grid, MenuItem, Typography, IconButton, Divider } from '@mui/material';
+import { Box, TextField, Button, Grid, Typography, IconButton, Divider, Autocomplete } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { ReceiveItemDraft } from '../brain/useReceiveStock';
@@ -17,7 +17,7 @@ interface ReceiveStockFormProps {
   setRemarks: (v: string) => void;
   // items
   items: ReceiveItemDraft[];
-  products: Array<{ id: string; brand_name: string }>;
+  products: Array<{ id: string; brand_name: string; generic_name?: string }>;
   updateItem: (index: number, patch: Partial<ReceiveItemDraft>) => void;
   addItem: () => void;
   removeItem: (index: number) => void;
@@ -44,13 +44,6 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
     return (Number(qty) || 0) * (Number(cost) || 0);
   };
 
-  // Format date for display
-  const formatDate = (dateString: string) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
-  };
-
   // Get today's date for default
   const today = new Date().toISOString().split('T')[0];
 
@@ -59,47 +52,48 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
       {/* Header Card */}
       <Box sx={{ p: 3, bgcolor: '#fff', borderRadius: 3, boxShadow: '0 2px 8px rgba(0,0,0,0.04)', border: '1px solid #e2e8f0' }}>
         <Typography variant="h6" sx={{ fontWeight: 700, mb: 3, color: '#1e293b' }}>Receiving Details</Typography>
-    <Grid container spacing={2}>
+        <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
-        <TextField
-              select
-              label="Supplier"
-              value={supplierId}
-              onChange={e => setSupplierId(e.target.value)}
-          fullWidth
-              size="small"
-              placeholder="Select supplier"
-            >
-              <MenuItem value="">
-                <em>Select Supplier</em>
-              </MenuItem>
-              {Array.isArray(suppliers) && suppliers.map(s => (
-                <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>
-              ))}
-            </TextField>
-      </Grid>
+            <Autocomplete
+              options={suppliers || []}
+              getOptionLabel={(option) => option.name || ''}
+              value={suppliers?.find(s => s.id === supplierId) || null}
+              onChange={(_, newValue) => setSupplierId(newValue ? newValue.id : '')}
+              isOptionEqualToValue={(option, value) => option.id === value?.id}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Supplier"
+                  size="small"
+                  placeholder="Type to search supplier..."
+                  required
+                />
+              )}
+              fullWidth
+            />
+          </Grid>
           <Grid item xs={12} md={3}>
-        <TextField
+            <TextField
               label="Reference No."
               value={referenceNo}
               onChange={e => setReferenceNo(e.target.value)}
-          fullWidth
+              fullWidth
               size="small"
               placeholder="e.g., INV-2025-001"
-        />
-      </Grid>
+            />
+          </Grid>
           <Grid item xs={12} md={3}>
-        <TextField
+            <TextField
               label="Receive Date"
               type="date"
               value={receiveDate || today}
               onChange={e => setReceiveDate(e.target.value)}
-          fullWidth
+              fullWidth
               size="small"
               InputLabelProps={{ shrink: true }}
-        />
-      </Grid>
-      <Grid item xs={12}>
+            />
+          </Grid>
+          <Grid item xs={12}>
             <TextField
               label="Remarks"
               value={remarks}
@@ -118,12 +112,12 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
       <Box sx={{ p: 3, bgcolor: '#fff', borderRadius: 3, boxShadow: '0 2px 8px rgba(0,0,0,0.04)', border: '1px solid #e2e8f0' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
           <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b' }}>Items</Typography>
-          <Button 
-            startIcon={<AddIcon />} 
-            variant="contained" 
-            onClick={addItem} 
+          <Button
+            startIcon={<AddIcon />}
+            variant="contained"
+            onClick={addItem}
             disabled={loading}
-            sx={{ 
+            sx={{
               borderRadius: 2,
               textTransform: 'none',
               fontWeight: 600,
@@ -135,7 +129,7 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
 
         {/* Table Header for Items */}
         {items.length > 0 && (
-          <Box sx={{ mb: 2, display: { xs: 'none', md: 'grid' }, gridTemplateColumns: '3fr 1.5fr 1.5fr 1fr 1fr 1.5fr auto', gap: 2, px: 2, py: 1.5, bgcolor: '#f8fafc', borderRadius: 2 }}>
+          <Box sx={{ mb: 2, display: { xs: 'none', md: 'grid' }, gridTemplateColumns: 'minmax(200px, 3fr) 1.5fr 1.5fr 1fr 1fr 1.5fr auto', gap: 2, px: 2, py: 1.5, bgcolor: '#f8fafc', borderRadius: 2 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.7rem' }}>Product</Typography>
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.7rem' }}>Batch No.</Typography>
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.7rem' }}>Expiry Date</Typography>
@@ -150,11 +144,11 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
           {items.map((it, idx) => {
             const subtotal = calculateSubtotal(it.quantity, it.cost_price);
             return (
-              <Box 
-                key={idx} 
-                sx={{ 
-                  p: 2, 
-                  borderRadius: 2, 
+              <Box
+                key={it.product_id || idx}
+                sx={{
+                  p: 2,
+                  borderRadius: 2,
                   border: '1px solid #e2e8f0',
                   bgcolor: idx % 2 === 0 ? '#fff' : '#f8fafc',
                   transition: 'all 0.2s',
@@ -166,22 +160,27 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
               >
                 <Grid container spacing={2} alignItems="center">
                   <Grid item xs={12} md={3}>
-                    <TextField
-                      select
-                      label="Product"
-                      value={it.product_id}
-                      onChange={e => updateItem(idx, { product_id: e.target.value })}
+                    <Autocomplete
+                      options={products || []}
+                      getOptionLabel={(option) => {
+                        const brand = option.brand_name || '';
+                        const generic = option.generic_name ? ` (${option.generic_name})` : '';
+                        return `${brand}${generic}`;
+                      }}
+                      value={products?.find(p => p.id === it.product_id) || null}
+                      onChange={(_, newValue) => updateItem(idx, { product_id: newValue ? newValue.id : '' })}
+                      isOptionEqualToValue={(option, value) => option.id === value?.id}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          label="Product"
+                          size="small"
+                          placeholder="Type to search product..."
+                          required
+                        />
+                      )}
                       fullWidth
-                      size="small"
-                      placeholder="Select product"
-                    >
-                      <MenuItem value="">
-                        <em>Select Product</em>
-                      </MenuItem>
-                      {Array.isArray(products) && products.map(p => (
-                        <MenuItem key={p.id} value={p.id}>{p.brand_name}</MenuItem>
-                      ))}
-                    </TextField>
+                    />
                   </Grid>
                   <Grid item xs={6} md={1.5}>
                     <TextField
@@ -196,9 +195,9 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                     />
                   </Grid>
                   <Grid item xs={6} md={1.5}>
-        <TextField
-          label="Expiry Date"
-          type="date"
+                    <TextField
+                      label="Expiry Date"
+                      type="date"
                       value={it.expiry_date || ''}
                       onChange={e => updateItem(idx, { expiry_date: e.target.value })}
                       InputLabelProps={{ shrink: true }}
@@ -215,11 +214,11 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                         const val = e.target.value === '' ? 0 : Number(e.target.value);
                         updateItem(idx, { quantity: Math.max(0, val) });
                       }}
-          fullWidth
+                      fullWidth
                       size="small"
                       inputProps={{ min: 0, step: 1 }}
-        />
-      </Grid>
+                    />
+                  </Grid>
                   <Grid item xs={6} md={1}>
                     <TextField
                       label="Cost"
@@ -229,16 +228,16 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                         const val = e.target.value === '' ? 0 : Number(e.target.value);
                         updateItem(idx, { cost_price: Math.max(0, val) });
                       }}
-          fullWidth
+                      fullWidth
                       size="small"
                       inputProps={{ min: 0, step: 0.01 }}
                     />
                   </Grid>
                   <Grid item xs={12} md={1.5}>
-                    <Box sx={{ 
-                      p: 1.5, 
-                      borderRadius: 2, 
-                      bgcolor: '#f0f9ff', 
+                    <Box sx={{
+                      p: 1.5,
+                      borderRadius: 2,
+                      bgcolor: '#f0f9ff',
                       border: '1px solid #bae6fd',
                       textAlign: 'right'
                     }}>
@@ -251,10 +250,10 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                     </Box>
                   </Grid>
                   <Grid item xs={12} md={'auto' as any}>
-                    <IconButton 
-                      aria-label="remove" 
-                      color="error" 
-                      onClick={() => removeItem(idx)} 
+                    <IconButton
+                      aria-label="remove"
+                      color="error"
+                      onClick={() => removeItem(idx)}
                       disabled={loading || items.length === 1}
                       sx={{
                         '&:hover': {
@@ -264,19 +263,19 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                     >
                       <DeleteIcon />
                     </IconButton>
-      </Grid>
-    </Grid>
-  </Box>
-);
+                  </Grid>
+                </Grid>
+              </Box>
+            );
           })}
         </Box>
 
         <Divider sx={{ my: 3 }} />
 
         {/* Total Summary */}
-        <Box sx={{ 
-          display: 'flex', 
-          justifyContent: 'space-between', 
+        <Box sx={{
+          display: 'flex',
+          justifyContent: 'space-between',
           alignItems: 'center',
           p: 2,
           bgcolor: '#f0f9ff',
