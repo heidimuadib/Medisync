@@ -168,6 +168,11 @@ app.get('/test', (req: any, res: any) => {
   });
 });
 
+// Ping endpoint for UptimeRobot monitoring (keeps Render server awake)
+app.get('/ping', (req: any, res: any) => {
+  res.status(200).send('Server alive');
+});
+
 // Test uploads directory
 app.get('/test-uploads', (req: any, res: any) => {
   try {
