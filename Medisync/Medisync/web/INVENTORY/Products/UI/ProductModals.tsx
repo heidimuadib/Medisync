@@ -5,7 +5,7 @@ import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
 
 export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories, onDeleteImage }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; onDeleteImage?: (id: string) => void; }) => {
-  const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '', reorder_point: '10', image_url: '' });
+  const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
 
@@ -18,13 +18,13 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
         subcategory: product.subcategory || '',
         supplier_id: '',
         sell_price: product.sell_price ?? '',
-        cost_price: product.cost_price ?? '',
-        reorder_point: product.reorder_point ?? '10',
+        cost_price: product.cost_price ?? '0',
+        reorder_point: product.reorder_point ?? '0',
         image_url: product.image_url || ''
       });
       setImagePreview(product.image_url || '');
     } else {
-      setForm({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '', reorder_point: '10', image_url: '' });
+      setForm({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
       setImagePreview('');
     }
     setImageFile(null);
@@ -308,35 +308,6 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
           <Grid item xs={12} sm={6}>
             <TextField
               fullWidth
-              label="Cost Price"
-              type="number"
-              value={form.cost_price}
-              onChange={e => set('cost_price', e.target.value)}
-              required
-              variant="outlined"
-              InputProps={{
-                sx: {
-                  borderRadius: 2.5,
-                  bgcolor: '#ffffff',
-                  fontSize: '0.95rem',
-                  fontWeight: 600,
-                },
-                startAdornment: <Typography sx={{ color: '#64748b', mr: 1, fontWeight: 600 }}>₱</Typography>
-              }}
-              InputLabelProps={{ shrink: true, sx: { fontWeight: 600, color: '#64748b' } }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  '& fieldset': { borderColor: 'rgba(0, 0, 0, 0.12)', borderWidth: '1.5px' },
-                  '&:hover fieldset': { borderColor: '#ef4444' },
-                  '&.Mui-focused fieldset': { borderColor: '#ef4444', borderWidth: '2px' },
-                },
-              }}
-            />
-          </Grid>
-
-          <Grid item xs={12} sm={6}>
-            <TextField
-              fullWidth
               label="Sell Price"
               type="number"
               value={form.sell_price}
@@ -358,35 +329,6 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
                   '& fieldset': { borderColor: 'rgba(0, 0, 0, 0.12)', borderWidth: '1.5px' },
                   '&:hover fieldset': { borderColor: '#10b981' },
                   '&.Mui-focused fieldset': { borderColor: '#10b981', borderWidth: '2px' },
-                },
-              }}
-            />
-          </Grid>
-
-          <Grid item xs={12} sm={6}>
-            <TextField
-              fullWidth
-              label="Reorder Point"
-              type="number"
-              value={form.reorder_point}
-              onChange={e => set('reorder_point', e.target.value)}
-              required
-              variant="outlined"
-              helperText="Minimum stock level before alert"
-              InputProps={{
-                sx: {
-                  borderRadius: 2.5,
-                  bgcolor: '#ffffff',
-                  fontSize: '0.95rem',
-                  fontWeight: 600,
-                }
-              }}
-              InputLabelProps={{ shrink: true, sx: { fontWeight: 600, color: '#64748b' } }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  '& fieldset': { borderColor: 'rgba(0, 0, 0, 0.12)', borderWidth: '1.5px' },
-                  '&:hover fieldset': { borderColor: '#f59e0b' },
-                  '&.Mui-focused fieldset': { borderColor: '#f59e0b', borderWidth: '2px' },
                 },
               }}
             />
