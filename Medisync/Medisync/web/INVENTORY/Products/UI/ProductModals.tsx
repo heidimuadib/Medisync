@@ -334,6 +334,35 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
             />
           </Grid>
 
+          <Grid item xs={12} sm={6}>
+            <TextField
+              fullWidth
+              label="Reorder Point"
+              type="number"
+              value={form.reorder_point}
+              onChange={e => set('reorder_point', e.target.value)}
+              required
+              variant="outlined"
+              helperText="Alert when stock falls below this level"
+              InputProps={{
+                sx: {
+                  borderRadius: 2.5,
+                  bgcolor: '#ffffff',
+                  fontSize: '0.95rem',
+                  fontWeight: 600,
+                }
+              }}
+              InputLabelProps={{ shrink: true, sx: { fontWeight: 600, color: '#64748b' } }}
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  '& fieldset': { borderColor: 'rgba(0, 0, 0, 0.12)', borderWidth: '1.5px' },
+                  '&:hover fieldset': { borderColor: '#3b82f6' },
+                  '&.Mui-focused fieldset': { borderColor: '#3b82f6', borderWidth: '2px' },
+                },
+              }}
+            />
+          </Grid>
+
           {/* Image Upload Section */}
           <Grid item xs={12}>
             <Box sx={{ mt: 1 }}>
