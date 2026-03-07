@@ -9,6 +9,8 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
 
+  const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace('/api', '');
+
   useEffect(() => {
     if (product) {
       setForm({
@@ -22,7 +24,17 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
         reorder_point: product.reorder_point ?? '0',
         image_url: product.image_url || ''
       });
-      setImagePreview(product.image_url || '');
+
+      // Construct full preview URL
+      if (product.image_url) {
+        if (product.image_url.startsWith('http')) {
+          setImagePreview(product.image_url);
+        } else {
+          setImagePreview(`${API_URL}${product.image_url}`);
+        }
+      } else {
+        setImagePreview('');
+      }
     } else {
       setForm({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
       setImagePreview('');

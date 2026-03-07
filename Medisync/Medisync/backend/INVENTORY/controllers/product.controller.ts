@@ -17,9 +17,9 @@ export const createProduct = async (req: Request, res: Response) => {
       try {
         const productData = { ...req.body };
 
-        // If image was uploaded, add the image URL
+        // If image was uploaded, add the Cloudinary URL
         if (req.file) {
-          productData.image_url = `/images/${req.file.filename}`;
+          productData.image_url = (req.file as any).path;
         }
 
         const product = await ProductModel.createProduct(productData);
@@ -70,9 +70,9 @@ export const updateProduct = async (req: Request, res: Response) => {
         const productData = { ...req.body };
 
 
-        // If image was uploaded, add the image URL
+        // If image was uploaded, add the Cloudinary URL
         if (req.file) {
-          productData.image_url = `/images/${req.file.filename}`;
+          productData.image_url = (req.file as any).path;
         } else {
           // Preserve old image if not uploading a new one, but only if image_url is not present in the payload
           const existing = await ProductModel.getProductById(req.params.id);
@@ -122,21 +122,8 @@ export const deleteProductImage = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'Product not found' });
     }
 
-    // Delete the physical file if it exists
-    if (product.image_url) {
-      const __filename = fileURLToPath(import.meta.url);
-      const __dirname = path.dirname(__filename);
-      const imagePath = path.join(__dirname, '../../../web/public', product.image_url);
-
-      try {
-        if (fs.existsSync(imagePath)) {
-          fs.unlinkSync(imagePath);
-        }
-      } catch (fileError) {
-        console.error('Error deleting image file:', fileError);
-        // Continue with database update even if file deletion fails
-      }
-    }
+    // Note: Cloudinary deletion requires public_id, for now we just clear the DB record
+    // We can extract public_id from URL if needed later
 
     // Update the product to remove the image_url
     const updated = await ProductModel.updateProduct(id, { image_url: null as any });

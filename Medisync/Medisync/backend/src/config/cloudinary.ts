@@ -62,4 +62,18 @@ export const avatarStorage = new CloudinaryStorage({
     },
 });
 
+// Storage for Inventory Product Images
+export const productStorage = new CloudinaryStorage({
+    cloudinary: cloudinary,
+    params: async (req, file) => {
+        return {
+            folder: 'medisync/inventory/products',
+            resource_type: 'image',
+            transformation: [{ width: 1000, height: 1000, crop: 'limit' }],
+            allowed_formats: ['jpg', 'png', 'jpeg', 'webp'],
+            public_id: `product-${Date.now()}`,
+        };
+    },
+});
+
 export default cloudinary;

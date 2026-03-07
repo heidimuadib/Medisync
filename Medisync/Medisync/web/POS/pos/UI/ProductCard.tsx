@@ -26,17 +26,19 @@ const isValidUrl = (url: string): boolean => {
   }
 };
 
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001/api').replace('/api', '');
+
 // Function to get product image
 const getProductImage = (product: Product, imageKey: number = 0): string => {
   // First try to use the image_url from database
   if (product.image_url && product.image_url.trim() !== '') {
-    // If it's already a full URL, use it as is
+    // If it's already a full URL (like Cloudinary), use it as is
     if (product.image_url.startsWith('http')) {
-      return `${product.image_url}?v=${imageKey}`;
+      return `${product.image_url}${product.image_url.includes('?') ? '&' : '?'}v=${imageKey}`;
     }
     // If it's a relative path, prepend the backend URL
-    const fullUrl = `http://localhost:3001${product.image_url}`;
-    
+    const fullUrl = `${API_URL}${product.image_url}`;
+
     // Validate URL before returning
     if (isValidUrl(fullUrl)) {
       return `${fullUrl}?v=${imageKey}`;
@@ -44,7 +46,7 @@ const getProductImage = (product: Product, imageKey: number = 0): string => {
       return placeholderImg;
     }
   }
-  
+
   // Fallback to placeholder
   return placeholderImg;
 };
@@ -57,12 +59,12 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
   const isOutOfStock = realTimeStock <= 0;
   const isLowStock = realTimeStock <= product.reorder_point && realTimeStock > 0;
   const canAddMore = realTimeStock > 0 && quantity < realTimeStock;
-  
+
   // Update tempQty when quantity prop changes
   useEffect(() => {
     setTempQty(quantity.toString());
   }, [quantity]);
-  
+
   const handleQuantityBlur = () => {
     const numQty = parseInt(tempQty, 10);
     if (isNaN(numQty) || numQty < 0) {
@@ -76,7 +78,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
     }
     setEditMode(false);
   };
-  
+
   const handleQuantityKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       handleQuantityBlur();
@@ -104,7 +106,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
   }, [socket, product.id]);
 
   return (
-    <Card sx={{ 
+    <Card sx={{
       width: '100%',
       minHeight: 320,
       borderRadius: 4,
@@ -124,7 +126,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
       }
     }}>
       {/* Product Image */}
-      <Box sx={{ 
+      <Box sx={{
         height: 260, // was 200
         position: 'relative',
         overflow: 'hidden',
@@ -137,7 +139,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
           component="img"
           image={getProductImage(product, imageKey)}
           alt={product.brand_name}
-          sx={{ 
+          sx={{
             objectFit: 'contain',
             width: '100%',
             height: 260, // was 200
@@ -149,7 +151,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
             target.src = placeholderImg;
           }}
         />
-        
+
         {/* Stock Status Badge */}
         <Chip
           label={isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock' : 'In Stock'}
@@ -158,10 +160,10 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
             position: 'absolute',
             top: 8,
             right: 8,
-            bgcolor: isOutOfStock 
-              ? '#ef4444' 
-              : isLowStock 
-                ? '#f59e0b' 
+            bgcolor: isOutOfStock
+              ? '#ef4444'
+              : isLowStock
+                ? '#f59e0b'
                 : '#10b981',
             color: '#ffffff',
             fontWeight: 600,
@@ -171,19 +173,19 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
         />
       </Box>
 
-      <CardContent sx={{ 
-        p: 2, 
-        flex: 1, 
-        display: 'flex', 
+      <CardContent sx={{
+        p: 2,
+        flex: 1,
+        display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between'
       }}>
         {/* Product Info */}
         <Box>
-          <Typography 
-            variant="h6" 
-            sx={{ 
-              fontWeight: 700, 
+          <Typography
+            variant="h6"
+            sx={{
+              fontWeight: 700,
               fontSize: '1.1rem',
               color: '#1e293b',
               mb: 0.5,
@@ -196,10 +198,10 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
           >
             {product.brand_name}
           </Typography>
-          
-          <Typography 
-            variant="body2" 
-            sx={{ 
+
+          <Typography
+            variant="body2"
+            sx={{
               color: '#64748b',
               fontSize: '0.9rem',
               mb: 1,
@@ -213,9 +215,9 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
           </Typography>
 
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-            <Typography 
-              variant="body2" 
-              sx={{ 
+            <Typography
+              variant="body2"
+              sx={{
                 color: '#64748b',
                 fontSize: '1rem',
               }}
@@ -223,9 +225,9 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
               <Box component="span" sx={{ color: '#64748b', fontWeight: 600 }}>Stock:</Box>{' '}
               <Box component="span" sx={{ color: '#1e293b', fontWeight: 800 }}>{realTimeStock}</Box>
             </Typography>
-            <Typography 
-              variant="h5" 
-              sx={{ 
+            <Typography
+              variant="h5"
+              sx={{
                 fontWeight: 900,
                 color: '#3b82f6',
                 fontSize: '1.5rem',
@@ -237,16 +239,16 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
         </Box>
 
         {/* Quantity Controls */}
-        <Box sx={{ 
-          display: 'flex', 
-          alignItems: 'center', 
+        <Box sx={{
+          display: 'flex',
+          alignItems: 'center',
           justifyContent: 'space-between',
           mt: 'auto'
         }}>
-          <IconButton 
-            onClick={onRemove} 
+          <IconButton
+            onClick={onRemove}
             disabled={quantity <= 0}
-            sx={{ 
+            sx={{
               bgcolor: 'rgba(239, 68, 68, 0.1)',
               border: '1px solid rgba(239, 68, 68, 0.3)',
               color: '#ef4444',
@@ -266,17 +268,17 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
           >
             <RemoveIcon fontSize="small" />
           </IconButton>
-          
+
           {editMode ? (
             <TextField
               value={tempQty}
               onChange={(e) => setTempQty(e.target.value)}
               onBlur={handleQuantityBlur}
               onKeyDown={handleQuantityKeyDown}
-              inputProps={{ 
+              inputProps={{
                 style: { textAlign: 'center', fontWeight: 700, fontSize: '1.2rem', padding: '4px 8px' }
               }}
-              sx={{ 
+              sx={{
                 width: 60,
                 '& .MuiOutlinedInput-root': {
                   height: 40,
@@ -297,8 +299,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
           ) : (
             <Box
               onClick={() => setEditMode(true)}
-              sx={{ 
-                fontWeight: 700, 
+              sx={{
+                fontWeight: 700,
                 fontSize: '1.2rem',
                 color: '#1e293b',
                 minWidth: 60,
@@ -315,11 +317,11 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, quantity, realTimeSt
               {quantity}
             </Box>
           )}
-          
-          <IconButton 
-            onClick={onAdd} 
+
+          <IconButton
+            onClick={onAdd}
             disabled={!canAddMore}
-            sx={{ 
+            sx={{
               bgcolor: canAddMore ? 'rgba(59, 130, 246, 0.1)' : 'rgba(156, 163, 175, 0.1)',
               border: canAddMore ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid rgba(156, 163, 175, 0.3)',
               color: canAddMore ? '#3b82f6' : '#9ca3af',
