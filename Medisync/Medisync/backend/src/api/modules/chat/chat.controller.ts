@@ -612,10 +612,10 @@ export const sendMessage = async (req: Request, res: Response) => {
   try {
     let receiverId = (req.body.receiverId || req.body.receiver_id) as string;
     const content = (req.body.content || req.body.messageText) as string;
-    const image_url = req.body.image_url as string | undefined;
-    const video_url = req.body.video_url as string | undefined;
-    const file_url = req.body.file_url as string | undefined;
-    const file_name = req.body.file_name as string | undefined;
+    const image_url = (req.body.image_url || req.body.imageUrl) as string | undefined;
+    const video_url = (req.body.video_url || req.body.videoUrl) as string | undefined;
+    const file_url = (req.body.file_url || req.body.fileUrl) as string | undefined;
+    const file_name = (req.body.file_name || req.body.fileName) as string | undefined;
     // Audio payload (from mobile emits audioUrl & audio_url + optional duration)
     const audio_url = (req.body.audioUrl || req.body.audio_url) as string | undefined;
     const audio_duration = req.body.duration ? Number(req.body.duration) : undefined;

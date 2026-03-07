@@ -9,6 +9,7 @@ import {
     Dimensions,
     Platform,
     Linking,
+    Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Message } from '../../types/chat.types';
@@ -158,18 +159,38 @@ export default function ConversationDetails({
                                 files.map((item, idx) => (
                                     <TouchableOpacity
                                         key={item.id + idx}
-                                        style={styles.listItem}
+                                        style={[styles.listItem, { backgroundColor: '#f9fafb', padding: 12, borderRadius: 12, marginBottom: 8, borderBottomWidth: 0 }]}
                                         onPress={() => {
                                             const url = resolveMediaUrl(item.fileUrl);
-                                            if (url) Linking.openURL(url);
+                                            if (url) {
+                                                if (Platform.OS === 'web') {
+                                                    window.open(url, '_blank');
+                                                } else {
+                                                    Alert.alert(
+                                                        'Download Document',
+                                                        `Do you want to download and open "${item.fileName || 'this document'}" outside the app?`,
+                                                        [
+                                                            { text: 'Cancel', style: 'cancel' },
+                                                            { text: 'Download / Open', onPress: () => Linking.openURL(url) }
+                                                        ]
+                                                    );
+                                                }
+                                            }
                                         }}
                                     >
-                                        <View style={styles.fileIcon}>
-                                            <Ionicons name="document-text" size={24} color="#0084ff" />
+                                        <View style={[styles.fileIcon, { backgroundColor: '#e0f2fe' }]}>
+                                            <Ionicons name={
+                                                String(item.fileName || '').toLowerCase().endsWith('.pdf') ? "document-text" : "document-attach"
+                                            } size={24} color="#0084ff" />
                                         </View>
-                                        <Text style={styles.fileName} numberOfLines={1}>
-                                            {item.fileName || 'Attached file'}
-                                        </Text>
+                                        <View style={{ flex: 1, marginLeft: 12 }}>
+                                            <Text style={[styles.fileName, { fontWeight: '700', marginLeft: 0 }]} numberOfLines={1}>
+                                                {item.fileName || 'Attached file'}
+                                            </Text>
+                                            <Text style={{ fontSize: 11, color: '#6b7280', marginTop: 2 }}>
+                                                {(item.fileName?.split('.').pop()?.toUpperCase() || 'FILE')} • Tap to view/download
+                                            </Text>
+                                        </View>
                                     </TouchableOpacity>
                                 ))
                             ) : (

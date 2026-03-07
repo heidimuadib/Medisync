@@ -93,7 +93,16 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 					const match = contentString.match(/(\/uploads\/chat-audio\/[^\s]+)/);
 					return match ? match[1] : undefined;
 				})();
-				const audioUrl = m.audioUrl || (m as any).audio_url || (m as any).audio || audioFromContent;
+
+				const mapped: Message = {
+					...m,
+					audioUrl: m.audioUrl || (m as any).audio_url || (m as any).audio || audioFromContent,
+					videoUrl: m.videoUrl || (m as any).video_url,
+					imageUrl: m.imageUrl || (m as any).image_url,
+					fileUrl: m.fileUrl || (m as any).file_url,
+					fileName: m.fileName || (m as any).file_name,
+				};
+
 				if (
 					user?.role === 'STAFF' &&
 					m.sentViaStaffId &&
@@ -102,16 +111,16 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				) {
 					const senderIdStr = String(m.senderId);
 					if (senderIdStr === contactIdStr) {
-						return { ...m, receiverId: String(user.id) };
+						mapped.receiverId = String(user.id);
 					} else if (senderIdStr !== String(user.id)) {
-						return { ...m, receiverId: contactIdStr };
+						mapped.receiverId = contactIdStr;
 					}
 				}
 				// Fallback: if receiverId missing from API, assume the other party in this chat
-				if (!m.receiverId && contactIdStr) {
-					return { ...m, receiverId: contactIdStr, audioUrl, videoUrl: m.videoUrl || (m as any).video_url };
+				if (!mapped.receiverId && contactIdStr) {
+					mapped.receiverId = contactIdStr;
 				}
-				return { ...m, audioUrl, videoUrl: m.videoUrl || (m as any).video_url };
+				return mapped;
 			});
 
 			const sortedMessages = dedupeAndSort(newMessages);

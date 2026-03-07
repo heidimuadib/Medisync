@@ -16,6 +16,7 @@ import {
   Modal,
   Linking,
   useWindowDimensions,
+  Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -100,24 +101,36 @@ const VideoMessage = React.memo(({ videoUrl, resolveMediaUrl }: { videoUrl: stri
 });
 
 const MessageItem = React.memo((props: any) => {
-  const { m, mine, senderName, senderAvatar, timeDisplay, resolveMediaUrl, setPreviewImage, onLongPress } = props;
+  const { m, mine, senderName, senderAvatar, timeDisplay, resolveMediaUrl, setPreviewImage, onLongPress, onVideoCall, onAudioCall, isSequence, isLastInSequence, showAvatar } = props;
   const isImageOnly = !!(m.imageUrl && !m.content && !m.audioUrl && !m.fileUrl && !m.videoUrl);
   const isVideoOnly = !!(m.videoUrl && !m.content && !m.audioUrl && !m.fileUrl && !m.imageUrl);
+  const isAudioOnly = !!(m.audioUrl && !m.content && !m.fileUrl && !m.imageUrl && !m.videoUrl);
+  const isFileOnly = !!(m.fileUrl && !m.content && !m.audioUrl && !m.imageUrl && !m.videoUrl);
+  const isCallLog = !!(m.content && m.content.toLowerCase().includes('call ended'));
   const isMediaOnly = isImageOnly || isVideoOnly;
+  const isSpecial = isMediaOnly || isFileOnly || isAudioOnly || isCallLog;
   const isEdited = !!m.isEdited;
 
+  // Messenger-style bubble grouping radiuses
   const bubbleRadius = {
-    borderTopRightRadius: mine ? 4 : 18,
-    borderTopLeftRadius: mine ? 18 : 4,
-    borderBottomRightRadius: mine ? 4 : 18,
-    borderBottomLeftRadius: mine ? 18 : 4,
+    borderTopRightRadius: mine ? (isSequence ? 4 : 18) : 18,
+    borderTopLeftRadius: !mine ? (isSequence ? 4 : 18) : 18,
+    borderBottomRightRadius: mine ? (isLastInSequence ? 18 : 4) : 18,
+    borderBottomLeftRadius: !mine ? (isLastInSequence ? 18 : 4) : 18,
   };
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginVertical: 4 }}>
+    <View style={{
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      marginTop: isSequence ? 1 : 10,
+      marginBottom: isLastInSequence ? 1 : 0,
+    }}>
       {!mine && (
-        <View style={{ marginLeft: 0, marginRight: -2, marginBottom: 4 }}>
-          <MessageAvatar name={senderName} src={senderAvatar} size={32} />
+        <View style={{ width: 36, marginRight: 2 }}>
+          {showAvatar && (
+            <MessageAvatar name={senderName} src={senderAvatar} size={30} />
+          )}
         </View>
       )}
       <TouchableOpacity
@@ -128,19 +141,23 @@ const MessageItem = React.memo((props: any) => {
         <View style={[
           styles.bubble,
           {
-            backgroundColor: isMediaOnly ? 'transparent' : (mine ? '#0084ff' : '#f0f0f0'),
-            paddingHorizontal: 0,
-            paddingVertical: 0,
+            backgroundColor: isMediaOnly ? 'transparent' : (mine ? '#0084ff' : '#f0f2f5'),
+            // Remove bubble background for special types that define their own background
+            paddingHorizontal: isSpecial ? 0 : 3,
+            paddingVertical: isSpecial ? 0 : 3,
+            borderRadius: isCallLog ? 20 : 18,
+            // Files and Media should not have the blue/gray bubble container background
+            ...(isFileOnly || isMediaOnly || isCallLog ? { backgroundColor: 'transparent', elevation: 0, shadowOpacity: 0, borderWidth: 0 } : {}),
             overflow: 'hidden',
           },
-          bubbleRadius,
+          !isCallLog && bubbleRadius,
           isMediaOnly && { elevation: 0, shadowOpacity: 0 }
         ]}>
           {m.imageUrl && (
             <TouchableOpacity onPress={() => setPreviewImage(resolveMediaUrl(m.imageUrl) || null)}>
               <Image
                 source={{ uri: resolveMediaUrl(m.imageUrl) || '' }}
-                style={{ width: 240, height: 240, backgroundColor: '#e5e7eb' }}
+                style={{ width: 220, height: 220, backgroundColor: '#e5e7eb', borderRadius: 16 }}
                 resizeMode="cover"
               />
             </TouchableOpacity>
@@ -151,53 +168,166 @@ const MessageItem = React.memo((props: any) => {
           )}
 
           <View style={{
-            paddingHorizontal: isMediaOnly ? 0 : 12,
-            paddingVertical: isMediaOnly ? 0 : 8,
-            paddingTop: (m.imageUrl && m.content) ? 4 : (isMediaOnly ? 0 : 8),
-            position: isMediaOnly ? 'absolute' : 'relative',
-            bottom: isMediaOnly ? 0 : undefined,
-            right: isMediaOnly ? 0 : undefined,
-            backgroundColor: isMediaOnly ? 'rgba(0,0,0,0.35)' : 'transparent',
-            paddingRight: isMediaOnly ? 8 : 12,
-            paddingLeft: isMediaOnly ? 8 : 12,
-            borderBottomRightRadius: mine ? 4 : 18,
-            borderBottomLeftRadius: mine ? 18 : 4,
+            paddingHorizontal: isSpecial ? 0 : 10,
+            paddingVertical: isSpecial ? 0 : 6,
+            minWidth: m.fileUrl ? 180 : (m.audioUrl ? 160 : 0),
           }}>
             {m.audioUrl ? (
-              <VoiceMessage uri={resolveMediaUrl(m.audioUrl) || ''} duration={m.duration} mine={mine} />
+              <View style={{
+                backgroundColor: mine ? '#0084ff' : '#f0f2f5',
+                paddingHorizontal: 12,
+                borderRadius: 18,
+                paddingVertical: 2,
+              }}>
+                <VoiceMessage uri={resolveMediaUrl(m.audioUrl) || ''} duration={m.duration} mine={mine} />
+              </View>
             ) : null}
 
             {m.fileUrl && !m.videoUrl ? (
               <TouchableOpacity
-                style={styles.fileContainer}
+                style={[
+                  styles.fileContainer,
+                  {
+                    backgroundColor: mine ? '#0084ff' : '#fff',
+                    borderColor: mine ? 'transparent' : '#e5e7eb',
+                    borderWidth: 1,
+                    padding: 10,
+                    borderRadius: 16,
+                    marginBottom: m.content ? 8 : 0,
+                  }
+                ]}
                 onPress={() => {
                   const url = resolveMediaUrl(m.fileUrl);
-                  if (url) Linking.openURL(url);
+                  if (url) {
+                    if (Platform.OS === 'web') {
+                      window.open(url, '_blank');
+                    } else {
+                      Alert.alert(
+                        'Download Document',
+                        `Do you want to download and open "${m.fileName || 'this document'}" outside the app?`,
+                        [
+                          { text: 'Cancel', style: 'cancel' },
+                          { text: 'Download / Open', onPress: () => Linking.openURL(url) }
+                        ]
+                      );
+                    }
+                  }
                 }}
               >
-                <Ionicons name="document-text" size={24} color={mine ? 'white' : '#0084ff'} />
-                <Text style={[styles.fileName, { color: mine ? 'white' : '#1f2937' }]} numberOfLines={1}>
-                  {m.fileName || 'Attached document'}
-                </Text>
+                <View style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 8,
+                  backgroundColor: mine ? 'rgba(255,255,255,0.2)' : '#e0f2fe',
+                  justifyContent: 'center',
+                  alignItems: 'center'
+                }}>
+                  <Ionicons
+                    name={
+                      String(m.fileName || '').toLowerCase().endsWith('.pdf') ? "document-text" :
+                        String(m.fileName || '').toLowerCase().match(/\.(doc|docx)$/) ? "document" :
+                          String(m.fileName || '').toLowerCase().match(/\.(xls|xlsx)$/) ? "grid" :
+                            "document-attach"
+                    }
+                    size={22}
+                    color={mine ? 'white' : '#0084ff'}
+                  />
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '700',
+                      color: mine ? 'white' : '#1f2937',
+                    }}
+                    numberOfLines={1}
+                  >
+                    {(m.fileName && m.fileName.trim() !== '') ? m.fileName : 'Document'}
+                  </Text>
+                  <Text style={{
+                    fontSize: 10,
+                    color: mine ? 'rgba(255,255,255,0.7)' : '#6b7280',
+                    marginTop: 1
+                  }}>
+                    {String(m.fileName || '').split('.').pop()?.toUpperCase() || 'FILE'} • Tap to view
+                  </Text>
+                </View>
               </TouchableOpacity>
             ) : null}
 
-            {m.content ? (
-              <View>
-                <Text style={{ color: mine ? 'white' : '#374151', fontSize: 15, lineHeight: 20 }}>
-                  {m.content}
-                </Text>
-                {isEdited && (
-                  <Text style={{
-                    color: mine ? 'rgba(255,255,255,0.7)' : '#9ca3af',
-                    fontSize: 10,
-                    fontStyle: 'italic',
-                    marginTop: 2,
-                    alignSelf: 'flex-start'
+            {isCallLog ? (
+              <View style={{
+                backgroundColor: '#f3f4f6',
+                padding: 8,
+                borderRadius: 16,
+                width: 160,
+                alignItems: 'center',
+              }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', marginBottom: 6 }}>
+                  <View style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    backgroundColor: '#9ca3af',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    marginRight: 8
                   }}>
-                    edited
+                    <Ionicons
+                      name={m.content.toLowerCase().includes('video') ? "videocam" : "call"}
+                      size={18}
+                      color="white"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontWeight: '700', fontSize: 12, color: '#1f2937' }}>
+                      {m.content.toLowerCase().includes('video') ? 'Video call' : 'Audio call'}
+                    </Text>
+                    <Text style={{ fontSize: 10, color: '#6b7280' }}>
+                      {m.duration ? `${Math.floor(m.duration / 60)}m ${m.duration % 60}s` : (m.content || 'Ended')}
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  onPress={() => m.content.toLowerCase().includes('video') ? onVideoCall?.() : onAudioCall?.()}
+                  style={{
+                    backgroundColor: 'white',
+                    width: '100%',
+                    paddingVertical: 5,
+                    borderRadius: 8,
+                    alignItems: 'center',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.05,
+                    shadowRadius: 1,
+                    elevation: 1,
+                  }}
+                >
+                  <Text style={{ fontWeight: '600', fontSize: 11, color: '#1f2937' }}>Call again</Text>
+                </TouchableOpacity>
+              </View>
+            ) : m.content ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={{
+                    color: mine ? 'white' : '#1f2937',
+                    fontSize: 15,
+                    lineHeight: 20,
+                  }}>
+                    {m.content}
                   </Text>
-                )}
+                  {isEdited && (
+                    <Text style={{
+                      color: mine ? 'rgba(255,255,255,0.7)' : '#9ca3af',
+                      fontSize: 10,
+                      fontStyle: 'italic',
+                      marginTop: 2,
+                      alignSelf: 'flex-start'
+                    }}>
+                      edited
+                    </Text>
+                  )}
+                </View>
               </View>
             ) : null}
 
@@ -205,8 +335,8 @@ const MessageItem = React.memo((props: any) => {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'flex-end',
-              marginTop: isMediaOnly ? 0 : 4,
-              marginBottom: 2
+              marginTop: isMediaOnly ? 0 : 6,
+              marginBottom: 0
             }}>
               {timeDisplay ? (
                 <Text style={{
@@ -228,8 +358,8 @@ const MessageItem = React.memo((props: any) => {
             </View>
           </View>
         </View>
-      </TouchableOpacity>
-    </View>
+      </TouchableOpacity >
+    </View >
   );
 }, (prev, next) => {
   return prev.m.id === next.m.id &&
@@ -299,6 +429,8 @@ export default function ChatLayout({
       secureStorage.getItem('access_token').then(t => setToken(t || undefined));
     });
   }, []);
+
+  const reversedMessages = React.useMemo(() => [...messages].reverse(), [messages]);
 
   // Use token for voice uploads
   const { isRecording, recordingDuration, startRecording, stopRecording, cancelRecording } = useVoiceRecorder(
@@ -523,25 +655,42 @@ export default function ChatLayout({
       }}>
         <FlatList
           ref={listRef}
-          data={[...messages].reverse()}
+          data={reversedMessages}
           inverted
           keyExtractor={(m) => `${m.id}`}
-          ListEmptyComponent={null}
-          ListHeaderComponent={null}
-          renderItem={({ item: m }) => {
+          renderItem={({ item: m, index }: { item: Message, index: number }) => {
             const isDoctor = user?.role === 'DOCTOR';
             const isStaff = user?.role === 'STAFF';
             const isPatient = user?.role === 'PATIENT';
 
-            // Determine if message is "mine" (right side) using simple rules:
-            // - Right if I sent it
-            // - Doctor view: right if selected staff sent it (acting on my behalf)
-            // - Staff view: right if doctor sent to patient via me (viaStaff = me AND receiver is NOT me)
-            const mine = (
-              String(m.senderId) === String(userId)
-              || (isDoctor && selectedStaffId && String(m.senderId) === String(selectedStaffId))
-              || (isStaff && !!m.sentViaStaffId && String(m.sentViaStaffId) === String(userId) && String(m.receiverId) !== String(userId))
+            // Neighbor messages in time:
+            // Inverted list: index 0 is latest.
+            // data[index + 1] is OLDER (before in time)
+            // data[index - 1] is NEWER (after in time)
+            const prevM = reversedMessages[index + 1]; // Older
+            const nextM = reversedMessages[index - 1]; // Newer
+
+            const getMine = (msg: Message) => (
+              String(msg.senderId) === String(userId)
+              || (isDoctor && selectedStaffId && String(msg.senderId) === String(selectedStaffId))
+              || (isStaff && !!msg.sentViaStaffId && String(msg.sentViaStaffId) === String(userId) && String(msg.receiverId) !== String(userId))
             );
+
+            const mine = getMine(m);
+            const prevMine = prevM ? getMine(prevM) : null;
+            const nextMine = nextM ? getMine(nextM) : null;
+
+            // Gap logic: same sender AND within 5 mins
+            const getGap = (m1: Message, m2: Message) => {
+              if (!m1 || !m2) return 999999;
+              return Math.abs(new Date(m1.timestamp || '').getTime() - new Date(m2.timestamp || '').getTime()) / 1000 / 60;
+            };
+
+            const isSequence = prevM && prevMine === mine && getGap(m, prevM) < 5;
+            const isLastInSequence = !nextM || nextMine !== mine || getGap(m, nextM) > 5;
+
+            // Only show avatar for the LATEST message in a sequence of "others"
+            const showAvatar = !mine && isLastInSequence;
 
             const timeDisplay = formatTime(m.timestamp || '');
 
@@ -569,10 +718,15 @@ export default function ChatLayout({
                 resolveMediaUrl={resolveMediaUrl}
                 setPreviewImage={setPreviewImage}
                 onLongPress={handleLongPress}
+                onVideoCall={onVideoCall}
+                onAudioCall={onAudioCall}
+                isSequence={isSequence}
+                isLastInSequence={isLastInSequence}
+                showAvatar={showAvatar}
               />
             );
           }}
-          extraData={messagesKey}
+          extraData={[messagesKey, messages]}
           onScroll={handleListScroll}
           scrollEventThrottle={16}
           onContentSizeChange={handleListContentSizeChange}
