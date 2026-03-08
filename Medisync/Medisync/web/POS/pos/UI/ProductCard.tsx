@@ -37,9 +37,10 @@ const getProductImage = (product: Product, imageKey: number = 0): string => {
       return `${product.image_url}${product.image_url.includes('?') ? '&' : '?'}v=${imageKey}`;
     }
     // If it's a relative path, prepend the backend URL
-    const fullUrl = `${API_URL}${product.image_url}`;
+    const imagePath = product.image_url.startsWith('/') ? product.image_url : `/${product.image_url}`;
+    const fullUrl = `${API_URL}${imagePath}`;
 
-    // Validate URL before returning
+    // Check if the URL is valid
     if (isValidUrl(fullUrl)) {
       return `${fullUrl}?v=${imageKey}`;
     } else {

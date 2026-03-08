@@ -19,10 +19,19 @@ export const createProduct = async (req: Request, res: Response) => {
 
         // If image was uploaded, add the Cloudinary URL
         if (req.file) {
-          productData.image_url = (req.file as any).path;
+          // multer-storage-cloudinary usually puts the URL in path
+          const file = req.file as any;
+          productData.image_url = file.path || file.secure_url || file.url;
+          console.log('Product Image Uploaded to Cloudinary:', {
+            path: file.path,
+            secure_url: file.secure_url,
+            url: file.url,
+            saved_url: productData.image_url
+          });
         }
 
         const product = await ProductModel.createProduct(productData);
+        console.log('Created product with image_url:', product.image_url);
 
         // Emit socket event for real-time product updates
         if (io) {
@@ -72,7 +81,14 @@ export const updateProduct = async (req: Request, res: Response) => {
 
         // If image was uploaded, add the Cloudinary URL
         if (req.file) {
-          productData.image_url = (req.file as any).path;
+          const file = req.file as any;
+          productData.image_url = file.path || file.secure_url || file.url;
+          console.log('Product Image Updated on Cloudinary:', {
+            path: file.path,
+            secure_url: file.secure_url,
+            url: file.url,
+            saved_url: productData.image_url
+          });
         } else {
           // Preserve old image if not uploading a new one, but only if image_url is not present in the payload
           const existing = await ProductModel.getProductById(req.params.id);
