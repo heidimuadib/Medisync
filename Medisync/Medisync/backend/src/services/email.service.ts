@@ -55,9 +55,19 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
     console.log('Email sent successfully to:', options.to, 'Message ID:', info.messageId);
     return true;
   } catch (error: any) {
+  // Dev‑only detailed logging – prints full SMTP error information
+  if (process.env.NODE_ENV !== 'production') {
+    console.error('❌ Failed to send email (detailed):', {
+      message: error.message,
+      code: error.code,
+      response: error.response,
+      stack: error.stack,
+    });
+  } else {
     console.error('Failed to send email:', error);
-    return false;
   }
+  return false;
+}
 };
 
 // Email verification template

@@ -15,6 +15,30 @@ import { ToastProvider } from './src/context/ToastContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { MaterialIcons } from '@expo/vector-icons';
 import { AppTheme } from './src/theme/AppTheme';
+import axios from 'axios';
+
+// Add global axios interceptor for local debugging
+axios.interceptors.request.use(request => {
+  console.log(`[Axios Request] ${request.method?.toUpperCase()} ${request.url}`);
+  if (request.data) {
+    console.log('[Axios Request Data]', JSON.stringify(request.data, null, 2));
+  }
+  return request;
+});
+
+axios.interceptors.response.use(
+  response => {
+    console.log(`[Axios Response] ${response.status} ${response.config.url}`);
+    return response;
+  },
+  error => {
+    console.log(`[Axios Error] ${error.response?.status} on ${error.config?.url}`);
+    if (error.response?.data) {
+      console.log('[Axios Error Data]', JSON.stringify(error.response.data, null, 2));
+    }
+    return Promise.reject(error);
+  }
+);
 
 // Preload MaterialIcons globally to prevent async loading
 const IconPreloader: React.FC = () => {
