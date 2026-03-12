@@ -15,6 +15,10 @@ const createTransporter = async () => {
   const user = process.env.SMTP_USER || process.env.EMAIL_USER;
   const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
 
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(`[SMTP Debug] Attempting connection to ${host}:${port} as ${user}`);
+  }
+
   return nodemailer.createTransport({
     host,
     port,
@@ -55,19 +59,18 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
     console.log('Email sent successfully to:', options.to, 'Message ID:', info.messageId);
     return true;
   } catch (error: any) {
-  // Dev‑only detailed logging – prints full SMTP error information
-  if (process.env.NODE_ENV !== 'production') {
-    console.error('❌ Failed to send email (detailed):', {
-      message: error.message,
+    const host = process.env.SMTP_HOST || process.env.EMAIL_HOST;
+    const port = process.env.SMTP_PORT || process.env.EMAIL_PORT || '587';
+    
+    console.error('❌ Failed to send email:', {
+      error: error.message,
       code: error.code,
-      response: error.response,
-      stack: error.stack,
+      attemptedHost: host,
+      attemptedPort: port,
+      command: error.command
     });
-  } else {
-    console.error('Failed to send email:', error);
+    return false;
   }
-  return false;
-}
 };
 
 // Email verification template
