@@ -1,6 +1,7 @@
 import { google } from "googleapis";
 import readline from "readline";
 
+// Your Google OAuth2 Credentials
 const CLIENT_ID = "926860185031-6j6sh6uqhl63ihh0uev370bcmq38d2ei.apps.googleusercontent.com";
 const CLIENT_SECRET = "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";
 const REDIRECT_URI = "http://localhost";
@@ -16,7 +17,7 @@ const SCOPES = ["https://www.googleapis.com/auth/gmail.send"];
 const authUrl = oauth2Client.generateAuthUrl({
   access_type: "offline",
   scope: SCOPES,
-  prompt: "consent", // Force consent to ensure we get a refresh token
+  prompt: "consent", 
 });
 
 console.log("\n1. Visit this URL in your browser:");
@@ -50,4 +51,3 @@ rl.question("\nPaste the authorization code here: ", async (input) => {
     rl.close();
   }
 });
-

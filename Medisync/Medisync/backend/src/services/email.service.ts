@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import { google } from 'googleapis';
 import { config } from '../config/index.js';
 
 interface EmailOptions {
@@ -8,92 +8,74 @@ interface EmailOptions {
   text?: string;
 }
 
-// Create transporter
-const createTransporter = async () => {
-  const user = process.env.SMTP_USER || process.env.EMAIL_USER;
+/**
+ * Sends email using Gmail REST API (most reliable for Render/Cloud)
+ * This avoids all SMTP port (587/465) timeout issues.
+ */
+const sendViaGmailAPI = async (options: EmailOptions): Promise<boolean> => {
+  try {
+    const user = process.env.SMTP_USER || process.env.EMAIL_USER;
+    const from = process.env.FROM_EMAIL || user;
+    
+    const auth = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET
+    );
 
-  // Use OAuth2 if refresh token is available - FORCING PORT 465 FOR RENDER
-  if (process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
-    console.log(`[SMTP Debug] Using OAuth2 with Port 465 for ${user}`);
-    return nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true, // Use SSL
-      auth: {
-        type: 'OAuth2',
-        user,
-        clientId: process.env.GOOGLE_CLIENT_ID,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
+    auth.setCredentials({
+      refresh_token: process.env.GOOGLE_REFRESH_TOKEN
+    });
+
+    const gmail = google.gmail({ version: 'v1', auth });
+
+    // Create RFC 2822 formatted email
+    const utf8Subject = `=?utf-8?B?${Buffer.from(options.subject).toString('base64')}?=`;
+    const messageParts = [
+      `From: ${from}`,
+      `To: ${options.to}`,
+      `Content-Type: text/html; charset=utf-8`,
+      `MIME-Version: 1.0`,
+      `Subject: ${utf8Subject}`,
+      '',
+      options.html,
+    ];
+    const message = messageParts.join('\n');
+
+    // The body needs to be base64url encoded
+    const encodedMessage = Buffer.from(message)
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+    await gmail.users.messages.send({
+      userId: 'me',
+      requestBody: {
+        raw: encodedMessage,
       },
     });
-  }
 
-  // Fallback to standard SMTP
-  const host = process.env.SMTP_HOST || process.env.EMAIL_HOST || 'smtp.gmail.com';
-  const port = parseInt(process.env.SMTP_PORT || process.env.EMAIL_PORT || '587');
-  const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
-
-  console.log(`[SMTP Debug] Using fallback SMTP for ${host}:${port}`);
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure: (port === 465),
-    auth: {
-      user,
-      pass,
-    },
-  });
-};
-
-
-
-
-// Send email
-export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
-  try {
-    const host = process.env.SMTP_HOST || process.env.EMAIL_HOST;
-    const user = process.env.SMTP_USER || process.env.EMAIL_USER;
-    const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
-    const from = process.env.FROM_EMAIL || user;
-
-    // Check if configuration exists
-    const isOAuth = !!(process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-    if (!user || (!pass && !isOAuth) || !from) {
-      console.error('Email configuration missing. Please check your environment variables.');
-      return false;
-    }
-
-    const transporter = await createTransporter();
-    
-    const mailOptions = {
-      from: from,
-      to: options.to,
-      subject: options.subject,
-      html: options.html,
-      text: options.text || options.html.replace(/<[^>]*>/g, ''), // Strip HTML for text version
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    
-    console.log('Email sent successfully to:', options.to, 'Message ID:', info.messageId);
+    console.log('✅ Email sent via Gmail REST API to:', options.to);
     return true;
   } catch (error: any) {
-    const host = process.env.SMTP_HOST || process.env.EMAIL_HOST;
-    const port = process.env.SMTP_PORT || process.env.EMAIL_PORT || '587';
-    
-    console.error('❌ Failed to send email full error:', error);
-    console.error('❌ Failed to send email summary:', {
-      error: error.message,
-      code: error.code,
-      response: error.response,
-      attemptedHost: host,
-      attemptedPort: port,
-      command: error.command
-    });
+    console.error('❌ Gmail REST API Error:', error.message);
     return false;
   }
 };
+
+// Send email
+export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
+  // We are now committed to using the Gmail REST API for reliability on Render.
+  // This bypasses all SMTP port restrictions and connection timeout issues.
+  if (process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+    return sendViaGmailAPI(options);
+  }
+
+  console.error('❌ Email configuration missing: GOOGLE_REFRESH_TOKEN, GOOGLE_CLIENT_ID, or GOOGLE_CLIENT_SECRET.');
+  return false;
+};
+
+
 
 
 // Email verification template
