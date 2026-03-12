@@ -45,7 +45,12 @@ export const initiateSignup = async (email: string) => {
   const tempUserData = { email, verificationToken, verificationExpires, createdAt: new Date() };
   global.tempUsers = global.tempUsers || new Map();
   global.tempUsers.set(email, tempUserData);
-  await sendVerificationEmail(email, verificationToken, 'User');
+  
+  const emailSent = await sendVerificationEmail(email, verificationToken, 'User');
+  if (!emailSent) {
+    throw new Error('Failed to send verification email. Please contact support or try again later.');
+  }
+  
   return { message: 'Verification code sent to your email. Please check and enter the code.', email };
 };
 
@@ -160,7 +165,16 @@ export const register = async (userData: any) => {
     }
   }
   
-  await sendVerificationEmail(user.email, verificationToken, 'User');
+  const emailSent = await sendVerificationEmail(user.email, verificationToken, 'User');
+  if (!emailSent) {
+    // We don't necessarily want to fail registration if the user is already created,
+    // but we should at least log it or inform the user they need to resend it.
+    return { 
+      user: { id: user.id, email: user.email, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url }, 
+      message: 'Registration successful, but we failed to send the verification email. Please try resending it from the login screen.' 
+    };
+  }
+  
   return { user: { id: user.id, email: user.email, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url }, message: 'Registration successful. Please check your email for verification code.' };
 };
 
@@ -193,7 +207,12 @@ export const requestPasswordReset = async (email: string) => {
   const resetToken = generateVerificationCode();
   const resetTokenExpires = new Date(Date.now() + 15 * 60 * 1000);
   await updateUser(user.id, { reset_password_token: resetToken, reset_password_expires: resetTokenExpires });
-  await sendPasswordResetEmail(user.email, resetToken, (user as any).first_name || '');
+  
+  const emailSent = await sendPasswordResetEmail(user.email, resetToken, (user as any).first_name || '');
+  if (!emailSent) {
+    throw new Error('Failed to send password reset email. Please try again later.');
+  }
+  
   return { message: 'If an account with that email exists, a password reset link has been sent.' };
 };
 
@@ -220,7 +239,12 @@ export const resendVerificationEmail = async (email: string) => {
   const verificationToken = generateVerificationCode();
   const verificationExpires = new Date(Date.now() + 15 * 60 * 1000);
   await updateUser(user.id, { email_verification_token: verificationToken, email_verification_expires: verificationExpires });
-  await sendVerificationEmail(user.email, verificationToken, (user as any).first_name || '');
+  
+  const emailSent = await sendVerificationEmail(user.email, verificationToken, (user as any).first_name || '');
+  if (!emailSent) {
+    throw new Error('Failed to send verification email. Please try again later.');
+  }
+  
   return { message: 'Verification email sent successfully.' };
 };
 

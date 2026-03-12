@@ -244,83 +244,103 @@ export default function StaffAppointmentScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }]}>
-      {/* ── Header & Stats Wrapper ── */}
-      <View style={styles.headerStatsContainer}>
-        {/* ── Header ── */}
-        <View style={styles.pageHeader}>
-          <View>
-            <Text style={styles.pageTitle}>Appointment Management</Text>
-            <Text style={styles.pageSubtitle}>Monitor and manage upcoming consultations</Text>
+    <View
+      style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 0) : 0 }]}
+      {...(Platform.OS === 'web' ? { className: 'staff-appointments-root' } as any : {})}
+    >
+      {Platform.OS === 'web' && (
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          .staff-appointments-root {
+            max-width: 1165px !important;
+            width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+          }
+        ` }} />
+      )}
+      <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
+        <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
+          {/* ── Header & Stats Wrapper ── */}
+          <View style={styles.headerStatsContainer}>
+            {/* ── Header ── */}
+            <View style={styles.pageHeader}>
+              <View>
+                <Text style={styles.pageTitle}>Appointment Management</Text>
+                <Text style={styles.pageSubtitle}>Monitor and manage upcoming consultations</Text>
+              </View>
+            </View>
+
+            {/* Stats Overview */}
+            <AppointmentStats
+              stats={overallStats || stats}
+              loading={loading}
+              userRole={UserRole.STAFF}
+              variant="compact"
+              onStatPress={handleStatPress}
+            />
           </View>
-        </View>
 
-        {/* Stats Overview */}
-        <AppointmentStats
-          stats={overallStats || stats}
-          loading={loading}
-          userRole={UserRole.STAFF}
-          variant="compact"
-          onStatPress={handleStatPress}
-        />
-      </View>
+          {/* ── Persistence Filters Section ── */}
+          <View style={styles.fixedFilters}>
+            <AppointmentFiltersComponent
+              filters={filters}
+              onFiltersChange={handleFiltersChange}
+              onReset={() => setFilters({
+                status: AppointmentStatus.PENDING,
+                dateFrom: `${initialYearValue}-01-01`,
+                dateTo: `${initialYearValue}-12-31`,
+              })}
+              loading={loading}
+              userRole={UserRole.STAFF}
+              onViewModeChange={handleViewModeChange}
+              onMonthYearChange={handleMonthYearChange}
+              onCreateAppointment={handleCreateAppointment}
+            />
+          </View>
 
-      {/* ── Persistence Filters Section ── */}
-      <View style={styles.fixedFilters}>
-        <AppointmentFiltersComponent
-          filters={filters}
-          onFiltersChange={handleFiltersChange}
-          onReset={() => setFilters({
-            status: AppointmentStatus.PENDING,
-            dateFrom: `${initialYearValue}-01-01`,
-            dateTo: `${initialYearValue}-12-31`,
-          })}
-          loading={loading}
-          userRole={UserRole.STAFF}
-          onViewModeChange={handleViewModeChange}
-          onMonthYearChange={handleMonthYearChange}
-          onCreateAppointment={handleCreateAppointment}
-        />
-      </View>
+          {/* Appointments View Container */}
+          <View style={styles.viewContainer}>
+            {/* Appointments List - Hide when in calendar view */}
+            <View style={[
+              styles.contentWrapper,
+              viewMode !== 'card' && styles.hiddenView
+            ]}>
+              <AppointmentList
+                appointments={appointments}
+                loading={loading}
+                onAppointmentPress={(appointment) => handleAppointmentPress(appointment as StaffAppointment)}
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
+                userRole={UserRole.STAFF}
+                variant="list"
+                emptyMessage="No appointments found"
+                showFilters={false}
+                filters={filters}
+                onFiltersChange={handleFiltersChange}
+                onCreateAppointment={handleCreateAppointment}
+                onViewModeChange={handleViewModeChange}
+                onMonthYearChange={handleMonthYearChange}
+              />
+            </View>
 
-      {/* Appointments View Container */}
-      <View style={styles.viewContainer}>
-        {/* Appointments List - Hide when in calendar view */}
-        <View style={[
-          styles.contentWrapper,
-          viewMode !== 'card' && styles.hiddenView
-        ]}>
-          <AppointmentList
-            appointments={appointments}
-            loading={loading}
-            onAppointmentPress={(appointment) => handleAppointmentPress(appointment as StaffAppointment)}
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            userRole={UserRole.STAFF}
-            variant="list"
-            emptyMessage="No appointments found"
-            showFilters={false}
-            filters={filters}
-            onFiltersChange={handleFiltersChange}
-            onCreateAppointment={handleCreateAppointment}
-            onViewModeChange={handleViewModeChange}
-            onMonthYearChange={handleMonthYearChange}
-          />
-        </View>
-
-        {/* Appointment Calendar - Hide when in list view */}
-        <View style={[
-          styles.contentWrapper,
-          viewMode !== 'calendar' && styles.hiddenView
-        ]}>
-          <AppointmentCalendar
-            appointments={appointments}
-            onAppointmentPress={(apt) => handleAppointmentPress(apt as StaffAppointment)}
-            userRole={UserRole.STAFF}
-            loading={loading}
-            currentMonth={currentMonth}
-            currentYear={currentYear}
-          />
+            {/* Appointment Calendar - Hide when in list view */}
+            <View style={[
+              styles.contentWrapper,
+              viewMode !== 'calendar' && styles.hiddenView
+            ]}>
+              <AppointmentCalendar
+                appointments={appointments}
+                onAppointmentPress={(apt) => handleAppointmentPress(apt as StaffAppointment)}
+                userRole={UserRole.STAFF}
+                loading={loading}
+                currentMonth={currentMonth}
+                currentYear={currentYear}
+              />
+            </View>
+          </View>
         </View>
       </View>
 
@@ -356,7 +376,7 @@ export default function StaffAppointmentScreen() {
           setRejectReason('');
           setPendingRejectId(null);
         }}
-        onSubmit={async (reason) => {
+        onSubmit={async (reason: string) => {
           if (!pendingRejectId) return;
           setRejectLoading(true);
           try {
@@ -385,20 +405,39 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: StaffTheme.colors.background,
   },
+  webOuter: {
+    flex: 1,
+    alignItems: 'center',
+    width: '100%',
+  },
+  webInner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1165,
+    alignSelf: 'center',
+  },
+  nativeOuter: {
+    flex: 1,
+    width: '100%',
+  },
+  nativeInner: {
+    flex: 1,
+    width: '100%',
+  },
 
   /* Header & Stats Container */
   headerStatsContainer: {
     backgroundColor: StaffTheme.colors.cardBackground,
     borderRadius: 12,
     marginHorizontal: 12,
-    marginTop: 4,
-    marginBottom: 8,
+    marginTop: 0,
+    marginBottom: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 2,
-    paddingTop: 4,
+    paddingTop: 12,
     paddingBottom: 8,
   },
 
@@ -407,7 +446,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    paddingHorizontal: 8,
+    paddingHorizontal: 20,
     marginBottom: 8,
   },
   pageTitle: {
@@ -426,7 +465,7 @@ const styles = StyleSheet.create({
   fixedFilters: {
     backgroundColor: 'transparent',
     paddingHorizontal: 0,
-    paddingBottom: 2,
+    paddingBottom: 0,
     zIndex: 1000,
     elevation: 10,
   },

@@ -53,13 +53,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   primaryText: {
-    color: '#6366F1',
+    color: '#2563EB',
   },
   secondaryText: {
     color: '#64748b',
   },
   accentText: {
-    color: '#6366F1',
+    color: '#2563EB',
   },
 });
 

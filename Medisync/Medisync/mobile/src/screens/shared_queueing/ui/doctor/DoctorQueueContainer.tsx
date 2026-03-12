@@ -148,134 +148,176 @@ export default function DoctorQueueContainer() {
     rightColumn: { width: '100%' as any },
   }), [layoutConfig]);
 
-  return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-      <View style={dynamicStyles.container}>
-        {!doctorId ? (
-          <View style={styles.loadingWrap}><Text style={styles.error}>Missing doctor ID</Text></View>
-        ) : error ? (
-          <View style={styles.loadingWrap}><Text style={styles.error}>{error.message}</Text></View>
-        ) : loading ? (
-          <View style={styles.loadingWrap}><ActivityIndicator size="large" color={GSYPharmaColors.primary.main} /><Text style={styles.loadingText}>Loading queue...</Text></View>
-        ) : (
-          <View style={{ flex: 1 }}>
-            {/* Static top section */}
-            <View style={styles.topSectionWrapper}>
-              <View style={styles.topSection}>
-                <View style={dynamicStyles.leftColumn}>
-                  <NowServingCard
-                    nowServing={nowServing?.queueNumber || nowServing?.queue_number}
-                    showMockup={false}
-                    onPress={nowServing ? () => handleFinishConsultationClick(nowServing) : undefined}
-                    consultationStartTime={nowServing?.consultation_start_time || nowServing?.consultationStartTime || nowServing?.started_at || nowServing?.startedAt}
-                    containerStyle={{ marginHorizontal: 4, marginTop: 8 }}
-                    compact={true}
-                  />
-                </View>
+  const RootView = Platform.OS === 'web' ? View : SafeAreaView;
 
-                <View style={styles.filtersCard}>
-                  <View style={styles.filtersRow}>
-                    <View style={styles.searchWrap}>
-                      <View style={styles.searchInputContainer}>
-                        <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
-                        <TextInput placeholder="Search patients..." value={searchQuery} onChangeText={setSearchQuery} style={styles.searchInput} />
+  return (
+    <RootView
+      style={{ flex: 1 }}
+      {...(Platform.OS === 'web' ? {
+        className: 'doctor-queue-root'
+      } as any : { edges: ['top', 'bottom'] })}
+    >
+      {Platform.OS === 'web' && (
+        <style dangerouslySetInnerHTML={{
+          __html: `
+            .doctor-queue-root {
+              max-width: 1165px !important;
+              width: 100% !important;
+              margin-left: auto !important;
+              margin-right: auto !important;
+              display: flex !important;
+              flex-direction: column !important;
+              background-color: #f1f5f9 !important;
+            }
+          ` }} />
+      )}
+      <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
+        <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
+          {!doctorId ? (
+            <View style={styles.loadingWrap}><Text style={styles.error}>Missing doctor ID</Text></View>
+          ) : error ? (
+            <View style={styles.loadingWrap}><Text style={styles.error}>{error.message}</Text></View>
+          ) : loading ? (
+            <View style={styles.loadingWrap}><ActivityIndicator size="large" color={GSYPharmaColors.primary.main} /><Text style={styles.loadingText}>Loading queue...</Text></View>
+          ) : (
+            <View style={{ flex: 1 }}>
+              {/* Static top section */}
+              <View style={styles.topSectionWrapper}>
+                <View style={styles.topSection}>
+                  <View style={dynamicStyles.leftColumn}>
+                    <NowServingCard
+                      nowServing={nowServing?.queueNumber || nowServing?.queue_number}
+                      showMockup={false}
+                      onPress={nowServing ? () => handleFinishConsultationClick(nowServing) : undefined}
+                      consultationStartTime={nowServing?.consultation_start_time || nowServing?.consultationStartTime || nowServing?.started_at || nowServing?.startedAt}
+                      containerStyle={{ marginHorizontal: 4, marginTop: 8 }}
+                      compact={true}
+                    />
+                  </View>
+
+                  <View style={styles.filtersCard}>
+                    <View style={styles.filtersRow}>
+                      <View style={styles.searchWrap}>
+                        <View style={styles.searchInputContainer}>
+                          <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
+                          <TextInput placeholder="Search patients..." value={searchQuery} onChangeText={setSearchQuery} style={styles.searchInput} />
+                        </View>
+                      </View>
+                    </View>
+                    <View style={styles.filtersRowNoWrap}>
+                      <View style={styles.filterGroupHalf}>
+                        <Text style={styles.filterLabel}>Type</Text>
+                        <TouchableOpacity style={styles.dropdownSelected} onPress={() => setShowTypeDropdown(prev => !prev)}>
+                          <Text style={styles.dropdownSelectedText}>{selectedType ? getQueueTypeLabel(selectedType) : 'All'}</Text>
+                          <Text style={styles.dropdownChevron}>▾</Text>
+                        </TouchableOpacity>
+                        {showTypeDropdown && (
+                          <View style={styles.dropdownOptions}>
+                            {[undefined, QueueType.WALK_IN, QueueType.SCHEDULED].map((opt) => (
+                              <TouchableOpacity key={String(opt ?? 'all')} style={styles.dropdownOption} onPress={() => { setSelectedType(opt as any); setShowTypeDropdown(false); }}>
+                                <Text style={styles.dropdownOptionText}>{opt ? getQueueTypeLabel(opt) : 'All'}</Text>
+                              </TouchableOpacity>
+                            ))}
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.filterGroupHalf}>
+                        <Text style={styles.filterLabel}>Status</Text>
+                        <TouchableOpacity style={styles.dropdownSelected} onPress={() => setShowStatusDropdown(prev => !prev)}>
+                          <Text style={styles.dropdownSelectedText}>{statusTab === 'ALL' ? 'All' : statusTab === 'ACTIVE' ? 'Active' : statusTab === 'SERVING' ? 'Serving' : 'Done'}</Text>
+                          <Text style={styles.dropdownChevron}>▾</Text>
+                        </TouchableOpacity>
                       </View>
                     </View>
                   </View>
-                  <View style={styles.filtersRowNoWrap}>
-                    <View style={styles.filterGroupHalf}>
-                      <Text style={styles.filterLabel}>Type</Text>
-                      <TouchableOpacity style={styles.dropdownSelected} onPress={() => setShowTypeDropdown(prev => !prev)}>
-                        <Text style={styles.dropdownSelectedText}>{selectedType ? getQueueTypeLabel(selectedType) : 'All'}</Text>
-                        <Text style={styles.dropdownChevron}>▾</Text>
-                      </TouchableOpacity>
-                      {showTypeDropdown && (
-                        <View style={styles.dropdownOptions}>
-                          {[undefined, QueueType.WALK_IN, QueueType.SCHEDULED].map((opt) => (
-                            <TouchableOpacity key={String(opt ?? 'all')} style={styles.dropdownOption} onPress={() => { setSelectedType(opt as any); setShowTypeDropdown(false); }}>
-                              <Text style={styles.dropdownOptionText}>{opt ? getQueueTypeLabel(opt) : 'All'}</Text>
-                            </TouchableOpacity>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-                    <View style={styles.filterGroupHalf}>
-                      <Text style={styles.filterLabel}>Status</Text>
-                      <TouchableOpacity style={styles.dropdownSelected} onPress={() => setShowStatusDropdown(prev => !prev)}>
-                        <Text style={styles.dropdownSelectedText}>{statusTab === 'ALL' ? 'All' : statusTab === 'ACTIVE' ? 'Active' : statusTab === 'SERVING' ? 'Serving' : 'Done'}</Text>
-                        <Text style={styles.dropdownChevron}>▾</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
                 </View>
               </View>
+
+              {/* Scrollable patient list only */}
+              <ScrollView
+                contentContainerStyle={{ paddingTop: 8, paddingBottom: 20, paddingHorizontal: 16, marginTop: 8 }}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                <View style={styles.patientsMainContainer}>
+                  {displayPatients.length === 0 ? (
+                    <View style={styles.emptyState}><Text style={styles.emptyStateIcon}>👥</Text><Text style={styles.emptyStateText}>No patients yet</Text></View>
+                  ) : (
+                    displayPatients.map((patient: any) => <PatientQueueCard key={patient.id} patient={patient} onPress={handlePatientPress} />)
+                  )}
+                </View>
+              </ScrollView>
             </View>
-
-            {/* Scrollable patient list only */}
-            <ScrollView
-              contentContainerStyle={{ paddingTop: 8, paddingBottom: 20, paddingHorizontal: 16, marginTop: 8 }}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              <View style={styles.patientsMainContainer}>
-                {displayPatients.length === 0 ? (
-                  <View style={styles.emptyState}><Text style={styles.emptyStateIcon}>👥</Text><Text style={styles.emptyStateText}>No patients yet</Text></View>
-                ) : (
-                  displayPatients.map((patient: any) => <PatientQueueCard key={patient.id} patient={patient} onPress={handlePatientPress} />)
-                )}
-              </View>
-            </ScrollView>
-          </View>
-        )}
-
-        <PatientDetailsModal visible={modalVisible} patient={selectedPatient} onClose={handleCloseModal} onStartConsultation={handleStartConsultation} onMarkCompleted={handleFinishConsultationClick} onMarkArrived={() => { }} />
-
-        <Modal visible={showStatusDropdown} transparent animationType="fade" onRequestClose={() => setShowStatusDropdown(false)}>
-          <TouchableOpacity style={styles.statusModalOverlay} activeOpacity={1} onPress={() => setShowStatusDropdown(false)}>
-            <View style={styles.statusModalCard}>
-              <Text style={styles.statusModalTitle}>Select Status</Text>
-              {['ALL', 'ACTIVE', 'SERVING', 'DONE'].map((id) => (
-                <TouchableOpacity key={id} style={styles.statusModalOption} onPress={() => {
-                  setStatusTab(id as any);
-                  if (id === 'SERVING') setSelectedStatus(QueueStatus.SERVING);
-                  else if (id === 'DONE') setSelectedStatus(QueueStatus.DONE);
-                  else setSelectedStatus(undefined);
-                  setShowStatusDropdown(false);
-                }}>
-                  <Text style={styles.statusModalOptionText}>{id}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </TouchableOpacity>
-        </Modal>
-
-        <Modal visible={finishModalVisible} transparent animationType="fade" onRequestClose={handleFinishConsultationCancel}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContainer}>
-              <View style={styles.modalHeader}><Text style={styles.modalTitle}>Finish Consultation</Text></View>
-              <View style={styles.modalContent}>
-                <Text style={styles.modalMessage}>Are you sure you want to finish this consultation?</Text>
-                {patientToFinish && (
-                  <View style={styles.patientInfo}>
-                    <Text style={styles.patientName}>Patient: {patientToFinish.patient?.firstName || patientToFinish.patient_name}</Text>
-                    <Text style={styles.queueInfo}>Queue #{patientToFinish.queueNumber || patientToFinish.queue_number}</Text>
-                  </View>
-                )}
-              </View>
-              <View style={styles.modalActions}>
-                <TouchableOpacity style={[styles.modalButton, styles.cancelButton]} onPress={handleFinishConsultationCancel}><Text style={styles.cancelButtonText}>Cancel</Text></TouchableOpacity>
-                <TouchableOpacity style={[styles.modalButton, styles.confirmButton]} onPress={handleFinishConsultationConfirm}><Text style={styles.confirmButtonText}>Finish</Text></TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
+          )}
+        </View>
       </View>
-    </SafeAreaView>
+
+      <PatientDetailsModal visible={modalVisible} patient={selectedPatient} onClose={handleCloseModal} onStartConsultation={handleStartConsultation} onMarkCompleted={handleFinishConsultationClick} onMarkArrived={() => { }} />
+
+      <Modal visible={showStatusDropdown} transparent animationType="fade" onRequestClose={() => setShowStatusDropdown(false)}>
+        <TouchableOpacity style={styles.statusModalOverlay} activeOpacity={1} onPress={() => setShowStatusDropdown(false)}>
+          <View style={styles.statusModalCard}>
+            <Text style={styles.statusModalTitle}>Select Status</Text>
+            {['ALL', 'ACTIVE', 'SERVING', 'DONE'].map((id) => (
+              <TouchableOpacity key={id} style={styles.statusModalOption} onPress={() => {
+                setStatusTab(id as any);
+                if (id === 'SERVING') setSelectedStatus(QueueStatus.SERVING);
+                else if (id === 'DONE') setSelectedStatus(QueueStatus.DONE);
+                else setSelectedStatus(undefined);
+                setShowStatusDropdown(false);
+              }}>
+                <Text style={styles.statusModalOptionText}>{id}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      <Modal visible={finishModalVisible} transparent animationType="fade" onRequestClose={handleFinishConsultationCancel}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}><Text style={styles.modalTitle}>Finish Consultation</Text></View>
+            <View style={styles.modalContent}>
+              <Text style={styles.modalMessage}>Are you sure you want to finish this consultation?</Text>
+              {patientToFinish && (
+                <View style={styles.patientInfo}>
+                  <Text style={styles.patientName}>Patient: {patientToFinish.patient?.firstName || patientToFinish.patient_name}</Text>
+                  <Text style={styles.queueInfo}>Queue #{patientToFinish.queueNumber || patientToFinish.queue_number}</Text>
+                </View>
+              )}
+            </View>
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={[styles.modalButton, styles.cancelButton]} onPress={handleFinishConsultationCancel}><Text style={styles.cancelButtonText}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.modalButton, styles.confirmButton]} onPress={handleFinishConsultationConfirm}><Text style={styles.confirmButtonText}>Finish</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </RootView>
   );
 }
 
 const styles = StyleSheet.create({
   loadingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  webOuter: {
+    flex: 1,
+    alignItems: 'center',
+    width: '100%',
+  },
+  webInner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1165,
+    alignSelf: 'center',
+  },
+  nativeOuter: {
+    flex: 1,
+    width: '100%',
+  },
+  nativeInner: {
+    flex: 1,
+    width: '100%',
+  },
   loadingText: { marginTop: 12, fontSize: 14, color: '#64748b' },
   error: { color: '#ef4444', textAlign: 'center' },
   pageHeader: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },

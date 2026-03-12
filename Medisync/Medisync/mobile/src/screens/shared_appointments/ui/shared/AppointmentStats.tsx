@@ -282,8 +282,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.statItem,
                     styles.staffStatItemCompact,
                     {
-                      width: '23.5%',
-                      marginBottom: 8,
+                      width: isLargeScreen ? '24.5%' : '24%',
+                      marginBottom: 6,
                     }
                   ]}
                 >
@@ -293,13 +293,14 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     {
                       backgroundColor: '#f8fafc',
                       borderRadius: 10,
-                      paddingVertical: 6,
+                      paddingVertical: 5,
                       paddingHorizontal: 2,
                       alignItems: 'center',
-                      gap: 1,
+                      justifyContent: 'center',
+                      gap: 0,
                       borderWidth: 1,
                       borderColor: '#e2e8f0',
-                      minHeight: 0,
+                      minHeight: 62,
                     }
                   ]}>
                     <View style={{
@@ -318,17 +319,19 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       fontSize: 14,
                       fontWeight: '900',
                       letterSpacing: -0.2,
-                      lineHeight: 18,
+                      lineHeight: 16,
+                      marginBottom: 1,
                     }}>
                       {item.value}
                     </Text>
                     <Text style={{
-                      fontSize: 7.5,
+                      fontSize: 7.2,
                       fontWeight: '800',
                       color: '#94a3b8', // BRAND.textMuted
                       textTransform: 'uppercase',
-                      letterSpacing: 0.2,
+                      letterSpacing: 0,
                       textAlign: 'center',
+                      lineHeight: 8.5,
                     }}>
                       {item.label}
                     </Text>
@@ -474,7 +477,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    paddingHorizontal: 6,
+    paddingHorizontal: 12,
   },
   doctorStatsGridCompact: {
     flexDirection: 'row',

@@ -10,14 +10,18 @@ interface EmailOptions {
 
 // Create transporter
 const createTransporter = async () => {
-  // Use the SMTP settings from your .env file
+  const host = process.env.SMTP_HOST || process.env.EMAIL_HOST;
+  const port = parseInt(process.env.SMTP_PORT || process.env.EMAIL_PORT || '587');
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER;
+  const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
+
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: parseInt(process.env.SMTP_PORT || '587'),
-    secure: (process.env.SMTP_PORT === '465'), // true for 465, false for other ports
+    host,
+    port,
+    secure: (port === 465), // true for 465, false for other ports
     auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
+      user,
+      pass,
     },
   });
 };
@@ -25,25 +29,30 @@ const createTransporter = async () => {
 // Send email
 export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
   try {
+    const host = process.env.SMTP_HOST || process.env.EMAIL_HOST;
+    const user = process.env.SMTP_USER || process.env.EMAIL_USER;
+    const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
+    const from = process.env.FROM_EMAIL || user;
+
     // Check if SMTP configuration exists
-    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS || !process.env.FROM_EMAIL) {
-      console.error('Email configuration missing. Required env vars: SMTP_HOST, SMTP_USER, SMTP_PASS, FROM_EMAIL');
+    if (!host || !user || !pass || !from) {
+      console.error('Email configuration missing. Please check your environment variables (SMTP_HOST/EMAIL_HOST, SMTP_USER/EMAIL_USER, SMTP_PASS/EMAIL_PASS).');
       return false;
     }
 
     const transporter = await createTransporter();
     
     const mailOptions = {
-      from: process.env.FROM_EMAIL,
+      from: from,
       to: options.to,
       subject: options.subject,
       html: options.html,
       text: options.text || options.html.replace(/<[^>]*>/g, ''), // Strip HTML for text version
     };
 
-    await transporter.sendMail(mailOptions);
+    const info = await transporter.sendMail(mailOptions);
     
-    console.log('Email sent successfully to:', options.to);
+    console.log('Email sent successfully to:', options.to, 'Message ID:', info.messageId);
     return true;
   } catch (error: any) {
     console.error('Failed to send email:', error);

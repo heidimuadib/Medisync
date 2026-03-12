@@ -68,34 +68,38 @@ export default function DoctorDashboard() {
   if (isTablet) {
     return (
       <View style={styles.container}>
-        {/* Only show DesktopHeaderBlock if not viewing profile */}
-        {!showProfile && (
-          <DesktopHeaderBlock
-            onPressProfile={() => setShowProfile((prev) => !prev)}
-            notificationsCount={0}
-            userName={name}
-          />
-        )}
-        {showProfile ? (
-          <ProfileScreen onClose={() => setShowProfile(false)} />
-        ) : (
-          <>
-            <View style={styles.row}>
-              <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
-              <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
-            </View>
-            <View style={styles.row}>
-              <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
-              <DesktopPatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
-            </View>
-            <DesktopQuickActionsBlock
-              onNextPatient={() => navigation.navigate('Queue')}
-              onAddPrescription={() => navigation.navigate('Appointments')}
-              onViewHistory={() => navigation.navigate('Patients')}
-              onStartConsultation={() => navigation.navigate('Messages')}
-            />
-          </>
-        )}
+        <View style={styles.tabletOuter}>
+          <View style={styles.tabletInner}>
+            {/* Only show DesktopHeaderBlock if not viewing profile */}
+            {!showProfile && (
+              <DesktopHeaderBlock
+                onPressProfile={() => setShowProfile((prev) => !prev)}
+                notificationsCount={0}
+                userName={name}
+              />
+            )}
+            {showProfile ? (
+              <ProfileScreen onClose={() => setShowProfile(false)} />
+            ) : (
+              <>
+                <View style={styles.row}>
+                  <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
+                  <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
+                </View>
+                <View style={styles.row}>
+                  <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
+                  <DesktopPatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
+                </View>
+                <DesktopQuickActionsBlock
+                  onNextPatient={() => navigation.navigate('Queue')}
+                  onAddPrescription={() => navigation.navigate('Appointments')}
+                  onViewHistory={() => navigation.navigate('Patients')}
+                  onStartConsultation={() => navigation.navigate('Messages')}
+                />
+              </>
+            )}
+          </View>
+        </View>
       </View>
     );
   }
@@ -110,11 +114,11 @@ export default function DoctorDashboard() {
           userName={name}
         />
       )}
-      
+
       {showProfile ? (
         <ProfileScreen onClose={() => setShowProfile(false)} />
       ) : (
-        <ScrollView 
+        <ScrollView
           style={styles.scrollContainer}
           contentContainerStyle={styles.mobileContent}
           showsVerticalScrollIndicator={false}
@@ -140,6 +144,17 @@ export default function DoctorDashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F0F4F8' },
+  tabletOuter: {
+    flex: 1,
+    alignItems: 'center',
+    width: '100%',
+  },
+  tabletInner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1165,
+    alignSelf: 'center',
+  },
   scrollContainer: { flex: 1 },
   mobileContent: { paddingBottom: 24 },
   row: { flexDirection: 'row', paddingHorizontal: 16, gap: 12, marginBottom: 12 },

@@ -1,16 +1,16 @@
 import { useState, useCallback, useEffect } from 'react';
 import { reportsService } from '../services/reports.service';
 
-export type ReportType = 
-  | 'inventoryValue' 
-  | 'stockouts' 
-  | 'expiry' 
-  | 'fastSlowMovers' 
-  | 'supplierPerformance' 
+export type ReportType =
+  | 'inventoryValue'
+  | 'stockouts'
+  | 'expiry'
+  | 'fastSlowMovers'
+  | 'supplierPerformance'
   | 'inventoryTurnover';
 
 export function useReports() {
-  const [reportType, setReportType] = useState<ReportType>('inventoryValue');
+  const [reportType, setReportType] = useState<ReportType>('expiry');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -23,7 +23,7 @@ export function useReports() {
   // Categories and suppliers - will be populated from backend data
   const [categories, setCategories] = useState<string[]>([
     'Prescription Drugs',
-    'OTC Medications', 
+    'OTC Medications',
     'Medical Supplies',
     'Medical Equipment',
     'Supplements',
@@ -426,7 +426,7 @@ export function useReports() {
   const fetchReport = useCallback(async () => {
     setLoading(true);
     setError(null);
-    
+
     try {
       const filters = {
         dateFrom,
@@ -459,7 +459,7 @@ export function useReports() {
         default:
           reportData = [];
       }
-      
+
       setData(reportData);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to fetch report data. Please try again.');

@@ -190,7 +190,13 @@ export default function MessagesLayout(props: Props) {
             keyExtractor={item => `${item.role || 'PATIENT'}_${item.id}`}
             extraData={refreshKey}
             renderItem={({ item }) => (
-              <TouchableOpacity onPress={() => onSelect(item)} style={styles.contactRow}>
+              <TouchableOpacity
+                onPress={() => onSelect(item)}
+                style={[
+                  styles.contactRow,
+                  item.unreadCount > 0 && { backgroundColor: 'rgba(59,130,246,0.03)' }
+                ]}
+              >
                 <View style={styles.contactAvatar}>
                   <View style={{ marginTop: 40 * 0.15 }}>
                     <User
@@ -199,8 +205,13 @@ export default function MessagesLayout(props: Props) {
                     />
                   </View>
                 </View>
-                <View style={styles.rowContent}>
-                  <Text style={styles.name}>{item.first_name || 'Unknown'} {item.last_name || ''}</Text>
+                <View style={[styles.rowContent, { marginLeft: 10 }]}>
+                  <Text style={[
+                    styles.name,
+                    item.unreadCount > 0 ? styles.contactNameUnread : styles.contactNameRead
+                  ]} numberOfLines={1}>
+                    {item.first_name || 'Unknown'} {item.last_name || ''}
+                  </Text>
                   {item.lastMessage ? (
                     <Text style={(() => {
                       // 🔑 Use unreadCount to determine read status
@@ -214,31 +225,21 @@ export default function MessagesLayout(props: Props) {
                     <Text style={styles.preview} numberOfLines={1}>No messages yet</Text>
                   )}
                 </View>
-                <View style={{ alignItems: 'flex-end' }}>
+                <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
                   <Text style={(() => {
-                    const isPatientContact = String(item.role || '').toUpperCase() === 'PATIENT';
-                    const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
-                    const sentViaMe = currentUserId && item.sentViaStaffId && String(item.sentViaStaffId) === String(currentUserId) && item.sentByDoctorId;
-                    const sentByMyStaff = selectedStaffId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(selectedStaffId);
-                    const sentToPatient = isPatientContact && (lastMessageByMe || sentViaMe || sentByMyStaff);
-                    const isUnread = !sentToPatient && item.unreadCount && item.unreadCount > 0;
+                    const isUnread = item.unreadCount && item.unreadCount > 0;
                     return isUnread ? styles.timeAgoUnread : styles.timeAgo;
                   })()}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
                   {(() => {
-                    // Only show unread badge if message was NOT sent TO patient by doctor/staff
-                    const isPatientContact = String(item.role || '').toUpperCase() === 'PATIENT';
-                    const lastMessageByMe = currentUserId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
-                    const sentViaMe = currentUserId && item.sentViaStaffId && String(item.sentViaStaffId) === String(currentUserId) && item.sentByDoctorId;
-                    const sentByMyStaff = selectedStaffId && item.lastMessageSenderId && String(item.lastMessageSenderId) === String(selectedStaffId);
-                    const sentToPatient = isPatientContact && (lastMessageByMe || sentViaMe || sentByMyStaff);
-                    const showBadge = !sentToPatient && item.unreadCount && item.unreadCount > 0;
+                    // Only show unread badge if unreadCount > 0
+                    const showBadge = item.unreadCount && item.unreadCount > 0;
 
                     return showBadge ? (
                       <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{item.unreadCount}</Text></View>
                     ) : null;
                   })()}
                 </View>
-                {!item.lastMessageReadBy?.includes(currentUserId || '') && item.lastMessage && (
+                {item.unreadCount > 0 && (
                   <View style={styles.unreadDot} />
                 )}
               </TouchableOpacity>
@@ -422,12 +423,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   contactNameUnread: {
-    color: '#0f172a',
-    fontWeight: '800',
+    color: '#0f172a', // Dark Black
+    fontWeight: '800', // Very Bold
   },
   contactNameRead: {
-    color: '#0f172a',
-    fontWeight: '600',
+    color: '#64748b', // Lighter Gray
+    fontWeight: '400', // Normal
   },
   contactEmail: {
     color: '#64748b',

@@ -23,48 +23,14 @@ interface Staff {
 type Props = { onChatModeChange?: (active: boolean) => void };
 
 export default function MessagesScreen({ onChatModeChange }: Props) {
-  const { setActiveScreen, setCallParams, selectedContact, setSelectedContact } = useWebNav();
+  const { setActiveScreen, setCallParams, selectedContact, setSelectedContact, msgSelectedStaff, setMsgSelectedStaff } = useWebNav();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
-  const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
-  const [staffLoaded, setStaffLoaded] = useState(false);
+  const selectedStaff = msgSelectedStaff;
+  const setSelectedStaff = setMsgSelectedStaff;
+  const [staffLoaded, setStaffLoaded] = useState(true);
   const [conversationsCache, setConversationsCache] = useState<Map<string, any[]>>(new Map());
-  useEffect(() => {
-    (async () => {
-      try {
-        if (typeof window !== 'undefined' && (window as any).localStorage) {
-          const raw = localStorage.getItem('doctor_selected_staff');
-          if (raw) setSelectedStaff(JSON.parse(raw));
-        } else {
-          const SecureStore: any = await import('expo-secure-store');
-          const getItemAsync = SecureStore?.getItemAsync || SecureStore?.default?.getItemAsync;
-          if (typeof getItemAsync === 'function') {
-            const raw = await getItemAsync('doctor_selected_staff');
-            if (raw) setSelectedStaff(JSON.parse(raw));
-          }
-        }
-      } catch { }
-      finally { setStaffLoaded(true); }
-    })();
-  }, []);
-  useEffect(() => {
-    (async () => {
-      try {
-        const val = selectedStaff ? JSON.stringify(selectedStaff) : null;
-        if (typeof window !== 'undefined' && (window as any).localStorage) {
-          if (val) localStorage.setItem('doctor_selected_staff', val);
-          else localStorage.removeItem('doctor_selected_staff');
-        } else {
-          const SecureStore: any = await import('expo-secure-store');
-          const setItemAsync = SecureStore?.setItemAsync || SecureStore?.default?.setItemAsync;
-          const deleteItemAsync = SecureStore?.deleteItemAsync || SecureStore?.default?.deleteItemAsync;
-          if (val && typeof setItemAsync === 'function') await setItemAsync('doctor_selected_staff', val);
-          else if (!val && typeof deleteItemAsync === 'function') await deleteItemAsync('doctor_selected_staff');
-        }
-      } catch { }
-    })();
-  }, [selectedStaff]);
 
   // PATCH: ensure contact has valid id
   const fixedContact = selectedContact

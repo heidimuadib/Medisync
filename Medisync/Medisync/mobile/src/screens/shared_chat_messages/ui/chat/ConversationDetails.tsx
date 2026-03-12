@@ -14,8 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Message } from '../../types/chat.types';
 
-const { width } = Dimensions.get('window');
-const COLUMN_WIDTH = (width - 48) / 3;
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface Props {
     isVisible: boolean;
@@ -315,9 +314,9 @@ const styles = StyleSheet.create({
         marginHorizontal: -4,
     },
     mediaItem: {
-        width: COLUMN_WIDTH,
-        height: COLUMN_WIDTH,
-        margin: 4,
+        width: '31%', // roughly 3 columns
+        aspectRatio: 1,
+        margin: '1%',
         borderRadius: 8,
         backgroundColor: '#f3f4f6',
         overflow: 'hidden',

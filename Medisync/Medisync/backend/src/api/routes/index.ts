@@ -176,6 +176,10 @@ router.get('/conversations', protect, async (req, res) => {
               )
               OR m2.sent_via_staff_id = $1
             )
+            AND NOT EXISTS (
+              SELECT 1 FROM message_recipients mrdel
+              WHERE mrdel.message_id = m2.id AND mrdel.user_id = $1 AND mrdel.is_deleted = true
+            )
           ORDER BY m2.created_at DESC
           LIMIT 1
         ) lm ON TRUE
@@ -280,6 +284,10 @@ router.get('/conversations', protect, async (req, res) => {
               )
               OR m.sent_via_staff_id = $1
             )
+            AND NOT EXISTS (
+              SELECT 1 FROM message_recipients mrdel
+              WHERE mrdel.message_id = m.id AND mrdel.user_id = $2 AND mrdel.is_deleted = true
+            )
             ORDER BY m.created_at DESC
             LIMIT 1
           ) lm ON TRUE
@@ -332,7 +340,18 @@ router.get('/conversations', protect, async (req, res) => {
             lm.created_at as "lastMessageTime",
             lm.sender_id as "lastMessageSenderId",
             lm.sent_via_staff_id as "sentViaStaffId",
-            0::int AS "unreadCount"
+            COALESCE((
+              SELECT COUNT(*)::int
+              FROM message_recipients mr_staff_any
+              JOIN messages m3 ON m3.id = mr_staff_any.message_id
+              JOIN users u_staff ON u_staff.id = mr_staff_any.user_id AND u_staff.role = 'STAFF'
+              WHERE EXISTS (
+                SELECT 1 FROM message_recipients mr_p
+                WHERE mr_p.message_id = m3.id AND mr_p.user_id = pc.patient_id
+              )
+              AND mr_staff_any.is_read = false
+              AND mr_staff_any.is_deleted = false
+            ), 0) AS "unreadCount"
           FROM patient_conversations pc
           JOIN users u ON u.id = pc.patient_id
           LEFT JOIN LATERAL (
@@ -376,12 +395,16 @@ router.get('/conversations', protect, async (req, res) => {
               )
               OR m.sent_via_staff_id IS NOT NULL
             )
+            AND NOT EXISTS (
+              SELECT 1 FROM message_recipients mrdel
+              WHERE mrdel.message_id = m.id AND mrdel.user_id = $1 AND mrdel.is_deleted = true
+            )
             ORDER BY m.created_at DESC
             LIMIT 1
           ) lm ON TRUE
           ORDER BY lm.created_at DESC NULLS LAST, COALESCE(p.first_name, '') ASC
         `;
-        params = []; // No parameters needed since query has no placeholders
+        params = [userId]; // userId required to filter deleted messages
       }
 
       const { rows } = await pool.query(query, params);
@@ -423,6 +446,10 @@ router.get('/conversations', protect, async (req, res) => {
                 WHERE mrs2.message_id = m2.id AND mrs2.user_id = u.id
               )
               OR m2.sent_via_staff_id = u.id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM message_recipients mrdel
+              WHERE mrdel.message_id = m2.id AND mrdel.user_id = $1 AND mrdel.is_deleted = true
             )
           ORDER BY m2.created_at DESC
           LIMIT 1

@@ -116,7 +116,8 @@ export default function ChatScreen() {
       navigation.navigate('Call' as never, {
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
-        type: 'video'
+        type: 'video',
+        sentViaStaffId: fixedContact.role === 'STAFF' ? fixedContact.id : undefined
       } as never);
     } else {
       console.error('[ChatScreen] Cannot start call: fixedContact.id is missing', fixedContact);
@@ -130,7 +131,8 @@ export default function ChatScreen() {
       navigation.navigate('Call' as never, {
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
-        type: 'audio'
+        type: 'audio',
+        sentViaStaffId: fixedContact.role === 'STAFF' ? fixedContact.id : undefined
       } as never);
     } else {
       console.error('[ChatScreen] Cannot start call: fixedContact.id is missing', fixedContact);

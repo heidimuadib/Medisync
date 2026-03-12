@@ -61,23 +61,31 @@ export function useContacts(options: ContactsFetchOptions) {
 					if (a && b) {
 						const aTime = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
 						const bTime = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
-						// Start from previous (may contain optimistic placeholder), then overlay fetched identity/meta
+
+						// Start from b (network) then overlay a (local) if a is newer or has been read locally
 						const combined: Contact = {
-							...a,
 							...b,
+							...a,
 							sentViaStaffId: b.sentViaStaffId || a.sentViaStaffId,
-							unreadCount: Number((b as any)?.unreadCount ?? (a as any)?.unreadCount ?? 0),
 						};
-						// Preserve the newest lastMessage fields between prev and incoming
-						if (bTime > aTime) {
-							combined.lastMessage = b.lastMessage;
-							combined.lastMessageTime = b.lastMessageTime;
-							combined.lastMessageSenderId = b.lastMessageSenderId;
+
+						// Unread count prioritization:
+						// If local (a) says 0 (likely from an optimistic mark-as-read), 
+						// but network (b) still says >0, trust the local 0 if times are very close or a is newer.
+						const localUnread = Number((a as any).unreadCount ?? 0);
+						const remoteUnread = Number((b as any).unreadCount ?? 0);
+
+						if (localUnread === 0 && remoteUnread > 0 && aTime >= bTime - 5000) {
+							combined.unreadCount = 0;
 						} else {
-							combined.lastMessage = a.lastMessage;
-							combined.lastMessageTime = a.lastMessageTime;
-							combined.lastMessageSenderId = a.lastMessageSenderId;
+							combined.unreadCount = remoteUnread;
 						}
+
+						// ALWAYS trust the network response for message content to handle server-side deletions correctly.
+						// Previously this checked if `bTime > aTime` which incorrectly kept deleted messages in the UI.
+						combined.lastMessage = b.lastMessage;
+						combined.lastMessageTime = b.lastMessageTime;
+						combined.lastMessageSenderId = b.lastMessageSenderId;
 						merged.push(combined);
 					} else {
 						merged.push((a || b)!);
@@ -162,10 +170,16 @@ export function useContacts(options: ContactsFetchOptions) {
 
 			let otherUserId = senderId === currentUserId ? receiverId : senderId;
 			if (role === 'DOCTOR' && selectedStaffId) {
-				if (senderId === selectedStaffId) {
-					otherUserId = receiverId;
+				// 1. Direct Chat between Doctor and Selected Staff
+				if ((senderId === currentUserId && receiverId === selectedStaffId) ||
+					(senderId === selectedStaffId && receiverId === currentUserId)) {
+					otherUserId = selectedStaffId;
+				}
+				// 2. Patient Chat viewed via Selected Staff
+				else if (senderId === selectedStaffId) {
+					otherUserId = receiverId; // Staff sent to patient, update patient thread
 				} else if (receiverId === selectedStaffId) {
-					otherUserId = senderId;
+					otherUserId = senderId; // Patient sent to staff, update patient thread
 				} else if (viaStaffId === selectedStaffId && (senderId === currentUserId || receiverId === currentUserId)) {
 					otherUserId = senderId === currentUserId ? receiverId : senderId;
 				} else if (senderId !== currentUserId && receiverId !== currentUserId) {
@@ -178,7 +192,6 @@ export function useContacts(options: ContactsFetchOptions) {
 						} else if (receiverId === selectedStaffId) {
 							otherUserId = senderId; // Patient sent to staff
 						} else {
-							// Via staff but not directly to/from staff - shouldn't happen but safety check
 							return;
 						}
 					} else {
@@ -366,29 +379,32 @@ export function useContacts(options: ContactsFetchOptions) {
 		};
 
 		const handleReadReceipt = (data: { messageId: string; roomId: string, markedForUsers?: string[] }) => {
+			// roomId format is usually user:A-user:B
+			const participants = (data.roomId || '').split('-').map(p => p.replace('user:', ''));
+			const otherId = participants.find(p => p !== String(user.id) && p !== String(options?.selectedStaffId));
 
-			// For doctor/staff shared read state, always update regardless of conversations count
-			// The conversations might be empty due to timing, but we still need to trigger refresh
+			// For doctor/staff shared read state, update specific conversation if we can identify it
 			if (user.role === 'DOCTOR' || user.role === 'STAFF') {
-				// If we have conversations, update them
-				if (conversations.length > 0) {
-					// Immediately update state without waiting for API
-					setConversations(prev => {
-						const updated = prev.map(conv => {
-							return {
-								...conv,
-								unreadCount: 0 // Force all to 0 since they're shared read state
-							};
-						});
-						return updated;
-					});
-					// Mirror the same update for contacts list to avoid stale bold UI
-					setContacts(prev => prev.map(c => ({ ...c, unreadCount: 0 })));
+				if (otherId && conversations.length > 0) {
+					const updateList = (prev: Contact[]) => prev.map(c =>
+						String(c.id) === String(otherId) ? { ...c, unreadCount: 0 } : c
+					);
+					setConversations(updateList);
+					setContacts(updateList);
 				} else {
+					// Fallback to global clear IF we can't identify participants or list is empty
+					// but only do it if the user IS viewing that specific room or similar
+					load(true).catch(() => { });
 				}
-				// Force refresh to get accurate data from backend
-				load(false).catch(() => { });
 			} else {
+				// PATIENT - clear the specific doctor/staff
+				if (otherId) {
+					const updateList = (prev: Contact[]) => prev.map(c =>
+						String(c.id) === String(otherId) ? { ...c, unreadCount: 0 } : c
+					);
+					setConversations(updateList);
+					setContacts(updateList);
+				}
 			}
 		};
 

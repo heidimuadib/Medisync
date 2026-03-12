@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import {
   PatientAppointment,
   BaseAppointment,
@@ -27,15 +27,15 @@ export default function AppointmentsScreenBaseWeb() {
   useEffect(() => {
     prefetchDoctors();
   }, []);
-  
+
   const [showBooking, setShowBooking] = useState(false);
   const [viewDoctor, setViewDoctor] = useState<any | null>(null);
-  
+
   // Modal state
   const [selectedAppointment, setSelectedAppointment] = useState<PatientAppointment | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
-  
+
   // Use shared logic hook
   const {
     filters,
@@ -99,8 +99,6 @@ export default function AppointmentsScreenBaseWeb() {
   const handleReschedule = useCallback((appointment: PatientAppointment) => {
     // Switch to booking view with pre-filled doctor and patient
     setShowBooking(true);
-    // Optionally, we can pass initialDoctor and selectedPatient to BookingFlow
-    // by storing them in state or using a ref
   }, []);
 
   const handleCloseDoctorDetails = useCallback(() => {
@@ -152,17 +150,17 @@ export default function AppointmentsScreenBaseWeb() {
 
   const { doctor: docDetail, loading: docLoading, scheduleBlocks } = useDoctorDetails(viewDoctor?.id, viewDoctor);
 
-  if (error) {
-    return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Error loading appointments: {error.message}</Text>
-      </View>
-    );
-  }
+  const content = useMemo(() => {
+    if (error) {
+      return (
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>Error loading appointments: {error.message}</Text>
+        </View>
+      );
+    }
 
-  if (showBooking) {
-    return (
-      <View style={styles.container}>
+    if (showBooking) {
+      return (
         <BookingFlow
           onBack={handleCloseBooking}
           onViewDoctor={handleViewDoctor}
@@ -171,64 +169,91 @@ export default function AppointmentsScreenBaseWeb() {
             refreshAppointments();
           }}
         />
-      </View>
-    );
-  }
+      );
+    }
 
-  if (viewDoctor) {
+    if (viewDoctor) {
+      return (
+        <View style={{ flex: 1 }}>
+          {docLoading ? (
+            <ActivityIndicator size="large" color="#1976d2" />
+          ) : (
+            <DoctorProfile
+              doctor={{ ...viewDoctor, ...docDetail }}
+              scheduleBlocks={scheduleBlocks}
+              onBook={() => { }}
+            />
+          )}
+        </View>
+      );
+    }
+
     return (
-      <View style={styles.container}>
-        {docLoading ? (
-          <ActivityIndicator size="large" color="#1976d2" />
-        ) : (
-          <DoctorProfile
-            doctor={{ ...viewDoctor, ...docDetail }}
-            scheduleBlocks={scheduleBlocks}
-            onBook={() => {}}
+      <>
+        <View style={styles.headerArea}>
+          <Text style={styles.sectionTitle}>Appointments</Text>
+          <PatientAppointmentStats
+            stats={stats}
+            loading={loading}
+            variant="compact"
+            userRole={UserRole.PATIENT}
           />
-        )}
-      </View>
+        </View>
+        <AppointmentTabs
+          tabs={tabsData}
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          onAdd={handleBookNewAppointment}
+        />
+        <AppointmentList
+          appointments={filteredAppointments}
+          loading={loading}
+          onAppointmentPress={handleAppointmentModalPress}
+          onAppointmentAction={handleAppointmentAction}
+          showFilters={false}
+          filters={filters as any}
+          onFiltersChange={handleFiltersChange}
+          variant="list"
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          onEndReached={handleLoadMore}
+        />
+        <AppointmentDetailsModal
+          appointment={selectedAppointment}
+          visible={modalVisible}
+          onClose={handleCloseModal}
+          onStatusUpdate={handleStatusUpdate}
+          isUpdatingStatus={isUpdatingStatus}
+          onReschedule={handleReschedule}
+        />
+      </>
     );
-  }
+  }, [error, showBooking, viewDoctor, docLoading, docDetail, scheduleBlocks, stats, loading, tabsData, activeTab, handleTabChange, handleBookNewAppointment, filteredAppointments, handleAppointmentModalPress, handleAppointmentAction, filters, handleFiltersChange, refreshing, handleRefresh, handleLoadMore, selectedAppointment, modalVisible, handleCloseModal, handleStatusUpdate, isUpdatingStatus, handleReschedule, handleCloseBooking, handleViewDoctor, refreshAppointments]);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.headerArea}>
-        <Text style={styles.sectionTitle}>Appointments</Text>
-        <PatientAppointmentStats
-          stats={stats}
-          loading={loading}
-          variant="compact"
-          userRole={UserRole.PATIENT}
-        />
+    <View
+      style={styles.container}
+      {...(Platform.OS === 'web' ? { className: 'patient-appointments-root' } as any : {})}
+    >
+      {Platform.OS === 'web' && (
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          .patient-appointments-root {
+            max-width: 1165px !important;
+            width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            background-color: #f1f5f9 !important;
+          }
+        ` }} />
+      )}
+      <View style={styles.webOuter}>
+        <View style={styles.webInner}>
+          {content}
+        </View>
       </View>
-      <AppointmentTabs
-        tabs={tabsData}
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        onAdd={handleBookNewAppointment}
-      />
-      <AppointmentList
-        appointments={filteredAppointments}
-        loading={loading}
-        onAppointmentPress={handleAppointmentModalPress}
-        onAppointmentAction={handleAppointmentAction}
-        showFilters={false}
-        filters={filters as any}
-        onFiltersChange={handleFiltersChange}
-        variant="list"
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        onEndReached={handleLoadMore}
-      />
-      <AppointmentDetailsModal
-        appointment={selectedAppointment}
-        visible={modalVisible}
-        onClose={handleCloseModal}
-        onStatusUpdate={handleStatusUpdate}
-        isUpdatingStatus={isUpdatingStatus}
-        onReschedule={handleReschedule}
-      />
     </View>
   );
 }
@@ -237,6 +262,18 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
+  },
+  webOuter: {
+    flex: 1,
+    alignItems: 'center',
+    width: '100%',
+    backgroundColor: '#F9FAFB',
+  },
+  webInner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1165,
+    alignSelf: 'center',
   },
   headerArea: {
     paddingHorizontal: 16,

@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     color: '#64748b',
   },
   accent: {
-    color: '#6366F1',
+    color: '#2563EB',
   },
   muted: {
     color: '#94a3b8',

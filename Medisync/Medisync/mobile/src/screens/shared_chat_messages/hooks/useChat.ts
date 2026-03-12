@@ -38,9 +38,12 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	// For doctors sending via staff, the room should still be between doctor and patient
 	// The staff context is just for routing/filtering purposes
 	// FIXED: Patients should ALWAYS use their own user.id, not selectedStaff (which doesn't exist for patients)
-	const actualSenderId = user?.role === 'DOCTOR'
-		? (selectedStaff?.id || user?.id)
-		: user?.id;
+	const actualSenderId = useMemo(() => {
+		if (user?.role === 'DOCTOR' && contact?.role === 'PATIENT' && selectedStaff) {
+			return selectedStaff.id;
+		}
+		return user?.id;
+	}, [user?.role, contact?.role, selectedStaff?.id, user?.id]);
 	const roomId = useMemo(
 		() => {
 			const rid = (actualSenderId && contact?.id ? buildRoomId(actualSenderId, contact.id) : '');
@@ -83,7 +86,12 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			// Subsequent loads: fetch more for pagination
 			const limit = append ? 50 : 25;
 			// Pass selectedStaff.id if doctor is viewing messages via staff
-			const staffId = user?.role === 'DOCTOR' && selectedStaff ? selectedStaff.id : undefined;
+			// NEW: If the user IS staff, they also need to pass their own ID as the staffId filter
+			// to include messages sent by doctors via them.
+			const staffId = user?.role === 'DOCTOR'
+				? selectedStaff?.id
+				: (user?.role === 'STAFF' ? user?.id : undefined);
+
 			const result = await fetchMessages(contact.id, page, limit, staffId);
 			const contactIdStr = contact ? String(contact.id) : '';
 			const newMessages = result.messages.map((m) => {
@@ -159,13 +167,14 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				// Mark as read for incoming messages
 				if (user && newMessages.length > 0) {
 					newMessages.forEach((m) => {
-						if (String(m.receiverId) === String(user.id) && !m.isRead && !markAsReadRef.current.has(m.id)) {
+						const isReceiver = String(m.receiverId) === String(user.id);
+						if (isReceiver && !m.isRead && !markAsReadRef.current.has(m.id)) {
 							markAsRead(m.id);
 							markAsReadRef.current.add(m.id);
 						}
 					});
 				}
-			}, 100);
+			}, 300);
 		} catch (error) {
 			console.error('Error loading messages:', error);
 		} finally {
@@ -224,6 +233,19 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		// Mark any unread messages as read
 		if (user && contact) {
 			markAsReadRef.current = new Set(); // Reset the set of marked messages
+
+			// Emit chat:opened event to clear unread counts immediately in UI
+			const contactId = String(contact.id);
+			if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+				window.dispatchEvent(new CustomEvent('chat:opened', { detail: { contactId } }));
+			}
+			try {
+				// @ts-ignore
+				const RN = require('react-native');
+				if (RN?.DeviceEventEmitter?.emit) {
+					RN.DeviceEventEmitter.emit('chat:opened', { contactId });
+				}
+			} catch (e) { }
 		}
 
 		// Set up socket connection
@@ -354,7 +376,8 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				}
 
 				// avoid duplicates by id
-				if (prev.some(m => m.id === mapped.id)) return prev;
+				const exists = prev.some(m => m.id === mapped.id);
+				if (exists) return prev;
 
 				// Fallback: guard against accidental duplicates of same content/media within a short window
 				const existsSimilar = prev.some(m =>
@@ -366,6 +389,12 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 					Math.abs(new Date(m.timestamp).getTime() - nowMs) < 5000
 				);
 				if (existsSimilar) return prev;
+
+				// 🚀 Mark incoming real-time message as read immediately if we're active receiver
+				if (user && String(mapped.receiverId) === String(user.id) && !markAsReadRef.current.has(mapped.id)) {
+					markAsRead(mapped.id);
+					markAsReadRef.current.add(mapped.id);
+				}
 
 				return dedupeAndSort([...prev, mapped]);
 			});
@@ -666,6 +695,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			fileName,
 			// The actual sender is the doctor when using staff
 			senderId: actualSenderId,
+			sentViaStaffId: selectedStaff?.id || undefined,
 			sent_via_staff_id: selectedStaff?.id || undefined,
 		};
 
@@ -723,10 +753,9 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		const emitData = {
 			roomId,
 			receiverId: contact.id,
-			audioUrl,
-			audio_url: audioUrl,
 			duration: Number(duration) || undefined,
 			senderId: actualSenderId,
+			sentViaStaffId: selectedStaff?.id || undefined,
 			sent_via_staff_id: selectedStaff?.id || undefined,
 		};
 
@@ -785,6 +814,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			videoUrl: videoUrl,
 			video_url: videoUrl,
 			senderId: actualSenderId,
+			sentViaStaffId: selectedStaff?.id || undefined,
 			sent_via_staff_id: selectedStaff?.id || undefined,
 		};
 

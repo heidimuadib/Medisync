@@ -40,7 +40,6 @@ export const uploadChatImage = async (imageUri: string, token: string): Promise<
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
-        'Content-Type': 'multipart/form-data',
       },
       body: formData,
     });

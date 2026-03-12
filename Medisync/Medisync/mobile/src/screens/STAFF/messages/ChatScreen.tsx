@@ -144,7 +144,8 @@ export default function StaffChatScreen() {
       navigation.navigate('StaffCall' as never, {
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`,
-        type: 'video'
+        type: 'video',
+        sentViaStaffId: user?.id
       } as never);
     } else {
       console.error('[StaffChatScreen] Cannot start call: fixedContact.id or navigation missing', { id: fixedContact?.id, nav: !!navigation });
@@ -158,7 +159,8 @@ export default function StaffChatScreen() {
       navigation.navigate('StaffCall' as never, {
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`,
-        type: 'audio'
+        type: 'audio',
+        sentViaStaffId: user?.id
       } as never);
     } else {
       console.error('[StaffChatScreen] Cannot start call: fixedContact.id or navigation missing', { id: fixedContact?.id, nav: !!navigation });

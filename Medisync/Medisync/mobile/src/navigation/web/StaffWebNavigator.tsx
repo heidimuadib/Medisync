@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
-import { Ticket, Calendar, MessageCircle, Users, User, LogOut, Phone } from 'lucide-react-native';
+import { Ticket, Calendar, MessageCircle, Users, User, LogOut, Phone, Bell } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
 import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
@@ -11,6 +11,9 @@ import { StaffQueueScreen } from '../../screens/STAFF/queueing';
 import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
 import StaffCallScreen from '../../screens/STAFF/calls/CallScreen';
 import { usePendingAppointments } from '../../screens/shared_appointments/hooks/useAppointments';
+import MessagesDropdown from './components/MessagesDropdown';
+import FloatingChatOverlay from './components/FloatingChatOverlay';
+import { useChatContext } from '../../context/ChatContext';
 
 interface MenuItem {
   id: string;
@@ -22,7 +25,6 @@ interface MenuItem {
 const allMenuItems: MenuItem[] = [
   { id: 'queue', label: 'Queue', icon: Ticket, component: StaffQueueScreen },
   { id: 'appointments', label: 'Appointments', icon: Calendar, component: StaffAppointmentScreen },
-  { id: 'messages', label: 'Messages', icon: MessageCircle, component: StaffMessagesScreen },
   { id: 'patients', label: 'Patients', icon: Users, component: PatientListScreen },
   { id: 'profile', label: 'Profile', icon: User, component: StaffProfileScreen },
 ];
@@ -32,6 +34,8 @@ function NavigatorInner() {
   const isMobile = width < 768;
   const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
   const { user, logout } = useAuth();
+  const [showMessagesDropdown, setShowMessagesDropdown] = useState(false);
+  const { totalUnreadCount } = useChatContext();
 
   const { appointments: pendingAppointments } = usePendingAppointments();
   const pendingCount = pendingAppointments?.length ?? 0;
@@ -87,77 +91,104 @@ function NavigatorInner() {
       {/* Top Navigation Bar - Only show on desktop */}
       {!isMobile && (
         <View style={styles.topNav}>
-          <View style={styles.topNavHeader}>
-            <Text style={styles.appTitle}>MediSync</Text>
-            <Text style={styles.appSubtitle}>Staff Portal</Text>
-          </View>
+          <View style={styles.topNavInner}>
+            <View style={styles.topNavHeader}>
+              <Text style={styles.appTitle}>MediSync</Text>
+              <Text style={styles.appSubtitle}>Staff Portal</Text>
+            </View>
 
-          <View style={styles.topNavMenu}>
-            {allMenuItems.map((item) => {
-              const Icon = item.icon;
-              const showBadge = item.id === 'appointments' && pendingCount > 0;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[
-                    styles.topNavItem,
-                    activeScreen === item.id && styles.activeTopNavItem
-                  ]}
-                  onPress={() => setActiveScreen(item.id as any)}
-                >
-                  <View style={{ position: 'relative', marginRight: 6 }}>
-                    <Icon
-                      size={14}
-                      {...({ color: activeScreen === item.id ? '#2563eb' : '#64748b' } as any)}
-                      style={styles.topNavIcon}
-                    />
-                    {showBadge && (
-                      <View
-                        style={{
-                          position: 'absolute',
-                          top: -6,
-                          right: -8,
-                          minWidth: 14,
-                          height: 14,
-                          borderRadius: 7,
-                          backgroundColor: '#EF4444',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          paddingHorizontal: 2,
-                        }}
-                      >
-                        <Text
+            <View style={styles.topNavMenu}>
+              {allMenuItems.map((item) => {
+                const Icon = item.icon;
+                const showBadge = item.id === 'appointments' && pendingCount > 0;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.topNavItem,
+                      activeScreen === item.id && styles.activeTopNavItem
+                    ]}
+                    onPress={() => setActiveScreen(item.id as any)}
+                  >
+                    <View style={{ position: 'relative', marginRight: 6 }}>
+                      <Icon
+                        size={14}
+                        {...({ color: activeScreen === item.id ? '#2563eb' : '#64748b' } as any)}
+                        style={styles.topNavIcon}
+                      />
+                      {showBadge && (
+                        <View
                           style={{
-                            color: '#FFFFFF',
-                            fontSize: 9,
-                            fontWeight: '700',
+                            position: 'absolute',
+                            top: -6,
+                            right: -8,
+                            minWidth: 14,
+                            height: 14,
+                            borderRadius: 7,
+                            backgroundColor: '#EF4444',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingHorizontal: 2,
                           }}
-                          numberOfLines={1}
                         >
-                          {pendingCount > 99 ? '99+' : String(pendingCount)}
-                        </Text>
+                          <Text
+                            style={{
+                              color: '#FFFFFF',
+                              fontSize: 9,
+                              fontWeight: '700',
+                            }}
+                            numberOfLines={1}
+                          >
+                            {pendingCount > 99 ? '99+' : String(pendingCount)}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={[
+                      styles.topNavLabel,
+                      activeScreen === item.id && styles.activeTopNavLabel
+                    ]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <View style={{ position: 'relative', marginRight: 8 }}>
+                <TouchableOpacity
+                  style={styles.topNavActionBtn}
+                  onPress={() => setShowMessagesDropdown(!showMessagesDropdown)}
+                >
+                  <View style={styles.topNavActionInner}>
+                    <MessageCircle size={20} {...({ color: '#050505' } as any)} />
+                    {totalUnreadCount > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
                       </View>
                     )}
                   </View>
-                  <Text style={[
-                    styles.topNavLabel,
-                    activeScreen === item.id && styles.activeTopNavLabel
-                  ]}>
-                    {item.label}
-                  </Text>
                 </TouchableOpacity>
-              );
-            })}
-          </View>
+                {showMessagesDropdown && (
+                  <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
+                )}
+              </View>
 
-          <View style={styles.topNavActions}>
-            <TouchableOpacity
-              style={styles.logoutButton}
-              onPress={handleLogout}
-            >
-              <LogOut size={14} {...({ color: '#ef4444' } as any)} style={styles.logoutIcon} />
-              <Text style={styles.logoutText}>Logout</Text>
-            </TouchableOpacity>
+              <TouchableOpacity style={styles.topNavActionBtn} onPress={() => console.log('Bell clicked')}>
+                <View style={styles.topNavActionInner}>
+                  <Bell size={20} {...({ color: '#050505' } as any)} />
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.logoutButton}
+                onPress={handleLogout}
+              >
+                <LogOut size={14} {...({ color: '#ef4444' } as any)} style={styles.logoutIcon} />
+                <Text style={styles.logoutText}>Logout</Text>
+              </TouchableOpacity>
+            </div>
           </View>
         </View>
       )}
@@ -198,6 +229,7 @@ function NavigatorInner() {
           }
         `
       }} />
+      <FloatingChatOverlay />
 
       {/* Bottom Navigation Bar - Only show on mobile */}
       {isMobile && activeScreen !== 'call' && (
@@ -279,17 +311,25 @@ const styles = StyleSheet.create({
   topNav: {
     backgroundColor: '#ffffff',
     paddingVertical: 12,
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
-    flexDirection: 'row',
+    zIndex: 1500,
+    width: '100%',
     alignItems: 'center',
-    justifyContent: 'space-between',
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
     shadowRadius: 8,
     elevation: 4,
+  },
+  topNavInner: {
+    flex: 1,
+    maxWidth: 1165,
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   topNavHeader: {
     flexDirection: 'row',
@@ -337,6 +377,23 @@ const styles = StyleSheet.create({
   topNavActions: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  topNavActionBtn: {
+    padding: 0,
+    cursor: 'pointer',
+  },
+  topNavActionInner: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f0f2f5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
   },
   logoutButton: {
     flexDirection: 'row',
@@ -410,5 +467,24 @@ const styles = StyleSheet.create({
   },
   activeBottomNavLabel: {
     color: '#f59e0b',
+  },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#ef4444',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: '#ffffff',
+  },
+  badgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '700',
   },
 });

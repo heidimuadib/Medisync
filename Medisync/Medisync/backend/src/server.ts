@@ -1,9 +1,14 @@
 import http from 'http';
 import { Server } from 'socket.io';
+import Redis from 'ioredis';
+import { createAdapter } from '@socket.io/redis-adapter';
 import app from './app.js';
 import { config } from './config/index.js';
 import registerSocketHandlers from './sockets/index.js';
 import { socketService } from './services/socket.service.js';
+
+// Init background queue services (this instantiates Redis / queues optionally)
+import './services/queue.service.js';
 
 // Handle uncaught exceptions and unhandled rejections
 process.on('uncaughtException', (error: Error) => {
@@ -53,6 +58,20 @@ export const io = new Server(httpServer, {
     credentials: true
   }
 });
+
+// Configure Redis adapter if REDIS_URL is provided -> enables scaling Socket.IO across instances
+if (config.redisUrl) {
+  try {
+    const pubClient = new Redis.default(config.redisUrl);
+    const subClient = pubClient.duplicate();
+    io.adapter(createAdapter(pubClient, subClient));
+    console.log('[Socket.IO] Redis adapter enabled. Ready for horizontal scaling.');
+  } catch (err) {
+    console.warn('[Socket.IO] Failed to connect Redis adapter:', err);
+  }
+} else {
+  console.log('[Socket.IO] Running in standalone memory mode (No REDIS_URL provided).');
+}
 
 registerSocketHandlers(io);
 socketService.setIO(io);

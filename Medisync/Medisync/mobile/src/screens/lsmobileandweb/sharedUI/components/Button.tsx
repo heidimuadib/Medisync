@@ -63,7 +63,7 @@ export default function Button({
   const buttonContent = (
     <View style={styles.contentRow}>
       {loading ? (
-        <ActivityIndicator size="small" color={variant === 'primary' ? '#fff' : '#6366F1'} style={styles.loader} />
+        <ActivityIndicator size="small" color={variant === 'primary' ? '#fff' : '#2563EB'} style={styles.loader} />
       ) : null}
       <Text style={getTextStyle()}>{loading ? 'Please wait...' : title}</Text>
     </View>
@@ -79,7 +79,7 @@ export default function Button({
         {...props}
       >
         <LinearGradient
-          colors={['#6366F1', '#4F46E5', '#4338CA']}
+          colors={['#60A5FA', '#2563EB', '#1E40AF']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.gradient}
@@ -144,15 +144,15 @@ const styles = StyleSheet.create({
     minHeight: 60,
   },
   primary: {
-    backgroundColor: '#6366F1',
-    shadowColor: '#6366F1',
+    backgroundColor: '#2563EB',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 6,
   },
   primaryWrapper: {
-    shadowColor: '#4F46E5',
+    shadowColor: '#60A5FA',
     shadowOffset: {
       width: 0,
       height: 8,
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     color: '#374151',
   },
   textVariantText: {
-    color: '#6366F1',
+    color: '#2563EB',
   },
   disabledText: {
     color: '#94A3B8',

@@ -75,7 +75,7 @@ export async function getCachedContacts(options: ContactsFetchOptions, page: num
 
 	// Fallback to slower persistent disk storage
 	try {
-		const stringified = await cacheStorage.getItem(`contacts_cache_${cacheKey}`);
+		const stringified = await cacheStorage.getItem(`contacts_cache_v2_${cacheKey}`);
 		if (stringified) {
 			const diskCached = JSON.parse(stringified);
 			// Hydrate memory cache so next read is instant
@@ -217,7 +217,7 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 	cache.set(cacheKey, { data: result, timestamp: Date.now() });
 
 	// Cache the result to persistent disk asynchronously (no await needed, fire and forget)
-	cacheStorage.setItem(`contacts_cache_${cacheKey}`, JSON.stringify(result)).catch(() => { });
+	cacheStorage.setItem(`contacts_cache_v2_${cacheKey}`, JSON.stringify(result)).catch(() => { });
 
 	// Clean up cache if needed
 	cleanupCache();

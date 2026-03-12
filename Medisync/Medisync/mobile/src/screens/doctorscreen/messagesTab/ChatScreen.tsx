@@ -140,7 +140,8 @@ export default function ChatScreen() {
       navigation.navigate('DoctorCall' as never, {
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`,
-        type: 'video'
+        type: 'video',
+        sentViaStaffId: route.params?.sentViaStaffId
       } as never);
     } else {
       console.error('[DoctorChatScreen] Cannot start call: fixedContact.id or navigation missing', { id: fixedContact?.id, nav: !!navigation });
@@ -154,7 +155,8 @@ export default function ChatScreen() {
       navigation.navigate('DoctorCall' as never, {
         targetId: fixedContact.id,
         targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`,
-        type: 'audio'
+        type: 'audio',
+        sentViaStaffId: route.params?.sentViaStaffId
       } as never);
     } else {
       console.error('[DoctorChatScreen] Cannot start call: fixedContact.id or navigation missing', { id: fixedContact?.id, nav: !!navigation });

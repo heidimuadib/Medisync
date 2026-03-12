@@ -6,6 +6,9 @@ import { LucideIcon } from 'lucide-react-native';
 import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
 import { getProfilePictureUrl } from '../../services/userService';
+import MessagesDropdown from './components/MessagesDropdown';
+import FloatingChatOverlay from './components/FloatingChatOverlay';
+import { useChatContext } from '../../context/ChatContext';
 
 // Import screens
 import DoctorDashboard from '../../screens/doctorscreen/dashboardtab/DoctorDashboard';
@@ -28,7 +31,6 @@ const allMenuItems: MenuItem[] = [
   { id: 'queue', label: 'Queue', icon: Ticket, component: DoctorQueueScreen },
   { id: 'appointments', label: 'Appointments', icon: Calendar, component: DoctorScheduleScreen },
   { id: 'patients', label: 'Patients', icon: Users, component: PatientListScreen },
-  { id: 'messages', label: 'Messages', icon: MessageCircle, component: DoctorMessagesScreen },
 ];
 
 // Bottom nav items (Profile is now only accessible via dashboard avatar)
@@ -40,6 +42,8 @@ function NavigatorInner() {
   const isMobile = width < 768;
   const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
   const { user, logout } = useAuth();
+  const [showMessagesDropdown, setShowMessagesDropdown] = useState(false);
+  const { totalUnreadCount } = useChatContext();
 
   let ActiveComponent: React.ComponentType<any> = DoctorDashboard;
   let componentProps: any = {};
@@ -118,71 +122,95 @@ function NavigatorInner() {
       className="doctor-navigator-container"
       style={styles.container}>
       {/* Top Navigation Bar - Only show on desktop */}
+      {/* Top Navigation Bar - Only show on desktop */}
       {!isMobile && (
         <View style={styles.topNav}>
-          <View style={styles.topNavHeader}>
-            <Text style={styles.appTitle}>MediSync</Text>
-            <Text style={styles.appSubtitle}>Doctor Portal</Text>
-          </View>
+          <View style={styles.topNavInner}>
+            <View style={styles.topNavHeader}>
+              <Text style={styles.appTitle}>MediSync</Text>
+              <Text style={styles.appSubtitle}>Doctor Portal</Text>
+            </View>
 
-          <View style={styles.topNavMenu}>
-            {allMenuItems.map((item) => {
-              const Icon = item.icon;
-              return (
+            <View style={styles.topNavMenu}>
+              {allMenuItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.topNavItem,
+                      activeScreen === item.id && styles.activeTopNavItem
+                    ]}
+                    onPress={() => setActiveScreen(item.id as any)}
+                  >
+                    <Icon
+                      size={14}
+                      {...({ color: activeScreen === item.id ? '#ffffff' : '#94a3b8' } as any)}
+                      style={styles.topNavIcon}
+                    />
+                    <Text style={[
+                      styles.topNavLabel,
+                      activeScreen === item.id && styles.activeTopNavLabel
+                    ]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Actions: Bell and Profile */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <View style={{ position: 'relative' }}>
                 <TouchableOpacity
-                  key={item.id}
-                  style={[
-                    styles.topNavItem,
-                    activeScreen === item.id && styles.activeTopNavItem
-                  ]}
-                  onPress={() => setActiveScreen(item.id as any)}
+                  style={styles.topNavActionBtn}
+                  onPress={() => {
+                    setShowMessagesDropdown(!showMessagesDropdown);
+                  }}
                 >
-                  <Icon
-                    size={14}
-                    {...({ color: activeScreen === item.id ? '#ffffff' : '#94a3b8' } as any)}
-                    style={styles.topNavIcon}
-                  />
-                  <Text style={[
-                    styles.topNavLabel,
-                    activeScreen === item.id && styles.activeTopNavLabel
-                  ]}>
-                    {item.label}
-                  </Text>
+                  <View style={styles.topNavActionInner}>
+                    <MessageCircle size={20} {...({ color: '#050505', fill: showMessagesDropdown ? '#e7f3ff' : 'transparent' } as any)} />
+                    {totalUnreadCount > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
+                      </View>
+                    )}
+                  </View>
                 </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Actions: Bell and Profile */}
-          <View style={styles.topNavActions}>
-            <TouchableOpacity
-              style={styles.topNavBell}
-              onPress={() => {
-                console.log('Notifications clicked');
-              }}
-            >
-              <View style={styles.topNavBellInner}>
-                <Bell size={16} {...({ color: '#0f172a' } as any)} />
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.topNavProfile}
-              onPress={() => setActiveScreen('profile' as any)}
-            >
-              <View style={styles.topNavAvatar}>
-                {profilePictureUrl ? (
-                  // @ts-ignore
-                  <img src={profilePictureUrl} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                  <Text style={styles.topNavAvatarInitial}>{profileInitial}</Text>
+                {showMessagesDropdown && (
+                  <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
                 )}
               </View>
-              <View style={styles.topNavProfileTexts}>
-                <Text style={styles.topNavProfileLabel}>Profile</Text>
-                <Text style={styles.topNavProfileName}>{displayName}</Text>
-              </View>
-            </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.topNavActionBtn}
+                onPress={() => {
+                  console.log('Notifications clicked');
+                }}
+              >
+                <View style={styles.topNavActionInner}>
+                  <Bell size={20} {...({ color: '#050505' } as any)} />
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.topNavProfile}
+                onPress={() => setActiveScreen('profile' as any)}
+              >
+                <View style={styles.topNavAvatar}>
+                  {profilePictureUrl ? (
+                    // @ts-ignore
+                    <img src={profilePictureUrl} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <Text style={styles.topNavAvatarInitial}>{profileInitial}</Text>
+                  )}
+                </View>
+                <View style={styles.topNavProfileTexts}>
+                  <Text style={styles.topNavProfileLabel}>Profile</Text>
+                  <Text style={styles.topNavProfileName}>{displayName}</Text>
+                </View>
+              </TouchableOpacity>
+            </div>
           </View>
         </View>
       )}
@@ -253,6 +281,7 @@ function NavigatorInner() {
           }
         `
       }} />
+      <FloatingChatOverlay />
     </View>
   );
 }
@@ -274,13 +303,21 @@ const styles = StyleSheet.create({
   topNav: {
     backgroundColor: '#ffffff',
     paddingVertical: 14,
-    paddingHorizontal: 28,
+    paddingHorizontal: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
+    zIndex: 1500,
+    width: '100%',
+    alignItems: 'center',
+  },
+  topNavInner: {
+    flex: 1,
+    maxWidth: 1165,
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -337,19 +374,34 @@ const styles = StyleSheet.create({
     padding: 0,
     cursor: 'pointer',
   },
-  topNavBellInner: {
-    width: 32,
-    height: 32,
-    borderRadius: 999,
-    backgroundColor: '#ffffff',
+  topNavActionBtn: {
+    padding: 0,
+    cursor: 'pointer',
+  },
+  topNavActionInner: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f0f2f5',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0f172a',
+    position: 'relative',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.1,
     shadowRadius: 2,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+  },
+  topNavBellInner: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f0f2f5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
   },
   topNavProfile: {
     flexDirection: 'row',
@@ -450,6 +502,25 @@ const styles = StyleSheet.create({
   },
   activeBottomNavLabel: {
     color: '#3b82f6',
+  },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#ef4444',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: '#ffffff',
+  },
+  badgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '700',
   },
 });
 

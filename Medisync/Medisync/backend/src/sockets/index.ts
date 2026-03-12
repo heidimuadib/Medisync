@@ -116,9 +116,19 @@ export default function registerSocketHandlers(io: Server) {
     });
 
     // Generic join used by some clients (e.g., useContacts) to join user:<id>
-    socket.on('join', ({ room }: any) => {
+    socket.on('join', (data: { room: string }) => {
+      const room = data?.room || (data as any);
       if (typeof room === 'string' && room.length > 0 && room.length < 128) {
+        if (user) {
+          console.log(`[Socket] User ${user.id} joining room: ${room}`);
+        }
         socket.join(room);
+        
+        if (user) {
+          // Verify room join
+          const rooms = Array.from(socket.rooms);
+          console.log(`[Socket] User ${user.id} now in rooms:`, rooms);
+        }
       }
     });
 
@@ -485,11 +495,89 @@ export default function registerSocketHandlers(io: Server) {
     // Handle message read receipts with SHARED DOCTOR-STAFF READ STATE
     socket.on('chat:read', async ({ messageId, roomId }: any) => {
       if (!user) return;
-      // ... existing code ...
+      try {
+        console.log(`[Socket] chat:read event: User ${user.id} in room ${roomId}`);
+
+        // Mark all messages as read for this user in this room
+        // Extract Other ID from roomId (user:A-user:B)
+        const participants = (roomId || '').split('-').map(p => p.replace('user:', ''));
+        const otherUserId = participants.find(p => p !== String(user.id));
+
+        if (!otherUserId) return;
+
+        // Start transaction for shared read state
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+
+          // 1. Mark my own records as read
+          await client.query(`
+            UPDATE message_recipients 
+            SET is_read = true, read_at = NOW() 
+            WHERE user_id = $1 
+            AND is_read = false
+            AND message_id IN (
+              SELECT m.id FROM messages m
+              JOIN message_recipients mr ON m.id = mr.message_id
+              WHERE mr.user_id = $2
+            )
+          `, [user.id, otherUserId]);
+
+          // 2. SHARED READ STATE: If I am a DOCTOR, also mark for STAFF I'm aliasing (if applicable)
+          // Since we might not know which specific staff right now, we can check messages sent to this doctor 
+          // that were also sent to a staff member in the same transaction.
+          // For simplicity, for now, let's mark all related recipients as read if the doctor reads it.
+          if (user.role === 'DOCTOR') {
+            await client.query(`
+               UPDATE message_recipients
+               SET is_read = true, read_at = NOW()
+               WHERE is_read = false
+               AND user_id IN (SELECT id FROM users WHERE role = 'STAFF')
+               AND message_id IN (
+                  SELECT m.id FROM messages m
+                  JOIN message_recipients mr_me ON m.id = mr_me.message_id AND mr_me.user_id = $1
+                  JOIN message_recipients mr_target ON m.id = mr_target.message_id AND mr_target.user_id = $2
+               )
+             `, [user.id, otherUserId]);
+          }
+
+          // 3. Similarly for STAFF -> DOCTOR
+          if (user.role === 'STAFF') {
+            await client.query(`
+               UPDATE message_recipients
+               SET is_read = true, read_at = NOW()
+               WHERE is_read = false
+               AND user_id IN (SELECT id FROM users WHERE role = 'DOCTOR')
+               AND message_id IN (
+                  SELECT m.id FROM messages m
+                  JOIN message_recipients mr_me ON m.id = mr_me.message_id AND mr_me.user_id = $1
+                  JOIN message_recipients mr_target ON m.id = mr_target.message_id AND mr_target.user_id = $2
+               )
+             `, [user.id, otherUserId]);
+          }
+
+          await client.query('COMMIT');
+        } catch (e) {
+          await client.query('ROLLBACK');
+          throw e;
+        } finally {
+          client.release();
+        }
+
+        // Emit read receipt to the room
+        console.log(`[Socket] Broadcasting read receipt to room ${roomId}`);
+        io.to(roomId).emit('chat:read_receipt', { messageId, roomId, userId: user.id });
+
+        // Also notify the other participant specifically in case they're not in the room
+        io.to(`user:${otherUserId}`).emit('chat:read_receipt', { messageId, roomId, userId: user.id });
+
+      } catch (error) {
+        console.error('Error handling chat:read:', error);
+      }
     });
 
     // --- WebRTC Signaling Events ---
-    socket.on('call:initiate', async (data: { targetId: string; offer: any; type: 'audio' | 'video' }) => {
+    socket.on('call:initiate', async (data: { targetId: string; offer: any; type: 'audio' | 'video'; sentViaStaffId?: string; sent_via_staff_id?: string; roomId?: string }) => {
       if (!user) return;
       console.log(`📞 Call initiate from ${user.id} to ${data.targetId}`);
 
@@ -521,7 +609,9 @@ export default function registerSocketHandlers(io: Server) {
           fromName: callerInfo.caller_name || 'Someone',
           fromAvatar: callerInfo.profile_picture_url,
           offer: data.offer,
-          type: data.type
+          type: data.type,
+          sentViaStaffId: data.sentViaStaffId || data.sent_via_staff_id,
+          roomId: data.roomId
         });
       } catch (error) {
         console.error('Error fetching caller info:', error);
@@ -530,7 +620,9 @@ export default function registerSocketHandlers(io: Server) {
           from: user.id,
           fromName: 'Someone',
           offer: data.offer,
-          type: data.type
+          type: data.type,
+          sentViaStaffId: data.sentViaStaffId || data.sent_via_staff_id,
+          roomId: data.roomId
         });
       }
     });
@@ -584,16 +676,6 @@ export default function registerSocketHandlers(io: Server) {
 
     // --- End WebRTC Signaling ---
 
-    socket.on('join', (data: { room: string }) => {
-      if (!user) return;
-      console.log(`[Socket] User ${user.id} joining room: ${data.room}`);
-      socket.join(data.room);
-
-      // Verify room join
-      const rooms = Array.from(socket.rooms);
-      console.log(`[Socket] User ${user.id} now in rooms:`, rooms);
-    });
-
     // Handle user activity (for online status)
     socket.on('user:activity', () => {
       if (!user) return;
@@ -604,7 +686,7 @@ export default function registerSocketHandlers(io: Server) {
       }
     });
 
-    socket.on('disconnect', (reason: string) => {
+    socket.on('disconnect', (_reason: string) => {
 
       // Update offline status
       if (user) {

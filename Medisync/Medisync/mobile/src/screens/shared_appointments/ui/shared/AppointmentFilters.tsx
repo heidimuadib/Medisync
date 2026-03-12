@@ -238,9 +238,10 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
       container: {
         backgroundColor: '#FFFFFF',
         paddingHorizontal: isWeb ? 16 : 14,
-        paddingVertical: 12,
-        marginHorizontal: isLargeScreen ? 0 : 16,
-        marginVertical: 8,
+        paddingVertical: 10,
+        marginHorizontal: isLargeScreen ? 0 : 12,
+        marginTop: 4,
+        marginBottom: 0,
         borderRadius: 16,
         borderWidth: 1,
         borderColor: '#f1f5f9',

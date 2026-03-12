@@ -23,6 +23,7 @@ export default function PatientCallScreen({ route, navigation }: any) {
   const targetName = route?.params?.targetName || 'Doctor';
   const initialOffer = route?.params?.offer || null;
   const initialType = (route?.params?.type as 'audio' | 'video') || 'video';
+  const sentViaStaffId = route?.params?.sentViaStaffId;
 
   const {
     isMuted,
@@ -46,17 +47,27 @@ export default function PatientCallScreen({ route, navigation }: any) {
     targetId,
     initialOffer,
     initialType,
+    sentViaStaffId,
     onCallEnded: async (duration, wasInitiator) => {
       // Only the initiator sends the call summary to avoid duplicates
-      if (wasInitiator && duration && duration > 0 && targetId) {
-        const mins = Math.floor(duration / 60);
-        const secs = duration % 60;
-        const durationStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+      if (wasInitiator && targetId) {
         const callTypeLabel = initialType === 'video' ? 'Video' : 'Audio';
+        let messageText = '';
+
+        if (duration && duration > 0) {
+          const mins = Math.floor(duration / 60);
+          const secs = duration % 60;
+          const durationStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+          messageText = `📞 ${callTypeLabel} call ended • ${durationStr}`;
+        } else {
+          messageText = `📞 Missed ${callTypeLabel.toLowerCase()} call`;
+        }
+
         try {
           await sendMessageViaAPI({
             receiverId: targetId,
-            messageText: `📞 ${callTypeLabel} call ended • ${durationStr}`,
+            messageText: messageText,
+            sentViaStaffId: sentViaStaffId
           });
         } catch (error) {
           console.error('[PatientCallScreen] Failed to send call summary:', error);

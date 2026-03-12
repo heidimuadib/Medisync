@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, StyleSheet, useWindowDimensions, ScrollView, RefreshControl } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, ScrollView, RefreshControl, Platform } from 'react-native';
 import { useNavigate } from 'react-router-dom';
 import DesktopGreetingBlock from '../sharedUI/dashboard/desktopUI/DesktopGreetingBlock';
 import DesktopTodayScheduleBlock from '../sharedUI/dashboard/desktopUI/DesktopTodayScheduleBlock';
@@ -69,69 +69,99 @@ export default function DoctorDashboard() {
     recentActivity
   } = stats;
 
-  if (isMobile) {
+  const content = useMemo(() => {
+    if (showProfile) {
+      return <ProfileScreen />;
+    }
+
     return (
-      <ScrollView 
-        style={styles.container} 
-        contentContainerStyle={styles.mobileContent}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={isMobile ? styles.mobileContent : styles.desktopContent}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
+        showsVerticalScrollIndicator={false}
       >
-        <MobileHeaderBlock
-          onPressProfile={() => setShowProfile((prev) => !prev)}
-          notificationsCount={0}
-          userName={name}
-        />
-        {showProfile ? (
-          <ProfileScreen />
-        ) : (
-          <>
-            <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
-            <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
-            <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
-            <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
-            <MobileQuickActionsBlock
-              onNextPatient={() => navigate('/queue')}
-              onAddPrescription={() => navigate('/appointments')}
-              onViewHistory={() => navigate('/patients')}
-              onStartConsultation={() => navigate('/messages')}
-            />
-          </>
-        )}
+        <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
+          {isMobile ? (
+            <>
+              <MobileHeaderBlock
+                onPressProfile={() => setShowProfile((prev) => !prev)}
+                notificationsCount={0}
+                userName={name}
+              />
+              <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
+              <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
+              <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
+              <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
+              <MobileQuickActionsBlock
+                onNextPatient={() => navigate('/queue')}
+                onAddPrescription={() => navigate('/appointments')}
+                onViewHistory={() => navigate('/patients')}
+                onStartConsultation={() => navigate('/messages')}
+              />
+            </>
+          ) : (
+            <>
+              <DesktopGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
+              <View style={styles.row}>
+                <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
+                <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
+              </View>
+              <View style={styles.row}>
+                <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
+                <DesktopPatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
+              </View>
+              <DesktopQuickActionsBlock
+                onNextPatient={() => navigate('/queue')}
+                onAddPrescription={() => navigate('/appointments')}
+                onViewHistory={() => navigate('/patients')}
+                onStartConsultation={() => navigate('/messages')}
+              />
+            </>
+          )}
+        </View>
       </ScrollView>
     );
-  }
+  }, [showProfile, isMobile, refreshing, onRefresh, name, totalAppointments, filled, available, queueLength, nextPatientName, nextConsultation, activePatients, recentActivity, navigate, user]);
+
   return (
-    <View style={styles.container}>
-      {showProfile ? (
-        <ProfileScreen />
-      ) : (
-        <>
-          <DesktopGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
-          <View style={styles.row}>
-            <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
-            <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
-          </View>
-          <View style={styles.row}>
-            <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
-            <DesktopPatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
-          </View>
-          <DesktopQuickActionsBlock
-            onNextPatient={() => navigate('/queue')}
-            onAddPrescription={() => navigate('/appointments')}
-            onViewHistory={() => navigate('/patients')}
-            onStartConsultation={() => navigate('/messages')}
-          />
-        </>
+    <View
+      style={styles.rootView}
+      {...(Platform.OS === 'web' ? { className: 'doctor-dashboard-root' } as any : {})}
+    >
+      {Platform.OS === 'web' && (
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          .doctor-dashboard-root {
+            width: 100% !important;
+            height: 100% !important;
+            display: flex !important;
+            flex-direction: column !important;
+            background-color: #f1f5f9 !important;
+            overflow: hidden !important;
+            align-items: center !important;
+          }
+        ` }} />
       )}
+      {content}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  mobileContent: { paddingBottom: 24 },
+  rootView: { flex: 1, backgroundColor: '#f8fafc' },
+  container: { flex: 1, width: '100%' },
+  webInner: {
+    width: '100%',
+    maxWidth: 1165,
+    alignSelf: 'center',
+    paddingBottom: 40,
+  },
+  nativeInner: { flex: 1 },
+  mobileContent: { paddingBottom: 24, width: '100%' },
+  desktopContent: { paddingVertical: 20, width: '100%' },
   row: { flexDirection: 'row', paddingHorizontal: 24, gap: 16, marginBottom: 16 },
 });
 

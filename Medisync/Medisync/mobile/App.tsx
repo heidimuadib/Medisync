@@ -3,6 +3,7 @@ import 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './src/context/AuthContext';
+import { ChatProvider } from './src/context/ChatContext';
 import { PatientProvider } from './src/context/PatientContext';
 import { SocketProvider } from './src/context/SocketContext';
 import { AppointmentProvider } from './src/screens/shared_appointments/context';
@@ -50,29 +51,31 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <PaperProvider theme={AppTheme}>
-        <SocketProvider>
-          <AuthProvider>
-            <PatientProvider>
-              <AppointmentProvider>
-                <ToastProvider>
-                {/* Preload icons globally to prevent async loading */}
-                <IconPreloader />
-                {Constants.appOwnership === 'expo' ? (
-                  <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-                    <RootNavigator />
-                  </SafeAreaView>
-                ) : (
-                  <RootNavigator />
-                )}
-              </ToastProvider>
-            </AppointmentProvider>
-            </PatientProvider>
-          </AuthProvider>
-        </SocketProvider>
-      </PaperProvider>
-    </GestureHandlerRootView>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <PaperProvider theme={AppTheme}>
+          <SocketProvider>
+            <AuthProvider>
+              <ChatProvider>
+                <PatientProvider>
+                  <AppointmentProvider>
+                    <ToastProvider>
+                      {/* Preload icons globally to prevent async loading */}
+                      <IconPreloader />
+                      {Constants.appOwnership === 'expo' ? (
+                        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+                          <RootNavigator />
+                        </SafeAreaView>
+                      ) : (
+                        <RootNavigator />
+                      )}
+                    </ToastProvider>
+                  </AppointmentProvider>
+                </PatientProvider>
+              </ChatProvider>
+            </AuthProvider>
+          </SocketProvider>
+        </PaperProvider>
+      </GestureHandlerRootView>
     </QueryClientProvider>
   );
 }

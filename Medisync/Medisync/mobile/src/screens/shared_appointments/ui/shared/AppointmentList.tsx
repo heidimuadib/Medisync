@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContainer: {
-    paddingTop: 8,
+    paddingTop: -4,
     paddingBottom: 0,
   },
   dateGroup: {

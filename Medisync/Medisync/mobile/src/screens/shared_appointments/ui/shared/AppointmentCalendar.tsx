@@ -1,5 +1,5 @@
 import React, { useState, useMemo, memo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, useWindowDimensions } from 'react-native';
 import { BaseAppointment, UserRole, AppointmentStatus } from '../../types/appointment.types';
 
 interface AppointmentCalendarProps {
@@ -26,6 +26,9 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
   currentMonth = new Date().getMonth(),
   currentYear = new Date().getFullYear(),
 }) => {
+  const { width: screenWidth } = useWindowDimensions();
+  const isLargeScreen = screenWidth >= 1024;
+
   // Use props for current month/year instead of local state
   const currentDate = useMemo(() => new Date(currentYear, currentMonth), [currentMonth, currentYear]);
 
@@ -35,13 +38,19 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
     let filtered = appointments;
 
     // Filter by role if doctor
-    if (userRole === UserRole.DOCTOR) {
+    if (userRole === UserRole.DOCTOR || userRole === UserRole.STAFF) {
       filtered = appointments.filter(appointment =>
-        appointment.status === AppointmentStatus.APPROVED ||
-        appointment.status === AppointmentStatus.SCHEDULED ||
-        appointment.status === AppointmentStatus.IN_PROGRESS ||
-        appointment.status === AppointmentStatus.COMPLETED ||
-        appointment.status === AppointmentStatus.CANCELLED
+        [
+          AppointmentStatus.APPROVED,
+          AppointmentStatus.SCHEDULED,
+          AppointmentStatus.IN_PROGRESS,
+          AppointmentStatus.COMPLETED,
+          AppointmentStatus.CANCELLED,
+          AppointmentStatus.PENDING,
+          AppointmentStatus.REJECTED,
+          AppointmentStatus.NO_SHOW,
+          AppointmentStatus.EXPIRED,
+        ].includes(appointment.status)
       );
     }
 
@@ -106,12 +115,19 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
       case AppointmentStatus.APPROVED:
       case AppointmentStatus.SCHEDULED:
         return '#10B981'; // Green - Scheduled
+      case AppointmentStatus.PENDING:
+        return '#F59E0B'; // Amber - Pending
       case AppointmentStatus.CANCELLED:
-        return '#F59E0B'; // Orange - Cancelled
+      case AppointmentStatus.REJECTED:
+        return '#EF4444'; // Red - Cancelled/Rejected
       case AppointmentStatus.COMPLETED:
         return '#3B82F6'; // Blue - Completed
+      case AppointmentStatus.NO_SHOW:
+        return '#DC2626'; // Dark Red - No Show
+      case AppointmentStatus.EXPIRED:
+        return '#6B7280'; // Gray - Expired
       case AppointmentStatus.IN_PROGRESS:
-        return '#3B82F6'; // Blue - In Progress (if any exist)
+        return '#8B5CF6'; // Purple - In Progress
       default:
         return '#6B7280'; // Gray
     }
@@ -121,13 +137,20 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
     switch (status) {
       case AppointmentStatus.APPROVED:
       case AppointmentStatus.SCHEDULED:
-        return '✓'; // Scheduled
+        return '✓'; // Scheduled/Approved
+      case AppointmentStatus.PENDING:
+        return '⏳'; // Pending
       case AppointmentStatus.CANCELLED:
-        return '✕'; // Cancelled
+      case AppointmentStatus.REJECTED:
+        return '✕'; // Cancelled/Rejected
       case AppointmentStatus.COMPLETED:
         return '✓'; // Completed
+      case AppointmentStatus.NO_SHOW:
+        return '❗'; // No Show
+      case AppointmentStatus.EXPIRED:
+        return '⟳'; // Expired
       case AppointmentStatus.IN_PROGRESS:
-        return '▶'; // In Progress (if any exist)
+        return '▶'; // In Progress
       default:
         return '●';
     }
@@ -214,17 +237,31 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
 
       {/* Legend */}
       <View style={styles.legend}>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-          <Text style={styles.legendText}>Scheduled</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-          <Text style={styles.legendText}>Cancelled</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
-          <Text style={styles.legendText}>Completed</Text>
+        <View style={[styles.legendRow, isLargeScreen && styles.legendRowLarge]}>
+          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
+            <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
+            <Text style={styles.legendText}>Sched</Text>
+          </View>
+          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
+            <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+            <Text style={styles.legendText}>Pend</Text>
+          </View>
+          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
+            <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
+            <Text style={styles.legendText}>Done</Text>
+          </View>
+          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
+            <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
+            <Text style={styles.legendText}>Rej/Can</Text>
+          </View>
+          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
+            <View style={[styles.legendDot, { backgroundColor: '#DC2626' }]} />
+            <Text style={styles.legendText}>NoShow</Text>
+          </View>
+          <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
+            <View style={[styles.legendDot, { backgroundColor: '#6B7280' }]} />
+            <Text style={styles.legendText}>Exp</Text>
+          </View>
         </View>
       </View>
     </View>
@@ -376,28 +413,47 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   legend: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: '#E5E7EB',
     backgroundColor: '#F9FAFB',
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    marginHorizontal: -4,
+  },
+  legendRowLarge: {
+    flexWrap: 'nowrap',
+    justifyContent: 'center',
+    gap: 16,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: 5,
+    width: '32%',
+    paddingHorizontal: 4,
+    marginBottom: 8,
+  },
+  legendItemLarge: {
+    width: 'auto',
+    marginBottom: 0,
   },
   legendDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   legendText: {
-    fontSize: 12,
-    color: '#6B7280',
-    fontWeight: '500',
+    fontSize: 11,
+    color: '#475569',
+    fontWeight: '600',
   },
 });
 

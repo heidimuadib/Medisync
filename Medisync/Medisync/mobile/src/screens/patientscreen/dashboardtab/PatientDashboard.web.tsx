@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, Text, TouchableOpacity, Platform } from 'react-native';
 import { Ticket, Calendar, User } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import Header from '../sharedUI/dashboard/mobileUI/Header';
@@ -22,141 +22,179 @@ export default function PatientDashboard() {
   const isInQueue = !!(queueStatus as any)?.joined;
 
   return (
-    <View style={styles.container}>
-      <Header
-        userName={user?.first_name}
-        onNotificationsPress={handleNotificationsPress}
-        profilePicture={user?.profile_picture_url}
-        onProfilePress={undefined} // Web doesn't have navigation
-      />
+    <View
+      style={styles.container}
+      {...(Platform.OS === 'web' ? { className: 'patient-dashboard-root' } as any : {})}
+    >
+      {Platform.OS === 'web' && (
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          .patient-dashboard-root {
+            max-width: 1165px !important;
+            width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            background-color: #f1f5f9 !important;
+          }
+        ` }} />
+      )}
+      <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
+        <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
+          <Header
+            userName={user?.first_name}
+            onNotificationsPress={handleNotificationsPress}
+            profilePicture={user?.profile_picture_url}
+            onProfilePress={undefined} // Web doesn't have navigation
+          />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
-        {/* Summary Cards */}
-        <View style={styles.cardsContainer}>
-          {/* Health Tips - First for visibility */}
-          <HealthTipsCard />
+            {/* Summary Cards */}
+            <View style={styles.cardsContainer}>
+              {/* Health Tips - First for visibility */}
+              <HealthTipsCard />
 
-          {/* Appointment Card - Premium Design */}
-          <View style={[styles.premiumCard, { marginBottom: 20 }]}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.iconBadge, { backgroundColor: '#eff6ff' }]}>
-                <Calendar {...({ size: 22, color: "#3b82f6" } as any)} />
-              </View>
-              <View style={styles.cardHeaderTextContainer}>
-                <Text style={styles.cardTitle}>Next Appointment</Text>
-                <Text style={styles.cardSubtitle}>
-                  {hasNextAppointment
-                    ? (() => {
-                        const aptDate = dayjs((nextAppointment as any).appointmentDate);
-                        const today = dayjs().startOf('day');
-                        const tomorrow = today.add(1, 'day');
-                        if (aptDate.isSame(today, 'day')) return 'Today';
-                        if (aptDate.isSame(tomorrow, 'day')) return 'Tomorrow';
-                        return aptDate.format('ddd, MMM D');
-                      })()
-                    : 'No upcoming appointments'}
-                </Text>
-              </View>
-              {hasNextAppointment && (
-                <View style={styles.statusBadge}>
-                  <Text style={styles.statusText}>{(nextAppointment as any).status}</Text>
+              {/* Appointment Card - Premium Design */}
+              <View style={[styles.premiumCard, { marginBottom: 20 }]}>
+                <View style={styles.cardHeader}>
+                  <View style={[styles.iconBadge, { backgroundColor: '#eff6ff' }]}>
+                    <Calendar {...({ size: 22, color: "#3b82f6" } as any)} />
+                  </View>
+                  <View style={styles.cardHeaderTextContainer}>
+                    <Text style={styles.cardTitle}>Next Appointment</Text>
+                    <Text style={styles.cardSubtitle}>
+                      {hasNextAppointment
+                        ? (() => {
+                          const aptDate = dayjs((nextAppointment as any).appointmentDate);
+                          const today = dayjs().startOf('day');
+                          const tomorrow = today.add(1, 'day');
+                          if (aptDate.isSame(today, 'day')) return 'Today';
+                          if (aptDate.isSame(tomorrow, 'day')) return 'Tomorrow';
+                          return aptDate.format('ddd, MMM D');
+                        })()
+                        : 'No upcoming appointments'}
+                    </Text>
+                  </View>
+                  {hasNextAppointment && (
+                    <View style={styles.statusBadge}>
+                      <Text style={styles.statusText}>{(nextAppointment as any).status}</Text>
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
 
-            {hasNextAppointment ? (
-              <View style={styles.cardBody}>
-                <View style={styles.doctorInfo}>
-                  <View style={styles.doctorAvatarPlaceholder}>
-                    <View style={{ marginTop: 40 * 0.15 }}>
-                      <User
-                        size={40 * 0.85}
-                        {...({ color: '#FFFFFF', fill: '#FFFFFF', strokeWidth: 0 } as any)}
-                      />
+                {hasNextAppointment ? (
+                  <View style={styles.cardBody}>
+                    <View style={styles.doctorInfo}>
+                      <View style={styles.doctorAvatarPlaceholder}>
+                        <View style={{ marginTop: 40 * 0.15 }}>
+                          <User
+                            size={40 * 0.85}
+                            {...({ color: '#FFFFFF', fill: '#FFFFFF', strokeWidth: 0 } as any)}
+                          />
+                        </View>
+                      </View>
+                      <View>
+                        <Text style={styles.doctorName}>Dr. {(nextAppointment as any).doctor?.firstName} {(nextAppointment as any).doctor?.lastName}</Text>
+                        <Text style={styles.specialty}>{(nextAppointment as any).doctor?.specialization || 'General Practitioner'}</Text>
+                      </View>
                     </View>
                   </View>
-                  <View>
-                    <Text style={styles.doctorName}>Dr. {(nextAppointment as any).doctor?.firstName} {(nextAppointment as any).doctor?.lastName}</Text>
-                    <Text style={styles.specialty}>{(nextAppointment as any).doctor?.specialization || 'General Practitioner'}</Text>
+                ) : (
+                  <View style={styles.cardBody}>
+                    <Text style={{ color: '#64748b', fontSize: 14 }}>You have no scheduled appointments.</Text>
                   </View>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.cardBody}>
-                <Text style={{ color: '#64748b', fontSize: 14 }}>You have no scheduled appointments.</Text>
-              </View>
-            )}
+                )}
 
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={hasNextAppointment ? handleReschedule : handleReschedule}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.actionButtonText}>
-                {hasNextAppointment ? 'View Details' : 'Book Appointment'}
-              </Text>
-            </TouchableOpacity>
-          </View>
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  onPress={hasNextAppointment ? handleReschedule : handleReschedule}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.actionButtonText}>
+                    {hasNextAppointment ? 'View Details' : 'Book Appointment'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
-          {/* Queue Card - Premium Design */}
-          <View style={styles.premiumCard}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.iconBadge, { backgroundColor: '#f0fdf4' }]}>
-                <Ticket {...({ size: 22, color: "#10b981" } as any)} />
-              </View>
-              <View style={styles.cardHeaderTextContainer}>
-                <Text style={styles.cardTitle}>Queue Status</Text>
-                <Text style={styles.cardSubtitle}>
-                  {isInQueue ? ((queueStatus as any).doctor?.specialization || 'General Medicine') : 'Not in queue'}
-                </Text>
-              </View>
-              {isInQueue && (
-                <View style={[styles.statusBadge, { backgroundColor: '#dcfce7' }]}>
-                  <Text style={[styles.statusText, { color: '#15803d' }]}>{(queueStatus as any).status || 'LIVE'}</Text>
+              {/* Queue Card - Premium Design */}
+              <View style={styles.premiumCard}>
+                <View style={styles.cardHeader}>
+                  <View style={[styles.iconBadge, { backgroundColor: '#f0fdf4' }]}>
+                    <Ticket {...({ size: 22, color: "#10b981" } as any)} />
+                  </View>
+                  <View style={styles.cardHeaderTextContainer}>
+                    <Text style={styles.cardTitle}>Queue Status</Text>
+                    <Text style={styles.cardSubtitle}>
+                      {isInQueue ? ((queueStatus as any).doctor?.specialization || 'General Medicine') : 'Not in queue'}
+                    </Text>
+                  </View>
+                  {isInQueue && (
+                    <View style={[styles.statusBadge, { backgroundColor: '#dcfce7' }]}>
+                      <Text style={[styles.statusText, { color: '#15803d' }]}>{(queueStatus as any).status || 'LIVE'}</Text>
+                    </View>
+                  )}
                 </View>
-              )}
+
+                {isInQueue ? (
+                  <View style={styles.queueBody}>
+                    <View style={styles.queueInfo}>
+                      <Text style={styles.queueLabel}>Your Position</Text>
+                      <Text style={styles.queueNumber}>#{(queueStatus as any).peopleAhead + 1}</Text>
+                    </View>
+                    <View style={styles.queueDivider} />
+                    <View style={styles.queueInfo}>
+                      <Text style={styles.queueLabel}>Est. Wait</Text>
+                      <Text style={styles.queueTime}>{(queueStatus as any).etaMinutes || 0} min</Text>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.cardBody}>
+                    <Text style={{ color: '#64748b', fontSize: 14 }}>Join a queue to see your status here.</Text>
+                  </View>
+                )}
+
+                <TouchableOpacity
+                  style={[styles.actionButton, { backgroundColor: '#10b981' }]}
+                  onPress={isInQueue ? handleViewQueue : handleJoinQueue}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.actionButtonText}>
+                    {isInQueue ? 'View Ticket' : 'Join Queue'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
-
-            {isInQueue ? (
-              <View style={styles.queueBody}>
-                <View style={styles.queueInfo}>
-                  <Text style={styles.queueLabel}>Your Position</Text>
-                  <Text style={styles.queueNumber}>#{(queueStatus as any).peopleAhead + 1}</Text>
-                </View>
-                <View style={styles.queueDivider} />
-                <View style={styles.queueInfo}>
-                  <Text style={styles.queueLabel}>Est. Wait</Text>
-                  <Text style={styles.queueTime}>{(queueStatus as any).etaMinutes || 0} min</Text>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.cardBody}>
-                <Text style={{ color: '#64748b', fontSize: 14 }}>Join a queue to see your status here.</Text>
-              </View>
-            )}
-
-            <TouchableOpacity
-              style={[styles.actionButton, { backgroundColor: '#10b981' }]}
-              onPress={isInQueue ? handleViewQueue : handleJoinQueue}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.actionButtonText}>
-                {isInQueue ? 'View Ticket' : 'Join Queue'}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          </ScrollView>
         </View>
-
-      </ScrollView>
-
-      {/* Modals would go here */}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F0F4F8' },
+  webOuter: {
+    flex: 1,
+    alignItems: 'center',
+    width: '100%',
+    backgroundColor: '#F0F4F8',
+  },
+  webInner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1165,
+    alignSelf: 'center',
+  },
+  nativeOuter: {
+    flex: 1,
+    width: '100%',
+  },
+  nativeInner: {
+    flex: 1,
+    width: '100%',
+  },
   scrollContent: { paddingBottom: 40, paddingTop: 16 },
   cardsContainer: {
     paddingHorizontal: 20,

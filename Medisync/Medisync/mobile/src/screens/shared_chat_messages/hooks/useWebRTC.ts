@@ -44,6 +44,7 @@ interface UseWebRTCOptions {
   onConnectionStateChange?: (state: string) => void;
   onRemoteTrackStateChange?: (data: { type: 'audio' | 'video'; enabled: boolean }) => void;
   callType?: 'audio' | 'video';
+  sentViaStaffId?: string;
 }
 
 function preferVideoCodecInSdp(sdp: string, codecName: string) {
@@ -90,7 +91,8 @@ export function useWebRTC({
   onCallEnded,
   onConnectionStateChange,
   onRemoteTrackStateChange,
-  callType = 'video'
+  callType = 'video',
+  sentViaStaffId
 }: UseWebRTCOptions) {
   const { showToast } = useToast();
   const [localStream, setLocalStream] = useState<any>(null);
@@ -574,7 +576,8 @@ export function useWebRTC({
         socket.emit('call:initiate', {
           targetId,
           offer: preferredOffer,
-          type: callType
+          type: callType,
+          sentViaStaffId
         });
       } catch (error) {
         console.error('[WebRTC] Error creating offer:', error);
@@ -582,7 +585,7 @@ export function useWebRTC({
     } catch (error) {
       console.error('[WebRTC] Error creating offer:', error);
     }
-  }, [targetId, socket, cleanup, startLocalStream, createPeerConnection]);
+  }, [targetId, socket, cleanup, startLocalStream, createPeerConnection, sentViaStaffId]);
 
   const handleOffer = useCallback(async (offer: any) => {
     if (!socket || !targetId) return;
@@ -794,10 +797,12 @@ export function useWebRTC({
     };
 
     const handleEndedEvent = ({ from }: any) => {
-      if (from === targetId) {
-        cleanup();
-        if (onCallEndedRef.current) onCallEndedRef.current();
-      }
+      console.log('[WebRTC] Call termination event received from:', from, 'Current targetId:', targetId);
+      // In the Doctor/Staff model, the 'from' ID might be the Doctor's ID while the targetId 
+      // used for the call was the Staff's ID. To ensure calls always end correctly, we 
+      // accept ANY termination signal while this session is active.
+      cleanup();
+      if (onCallEndedRef.current) onCallEndedRef.current();
     };
 
     socket.on('call:offer', handleOfferEvent);
@@ -805,6 +810,7 @@ export function useWebRTC({
     socket.on('call:ice-candidate', handleIceCandidateEvent);
     socket.on('call:track-state', handleTrackStateEvent);
     socket.on('call:ended', handleEndedEvent);
+    socket.on('call:end', handleEndedEvent);
 
     return () => {
       socket.off('call:offer', handleOfferEvent);
@@ -812,6 +818,7 @@ export function useWebRTC({
       socket.off('call:ice-candidate', handleIceCandidateEvent);
       socket.off('call:track-state', handleTrackStateEvent);
       socket.off('call:ended', handleEndedEvent);
+      socket.off('call:end', handleEndedEvent);
     };
   }, [socket, targetId, handleOffer, handleAnswer, handleIceCandidate, cleanup]);
 

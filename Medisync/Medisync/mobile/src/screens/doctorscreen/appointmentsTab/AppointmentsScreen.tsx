@@ -210,125 +210,144 @@ export default function AppointmentsScreen() {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }]}>
-      {/* ── Header & Stats Wrapper ── */}
-      <View style={styles.headerStatsContainer}>
-        {/* ── Header ── */}
-        <View style={styles.pageHeader}>
-          <View>
-            <Text style={styles.pageTitle}>Appointments</Text>
-            <Text style={styles.pageSubtitle}>View and manage your patient schedule</Text>
+    <View
+      style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }]}
+      {...(Platform.OS === 'web' ? { className: 'doctor-appointments-root' } as any : {})}
+    >
+      {Platform.OS === 'web' && (
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          .doctor-appointments-root {
+            max-width: 1165px !important;
+            width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+          }
+        ` }} />
+      )}
+      <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
+        <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
+          {/* ── Header & Stats Wrapper ── */}
+          <View style={styles.headerStatsContainer}>
+            {/* ── Header ── */}
+            <View style={styles.pageHeader}>
+              <View>
+                <Text style={styles.pageTitle}>Appointments</Text>
+                <Text style={styles.pageSubtitle}>View and manage your patient schedule</Text>
+              </View>
+            </View>
+
+            {/* Stats Overview */}
+            <AppointmentStats
+              stats={stats}
+              loading={loading}
+              variant="compact"
+              userRole={UserRole.DOCTOR}
+              doctorName={doctorDisplayName}
+            />
           </View>
-        </View>
 
-        {/* Stats Overview */}
-        <AppointmentStats
-          stats={stats}
-          loading={loading}
-          variant="compact"
-          userRole={UserRole.DOCTOR}
-          doctorName={doctorDisplayName}
-        />
-      </View>
+          {/* Fixed Filters Section */}
+          <View style={styles.fixedFilters}>
+            <AppointmentFiltersComponent
+              filters={filters}
+              onFiltersChange={handleFiltersChange}
+              onReset={() => setFilters({})}
+              loading={loading}
+              userRole={UserRole.DOCTOR}
+              onViewModeChange={handleViewModeChange}
+              onMonthYearChange={handleMonthYearChange}
+            />
+          </View>
 
-      {/* Fixed Filters Section */}
-      <View style={styles.fixedFilters}>
-        <AppointmentFiltersComponent
-          filters={filters}
-          onFiltersChange={handleFiltersChange}
-          onReset={() => setFilters({})}
-          loading={loading}
-          userRole={UserRole.DOCTOR}
-          onViewModeChange={handleViewModeChange}
-          onMonthYearChange={handleMonthYearChange}
-        />
-      </View>
+          {/* Scrollable Content - Keep both views mounted for instant switching */}
+          <View style={styles.scrollableContent}>
+            {/* Card View - Hidden when not active, but stays mounted */}
+            <View style={[
+              styles.viewContainer,
+              viewMode !== 'card' && styles.hiddenView
+            ]}>
+              <AppointmentList
+                appointments={appointments}
+                loading={loading}
+                onAppointmentPress={handleAppointmentPress}
+                onAppointmentAction={handleAppointmentAction}
+                showFilters={false}
+                filters={filters}
+                onFiltersChange={handleFiltersChange}
+                variant="list"
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
+                onEndReached={handleLoadMore}
+                userRole={UserRole.DOCTOR}
+              />
+            </View>
 
-      {/* Scrollable Content - Keep both views mounted for instant switching */}
-      <View style={styles.scrollableContent}>
-        {/* Card View - Hidden when not active, but stays mounted */}
-        <View style={[
-          styles.viewContainer,
-          viewMode !== 'card' && styles.hiddenView
-        ]}>
-          <AppointmentList
-            appointments={appointments}
-            loading={loading}
-            onAppointmentPress={handleAppointmentPress}
-            onAppointmentAction={handleAppointmentAction}
-            showFilters={false}
-            filters={filters}
-            onFiltersChange={handleFiltersChange}
-            variant="list"
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            onEndReached={handleLoadMore}
-            userRole={UserRole.DOCTOR}
+            {/* Calendar View - Hidden when not active, but stays mounted */}
+            <View style={[
+              styles.viewContainer,
+              viewMode !== 'calendar' && styles.hiddenView
+            ]}>
+              <AppointmentCalendar
+                appointments={appointments}
+                onAppointmentPress={handleAppointmentPress}
+                userRole={UserRole.DOCTOR}
+                loading={loading}
+                currentMonth={currentMonth}
+                currentYear={currentYear}
+              />
+            </View>
+          </View>
+
+          {/* Multiple Appointments Modal */}
+          <MultipleAppointmentsModal
+            visible={multipleAppointmentsModal !== null}
+            appointments={multipleAppointmentsModal}
+            date={multipleAppointmentsDate}
+            modalHeight={typeof modalHeight === 'number' ? modalHeight : undefined}
+            onClose={() => {
+              setMultipleAppointmentsModal(null);
+              setMultipleAppointmentsDate(null);
+              setCalendarModalState(null);
+            }}
+            onAppointmentPress={(apt) => {
+              // Save calendar modal state before opening details
+              if (multipleAppointmentsModal && multipleAppointmentsDate) {
+                setCalendarModalState({
+                  appointments: multipleAppointmentsModal,
+                  date: multipleAppointmentsDate
+                });
+              }
+              // Hide calendar modal temporarily
+              setMultipleAppointmentsModal(null);
+              setMultipleAppointmentsDate(null);
+              // Show appointment details
+              setSelectedAppointment(apt);
+              setModalVisible(true);
+            }}
+          />
+
+          <AppointmentDetailsModal
+            appointment={selectedAppointment}
+            visible={modalVisible}
+            onClose={() => {
+              setModalVisible(false);
+              setSelectedAppointment(null);
+              // If we came from calendar modal, restore it
+              if (calendarModalState) {
+                setMultipleAppointmentsModal(calendarModalState.appointments);
+                setMultipleAppointmentsDate(calendarModalState.date);
+                setCalendarModalState(null);
+              }
+            }}
+            onStatusUpdate={handleStatusUpdate}
+            onAddNotes={handleAddNotes}
+            isUpdatingStatus={isUpdatingStatus}
           />
         </View>
-
-        {/* Calendar View - Hidden when not active, but stays mounted */}
-        <View style={[
-          styles.viewContainer,
-          viewMode !== 'calendar' && styles.hiddenView
-        ]}>
-          <AppointmentCalendar
-            appointments={appointments}
-            onAppointmentPress={handleAppointmentPress}
-            userRole={UserRole.DOCTOR}
-            loading={loading}
-            currentMonth={currentMonth}
-            currentYear={currentYear}
-          />
-        </View>
       </View>
-
-      {/* Multiple Appointments Modal */}
-      <MultipleAppointmentsModal
-        visible={multipleAppointmentsModal !== null}
-        appointments={multipleAppointmentsModal}
-        date={multipleAppointmentsDate}
-        modalHeight={typeof modalHeight === 'number' ? modalHeight : undefined}
-        onClose={() => {
-          setMultipleAppointmentsModal(null);
-          setMultipleAppointmentsDate(null);
-          setCalendarModalState(null);
-        }}
-        onAppointmentPress={(apt) => {
-          // Save calendar modal state before opening details
-          if (multipleAppointmentsModal && multipleAppointmentsDate) {
-            setCalendarModalState({
-              appointments: multipleAppointmentsModal,
-              date: multipleAppointmentsDate
-            });
-          }
-          // Hide calendar modal temporarily
-          setMultipleAppointmentsModal(null);
-          setMultipleAppointmentsDate(null);
-          // Show appointment details
-          setSelectedAppointment(apt);
-          setModalVisible(true);
-        }}
-      />
-
-      {/* Appointment Details Modal */}
-      <AppointmentDetailsModal
-        appointment={selectedAppointment}
-        visible={modalVisible}
-        onClose={() => {
-          setModalVisible(false);
-          setSelectedAppointment(null);
-          // If we came from calendar modal, restore it
-          if (calendarModalState) {
-            setMultipleAppointmentsModal(calendarModalState.appointments);
-            setMultipleAppointmentsDate(calendarModalState.date);
-            setCalendarModalState(null);
-          }
-        }}
-        onStatusUpdate={handleStatusUpdate}
-        onAddNotes={handleAddNotes}
-        isUpdatingStatus={isUpdatingStatus}
-      />
     </View>
   );
 }
@@ -337,6 +356,25 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',
+  },
+  webOuter: {
+    flex: 1,
+    alignItems: 'center',
+    width: '100%',
+  },
+  webInner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1165,
+    alignSelf: 'center',
+  },
+  nativeOuter: {
+    flex: 1,
+    width: '100%',
+  },
+  nativeInner: {
+    flex: 1,
+    width: '100%',
   },
   /* Header & Stats Container */
   headerStatsContainer: {

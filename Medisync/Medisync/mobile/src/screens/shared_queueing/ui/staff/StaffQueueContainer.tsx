@@ -237,7 +237,21 @@ export default function StaffQueueContainer() {
           paddingBottom: Math.max(insets.bottom, 0),
         },
       ]}
+      {...(Platform.OS === 'web' ? { className: 'staff-queue-root' } as any : {})}
     >
+      {Platform.OS === 'web' && (
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          .staff-queue-root {
+            max-width: 1165px !important;
+            width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+          }
+        ` }} />
+      )}
       <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
         <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
 
@@ -627,16 +641,16 @@ const styles = StyleSheet.create({
   headerStatsContainer: {
     backgroundColor: BRAND.surface,
     borderRadius: 12,
-    marginHorizontal: 16,
-    marginTop: 4,
-    marginBottom: 8,
+    marginHorizontal: 12,
+    marginTop: 0,
+    marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingTop: 6,
+    paddingBottom: 6,
   },
   /* Header */
   pageHeader: {
@@ -644,7 +658,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     paddingHorizontal: 20,
-    marginBottom: 8,
+    marginBottom: 2,
   },
   pageHeaderLeft: {
     flex: 1,
@@ -666,22 +680,20 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: 16,
-    paddingBottom: 4,
-    gap: 8,
-    justifyContent: 'flex-start',
+    paddingHorizontal: 12,
+    paddingBottom: 0,
+    justifyContent: 'space-between',
   },
   statCard: {
-    width: '31%',
+    width: '32%',
     backgroundColor: BRAND.surfaceAlt,
     borderRadius: 10,
-    paddingVertical: 6,
+    paddingVertical: 3,
     paddingHorizontal: 2,
     alignItems: 'center',
-    gap: 1,
     borderWidth: 1,
     borderColor: BRAND.border,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   statIconBox: {
     width: 22,
@@ -708,18 +720,18 @@ const styles = StyleSheet.create({
 
   // Search and Filter Styles
   searchFilterBar: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     backgroundColor: BRAND.surface,
     borderRadius: 16,
-    marginHorizontal: 16,
-    marginBottom: 16,
+    marginHorizontal: 12,
+    marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
-    gap: 16,
+    gap: 8,
     borderWidth: 1,
     borderColor: BRAND.border,
   },
@@ -730,7 +742,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: BRAND.indigoLight,
     borderRadius: 14,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 18,
     borderWidth: 1,
     borderColor: 'rgba(99, 102, 241, 0.2)', // branding indigo
   },
@@ -740,9 +753,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   nowServingIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: BRAND.indigo,
     alignItems: 'center',
     justifyContent: 'center',
@@ -802,8 +815,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BRAND.border,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     gap: 8,
     flex: 1,
   },
@@ -817,8 +830,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     backgroundColor: BRAND.emerald,
     borderRadius: 12,
     gap: 8,

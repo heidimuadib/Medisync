@@ -96,15 +96,15 @@ const ProgressRing = ({ progress, size = 60, strokeWidth = 6 }: { progress: numb
 };
 
 // Modern Card Section Component
-const ProfileSection = ({ 
-  title, 
-  icon, 
+const ProfileSection = ({
+  title,
+  icon,
   iconBgColor = '#EEF2FF',
   iconColor = '#6366f1',
-  children 
-}: { 
-  title: string; 
-  icon: string; 
+  children
+}: {
+  title: string;
+  icon: string;
   iconBgColor?: string;
   iconColor?: string;
   children: React.ReactNode;
@@ -123,34 +123,34 @@ const ProfileSection = ({
 );
 
 // Enhanced Navigation Row
-const NavRow = ({ 
-  label, 
+const NavRow = ({
+  label,
   subtitle,
-  icon, 
+  icon,
   iconBgColor = '#F3F4F6',
   iconColor = '#6B7280',
-  onPress, 
+  onPress,
   showBadge,
   badgeText,
   badgeColor = '#ef4444',
   isDestructive = false,
   rightElement,
-}: { 
-  label: string; 
+}: {
+  label: string;
   subtitle?: string;
   icon?: string;
   iconBgColor?: string;
   iconColor?: string;
-  onPress: () => void; 
+  onPress: () => void;
   showBadge?: boolean;
   badgeText?: string;
   badgeColor?: string;
   isDestructive?: boolean;
   rightElement?: React.ReactNode;
 }) => (
-  <TouchableOpacity 
-    style={styles.navRow} 
-    onPress={onPress} 
+  <TouchableOpacity
+    style={styles.navRow}
+    onPress={onPress}
     activeOpacity={0.7}
   >
     <View style={styles.navRowLeft}>
@@ -179,15 +179,15 @@ const NavRow = ({
 );
 
 // Quick Action Button Component
-const QuickAction = ({ 
-  icon, 
-  label, 
-  color, 
-  onPress 
-}: { 
-  icon: string; 
-  label: string; 
-  color: string; 
+const QuickAction = ({
+  icon,
+  label,
+  color,
+  onPress
+}: {
+  icon: string;
+  label: string;
+  color: string;
   onPress: () => void;
 }) => (
   <TouchableOpacity style={styles.quickAction} onPress={onPress} activeOpacity={0.8}>
@@ -240,7 +240,7 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
   } = useProfileLogic();
 
   const scrollY = useRef(new Animated.Value(0)).current;
-  
+
   // Calculate profile completion
   const calculateCompletion = () => {
     let completed = 0;
@@ -250,7 +250,7 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
     if (user?.date_of_birth) completed += 25;
     return completed;
   };
-  
+
   const profileCompletion = calculateCompletion();
 
   // Handler for back
@@ -276,310 +276,337 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
     }
     return { label: 'Patient', color: '#059669', bgColor: '#d1fae5', icon: 'heart' };
   };
-  
+
   const roleInfo = getRoleInfo();
 
+  const RootView = Platform.OS === 'web' ? View : SafeAreaView;
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Gradient Header Background */}
-      <SafeGradient
-        colors={['#1e40af', '#3b82f6', '#60a5fa']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.headerGradient}
-      >
-        {/* Header Bar - Hide back button for patients */}
-        <View style={styles.headerBar}>
-          {isPatient ? (
-            <View style={styles.headerSpacer} />
-          ) : (
-            <TouchableOpacity style={styles.headerBackBtn} onPress={handleBack}>
-              <Ionicons name="arrow-back" size={22} color="#fff" />
-            </TouchableOpacity>
-          )}
-          <View style={styles.headerTitleWrap}>
-            <Text style={styles.headerTitle}>My Profile</Text>
-            <View style={styles.headerTitleUnderline} />
-          </View>
-          <TouchableOpacity style={styles.headerSettingsBtn} onPress={() => {}}>
-            <Ionicons name="ellipsis-vertical" size={20} color="#fff" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Enhanced Profile Hero Section */}
-        <View style={styles.profileHero}>
-          {/* Avatar - ProfileAvatar has built-in edit button */}
-          <View style={styles.avatarWrapper}>
-            <ProfileAvatar avatarUrl={profilePictureUrl} size={80} />
-          </View>
-
-          {/* User Info - Enhanced */}
-          <View style={styles.userInfoSection}>
-            <View style={styles.userNameRow}>
-              <Text style={styles.userName}>{displayName || 'Welcome!'}</Text>
-              <View style={styles.verifiedIcon}>
-                <Ionicons name="checkmark-circle" size={16} color="#22c55e" />
+    <RootView
+      style={styles.safeArea}
+      {...(Platform.OS === 'web' ? {
+        className: 'shared-profile-root'
+      } as any : { edges: ['top'] })}
+    >
+      {Platform.OS === 'web' && (
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          .shared-profile-root {
+            max-width: 1165px !important;
+            width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            background-color: #f1f5f9 !important;
+          }
+        ` }} />
+      )}
+      <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
+        <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
+          <View style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+            {/* Gradient Header Background */}
+            <SafeGradient
+              colors={['#1e40af', '#3b82f6', '#60a5fa']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.headerGradient}
+            >
+              {/* Header Bar - Hide back button for patients */}
+              <View style={styles.headerBar}>
+                {isPatient ? (
+                  <View style={styles.headerSpacer} />
+                ) : (
+                  <TouchableOpacity style={styles.headerBackBtn} onPress={handleBack}>
+                    <Ionicons name="arrow-back" size={22} color="#fff" />
+                  </TouchableOpacity>
+                )}
+                <View style={styles.headerTitleWrap}>
+                  <Text style={styles.headerTitle}>My Profile</Text>
+                  <View style={styles.headerTitleUnderline} />
+                </View>
+                <TouchableOpacity style={styles.headerSettingsBtn} onPress={() => { }}>
+                  <Ionicons name="ellipsis-vertical" size={20} color="#fff" />
+                </TouchableOpacity>
               </View>
-            </View>
-            <Text style={styles.userEmail}>{user?.email || 'Set up your profile'}</Text>
-            
-            {/* Enhanced Role Badge */}
-            <View style={[styles.roleBadge, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
-              <Ionicons name={roleInfo.icon as any} size={10} color="#fff" />
-              <Text style={styles.roleText}>{roleInfo.label}</Text>
-            </View>
-          </View>
-        </View>
 
-        {/* Profile Stats Row */}
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{profileCompletion}%</Text>
-            <Text style={styles.statLabel}>Complete</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>0</Text>
-            <Text style={styles.statLabel}>Visits</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>Active</Text>
-            <Text style={styles.statLabel}>Status</Text>
-          </View>
-        </View>
-      </SafeGradient>
+              {/* Enhanced Profile Hero Section */}
+              <View style={styles.profileHero}>
+                {/* Avatar - ProfileAvatar has built-in edit button */}
+                <View style={styles.avatarWrapper}>
+                  <ProfileAvatar avatarUrl={profilePictureUrl} size={80} />
+                </View>
 
-      {/* Scrollable Content */}
-      <Animated.ScrollView 
-        style={styles.scrollView} 
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
-        )}
-        scrollEventThrottle={16}
-      >
-        {/* Quick Actions Grid - Only Records and Prescriptions */}
-        <View style={styles.quickActionsCard}>
-          <QuickAction 
-            icon="document-text-outline" 
-            label="Records" 
-            color="#8b5cf6" 
-            onPress={() => {
-              if (navigation && typeof navigation.navigate === 'function') {
-                navigation.navigate('MedicalRecords');
-              }
-            }}
-          />
-          <QuickAction 
-            icon="medical-outline" 
-            label="Prescriptions" 
-            color="#10b981" 
-            onPress={() => {
-              if (navigation && typeof navigation.navigate === 'function') {
-                navigation.navigate('Prescriptions');
-              }
-            }}
-          />
-        </View>
+                {/* User Info - Enhanced */}
+                <View style={styles.userInfoSection}>
+                  <View style={styles.userNameRow}>
+                    <Text style={styles.userName}>{displayName || 'Welcome!'}</Text>
+                    <View style={styles.verifiedIcon}>
+                      <Ionicons name="checkmark-circle" size={16} color="#22c55e" />
+                    </View>
+                  </View>
+                  <Text style={styles.userEmail}>{user?.email || 'Set up your profile'}</Text>
 
-        {/* Profile Completion Banner */}
-        {profileCompletion < 100 && (
-          <TouchableOpacity 
-            style={styles.completionBanner} 
-            activeOpacity={0.9}
-            onPress={() => {
-              if (navigation && typeof navigation.navigate === 'function') {
-                navigation.navigate('ProfileInformation');
-              }
-            }}
-          >
-            <View style={styles.completionBannerLeft}>
-              <View style={styles.completionBannerIcon}>
-                <Ionicons name="sparkles" size={20} color="#f59e0b" />
+                  {/* Enhanced Role Badge */}
+                  <View style={[styles.roleBadge, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
+                    <Ionicons name={roleInfo.icon as any} size={10} color="#fff" />
+                    <Text style={styles.roleText}>{roleInfo.label}</Text>
+                  </View>
+                </View>
               </View>
-              <View>
-                <Text style={styles.completionBannerTitle}>Complete Your Profile</Text>
-                <Text style={styles.completionBannerSubtitle}>
-                  {100 - profileCompletion}% remaining • Unlock all features
-                </Text>
+
+              {/* Profile Stats Row */}
+              <View style={styles.statsRow}>
+                <View style={styles.statBox}>
+                  <Text style={styles.statValue}>{profileCompletion}%</Text>
+                  <Text style={styles.statLabel}>Complete</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statBox}>
+                  <Text style={styles.statValue}>0</Text>
+                  <Text style={styles.statLabel}>Visits</Text>
+                </View>
+                <View style={styles.statDivider} />
+                <View style={styles.statBox}>
+                  <Text style={styles.statValue}>Active</Text>
+                  <Text style={styles.statLabel}>Status</Text>
+                </View>
               </View>
-            </View>
-            <View style={styles.completionBannerProgress}>
-              <View style={[styles.completionBannerProgressFill, { width: `${profileCompletion}%` }]} />
-            </View>
-          </TouchableOpacity>
-        )}
+            </SafeGradient>
 
-        {/* Account Section */}
-        <ProfileSection title="Account" icon="person-circle-outline" iconBgColor="#EEF2FF" iconColor="#6366f1">
-          <NavRow
-            label="Personal Information"
-            subtitle="Name, contact, date of birth, address"
-            icon="person-outline"
-            iconBgColor="#DBEAFE"
-            iconColor="#3b82f6"
-            onPress={() => {
-              if (navigation && typeof navigation.navigate === 'function') {
-                navigation.navigate('ProfileInformation');
-              }
-            }}
-          />
-        </ProfileSection>
+            {/* Scrollable Content */}
+            <Animated.ScrollView
+              style={styles.scrollView}
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+              onScroll={Animated.event(
+                [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+                { useNativeDriver: false }
+              )}
+              scrollEventThrottle={16}
+            >
+              {/* Quick Actions Grid - Only Records and Prescriptions */}
+              <View style={styles.quickActionsCard}>
+                <QuickAction
+                  icon="document-text-outline"
+                  label="Records"
+                  color="#8b5cf6"
+                  onPress={() => {
+                    if (navigation && typeof navigation.navigate === 'function') {
+                      navigation.navigate('MedicalRecords');
+                    }
+                  }}
+                />
+                <QuickAction
+                  icon="medical-outline"
+                  label="Prescriptions"
+                  color="#10b981"
+                  onPress={() => {
+                    if (navigation && typeof navigation.navigate === 'function') {
+                      navigation.navigate('Prescriptions');
+                    }
+                  }}
+                />
+              </View>
 
-        {/* Security Section */}
-        <ProfileSection title="Security" icon="shield-checkmark-outline" iconBgColor="#D1FAE5" iconColor="#059669">
-          <NavRow
-            label="Security & Privacy"
-            subtitle="Password, 2FA, sessions, privacy"
-            icon="shield-checkmark-outline"
-            iconBgColor="#D1FAE5"
-            iconColor="#059669"
-            onPress={() => {
-              if (navigation && typeof navigation.navigate === 'function') {
-                navigation.navigate('SecurityScreen');
-              }
-            }}
-          />
-        </ProfileSection>
+              {/* Profile Completion Banner */}
+              {profileCompletion < 100 && (
+                <TouchableOpacity
+                  style={styles.completionBanner}
+                  activeOpacity={0.9}
+                  onPress={() => {
+                    if (navigation && typeof navigation.navigate === 'function') {
+                      navigation.navigate('ProfileInformation');
+                    }
+                  }}
+                >
+                  <View style={styles.completionBannerLeft}>
+                    <View style={styles.completionBannerIcon}>
+                      <Ionicons name="sparkles" size={20} color="#f59e0b" />
+                    </View>
+                    <View>
+                      <Text style={styles.completionBannerTitle}>Complete Your Profile</Text>
+                      <Text style={styles.completionBannerSubtitle}>
+                        {100 - profileCompletion}% remaining • Unlock all features
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.completionBannerProgress}>
+                    <View style={[styles.completionBannerProgressFill, { width: `${profileCompletion}%` }]} />
+                  </View>
+                </TouchableOpacity>
+              )}
 
-        {/* Medical Information Section - Only for Patients */}
-        {isPatient && (
-          <ProfileSection title="Health Profile" icon="heart-outline" iconBgColor="#FEE2E2" iconColor="#dc2626">
-            <NavRow
-              label="Medical History"
-              subtitle="Conditions, allergies, surgeries"
-              icon="medical-outline"
-              iconBgColor="#FEE2E2"
-              iconColor="#ef4444"
-              onPress={managePatientMedicalInfo}
-            />
-            <NavRow
-              label="Insurance & Benefits"
-              subtitle="Coverage details"
-              icon="card-outline"
-              iconBgColor="#DBEAFE"
-              iconColor="#2563eb"
-              onPress={managePatientInsurance}
-            />
-            <NavRow
-              label="Lifestyle & Wellness"
-              subtitle="Diet, exercise, habits"
-              icon="fitness-outline"
-              iconBgColor="#D1FAE5"
-              iconColor="#059669"
-              onPress={managePatientLifestyle}
-            />
-          </ProfileSection>
-        )}
+              {/* Account Section */}
+              <ProfileSection title="Account" icon="person-circle-outline" iconBgColor="#EEF2FF" iconColor="#6366f1">
+                <NavRow
+                  label="Personal Information"
+                  subtitle="Name, contact, date of birth, address"
+                  icon="person-outline"
+                  iconBgColor="#DBEAFE"
+                  iconColor="#3b82f6"
+                  onPress={() => {
+                    if (navigation && typeof navigation.navigate === 'function') {
+                      navigation.navigate('ProfileInformation');
+                    }
+                  }}
+                />
+              </ProfileSection>
 
-        {/* Doctor-specific Section */}
-        {isDoctor && (
-          <ProfileSection title="Professional" icon="briefcase-outline" iconBgColor="#F3E8FF" iconColor="#8b5cf6">
-            <NavRow
-              label="Professional Information"
-              subtitle="Credentials, specializations"
-              icon="school-outline"
-              iconBgColor="#E0E7FF"
-              iconColor="#4f46e5"
-              onPress={manageDoctorProfessionalInfo}
-            />
-            <NavRow
-              label="Practice Management"
-              subtitle="Schedule, availability"
-              icon="calendar-outline"
-              iconBgColor="#DBEAFE"
-              iconColor="#2563eb"
-              onPress={manageDoctorPracticeManagement}
-            />
-            <NavRow
-              label="Financial Settings"
-              subtitle="Billing, payments"
-              icon="wallet-outline"
-              iconBgColor="#D1FAE5"
-              iconColor="#059669"
-              onPress={manageDoctorFinancials}
-            />
-          </ProfileSection>
-        )}
+              {/* Security Section */}
+              <ProfileSection title="Security" icon="shield-checkmark-outline" iconBgColor="#D1FAE5" iconColor="#059669">
+                <NavRow
+                  label="Security & Privacy"
+                  subtitle="Password, 2FA, sessions, privacy"
+                  icon="shield-checkmark-outline"
+                  iconBgColor="#D1FAE5"
+                  iconColor="#059669"
+                  onPress={() => {
+                    if (navigation && typeof navigation.navigate === 'function') {
+                      navigation.navigate('SecurityScreen');
+                    }
+                  }}
+                />
+              </ProfileSection>
 
-        {/* Documents Section */}
-        <ProfileSection title="Documents" icon="folder-outline" iconBgColor="#FEF3C7" iconColor="#d97706">
-          <NavRow
-            label="All Documents"
-            subtitle="View all your files"
-            icon="documents-outline"
-            iconBgColor="#F3F4F6"
-            iconColor="#6B7280"
-            onPress={() => {}}
-          />
-          <NavRow
-            label="Prescriptions"
-            subtitle="Current & past prescriptions"
-            icon="receipt-outline"
-            iconBgColor="#DBEAFE"
-            iconColor="#3b82f6"
-            onPress={() => {}}
-          />
-          <NavRow
-            label="Lab Results"
-            subtitle="Test reports & diagnostics"
-            icon="flask-outline"
-            iconBgColor="#F3E8FF"
-            iconColor="#8b5cf6"
-            onPress={() => {}}
-          />
-        </ProfileSection>
+              {/* Medical Information Section - Only for Patients */}
+              {isPatient && (
+                <ProfileSection title="Health Profile" icon="heart-outline" iconBgColor="#FEE2E2" iconColor="#dc2626">
+                  <NavRow
+                    label="Medical History"
+                    subtitle="Conditions, allergies, surgeries"
+                    icon="medical-outline"
+                    iconBgColor="#FEE2E2"
+                    iconColor="#ef4444"
+                    onPress={managePatientMedicalInfo}
+                  />
+                  <NavRow
+                    label="Insurance & Benefits"
+                    subtitle="Coverage details"
+                    icon="card-outline"
+                    iconBgColor="#DBEAFE"
+                    iconColor="#2563eb"
+                    onPress={managePatientInsurance}
+                  />
+                  <NavRow
+                    label="Lifestyle & Wellness"
+                    subtitle="Diet, exercise, habits"
+                    icon="fitness-outline"
+                    iconBgColor="#D1FAE5"
+                    iconColor="#059669"
+                    onPress={managePatientLifestyle}
+                  />
+                </ProfileSection>
+              )}
 
-        {/* Preferences Section */}
-        <ProfileSection title="Preferences" icon="options-outline" iconBgColor="#E0E7FF" iconColor="#4f46e5">
-          <NavRow
-            label="App Preferences"
-            subtitle="Notifications, language, theme"
-            icon="settings-outline"
-            iconBgColor="#E0E7FF"
-            iconColor="#6366f1"
-            onPress={() => {
-              if (navigation && typeof navigation.navigate === 'function') {
-                navigation.navigate('PreferencesScreen');
-              }
-            }}
-          />
-        </ProfileSection>
+              {/* Doctor-specific Section */}
+              {isDoctor && (
+                <ProfileSection title="Professional" icon="briefcase-outline" iconBgColor="#F3E8FF" iconColor="#8b5cf6">
+                  <NavRow
+                    label="Professional Information"
+                    subtitle="Credentials, specializations"
+                    icon="school-outline"
+                    iconBgColor="#E0E7FF"
+                    iconColor="#4f46e5"
+                    onPress={manageDoctorProfessionalInfo}
+                  />
+                  <NavRow
+                    label="Practice Management"
+                    subtitle="Schedule, availability"
+                    icon="calendar-outline"
+                    iconBgColor="#DBEAFE"
+                    iconColor="#2563eb"
+                    onPress={manageDoctorPracticeManagement}
+                  />
+                  <NavRow
+                    label="Financial Settings"
+                    subtitle="Billing, payments"
+                    icon="wallet-outline"
+                    iconBgColor="#D1FAE5"
+                    iconColor="#059669"
+                    onPress={manageDoctorFinancials}
+                  />
+                </ProfileSection>
+              )}
 
-        {/* Support Section */}
-        <ProfileSection title="Support" icon="help-circle-outline" iconBgColor="#DBEAFE" iconColor="#3b82f6">
-          <NavRow
-            label="Help & Support"
-            subtitle="FAQs, contact us, about"
-            icon="help-buoy-outline"
-            iconBgColor="#DBEAFE"
-            iconColor="#3b82f6"
-            onPress={() => {
-              if (navigation && typeof navigation.navigate === 'function') {
-                navigation.navigate('SupportScreen');
-              }
-            }}
-          />
-        </ProfileSection>
+              {/* Documents Section */}
+              <ProfileSection title="Documents" icon="folder-outline" iconBgColor="#FEF3C7" iconColor="#d97706">
+                <NavRow
+                  label="All Documents"
+                  subtitle="View all your files"
+                  icon="documents-outline"
+                  iconBgColor="#F3F4F6"
+                  iconColor="#6B7280"
+                  onPress={() => { }}
+                />
+                <NavRow
+                  label="Prescriptions"
+                  subtitle="Current & past prescriptions"
+                  icon="receipt-outline"
+                  iconBgColor="#DBEAFE"
+                  iconColor="#3b82f6"
+                  onPress={() => { }}
+                />
+                <NavRow
+                  label="Lab Results"
+                  subtitle="Test reports & diagnostics"
+                  icon="flask-outline"
+                  iconBgColor="#F3E8FF"
+                  iconColor="#8b5cf6"
+                  onPress={() => { }}
+                />
+              </ProfileSection>
 
-        {/* Logout Section */}
-        <View style={styles.logoutSection}>
-          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
-            <Ionicons name="log-out-outline" size={20} color="#dc2626" />
-            <Text style={styles.logoutButtonText}>Sign Out</Text>
-          </TouchableOpacity>
+              {/* Preferences Section */}
+              <ProfileSection title="Preferences" icon="options-outline" iconBgColor="#E0E7FF" iconColor="#4f46e5">
+                <NavRow
+                  label="App Preferences"
+                  subtitle="Notifications, language, theme"
+                  icon="settings-outline"
+                  iconBgColor="#E0E7FF"
+                  iconColor="#6366f1"
+                  onPress={() => {
+                    if (navigation && typeof navigation.navigate === 'function') {
+                      navigation.navigate('PreferencesScreen');
+                    }
+                  }}
+                />
+              </ProfileSection>
+
+              {/* Support Section */}
+              <ProfileSection title="Support" icon="help-circle-outline" iconBgColor="#DBEAFE" iconColor="#3b82f6">
+                <NavRow
+                  label="Help & Support"
+                  subtitle="FAQs, contact us, about"
+                  icon="help-buoy-outline"
+                  iconBgColor="#DBEAFE"
+                  iconColor="#3b82f6"
+                  onPress={() => {
+                    if (navigation && typeof navigation.navigate === 'function') {
+                      navigation.navigate('SupportScreen');
+                    }
+                  }}
+                />
+              </ProfileSection>
+
+              {/* Logout Section */}
+              <View style={styles.logoutSection}>
+                <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
+                  <Ionicons name="log-out-outline" size={20} color="#dc2626" />
+                  <Text style={styles.logoutButtonText}>Sign Out</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Footer */}
+              <View style={styles.footer}>
+                <Text style={styles.footerText}>MediSync Healthcare v1.0.0</Text>
+                <Text style={styles.footerSubtext}>Made with care for your health</Text>
+              </View>
+            </Animated.ScrollView>
+          </View>
         </View>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>MediSync Healthcare v1.0.0</Text>
-          <Text style={styles.footerSubtext}>Made with care for your health</Text>
-        </View>
-      </Animated.ScrollView>
-    </SafeAreaView>
+      </View>
+    </RootView>
   );
 }
 
@@ -588,7 +615,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
-  
+  webOuter: {
+    flex: 1,
+    alignItems: 'center',
+    width: '100%',
+    backgroundColor: '#F8FAFC',
+  },
+  webInner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1165,
+    alignSelf: 'center',
+  },
+  nativeOuter: {
+    flex: 1,
+    width: '100%',
+  },
+  nativeInner: {
+    flex: 1,
+    width: '100%',
+  },
+
   // Header Gradient Styles
   headerGradient: {
     paddingBottom: 20,
@@ -638,7 +685,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  
+
   // Profile Hero Section - Enhanced
   profileHero: {
     flexDirection: 'row',
@@ -692,7 +739,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  
+
   // Stats Row
   statsRow: {
     flexDirection: 'row',
@@ -722,7 +769,7 @@ const styles = StyleSheet.create({
     height: 28,
     backgroundColor: 'rgba(255,255,255,0.25)',
   },
-  
+
   // Scroll View
   scrollView: {
     flex: 1,
@@ -734,7 +781,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 40,
   },
-  
+
   // Quick Actions
   quickActionsCard: {
     flexDirection: 'row',
@@ -766,7 +813,7 @@ const styles = StyleSheet.create({
     color: '#64748b',
     textAlign: 'center',
   },
-  
+
   // Completion Banner
   completionBanner: {
     backgroundColor: '#FFFBEB',
@@ -811,7 +858,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f59e0b',
     borderRadius: 3,
   },
-  
+
   // Section Card
   sectionCard: {
     backgroundColor: '#fff',
@@ -848,7 +895,7 @@ const styles = StyleSheet.create({
   sectionContent: {
     paddingBottom: 4,
   },
-  
+
   // Navigation Row
   navRow: {
     flexDirection: 'row',
@@ -893,7 +940,7 @@ const styles = StyleSheet.create({
   destructiveLabel: {
     color: '#dc2626',
   },
-  
+
   // Badge
   badge: {
     paddingHorizontal: 8,
@@ -906,7 +953,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     textTransform: 'uppercase',
   },
-  
+
   // Status Dot
   statusDot: {
     width: 8,
@@ -914,7 +961,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     marginRight: 4,
   },
-  
+
   // Logout Section
   logoutSection: {
     marginTop: 8,
@@ -936,7 +983,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#dc2626',
   },
-  
+
   // Footer
   footer: {
     alignItems: 'center',

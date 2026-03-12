@@ -1,14 +1,14 @@
-  import dotenv from 'dotenv';
-  import path from 'path';
-  import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-  // Load .env from the backend root no matter if running from src/ or dist/
-  const __filename = fileURLToPath(import.meta.url);
-  const __dirname = path.dirname(__filename);
-  const backendEnvPath = path.resolve(__dirname, '../../.env');
-  dotenv.config({ path: backendEnvPath });
-  // Fallback to CWD .env (e.g., when running with tsx from project root)
-  dotenv.config();
+// Load .env from the backend root no matter if running from src/ or dist/
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const backendEnvPath = path.resolve(__dirname, '../../.env');
+dotenv.config({ path: backendEnvPath });
+// Fallback to CWD .env (e.g., when running with tsx from project root)
+dotenv.config();
 
 export const config = {
   port: Number(process.env.PORT || 3001),
@@ -24,5 +24,6 @@ export const config = {
   cors: {
     origin_web: process.env.CORS_ORIGIN_WEB || '*',
     origin_mobile: process.env.CORS_ORIGIN_MOBILE || '*'
-  }
+  },
+  redisUrl: process.env.REDIS_URL || null, // Optional, enables Phase 2 scaling if present
 };

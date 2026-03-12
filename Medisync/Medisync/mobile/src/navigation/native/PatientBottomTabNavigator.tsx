@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { View, Modal } from 'react-native';
 import { Home, Ticket, MessageCircle, Calendar, User } from 'lucide-react-native';
 import { TabIcon } from '../shared';
+import { useChatContext } from '../../context/ChatContext';
 
 // Import screens
 import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDashboard';
@@ -45,7 +46,7 @@ const PatientBookingScreen = ({ route }: PatientBookingScreenProps) => {
     getCurrentStep: () => string;
     goBackStep: () => void;
   }
-  const stepRef = useRef<StepRef>({ getCurrentStep: () => 'doctor', goBackStep: () => {} });
+  const stepRef = useRef<StepRef>({ getCurrentStep: () => 'doctor', goBackStep: () => { } });
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e: any) => {
       // If we started with initialDoctor, our first step is 'datetime', so we should allow back on 'datetime'
@@ -112,6 +113,7 @@ const tabBarStyle = {
 };
 
 export default function PatientBottomTabNavigator() {
+  const { totalUnreadCount } = useChatContext();
   const AppointmentsStack = useMemo(() => () => (
     <Stack.Navigator>
       <Stack.Screen
@@ -147,42 +149,49 @@ export default function PatientBottomTabNavigator() {
         lazy: false, // Disable lazy loading for instant navigation
       }}
     >
-      <Tab.Screen 
-        name="Dashboard" 
+      <Tab.Screen
+        name="Dashboard"
         component={PatientDashboard}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Home} focused={focused} />,
           tabBarLabel: 'Dashboard',
         }}
       />
-      <Tab.Screen 
-        name="Queue" 
+      <Tab.Screen
+        name="Queue"
         component={QueueScreen}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={Ticket} focused={focused} />,
           tabBarLabel: 'Queue',
         }}
       />
-      <Tab.Screen 
-        name="Messages" 
+      <Tab.Screen
+        name="Messages"
         component={MessagesScreen}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={MessageCircle} focused={focused} />,
           tabBarLabel: 'Messages',
+          tabBarBadge: totalUnreadCount > 0 ? totalUnreadCount : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: '#3b82f6',
+            color: 'white',
+            fontSize: 10,
+            fontWeight: 'bold',
+          }
         }}
       />
-      <Tab.Screen 
-        name="Appointments" 
+      <Tab.Screen
+        name="Appointments"
         component={AppointmentsStack}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => (
             <TabIcon icon={Calendar} focused={focused} />
-          ), 
+          ),
           tabBarLabel: 'Appointments',
         }}
       />
-      <Tab.Screen 
-        name="Profile" 
+      <Tab.Screen
+        name="Profile"
         component={PatientProfileTab}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={User} focused={focused} />,

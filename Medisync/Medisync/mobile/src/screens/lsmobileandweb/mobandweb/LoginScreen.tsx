@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import axios from 'axios';
 import { getApiUrl } from '../../../utils/networkConfig';
+import { MaterialIcons } from '@expo/vector-icons';
 const useNavigate = Platform.OS === 'web' ? require('react-router-dom').useNavigate : () => null;
 
 import {
@@ -32,6 +33,7 @@ const isWeb = Platform.OS === 'web';
 export default function LoginScreen() {
   const [showAccountNotExistsModal, setShowAccountNotExistsModal] = useState(false);
   const [userEmail, setUserEmail] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
 
   const navigation = isWeb ? null : useNavigation();
   const navigate = isWeb ? useNavigate() : null;
@@ -126,9 +128,24 @@ export default function LoginScreen() {
           autoCapitalize="none"
         />
 
-        <TouchableOpacity onPress={() => handleNavigate('ForgotPassword')} style={s.forgotBtn}>
-          <Text style={s.forgotText}>Forgot Password?</Text>
-        </TouchableOpacity>
+        <View style={s.optionsRow}>
+          <TouchableOpacity
+            style={s.checkboxContainer}
+            onPress={() => setRememberMe(!rememberMe)}
+            activeOpacity={0.7}
+          >
+            <MaterialIcons
+              name={rememberMe ? "check-box" : "check-box-outline-blank"}
+              size={22}
+              color={rememberMe ? "#2563EB" : "#9CA3AF"}
+            />
+            <Text style={s.checkboxText}>Remember me</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={() => handleNavigate('ForgotPassword')}>
+            <Text style={s.forgotText}>Forgot Password?</Text>
+          </TouchableOpacity>
+        </View>
 
         <Button title="Sign In" loading={loading} onPress={handleSubmit} />
 
@@ -173,7 +190,7 @@ const s = StyleSheet.create({
   title: {
     fontSize: 30,
     fontWeight: '800',
-    color: '#1E1B4B',
+    color: '#1E3A8A',
     textAlign: 'center',
     letterSpacing: -0.5,
   },
@@ -187,13 +204,25 @@ const s = StyleSheet.create({
   form: {
     width: '100%',
   },
-  forgotBtn: {
-    alignSelf: 'flex-end',
-    marginTop: -6,
-    marginBottom: 16,
+  optionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+    marginTop: -4,
+  },
+  checkboxContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  checkboxText: {
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#4B5563',
+    fontWeight: '500',
   },
   forgotText: {
-    color: '#6366F1',
+    color: '#2563EB',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -238,7 +267,7 @@ const s = StyleSheet.create({
     fontSize: 15,
   },
   footerLink: {
-    color: '#6366F1',
+    color: '#2563EB',
     fontSize: 15,
     fontWeight: '700',
   },

@@ -55,7 +55,7 @@ export default function FloatingLabelInput({
       inputRange: [0, 1],
       outputRange: [
         error ? '#EF4444' : '#9CA3AF',
-        error ? '#EF4444' : isFocused ? '#6366F1' : '#6B7280',
+        error ? '#EF4444' : isFocused ? '#2563EB' : '#6B7280',
       ],
     }),
     backgroundColor: '#FFFFFF',
@@ -68,7 +68,7 @@ export default function FloatingLabelInput({
     inputRange: [0, 1],
     outputRange: [
       error ? '#FCA5A5' : '#E5E7EB',
-      error ? '#EF4444' : '#6366F1',
+      error ? '#EF4444' : '#2563EB',
     ],
   });
 
@@ -84,7 +84,7 @@ export default function FloatingLabelInput({
             <MaterialIcons
               name={icon}
               size={20}
-              color={error ? '#EF4444' : isFocused ? '#6366F1' : '#9CA3AF'}
+              color={error ? '#EF4444' : isFocused ? '#2563EB' : '#9CA3AF'}
             />
           </View>
         )}
@@ -120,7 +120,7 @@ export default function FloatingLabelInput({
             <MaterialIcons
               name={isPasswordVisible ? 'visibility' : 'visibility-off'}
               size={20}
-              color={isFocused ? '#6366F1' : '#9CA3AF'}
+              color={isFocused ? '#2563EB' : '#9CA3AF'}
             />
           </TouchableOpacity>
         )}
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#E5E7EB',
     borderRadius: 14,
-    shadowColor: '#6366F1',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 6,

@@ -1,10 +1,10 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { 
-  Box, 
-  Typography, 
-  Grid, 
-  Card, 
-  CardContent, 
+import {
+  Box,
+  Typography,
+  Grid,
+  Card,
+  CardContent,
   Button,
   TextField,
   MenuItem,
@@ -13,11 +13,11 @@ import {
   LinearProgress,
   Alert
 } from '@mui/material';
-import { 
-  TrendingUp, 
-  TrendingDown, 
-  Warning, 
-  CheckCircle, 
+import {
+  TrendingUp,
+  TrendingDown,
+  Warning,
+  CheckCircle,
   Download,
   Refresh,
   FilterList,
@@ -106,49 +106,13 @@ export default function Reports() {
           <Grid container spacing={3} alignItems="center">
             <Grid item xs={12} md={3}>
               <TextField
-                select
-                fullWidth
-                label="Report Type"
-                value={reportType}
-                onChange={e => setReportType(e.target.value as any)}
-                sx={{ 
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: 2,
-                    bgcolor: '#f8fafc'
-                  }
-                }}
-              >
-                <MenuItem value="inventoryValue">Inventory Value Report</MenuItem>
-                <MenuItem value="stockouts">Low Stock & Stockouts</MenuItem>
-                <MenuItem value="expiry">Expiry & Shelf-Life</MenuItem>
-                <MenuItem value="fastSlowMovers">Fast/Slow Movers</MenuItem>
-                <MenuItem value="supplierPerformance">Supplier Performance</MenuItem>
-                <MenuItem value="inventoryTurnover">Inventory Turnover</MenuItem>
-              </TextField>
-            </Grid>
-            <Grid item xs={12} md={2}>
-              <TextField
                 label="From Date"
                 type="date"
+                fullWidth
                 value={dateFrom}
                 onChange={e => setDateFrom(e.target.value)}
                 InputLabelProps={{ shrink: true }}
-                sx={{ 
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: 2,
-                    bgcolor: '#f8fafc'
-                  }
-                }}
-              />
-            </Grid>
-            <Grid item xs={12} md={2}>
-              <TextField
-                label="To Date"
-                type="date"
-                value={dateTo}
-                onChange={e => setDateTo(e.target.value)}
-                InputLabelProps={{ shrink: true }}
-                sx={{ 
+                sx={{
                   '& .MuiOutlinedInput-root': {
                     borderRadius: 2,
                     bgcolor: '#f8fafc'
@@ -157,18 +121,35 @@ export default function Reports() {
               />
             </Grid>
             <Grid item xs={12} md={3}>
-              <Button 
-                variant="contained" 
+              <TextField
+                label="To Date"
+                fullWidth
+                type="date"
+                value={dateTo}
+                onChange={e => setDateTo(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    borderRadius: 2,
+                    bgcolor: '#f8fafc'
+                  }
+                }}
+              />
+            </Grid>
+            <Grid item xs={12} md={4}>
+              <Button
+                variant="contained"
+                fullWidth
                 onClick={fetchReport}
                 startIcon={<Refresh />}
-                sx={{ 
-                  fontWeight: 700, 
+                sx={{
+                  fontWeight: 700,
                   borderRadius: 2,
                   bgcolor: '#3b82f6',
                   px: 3,
                   py: 1.5,
                   boxShadow: '0 4px 20px rgba(59,130,246,0.3)',
-                  '&:hover': { 
+                  '&:hover': {
                     bgcolor: '#2563eb',
                     boxShadow: '0 6px 25px rgba(59,130,246,0.4)'
                   }
@@ -178,12 +159,12 @@ export default function Reports() {
               </Button>
             </Grid>
             <Grid item xs={12} md={2}>
-              <Box sx={{ display: 'flex', gap: 1 }}>
+              <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
                 <Tooltip title="Export PDF">
-                  <IconButton 
+                  <IconButton
                     onClick={() => handleExport('pdf')}
-                    sx={{ 
-                      bgcolor: 'rgba(239,68,68,0.1)', 
+                    sx={{
+                      bgcolor: 'rgba(239,68,68,0.1)',
                       borderRadius: 2,
                       '&:hover': { bgcolor: 'rgba(239,68,68,0.2)' }
                     }}
@@ -192,10 +173,10 @@ export default function Reports() {
                   </IconButton>
                 </Tooltip>
                 <Tooltip title="Export Excel">
-                  <IconButton 
+                  <IconButton
                     onClick={() => handleExport('excel')}
-                    sx={{ 
-                      bgcolor: 'rgba(16,185,129,0.1)', 
+                    sx={{
+                      bgcolor: 'rgba(16,185,129,0.1)',
                       borderRadius: 2,
                       '&:hover': { bgcolor: 'rgba(16,185,129,0.2)' }
                     }}
@@ -212,8 +193,8 @@ export default function Reports() {
       {/* Loading State */}
       {loading && (
         <Box sx={{ mb: 3 }}>
-          <LinearProgress sx={{ 
-            height: 6, 
+          <LinearProgress sx={{
+            height: 6,
             borderRadius: 3,
             bgcolor: 'rgba(59,130,246,0.1)',
             '& .MuiLinearProgress-bar': {
@@ -238,8 +219,8 @@ export default function Reports() {
       {!loading && !error && kpiData && (
         <Grid container spacing={3} sx={{ mb: 4 }}>
           <Grid item xs={12} sm={6} md={kpiColSize}>
-            <Card sx={{ 
-              borderRadius: 3, 
+            <Card sx={{
+              borderRadius: 3,
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
               background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
               color: 'white'
@@ -262,34 +243,34 @@ export default function Reports() {
           </Grid>
 
           {isSuperadmin && (
-          <Grid item xs={12} sm={6} md={kpiColSize}>
-            <Card sx={{ 
-              borderRadius: 3, 
-              boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-              color: 'white'
-            }}>
-              <CardContent sx={{ p: 3 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <AttachMoney sx={{ fontSize: 32, mr: 2 }} />
-                  <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                    Total Stock Value
+            <Grid item xs={12} sm={6} md={kpiColSize}>
+              <Card sx={{
+                borderRadius: 3,
+                boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                color: 'white'
+              }}>
+                <CardContent sx={{ p: 3 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                    <AttachMoney sx={{ fontSize: 32, mr: 2 }} />
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      Total Stock Value
+                    </Typography>
+                  </Box>
+                  <Typography variant="h3" sx={{ fontWeight: 800, mb: 1 }}>
+                    ₱{(kpiData.totalStockValue || 0).toLocaleString()}
                   </Typography>
-                </Box>
-                <Typography variant="h3" sx={{ fontWeight: 800, mb: 1 }}>
-                  ₱{(kpiData.totalStockValue || 0).toLocaleString()}
-                </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.9 }}>
-                  Current inventory value
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
+                  <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                    Current inventory value
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
           )}
 
           <Grid item xs={12} sm={6} md={kpiColSize}>
-            <Card sx={{ 
-              borderRadius: 3, 
+            <Card sx={{
+              borderRadius: 3,
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
               background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
               color: 'white'
@@ -312,8 +293,8 @@ export default function Reports() {
           </Grid>
 
           <Grid item xs={12} sm={6} md={kpiColSize}>
-            <Card sx={{ 
-              borderRadius: 3, 
+            <Card sx={{
+              borderRadius: 3,
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
               background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
               color: 'white'
@@ -341,8 +322,8 @@ export default function Reports() {
       {!loading && !error && (
         <Grid container spacing={3} sx={{ mb: 4 }}>
           <Grid item xs={12} lg={8}>
-            <Card sx={{ 
-              borderRadius: 3, 
+            <Card sx={{
+              borderRadius: 3,
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
               height: 400
             }}>
@@ -354,8 +335,8 @@ export default function Reports() {
                       : reportType;
 
                   return (
-                    <ReportVisualization 
-                      reportType={effectiveReportType} 
+                    <ReportVisualization
+                      reportType={effectiveReportType}
                       data={data}
                       dateFrom={dateFrom}
                       dateTo={dateTo}
@@ -366,8 +347,8 @@ export default function Reports() {
             </Card>
           </Grid>
           <Grid item xs={12} lg={4}>
-            <Card sx={{ 
-              borderRadius: 3, 
+            <Card sx={{
+              borderRadius: 3,
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
               height: 400
             }}>
@@ -392,18 +373,18 @@ export default function Reports() {
                           {item.percentage}%
                         </Typography>
                       </Box>
-                      <LinearProgress 
-                        variant="determinate" 
-                        value={item.percentage} 
-                        sx={{ 
-                          height: 8, 
+                      <LinearProgress
+                        variant="determinate"
+                        value={item.percentage}
+                        sx={{
+                          height: 8,
                           borderRadius: 4,
                           bgcolor: 'rgba(59,130,246,0.1)',
                           '& .MuiLinearProgress-bar': {
                             bgcolor: '#3b82f6',
                             borderRadius: 4
                           }
-                        }} 
+                        }}
                       />
                     </Box>
                   ))}
@@ -418,8 +399,8 @@ export default function Reports() {
       {!loading && !error && (
         <Grid container spacing={3}>
           <Grid item xs={12} lg={6}>
-            <Card sx={{ 
-              borderRadius: 3, 
+            <Card sx={{
+              borderRadius: 3,
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)'
             }}>
               <CardContent sx={{ p: 3 }}>
@@ -449,18 +430,18 @@ export default function Reports() {
                           <td style={{ padding: '12px 8px', color: '#374151', fontWeight: 600 }}>{item.stock}</td>
                           <td style={{ padding: '12px 8px' }}>
                             {item.outOfStock ? (
-                              <Box sx={{ 
-                                width: 20, 
-                                height: 20, 
-                                bgcolor: '#ef4444', 
+                              <Box sx={{
+                                width: 20,
+                                height: 20,
+                                bgcolor: '#ef4444',
                                 borderRadius: '50%',
                                 display: 'inline-block'
                               }} />
                             ) : (
-                              <Box sx={{ 
-                                width: 20, 
-                                height: 20, 
-                                bgcolor: '#f59e0b', 
+                              <Box sx={{
+                                width: 20,
+                                height: 20,
+                                bgcolor: '#f59e0b',
                                 borderRadius: '50%',
                                 display: 'inline-block'
                               }} />
@@ -475,51 +456,46 @@ export default function Reports() {
             </Card>
           </Grid>
           <Grid item xs={12} lg={6}>
-            <Card sx={{ 
-              borderRadius: 3, 
+            <Card sx={{
+              borderRadius: 3,
               boxShadow: '0 4px 20px rgba(0,0,0,0.08)'
             }}>
               <CardContent sx={{ p: 3 }}>
                 <Typography variant="h6" sx={{ fontWeight: 700, color: '#0f172a', mb: 3 }}>
-                  Product Status
+                  👉 Expiring Medicines
                 </Typography>
                 <Box sx={{ overflow: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ borderBottom: '2px solid #e5e7eb' }}>
                         <th style={{ textAlign: 'left', padding: '12px 8px', fontWeight: 600, color: '#374151' }}>Product Name</th>
-                        <th style={{ textAlign: 'left', padding: '12px 8px', fontWeight: 600, color: '#374151' }}>Stock</th>
-                        <th style={{ textAlign: 'left', padding: '12px 8px', fontWeight: 600, color: '#374151' }}>Out of Stock</th>
+                        <th style={{ textAlign: 'left', padding: '12px 8px', fontWeight: 600, color: '#374151' }}>Days to Expiry</th>
+                        <th style={{ textAlign: 'left', padding: '12px 8px', fontWeight: 600, color: '#374151' }}>Risk Level</th>
                       </tr>
                     </thead>
                     <tbody>
                       {[
-                        { name: 'Product A', stock: 1, outOfStock: true },
-                        { name: 'Product B', stock: 45, outOfStock: false },
-                        { name: 'Product C', stock: 23, outOfStock: false },
-                        { name: 'Product D', stock: 0, outOfStock: true }
+                        { name: 'Vitamin C 1000mg', days: 15, risk: 'High' },
+                        { name: 'Antibiotic Cream', days: 33, risk: 'Medium' },
+                        { name: 'Pain Relief Gel', days: 72, risk: 'Low' },
+                        { name: 'Multivitamin Tabs', days: 25, risk: 'Medium' }
                       ].map((item, index) => (
                         <tr key={index} style={{ borderBottom: '1px solid #f3f4f6' }}>
                           <td style={{ padding: '12px 8px', color: '#374151' }}>{item.name}</td>
-                          <td style={{ padding: '12px 8px', color: '#374151', fontWeight: 600 }}>{item.stock}</td>
+                          <td style={{ padding: '12px 8px', color: '#374151', fontWeight: 600 }}>{item.days} days</td>
                           <td style={{ padding: '12px 8px' }}>
-                            {item.outOfStock ? (
-                              <Box sx={{ 
-                                width: 20, 
-                                height: 20, 
-                                bgcolor: '#ef4444', 
-                                borderRadius: '50%',
-                                display: 'inline-block'
-                              }} />
-                            ) : (
-                              <Box sx={{ 
-                                width: 20, 
-                                height: 20, 
-                                bgcolor: '#10b981', 
-                                borderRadius: '50%',
-                                display: 'inline-block'
-                              }} />
-                            )}
+                            <Box sx={{
+                              px: 1.5,
+                              py: 0.5,
+                              borderRadius: 1,
+                              display: 'inline-block',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              bgcolor: item.risk === 'High' ? '#fee2e2' : item.risk === 'Medium' ? '#fef3c7' : '#dcfce7',
+                              color: item.risk === 'High' ? '#ef4444' : item.risk === 'Medium' ? '#f59e0b' : '#10b981'
+                            }}>
+                              {item.risk} Risk
+                            </Box>
                           </td>
                         </tr>
                       ))}
@@ -535,18 +511,18 @@ export default function Reports() {
       {/* Export Buttons */}
       {!loading && !error && (
         <Box sx={{ mt: 4, display: 'flex', gap: 2, justifyContent: 'center' }}>
-          <Button 
+          <Button
             variant="outlined"
             onClick={() => handleExport('pdf')}
             startIcon={<Download />}
-            sx={{ 
-              fontWeight: 700, 
+            sx={{
+              fontWeight: 700,
               borderRadius: 2,
               borderColor: '#3b82f6',
               color: '#3b82f6',
               px: 4,
               py: 1.5,
-              '&:hover': { 
+              '&:hover': {
                 borderColor: '#2563eb',
                 bgcolor: 'rgba(59,130,246,0.1)'
               }
@@ -554,18 +530,18 @@ export default function Reports() {
           >
             EXPORT TO PDF
           </Button>
-          <Button 
+          <Button
             variant="outlined"
             onClick={() => handleExport('excel')}
             startIcon={<Download />}
-            sx={{ 
-              fontWeight: 700, 
+            sx={{
+              fontWeight: 700,
               borderRadius: 2,
               borderColor: '#10b981',
               color: '#10b981',
               px: 4,
               py: 1.5,
-              '&:hover': { 
+              '&:hover': {
                 borderColor: '#059669',
                 bgcolor: 'rgba(16,185,129,0.1)'
               }

@@ -48,6 +48,7 @@ export const useDoctorQueue = (
     serving: 0,
     done: 0,
     cancelled: 0,
+    skipped: 0,
     walkInCount: 0,
     scheduledCount: 0,
   });
@@ -207,6 +208,7 @@ export const usePatientQueue = (
     serving: 0,
     done: 0,
     cancelled: 0,
+    skipped: 0,
     walkInCount: 0,
     scheduledCount: 0,
     myPosition: 0,
@@ -308,6 +310,7 @@ export const usePatientQueue = (
           serving: queueStatus.status === QueueStatus.SERVING ? 1 : 0,
           done: queueStatus.status === QueueStatus.DONE ? 1 : 0,
           cancelled: queueStatus.status === QueueStatus.CANCELLED ? 1 : 0,
+          skipped: queueStatus.status === QueueStatus.SKIPPED ? 1 : 0,
           walkInCount: (queueStatus.queueType || queueStatus.type) === QueueType.WALK_IN ? 1 : 0,
           scheduledCount: (queueStatus.queueType || queueStatus.type) === QueueType.SCHEDULED ? 1 : 0,
           myPosition: queueStatus.peopleAhead ? queueStatus.peopleAhead + 1 : 1,
@@ -316,7 +319,7 @@ export const usePatientQueue = (
         });
         setLoading(false);
         setActionPending(false);
-        return;
+        return mappedQueueStatus;
       } else {
         // Only allow status=left if newest AND no join/leave just happened AND no pending action
         // Note: We already checked thisRequestId < lastActionIdRef.current above, so we are the newest.
@@ -331,6 +334,7 @@ export const usePatientQueue = (
             serving: 0,
             done: 0,
             cancelled: 0,
+            skipped: 0,
             walkInCount: 0,
             scheduledCount: 0,
             myPosition: 0,
@@ -341,7 +345,7 @@ export const usePatientQueue = (
         }
         setLoading(false);
         setActionPending(false);
-        return;
+        return { joined: false };
       }
     } catch (e: any) {
       setError(e);
@@ -353,7 +357,7 @@ export const usePatientQueue = (
   // Always call latest loadQueue after join/leave
   const refreshQueue = useCallback(async (silent = false) => {
     try {
-      await loadQueue(1, !silent);
+      return await loadQueue(1, !silent);
     } catch (error) {
       console.error('[usePatientQueue] refreshQueue error:', error);
       // Don't re-throw - let the caller handle it gracefully
@@ -399,6 +403,7 @@ export const useStaffQueue = (
     serving: 0,
     done: 0,
     cancelled: 0,
+    skipped: 0,
     walkInCount: 0,
     scheduledCount: 0,
     pendingApprovals: 0,

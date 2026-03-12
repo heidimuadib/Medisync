@@ -1,10 +1,13 @@
 import React from 'react';
-import { useWindowDimensions } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { Home, Ticket, MessageCircle, Calendar, User, Bell } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
 import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
 import { getProfilePictureUrl } from '../../services/userService';
+import MessagesDropdown from './components/MessagesDropdown';
+import FloatingChatOverlay from './components/FloatingChatOverlay';
+import { useChatContext } from '../../context/ChatContext';
 
 // Import screens
 import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDashboard';
@@ -25,7 +28,6 @@ interface MenuItem {
 const allMenuItems: MenuItem[] = [
   { id: 'home', label: 'Home', icon: Home, component: PatientDashboard },
   { id: 'queue', label: 'Queue', icon: Ticket, component: QueueScreen },
-  { id: 'messages', label: 'Messages', icon: MessageCircle, component: MessagesScreen },
   { id: 'appointments', label: 'Appointments', icon: Calendar, component: AppointmentsScreenBaseWeb },
   { id: 'profile', label: 'Profile', icon: User, component: ProfileScreen },
 ];
@@ -37,6 +39,10 @@ function NavigatorInner() {
   const isMobile = width < 768;
   const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
   const { user } = useAuth();
+  const [showMessagesDropdown, setShowMessagesDropdown] = React.useState(false);
+
+  const chatContext = useChatContext();
+  const totalUnreadCountVal = chatContext?.totalUnreadCount || 0;
 
   let ActiveComponent: React.ComponentType<any> = PatientDashboard;
   let componentProps: any = {};
@@ -76,56 +82,76 @@ function NavigatorInner() {
       {/* Top Navigation Bar - Only show on desktop */}
       {!isMobile && (
         <div className="top-nav">
-          <div className="top-nav-header">
-            <div className="app-title">MediSync</div>
-            <div className="app-subtitle">Patient Portal</div>
-          </div>
+          <div className="top-nav-inner">
+            <div className="top-nav-header">
+              <div className="app-title">MediSync</div>
+              <div className="app-subtitle">Patient Portal</div>
+            </div>
 
-          <div className="top-nav-menu">
-            {allMenuItems.map((item) => {
-              const Icon = item.icon;
-              return (
+            <div className="top-nav-menu">
+              {allMenuItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    className={`top-nav-item ${activeScreen === item.id ? 'active' : ''}`}
+                    onClick={() => setActiveScreen(item.id as any)}
+                  >
+                    <span className="top-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon size={14} {...({ color: activeScreen === item.id ? '#ffffff' : '#1e293b' } as any)} />
+                    </span>
+                    <span className="top-nav-label">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="top-nav-actions">
+              <div style={{ position: 'relative' }}>
                 <button
-                  key={item.id}
-                  className={`top-nav-item ${activeScreen === item.id ? 'active' : ''}`}
-                  onClick={() => setActiveScreen(item.id as any)}
+                  className="top-nav-action-btn"
+                  onClick={() => setShowMessagesDropdown(!showMessagesDropdown)}
                 >
-                  <span className="top-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon size={14} {...({ color: activeScreen === item.id ? '#ffffff' : '#1e293b' } as any)} />
+                  <span className="top-nav-action-inner">
+                    <MessageCircle size={20} {...({ color: '#050505' } as any)} />
+                    {totalUnreadCountVal > 0 && (
+                      <span className="top-nav-badge">
+                        {totalUnreadCountVal > 99 ? '99+' : totalUnreadCountVal}
+                      </span>
+                    )}
                   </span>
-                  <span className="top-nav-label">{item.label}</span>
                 </button>
-              );
-            })}
-          </div>
-
-          <div className="top-nav-actions">
-            <button
-              className="top-nav-bell"
-              onClick={() => {
-                console.log('Notifications clicked');
-              }}
-            >
-              <span className="top-nav-bell-inner">
-                <Bell size={16} {...({ color: '#0f172a' } as any)} />
-              </span>
-            </button>
-            <button
-              className="top-nav-profile"
-              onClick={() => setActiveScreen('profile' as any)}
-            >
-              <div className="top-nav-avatar">
-                {profilePictureUrl ? (
-                  <img src={profilePictureUrl} alt={displayName} />
-                ) : (
-                  <span className="top-nav-avatar-initial">{profileInitial}</span>
+                {showMessagesDropdown && (
+                  <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
                 )}
               </div>
-              <div className="top-nav-profile-texts">
-                <span className="top-nav-profile-label">Profile</span>
-                <span className="top-nav-profile-name">{displayName}</span>
-              </div>
-            </button>
+              <button
+                className="top-nav-action-btn"
+                onClick={() => {
+                  console.log('Notifications clicked');
+                }}
+              >
+                <span className="top-nav-action-inner">
+                  <Bell size={20} {...({ color: '#050505' } as any)} />
+                </span>
+              </button>
+              <button
+                className="top-nav-profile"
+                onClick={() => setActiveScreen('profile' as any)}
+              >
+                <div className="top-nav-avatar">
+                  {profilePictureUrl ? (
+                    <img src={profilePictureUrl} alt={displayName} />
+                  ) : (
+                    <span className="top-nav-avatar-initial">{profileInitial}</span>
+                  )}
+                </div>
+                <div className="top-nav-profile-texts">
+                  <span className="top-nav-profile-label">Profile</span>
+                  <span className="top-nav-profile-name">{displayName}</span>
+                </div>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -170,15 +196,21 @@ function NavigatorInner() {
           .top-nav { 
             background: white; 
             border-bottom: 1px solid #e2e8f0; 
-            padding: 0 24px; 
+            padding: 0 16px; 
             height: 64px;
             display: flex; 
-            flex-direction: row; 
-            align-items: center; 
-            justify-content: space-between; 
-            gap: 16px; 
+            justify-content: center;
             flex-shrink: 0;
-            z-index: 1100;
+            z-index: 1500;
+          }
+          .top-nav-inner {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 1165px;
+            gap: 16px;
           }
           .top-nav-header { display: flex; flex-direction: row; align-items: center; gap: 12px; }
           .app-title { font-size: 20px; font-weight: 700; color: #1e293b; }
@@ -191,8 +223,10 @@ function NavigatorInner() {
           .top-nav-icon { font-size: 14px; }
           .top-nav-label { font-size: 13px; font-weight: 500; }
           .top-nav-actions { display: flex; align-items: center; gap: 12px; }
-          .top-nav-bell { border: none; background: none; padding: 0; cursor: pointer; }
-          .top-nav-bell-inner { width: 32px; height: 32px; border-radius: 999px; background: #ffffff; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(15,23,42,0.08); border: 1px solid #e2e8f0; }
+          .top-nav-action-btn { border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+          .top-nav-action-inner { width: 40px; height: 40px; border-radius: 20px; background: #f0f2f5; display: flex; align-items: center; justify-content: center; transition: background 0.2s; position: relative; }
+          .top-nav-action-inner:hover { background: #e4e6eb; }
+          .top-nav-bell-inner { width: 40px; height: 40px; border-radius: 999px; background: #f0f2f5; display: flex; align-items: center; justify-content: center; }
           .top-nav-profile { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; border: 1px solid #e2e8f0; background: #ffffff; cursor: pointer; box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
           .top-nav-profile:hover { background-color: #f8fafc; }
           .top-nav-avatar { width: 32px; height: 32px; border-radius: 999px; overflow: hidden; background-color: #e2e8f0; display: flex; align-items: center; justify-content: center; }
@@ -228,8 +262,27 @@ function NavigatorInner() {
           .bottom-nav-item.active { color: #3b82f6; }
           .bottom-nav-icon { font-size: 20px; }
           .bottom-nav-label { font-size: 12px; font-weight: 500; }
+          
+          .top-nav-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            background-color: #ef4444;
+            color: white;
+            border-radius: 10px;
+            min-width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 0 4px;
+            border: 2px solid white;
+          }
         `
       }} />
+      <FloatingChatOverlay />
     </div>
   );
 }

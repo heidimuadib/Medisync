@@ -1,18 +1,18 @@
 import React, { useMemo } from 'react';
-import { 
-  Box, 
-  Typography, 
-  Grid, 
-  Card, 
+import {
+  Box,
+  Typography,
+  Grid,
+  Card,
   CardContent,
   LinearProgress,
   Chip,
   Tooltip
 } from '@mui/material';
-import { 
-  TrendingUp, 
-  TrendingDown, 
-  Warning, 
+import {
+  TrendingUp,
+  TrendingDown,
+  Warning,
   CheckCircle,
   Inventory,
   Timeline,
@@ -28,13 +28,13 @@ interface ReportVisualizationProps {
   dateTo: string;
 }
 
-const ReportVisualization: React.FC<ReportVisualizationProps> = ({ 
-  reportType, 
-  data, 
-  dateFrom, 
-  dateTo 
+const ReportVisualization: React.FC<ReportVisualizationProps> = ({
+  reportType,
+  data,
+  dateFrom,
+  dateTo
 }) => {
-  
+
   const chartData = useMemo(() => {
     // Mock data generation based on report type
     switch (reportType) {
@@ -49,7 +49,7 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
             { month: 'Jun', value: 52000 }
           ]
         };
-      
+
       case 'stockouts':
         return {
           historical: [
@@ -61,7 +61,7 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
             { month: 'Jun', stockouts: 4, impact: 'Low' }
           ]
         };
-      
+
       case 'expiry':
         return {
           expiredVsSold: [
@@ -73,7 +73,7 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
             { month: 'Jun', expired: 33, sold: 1520, wasteRate: 2.1 }
           ]
         };
-      
+
       case 'fastSlowMovers':
         return {
           fastMovers: [
@@ -84,7 +84,7 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
             { name: 'Blood Pressure Monitor', sales: 1280, revenue: 25600, rank: 5 }
           ]
         };
-      
+
       case 'supplierPerformance':
         return {
           onTimeDelivery: [
@@ -94,7 +94,7 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
             { supplier: 'MedEquip Ltd', onTime: 92, avgLeadTime: 2.9, rating: 'Excellent' }
           ]
         };
-      
+
       case 'inventoryTurnover':
         return {
           itr: [
@@ -106,7 +106,7 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
             { month: 'Jun', turnover: 5.3, carryingCost: 7600 }
           ]
         };
-      
+
       default:
         return null;
     }
@@ -117,10 +117,10 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
       <Typography variant="h6" sx={{ mb: 3, fontWeight: 700, color: '#0f172a' }}>
         Inventory Value Trend
       </Typography>
-      <Box sx={{ 
-        display: 'flex', 
-        alignItems: 'end', 
-        height: 280, 
+      <Box sx={{
+        display: 'flex',
+        alignItems: 'end',
+        height: 280,
         gap: 2,
         p: 2,
         bgcolor: 'rgba(248,250,252,0.5)',
@@ -129,8 +129,8 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
       }}>
         {chartData?.trend?.map((item, index) => (
           <Box key={index} sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <Box 
-              sx={{ 
+            <Box
+              sx={{
                 height: `${(item.value / 60000) * 200}px`,
                 width: '100%',
                 bgcolor: '#10b981',
@@ -138,8 +138,8 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
                 mb: 2,
                 transition: 'all 0.3s ease',
                 position: 'relative',
-                '&:hover': { 
-                  bgcolor: '#059669', 
+                '&:hover': {
+                  bgcolor: '#059669',
                   transform: 'scale(1.05)',
                   boxShadow: '0 4px 20px rgba(16,185,129,0.3)'
                 }
@@ -162,10 +162,10 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
       <Typography variant="h6" sx={{ mb: 3, fontWeight: 700, color: '#0f172a' }}>
         Historical Stockouts
       </Typography>
-      <Box sx={{ 
-        display: 'flex', 
-        alignItems: 'end', 
-        height: 280, 
+      <Box sx={{
+        display: 'flex',
+        alignItems: 'end',
+        height: 280,
         gap: 2,
         p: 2,
         bgcolor: 'rgba(248,250,252,0.5)',
@@ -174,15 +174,15 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
       }}>
         {chartData?.historical?.map((item, index) => (
           <Box key={index} sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <Box 
-              sx={{ 
+            <Box
+              sx={{
                 height: `${(item.stockouts / 20) * 200}px`,
                 width: '100%',
                 bgcolor: item.impact === 'High' ? '#ef4444' : item.impact === 'Medium' ? '#f59e0b' : '#10b981',
                 borderRadius: '6px 6px 0 0',
                 mb: 2,
                 transition: 'all 0.3s ease',
-                '&:hover': { 
+                '&:hover': {
                   transform: 'scale(1.05)',
                   boxShadow: '0 4px 20px rgba(0,0,0,0.2)'
                 }
@@ -205,10 +205,10 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
       <Typography variant="h6" sx={{ mb: 3, fontWeight: 700, color: '#0f172a' }}>
         Expired vs Sold Items Trend
       </Typography>
-      <Box sx={{ 
-        display: 'flex', 
-        alignItems: 'end', 
-        height: 280, 
+      <Box sx={{
+        display: 'flex',
+        alignItems: 'end',
+        height: 280,
         gap: 2,
         p: 2,
         bgcolor: 'rgba(248,250,252,0.5)',
@@ -218,16 +218,16 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
         {chartData?.expiredVsSold?.map((item, index) => (
           <Box key={index} sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <Box sx={{ display: 'flex', alignItems: 'end', gap: 1, height: 200 }}>
-              <Box 
-                sx={{ 
+              <Box
+                sx={{
                   height: `${(item.sold / 1600) * 150}px`,
                   width: '12px',
                   bgcolor: '#10b981',
                   borderRadius: '3px 3px 0 0'
                 }}
               />
-              <Box 
-                sx={{ 
+              <Box
+                sx={{
                   height: `${(item.expired / 60) * 150}px`,
                   width: '12px',
                   bgcolor: '#ef4444',
@@ -262,9 +262,9 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
       <Typography variant="h6" sx={{ mb: 3, fontWeight: 700, color: '#0f172a' }}>
         Top Fast Movers
       </Typography>
-      <Box sx={{ 
-        p: 2, 
-        bgcolor: 'rgba(248,250,252,0.5)', 
+      <Box sx={{
+        p: 2,
+        bgcolor: 'rgba(248,250,252,0.5)',
         borderRadius: 3,
         border: '1px solid rgba(16,185,129,0.1)'
       }}>
@@ -278,18 +278,18 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
                 {item.sales} sold
               </Typography>
             </Box>
-            <LinearProgress 
-              variant="determinate" 
-              value={(item.sales / 2500) * 100} 
-              sx={{ 
-                height: 6, 
+            <LinearProgress
+              variant="determinate"
+              value={(item.sales / 2500) * 100}
+              sx={{
+                height: 6,
                 borderRadius: 3,
                 bgcolor: 'rgba(16,185,129,0.1)',
                 '& .MuiLinearProgress-bar': {
                   bgcolor: '#10b981',
                   borderRadius: 3
                 }
-              }} 
+              }}
             />
           </Box>
         ))}
@@ -302,9 +302,9 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
       <Typography variant="h6" sx={{ mb: 3, fontWeight: 700, color: '#0f172a' }}>
         On-Time Delivery Performance
       </Typography>
-      <Box sx={{ 
-        p: 2, 
-        bgcolor: 'rgba(248,250,252,0.5)', 
+      <Box sx={{
+        p: 2,
+        bgcolor: 'rgba(248,250,252,0.5)',
         borderRadius: 3,
         border: '1px solid rgba(139,92,246,0.1)'
       }}>
@@ -318,18 +318,18 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
                 {supplier.onTime}%
               </Typography>
             </Box>
-            <LinearProgress 
-              variant="determinate" 
-              value={supplier.onTime} 
-              sx={{ 
-                height: 8, 
+            <LinearProgress
+              variant="determinate"
+              value={supplier.onTime}
+              sx={{
+                height: 8,
                 borderRadius: 4,
                 bgcolor: 'rgba(139,92,246,0.1)',
                 '& .MuiLinearProgress-bar': {
                   bgcolor: supplier.rating === 'Excellent' ? '#10b981' : supplier.rating === 'Good' ? '#3b82f6' : '#f59e0b',
                   borderRadius: 4
                 }
-              }} 
+              }}
             />
             <Typography variant="caption" sx={{ color: '#64748b', mt: 0.5 }}>
               Avg. Lead Time: {supplier.avgLeadTime} days
@@ -345,10 +345,10 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
       <Typography variant="h6" sx={{ mb: 3, fontWeight: 700, color: '#0f172a' }}>
         Inventory Turnover Ratio Trend
       </Typography>
-      <Box sx={{ 
-        display: 'flex', 
-        alignItems: 'end', 
-        height: 280, 
+      <Box sx={{
+        display: 'flex',
+        alignItems: 'end',
+        height: 280,
         gap: 2,
         p: 2,
         bgcolor: 'rgba(248,250,252,0.5)',
@@ -357,16 +357,16 @@ const ReportVisualization: React.FC<ReportVisualizationProps> = ({
       }}>
         {chartData?.itr?.map((item, index) => (
           <Box key={index} sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <Box 
-              sx={{ 
+            <Box
+              sx={{
                 height: `${(item.turnover / 6) * 200}px`,
                 width: '100%',
                 bgcolor: '#06b6d4',
                 borderRadius: '6px 6px 0 0',
                 mb: 2,
                 transition: 'all 0.3s ease',
-                '&:hover': { 
-                  bgcolor: '#0891b2', 
+                '&:hover': {
+                  bgcolor: '#0891b2',
                   transform: 'scale(1.05)',
                   boxShadow: '0 4px 20px rgba(6,182,212,0.3)'
                 }

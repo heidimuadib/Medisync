@@ -13,7 +13,7 @@ interface ReportQuery {
 export const getInventoryValueReport = async (req: Request, res: Response) => {
   try {
     const { dateFrom, dateTo, category, supplier } = req.query;
-    
+
     let query = `
       SELECT 
         p.id,
@@ -28,33 +28,33 @@ export const getInventoryValueReport = async (req: Request, res: Response) => {
       LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
       WHERE p.is_active = true
     `;
-    
+
     const params: any[] = [];
     let paramIndex = 1;
-    
+
     if (category) {
       query += ` AND p.category = $${paramIndex}`;
       params.push(category);
       paramIndex++;
     }
-    
+
     if (supplier) {
       query += ` AND s.name = $${paramIndex}`;
       params.push(supplier);
       paramIndex++;
     }
-    
+
     query += ` GROUP BY p.id, p.brand_name, p.category, p.cost_price, s.name ORDER BY total_value DESC`;
-    
+
     const { rows } = await pool.query(query, params);
-    
+
     // Calculate trends (mock for now - would need historical data)
     const enrichedRows = rows.map(row => ({
       ...row,
       trend: Math.random() > 0.5 ? 'up' : 'down',
       change: (Math.random() * 20 - 10).toFixed(1)
     }));
-    
+
     res.json(enrichedRows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch inventory value report', error: error.message });
@@ -65,7 +65,7 @@ export const getInventoryValueReport = async (req: Request, res: Response) => {
 export const getStockoutsReport = async (req: Request, res: Response) => {
   try {
     const { category, supplier } = req.query;
-    
+
     let query = `
       SELECT 
         p.id,
@@ -85,26 +85,26 @@ export const getStockoutsReport = async (req: Request, res: Response) => {
       WHERE p.is_active = true
         AND COALESCE(SUM(si.quantity_on_hand), 0) <= p.reorder_point
     `;
-    
+
     const params: any[] = [];
     let paramIndex = 1;
-    
+
     if (category) {
       query += ` AND p.category = $${paramIndex}`;
       params.push(category);
       paramIndex++;
     }
-    
+
     if (supplier) {
       query += ` AND s.name = $${paramIndex}`;
       params.push(supplier);
       paramIndex++;
     }
-    
+
     query += ` GROUP BY p.id, p.brand_name, p.category, p.reorder_point, s.name ORDER BY current_stock ASC`;
-    
+
     const { rows } = await pool.query(query, params);
-    
+
     // Add mock data for frequency and estimated loss
     const enrichedRows = rows.map(row => ({
       ...row,
@@ -113,7 +113,7 @@ export const getStockoutsReport = async (req: Request, res: Response) => {
       daysOut: Math.floor(Math.random() * 5),
       estimatedLoss: Math.floor(Math.random() * 5000) + 500
     }));
-    
+
     res.json(enrichedRows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch stockouts report', error: error.message });
@@ -124,7 +124,7 @@ export const getStockoutsReport = async (req: Request, res: Response) => {
 export const getExpiryReport = async (req: Request, res: Response) => {
   try {
     const { category, supplier } = req.query;
-    
+
     let query = `
       SELECT 
         p.id,
@@ -147,32 +147,32 @@ export const getExpiryReport = async (req: Request, res: Response) => {
         AND si.quantity_on_hand > 0
         AND si.expiry_date < CURRENT_DATE + INTERVAL '180 days'
     `;
-    
+
     const params: any[] = [];
     let paramIndex = 1;
-    
+
     if (category) {
       query += ` AND p.category = $${paramIndex}`;
       params.push(category);
       paramIndex++;
     }
-    
+
     if (supplier) {
       query += ` AND s.name = $${paramIndex}`;
       params.push(supplier);
       paramIndex++;
     }
-    
+
     query += ` ORDER BY si.expiry_date ASC`;
-    
+
     const { rows } = await pool.query(query, params);
-    
+
     // Calculate estimated loss
     const enrichedRows = rows.map(row => ({
       ...row,
       estimatedLoss: Math.floor(row.current_stock * Math.random() * 20) + 100
     }));
-    
+
     res.json(enrichedRows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch expiry report', error: error.message });
@@ -183,7 +183,7 @@ export const getExpiryReport = async (req: Request, res: Response) => {
 export const getFastSlowMoversReport = async (req: Request, res: Response) => {
   try {
     const { dateFrom, dateTo, category, supplier } = req.query;
-    
+
     let query = `
       SELECT 
         p.id,
@@ -204,38 +204,38 @@ export const getFastSlowMoversReport = async (req: Request, res: Response) => {
       LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
       WHERE p.is_active = true
     `;
-    
+
     const params: any[] = [];
     let paramIndex = 1;
-    
+
     if (dateFrom) {
       query += ` AND (sm.created_at >= $${paramIndex} OR sm.created_at IS NULL)`;
       params.push(dateFrom);
       paramIndex++;
     }
-    
+
     if (dateTo) {
       query += ` AND (sm.created_at <= $${paramIndex} OR sm.created_at IS NULL)`;
       params.push(dateTo);
       paramIndex++;
     }
-    
+
     if (category) {
       query += ` AND p.category = $${paramIndex}`;
       params.push(category);
       paramIndex++;
     }
-    
+
     if (supplier) {
       query += ` AND s.name = $${paramIndex}`;
       params.push(supplier);
       paramIndex++;
     }
-    
+
     query += ` GROUP BY p.id, p.brand_name, p.category, p.sell_price, s.name ORDER BY sales_count DESC`;
-    
+
     const { rows } = await pool.query(query, params);
-    
+
     // Calculate rank and contribution
     const totalRevenue = rows.reduce((sum, row) => sum + parseFloat(row.revenue), 0);
     const enrichedRows = rows.map((row, index) => ({
@@ -243,7 +243,7 @@ export const getFastSlowMoversReport = async (req: Request, res: Response) => {
       rank: index + 1,
       contribution: totalRevenue > 0 ? ((parseFloat(row.revenue) / totalRevenue) * 100).toFixed(1) : '0.0'
     }));
-    
+
     res.json(enrichedRows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch fast/slow movers report', error: error.message });
@@ -254,7 +254,7 @@ export const getFastSlowMoversReport = async (req: Request, res: Response) => {
 export const getSupplierPerformanceReport = async (req: Request, res: Response) => {
   try {
     const { dateFrom, dateTo } = req.query;
-    
+
     let query = `
       SELECT 
         s.id,
@@ -267,26 +267,26 @@ export const getSupplierPerformanceReport = async (req: Request, res: Response) 
       LEFT JOIN inventory_receive_stock_items rsi ON rs.id = rsi.receive_stock_id
       WHERE s.is_active = true
     `;
-    
+
     const params: any[] = [];
     let paramIndex = 1;
-    
+
     if (dateFrom) {
       query += ` AND (rs.created_at >= $${paramIndex} OR rs.created_at IS NULL)`;
       params.push(dateFrom);
       paramIndex++;
     }
-    
+
     if (dateTo) {
       query += ` AND (rs.created_at <= $${paramIndex} OR rs.created_at IS NULL)`;
       params.push(dateTo);
       paramIndex++;
     }
-    
+
     query += ` GROUP BY s.id, s.name, s.is_active ORDER BY total_spent DESC`;
-    
+
     const { rows } = await pool.query(query, params);
-    
+
     // Add mock performance metrics
     const enrichedRows = rows.map(row => ({
       ...row,
@@ -296,7 +296,7 @@ export const getSupplierPerformanceReport = async (req: Request, res: Response) 
       defectiveRate: (Math.random() * 3).toFixed(1),
       costTrend: Math.random() > 0.5 ? 'Stable' : Math.random() > 0.3 ? 'Increasing' : 'Decreasing'
     }));
-    
+
     res.json(enrichedRows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch supplier performance report', error: error.message });
@@ -307,7 +307,7 @@ export const getSupplierPerformanceReport = async (req: Request, res: Response) 
 export const getInventoryTurnoverReport = async (req: Request, res: Response) => {
   try {
     const { dateFrom, dateTo, category, supplier } = req.query;
-    
+
     let query = `
       SELECT 
         p.id,
@@ -323,45 +323,45 @@ export const getInventoryTurnoverReport = async (req: Request, res: Response) =>
       LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
       WHERE p.is_active = true
     `;
-    
+
     const params: any[] = [];
     let paramIndex = 1;
-    
+
     if (dateFrom) {
       query += ` AND (sm.created_at >= $${paramIndex} OR sm.created_at IS NULL)`;
       params.push(dateFrom);
       paramIndex++;
     }
-    
+
     if (dateTo) {
       query += ` AND (sm.created_at <= $${paramIndex} OR sm.created_at IS NULL)`;
       params.push(dateTo);
       paramIndex++;
     }
-    
+
     if (category) {
       query += ` AND p.category = $${paramIndex}`;
       params.push(category);
       paramIndex++;
     }
-    
+
     if (supplier) {
       query += ` AND s.name = $${paramIndex}`;
       params.push(supplier);
       paramIndex++;
     }
-    
+
     query += ` GROUP BY p.id, p.brand_name, p.category, p.cost_price, s.name ORDER BY p.brand_name ASC`;
-    
+
     const { rows } = await pool.query(query, params);
-    
+
     // Calculate turnover ratio and efficiency
     const enrichedRows = rows.map(row => {
       const avgInv = parseFloat(row.avg_inventory) || 1;
       const cogs = parseFloat(row.cost_of_goods_sold);
       const turnoverRatio = (cogs / avgInv).toFixed(1);
       const ratio = parseFloat(turnoverRatio);
-      
+
       return {
         ...row,
         turnoverRatio,
@@ -369,7 +369,7 @@ export const getInventoryTurnoverReport = async (req: Request, res: Response) =>
         carryingCost: Math.floor(avgInv * 0.15) // 15% of average inventory
       };
     });
-    
+
     res.json(enrichedRows);
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to fetch inventory turnover report', error: error.message });
@@ -383,7 +383,7 @@ export const getDashboardKPIs = async (req: Request, res: Response) => {
     const productsResult = await pool.query(
       'SELECT COUNT(*) as count FROM inventory_products WHERE is_active = true'
     );
-    
+
     // Total Stock Value
     const valueResult = await pool.query(`
       SELECT COALESCE(SUM(si.quantity_on_hand * p.cost_price), 0) as total_value
@@ -391,7 +391,7 @@ export const getDashboardKPIs = async (req: Request, res: Response) => {
       JOIN inventory_products p ON si.product_id = p.id
       WHERE p.is_active = true
     `);
-    
+
     // Low Stock Items
     const lowStockResult = await pool.query(`
       SELECT COUNT(DISTINCT p.id) as count
@@ -402,7 +402,7 @@ export const getDashboardKPIs = async (req: Request, res: Response) => {
       HAVING COALESCE(SUM(si.quantity_on_hand), 0) < p.reorder_point
         AND COALESCE(SUM(si.quantity_on_hand), 0) > 0
     `);
-    
+
     // Out of Stock Items
     const outOfStockResult = await pool.query(`
       SELECT COUNT(DISTINCT p.id) as count
@@ -412,7 +412,7 @@ export const getDashboardKPIs = async (req: Request, res: Response) => {
       GROUP BY p.id
       HAVING COALESCE(SUM(si.quantity_on_hand), 0) = 0
     `);
-    
+
     res.json({
       totalProducts: parseInt(productsResult.rows[0].count),
       totalStockValue: parseFloat(valueResult.rows[0].total_value),

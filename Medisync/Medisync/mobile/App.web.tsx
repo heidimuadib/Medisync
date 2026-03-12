@@ -3,6 +3,7 @@ import { BrowserRouter as Router } from 'react-router-dom';
 import { PaperProvider } from 'react-native-paper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './src/context/AuthContext.web';
+import { ChatProvider } from './src/context/ChatContext';
 import { SocketProvider } from './src/context/SocketContext.web';
 import RootNavigator from './src/navigation/index.web';
 import { AppointmentProvider } from './src/screens/shared_appointments/context/AppointmentContext';
@@ -31,13 +32,15 @@ export default function App() {
           <PaperProvider theme={AppTheme}>
             <SocketProvider>
               <AuthProvider>
-                <PatientProvider>
-                  <AppointmentProvider>
-                    <ToastProvider>
-                      <RootNavigator />
-                    </ToastProvider>
-                  </AppointmentProvider>
-                </PatientProvider>
+                <ChatProvider>
+                  <PatientProvider>
+                    <AppointmentProvider>
+                      <ToastProvider>
+                        <RootNavigator />
+                      </ToastProvider>
+                    </AppointmentProvider>
+                  </PatientProvider>
+                </ChatProvider>
               </AuthProvider>
             </SocketProvider>
           </PaperProvider>

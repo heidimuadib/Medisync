@@ -7,6 +7,7 @@ import { useChatSocket } from '../screens/shared_chat_messages/hooks/useChatSock
 import { secureStorage } from '../utils/secureStorage';
 import { getBackendUrl } from '../utils/networkConfig';
 import { useWebNav } from '../navigation/web/WebNavContext';
+import { sendMessageViaAPI } from '../screens/shared_chat_messages/services/chat.service';
 
 export default function IncomingCallHandler() {
   const { user } = useAuth();
@@ -36,7 +37,78 @@ export default function IncomingCallHandler() {
     fromAvatar?: string;
     offer: any;
     type: 'audio' | 'video';
+    sentViaStaffId?: string;
   } | null>(null);
+  const [hasSelectedStaff, setHasSelectedStaff] = useState(false);
+  const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null);
+
+  // Buffer for Doctor staff selection check
+  useEffect(() => {
+    const checkStaff = async () => {
+      if (user?.role !== 'DOCTOR') {
+        setHasSelectedStaff(true);
+        return;
+      }
+
+      try {
+        if (Platform.OS === 'web') {
+          const raw = typeof window !== 'undefined' ? localStorage.getItem('doctor_selected_staff') : null;
+          const hasStaff = !!(raw && raw !== 'null');
+          setHasSelectedStaff(hasStaff);
+          if (hasStaff) {
+            try {
+              const parsed = JSON.parse(raw!);
+              setSelectedStaffId(parsed.id || null);
+            } catch {
+              setSelectedStaffId(null);
+            }
+          } else {
+            setSelectedStaffId(null);
+          }
+        } else {
+          try {
+            const SecureStore: any = await import('expo-secure-store');
+            const getItemAsync = SecureStore?.getItemAsync || SecureStore?.default?.getItemAsync;
+            if (typeof getItemAsync === 'function') {
+              const raw = await getItemAsync('doctor_selected_staff');
+              const hasStaff = !!(raw && raw !== 'null');
+              setHasSelectedStaff(hasStaff);
+              if (hasStaff) {
+                try {
+                  const parsed = JSON.parse(raw!);
+                  setSelectedStaffId(parsed.id || null);
+                } catch {
+                  setSelectedStaffId(null);
+                }
+              } else {
+                setSelectedStaffId(null);
+              }
+            }
+          } catch (e) {
+            // Fallback for native if secure store fails or is missing
+            setHasSelectedStaff(false);
+            setSelectedStaffId(null);
+          }
+        }
+      } catch (e) {
+        console.warn('[IncomingCallHandler] Staff check failed', e);
+      }
+    };
+
+    checkStaff();
+    const interval = setInterval(checkStaff, 2000); // Poll every 2s for changes
+
+    if (Platform.OS === 'web') {
+      window.addEventListener('storage', checkStaff);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (Platform.OS === 'web') {
+        window.removeEventListener('storage', checkStaff);
+      }
+    };
+  }, [user]);
 
   useEffect(() => {
     secureStorage.getItem('access_token').then(t => setToken(t || null));
@@ -67,18 +139,32 @@ export default function IncomingCallHandler() {
       return;
     }
 
-    const handleOffer = (data: {
+    const handleOffer = async (data: {
       from: string;
       fromName?: string;
       fromAvatar?: string;
       offer: any;
-      type: 'audio' | 'video'
+      type: 'audio' | 'video';
+      sentViaStaffId?: string;
     }) => {
+      // Don't show incoming call modal if I am the one who started it
+      if (user?.id && String(data.from) === String(user.id)) {
+        console.log('[IncomingCallHandler] 📞 Ignoring offer from ourselves');
+        return;
+      }
+
+      if (user?.role === 'DOCTOR') {
+        // We now allow setting incomingCall even if no staff is selected yet.
+        // The UI will be hidden until hasSelectedStaff becomes true via the polling effect.
+        console.log('[IncomingCallHandler] 📞 Received offer for Doctor. hasSelectedStaff status:', hasSelectedStaff, 'SentViaStaffId:', data.sentViaStaffId);
+      }
+
       console.log('[IncomingCallHandler] 📞 Received call:offer event:', {
         from: data.from,
         fromName: data.fromName,
         type: data.type,
-        hasOffer: !!data.offer
+        hasOffer: !!data.offer,
+        sentViaStaffId: data.sentViaStaffId
       });
       setIncomingCall(data);
     };
@@ -128,7 +214,8 @@ export default function IncomingCallHandler() {
         targetId: incomingCall.from,
         targetName: incomingCall.fromName || 'Incoming Call',
         type: incomingCall.type,
-        offer: incomingCall.offer
+        offer: incomingCall.offer,
+        sentViaStaffId: incomingCall.sentViaStaffId || selectedStaffId || undefined
       });
     } else {
       console.error('[IncomingCallHandler] No navigation context available to accept call');
@@ -143,19 +230,20 @@ export default function IncomingCallHandler() {
     setIncomingCall(null);
   };
 
-  const handleDecline = () => {
+  const handleDecline = async () => {
     if (socket && incomingCall) {
       console.log('[IncomingCallHandler] Declining call from:', incomingCall.from);
       socket.emit('call:end', { targetId: incomingCall.from });
       // 🔥 MULTI-DEVICE SYNC: Tell other devices of this user to hide the modal
       socket.emit('call:dismissed', { from: incomingCall.from });
-    } else {
-      console.warn('[IncomingCallHandler] Cannot decline call: socket or incomingCall missing', { hasSocket: !!socket, hasCall: !!incomingCall });
     }
     setIncomingCall(null);
   };
 
-  if (!incomingCall) return null;
+  // Only show UI if we have a call AND (not a doctor OR has a staff selected)
+  const shouldShowModal = !!incomingCall && (user?.role !== 'DOCTOR' || hasSelectedStaff);
+
+  if (!shouldShowModal) return null;
 
   return (
     <Modal transparent visible animationType="slide">

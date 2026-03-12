@@ -25,15 +25,24 @@ export default function StaffCallScreen({ route, navigation }: any) {
 
   const handleEndCall = useCallback(async (duration?: number, wasInitiator?: boolean) => {
     // Only the initiator sends the call summary to avoid duplicates
-    if (wasInitiator && duration && duration > 0 && targetId) {
-      const mins = Math.floor(duration / 60);
-      const secs = duration % 60;
-      const durationStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+    if (wasInitiator && targetId) {
       const callTypeLabel = initialType === 'video' ? 'Video' : 'Audio';
+      let messageText = '';
+
+      if (duration && duration > 0) {
+        const mins = Math.floor(duration / 60);
+        const secs = duration % 60;
+        const durationStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+        messageText = `📞 ${callTypeLabel} call ended • ${durationStr}`;
+      } else {
+        messageText = `📞 Missed ${callTypeLabel.toLowerCase()} call`;
+      }
+
       try {
         await sendMessageViaAPI({
           receiverId: targetId,
-          messageText: `📞 ${callTypeLabel} call ended • ${durationStr}`,
+          messageText: messageText,
+          sentViaStaffId: user?.id
         });
       } catch (error) {
         console.error('[StaffCallScreen] Failed to send call summary:', error);
@@ -66,6 +75,7 @@ export default function StaffCallScreen({ route, navigation }: any) {
     targetId,
     initialOffer,
     initialType,
+    sentViaStaffId: route.params?.sentViaStaffId || user?.id,
     onCallEnded: handleEndCall
   });
 

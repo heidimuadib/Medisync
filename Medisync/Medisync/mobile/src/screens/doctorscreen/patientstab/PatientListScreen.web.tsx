@@ -10,6 +10,7 @@ import {
   Alert,
   ActivityIndicator,
   RefreshControl,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -57,17 +58,17 @@ export default function PatientListScreen() {
     loadMore,
     onRefresh: refreshPatients,
   } = usePatients({ mode: accountRole });
-  const { 
-    medicalRecords, 
-    loading: recordsLoading, 
+  const {
+    medicalRecords,
+    loading: recordsLoading,
     loadingMore: recordsLoadingMore,
-    refreshing, 
+    refreshing,
     submitting,
     hasMore: recordsHasMore,
     initialFetchComplete,
-    fetchRecords, 
+    fetchRecords,
     loadMore: loadMoreRecords,
-    onRefresh, 
+    onRefresh,
     addRecord,
   } = useMedicalRecords(selectedPatient?.id);
 
@@ -77,12 +78,12 @@ export default function PatientListScreen() {
     const query = searchQuery.toLowerCase();
     return medicalRecords.filter(record => {
       // Search in text fields
-      const matchesText = 
+      const matchesText =
         (record.chief_complaint || '').toLowerCase().includes(query) ||
         (record.diagnosis || '').toLowerCase().includes(query) ||
         (record.treatment_prescription || '').toLowerCase().includes(query) ||
         (record.notes || '').toLowerCase().includes(query);
-      
+
       // Search in date - format the date and check if query matches
       if (record.visit_date) {
         try {
@@ -95,7 +96,7 @@ export default function PatientListScreen() {
           return matchesText;
         }
       }
-      
+
       return matchesText;
     });
   }, [medicalRecords, searchQuery]);
@@ -168,8 +169,8 @@ export default function PatientListScreen() {
   }, []);
 
   const renderPatientCard = useCallback(({ item: patient }: { item: Patient }) => (
-    <PatientCard 
-      patient={patient} 
+    <PatientCard
+      patient={patient}
       onPress={handlePatientSelect}
       onDetailsPress={handleDetailsPress}
       onMedicalRecordsPress={user?.role === 'DOCTOR' ? handleMedicalRecordsPress : undefined}
@@ -177,291 +178,336 @@ export default function PatientListScreen() {
     />
   ), [handlePatientSelect, handleDetailsPress, handleMedicalRecordsPress, handleVitalsPress, user]);
 
+  const RootView = Platform.OS === 'web' ? View : SafeAreaView;
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.container}>
-        {/* Patient List View - Keep mounted but hidden when viewing records */}
-        <View style={[
-          styles.viewContainer,
-          selectedPatient && { opacity: 0, pointerEvents: 'none' as const, position: 'absolute' as const, zIndex: -1, display: 'none' as const }
-        ]}>
-            <View style={styles.header}>
-              <View style={styles.headerLeft}>
-                <View style={styles.headerIconContainer}>
-                  <MaterialIcons name="people" size={24} color="#3b82f6" />
-                </View>
-                <View style={styles.headerContent}>
-                  <Text style={styles.headerTitle}>Patients</Text>
-                  <Text style={styles.headerSubtitle}>Select a patient to view their medical records</Text>
+    <RootView
+      style={styles.safeArea}
+      {...(Platform.OS === 'web' ? {
+        className: 'patient-list-root'
+      } as any : { edges: ['top'] })}
+    >
+      {Platform.OS === 'web' && (
+        <style dangerouslySetInnerHTML={{
+          __html: `
+          .patient-list-root {
+            max-width: 1165px !important;
+            width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            background-color: #f1f5f9 !important;
+          }
+        ` }} />
+      )}
+      <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
+        <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
+          <View style={styles.container}>
+            {/* Patient List View - Keep mounted but hidden when viewing records */}
+            <View style={[
+              styles.viewContainer,
+              selectedPatient && { opacity: 0, pointerEvents: 'none' as const, position: 'absolute' as const, zIndex: -1, display: 'none' as const }
+            ]}>
+              <View style={styles.header}>
+                <View style={styles.headerLeft}>
+                  <View style={styles.headerIconContainer}>
+                    <MaterialIcons name="people" size={24} color="#3b82f6" />
+                  </View>
+                  <View style={styles.headerContent}>
+                    <Text style={styles.headerTitle}>Patients</Text>
+                    <Text style={styles.headerSubtitle}>Select a patient to view their medical records</Text>
+                  </View>
                 </View>
               </View>
+
+              <View style={styles.searchContainer}>
+                <View style={styles.searchInputContainer}>
+                  <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Search patients by name, email, or phone..."
+                    value={searchQuery}
+                    onChangeText={handleSearchChange}
+                    placeholderTextColor="#94a3b8"
+                  />
+                </View>
+              </View>
+
+              {loading && patients.length === 0 ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="large" color="#3b82f6" />
+                  <Text style={styles.loadingText}>Loading patients...</Text>
+                </View>
+              ) : filteredPatients.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyStateIcon}>👥</Text>
+                  <Text style={styles.emptyStateTitle}>No Patients Found</Text>
+                  <Text style={styles.emptyStateText}>
+                    {searchQuery ? 'No patients match your search.' : 'No patients available.'}
+                  </Text>
+                </View>
+              ) : (
+                <FlatList
+                  data={filteredPatients}
+                  renderItem={renderPatientCard}
+                  keyExtractor={(item: Patient) => item.id}
+                  style={styles.patientsList}
+                  contentContainerStyle={[styles.patientsListContent, accountRole === 'staff' ? { paddingTop: 6, paddingBottom: 8 } : { paddingTop: 8, paddingBottom: 10 }]}
+                  showsVerticalScrollIndicator={false}
+                  initialNumToRender={10}
+                  maxToRenderPerBatch={5}
+                  windowSize={5}
+                  removeClippedSubviews={true}
+                  updateCellsBatchingPeriod={50}
+                  onEndReached={loadMore}
+                  onEndReachedThreshold={0.5}
+                  ListFooterComponent={
+                    loadingMore ? (
+                      <View style={styles.loadMoreContainer}>
+                        <ActivityIndicator size="small" color="#3b82f6" />
+                        <Text style={styles.loadMoreText}>Loading more patients...</Text>
+                      </View>
+                    ) : null
+                  }
+                  refreshControl={
+                    <RefreshControl
+                      refreshing={loading && patients.length > 0}
+                      onRefresh={refreshPatients}
+                      colors={['#3b82f6']}
+                    />
+                  }
+                />
+              )}
             </View>
 
-            <View style={styles.searchContainer}>
-              <View style={styles.searchInputContainer}>
-                <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder="Search patients by name, email, or phone..."
-                  value={searchQuery}
-                  onChangeText={handleSearchChange}
-                  placeholderTextColor="#94a3b8"
+            {/* Medical Records View (Doctor only) - Keep mounted but hidden when viewing patients */}
+            {user?.role === 'DOCTOR' && (
+              <View style={[
+                styles.viewContainer,
+                !selectedPatient && { opacity: 0, pointerEvents: 'none' as const, position: 'absolute' as const, zIndex: -1, display: 'none' as const }
+              ]}>
+                <View style={styles.header}>
+                  <View style={styles.headerLeft}>
+                    <TouchableOpacity
+                      style={styles.backButton}
+                      onPress={() => {
+                        // Direct synchronous state update for instant UI response
+                        setSelectedPatient(null);
+                        setSearchQuery('');
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <MaterialIcons name="arrow-back" size={22} color="#3b82f6" />
+                    </TouchableOpacity>
+                    <View style={styles.headerIconContainer}>
+                      <MaterialIcons name="medical-services" size={22} color="#3b82f6" />
+                    </View>
+                    <View style={styles.patientHeader}>
+                      <Text style={styles.headerTitle} numberOfLines={1}>
+                        {selectedPatient?.firstName} {selectedPatient?.lastName}
+                      </Text>
+                      <Text style={styles.headerSubtitle}>Medical Records</Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.addButton}
+                    onPress={() => setShowAddModal(true)}
+                    activeOpacity={0.8}
+                  >
+                    <MaterialIcons name="add" size={18} color="#ffffff" />
+                    <Text style={styles.addButtonText}>Add</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.searchContainer}>
+                  <View style={styles.searchInputContainer}>
+                    <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
+                    <TextInput
+                      style={styles.searchInput}
+                      placeholder="Search medical records..."
+                      value={searchQuery}
+                      onChangeText={handleSearchChange}
+                      placeholderTextColor="#94a3b8"
+                    />
+                  </View>
+                </View>
+
+                {recordsLoading && filteredRecords.length === 0 ? (
+                  <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color="#3b82f6" />
+                    <Text style={styles.loadingText}>Loading medical records...</Text>
+                  </View>
+                ) : (
+                  <FlatList
+                    data={filteredRecords}
+                    renderItem={({ item: record }: { item: any }) => (
+                      <MedicalRecordCard
+                        record={record}
+                        patient={selectedPatient ? {
+                          firstName: selectedPatient.firstName || '',
+                          lastName: selectedPatient.lastName || '',
+                          dateOfBirth: selectedPatient.dateOfBirth || '',
+                          address: selectedPatient.address || '',
+                        } : undefined}
+                        onPress={() => handleRecordPress(record)}
+                        onDocumentPress={openDocument}
+                      />
+                    )}
+                    keyExtractor={(item: any) => item.record_id}
+                    style={styles.recordsList}
+                    contentContainerStyle={styles.recordsListContent}
+                    showsVerticalScrollIndicator={false}
+                    initialNumToRender={3}
+                    maxToRenderPerBatch={5}
+                    windowSize={10}
+                    removeClippedSubviews={false}
+                    updateCellsBatchingPeriod={50}
+                    onEndReached={loadMoreRecords}
+                    onEndReachedThreshold={0.3}
+                    maintainVisibleContentPosition={{
+                      minIndexForVisible: 0,
+                    }}
+                    ListEmptyComponent={
+                      // Only show empty state after initial fetch is complete
+                      initialFetchComplete ? (
+                        <View style={styles.emptyState}>
+                          <Text style={styles.emptyStateIcon}>📋</Text>
+                          <Text style={styles.emptyStateTitle}>No Medical Records</Text>
+                          <Text style={styles.emptyStateText}>
+                            {searchQuery ? 'No records match your search.' : 'No medical records found for this patient.'}
+                          </Text>
+                          {!searchQuery && (
+                            <TouchableOpacity
+                              style={styles.emptyStateButton}
+                              onPress={() => setShowAddModal(true)}
+                            >
+                              <Text style={styles.emptyStateButtonText}>Add First Record</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      ) : null
+                    }
+                    ListFooterComponent={
+                      // Only show loading indicator when actually loading MORE pages (page 2+), not initial load
+                      recordsLoadingMore && medicalRecords.length > 0 ? (
+                        <View style={styles.loadMoreContainer}>
+                          <ActivityIndicator size="small" color="#3b82f6" />
+                          <Text style={styles.loadMoreText}>Loading more records...</Text>
+                        </View>
+                      ) : null
+                    }
+                    refreshControl={
+                      <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => selectedPatient && onRefresh(selectedPatient.id || '')}
+                        colors={['#3b82f6']}
+                      />
+                    }
+                  />
+                )}
+
+                <MedicalRecordModal
+                  visible={showAddModal}
+                  onClose={() => setShowAddModal(false)}
+                  onSubmit={handleAddRecord}
+                  submitting={submitting}
                 />
               </View>
-            </View>
 
-            {loading && patients.length === 0 ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#3b82f6" />
-                <Text style={styles.loadingText}>Loading patients...</Text>
-              </View>
-            ) : filteredPatients.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyStateIcon}>👥</Text>
-                <Text style={styles.emptyStateTitle}>No Patients Found</Text>
-                <Text style={styles.emptyStateText}>
-                  {searchQuery ? 'No patients match your search.' : 'No patients available.'}
-                </Text>
-              </View>
-            ) : (
-              <FlatList
-                data={filteredPatients}
-                renderItem={renderPatientCard}
-                keyExtractor={(item: Patient) => item.id}
-                style={styles.patientsList}
-                contentContainerStyle={[styles.patientsListContent, accountRole === 'staff' ? { paddingTop: 6, paddingBottom: 8 } : { paddingTop: 8, paddingBottom: 10 }]}
-                showsVerticalScrollIndicator={false}
-                initialNumToRender={10}
-                maxToRenderPerBatch={5}
-                windowSize={5}
-                removeClippedSubviews={true}
-                updateCellsBatchingPeriod={50}
-                onEndReached={loadMore}
-                onEndReachedThreshold={0.5}
-                ListFooterComponent={
-                  loadingMore ? (
-                    <View style={styles.loadMoreContainer}>
-                      <ActivityIndicator size="small" color="#3b82f6" />
-                      <Text style={styles.loadMoreText}>Loading more patients...</Text>
-                    </View>
-                  ) : null
-                }
-                refreshControl={
-                  <RefreshControl
-                    refreshing={loading && patients.length > 0}
-                    onRefresh={refreshPatients}
-                    colors={['#3b82f6']}
-                  />
-                }
-              />
             )}
-          </View>
 
-        {/* Medical Records View (Doctor only) - Keep mounted but hidden when viewing patients */}
-        {user?.role === 'DOCTOR' && (
-        <View style={[
-          styles.viewContainer,
-          !selectedPatient && { opacity: 0, pointerEvents: 'none' as const, position: 'absolute' as const, zIndex: -1, display: 'none' as const }
-        ]}>
-            <View style={styles.header}>
-              <View style={styles.headerLeft}>
-                <TouchableOpacity
-                  style={styles.backButton}
-                  onPress={() => {
-                    // Direct synchronous state update for instant UI response
-                    setSelectedPatient(null);
-                    setSearchQuery('');
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <MaterialIcons name="arrow-back" size={22} color="#3b82f6" />
-                </TouchableOpacity>
-                <View style={styles.headerIconContainer}>
-                  <MaterialIcons name="medical-services" size={22} color="#3b82f6" />
-                </View>
-                <View style={styles.patientHeader}>
-                  <Text style={styles.headerTitle} numberOfLines={1}>
-                    {selectedPatient?.firstName} {selectedPatient?.lastName}
-                  </Text>
-                  <Text style={styles.headerSubtitle}>Medical Records</Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                style={styles.addButton}
-                onPress={() => setShowAddModal(true)}
-                activeOpacity={0.8}
-              >
-                <MaterialIcons name="add" size={18} color="#ffffff" />
-                <Text style={styles.addButtonText}>Add</Text>
-              </TouchableOpacity>
-            </View>
+            <PatientDetailsModal
+              visible={showDetailsModal}
+              patient={selectedPatientForDetails}
+              onClose={() => {
+                setShowDetailsModal(false);
+                setSelectedPatientForDetails(null);
+              }}
+            />
 
-      <View style={styles.searchContainer}>
-        <View style={styles.searchInputContainer}>
-          <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search medical records..."
-            value={searchQuery}
-            onChangeText={handleSearchChange}
-            placeholderTextColor="#94a3b8"
-          />
-        </View>
-      </View>
-
-      {recordsLoading && filteredRecords.length === 0 ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#3b82f6" />
-          <Text style={styles.loadingText}>Loading medical records...</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filteredRecords}
-          renderItem={({ item: record }: { item: any }) => (
-            <MedicalRecordCard
-              record={record}
+            <MedicalRecordDetailsModal
+              visible={showRecordDetailsModal}
+              record={selectedRecord}
               patient={selectedPatient ? {
                 firstName: selectedPatient.firstName || '',
                 lastName: selectedPatient.lastName || '',
                 dateOfBirth: selectedPatient.dateOfBirth || '',
                 address: selectedPatient.address || '',
               } : undefined}
-              onPress={() => handleRecordPress(record)}
+              onClose={handleCloseRecordDetails}
               onDocumentPress={openDocument}
             />
-          )}
-          keyExtractor={(item: any) => item.record_id}
-          style={styles.recordsList}
-          contentContainerStyle={styles.recordsListContent}
-          showsVerticalScrollIndicator={false}
-          initialNumToRender={3}
-          maxToRenderPerBatch={5}
-          windowSize={10}
-          removeClippedSubviews={false}
-          updateCellsBatchingPeriod={50}
-          onEndReached={loadMoreRecords}
-          onEndReachedThreshold={0.3}
-          maintainVisibleContentPosition={{
-            minIndexForVisible: 0,
-          }}
-          ListEmptyComponent={
-            // Only show empty state after initial fetch is complete
-            initialFetchComplete ? (
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyStateIcon}>📋</Text>
-                <Text style={styles.emptyStateTitle}>No Medical Records</Text>
-                <Text style={styles.emptyStateText}>
-                  {searchQuery ? 'No records match your search.' : 'No medical records found for this patient.'}
-                </Text>
-                {!searchQuery && (
-                  <TouchableOpacity
-                    style={styles.emptyStateButton}
-                    onPress={() => setShowAddModal(true)}
-                  >
-                    <Text style={styles.emptyStateButtonText}>Add First Record</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            ) : null
-          }
-          ListFooterComponent={
-            // Only show loading indicator when actually loading MORE pages (page 2+), not initial load
-            recordsLoadingMore && medicalRecords.length > 0 ? (
-              <View style={styles.loadMoreContainer}>
-                <ActivityIndicator size="small" color="#3b82f6" />
-                <Text style={styles.loadMoreText}>Loading more records...</Text>
-              </View>
-            ) : null
-          }
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => selectedPatient && onRefresh(selectedPatient.id || '')}
-              colors={['#3b82f6']}
+
+            {/* Vitals Modal (Staff) */}
+            <VitalsModal
+              visible={showVitalsModal && user?.role !== 'STAFF'}
+              onClose={() => { setShowVitalsModal(false); setSelectedPatientForVitals(null); }}
+              submitting={submittingVitals}
+              patient={selectedPatientForVitals}
+              onSubmit={async (payload) => {
+                if (!selectedPatientForVitals) return;
+                try {
+                  setSubmittingVitals(true);
+                  await createPatientVitals(selectedPatientForVitals.id, payload);
+                  Alert.alert('Success', 'Vitals recorded');
+                  setShowVitalsModal(false);
+                  setSelectedPatientForVitals(null);
+                } catch (e: any) {
+                  console.error('Vitals save error:', e);
+                  console.error('Response data:', e?.response?.data);
+                  console.error('Response status:', e?.response?.status);
+                  Alert.alert('Error', e?.response?.data?.message || e?.message || 'Failed to record vitals');
+                } finally {
+                  setSubmittingVitals(false);
+                }
+              }}
             />
-          }
-        />
-      )}
-
-            <MedicalRecordModal
-              visible={showAddModal}
-              onClose={() => setShowAddModal(false)}
-              onSubmit={handleAddRecord}
-              submitting={submitting}
-            />
-          </View>
-
-        )}
-
-        <PatientDetailsModal
-          visible={showDetailsModal}
-          patient={selectedPatientForDetails}
-          onClose={() => {
-            setShowDetailsModal(false);
-            setSelectedPatientForDetails(null);
-          }}
-        />
-
-        <MedicalRecordDetailsModal
-          visible={showRecordDetailsModal}
-          record={selectedRecord}
-          patient={selectedPatient ? {
-            firstName: selectedPatient.firstName || '',
-            lastName: selectedPatient.lastName || '',
-            dateOfBirth: selectedPatient.dateOfBirth || '',
-            address: selectedPatient.address || '',
-          } : undefined}
-          onClose={handleCloseRecordDetails}
-          onDocumentPress={openDocument}
-        />
-
-        {/* Vitals Modal (Staff) */}
-        <VitalsModal
-          visible={showVitalsModal && user?.role !== 'STAFF'}
-          onClose={() => { setShowVitalsModal(false); setSelectedPatientForVitals(null); }}
-          submitting={submittingVitals}
-          patient={selectedPatientForVitals}
-          onSubmit={async (payload) => {
-            if (!selectedPatientForVitals) return;
-            try {
-              setSubmittingVitals(true);
-              await createPatientVitals(selectedPatientForVitals.id, payload);
-              Alert.alert('Success', 'Vitals recorded');
-              setShowVitalsModal(false);
-              setSelectedPatientForVitals(null);
-            } catch (e: any) {
-              console.error('Vitals save error:', e);
-              console.error('Response data:', e?.response?.data);
-              console.error('Response status:', e?.response?.status);
-              Alert.alert('Error', e?.response?.data?.message || e?.message || 'Failed to record vitals');
-            } finally {
-              setSubmittingVitals(false);
-            }
-          }}
-        />
-        {staffVitalsView.visible && staffVitalsView.patient ? (
-          <View style={styles.staffVitalsOverlay}>
-            <View style={styles.staffVitalsContainer}>
-              <View style={styles.staffVitalsHeader}>
-                <TouchableOpacity onPress={closeStaffVitals} style={styles.staffVitalsCloseButton}>
-                  <Text style={styles.staffVitalsCloseText}>Back</Text>
-                </TouchableOpacity>
-                <Text style={styles.staffVitalsTitle}>Patient Vitals</Text>
-                <View style={styles.staffVitalsHeaderSpacer} />
+            {staffVitalsView.visible && staffVitalsView.patient ? (
+              <View style={styles.staffVitalsOverlay}>
+                <View style={styles.staffVitalsContainer}>
+                  <View style={styles.staffVitalsHeader}>
+                    <TouchableOpacity onPress={closeStaffVitals} style={styles.staffVitalsCloseButton}>
+                      <Text style={styles.staffVitalsCloseText}>Back</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.staffVitalsTitle}>Patient Vitals</Text>
+                    <View style={styles.staffVitalsHeaderSpacer} />
+                  </View>
+                  <StaffPatientVitalsContent patient={staffVitalsView.patient} onBack={closeStaffVitals} />
+                </View>
               </View>
-              <StaffPatientVitalsContent patient={staffVitalsView.patient} onBack={closeStaffVitals} />
-            </View>
+            ) : null}
           </View>
-        ) : null}
+        </View>
       </View>
-    </SafeAreaView>
+    </RootView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#f8fafc',
+  },
+  webOuter: {
+    flex: 1,
+    alignItems: 'center',
+    width: '100%',
+    backgroundColor: '#f8fafc',
+  },
+  webInner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1165,
+    alignSelf: 'center',
+  },
+  nativeOuter: {
+    flex: 1,
+    width: '100%',
+  },
+  nativeInner: {
+    flex: 1,
+    width: '100%',
   },
   container: {
     flex: 1,
