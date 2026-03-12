@@ -13,6 +13,10 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
+// Trust the first proxy (Render/Heroku/etc)
+app.set('trust proxy', 1);
+
+
 const baseOrigins = [
   process.env.CORS_ORIGIN_WEB || 'http://localhost:5173',
   process.env.CORS_ORIGIN_MOBILE || 'http://localhost:3000',

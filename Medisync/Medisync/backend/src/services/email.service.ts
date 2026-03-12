@@ -10,25 +10,47 @@ interface EmailOptions {
 
 // Create transporter
 const createTransporter = async () => {
-  const host = process.env.SMTP_HOST || process.env.EMAIL_HOST;
+  const host = process.env.SMTP_HOST || process.env.EMAIL_HOST || 'smtp.gmail.com';
   const port = parseInt(process.env.SMTP_PORT || process.env.EMAIL_PORT || '587');
   const user = process.env.SMTP_USER || process.env.EMAIL_USER;
   const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
 
   if (process.env.NODE_ENV !== 'production') {
-    console.log(`[SMTP Debug] Attempting connection to ${host}:${port} as ${user}`);
+    console.log(`[SMTP Debug] Creating transporter for ${user}`);
   }
 
+  // Use OAuth2 if refresh token is available
+  if (process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[SMTP Debug] Using OAuth2 for ${user}`);
+    }
+    return nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        type: 'OAuth2',
+        user,
+        clientId: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
+      },
+    });
+  }
+
+  // Fallback to standard SMTP
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(`[SMTP Debug] Using standard SMTP for ${host}:${port}`);
+  }
   return nodemailer.createTransport({
     host,
     port,
-    secure: (port === 465), // true for 465, false for other ports
+    secure: (port === 465),
     auth: {
       user,
       pass,
     },
   });
 };
+
 
 // Send email
 export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
@@ -38,9 +60,10 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
     const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
     const from = process.env.FROM_EMAIL || user;
 
-    // Check if SMTP configuration exists
-    if (!host || !user || !pass || !from) {
-      console.error('Email configuration missing. Please check your environment variables (SMTP_HOST/EMAIL_HOST, SMTP_USER/EMAIL_USER, SMTP_PASS/EMAIL_PASS).');
+    // Check if configuration exists
+    const isOAuth = !!(process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+    if (!user || (!pass && !isOAuth) || !from) {
+      console.error('Email configuration missing. Please check your environment variables.');
       return false;
     }
 
@@ -62,9 +85,11 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
     const host = process.env.SMTP_HOST || process.env.EMAIL_HOST;
     const port = process.env.SMTP_PORT || process.env.EMAIL_PORT || '587';
     
-    console.error('❌ Failed to send email:', {
+    console.error('❌ Failed to send email full error:', error);
+    console.error('❌ Failed to send email summary:', {
       error: error.message,
       code: error.code,
+      response: error.response,
       attemptedHost: host,
       attemptedPort: port,
       command: error.command
@@ -72,6 +97,7 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
     return false;
   }
 };
+
 
 // Email verification template
 export const sendVerificationEmail = async (email: string, token: string, firstName: string): Promise<boolean> => {
