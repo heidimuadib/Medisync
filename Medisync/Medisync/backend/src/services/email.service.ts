@@ -12,17 +12,13 @@ interface EmailOptions {
 const createTransporter = async () => {
   const user = process.env.SMTP_USER || process.env.EMAIL_USER;
 
-  if (process.env.NODE_ENV !== 'production') {
-    console.log(`[SMTP Debug] Creating transporter for ${user}`);
-  }
-
-  // Use OAuth2 if refresh token is available - THIS BYPASSES PORT 587 TIMEOUTS
+  // Use OAuth2 if refresh token is available - FORCING PORT 465 FOR RENDER
   if (process.env.GOOGLE_REFRESH_TOKEN && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`[SMTP Debug] Using Gmail Service with OAuth2 for ${user}`);
-    }
+    console.log(`[SMTP Debug] Using OAuth2 with Port 465 for ${user}`);
     return nodemailer.createTransport({
-      service: 'gmail',
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true, // Use SSL
       auth: {
         type: 'OAuth2',
         user,
@@ -33,14 +29,12 @@ const createTransporter = async () => {
     });
   }
 
-  // Fallback to standard SMTP for non-Gmail or simple setups
+  // Fallback to standard SMTP
   const host = process.env.SMTP_HOST || process.env.EMAIL_HOST || 'smtp.gmail.com';
   const port = parseInt(process.env.SMTP_PORT || process.env.EMAIL_PORT || '587');
   const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
 
-  if (process.env.NODE_ENV !== 'production') {
-    console.log(`[SMTP Debug] Using fallback SMTP for ${host}:${port}`);
-  }
+  console.log(`[SMTP Debug] Using fallback SMTP for ${host}:${port}`);
   return nodemailer.createTransport({
     host,
     port,
@@ -51,6 +45,7 @@ const createTransporter = async () => {
     },
   });
 };
+
 
 
 
