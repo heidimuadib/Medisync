@@ -90,9 +90,9 @@ const messageRateLimiter = rateLimit({
   message: 'Too many messages sent, please slow down'
 });
 
-app.use(globalRateLimiter);
-app.use('/chat/send', messageRateLimiter);
-app.use('/messages', messageRateLimiter);
+// app.use(globalRateLimiter); // DISABLED FOR TESTING
+// app.use('/chat/send', messageRateLimiter); // DISABLED FOR TESTING
+// app.use('/messages', messageRateLimiter); // DISABLED FOR TESTING
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(process.cwd(), 'uploads');

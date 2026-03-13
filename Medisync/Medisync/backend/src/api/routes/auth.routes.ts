@@ -27,20 +27,20 @@ const authLimiter = rateLimit({
 });
 
 // Authentication routes
-router.post('/register', authLimiter, registerController);
-router.post('/login', authLimiter, loginController);
+router.post('/register', registerController);
+router.post('/login', loginController);
 
 // Modern signup flow
-router.post('/initiate-signup', authLimiter, initiateSignupController);
-router.post('/complete-signup', authLimiter, completeSignupController);
+router.post('/initiate-signup', initiateSignupController);
+router.post('/complete-signup', completeSignupController);
 
 // Email verification routes
-router.post('/verify-email', authLimiter, verifyEmailController);
-router.post('/resend-verification', authLimiter, resendVerificationEmailController);
+router.post('/verify-email', verifyEmailController);
+router.post('/resend-verification', resendVerificationEmailController);
 
 // Password reset routes
-router.post('/forgot-password', authLimiter, requestPasswordResetController);
-router.post('/reset-password', authLimiter, resetPasswordController);
+router.post('/forgot-password', requestPasswordResetController);
+router.post('/reset-password', resetPasswordController);
 
 // Google OAuth routes
 router.post('/google', googleAuthController);
