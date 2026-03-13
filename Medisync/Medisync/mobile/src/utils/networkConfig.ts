@@ -255,9 +255,8 @@ const getSmartFallbackIP = (): string => {
     return detectedIP;
   }
 
-  // Common development IPs as last resort
-  const commonIPs = ['10.58.225.86', '192.168.1.100', '192.168.0.100', 'localhost'];
-  return 'localhost';
+  // Common development IPs as last resort - fallback to our known local IP or default prod
+  return '10.23.228.86'; // Fallback to provided local IP
 };
 
 

@@ -568,8 +568,6 @@ export default function StaffQueueContainer() {
             onSkipPatient={handleSkipPatient}
             onCallPatient={handleCallPatient}
             onRecallPatient={handleRecallPatient}
-            onFinishConsultation={handleFinishConsultation}
-            onMarkAsDone={handleMarkAsDone}
             onMarkAsNoShow={handleMarkAsNoShow}
           />
 

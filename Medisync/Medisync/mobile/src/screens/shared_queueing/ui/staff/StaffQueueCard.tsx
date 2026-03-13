@@ -49,25 +49,7 @@ export default function StaffQueueCard({
 
   const handleApprove = async () => {
     try {
-      if (Platform.OS === 'web') {
-        let confirmMessage = '';
-        if (entry.status === 'WAITING') {
-          confirmMessage = 'Mark this patient as arrived?';
-        } else if (entry.status === 'ARRIVED') {
-          confirmMessage = 'Call this patient?';
-        } else if (entry.status === 'CALLED') {
-          confirmMessage = 'Recall this patient?';
-        } else if (entry.status === 'SERVING') {
-          confirmMessage = 'Finish consultation?';
-        }
-        
-        const confirmed = window.confirm(confirmMessage);
-        if (confirmed) {
-          await onApprove(entry.id, entry.status);
-        }
-      } else {
-        await onApprove(entry.id, entry.status);
-      }
+      await onApprove(entry.id, entry.status);
     } catch (error) {
       console.error('Error handling approve action:', error);
     }
@@ -75,14 +57,7 @@ export default function StaffQueueCard({
 
   const handleReject = async () => {
     try {
-      if (Platform.OS === 'web') {
-        const confirmed = window.confirm('Skip this patient? (They will be called again later)');
-        if (confirmed) {
-          await onReject(entry.id);
-        }
-      } else {
-        await onReject(entry.id);
-      }
+      await onReject(entry.id);
     } catch (error) {
       console.error('Error handling reject action:', error);
     }
@@ -218,12 +193,7 @@ export default function StaffQueueCard({
           isTablet && styles.actionsTablet,
           isDesktop && styles.actionsDesktop
         ]}>
-          <TouchableOpacity
-            style={[styles.actionButton, styles.approveButton]}
-            onPress={handleApprove}
-          >
-            <Text style={styles.actionButtonText}>Finish Consultation</Text>
-          </TouchableOpacity>
+          <Text style={styles.servingInfoText}>Currently in Consultation</Text>
         </View>
       )}
     </View>
@@ -376,5 +346,12 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  servingInfoText: {
+    fontSize: 14,
+    color: '#3b82f6',
+    fontWeight: '600',
+    fontStyle: 'italic',
+    paddingVertical: 8,
   },
 });

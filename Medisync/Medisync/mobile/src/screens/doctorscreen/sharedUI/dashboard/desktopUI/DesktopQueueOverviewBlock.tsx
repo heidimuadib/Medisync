@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Users, User, ChevronRight } from 'lucide-react-native';
+import { Users, User } from 'lucide-react-native';
 
 type Props = { length: number; nextPatientName?: string };
 
@@ -118,5 +118,3 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
-
-

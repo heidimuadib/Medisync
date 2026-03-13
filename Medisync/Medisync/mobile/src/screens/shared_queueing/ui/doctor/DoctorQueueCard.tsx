@@ -1,10 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { QueueEntry } from '../../../types/queue.types';
-import { UserRole } from '../../../types/queue.types';
+import { DoctorQueueEntry, UserRole } from '../../types/queue.types';
 
 interface DoctorQueueCardProps {
-  entry: QueueEntry;
+  entry: DoctorQueueEntry & { patientName?: string }; // Fallback for patientName
   onCallNext?: () => void;
   onMarkFinished?: (entryId: string) => void;
   isMobile?: boolean;
@@ -41,23 +40,13 @@ export default function DoctorQueueCard({
   };
 
   const handleCallNext = () => {
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm('Call next patient?');
-      if (confirmed && onCallNext) {
-        onCallNext();
-      }
-    } else if (onCallNext) {
+    if (onCallNext) {
       onCallNext();
     }
   };
 
   const handleMarkFinished = () => {
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm('Mark consultation as finished?');
-      if (confirmed && onMarkFinished) {
-        onMarkFinished(entry.id);
-      }
-    } else if (onMarkFinished) {
+    if (onMarkFinished) {
       onMarkFinished(entry.id);
     }
   };

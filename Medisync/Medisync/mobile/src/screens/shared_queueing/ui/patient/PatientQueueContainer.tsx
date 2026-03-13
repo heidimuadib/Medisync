@@ -267,8 +267,10 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         };
         setLocalQueueStatus(optimisticStatus);
         setHasLeftQueue(false);
-      } else if (data.queueEntry && data.queueEntry.status === 'DONE') {
+      } else if (data && data.status === 'DONE') {
+        // Clear local status if it's for this user's queue entry
         setLocalQueueStatus(null);
+        refreshQueue(true);
       }
       setLastUpdate(new Date());
       (refreshQueueRef.current || refreshQueue)(true).finally(() => {
@@ -561,6 +563,12 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                     <MyQueueCard
                       key={`my-queue-${effectiveStatus.queueNumber || 'not-joined'}-${forceRefresh}`}
                       status={effectiveStatus}
+                      queueNumber={effectiveStatus.queueNumber}
+                      peopleAhead={effectiveStatus.peopleAhead}
+                      position={(effectiveStatus.peopleAhead || 0) + 1}
+                      doctorName={effectiveStatus.doctor?.firstName ? `${effectiveStatus.doctor.firstName} ${effectiveStatus.doctor.lastName}` : undefined}
+                      etaMinutes={effectiveStatus.etaMinutes}
+                      patient={effectiveStatus.patient}
                       onLeaveQueue={handleLeave}
                       onJoinQueue={handleJoinPress}
                       isQueuedWithOtherDoctor={isQueuedWithOtherDoctor}

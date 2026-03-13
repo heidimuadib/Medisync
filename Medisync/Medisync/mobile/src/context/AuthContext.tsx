@@ -11,7 +11,6 @@ import notificationService from '../services/notificationService';
 // Configure Google Sign-In
 GoogleSignin.configure({
   webClientId: '926860185031-3s49s8ifpoqc67fb6k61m5a7h9q3nqf0.apps.googleusercontent.com',
-  offlineAccess: true,
 });
 
 type Role = 'PATIENT' | 'DOCTOR' | 'STAFF';

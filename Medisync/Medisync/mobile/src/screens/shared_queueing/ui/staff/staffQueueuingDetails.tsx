@@ -49,8 +49,6 @@ interface StaffQueueuingDetailsProps {
   onSkipPatient: (queueEntryId: string) => void;
   onCallPatient: (queueEntryId: string) => void;
   onRecallPatient: (queueEntryId: string) => void;
-  onFinishConsultation: (queueEntryId: string) => void;
-  onMarkAsDone: (queueEntryId: string) => void;
   onMarkAsNoShow: (queueEntryId: string) => void;
 }
 
@@ -62,8 +60,6 @@ export default function StaffQueueuingDetails({
   onSkipPatient,
   onCallPatient,
   onRecallPatient,
-  onFinishConsultation,
-  onMarkAsDone,
   onMarkAsNoShow,
 }: StaffQueueuingDetailsProps) {
   if (!selectedEntry) return null;
@@ -181,24 +177,11 @@ export default function StaffQueueuingDetails({
           },
         ];
       case QueueStatus.SERVING:
-        return [
-          {
-            label: 'Finish Consultation',
-            icon: 'check-circle',
-            variant: 'success',
-            onPress: () => handleAction(() => onFinishConsultation(selectedEntry.id)),
-          },
-          {
-            label: 'Mark as Done',
-            icon: 'done',
-            variant: 'primary',
-            onPress: () => handleAction(() => onMarkAsDone(selectedEntry.id)),
-          },
-        ];
+        return [];
       default:
         return [];
     }
-  }, [selectedEntry, onMarkAsArrived, onSkipPatient, onCallPatient, onRecallPatient, onFinishConsultation, onMarkAsDone, onClose]);
+  }, [selectedEntry, onMarkAsArrived, onSkipPatient, onCallPatient, onRecallPatient, onClose]);
 
   return (
     <QueueDetailsModalBase

@@ -72,53 +72,13 @@ export default function PatientDetailsModal({
   };
 
   const handleMarkCompleted = () => {
-    const message = `Mark consultation with ${patient.patient_name || 'Patient'} as completed?`;
-    if (Platform.OS === 'web') {
-      if ((window as any).confirm(message)) {
-        onMarkCompleted(patient);
-        onClose();
-      }
-    } else {
-      Alert.alert(
-        'Mark as Completed',
-        message,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { 
-            text: 'Mark Completed', 
-            onPress: () => {
-              onMarkCompleted(patient);
-              onClose();
-            }
-          }
-        ]
-      );
-    }
+    onMarkCompleted(patient);
+    onClose();
   };
 
   const handleMarkArrived = () => {
-    const message = `Mark ${patient.patient_name || 'Patient'} as arrived?`;
-    if (Platform.OS === 'web') {
-      if ((window as any).confirm(message)) {
-        onMarkArrived(patient);
-        onClose();
-      }
-    } else {
-      Alert.alert(
-        'Mark as Arrived',
-        message,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { 
-            text: 'Mark Arrived', 
-            onPress: () => {
-              onMarkArrived(patient);
-              onClose();
-            }
-          }
-        ]
-      );
-    }
+    onMarkArrived(patient);
+    onClose();
   };
 
   const isCalling = patient.status === 'CALLING';

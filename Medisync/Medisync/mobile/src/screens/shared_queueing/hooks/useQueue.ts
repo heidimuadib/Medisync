@@ -60,10 +60,11 @@ export const useDoctorQueue = (
   const [refreshing, setRefreshing] = useState(false);
 
   // Load queue
-  const loadQueue = useCallback(async (pageNum = 1, reset = false) => {
+  const loadQueue = useCallback(async (pageNum = 1, reset = false, silent = false) => {
     try {
       if (reset) {
-        setLoading(true);
+        if (!silent) setLoading(true);
+        else setRefreshing(true);
         setPage(1);
       } else if (pageNum > 1) {
         setRefreshing(true);
@@ -93,8 +94,8 @@ export const useDoctorQueue = (
   }, [filters]);
 
   // Refresh queue
-  const refreshQueue = useCallback(async () => {
-    await loadQueue(1, true);
+  const refreshQueue = useCallback(async (silent = false) => {
+    await loadQueue(1, true, silent);
   }, [loadQueue]);
 
   // Load more queue entries
@@ -129,12 +130,19 @@ export const useDoctorQueue = (
   useEffect(() => {
     if (!socket) return;
 
-    const handleQueueStatusUpdate = () => {
-      refreshQueue();
+    const handleQueueStatusUpdate = (data: any) => {
+      // If it's a join only (status=WAITING), we can choose to ignore or silent refresh
+      // User says: "when patient joined queue dapat dili pa mo refresh ang sa doctor unless i status ni staff as arrived"
+      const isArrived = data?.status === 'ARRIVED';
+      const isJoin = data?.status === 'WAITING';
+      
+      if (isJoin) return; // Completely ignore Joins as requested
+      
+      refreshQueue(true); // Silent refresh
     };
 
     const handlePatientJoined = () => {
-      refreshQueue();
+      // Ignore initial joins
     };
 
     // Listen for queue status updates
@@ -198,6 +206,7 @@ export const usePatientQueue = (
   options: { autoRefresh?: boolean; refreshInterval?: number; initialLoad?: boolean; pendingAction?: 'join' | 'leave' | null } = {}
 ): UseQueueReturn<PatientQueueEntry> => {
   const { autoRefresh = false, refreshInterval = 30000, initialLoad = true, pendingAction } = options;
+  const { socket } = useSocket();
 
   const [queue, setQueue] = useState<PatientQueueEntry[]>([]);
   const [stats, setStats] = useState<PatientQueueStats>({
@@ -367,6 +376,34 @@ export const usePatientQueue = (
   // Socket/interval: always ignore old/stale changes
   useEffect(() => { refreshQueue(true); }, [filters]);
 
+  // Socket listeners for real-time updates
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleQueueUpdate = (data: any) => {
+      // Proactively clear status if the update is for THIS patient and status is DONE/CANCELLED
+      if (data && (data.status === 'DONE' || data.status === 'CANCELLED' || data.status === 'SKIPPED')) {
+        // We can't easily check patientId here without closure, but we can check if it's for our current queueId
+        if (queue[0]?.id && String(data.queueId) === String(queue[0].id)) {
+          setQueue([{ joined: false, status: data.status, message: `Consultation ${data.status.toLowerCase()}` } as any]);
+          return;
+        }
+      }
+      refreshQueue(true);
+    };
+
+    // Listen for events that should trigger a patient side refresh
+    socket.on('queue:status_update', handleQueueUpdate);
+    socket.on('queue:updated', handleQueueUpdate);
+    socket.on('queue:patient_updated', handleQueueUpdate);
+
+    return () => {
+      socket.off('queue:status_update', handleQueueUpdate);
+      socket.off('queue:updated', handleQueueUpdate);
+      socket.off('queue:patient_updated', handleQueueUpdate);
+    };
+  }, [socket, refreshQueue]);
+
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => { refreshQueue(true); }, refreshInterval);
@@ -416,10 +453,10 @@ export const useStaffQueue = (
   const [hasMore, setHasMore] = useState(true);
 
   // Load queue
-  const loadQueue = useCallback(async (pageNum = 1, reset = false) => {
+  const loadQueue = useCallback(async (pageNum = 1, reset = false, silent = false) => {
     try {
       if (reset) {
-        setLoading(true);
+        if (!silent) setLoading(true);
         setPage(1);
       }
 
@@ -449,8 +486,8 @@ export const useStaffQueue = (
   }, [filters]);
 
   // Refresh queue
-  const refreshQueue = useCallback(async () => {
-    await loadQueue(1, true);
+  const refreshQueue = useCallback(async (silent = false) => {
+    await loadQueue(1, true, silent);
   }, [loadQueue]);
 
   // Load more queue entries

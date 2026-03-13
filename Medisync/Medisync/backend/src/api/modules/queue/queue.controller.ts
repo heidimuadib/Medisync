@@ -320,7 +320,6 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
 
       const io = (global as any).io;
       if (io) {
-        io.to(`queue:doctor:${doctorUserId}`).emit('queue:status_update', { doctorId: doctorUserId, queue: updatedQueue });
         io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
         // Emit legacy event for backward compatibility if any
         io.emit('queue:patient:joined', { patientUserId, doctorUserId, queueEntry });

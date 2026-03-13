@@ -27,6 +27,7 @@ export default function DoctorQueueContainer() {
   const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [finishModalVisible, setFinishModalVisible] = useState(false);
+  const [finishSuccess, setFinishSuccess] = useState(false);
   const [patientToFinish, setPatientToFinish] = useState<any | null>(null);
 
   const isExtraSmall = width < 480;
@@ -57,7 +58,10 @@ export default function DoctorQueueContainer() {
       await axios.post(getApiUrl(`/queue/staff/queue/${patient.id}/start-consultation`), {}, { headers: { Authorization: `Bearer ${token}` } });
       setModalVisible(false);
       await refreshQueue();
-    } catch (error: any) { alert('Error: ' + error.message); }
+    } catch (error: any) { 
+      const apiUrl = getApiUrl(`/queue/staff/queue/${patient.id}/start-consultation`);
+      alert(`Error starting consultation:\n${error.message}\n\nTarget URL: ${apiUrl}\n\nPlease check if your backend is accessible at this address.`); 
+    }
   };
 
   const handleFinishConsultationClick = (patient: any) => { setPatientToFinish(patient); setFinishModalVisible(true); };
@@ -66,13 +70,27 @@ export default function DoctorQueueContainer() {
     try {
       const token = Platform.OS === 'web' ? localStorage.getItem('access_token') : await secureStorage.getItem('access_token');
       if (!token) return alert('Authentication required');
-      await axios.post(getApiUrl(`/queue/staff/queue/${patientToFinish.id}/finish`), {}, { headers: { Authorization: `Bearer ${token}` } });
-      setFinishModalVisible(false);
-      setPatientToFinish(null);
+      const url = getApiUrl(`/queue/staff/queue/${patientToFinish.id}/finish`);
+      await axios.post(url, {}, { headers: { Authorization: `Bearer ${token}` } });
+      
+      setFinishSuccess(true);
+      setTimeout(() => {
+        setFinishModalVisible(false);
+        setFinishSuccess(false);
+        setPatientToFinish(null);
+      }, 1500);
+      
       await refreshQueue();
-    } catch (error: any) { alert('Error: ' + error.message); }
+    } catch (error: any) { 
+      const apiUrl = getApiUrl(`/queue/staff/queue/${patientToFinish?.id}/finish`);
+      alert(`Error finishing consultation:\n${error.message}\n\nTarget URL: ${apiUrl}\n\nPlease check if your backend is accessible at this address.`); 
+    }
   };
-  const handleFinishConsultationCancel = () => { setFinishModalVisible(false); setPatientToFinish(null); };
+  const handleFinishConsultationCancel = () => { 
+    setFinishModalVisible(false); 
+    setPatientToFinish(null); 
+    setFinishSuccess(false);
+  };
 
   const { queue, loading, error, refreshQueue, setFilters } = useDoctorQueue({}, { autoRefresh: false });
 
@@ -275,21 +293,66 @@ export default function DoctorQueueContainer() {
 
       <Modal visible={finishModalVisible} transparent animationType="fade" onRequestClose={handleFinishConsultationCancel}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}><Text style={styles.modalTitle}>Finish Consultation</Text></View>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalMessage}>Are you sure you want to finish this consultation?</Text>
-              {patientToFinish && (
-                <View style={styles.patientInfo}>
-                  <Text style={styles.patientName}>Patient: {patientToFinish.patient?.firstName || patientToFinish.patient_name}</Text>
-                  <Text style={styles.queueInfo}>Queue #{patientToFinish.queueNumber || patientToFinish.queue_number}</Text>
+          <View style={styles.premiumModalContainer}>
+            {finishSuccess ? (
+              <View style={[styles.premiumModalHeader, { paddingVertical: 48 }]}>
+                <View style={[styles.premiumModalIconContainer, { backgroundColor: '#f0fdf4' }]}>
+                  <MaterialIcons name="check-circle" size={48} color="#22c55e" />
                 </View>
-              )}
-            </View>
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={[styles.modalButton, styles.cancelButton]} onPress={handleFinishConsultationCancel}><Text style={styles.cancelButtonText}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity style={[styles.modalButton, styles.confirmButton]} onPress={handleFinishConsultationConfirm}><Text style={styles.confirmButtonText}>Finish</Text></TouchableOpacity>
-            </View>
+                <Text style={[styles.premiumModalTitle, { marginTop: 16 }]}>Consultation Finished</Text>
+                <Text style={styles.premiumModalSubtitle}>Patient has been cleared from your queue</Text>
+              </View>
+            ) : (
+              <>
+                <View style={styles.premiumModalHeader}>
+                  <View style={styles.premiumModalIconContainer}>
+                    <MaterialIcons name="fact-check" size={28} color="#059669" />
+                  </View>
+                  <Text style={styles.premiumModalTitle}>Finish Consultation</Text>
+                  <Text style={styles.premiumModalSubtitle}>Finalize patient visit and clear from queue</Text>
+                </View>
+
+                <View style={styles.premiumModalContent}>
+                  {patientToFinish && (
+                    <View style={styles.patientSummaryCard}>
+                      <View style={styles.patientSummaryProfile}>
+                        <Text style={styles.patientSummaryInitial}>
+                          {patientToFinish.patient?.firstName?.[0] || 'P'}
+                        </Text>
+                      </View>
+                      <View style={styles.patientSummaryInfo}>
+                        <Text style={styles.patientSummaryName}>
+                          {patientToFinish.patient?.firstName} {patientToFinish.patient?.lastName}
+                        </Text>
+                        <Text style={styles.patientSummaryQueue}>Queue No. MS-{patientToFinish.queueNumber || patientToFinish.queue_number}</Text>
+                      </View>
+                    </View>
+                  )}
+                  
+                  <View style={styles.confirmationAlert}>
+                    <MaterialIcons name="info" size={18} color="#0ea5e9" />
+                    <Text style={styles.confirmationAlertText}>
+                      This will mark the session as completed and notify the patient.
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.premiumModalActions}>
+                  <TouchableOpacity 
+                    style={[styles.premiumModalButton, styles.premiumCancelButton]} 
+                    onPress={handleFinishConsultationCancel}
+                  >
+                    <Text style={styles.premiumCancelButtonText}>Go Back</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.premiumModalButton, styles.premiumConfirmButton]} 
+                    onPress={handleFinishConsultationConfirm}
+                  >
+                    <Text style={styles.premiumConfirmButtonText}>Finish & Done</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
           </View>
         </View>
       </Modal>
@@ -366,4 +429,137 @@ const styles = StyleSheet.create({
   statusModalTitle: { fontSize: 16, fontWeight: '700', marginBottom: 12, textAlign: 'center' },
   statusModalOption: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
   statusModalOptionText: { textAlign: 'center', fontSize: 14 },
+
+  // Premium Modal Styles
+  premiumModalContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 24,
+    width: '90%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 10,
+    overflow: 'hidden',
+  },
+  premiumModalHeader: {
+    alignItems: 'center',
+    paddingTop: 32,
+    paddingBottom: 20,
+    paddingHorizontal: 24,
+  },
+  premiumModalIconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#ecfdf5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  premiumModalTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0f172a',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  premiumModalSubtitle: {
+    fontSize: 13,
+    color: '#64748b',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  premiumModalContent: {
+    paddingHorizontal: 24,
+    paddingBottom: 24,
+  },
+  patientSummaryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  patientSummaryProfile: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#6366f1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  patientSummaryInitial: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  patientSummaryInfo: {
+    flex: 1,
+  },
+  patientSummaryName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 2,
+  },
+  patientSummaryQueue: {
+    fontSize: 12,
+    color: '#6366f1',
+    fontWeight: '800',
+  },
+  confirmationAlert: {
+    flexDirection: 'row',
+    backgroundColor: '#f0f9ff',
+    padding: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    gap: 10,
+  },
+  confirmationAlertText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#0369a1',
+    fontWeight: '500',
+    lineHeight: 16,
+  },
+  premiumModalActions: {
+    flexDirection: 'row',
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+    gap: 12,
+  },
+  premiumModalButton: {
+    flex: 1,
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  premiumCancelButton: {
+    backgroundColor: '#f1f5f9',
+  },
+  premiumConfirmButton: {
+    backgroundColor: '#059669',
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  premiumCancelButtonText: {
+    color: '#64748b',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  premiumConfirmButtonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });
