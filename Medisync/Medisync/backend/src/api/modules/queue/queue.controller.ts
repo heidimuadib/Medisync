@@ -877,31 +877,31 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       tooLate: timeRow?.too_late,
     });
 
-    if (timeCheckResult.rows[0]?.too_early) {
-      return res.status(400).json({
-        message: 'Walk-in queue is not yet open. Queue opens at 8:00 AM.',
-        details: {
-          queueTz: WALK_IN_TZ,
-          serverNow: timeRow?.server_now,
-          tzNow: timeRow?.tz_now,
-          tooEarly: timeRow?.too_early,
-          tooLate: timeRow?.too_late,
-        }
-      });
-    }
+    // if (timeCheckResult.rows[0]?.too_early) {
+    //   return res.status(400).json({
+    //     message: 'Walk-in queue is not yet open. Queue opens at 8:00 AM.',
+    //     details: {
+    //       queueTz: WALK_IN_TZ,
+    //       serverNow: timeRow?.server_now,
+    //       tzNow: timeRow?.tz_now,
+    //       tooEarly: timeRow?.too_early,
+    //       tooLate: timeRow?.too_late,
+    //     }
+    //   });
+    // }
 
-    if (timeCheckResult.rows[0]?.too_late) {
-      return res.status(400).json({
-        message: 'Walk-in queue is closed for today. New joins are accepted from 8:00 AM to 12:00 PM only.',
-        details: {
-          queueTz: WALK_IN_TZ,
-          serverNow: timeRow?.server_now,
-          tzNow: timeRow?.tz_now,
-          tooEarly: timeRow?.too_early,
-          tooLate: timeRow?.too_late,
-        }
-      });
-    }
+    // if (timeCheckResult.rows[0]?.too_late) {
+    //   return res.status(400).json({
+    //     message: 'Walk-in queue is closed for today. New joins are accepted from 8:00 AM to 12:00 PM only.',
+    //     details: {
+    //       queueTz: WALK_IN_TZ,
+    //       serverNow: timeRow?.server_now,
+    //       tzNow: timeRow?.tz_now,
+    //       tooEarly: timeRow?.too_early,
+    //       tooLate: timeRow?.too_late,
+    //     }
+    //   });
+    // }
 
     const {
       patientEmail,
