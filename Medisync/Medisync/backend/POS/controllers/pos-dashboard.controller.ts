@@ -24,6 +24,12 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
     if (month && year) {
       const startDate = new Date(parseInt(year as string), parseInt(month as string) - 1, 1);
       const endDate = new Date(parseInt(year as string), parseInt(month as string), 0);
+      console.log('[POS Dashboard] Date filter:', { 
+        month, 
+        year, 
+        startDate: startDate.toISOString().split('T')[0], 
+        endDate: endDate.toISOString().split('T')[0] 
+      });
       dateFilter += ` AND DATE(s.sale_date) BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
       queryParams.push(startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]);
       paramIndex += 2;
@@ -32,6 +38,10 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
       const now = new Date();
       const startDate = new Date(now.getFullYear(), now.getMonth(), 1);
       const endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      console.log('[POS Dashboard] Default date filter:', { 
+        startDate: startDate.toISOString().split('T')[0], 
+        endDate: endDate.toISOString().split('T')[0] 
+      });
       dateFilter += ` AND DATE(s.sale_date) BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
       queryParams.push(startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]);
       paramIndex += 2;
@@ -59,6 +69,9 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
       FROM pos_sales s
       ${dateFilter}
     `;
+    
+    console.log('[POS Dashboard] Month sales query:', monthSalesQuery);
+    console.log('[POS Dashboard] Query params:', queryParams);
     
     // Total transactions
     const totalTransactionsQuery = `
@@ -103,6 +116,15 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
       pool.query(avgSaleValueQuery, queryParams),
       pool.query(topProductQuery, queryParams)
     ]);
+
+    console.log('[POS Dashboard] Query results:', {
+      todaySales: todaySales.rows[0],
+      monthSales: monthSales.rows[0],
+      totalTransactions: totalTransactions.rows[0],
+      totalCustomers: totalCustomers.rows[0],
+      avgSaleValue: avgSaleValue.rows[0],
+      topProduct: topProduct.rows[0]
+    });
 
     res.json({
       salesToday: parseFloat(todaySales.rows[0]?.sales_today || 0),
