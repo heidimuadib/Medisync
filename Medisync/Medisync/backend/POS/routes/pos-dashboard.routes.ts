@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getPOSDashboardStats, getPOSSalesTrends, getPOSRecentTransactions } from '../controllers/pos-dashboard.controller.js';
+import { getPOSDashboardStats, getPOSSalesTrends, getPOSRecentTransactions, getSalesByHourToday } from '../controllers/pos-dashboard.controller.js';
 import { protect } from '../../src/api/middleware/auth.middleware.js';
 
 const router = Router();
@@ -8,5 +8,6 @@ const router = Router();
 router.get('/stats', protect, getPOSDashboardStats);
 router.get('/sales-trends', protect, getPOSSalesTrends);
 router.get('/recent-transactions', protect, getPOSRecentTransactions);
+router.get('/sales-by-hour-today', protect, getSalesByHourToday);
 
 export default router;

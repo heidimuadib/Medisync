@@ -11,12 +11,14 @@ export const getSalesHistory = async (req: Request, res: Response) => {
     // Get user role and ID from authenticated request
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     
     // Filters
     const startDate = req.query.startDate as string;
     const endDate = req.query.endDate as string;
     const productId = req.query.productId as string;
     const cashierId = req.query.cashierId as string; // For admin filtering by specific cashier
+    const paymentType = req.query.paymentType as string;
     const searchTerm = req.query.search as string;
     
     // Build WHERE clause
@@ -24,15 +26,15 @@ export const getSalesHistory = async (req: Request, res: Response) => {
     const params: any[] = [];
     let paramIndex = 1;
     
-    // Role-based filtering: POS_ADMIN sees only their transactions, ADMIN sees all
-    if (userRole !== 'ADMIN' && userId) {
+    // Role-based filtering: ADMIN/SUPERADMIN see all; others see only their own
+    if (!canSeeAllSales && userId) {
       conditions.push(`s.created_by = $${paramIndex}`);
       params.push(userId);
       paramIndex++;
     }
     
-    // Admin can filter by specific cashier
-    if (userRole === 'ADMIN' && cashierId) {
+    // Admin/Superadmin can filter by specific cashier
+    if (canSeeAllSales && cashierId) {
       conditions.push(`s.created_by = $${paramIndex}`);
       params.push(cashierId);
       paramIndex++;
@@ -53,6 +55,12 @@ export const getSalesHistory = async (req: Request, res: Response) => {
     if (productId) {
       conditions.push(`EXISTS (SELECT 1 FROM pos_sales_items si WHERE si.sale_id = s.id AND si.product_id = $${paramIndex})`);
       params.push(productId);
+      paramIndex++;
+    }
+    
+    if (paymentType) {
+      conditions.push(`LOWER(s.payment_type) = LOWER($${paramIndex})`);
+      params.push(paymentType);
       paramIndex++;
     }
     

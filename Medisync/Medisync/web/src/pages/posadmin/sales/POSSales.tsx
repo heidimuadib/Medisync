@@ -39,6 +39,8 @@ import {
 import api from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import SaleDetailsModal from '../../../../POS/pos/UI/SaleDetailsModal';
+import SalesTrendsChart from '../dashboard/UI/SalesTrendsChart';
+import InventoryIcon from '@mui/icons-material/Inventory';
 
 type Sale = {
   id: string;
@@ -67,6 +69,7 @@ type SalesStats = {
     averageSale: number;
     minSale: number;
     maxSale: number;
+    itemsSold?: number;
   };
   topProducts: Array<{
     productName: string;
@@ -91,7 +94,7 @@ type Cashier = {
 
 export default function POSSales() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
 
   const [sales, setSales] = useState<Sale[]>([]);
   const [stats, setStats] = useState<SalesStats | null>(null);
@@ -105,9 +108,11 @@ export default function POSSales() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [selectedCashier, setSelectedCashier] = useState<string>('');
+  const [selectedPaymentType, setSelectedPaymentType] = useState<string>('');
   const [selectedSale, setSelectedSale] = useState<string | null>(null);
   const [filterAnchor, setFilterAnchor] = useState<null | HTMLElement>(null);
   const [exportAnchor, setExportAnchor] = useState<null | HTMLElement>(null);
+  const [trends, setTrends] = useState<Array<{ date: string; sales: number }>>([]);
 
   const fetchSales = async () => {
     // Check if user is authenticated
@@ -127,6 +132,7 @@ export default function POSSales() {
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
       if (isAdmin && selectedCashier) params.cashierId = selectedCashier;
+      if (selectedPaymentType) params.paymentType = selectedPaymentType;
 
       const response = await api.get('/pos/sales', { params });
       // Handle both response formats
@@ -193,6 +199,19 @@ export default function POSSales() {
   }, [page, rowsPerPage, user]);
 
   useEffect(() => {
+    const fetchTrends = async () => {
+      if (!user) return;
+      try {
+        const res = await api.get('/pos-dashboard/sales-trends');
+        setTrends(Array.isArray(res.data) ? res.data : []);
+      } catch {
+        setTrends([]);
+      }
+    };
+    fetchTrends();
+  }, [user]);
+
+  useEffect(() => {
     // Refresh when filters change
     if (user) {
       const timeoutId = setTimeout(() => {
@@ -201,7 +220,7 @@ export default function POSSales() {
       }, 300);
       return () => clearTimeout(timeoutId);
     }
-  }, [startDate, endDate, selectedCashier, user]);
+  }, [startDate, endDate, selectedCashier, selectedPaymentType, user]);
 
   const handleSearch = () => {
     setPage(0);
@@ -396,6 +415,29 @@ export default function POSSales() {
                 </Select>
               </FormControl>
             )}
+
+            <FormControl size="small" sx={{ minWidth: 140 }}>
+              <InputLabel>Payment Type</InputLabel>
+              <Select
+                value={selectedPaymentType}
+                onChange={(e) => setSelectedPaymentType(e.target.value)}
+                label="Payment Type"
+                sx={{
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  borderRadius: 2,
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: 'rgba(0, 0, 0, 0.1)',
+                  },
+                }}
+              >
+                <MenuItem value="">All</MenuItem>
+                <MenuItem value="cash">CASH</MenuItem>
+                <MenuItem value="card">CARD</MenuItem>
+                <MenuItem value="gcash">GCASH</MenuItem>
+                <MenuItem value="maya">MAYA</MenuItem>
+                <MenuItem value="other">Other</MenuItem>
+              </Select>
+            </FormControl>
 
             <Button
               variant="outlined"
@@ -620,43 +662,48 @@ export default function POSSales() {
         )}
       </Box>
 
-      {/* Stats Cards */}
+      {/* SALES ANALYTICS */}
       {stats && (
         <Box sx={{ p: 3, pt: 2, pb: 2, position: 'relative', zIndex: 10 }}>
+          <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e293b', mb: 2 }}>
+            SALES ANALYTICS
+          </Typography>
           <Grid container spacing={3}>
-            <Grid item xs={12} sm={6} md={3}>
-              <Card elevation={0} sx={{
-                borderRadius: '20px',
-                background: 'rgba(255, 255, 255, 0.7)',
-                backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(255, 255, 255, 0.6)',
-                boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
-                height: '100%',
-                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                '&:hover': {
-                  transform: 'translateY(-4px)',
-                  boxShadow: '0 12px 24px rgba(0,0,0,0.06)',
-                  background: 'rgba(255, 255, 255, 0.9)',
-                }
-              }}>
-                <CardContent sx={{ p: 2.5 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                      Today's Sales
-                    </Typography>
-                    <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(16, 185, 129, 0.1)', display: 'flex' }}>
-                      <AttachMoneyIcon sx={{ color: '#10b981', fontSize: 20 }} />
+            {user?.role !== 'SUPERADMIN' && (
+              <Grid item xs={12} sm={6} md={3}>
+                <Card elevation={0} sx={{
+                  borderRadius: '20px',
+                  background: 'rgba(255, 255, 255, 0.7)',
+                  backdropFilter: 'blur(12px)',
+                  border: '1px solid rgba(255, 255, 255, 0.6)',
+                  boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
+                  height: '100%',
+                  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                  '&:hover': {
+                    transform: 'translateY(-4px)',
+                    boxShadow: '0 12px 24px rgba(0,0,0,0.06)',
+                    background: 'rgba(255, 255, 255, 0.9)',
+                  }
+                }}>
+                  <CardContent sx={{ p: 2.5 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+                      <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                        Today's Sales
+                      </Typography>
+                      <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(16, 185, 129, 0.1)', display: 'flex' }}>
+                        <AttachMoneyIcon sx={{ color: '#10b981', fontSize: 20 }} />
+                      </Box>
                     </Box>
-                  </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#10b981', mb: 0.5 }}>
-                    {formatCurrency(stats.today.sales)}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748b' }}>
-                    {stats.today.transactions} {stats.today.transactions === 1 ? 'transaction' : 'transactions'}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
+                    <Typography variant="h5" sx={{ fontWeight: 800, color: '#10b981', mb: 0.5 }}>
+                      {formatCurrency(stats.today.sales)}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#64748b' }}>
+                      {stats.today.transactions} {stats.today.transactions === 1 ? 'transaction' : 'transactions'}
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            )}
 
             <Grid item xs={12} sm={6} md={3}>
               <Card elevation={0} sx={{
@@ -743,11 +790,47 @@ export default function POSSales() {
                 </CardContent>
               </Card>
             </Grid>
+
+            <Grid item xs={12} sm={6} md={3}>
+              <Card sx={{
+                bgcolor: 'rgba(255, 255, 255, 0.8)',
+                backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(0, 0, 0, 0.1)',
+                borderRadius: 2,
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+                height: '100%',
+              }}>
+                <CardContent>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      Items Sold
+                    </Typography>
+                    <InventoryIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                  </Box>
+                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', mb: 0.5 }}>
+                    {(stats.overall.itemsSold ?? 0).toLocaleString()} units
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: '#64748b' }}>
+                    In selected period
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
           </Grid>
 
-          {/* Top Products & Cashier Stats Row */}
+          {/* Sales Trend Chart */}
+          {trends.length > 0 && (
+            <Box sx={{ mt: 3 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1e293b', mb: 1.5 }}>Revenue Chart</Typography>
+              <SalesTrendsChart data={trends} />
+            </Box>
+          )}
+
+          {/* Sales Insights: Top Products & Cashier Performance */}
           {(stats.topProducts.length > 0 || (isAdmin && stats.cashierStats.length > 0)) && (
-            <Grid container spacing={2} sx={{ mt: 0.5 }}>
+            <Box sx={{ mt: 3 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1e293b', mb: 1.5 }}>Sales Insights</Typography>
+              <Grid container spacing={2}>
               {/* Top Products */}
               {stats.topProducts.length > 0 && (
                 <Grid item xs={12} md={isAdmin && stats.cashierStats.length > 0 ? 6 : 12}>
@@ -844,12 +927,13 @@ export default function POSSales() {
                   </Card>
                 </Grid>
               )}
-            </Grid>
+              </Grid>
+            </Box>
           )}
         </Box>
       )}
 
-      {/* Sales Table */}
+      {/* TRANSACTIONS */}
       <Box sx={{
         flex: 1,
         overflow: 'auto',
@@ -859,6 +943,7 @@ export default function POSSales() {
         scrollbarWidth: 'none',
         msOverflowStyle: 'none'
       }}>
+        <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e293b', mb: 1.5, mt: 2 }}>TRANSACTIONS</Typography>
         <TableContainer
           component={Paper}
           sx={{
@@ -880,7 +965,7 @@ export default function POSSales() {
                 No sales found
               </Typography>
               <Typography variant="body2" sx={{ color: '#64748b' }}>
-                {searchTerm || startDate || endDate || (isAdmin && selectedCashier)
+                {searchTerm || startDate || endDate || selectedPaymentType || (isAdmin && selectedCashier)
                   ? 'Try adjusting your filters or search terms'
                   : 'Sales will appear here once transactions are completed'}
               </Typography>

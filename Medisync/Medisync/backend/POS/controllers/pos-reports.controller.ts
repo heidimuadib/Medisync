@@ -6,6 +6,7 @@ export const getSalesByProduct = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     
     const startDate = req.query.startDate as string;
     const endDate = req.query.endDate as string;
@@ -16,8 +17,8 @@ export const getSalesByProduct = async (req: Request, res: Response) => {
     const params: any[] = [];
     let paramIndex = 1;
     
-    // Role-based filtering
-    if (userRole !== 'ADMIN' && userId) {
+    // Role-based filtering: ADMIN/SUPERADMIN see all; others see only their own
+    if (!canSeeAllSales && userId) {
       conditions.push(`s.created_by = $${paramIndex}`);
       params.push(userId);
       paramIndex++;
@@ -87,6 +88,7 @@ export const getSalesByCategory = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     
     const startDate = req.query.startDate as string;
     const endDate = req.query.endDate as string;
@@ -96,8 +98,8 @@ export const getSalesByCategory = async (req: Request, res: Response) => {
     const params: any[] = [];
     let paramIndex = 1;
     
-    // Role-based filtering
-    if (userRole !== 'ADMIN' && userId) {
+    // Role-based filtering: ADMIN/SUPERADMIN see all; others see only their own
+    if (!canSeeAllSales && userId) {
       conditions.push(`s.created_by = $${paramIndex}`);
       params.push(userId);
       paramIndex++;
@@ -154,6 +156,7 @@ export const getSalesByTimePeriod = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     const period = (req.query.period as string) || 'daily'; // daily, weekly, monthly
     
     const startDate = req.query.startDate as string;
@@ -164,8 +167,8 @@ export const getSalesByTimePeriod = async (req: Request, res: Response) => {
     const params: any[] = [];
     let paramIndex = 1;
     
-    // Role-based filtering
-    if (userRole !== 'ADMIN' && userId) {
+    // Role-based filtering: ADMIN/SUPERADMIN see all; others see only their own
+    if (!canSeeAllSales && userId) {
       conditions.push(`s.created_by = $${paramIndex}`);
       params.push(userId);
       paramIndex++;
@@ -239,6 +242,7 @@ export const getSalesBySubcategory = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     const category = req.query.category as string;
     
     if (!category) {
@@ -253,8 +257,8 @@ export const getSalesBySubcategory = async (req: Request, res: Response) => {
     const params: any[] = [category];
     let paramIndex = 2;
     
-    // Role-based filtering
-    if (userRole !== 'ADMIN' && userId) {
+    // Role-based filtering: ADMIN/SUPERADMIN see all; others see only their own
+    if (!canSeeAllSales && userId) {
       conditions.push(`s.created_by = $${paramIndex}`);
       params.push(userId);
       paramIndex++;

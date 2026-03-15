@@ -9,7 +9,8 @@ export function usePOSDashboardStats(month?: number, year?: number) {
     totalTransactions: 0,
     totalCustomers: 0,
     avgSaleValue: 0,
-    topProduct: { name: 'No sales', sales: 0 }
+    topProduct: { name: 'No sales', sales: 0 },
+    dailyTarget: 0
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -123,4 +124,34 @@ export function useRecentTransactions() {
   }, []);
 
   return { transactions, loading, error };
+}
+
+export function useSalesByHourToday() {
+  const [data, setData] = useState<Array<{ hour: number; sales: number }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`${API_BASE_URL}/pos-dashboard/sales-by-hour-today`, {
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+        });
+        if (!response.ok) throw new Error('Failed to fetch sales by hour');
+        const json = await response.json();
+        setData(Array.isArray(json) ? json : []);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unknown error');
+        setData([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  return { data, loading, error };
 }

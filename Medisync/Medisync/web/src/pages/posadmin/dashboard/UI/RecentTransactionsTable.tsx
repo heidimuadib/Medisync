@@ -23,11 +23,11 @@ export default function RecentTransactionsTable({ transactions }: { transactions
               <TableCell sx={{ fontWeight: 600, color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.8)' }}>Time</TableCell>
               <TableCell sx={{ fontWeight: 600, color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.8)' }}>Product</TableCell>
               <TableCell sx={{ fontWeight: 600, color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.8)' }}>Amount</TableCell>
-              <TableCell sx={{ fontWeight: 600, color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.8)' }}>Status</TableCell>
+              <TableCell sx={{ fontWeight: 600, color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.8)' }}>Payment</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {transactions.map(t => (
+            {(transactions || []).map((t: { id: string; time: string; products?: string; product?: string; amount: number; paymentType?: string }) => (
               <TableRow
                 key={t.id}
                 sx={{
@@ -37,24 +37,19 @@ export default function RecentTransactionsTable({ transactions }: { transactions
                 }}
               >
                 <TableCell sx={{ color: '#64748b', borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>{t.time}</TableCell>
-                <TableCell sx={{ fontWeight: 500, color: '#334155', borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>{t.product}</TableCell>
-                <TableCell sx={{ fontWeight: 600, color: '#1e293b', borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>₱{t.amount}</TableCell>
+                <TableCell sx={{ fontWeight: 500, color: '#334155', borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>{(t.products ?? t.product) || '—'}</TableCell>
+                <TableCell sx={{ fontWeight: 600, color: '#1e293b', borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>₱{Number(t.amount || 0).toLocaleString()}</TableCell>
                 <TableCell sx={{ borderBottom: '1px solid rgba(226, 232, 240, 0.6)' }}>
                   <Chip
-                    label={t.status}
+                    label={(t.paymentType || 'CASH').toUpperCase()}
                     size="small"
                     sx={{
                       borderRadius: '8px',
                       fontWeight: 600,
                       height: 24,
                       fontSize: '0.75rem',
-                      ...(t.status === 'Paid' ? {
-                        bgcolor: 'rgba(34, 197, 94, 0.1)', color: '#16a34a'
-                      } : t.status === 'Refunded' ? {
-                        bgcolor: 'rgba(245, 158, 11, 0.1)', color: '#d97706'
-                      } : {
-                        bgcolor: 'rgba(148, 163, 184, 0.1)', color: '#64748b'
-                      })
+                      bgcolor: 'rgba(34, 197, 94, 0.1)',
+                      color: '#16a34a',
                     }}
                   />
                 </TableCell>

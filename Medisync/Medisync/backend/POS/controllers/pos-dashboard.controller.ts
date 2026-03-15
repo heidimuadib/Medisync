@@ -5,6 +5,7 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     const { month, year } = req.query;
     
     // Build date filter
@@ -12,8 +13,8 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
     let queryParams: any[] = [];
     let paramIndex = 1;
     
-    // Role-based filtering
-    if (userRole !== 'ADMIN' && userId) {
+    // Role-based filtering: ADMIN and SUPERADMIN see all sales; others see only their own
+    if (!canSeeAllSales && userId) {
       dateFilter = `WHERE s.created_by = $${paramIndex}`;
       queryParams.push(userId);
       paramIndex++;
@@ -22,38 +23,33 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
     }
     
     if (month !== undefined && month !== '' && year !== undefined && year !== '') {
-      // Frontend sends month as 0-11 (JavaScript getMonth()); use as-is for Date constructor
+      // Frontend sends month as 0-11 (JavaScript getMonth()). Build YYYY-MM-DD without timezone shift.
       const monthNum = parseInt(month as string, 10);
       const yearNum = parseInt(year as string, 10);
-      const startDate = new Date(yearNum, monthNum, 1);
-      const endDate = new Date(yearNum, monthNum + 1, 0);
-      console.log('[POS Dashboard] Date filter:', { 
-        month, 
-        year, 
-        startDate: startDate.toISOString().split('T')[0], 
-        endDate: endDate.toISOString().split('T')[0] 
-      });
+      const startStr = `${yearNum}-${String(monthNum + 1).padStart(2, '0')}-01`;
+      const lastDay = new Date(yearNum, monthNum + 1, 0).getDate();
+      const endStr = `${yearNum}-${String(monthNum + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      console.log('[POS Dashboard] Date filter:', { month, year, startStr, endStr });
       dateFilter += ` AND DATE(s.sale_date) BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
-      queryParams.push(startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]);
+      queryParams.push(startStr, endStr);
       paramIndex += 2;
     } else {
-      // Default to current month
+      // Default to current month (timezone-safe YYYY-MM-DD)
       const now = new Date();
-      const startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-      const endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      console.log('[POS Dashboard] Default date filter:', { 
-        startDate: startDate.toISOString().split('T')[0], 
-        endDate: endDate.toISOString().split('T')[0] 
-      });
+      const y = now.getFullYear(), m = now.getMonth();
+      const startStr = `${y}-${String(m + 1).padStart(2, '0')}-01`;
+      const lastDay = new Date(y, m + 1, 0).getDate();
+      const endStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      console.log('[POS Dashboard] Default date filter:', { startStr, endStr });
       dateFilter += ` AND DATE(s.sale_date) BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
-      queryParams.push(startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]);
+      queryParams.push(startStr, endStr);
       paramIndex += 2;
     }
 
     // Today's sales
     let todayParams: any[] = [];
     let todayFilter = '';
-    if (userRole === 'ADMIN') {
+    if (canSeeAllSales) {
       todayFilter = `WHERE DATE(s.sale_date) = CURRENT_DATE`;
     } else {
       todayFilter = `WHERE DATE(s.sale_date) = CURRENT_DATE AND s.created_by = $1`;
@@ -64,6 +60,17 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
       SELECT COALESCE(SUM(total_amount), 0) as sales_today
       FROM pos_sales s
       ${todayFilter}
+    `;
+    const transactionsTodayQuery = `
+      SELECT COUNT(s.id)::int as transactions_today
+      FROM pos_sales s
+      ${todayFilter}
+    `;
+    const itemsSoldTodayQuery = `
+      SELECT COALESCE(SUM(si.quantity), 0)::int as items_sold_today
+      FROM pos_sales_items si
+      JOIN pos_sales s ON si.sale_id = s.id
+      ${todayFilter.replace('s.sale_date', 's.sale_date')}
     `;
     
     // This month's sales
@@ -97,6 +104,13 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
       ${dateFilter}
     `;
 
+    // Items sold this month (same date filter)
+    const itemsSoldQuery = `
+      SELECT COALESCE(SUM(si.quantity), 0)::int as items_sold
+      FROM pos_sales_items si
+      JOIN pos_sales s ON si.sale_id = s.id
+      ${dateFilter}
+    `;
     // Top product - use the same date filter logic
     const topProductQuery = `
       SELECT 
@@ -111,30 +125,33 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
       LIMIT 1
     `;
 
-    const [todaySales, monthSales, totalTransactions, totalCustomers, avgSaleValue, topProduct] = await Promise.all([
+    const [todaySales, transactionsTodayRes, itemsSoldTodayRes, monthSales, totalTransactions, totalCustomers, avgSaleValue, itemsSoldRes, topProduct] = await Promise.all([
       pool.query(todaySalesQuery, todayParams),
+      pool.query(transactionsTodayQuery, todayParams),
+      pool.query(itemsSoldTodayQuery, todayParams),
       pool.query(monthSalesQuery, queryParams),
       pool.query(totalTransactionsQuery, queryParams),
       pool.query(totalCustomersQuery, queryParams),
       pool.query(avgSaleValueQuery, queryParams),
+      pool.query(itemsSoldQuery, queryParams),
       pool.query(topProductQuery, queryParams)
     ]);
 
-    console.log('[POS Dashboard] Query results:', {
-      todaySales: todaySales.rows[0],
-      monthSales: monthSales.rows[0],
-      totalTransactions: totalTransactions.rows[0],
-      totalCustomers: totalCustomers.rows[0],
-      avgSaleValue: avgSaleValue.rows[0],
-      topProduct: topProduct.rows[0]
-    });
+    const transactionsToday = parseInt(transactionsTodayRes.rows[0]?.transactions_today || 0);
+    const itemsSoldToday = parseInt(itemsSoldTodayRes.rows[0]?.items_sold_today || 0);
+    const itemsSold = parseInt(itemsSoldRes.rows[0]?.items_sold || 0);
+    const DAILY_TARGET = Number(process.env.POS_DAILY_SALES_TARGET) || 500;
 
     res.json({
       salesToday: parseFloat(todaySales.rows[0]?.sales_today || 0),
+      transactionsToday,
+      itemsSoldToday,
       thisMonthSales: parseFloat(monthSales.rows[0]?.sales_this_month || 0),
       totalTransactions: parseInt(totalTransactions.rows[0]?.total_transactions || 0),
       totalCustomers: parseInt(totalCustomers.rows[0]?.total_customers || 0),
       avgSaleValue: parseFloat(avgSaleValue.rows[0]?.avg_sale_value || 0),
+      itemsSold,
+      dailyTarget: DAILY_TARGET,
       topProduct: topProduct.rows[0] ? {
         name: topProduct.rows[0].product_name || 'No product',
         sales: parseInt(topProduct.rows[0].total_sold || 0)
@@ -150,6 +167,7 @@ export const getPOSSalesTrends = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     const { month, year } = req.query;
     
     // Build date filter
@@ -157,8 +175,8 @@ export const getPOSSalesTrends = async (req: Request, res: Response) => {
     let queryParams: any[] = [];
     let paramIndex = 1;
     
-    // Role-based filtering
-    if (userRole !== 'ADMIN' && userId) {
+    // Role-based filtering: ADMIN and SUPERADMIN see all sales; others see only their own
+    if (!canSeeAllSales && userId) {
       dateFilter = `WHERE s.created_by = $${paramIndex}`;
       queryParams.push(userId);
       paramIndex++;
@@ -169,18 +187,23 @@ export const getPOSSalesTrends = async (req: Request, res: Response) => {
     if (month !== undefined && month !== '' && year !== undefined && year !== '') {
       const monthNum = parseInt(month as string, 10);
       const yearNum = parseInt(year as string, 10);
-      const startDate = new Date(yearNum, monthNum, 1);
-      const endDate = new Date(yearNum, monthNum + 1, 0);
+      const startStr = `${yearNum}-${String(monthNum + 1).padStart(2, '0')}-01`;
+      const lastDay = new Date(yearNum, monthNum + 1, 0).getDate();
+      const endStr = `${yearNum}-${String(monthNum + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
       dateFilter += ` AND DATE(s.sale_date) BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
-      queryParams.push(startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]);
+      queryParams.push(startStr, endStr);
       paramIndex += 2;
     } else {
-      // Default to last 7 days
+      // Default to last 30 days for dashboard trend
       const endDate = new Date();
       const startDate = new Date();
-      startDate.setDate(endDate.getDate() - 7);
+      startDate.setDate(endDate.getDate() - 30);
+      const y = startDate.getFullYear(), m = startDate.getMonth(), d = startDate.getDate();
+      const ey = endDate.getFullYear(), em = endDate.getMonth(), ed = endDate.getDate();
+      const startStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const endStr = `${ey}-${String(em + 1).padStart(2, '0')}-${String(ed).padStart(2, '0')}`;
       dateFilter += ` AND DATE(s.sale_date) BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
-      queryParams.push(startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]);
+      queryParams.push(startStr, endStr);
       paramIndex += 2;
     }
 
@@ -212,13 +235,14 @@ export const getPOSRecentTransactions = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     const limit = parseInt(req.query.limit as string) || 10;
     
-    // Role-based filtering
+    // Role-based filtering: ADMIN and SUPERADMIN see all; others see only their own
     let whereClause = '';
     let params: any[] = [];
     
-    if (userRole !== 'ADMIN' && userId) {
+    if (!canSeeAllSales && userId) {
       whereClause = 'WHERE s.created_by = $1';
       params = [userId, limit];
     } else {
@@ -260,6 +284,41 @@ export const getPOSRecentTransactions = async (req: Request, res: Response) => {
     res.json(transactions);
   } catch (error: any) {
     console.error('Error fetching POS recent transactions:', error);
+    res.status(500).json({ message: 'Internal server error', error: error.message });
+  }
+};
+
+/** Sales today by hour (for peak-hours chart). Uses server date. */
+export const getSalesByHourToday = async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user?.id;
+    const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
+
+    let whereClause = "WHERE DATE(s.sale_date) = CURRENT_DATE";
+    const params: any[] = [];
+    if (!canSeeAllSales && userId) {
+      whereClause += " AND s.created_by = $1";
+      params.push(userId);
+    }
+
+    const query = `
+      SELECT
+        EXTRACT(HOUR FROM s.sale_date)::int as hour,
+        COALESCE(SUM(s.total_amount), 0) as sales
+      FROM pos_sales s
+      ${whereClause}
+      GROUP BY EXTRACT(HOUR FROM s.sale_date)
+      ORDER BY hour ASC
+    `;
+    const result = await pool.query(query, params);
+    const byHour = Array.from({ length: 24 }, (_, h) => ({ hour: h, sales: 0 }));
+    for (const row of result.rows) {
+      byHour[row.hour].sales = parseFloat(row.sales || 0);
+    }
+    res.json(byHour);
+  } catch (error: any) {
+    console.error('Error fetching sales by hour:', error);
     res.status(500).json({ message: 'Internal server error', error: error.message });
   }
 };

@@ -7,6 +7,7 @@ export const getSalesStats = async (req: Request, res: Response) => {
     // Get user role and ID from authenticated request
     const userId = (req as any).user?.id;
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     
     // Filters
     const startDate = req.query.startDate as string;
@@ -29,8 +30,8 @@ export const getSalesStats = async (req: Request, res: Response) => {
       paramIndex++;
     }
     
-    // Role-based filtering: POS_ADMIN sees only their transactions, ADMIN sees all
-    if (userRole !== 'ADMIN' && userId) {
+    // Role-based filtering: ADMIN/SUPERADMIN see all; others see only their own
+    if (!canSeeAllSales && userId) {
       dateConditions.push(`s.created_by = $${paramIndex}`);
       params.push(userId);
       paramIndex++;
@@ -41,7 +42,7 @@ export const getSalesStats = async (req: Request, res: Response) => {
     // Today's sales
     let todayParams: any[] = [];
     let todayFilter = '';
-    if (userRole === 'ADMIN') {
+    if (canSeeAllSales) {
       todayFilter = `DATE(s.sale_date) = CURRENT_DATE`;
     } else {
       todayFilter = `DATE(s.sale_date) = CURRENT_DATE AND s.created_by = $1`;
@@ -60,7 +61,7 @@ export const getSalesStats = async (req: Request, res: Response) => {
     // This month's sales
     let monthParams: any[] = [];
     let monthFilter = '';
-    if (userRole === 'ADMIN') {
+    if (canSeeAllSales) {
       monthFilter = `DATE_TRUNC('month', s.sale_date) = DATE_TRUNC('month', CURRENT_DATE)`;
     } else {
       monthFilter = `DATE_TRUNC('month', s.sale_date) = DATE_TRUNC('month', CURRENT_DATE) AND s.created_by = $1`;
@@ -80,7 +81,7 @@ export const getSalesStats = async (req: Request, res: Response) => {
     let overallParams: any[] = [];
     let overallConditions: string[] = [];
     
-    if (userRole !== 'ADMIN' && userId) {
+    if (!canSeeAllSales && userId) {
       overallConditions.push(`s.created_by = $1`);
       overallParams.push(userId);
     }
@@ -109,7 +110,16 @@ export const getSalesStats = async (req: Request, res: Response) => {
       FROM pos_sales s
       ${overallWhereClause}
     `;
-    const overallResult = await pool.query(overallQuery, overallParams);
+    const itemsSoldQuery = `
+      SELECT COALESCE(SUM(si.quantity), 0)::int as items_sold
+      FROM pos_sales_items si
+      JOIN pos_sales s ON si.sale_id = s.id
+      ${overallWhereClause}
+    `;
+    const [overallResult, itemsSoldResult] = await Promise.all([
+      pool.query(overallQuery, overallParams),
+      pool.query(itemsSoldQuery, overallParams),
+    ]);
     
     // Top selling products (use same filter logic)
     const topProductsQuery = `
@@ -128,9 +138,9 @@ export const getSalesStats = async (req: Request, res: Response) => {
     `;
     const topProductsResult = await pool.query(topProductsQuery, overallParams);
     
-    // Sales by cashier (only for ADMIN)
+    // Sales by cashier (only for ADMIN/SUPERADMIN)
     let cashierStats: any[] = [];
-    if (userRole === 'ADMIN') {
+    if (canSeeAllSales) {
       let cashierConditions: string[] = [];
       let cashierParams: any[] = [];
       let cashierParamIndex = 1;
@@ -183,6 +193,7 @@ export const getSalesStats = async (req: Request, res: Response) => {
         averageSale: parseFloat(overallResult.rows[0]?.average_sale || 0),
         minSale: parseFloat(overallResult.rows[0]?.min_sale || 0),
         maxSale: parseFloat(overallResult.rows[0]?.max_sale || 0),
+        itemsSold: parseInt(itemsSoldResult.rows[0]?.items_sold || 0),
       },
       topProducts: topProductsResult.rows.map(row => ({
         productName: row.product_name || 'Unknown Product',
@@ -204,12 +215,13 @@ export const getSalesStats = async (req: Request, res: Response) => {
   }
 };
 
-// Get list of all cashiers (for ADMIN filter dropdown)
+// Get list of all cashiers (for ADMIN/SUPERADMIN filter dropdown)
 export const getCashiers = async (req: Request, res: Response) => {
   try {
     const userRole = (req as any).user?.role;
+    const canSeeAllSales = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
     
-    if (userRole !== 'ADMIN') {
+    if (!canSeeAllSales) {
       return res.status(403).json({ message: 'Access denied. Admin role required.' });
     }
     
