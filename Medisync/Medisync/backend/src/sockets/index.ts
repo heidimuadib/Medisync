@@ -499,11 +499,25 @@ export default function registerSocketHandlers(io: Server) {
         console.log(`[Socket] chat:read event: User ${user.id} in room ${roomId}`);
 
         // Mark all messages as read for this user in this room
-        // Extract Other ID from roomId (user:A-user:B)
-        const participants = (roomId || '').split('-').map(p => p.replace('user:', ''));
-        const otherUserId = participants.find(p => p !== String(user.id));
+        // Support both formats: chat_UUID1_UUID2 (mobile) or user:A-user:B (web/legacy)
+        let otherUserId: string | undefined;
+        
+        if (roomId && typeof roomId === 'string') {
+          if (roomId.startsWith('chat_')) {
+            // Format: chat_UUID1_UUID2
+            const parts = roomId.replace('chat_', '').split('_');
+            otherUserId = parts.find(p => p !== String(user.id));
+          } else {
+            // Format: user:A-user:B or legacy formats
+            const participants = roomId.split('-').map(p => p.replace('user:', ''));
+            otherUserId = participants.find(p => p !== String(user.id));
+          }
+        }
 
-        if (!otherUserId) return;
+        if (!otherUserId) {
+          console.warn(`[Socket] chat:read - Could not determine otherUserId from roomId: ${roomId}`);
+          return;
+        }
 
         // Start transaction for shared read state
         const client = await pool.connect();
