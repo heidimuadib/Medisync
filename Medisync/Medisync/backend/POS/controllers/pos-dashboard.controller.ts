@@ -21,9 +21,12 @@ export const getPOSDashboardStats = async (req: Request, res: Response) => {
       dateFilter = 'WHERE 1=1';
     }
     
-    if (month && year) {
-      const startDate = new Date(parseInt(year as string), parseInt(month as string) - 1, 1);
-      const endDate = new Date(parseInt(year as string), parseInt(month as string), 0);
+    if (month !== undefined && month !== '' && year !== undefined && year !== '') {
+      // Frontend sends month as 0-11 (JavaScript getMonth()); use as-is for Date constructor
+      const monthNum = parseInt(month as string, 10);
+      const yearNum = parseInt(year as string, 10);
+      const startDate = new Date(yearNum, monthNum, 1);
+      const endDate = new Date(yearNum, monthNum + 1, 0);
       console.log('[POS Dashboard] Date filter:', { 
         month, 
         year, 
@@ -163,9 +166,11 @@ export const getPOSSalesTrends = async (req: Request, res: Response) => {
       dateFilter = 'WHERE 1=1';
     }
     
-    if (month && year) {
-      const startDate = new Date(parseInt(year as string), parseInt(month as string) - 1, 1);
-      const endDate = new Date(parseInt(year as string), parseInt(month as string), 0);
+    if (month !== undefined && month !== '' && year !== undefined && year !== '') {
+      const monthNum = parseInt(month as string, 10);
+      const yearNum = parseInt(year as string, 10);
+      const startDate = new Date(yearNum, monthNum, 1);
+      const endDate = new Date(yearNum, monthNum + 1, 0);
       dateFilter += ` AND DATE(s.sale_date) BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
       queryParams.push(startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]);
       paramIndex += 2;
