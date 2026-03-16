@@ -49,6 +49,7 @@ export default function MessagesScreen() {
       formatTimeAgo={formatLastMessageTime}
       loading={loading}
       currentUserId={user?.id}
+      currentUserRole={user?.role}
     />
   );
 }

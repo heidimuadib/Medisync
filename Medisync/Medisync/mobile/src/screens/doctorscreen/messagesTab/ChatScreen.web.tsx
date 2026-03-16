@@ -81,7 +81,8 @@ export default function ChatScreen({ onChatModeChange }: Props) {
   } = useContacts({
     includePatients: selectedStaff ? true : false,
     includeDoctors: false,
-    includeStaff: true
+    includeStaff: true,
+    activeChatId: fixedContact?.id
   });
 
   const {
@@ -103,21 +104,41 @@ export default function ChatScreen({ onChatModeChange }: Props) {
   const handleSelect = (contact: any) => {
     setSelectedContact(contact);
     if (isMobile) onChatModeChange?.(true);
+    // Dispatch chat:opened so useContacts clears unread count immediately
+    const contactId = contact?.id || contact?.userId;
+    if (contactId) {
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('chat:opened', { detail: { contactId } }));
+        }
+        // @ts-ignore
+        require('react-native').DeviceEventEmitter?.emit?.('chat:opened', { contactId });
+      } catch {}
+    }
   };
 
   const handleStaffSelect = (staff: Staff | null) => {
     setSelectedStaff(staff);
-    setSelectedContact(null); // Clear selected contact when staff changes
-    if (isMobile) onChatModeChange?.(false);
-  };
-
-  const handleBack = () => {
     setSelectedContact(null);
     if (isMobile) onChatModeChange?.(false);
   };
 
+  const handleBack = () => {
+    const contactId = selectedContact?.id;
+    setSelectedContact(null);
+    if (isMobile) onChatModeChange?.(false);
+    if (contactId) {
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('chat:closed', { detail: { contactId } }));
+        }
+        // @ts-ignore
+        require('react-native').DeviceEventEmitter?.emit?.('chat:closed', { contactId });
+      } catch {}
+    }
+  };
+
   const handleVideoCall = () => {
-    console.log('[ChatScreen.web] Video call button clicked. FixedContact:', fixedContact);
     if (fixedContact?.id) {
       try {
         // @ts-ignore
@@ -127,14 +148,12 @@ export default function ChatScreen({ onChatModeChange }: Props) {
           type: 'video'
         });
       } catch (error) {
-        console.error('[ChatScreen.web] Navigation error:', error);
         alert('Call feature is not available on web yet. Please use the mobile app.');
       }
     }
   };
 
   const handleAudioCall = () => {
-    console.log('[ChatScreen.web] Audio call button clicked. FixedContact:', fixedContact);
     if (fixedContact?.id) {
       try {
         // @ts-ignore
@@ -171,6 +190,7 @@ export default function ChatScreen({ onChatModeChange }: Props) {
               formatTimeAgo={formatLastMessageTime}
               loading={loading}
               currentUserId={user?.id}
+              currentUserRole={user?.role}
             />
           ) : (
             <View style={styles.noStaffSelected}>
@@ -233,6 +253,7 @@ export default function ChatScreen({ onChatModeChange }: Props) {
             formatTimeAgo={formatLastMessageTime}
             loading={loading}
             currentUserId={user?.id}
+            currentUserRole={user?.role}
           />
         ) : (
           <View style={styles.noStaffSelected}>

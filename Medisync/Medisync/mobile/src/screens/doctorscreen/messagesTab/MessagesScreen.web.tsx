@@ -55,7 +55,8 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
     includePatients: user?.role === 'STAFF' || selectedStaff ? true : false,
     includeDoctors: user?.role === 'PATIENT' ? true : false,
     includeStaff: user?.role === 'PATIENT' || user?.role === 'DOCTOR' ? true : false,
-    selectedStaffId: (user?.role === 'DOCTOR' && selectedStaff) ? selectedStaff.id : undefined // Only filter for doctors with selected staff
+    selectedStaffId: (user?.role === 'DOCTOR' && selectedStaff) ? selectedStaff.id : undefined, // Only filter for doctors with selected staff
+    activeChatId: fixedContact?.id
   });
 
   React.useEffect(() => {
@@ -219,6 +220,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
             formatTimeAgo={formatLastMessageTime}
             loading={user?.role === 'DOCTOR' ? (selectedStaff ? loading : false) : loading}
             currentUserId={user?.id}
+            currentUserRole={user?.role}
             staffSelector={user?.role === 'DOCTOR' ? (
               <StaffSelector
                 selectedStaff={selectedStaff}
@@ -280,6 +282,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
           formatTimeAgo={formatLastMessageTime}
           loading={loading}
           currentUserId={user?.id}
+          currentUserRole={user?.role}
           selectedStaffId={selectedStaff?.id}
           staffSelector={
             <StaffSelector

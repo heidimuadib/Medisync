@@ -397,12 +397,13 @@ router.get('/staff/conversations', protect, async (req: any, res: any) => {
         JOIN message_recipients mr ON m.id = mr.message_id
         WHERE (m.sender_id = u.id AND mr.user_id = $1) 
            OR (m.sender_id = $1 AND mr.user_id = u.id)
+           OR (m.sent_via_staff_id = u.id AND mr.user_id = $1)
         ORDER BY m.created_at DESC LIMIT 1
       ) m ON TRUE
       LEFT JOIN LATERAL (
         SELECT COUNT(*)::int as count FROM messages m2
         JOIN message_recipients mr2 ON m2.id = mr2.message_id
-        WHERE m2.sender_id = u.id 
+        WHERE (m2.sender_id = u.id OR m2.sent_via_staff_id = u.id)
           AND mr2.user_id = $1 
           AND mr2.is_read = false
           AND mr2.is_deleted = false

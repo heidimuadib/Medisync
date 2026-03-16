@@ -29,15 +29,35 @@ export const deleteMessageForEveryone = async (req: Request, res: Response) => {
     if (!messageId) return res.status(400).json({ message: 'messageId is required' });
 
     // Verify requester is the sender of the message
-    const msg = await pool.query('SELECT sender_id FROM messages WHERE id = $1', [messageId]);
+    const msg = await pool.query(
+      'SELECT sender_id, image_url, video_url, audio_url, file_url FROM messages WHERE id = $1',
+      [messageId]
+    );
     if (msg.rows.length === 0) return res.status(404).json({ message: 'Message not found' });
     if (String(msg.rows[0].sender_id) !== String(userId)) return res.status(403).json({ message: 'Not allowed' });
+
+    const { image_url, video_url, audio_url, file_url } = msg.rows[0];
 
     // Get all recipients
     const rec = await pool.query('SELECT user_id FROM message_recipients WHERE message_id = $1', [messageId]);
     const recipients: string[] = rec.rows.map((r: any) => String(r.user_id));
 
     await pool.query('UPDATE message_recipients SET is_deleted = true WHERE message_id = $1 AND (is_deleted = false OR is_deleted IS NULL)', [messageId]);
+
+    // 🗑️ Delete associated media from Cloudinary so it no longer shows as a silhouette
+    const mediaUrls = [image_url, video_url, audio_url, file_url].filter(Boolean);
+    for (const mediaUrl of mediaUrls) {
+      try {
+        const parsed = extractCloudinaryPublicId(mediaUrl);
+        if (parsed) {
+          await cloudinary.uploader.destroy(parsed.publicId, { resource_type: parsed.resourceType as any });
+          console.log(`🗑️ Deleted Cloudinary asset: ${parsed.publicId} (${parsed.resourceType})`);
+        }
+      } catch (cloudErr) {
+        // Non-critical: log but don't fail the request
+        console.warn(`⚠️ Failed to delete Cloudinary asset for message ${messageId}:`, cloudErr);
+      }
+    }
 
     // Notify all recipients + sender to remove message from UI
     try {
@@ -52,6 +72,7 @@ export const deleteMessageForEveryone = async (req: Request, res: Response) => {
     return res.status(500).json({ message: 'Failed to delete message for everyone' });
   }
 };
+
 
 export const editMessage = async (req: Request, res: Response) => {
   try {
@@ -96,6 +117,24 @@ export const editMessage = async (req: Request, res: Response) => {
 import { Request, Response } from 'express';
 import { pool } from '../../../config/database.js';
 import { socketService } from '../../../services/socket.service.js';
+import { v2 as cloudinary } from 'cloudinary';
+
+// Helper: Extract Cloudinary public_id from a URL
+function extractCloudinaryPublicId(url: string): { publicId: string; resourceType: string } | null {
+  try {
+    // Cloudinary URLs look like: https://res.cloudinary.com/<cloud>/image/upload/v.../folder/public_id.ext
+    const match = url.match(/\/(?:image|video|raw)\/upload\/(?:v\d+\/)?(.+)$/);
+    const resourceTypeMatch = url.match(/\/cloudinary\.com\/[^/]+\/(image|video|raw)\/upload/);
+    if (!match || !match[1]) return null;
+    const pathWithExt = match[1];
+    // Remove extension
+    const publicId = pathWithExt.replace(/\.[^.]+$/, '');
+    const resourceType = resourceTypeMatch?.[1] || 'image';
+    return { publicId, resourceType };
+  } catch {
+    return null;
+  }
+}
 
 export const getMessages = async (req: Request, res: Response) => {
   try {
@@ -173,6 +212,7 @@ export const getMessages = async (req: Request, res: Response) => {
             m.audio_url,
             m.duration,
             m.created_at,
+            u_sender.role as sender_role,
             mr.role as recipient_role,
             (
               EXISTS (
@@ -218,32 +258,7 @@ export const getMessages = async (req: Request, res: Response) => {
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, sentViaStaffId];
       } else if (currentUserRole === 'STAFF') {
-        // Staff viewing messages with a patient: include doctor→patient via this staff
-        // Criteria: messages where (staff and patient are both recipients) OR (message was sent via this staff and patient is a recipient)
-        console.log('📨 STAFF fetching messages:', { staffId: currentUserId, patientId: otherUserId, page, limit: maxLimit });
-
-        // Debug: Check what messages exist between these users
-        const debugQuery = await pool.query(`
-          SELECT m.id, m.content, m.sender_id, m.created_at,
-                 array_agg(DISTINCT mr.user_id::text) as recipient_ids,
-                 array_agg(DISTINCT mr.role) as recipient_roles
-          FROM messages m
-          JOIN message_recipients mr ON m.id = mr.message_id
-          WHERE EXISTS (
-            SELECT 1 FROM message_recipients mr1 
-            WHERE mr1.message_id = m.id AND mr1.user_id = $1
-          )
-          OR EXISTS (
-            SELECT 1 FROM message_recipients mr2 
-            WHERE mr2.message_id = m.id AND mr2.user_id = $2
-          )
-          GROUP BY m.id, m.content, m.sender_id, m.created_at
-          ORDER BY m.created_at DESC
-          LIMIT 5
-        `, [currentUserId, otherUserId]);
-        console.log('🔍 DEBUG - Messages involving staff or patient:', JSON.stringify(debugQuery.rows, null, 2));
-
-        // SIMPLIFIED QUERY - Just get all messages where EITHER staff or patient are recipients
+        // Staff viewing messages with a patient
         query = `
           SELECT DISTINCT
             m.id,
@@ -257,6 +272,7 @@ export const getMessages = async (req: Request, res: Response) => {
             m.audio_url,
             m.duration,
             m.created_at,
+            u_sender.role as sender_role,
             COALESCE(mr_staff.role, 'staff') as recipient_role,
             COALESCE(mr_staff.is_read, false) AS is_read,
             mr_staff.read_at,
@@ -287,7 +303,7 @@ export const getMessages = async (req: Request, res: Response) => {
               WHERE mr_check2.message_id = m.id 
               AND mr_check2.user_id = $2
             )
-            AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
+            AND (mr_staff.is_deleted = false OR mr_staff.is_deleted IS NULL)
           )
           ORDER BY m.created_at DESC
           LIMIT $3 OFFSET $4
@@ -297,53 +313,14 @@ export const getMessages = async (req: Request, res: Response) => {
       } else if (currentUserRole === 'PATIENT') {
         // Patient viewing messages with a staff member
 
-        // 1. Get my Patient Profile ID to ensure I can see messages sent to that ID too
+        // Resolve My Patient Profile ID to ensure I can see messages sent to that ID too
         let myPatientId = null;
         try {
           const myPatientCheck = await pool.query('SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = \'SELF\'', [currentUserId]);
           if (myPatientCheck.rows.length > 0) {
             myPatientId = myPatientCheck.rows[0].id;
-            console.log('✅ Resolved My User ID', currentUserId, 'to Patient ID', myPatientId);
           }
-        } catch (e) { console.error('Error resolving my patient ID', e); }
-
-        console.log('📨 PATIENT fetching messages:', { patientId: currentUserId, myPatientId, staffOrDoctorId: otherUserId, page, limit: maxLimit });
-
-        // Debug: Check what messages exist between these users
-        const debugQuery = await pool.query(`
-          SELECT m.id, m.content, m.sender_id, m.created_at,
-                 array_agg(DISTINCT mr.user_id::text) as recipient_ids,
-                 array_agg(DISTINCT mr.role) as recipient_roles
-          FROM messages m
-          JOIN message_recipients mr ON m.id = mr.message_id
-          WHERE EXISTS (
-            SELECT 1 FROM message_recipients mr1 
-            WHERE mr1.message_id = m.id AND mr1.user_id = $1
-          )
-          OR EXISTS (
-            SELECT 1 FROM message_recipients mr2 
-            WHERE mr2.message_id = m.id AND mr2.user_id = $2
-          )
-          GROUP BY m.id, m.content, m.sender_id, m.created_at
-          ORDER BY m.created_at DESC
-          LIMIT 10
-        `, [currentUserId, otherUserId]);
-        console.log('🔍 DEBUG - All messages involving patient or contact:', JSON.stringify(debugQuery.rows, null, 2));
-
-
-        // DEBUG PROBE for specific messages reported by user
-        const debugIds = ['1bf1d373-d2d1-4670-b4b3-6bc669d1659f', '5a98687d-276d-4236-8345-8208d3ebf942'];
-        try {
-          const probe = await pool.query(`
-             SELECT m.id, m.content, m.sender_id, mr.user_id as recipient_id, mr.role as recipient_role
-             FROM messages m
-             LEFT JOIN message_recipients mr ON m.id = mr.message_id
-             WHERE m.id = ANY($1::uuid[])
-           `, [debugIds]);
-          if (probe.rows.length > 0) {
-            console.log('🕵️‍♂️ SPECIFIC MESSAGE DEBUG PROBE:', JSON.stringify(probe.rows, null, 2));
-          }
-        } catch (e) { console.error('Probe failed', e); }
+        } catch (e) { /* non-critical */ }
 
         query = `
           SELECT DISTINCT
@@ -358,6 +335,7 @@ export const getMessages = async (req: Request, res: Response) => {
             m.audio_url,
             m.duration,
             m.created_at,
+            u_sender.role as sender_role,
             COALESCE(mr_me.role, 'patient') as recipient_role,
             COALESCE(mr_me.is_read, false) as is_read,
             mr_me.read_at,
@@ -373,57 +351,34 @@ export const getMessages = async (req: Request, res: Response) => {
           LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT' AND p_sender.relationship_to_user = 'SELF'
           LEFT JOIN doctors d_sender ON u_sender.id = d_sender.user_id AND u_sender.role = 'DOCTOR'
           LEFT JOIN staff s_sender ON u_sender.id = s_sender.user_id AND u_sender.role = 'STAFF'
-          -- Join to check my own view of the message (sent or received)
           LEFT JOIN message_recipients mr_me ON m.id = mr_me.message_id AND (mr_me.user_id = $1 OR mr_me.user_id = $6)
           WHERE 
-            -- CONDITION 1: I must be involved (Sender OR Recipient)
             (
-               m.sender_id = $1  -- I am the sender (User ID)
-               OR m.sender_id = $6 -- I am the sender (Patient ID)
-               OR mr_me.id IS NOT NULL -- I am a recipient
+               m.sender_id = $1
+               OR m.sender_id = $6
+               OR mr_me.id IS NOT NULL
             )
             AND 
-            -- CONDITION 2: The other person must be involved (Sender OR Recipient OR Via)
             (
-               -- They are the Sender
                m.sender_id = $2 OR m.sender_id = $5
                OR 
-               -- They are a Recipient (User ID or Profile ID)
                EXISTS (
                  SELECT 1 FROM message_recipients mr_other 
                  WHERE mr_other.message_id = m.id 
                  AND (mr_other.user_id = $2 OR mr_other.user_id = $5)
                )
                OR
-               -- Sent via them
                m.sent_via_staff_id = $2 OR m.sent_via_staff_id = $5
             )
+            AND (mr_me.is_deleted = false OR mr_me.is_deleted IS NULL)
           ORDER BY m.created_at DESC
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, otherUserId, myPatientId];
-        console.log('🔍 Executing patient query with params:', queryParams);
 
         let result;
         try {
           result = await pool.query(query, queryParams);
-          console.log('🔍 PATIENT query result rows:', result.rows.length);
-          if (result.rows.length === 0) {
-            console.log('⚠️ Zero messages found. Let\'s check DB for ANY messages between these two.');
-            // Debug probe: check if ANY messages exist where I am the sender/receiver and the other person is involved
-            const debugCheck = await pool.query(`
-                SELECT m.id, m.sender_id, m.sent_via_staff_id, mr.user_id as recipient_id 
-                FROM messages m
-                LEFT JOIN message_recipients mr ON m.id = mr.message_id
-                WHERE (m.sender_id = $1 AND mr.user_id = $2)
-                   OR (m.sender_id = $2 AND mr.user_id = $1)
-                   OR (m.sent_via_staff_id = $2 AND mr.user_id = $1)
-                LIMIT 5
-             `, [currentUserId, targetUserId]);
-            console.log('🕵️‍♂️ DEBUG PROBE (Direct Match):', debugCheck.rows);
-          } else {
-            console.log('🔍 PATIENT first row sample:', JSON.stringify(result.rows[0], null, 2)?.slice(0, 400));
-          }
         } catch (error) {
           console.error('❌ PATIENT query ERROR:', error);
           throw error;
@@ -443,10 +398,10 @@ export const getMessages = async (req: Request, res: Response) => {
             m.audio_url,
             m.duration,
             m.created_at,
+            u_sender.role as sender_role,
             mr.role as recipient_role,
             mr.is_read,
             mr.read_at,
-            -- Get sender name from appropriate table based on role
             CASE 
               WHEN u_sender.role = 'PATIENT' THEN COALESCE(p_sender.first_name || ' ' || COALESCE(p_sender.middle_name || ' ', '') || p_sender.last_name, u_sender.email)
               WHEN u_sender.role = 'DOCTOR' THEN COALESCE(d_sender.first_name || ' ' || COALESCE(d_sender.middle_name || ' ', '') || d_sender.last_name, u_sender.email)
@@ -471,33 +426,7 @@ export const getMessages = async (req: Request, res: Response) => {
         queryParams = [currentUserId, targetUserId, maxLimit, offset];
       }
 
-      console.log('🏗️ PATIENT Query Params:', { currentUserId, targetUserId, sentViaStaffId });
-      // console.log('🏗️ PATIENT Query:', query);
       const result = await pool.query(query, queryParams);
-      if (currentUserRole === 'PATIENT') {
-        console.log('📊 PATIENT Query Result Count:', result.rows.length);
-        if (result.rows.length === 0) {
-          console.log('⚠️ Zero messages found. Let\'s check DB for ANY messages between these two.');
-          const debugCheck = await pool.query(`
-                SELECT id, sender_id, content FROM messages 
-                WHERE (sender_id = $1 OR sender_id = $2) 
-                ORDER BY created_at DESC LIMIT 3
-             `, [currentUserId, targetUserId]);
-          console.log('🕵️‍♂️ DEBUG PROBE:', debugCheck.rows);
-        }
-      }
-
-      if (currentUserRole === 'STAFF') {
-        console.log('📨 STAFF messages found:', result.rows.length, 'messages');
-        if (result.rows.length === 0) {
-          console.log('⚠️ No messages found for staff. Checking recipients...');
-          const recipientsCheck = await pool.query(
-            'SELECT m.id, m.content, m.sender_id, array_agg(mr.user_id) as recipients FROM messages m JOIN message_recipients mr ON m.id = mr.message_id WHERE mr.user_id = $1 OR mr.user_id = $2 GROUP BY m.id, m.content, m.sender_id ORDER BY m.created_at DESC LIMIT 5',
-            [currentUserId, otherUserId]
-          );
-          console.log('📋 Recent messages involving staff or patient:', recipientsCheck.rows);
-        }
-      }
 
       // Get total count for pagination info
       let countQuery: string;
@@ -716,12 +645,15 @@ export const sendMessage = async (req: Request, res: Response) => {
         // Add receiver with their correct role
         const receiverRoleQuery = await client.query('SELECT role FROM users WHERE id = $1', [receiverId]);
         const receiverRoleRaw = receiverRoleQuery.rows[0]?.role;
-        const receiverRole = receiverRoleRaw || 'patient'; // Fallback
+        const receiverRole = (receiverRoleRaw || 'patient').toUpperCase(); 
+
+        // 🔑 TEAM LOGIC: If sender is STAFF/DOCTOR, then teammate recipients should be IS_READ = TRUE
+        const isTeamOutgoing = senderRole === 'STAFF' || senderRole === 'DOCTOR';
 
         recipients.push({
           user_id: receiverId,
           role: receiverRole.toLowerCase(),
-          is_read: false
+          is_read: isTeamOutgoing && (receiverRole === 'STAFF' || receiverRole === 'DOCTOR')
         });
 
         // If sent via staff, add staff as recipient (unless they're already added)
@@ -729,7 +661,7 @@ export const sendMessage = async (req: Request, res: Response) => {
           recipients.push({
             user_id: sent_via_staff_id,
             role: 'staff',
-            is_read: false
+            is_read: isTeamOutgoing // If doctor sends via staff, staff has "read" it by participating
           });
         }
 
@@ -752,7 +684,7 @@ export const sendMessage = async (req: Request, res: Response) => {
               recipients.push({
                 user_id: doctorId,
                 role: 'doctor',
-                is_read: false
+                is_read: isTeamOutgoing // If staff is sending to patient, doctor sees it as "read" sent message
               });
             }
           }

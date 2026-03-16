@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import type { Contact, ContactsResult, ContactRole } from '../types/chat.types';
 import { fetchContactsAndConversations, invalidateContactsCache, getCachedContacts, type ContactsFetchOptions } from '../services/contacts.service';
 import { useSocket } from '../../../context/SocketContext';
@@ -12,21 +12,32 @@ export function useContacts(options: ContactsFetchOptions) {
 	const { socket } = useSocket();
 	const { user } = useAuth();
 
-	const [contacts, setContacts] = useState<Contact[]>(preloadedData?.contacts || []);
-	const [conversations, setConversations] = useState<Contact[]>(preloadedData?.conversations || []);
-	const [loading, setLoading] = useState<boolean>(false);
-	const [searchQuery, setSearchQuery] = useState<string>('');
+	const [contacts, setContacts] = useState<Contact[]>([]);
+	const [conversations, setConversations] = useState<Contact[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [searchQuery, setSearchQuery] = useState('');
+	const [internalActiveChatId, setInternalActiveChatId] = useState<string | null>(options.activeChatId || null);
+	const internalActiveChatRef = useRef<string | null>(options.activeChatId || null);
+	const lastReadWatermarkRef = useRef<Record<string, number>>({});
 
-	const load = useCallback(async (silent: boolean = false) => {
+	// Sync activeChatId from options if provided (e.g. desktop side-by-side)
+	useEffect(() => {
+		if (options?.activeChatId) {
+			setInternalActiveChatId(options.activeChatId);
+			internalActiveChatRef.current = options.activeChatId;
+		}
+	}, [options?.activeChatId]);
+
+	const load = useCallback(async (silent: boolean = false, force: boolean = false) => {
 		// Only hydrate from preloaded data on non-silent loads to avoid overwriting
 		// recent socket-driven updates during background refreshes.
-		if (!silent && preloadedData) {
+		if (!force && !silent && preloadedData) {
 			setContacts(preloadedData.contacts);
 			setConversations(preloadedData.conversations);
 		}
 
 		// Only hydrate from an in-flight preload on non-silent loads.
-		if (!silent && preloadPromise) {
+		if (!force && !silent && preloadPromise) {
 			try {
 				const result = await preloadPromise;
 				setContacts(result.contacts);
@@ -36,18 +47,19 @@ export function useContacts(options: ContactsFetchOptions) {
 
 		// Otherwise, fetch normally
 		if (!silent) {
-			const cached = await getCachedContacts(options);
+			const cached = force ? null : await getCachedContacts(options);
 			if (cached && cached.contacts.length > 0) {
 				setContacts(cached.contacts);
 				setConversations(cached.conversations);
-				// We have valid cache, so do the actual network fetch silently
-				silent = true;
+				setLoading(false); // 💡 Cache hit: turn off spinner immediately
+				silent = true;     // But still fetch fresh data in background
 			} else {
 				setLoading(true);
 			}
 		}
+
 		try {
-			const res: ContactsResult = await fetchContactsAndConversations(options);
+			const res: ContactsResult = await fetchContactsAndConversations(options, 1, searchQuery, force);
 			const mergeLists = (prev: Contact[], incoming: Contact[]) => {
 				const mapPrev = new Map<string, Contact>();
 				prev.forEach(c => mapPrev.set(String(c.id), c));
@@ -70,22 +82,39 @@ export function useContacts(options: ContactsFetchOptions) {
 						};
 
 						// Unread count prioritization:
-						// If local (a) says 0 (likely from an optimistic mark-as-read), 
-						// but network (b) still says >0, trust the local 0 if times are very close or a is newer.
 						const localUnread = Number((a as any).unreadCount ?? 0);
 						const remoteUnread = Number((b as any).unreadCount ?? 0);
+						const activeIdForCheck = options?.activeChatId || internalActiveChatRef.current;
+						const isActiveChat = activeIdForCheck && String(id) === String(activeIdForCheck);
+						const watermark = lastReadWatermarkRef.current[id] || 0;
+						const isBeforeWatermark = bTime <= watermark;
 
-						if (localUnread === 0 && remoteUnread > 0 && aTime >= bTime - 5000) {
+						if (isActiveChat || isBeforeWatermark) {
+							// 💡 CRITICAL: If this chat is currently open OR we recently 
+							// marked it as read (watermark), unread MUST be 0.
+							combined.unreadCount = 0;
+						} else if (aTime >= bTime) {
+							combined.unreadCount = localUnread;
+						} else if (localUnread === 0 && remoteUnread > 0 && (aTime >= bTime - 30000 || isBeforeWatermark)) {
 							combined.unreadCount = 0;
 						} else {
 							combined.unreadCount = remoteUnread;
 						}
 
-						// ALWAYS trust the network response for message content to handle server-side deletions correctly.
-						// Previously this checked if `bTime > aTime` which incorrectly kept deleted messages in the UI.
-						combined.lastMessage = b.lastMessage;
-						combined.lastMessageTime = b.lastMessageTime;
-						combined.lastMessageSenderId = b.lastMessageSenderId;
+						if (aTime > bTime) {
+							combined.lastMessage = a.lastMessage;
+							combined.lastMessageTime = a.lastMessageTime;
+							combined.lastMessageSenderId = a.lastMessageSenderId;
+						} else {
+							// Prefer network (b) if newer OR equal.
+							// This ensures that when we refresh, the server data (the real source of truth) 
+							// replaces any local socket-optimistic messages even if timestamps match.
+							combined.lastMessage = b.lastMessage;
+							combined.lastMessageTime = b.lastMessageTime;
+							combined.lastMessageSenderId = b.lastMessageSenderId;
+							combined.sentViaStaffId = (b as any).sentViaStaffId || (a as any).sentViaStaffId;
+						}
+
 						merged.push(combined);
 					} else {
 						merged.push((a || b)!);
@@ -99,9 +128,7 @@ export function useContacts(options: ContactsFetchOptions) {
 			// Don't clear existing data on error - keep the previous data
 			// This prevents the UI from becoming empty on network errors
 		} finally {
-			if (!silent) {
-				setLoading(false);
-			}
+			setLoading(false); // 💡 Always turn off loading at the end
 		}
 	}, [JSON.stringify(options)]);
 
@@ -163,6 +190,8 @@ export function useContacts(options: ContactsFetchOptions) {
 			const currentUserId = String(user.id);
 			const messageTime = msg.sent_at || msg.timestamp || new Date().toISOString();
 			const viaStaffId = String(msg.sentViaStaffId || msg.sent_via_staff_id || '');
+			const senderRole = String(msg.senderRole || msg.sender_role || '').toUpperCase();
+			const receiverRole = String(msg.receiverRole || msg.receiver_role || '').toUpperCase();
 			const role = String(user.role).toUpperCase();
 			const selectedStaffId = options?.selectedStaffId ? String(options.selectedStaffId) : '';
 
@@ -170,40 +199,33 @@ export function useContacts(options: ContactsFetchOptions) {
 
 			let otherUserId = senderId === currentUserId ? receiverId : senderId;
 			if (role === 'DOCTOR' && selectedStaffId) {
-				// 1. Direct Chat between Doctor and Selected Staff
-				if ((senderId === currentUserId && receiverId === selectedStaffId) ||
-					(senderId === selectedStaffId && receiverId === currentUserId)) {
-					otherUserId = selectedStaffId;
-				}
-				// 2. Patient Chat viewed via Selected Staff
-				else if (senderId === selectedStaffId) {
-					otherUserId = receiverId; // Staff sent to patient, update patient thread
-				} else if (receiverId === selectedStaffId) {
-					otherUserId = senderId; // Patient sent to staff, update patient thread
-				} else if (viaStaffId === selectedStaffId && (senderId === currentUserId || receiverId === currentUserId)) {
-					otherUserId = senderId === currentUserId ? receiverId : senderId;
-				} else if (senderId !== currentUserId && receiverId !== currentUserId) {
-					// FIXED: Check if this message involves the selected staff
-					// If patient↔staff conversation involves doctor's selected staff, show it
-					if (senderId === selectedStaffId || receiverId === selectedStaffId || viaStaffId === selectedStaffId) {
-						// Determine who the "other user" is in this conversation
-						if (senderId === selectedStaffId) {
-							otherUserId = receiverId; // Staff sent to patient
-						} else if (receiverId === selectedStaffId) {
-							otherUserId = senderId; // Patient sent to staff
-						} else {
-							return;
-						}
-					} else {
-						return;
-					}
-				}
-			}
-			if (role === 'STAFF' && viaStaffId && viaStaffId === currentUserId && receiverId !== currentUserId) {
-				otherUserId = receiverId;
+				// DOCTOR: If message involves selected staff, update the patient thread
+				if (senderId === selectedStaffId) otherUserId = receiverId;
+				else if (receiverId === selectedStaffId) otherUserId = senderId;
+				else if (viaStaffId === selectedStaffId) otherUserId = (senderId === currentUserId ? receiverId : senderId);
 			} else if (role === 'STAFF') {
+				// STAFF: If message involves a patient (sent by doctor via this staff), update the patient thread
+				if (senderRole === 'PATIENT') otherUserId = senderId;
+				else if (receiverRole === 'PATIENT') otherUserId = receiverId;
+			} else if (role === 'PATIENT' && viaStaffId) {
+				// PATIENT: If message is to/from a doctor via staff, the thread is always with the staff
+				otherUserId = viaStaffId;
+			}
+			
+			// Safety: if we still don't have a valid otherUserId, fallback to direct mapping
+			if (!otherUserId || otherUserId === 'undefined' || otherUserId === 'null' || otherUserId === currentUserId) {
+				otherUserId = senderId === currentUserId ? receiverId : senderId;
+			}
+			
+			// Safety: if we still don't have a valid otherUserId, skip
+			if (!otherUserId || otherUserId === 'undefined' || otherUserId === 'null') {
+				return;
 			}
 
+
+			// Invalidate cache immediately so that any concurrent load(true) 
+			// fetches fresh data instead of using stale memory cache.
+			try { invalidateContactsCache(); } catch { }
 
 			const updateContact = (contact: Contact) => {
 				if (String(contact.id) === otherUserId) {
@@ -215,13 +237,29 @@ export function useContacts(options: ContactsFetchOptions) {
 						}
 					}
 					const finalSentViaStaffId = inferredSentViaStaffId || contact.sentViaStaffId;
+					const isMe = senderId === currentUserId;
+					const isLoggedAsTeam = role === 'DOCTOR' || role === 'STAFF';
+					const isTeamSender = isLoggedAsTeam && (
+						isMe || 
+						(selectedStaffId && senderId === selectedStaffId) ||
+						(senderRole === 'DOCTOR' || senderRole === 'STAFF')
+					);
+					const activeIdForCheck = options?.activeChatId || internalActiveChatRef.current;
+					const isActiveChat = activeIdForCheck && String(otherUserId) === String(activeIdForCheck);
+
+					// Sync unread watermark if chat is active
+					if (isActiveChat) {
+						lastReadWatermarkRef.current[String(otherUserId)] = Date.now();
+					}
+
 					const updated = {
 						...contact,
 						lastMessage: messageContent,
 						lastMessageTime: messageTime,
 						lastMessageSenderId: senderId,
+						lastMessageSenderRole: senderRole,
 						sentViaStaffId: finalSentViaStaffId,
-						unreadCount: senderId === currentUserId ? 0 : (Number(contact.unreadCount ?? 0) + 1),
+						unreadCount: (isMe || isActiveChat) ? 0 : (Number(contact.unreadCount ?? 0) + 1),
 					};
 					return updated;
 				}
@@ -243,6 +281,16 @@ export function useContacts(options: ContactsFetchOptions) {
 						}
 					}
 
+					const isMe = senderId === currentUserId;
+					const isLoggedAsTeam = role === 'DOCTOR' || role === 'STAFF';
+					const isTeamSender = isLoggedAsTeam && (
+						isMe || 
+						(selectedStaffId && senderId === selectedStaffId) ||
+						(senderRole === 'DOCTOR' || senderRole === 'STAFF')
+					);
+					const activeIdForCheck = options?.activeChatId || internalActiveChatRef.current;
+					const isActiveChat = activeIdForCheck && String(otherUserId) === String(activeIdForCheck);
+
 					const placeholderContact: Contact = {
 						id: otherUserId,
 						first_name: 'Loading',
@@ -252,8 +300,9 @@ export function useContacts(options: ContactsFetchOptions) {
 						lastMessage: messageContent,
 						lastMessageTime: messageTime,
 						lastMessageSenderId: senderId,
+						lastMessageSenderRole: senderRole,
 						sentViaStaffId: inferredSentViaStaffId,
-						unreadCount: senderId === currentUserId ? 0 : 1,
+						unreadCount: (isMe || isActiveChat) ? 0 : 1,
 					};
 
 					// Invalidate cache to force fresh fetch and then refresh in background
@@ -313,6 +362,16 @@ export function useContacts(options: ContactsFetchOptions) {
 						}
 					}
 
+					const isMe = senderId === currentUserId;
+					const isLoggedAsTeam = role === 'DOCTOR' || role === 'STAFF';
+					const isTeamSender = isLoggedAsTeam && (
+						isMe || 
+						(selectedStaffId && senderId === selectedStaffId) ||
+						(senderRole === 'DOCTOR' || senderRole === 'STAFF')
+					);
+					const activeIdForCheck = options?.activeChatId || internalActiveChatRef.current;
+					const isActiveChat = activeIdForCheck && String(otherUserId) === String(activeIdForCheck);
+
 					const placeholderContact: Contact = {
 						id: otherUserId,
 						first_name: 'Loading',
@@ -322,8 +381,9 @@ export function useContacts(options: ContactsFetchOptions) {
 						lastMessage: messageContent,
 						lastMessageTime: messageTime,
 						lastMessageSenderId: senderId,
+						lastMessageSenderRole: senderRole,
 						sentViaStaffId: inferredSentViaStaffId,
-						unreadCount: senderId === currentUserId ? 0 : 1,
+						unreadCount: (isMe || isActiveChat) ? 0 : 1,
 					};
 
 					// Invalidate cache to force fresh fetch and then load in background without showing loading state
@@ -378,33 +438,29 @@ export function useContacts(options: ContactsFetchOptions) {
 			handleConnect();
 		};
 
-		const handleReadReceipt = (data: { messageId: string; roomId: string, markedForUsers?: string[] }) => {
-			// roomId format is usually user:A-user:B
-			const participants = (data.roomId || '').split('-').map(p => p.replace('user:', ''));
-			const otherId = participants.find(p => p !== String(user.id) && p !== String(options?.selectedStaffId));
-
-			// For doctor/staff shared read state, update specific conversation if we can identify it
-			if (user.role === 'DOCTOR' || user.role === 'STAFF') {
-				if (otherId && conversations.length > 0) {
-					const updateList = (prev: Contact[]) => prev.map(c =>
-						String(c.id) === String(otherId) ? { ...c, unreadCount: 0 } : c
-					);
-					setConversations(updateList);
-					setContacts(updateList);
-				} else {
-					// Fallback to global clear IF we can't identify participants or list is empty
-					// but only do it if the user IS viewing that specific room or similar
-					load(true).catch(() => { });
-				}
+		const handleReadReceipt = (data: { messageId: string; roomId: string, userId?: string }) => {
+			// roomId format: user:A-user:B or chat_A_B
+			let participants: string[] = [];
+			if (data.roomId.startsWith('chat_')) {
+				participants = data.roomId.replace('chat_', '').split('_');
 			} else {
-				// PATIENT - clear the specific doctor/staff
-				if (otherId) {
-					const updateList = (prev: Contact[]) => prev.map(c =>
-						String(c.id) === String(otherId) ? { ...c, unreadCount: 0 } : c
-					);
-					setConversations(updateList);
-					setContacts(updateList);
-				}
+				participants = data.roomId.split('-').map(p => p.replace('user:', ''));
+			}
+
+			const otherId = participants.find(p => p !== String(user.id) && 
+				(!options?.selectedStaffId || p !== String(options.selectedStaffId)));
+
+			if (otherId) {
+				const idStr = String(otherId);
+				lastReadWatermarkRef.current[idStr] = Date.now();
+				
+				const updateList = (prev: Contact[]) => prev.map(c =>
+					String(c.id) === idStr ? { ...c, unreadCount: 0 } : c
+				);
+				setConversations(updateList);
+				setContacts(updateList);
+			} else {
+				load(true).catch(() => { });
 			}
 		};
 
@@ -426,6 +482,10 @@ export function useContacts(options: ContactsFetchOptions) {
 			if (!contactId) return;
 
 			// Clear unread count for this contact immediately
+			lastReadWatermarkRef.current[String(contactId)] = Date.now();
+			setInternalActiveChatId(String(contactId));
+			internalActiveChatRef.current = String(contactId);
+			
 			const clearUnreadCount = (prev: Contact[]) => {
 				const updated = prev.map(contact => {
 					if (String(contact.id) === String(contactId)) {
@@ -488,9 +548,20 @@ export function useContacts(options: ContactsFetchOptions) {
 			setConversations(clearLastMessage);
 		};
 
+		const onChatClosed = (data: any) => {
+			const contactId = data?.contactId || data?.detail?.contactId;
+			if (!contactId) return;
+			setInternalActiveChatId(prev => {
+				const newVal = String(prev) === String(contactId) ? null : prev;
+				internalActiveChatRef.current = newVal;
+				return newVal;
+			});
+		};
+
 		// Web
 		if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
 			window.addEventListener('chat:opened', onChatOpened as EventListener);
+			window.addEventListener('chat:closed', onChatClosed as EventListener);
 			window.addEventListener('chat:messages_cleared', onMessagesCleared as EventListener);
 		}
 		// Native
@@ -499,14 +570,17 @@ export function useContacts(options: ContactsFetchOptions) {
 			const RN = require('react-native');
 			if (RN?.DeviceEventEmitter?.addListener) {
 				const sub1 = RN.DeviceEventEmitter.addListener('chat:opened', onChatOpened);
-				const sub2 = RN.DeviceEventEmitter.addListener('chat:messages_cleared', onMessagesCleared);
+				const sub2 = RN.DeviceEventEmitter.addListener('chat:closed', onChatClosed);
+				const sub3 = RN.DeviceEventEmitter.addListener('chat:messages_cleared', onMessagesCleared);
 				return () => {
 					if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
 						window.removeEventListener('chat:opened', onChatOpened as EventListener);
+						window.removeEventListener('chat:closed', onChatClosed as EventListener);
 						window.removeEventListener('chat:messages_cleared', onMessagesCleared as EventListener);
 					}
 					sub1?.remove?.();
 					sub2?.remove?.();
+					sub3?.remove?.();
 				};
 			}
 		} catch { }
@@ -514,6 +588,7 @@ export function useContacts(options: ContactsFetchOptions) {
 		return () => {
 			if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
 				window.removeEventListener('chat:opened', onChatOpened as EventListener);
+				window.removeEventListener('chat:closed', onChatClosed as EventListener);
 				window.removeEventListener('chat:messages_cleared', onMessagesCleared as EventListener);
 			}
 		};
@@ -633,7 +708,8 @@ export function useContacts(options: ContactsFetchOptions) {
 		filteredConversations,
 		searchQuery,
 		setSearchQuery,
-		refresh: load,
+		loadMessages: load,
+		refresh: (silent?: boolean) => load(silent, true),
 		getInitials,
 		formatLastMessageTime,
 	};

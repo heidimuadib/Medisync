@@ -13,8 +13,6 @@ export default function MessagesScreen() {
   const { setActiveScreen, setCallParams, selectedContact, setSelectedContact } = useWebNav();
   const isMobile = width < 768;
 
-  console.log('[MessagesScreen.web] RENDER - Width:', width, 'isMobile:', isMobile, 'selectedContact:', !!selectedContact);
-
   // PATCH: ensure contact has valid id
   const fixedContact = selectedContact
     ? {
@@ -33,7 +31,11 @@ export default function MessagesScreen() {
     filteredConversations,
     getInitials,
     formatLastMessageTime,
-  } = useContacts({ includeDoctors: true, includeStaff: true });
+  } = useContacts({ 
+    includeDoctors: true, 
+    includeStaff: true,
+    activeChatId: fixedContact?.id ? String(fixedContact.id) : undefined
+  });
 
   const {
     messages,
@@ -50,11 +52,32 @@ export default function MessagesScreen() {
 
   const handleSelect = (contact: any) => {
     setSelectedContact(contact);
-    // Don't change screen - stay in messages screen
+    // 💡 On mobile, MessagesLayout unmounts when we open a chat.
+    // Dispatch chat:opened so useContacts clears the unread count immediately.
+    const contactId = contact?.id || contact?.userId;
+    if (contactId) {
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('chat:opened', { detail: { contactId } }));
+        }
+        // @ts-ignore
+        require('react-native').DeviceEventEmitter?.emit?.('chat:opened', { contactId });
+      } catch {}
+    }
   };
 
   const handleBack = () => {
+    const contactId = selectedContact?.id;
     setSelectedContact(null);
+    if (contactId) {
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('chat:closed', { detail: { contactId } }));
+        }
+        // @ts-ignore
+        require('react-native').DeviceEventEmitter?.emit?.('chat:closed', { contactId });
+      } catch {}
+    }
   };
 
   const handleVideoCall = () => {
@@ -79,7 +102,6 @@ export default function MessagesScreen() {
     }
   };
 
-  console.log('[MessagesScreen.web] Rendering. SelectedContact:', !!selectedContact);
 
   // Mobile: show either messages list OR chat (like before)
   if (isMobile) {
@@ -97,6 +119,7 @@ export default function MessagesScreen() {
             formatTimeAgo={formatLastMessageTime}
             loading={loading}
             currentUserId={user?.id}
+            currentUserRole={user?.role}
           />
         </View>
       );
@@ -140,6 +163,7 @@ export default function MessagesScreen() {
           formatTimeAgo={formatLastMessageTime}
           loading={loading}
           currentUserId={user?.id}
+          currentUserRole={user?.role}
         />
       </View>
       <View style={styles.rightPanel}>

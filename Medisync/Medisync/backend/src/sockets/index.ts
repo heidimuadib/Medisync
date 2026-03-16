@@ -292,11 +292,14 @@ export default function registerSocketHandlers(io: Server) {
             is_read: true
           });
 
+          // 🔑 TEAM LOGIC: If sender is STAFF/DOCTOR, then teammate recipients should be IS_READ = TRUE
+          const isTeamOutgoing = senderRole === 'STAFF' || senderRole === 'DOCTOR';
+
           // Add receiver with their correct role
           recipients.push({
             user_id: receiverId,
             role: receiverRole.toLowerCase(),
-            is_read: false
+            is_read: isTeamOutgoing && (receiverRole === 'STAFF' || receiverRole === 'DOCTOR')
           });
 
           // If sent via staff, add staff as recipient (unless they're already added)
@@ -304,7 +307,7 @@ export default function registerSocketHandlers(io: Server) {
             recipients.push({
               user_id: finalSentViaStaffId,
               role: 'staff',
-              is_read: false
+              is_read: isTeamOutgoing // If doctor sends via staff, staff has "read" it
             });
           }
 
@@ -329,7 +332,7 @@ export default function registerSocketHandlers(io: Server) {
                 recipients.push({
                   user_id: doctorId,
                   role: 'doctor',
-                  is_read: false
+                  is_read: isTeamOutgoing // If staff is sending to patient, doctor sees it as "read"
                 });
                 console.log('✅ Doctor added as recipient:', doctorId);
               } else {

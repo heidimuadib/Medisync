@@ -35,7 +35,6 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
   const isMobile = width < 768;
   const [selectedContact, setSelectedContact] = useState<any | null>(null);
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
-  const [conversationsCache, setConversationsCache] = useState<Map<string, any[]>>(new Map());
   useEffect(() => {
     (async () => {
       try {
@@ -92,31 +91,20 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
     includePatients: user?.role === 'STAFF' || selectedStaff ? true : false, 
     includeDoctors: user?.role === 'PATIENT' ? true : false, 
     includeStaff: user?.role === 'PATIENT' || user?.role === 'DOCTOR' ? true : false,
-    selectedStaffId: (user?.role === 'DOCTOR' && selectedStaff) ? selectedStaff.id : undefined // Only filter for doctors with selected staff
+    selectedStaffId: (user?.role === 'DOCTOR' && selectedStaff) ? selectedStaff.id : undefined, // Only filter for doctors with selected staff
+    activeChatId: fixedContact?.id ? String(fixedContact.id) : undefined
   });
-
-  React.useEffect(() => {
-    if (user?.role === 'DOCTOR' && selectedStaff && allConversations.length > 0) {
-      const staffId = selectedStaff.id;
-      const filtered = allConversations.filter((conv: any) => {
-        const isPatientConv = String(conv.role || '').toUpperCase() === 'PATIENT';
-        if (!isPatientConv) return false;
-        const sentViaMatch = conv.sentViaStaffId === staffId;
-        return sentViaMatch && conv.lastMessage;
-      });
-      
-      setConversationsCache(prev => {
-        const updated = new Map(prev);
-        updated.set(staffId, filtered);
-        return updated;
-      });
-    }
-  }, [user?.role, allConversations, selectedStaff]);
 
   const filteredConversations = React.useMemo(() => {
     if (user?.role !== 'DOCTOR' || !selectedStaff) return [];
-    return conversationsCache.get(selectedStaff.id) || [];
-  }, [user?.role, selectedStaff, conversationsCache]);
+    const staffId = selectedStaff.id;
+    return allConversations.filter((conv: any) => {
+      const isPatientConv = String(conv.role || '').toUpperCase() === 'PATIENT';
+      if (!isPatientConv) return false;
+      // Use both backend filtering (sentViaStaffId) and local verification
+      return (String(conv.sentViaStaffId) === String(staffId)) && conv.lastMessage;
+    });
+  }, [user?.role, allConversations, selectedStaff]);
 
   // Always show all patients when staff is selected so doctor can start new conversations
   const contactsForList = React.useMemo(() => {
@@ -229,6 +217,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
         formatTimeAgo={formatLastMessageTime}
         loading={user?.role === 'DOCTOR' ? (selectedStaff ? loading : false) : loading}
         currentUserId={user?.id}
+        currentUserRole={user?.role}
         selectedStaffId={selectedStaff?.id}
         staffSelector={user?.role === 'DOCTOR' ? (
           <StaffSelector 

@@ -54,14 +54,18 @@ const mapToContact = (raw: any, role: ContactRole): Contact => ({
 	unreadCount: Number(raw.unreadCount ?? 0),
 	isOnline: !!raw.isOnline,
 	lastSeen: raw.lastSeen,
+	lastMessageSenderRole: raw.lastMessageSenderRole ?? raw.lastmessagesenderrole ?? raw.sender_role,
 	conversation_id: raw.conversation_id // Add conversation_id for staff-patient pair identification
 });
+
+let globalCacheVersion = Date.now();
 
 export type ContactsFetchOptions = {
 	includePatients?: boolean;
 	includeDoctors?: boolean;
 	includeStaff?: boolean;
 	selectedStaffId?: string; // Add this to force different cache keys per staff
+	activeChatId?: string; // NEW: The ID of the currently open chat room
 };
 
 export async function getCachedContacts(options: ContactsFetchOptions, page: number = 1, search?: string): Promise<ContactsResult | null> {
@@ -75,7 +79,7 @@ export async function getCachedContacts(options: ContactsFetchOptions, page: num
 
 	// Fallback to slower persistent disk storage
 	try {
-		const stringified = await cacheStorage.getItem(`contacts_cache_v2_${cacheKey}`);
+		const stringified = await cacheStorage.getItem(`contacts_cache_v3_${globalCacheVersion}_${cacheKey}`);
 		if (stringified) {
 			const diskCached = JSON.parse(stringified);
 			// Hydrate memory cache so next read is instant
@@ -88,11 +92,11 @@ export async function getCachedContacts(options: ContactsFetchOptions, page: num
 	return null;
 }
 
-export async function fetchContactsAndConversations(options: ContactsFetchOptions, page: number = 1, search?: string): Promise<ContactsResult> {
+export async function fetchContactsAndConversations(options: ContactsFetchOptions, page: number = 1, search?: string, force: boolean = false): Promise<ContactsResult> {
 	const cacheKey = JSON.stringify({ options, page, search });
 	const cached = cache.get(cacheKey);
 
-	if (cached && (Date.now() - cached.timestamp) < CACHE_TTL) {
+	if (!force && cached && (Date.now() - cached.timestamp) < CACHE_TTL) {
 		return cached.data;
 	}
 
@@ -217,7 +221,7 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 	cache.set(cacheKey, { data: result, timestamp: Date.now() });
 
 	// Cache the result to persistent disk asynchronously (no await needed, fire and forget)
-	cacheStorage.setItem(`contacts_cache_v2_${cacheKey}`, JSON.stringify(result)).catch(() => { });
+	cacheStorage.setItem(`contacts_cache_v3_${globalCacheVersion}_${cacheKey}`, JSON.stringify(result)).catch(() => { });
 
 	// Clean up cache if needed
 	cleanupCache();
@@ -227,6 +231,7 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 
 // Invalidate cache when new messages are sent
 export function invalidateContactsCache(): void {
+	globalCacheVersion = Date.now();
 	cache.clear();
 }
 

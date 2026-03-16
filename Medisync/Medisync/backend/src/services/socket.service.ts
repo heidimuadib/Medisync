@@ -172,6 +172,10 @@ class SocketService {
       // Find staff recipient to use as fallback for sentViaStaffId
       const staffRecipient = recipientsWithRoles.find(r => r.role === 'staff')?.user_id;
 
+      // Find sender role
+      const senderRoleEntry = recipientsWithRoles.find(r => r.user_id === senderIdStr);
+      const senderRole = senderRoleEntry?.role || 'patient'; // fallback
+
       // Create the message object that matches what the mobile app expects (NEW CLEAN STRUCTURE)
       const messageToEmit = {
         id: message.id,
@@ -184,6 +188,7 @@ class SocketService {
         audioUrl: (message as any).audio_url || (message as any).audioUrl,
         duration: (message as any).duration,
         senderId: senderIdStr,
+        senderRole: senderRole.toUpperCase(),
         receiverId: firstOther,
         sentViaStaffId: message.sent_via_staff_id || staffRecipient,
         timestamp: message.created_at,

@@ -101,7 +101,7 @@ const VideoMessage = React.memo(({ videoUrl, resolveMediaUrl }: { videoUrl: stri
 });
 
 const MessageItem = React.memo((props: any) => {
-  const { m, mine, senderName, senderAvatar, timeDisplay, resolveMediaUrl, setPreviewImage, onLongPress, onVideoCall, onAudioCall, isSequence, isLastInSequence, showAvatar } = props;
+  const { m, mine, isPartner, senderName, senderAvatar, timeDisplay, resolveMediaUrl, setPreviewImage, onLongPress, onVideoCall, onAudioCall, isSequence, isLastInSequence, showAvatar } = props;
   const isImageOnly = !!(m.imageUrl && !m.content && !m.audioUrl && !m.fileUrl && !m.videoUrl);
   const isVideoOnly = !!(m.videoUrl && !m.content && !m.audioUrl && !m.fileUrl && !m.imageUrl);
   const isAudioOnly = !!(m.audioUrl && !m.content && !m.fileUrl && !m.imageUrl && !m.videoUrl);
@@ -141,7 +141,7 @@ const MessageItem = React.memo((props: any) => {
         <View style={[
           styles.bubble,
           {
-            backgroundColor: isMediaOnly ? 'transparent' : (mine ? '#0084ff' : '#f0f2f5'),
+            backgroundColor: isMediaOnly ? 'transparent' : (mine ? (isPartner ? '#f1f5f9' : '#0084ff') : '#f8fafc'),
             // Remove bubble background for special types that define their own background
             paddingHorizontal: isSpecial ? 0 : 3,
             paddingVertical: isSpecial ? 0 : 3,
@@ -174,7 +174,7 @@ const MessageItem = React.memo((props: any) => {
           }}>
             {m.audioUrl ? (
               <View style={{
-                backgroundColor: mine ? '#0084ff' : '#f0f2f5',
+                backgroundColor: mine ? (isPartner ? '#f1f5f9' : '#0084ff') : '#f8fafc',
                 paddingHorizontal: 12,
                 borderRadius: 18,
                 paddingVertical: 2,
@@ -310,7 +310,7 @@ const MessageItem = React.memo((props: any) => {
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <View style={{ flexShrink: 1 }}>
                   <Text style={{
-                    color: mine ? 'white' : '#1f2937',
+                    color: mine ? (isPartner ? '#64748b' : 'white') : '#000000',
                     fontSize: 15,
                     lineHeight: 20,
                   }}>
@@ -670,11 +670,14 @@ export default function ChatLayout({
             const prevM = reversedMessages[index + 1]; // Older
             const nextM = reversedMessages[index - 1]; // Newer
 
-            const getMine = (msg: Message) => (
-              String(msg.senderId) === String(userId)
-              || (isDoctor && selectedStaffId && String(msg.senderId) === String(selectedStaffId))
-              || (isStaff && !!msg.sentViaStaffId && String(msg.sentViaStaffId) === String(userId) && String(msg.receiverId) !== String(userId))
-            );
+            const getMine = (msg: Message) => {
+              const isMyId = String(msg.senderId) === String(userId);
+              const isMyTeam = (isDoctor || isStaff) && msg.recipientRole === 'patient';
+              
+              return isMyId || isMyTeam || 
+                (isDoctor && selectedStaffId && String(msg.senderId) === String(selectedStaffId)) ||
+                (isStaff && !!msg.sentViaStaffId && String(msg.sentViaStaffId) === String(userId) && String(msg.receiverId) !== String(userId));
+            };
 
             const mine = getMine(m);
             const prevMine = prevM ? getMine(prevM) : null;
@@ -708,10 +711,13 @@ export default function ChatLayout({
               senderAvatar = m.senderAvatar || contactAvatar;
             }
 
+            const isPartner = mine && String(m.senderId) !== String(userId);
+
             return (
               <MessageItem
                 m={m}
                 mine={mine}
+                isPartner={isPartner}
                 senderName={senderName}
                 senderAvatar={senderAvatar}
                 timeDisplay={timeDisplay}

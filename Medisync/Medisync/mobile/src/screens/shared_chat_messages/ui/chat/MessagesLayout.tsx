@@ -17,12 +17,13 @@ interface Props {
   onSelect: (c: Contact) => void;
   formatTimeAgo: (iso?: string) => string;
   currentUserId?: string; // Current user ID to determine if last message was sent by current user
+  currentUserRole?: string; // NEW: Current user role to handle team logic
   staffSelector?: React.ReactNode; // Optional staff selector component for header
   selectedStaffId?: string; // For doctor: ID of selected staff member to treat as ONE entity
 }
 
 export default function MessagesLayout(props: Props) {
-  const { userName, initials, loading, searchQuery, onSearchChange, contacts, conversations, onSelect, formatTimeAgo, currentUserId, staffSelector, selectedStaffId } = props;
+  const { userName, initials, loading, searchQuery, onSearchChange, contacts, conversations, onSelect, formatTimeAgo, currentUserId, currentUserRole, staffSelector, selectedStaffId } = props;
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0); // Force re-render when contacts update
   const prevContactsHashRef = useRef<string>('');
@@ -214,12 +215,24 @@ export default function MessagesLayout(props: Props) {
                   </Text>
                   {item.lastMessage ? (
                     <Text style={(() => {
-                      // 🔑 Use unreadCount to determine read status
-                      // If unreadCount > 0 = black bold, if unreadCount = 0 = gray normal
-                      const isUnread = item.unreadCount && item.unreadCount > 0;
-                      return isUnread ? styles.contactLastMessageUnread : styles.contactLastMessageRead;
+                      // 🔑 TEAM LOGIC: A message is outgoing if:
+                      // 1. You sent it yourself.
+                      // 2. You are Doctor/Staff and someone on your team sent it.
+                      const isMe = item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
+                      const isLoggedAsTeam = currentUserRole === 'DOCTOR' || currentUserRole === 'STAFF';
+                      const isSentByTeam = item.lastMessageSenderRole === 'DOCTOR' || item.lastMessageSenderRole === 'STAFF';
+                      const isOutgoing = isMe || (isLoggedAsTeam && isSentByTeam);
+                      
+                      // 💡 HIGHLIGHT LOGIC: Patient messages are "Black", Team messages are "Gray"
+                      return !isOutgoing ? styles.contactLastMessageUnread : styles.contactLastMessageRead;
                     })()} numberOfLines={1}>
-                      {item.lastMessage}
+                      {(() => {
+                        const isMe = item.lastMessageSenderId && String(item.lastMessageSenderId) === String(currentUserId);
+                        const isLoggedAsTeam = currentUserRole === 'DOCTOR' || currentUserRole === 'STAFF';
+                        const isSentByTeam = item.lastMessageSenderRole === 'DOCTOR' || item.lastMessageSenderRole === 'STAFF';
+                        const isOutgoing = isMe || (isLoggedAsTeam && isSentByTeam);
+                        return isOutgoing ? `You: ${item.lastMessage}` : item.lastMessage;
+                      })()}
                     </Text>
                   ) : (
                     <Text style={styles.preview} numberOfLines={1}>No messages yet</Text>

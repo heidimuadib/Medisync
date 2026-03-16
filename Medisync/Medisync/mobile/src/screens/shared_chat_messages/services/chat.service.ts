@@ -141,6 +141,7 @@ export async function fetchMessages(otherUserId: string, page: number = 1, limit
 				status: (computedIsRead ? 'read' : 'delivered') as 'read' | 'delivered',
 				senderName: m.sender_name ?? m.senderName,
 				senderAvatar: m.sender_avatar ?? m.senderAvatar,
+				senderRole: m.sender_role?.toUpperCase(),
 				// Clean structure - only sent_via_staff_id from messages table
 				sentViaStaffId: m.sent_via_staff_id,
 				recipientRole: m.recipient_role, // from message_recipients join
@@ -200,4 +201,30 @@ export async function deleteMessageForEveryone(messageId: string): Promise<void>
 	await axios.delete(getApiUrl(`/chat/messages/${messageId}/everyone`), {
 		headers: { Authorization: `Bearer ${token}` }
 	});
+}
+
+/**
+ * NEW: Clear both memory and disk cache for a specific conversation
+ * to prevent seeing "silhouettes" of deleted messages.
+ */
+export async function invalidateMessagesCache(otherUserId: string): Promise<void> {
+	try {
+		// Wipe first 5 pages of cache just to be thorough for recently viewed stuff
+		const pages = [1, 2, 3, 4, 5];
+		const limits = [25, 50];
+		const staffOptions = ['', 'undefined']; // various keys
+
+		const keys: string[] = [];
+		pages.forEach(p => {
+			limits.forEach(l => {
+				staffOptions.forEach(s => {
+					keys.push(`messages_cache_${otherUserId}_${p}_${l}_${s}`);
+				});
+			});
+		});
+
+		await Promise.all(keys.map(k => cacheStorage.removeItem(k)));
+	} catch (e) {
+		console.error('Failed to invalidate messages cache:', e);
+	}
 }

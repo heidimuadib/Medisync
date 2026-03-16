@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Contact, Message } from '../types/chat.types';
-import { buildRoomId, createSocket, fetchMessages, getCachedMessages } from '../services/chat.service';
+import { buildRoomId, createSocket, fetchMessages, getCachedMessages, invalidateMessagesCache } from '../services/chat.service';
 import { invalidateContactsCache } from '../services/contacts.service';
 import { useAuth } from '../../../context/AuthContext';
 
@@ -32,6 +32,34 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 	const markAsReadRef = useRef<Set<string>>(new Set());
 	const clearedUnreadRef = useRef<string | null>(null);
+
+	// Emit 'chat:opened' event whenever the contact changes so the conversation list
+	// can clear unread counts immediately.
+	useEffect(() => {
+		if (contact?.id) {
+			const data = { contactId: String(contact.id) };
+			const emit = (name: string, payload: any) => {
+				// Web
+				if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+					window.dispatchEvent(new CustomEvent(name, { detail: payload }));
+				}
+				// Native
+				try {
+					const RN = require('react-native');
+					if (RN?.DeviceEventEmitter?.emit) {
+						RN.DeviceEventEmitter.emit(name, payload);
+					}
+				} catch (e) {}
+			};
+
+			emit('chat:opened', data);
+			
+			// Cleanup: emit closed when unmounting or switching chats
+			return () => {
+				emit('chat:closed', data);
+			};
+		}
+	}, [contact?.id]);
 
 	// Stable room id for this chat (patient <-> doctor/staff)
 	// For doctors with selectedStaff, use staff's room to share read receipts
@@ -131,18 +159,16 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				return mapped;
 			});
 
-			const sortedMessages = dedupeAndSort(newMessages);
 
-			// Debug: Log what messages patient is receiving
-			if (user?.role === 'PATIENT') {
-				console.log('🔍 PATIENT received messages:', newMessages.length, 'messages');
-				console.log('🔍 PATIENT messages:', JSON.stringify(newMessages, null, 2));
-			}
+			const sortedMessages = dedupeAndSort(newMessages);
+			
+			// Initial load: replace or append messages
+			// Note: Filter is now handled in UI layer for "gray out" effect
 
 			if (append) {
 				// When loading more (older messages), prepend to existing messages
 				setMessages(prev => {
-					const combined = dedupeAndSort([...newMessages, ...prev]);
+					const combined = dedupeAndSort([...sortedMessages, ...prev]);
 					// Update session cache (keep last 100 messages max for performance)
 					const cacheKey = roomId;
 					const cacheLimit = 100;
@@ -167,8 +193,23 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				// Mark as read for incoming messages
 				if (user && newMessages.length > 0) {
 					newMessages.forEach((m) => {
-						// FIXED: If I'm not the sender, I'm a receiver
-						const isIncoming = String(m.senderId) !== String(user.id);
+						const senderIdStr = String(m.senderId);
+						const currentUserIdStr = String(user.id);
+						const isLoggedAsTeam = user.role === 'DOCTOR' || user.role === 'STAFF';
+						const mAny = m as any;
+						const senderRole = (mAny.senderRole || mAny.sender_role || '').toUpperCase();
+						const isSentByTeam = senderRole === 'DOCTOR' || senderRole === 'STAFF';
+						
+						// It's incoming if:
+						// 1. I didn't send it.
+						// 2. I'm a Patient and it came from a Doctor/Staff.
+						// 3. I'm Team and it came from a Patient.
+						const isIncoming = senderIdStr !== currentUserIdStr && (
+							(user.role === 'PATIENT' && isSentByTeam) ||
+							(isLoggedAsTeam && senderRole === 'PATIENT') ||
+							(isLoggedAsTeam && isSentByTeam && senderIdStr !== currentUserIdStr) // Team-to-team
+						);
+
 						if (isIncoming && !m.isRead && !markAsReadRef.current.has(m.id)) {
 							markAsRead(m.id);
 							markAsReadRef.current.add(m.id);
@@ -356,6 +397,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				senderName: msg.senderName || msg.sender_name,
 				senderAvatar: msg.senderAvatar || msg.sender_avatar,
 				recipientRole: msg.recipient_role,
+				senderRole: (msg.senderRole || msg.sender_role || '').toUpperCase(),
 			};
 
 			setMessages(prev => {
@@ -392,7 +434,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				if (existsSimilar) return prev;
 
 				// 🚀 Mark incoming real-time message as read immediately if we're active receiver
-				const isIncoming = user && String(mapped.senderId) !== String(user.id);
+				const isIncoming = user && String(mapped.senderId) !== String(user.id) && mapped.recipientRole !== 'patient';
 				if (isIncoming && !markAsReadRef.current.has(mapped.id)) {
 					markAsRead(mapped.id);
 					markAsReadRef.current.add(mapped.id);
@@ -438,9 +480,21 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		};
 
 		const onDeleted = (data: { messageId: string; everyone: boolean }) => {
-			if (data.everyone) {
-				setMessages(prev => prev.filter(m => m.id !== data.messageId));
-			}
+			setMessages(prev => {
+				const filtered = prev.filter(m => m.id !== data.messageId);
+				// Update session cache to remove the deleted message
+				if (roomId) sessionMessageCache.set(roomId, filtered);
+				// 💡 Also invalidate disk cache so we don't see "silhouettes" of deleted messages
+				if (contact?.id) invalidateMessagesCache(String(contact.id));
+				return filtered;
+			});
+			// Invalidate contacts list so the "last message" updates if it was the one deleted
+			try {
+				invalidateContactsCache();
+				if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+					window.dispatchEvent(new Event('contacts:refresh'));
+				}
+			} catch {}
 		};
 
 		socketInstance.on('chat:message', onMessage);
@@ -459,6 +513,18 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			socketInstance.off('chat:read_receipt', onRead);
 			socketInstance.off('chat:edited', onEdited);
 			socketInstance.off('chat:deleted', onDeleted);
+
+			// Automatically clear active chat state globally when leaving the chat
+			try {
+				if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+					window.dispatchEvent(new CustomEvent('chat:closed', { detail: { contactId: contact?.id } }));
+				}
+				// @ts-ignore
+				const RN = require('react-native');
+				if (RN?.DeviceEventEmitter?.emit) {
+					RN.DeviceEventEmitter.emit('chat:closed', { contactId: contact?.id });
+				}
+			} catch { }
 		};
 	}, [socketInstance, roomId, contact?.id, user?.role, selectedStaff?.id]);
 
@@ -572,6 +638,19 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 
 		console.log('📡 sendMessage: emitting chat:message', emitData);
 		socketInstance.emit('chat:message', emitData);
+		
+		// Invalidate contacts cache immediately so when we go back to list it's fresh
+		invalidateContactsCache();
+		try {
+			if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+				window.dispatchEvent(new Event('contacts:refresh'));
+			}
+			// @ts-ignore
+			const RN = require('react-native');
+			if (RN?.DeviceEventEmitter?.emit) {
+				RN.DeviceEventEmitter.emit('contacts:refresh');
+			}
+		} catch { }
 
 		setTimeout(() => setMessages(prev => prev.map(m => {
 			if (m.id === optimistic.id && m.status === 'sending') {
@@ -637,6 +716,18 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 
 		console.log('📡 sendImage: emitting chat:message', emitData);
 		socketInstance.emit('chat:message', emitData);
+		
+		invalidateContactsCache();
+		try {
+			if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+				window.dispatchEvent(new Event('contacts:refresh'));
+			}
+			// @ts-ignore
+			const RN = require('react-native');
+			if (RN?.DeviceEventEmitter?.emit) {
+				RN.DeviceEventEmitter.emit('contacts:refresh');
+			}
+		} catch { }
 
 		setTimeout(() => setMessages(prev => prev.map(m => {
 			if (m.id === optimistic.id && m.status === 'sending') {
@@ -704,6 +795,18 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		console.log('📡 sendFile: emitting chat:message', emitData);
 
 		socketInstance.emit('chat:message', emitData);
+		
+		invalidateContactsCache();
+		try {
+			if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+				window.dispatchEvent(new Event('contacts:refresh'));
+			}
+			// @ts-ignore
+			const RN = require('react-native');
+			if (RN?.DeviceEventEmitter?.emit) {
+				RN.DeviceEventEmitter.emit('contacts:refresh');
+			}
+		} catch { }
 
 		setTimeout(() => setMessages(prev => prev.map(m => {
 			if (m.id === optimistic.id && m.status === 'sending') {
@@ -763,6 +866,18 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 
 		console.log('📡 sendAudio: emitting chat:message', emitData);
 		socketInstance.emit('chat:message', emitData);
+		
+		invalidateContactsCache();
+		try {
+			if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+				window.dispatchEvent(new Event('contacts:refresh'));
+			}
+			// @ts-ignore
+			const RN = require('react-native');
+			if (RN?.DeviceEventEmitter?.emit) {
+				RN.DeviceEventEmitter.emit('contacts:refresh');
+			}
+		} catch { }
 
 		setTimeout(() => setMessages(prev => prev.map(m => {
 			const lastSegment = audioUrl ? audioUrl.split('/').pop() : '';
@@ -822,6 +937,18 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 
 		console.log('📡 sendVideo: emitting chat:message', emitData);
 		socketInstance.emit('chat:message', emitData);
+		
+		invalidateContactsCache();
+		try {
+			if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+				window.dispatchEvent(new Event('contacts:refresh'));
+			}
+			// @ts-ignore
+			const RN = require('react-native');
+			if (RN?.DeviceEventEmitter?.emit) {
+				RN.DeviceEventEmitter.emit('contacts:refresh');
+			}
+		} catch { }
 
 		setTimeout(() => setMessages(prev => prev.map(m => {
 			if (m.id === optimistic.id && (m.status === 'sending' || m.status === 'failed')) {

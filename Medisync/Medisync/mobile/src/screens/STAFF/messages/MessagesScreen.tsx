@@ -48,7 +48,8 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
   } = useContacts({
     includePatients: true,
     includeStaff: false,
-    includeDoctors: false // Explicitly exclude doctors from staff view
+    includeDoctors: false, // Explicitly exclude doctors from staff view
+    activeChatId: fixedContact?.id ? String(fixedContact.id) : undefined
   });
   // UI guard: ensure staff only see patients in both contacts and conversations
   const patientsOnlyContacts = React.useMemo(() => (
@@ -81,23 +82,43 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
   }, []);
 
   const handleSelect = (contact: any) => {
-    if (!isFocused) return; // Don't navigate when not focused
+    if (!isFocused) return;
+    const contactId = contact?.id || contact?.userId;
 
     if (isMobile && navigation) {
-      // Navigate to StaffChatScreen for mobile - with safety check
       try {
         navigation.navigate('StaffChat' as never, { contact } as never);
       } catch (error) {
         console.warn('Navigation error:', error);
       }
     } else {
-      // Desktop: set contact for inline chat, or web: just set contact
       setSelectedContact(contact);
+    }
+
+    // Dispatch chat:opened so useContacts clears unread count immediately
+    if (contactId) {
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('chat:opened', { detail: { contactId } }));
+        }
+        // @ts-ignore
+        require('react-native').DeviceEventEmitter?.emit?.('chat:opened', { contactId });
+      } catch {}
     }
   };
 
   const handleBack = () => {
+    const contactId = selectedContact?.id;
     setSelectedContact(null);
+    if (contactId) {
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('chat:closed', { detail: { contactId } }));
+        }
+        // @ts-ignore
+        require('react-native').DeviceEventEmitter?.emit?.('chat:closed', { contactId });
+      } catch {}
+    }
   };
 
   const handleCamera = () => {
@@ -197,6 +218,7 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
           formatTimeAgo={formatLastMessageTime}
           loading={loading}
           currentUserId={user?.id}
+          currentUserRole={user?.role}
         />
       </View>
     );
@@ -217,6 +239,7 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
           formatTimeAgo={formatLastMessageTime}
           loading={loading}
           currentUserId={user?.id}
+          currentUserRole={user?.role}
         />
       </View>
       <View style={styles.rightPanel}>
