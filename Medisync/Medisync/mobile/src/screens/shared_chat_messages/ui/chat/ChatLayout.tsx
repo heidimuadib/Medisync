@@ -141,7 +141,7 @@ const MessageItem = React.memo((props: any) => {
         <View style={[
           styles.bubble,
           {
-            backgroundColor: isMediaOnly ? 'transparent' : (mine ? (isPartner ? '#f1f5f9' : '#0084ff') : '#f8fafc'),
+            backgroundColor: isMediaOnly ? 'transparent' : (mine ? '#0084ff' : '#f8fafc'),
             // Remove bubble background for special types that define their own background
             paddingHorizontal: isSpecial ? 0 : 3,
             paddingVertical: isSpecial ? 0 : 3,
@@ -310,7 +310,7 @@ const MessageItem = React.memo((props: any) => {
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <View style={{ flexShrink: 1 }}>
                   <Text style={{
-                    color: mine ? (isPartner ? '#64748b' : 'white') : '#000000',
+                    color: mine ? 'white' : '#000000',
                     fontSize: 15,
                     lineHeight: 20,
                   }}>
@@ -672,11 +672,15 @@ export default function ChatLayout({
 
             const getMine = (msg: Message) => {
               const isMyId = String(msg.senderId) === String(userId);
-              const isMyTeam = (isDoctor || isStaff) && msg.recipientRole === 'patient';
+              const isLoggedAsTeam = isDoctor || isStaff;
+              const isSentByTeam = msg.senderRole === 'DOCTOR' || msg.senderRole === 'STAFF';
               
-              return isMyId || isMyTeam || 
-                (isDoctor && selectedStaffId && String(msg.senderId) === String(selectedStaffId)) ||
-                (isStaff && !!msg.sentViaStaffId && String(msg.sentViaStaffId) === String(userId) && String(msg.receiverId) !== String(userId));
+              // A message is "mine/team" if:
+              // 1. I sent it.
+              // 2. Someone else on my team sent it to a patient (not to me).
+              const isTeamOutgoing = isLoggedAsTeam && isSentByTeam && String(msg.receiverId) !== String(userId);
+
+              return isMyId || isTeamOutgoing;
             };
 
             const mine = getMine(m);

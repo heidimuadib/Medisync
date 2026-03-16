@@ -13,6 +13,11 @@ export function useContacts(options: ContactsFetchOptions) {
 	const { user } = useAuth();
 
 	const [contacts, setContacts] = useState<Contact[]>([]);
+	const contactsRef = useRef<Contact[]>([]);
+
+	useEffect(() => {
+		contactsRef.current = contacts;
+	}, [contacts]);
 	const [conversations, setConversations] = useState<Contact[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [searchQuery, setSearchQuery] = useState('');
@@ -176,14 +181,8 @@ export function useContacts(options: ContactsFetchOptions) {
 		}
 
 		const handleNewMessage = (msg: any) => {
-
-			// Handle different message formats from backend
-			// User room emits: { content, senderId, receiverId, timestamp }
-			// Chat room emits: { messageText, senderId, receiverId, sent_at }
 			const messageContent = msg.messageText || msg.content || '';
-			if (!msg || !msg.senderId || !msg.receiverId || !messageContent) {
-				return;
-			}
+			if (!msg || !msg.senderId || !msg.receiverId || !messageContent) return;
 
 			const senderId = String(msg.senderId);
 			const receiverId = String(msg.receiverId);
@@ -195,103 +194,80 @@ export function useContacts(options: ContactsFetchOptions) {
 			const role = String(user.role).toUpperCase();
 			const selectedStaffId = options?.selectedStaffId ? String(options.selectedStaffId) : '';
 
+			const originalId = senderId === currentUserId ? receiverId : senderId;
+			console.log('📡 [useContacts] Payload:', { senderId, receiverId, role, senderRole, receiverRole, viaStaffId });
+			
+			let otherUserId = originalId;
 
-
-			let otherUserId = senderId === currentUserId ? receiverId : senderId;
+			// Routing Logic
 			if (role === 'DOCTOR' && selectedStaffId) {
-				// DOCTOR: If message involves selected staff, update the patient thread
 				if (senderId === selectedStaffId) otherUserId = receiverId;
 				else if (receiverId === selectedStaffId) otherUserId = senderId;
-				else if (viaStaffId === selectedStaffId) otherUserId = (senderId === currentUserId ? receiverId : senderId);
+				else if (viaStaffId === selectedStaffId) otherUserId = senderId === currentUserId ? receiverId : senderId;
 			} else if (role === 'STAFF') {
-				// STAFF: If message involves a patient (sent by doctor via this staff), update the patient thread
+				// Staff always wants to see the Patient thread
 				if (senderRole === 'PATIENT') otherUserId = senderId;
 				else if (receiverRole === 'PATIENT') otherUserId = receiverId;
-			} else if (role === 'PATIENT' && viaStaffId) {
-				// PATIENT: If message is to/from a doctor via staff, the thread is always with the staff
-				otherUserId = viaStaffId;
+				else if (viaStaffId === currentUserId) {
+					otherUserId = senderId === currentUserId ? receiverId : senderId;
+				} else {
+					// Guess based on known patients
+					const senderIsKnown = contactsRef.current.some((c: any) => String(c.id) === senderId && String(c.role).toUpperCase() === 'PATIENT');
+					const receiverIsKnown = contactsRef.current.some((c: any) => String(c.id) === receiverId && String(c.role).toUpperCase() === 'PATIENT');
+					if (senderIsKnown) otherUserId = senderId;
+					else if (receiverIsKnown) otherUserId = receiverId;
+				}
 			}
-			
-			// Safety: if we still don't have a valid otherUserId, fallback to direct mapping
+
+			// Final safety: if Staff, NEVER route to a Doctor
+			if (role === 'STAFF' && (senderRole === 'DOCTOR' || receiverRole === 'DOCTOR')) {
+				if (senderRole === 'PATIENT') otherUserId = senderId;
+				else if (receiverRole === 'PATIENT') otherUserId = receiverId;
+			}
+
 			if (!otherUserId || otherUserId === 'undefined' || otherUserId === 'null' || otherUserId === currentUserId) {
 				otherUserId = senderId === currentUserId ? receiverId : senderId;
 			}
-			
-			// Safety: if we still don't have a valid otherUserId, skip
+
 			if (!otherUserId || otherUserId === 'undefined' || otherUserId === 'null') {
+				console.warn('🚫 [useContacts] Routing Failed');
 				return;
 			}
 
-
-			// Invalidate cache immediately so that any concurrent load(true) 
-			// fetches fresh data instead of using stale memory cache.
+			console.log(`🎯 [useContacts] Final Routing: ${originalId} -> ${otherUserId}`);
 			try { invalidateContactsCache(); } catch { }
 
 			const updateContact = (contact: Contact) => {
 				if (String(contact.id) === otherUserId) {
-					const newSentViaStaffId = msg.sentViaStaffId || msg.sent_via_staff_id || msg.sentviastaffid;
-					let inferredSentViaStaffId = newSentViaStaffId;
-					if (!inferredSentViaStaffId && role === 'DOCTOR' && selectedStaffId) {
-						if (senderId === selectedStaffId || receiverId === selectedStaffId || viaStaffId === selectedStaffId) {
-							inferredSentViaStaffId = selectedStaffId;
-						}
-					}
-					const finalSentViaStaffId = inferredSentViaStaffId || contact.sentViaStaffId;
+					const finalSentViaStaffId = msg.sentViaStaffId || msg.sent_via_staff_id || contact.sentViaStaffId;
 					const isMe = senderId === currentUserId;
-					const isLoggedAsTeam = role === 'DOCTOR' || role === 'STAFF';
-					const isTeamSender = isLoggedAsTeam && (
-						isMe || 
-						(selectedStaffId && senderId === selectedStaffId) ||
-						(senderRole === 'DOCTOR' || senderRole === 'STAFF')
-					);
 					const activeIdForCheck = options?.activeChatId || internalActiveChatRef.current;
 					const isActiveChat = activeIdForCheck && String(otherUserId) === String(activeIdForCheck);
+					const isSentByTeam = senderRole === 'DOCTOR' || senderRole === 'STAFF';
 
-					// Sync unread watermark if chat is active
-					if (isActiveChat) {
-						lastReadWatermarkRef.current[String(otherUserId)] = Date.now();
-					}
-
-					const updated = {
+					return {
 						...contact,
 						lastMessage: messageContent,
 						lastMessageTime: messageTime,
 						lastMessageSenderId: senderId,
 						lastMessageSenderRole: senderRole,
 						sentViaStaffId: finalSentViaStaffId,
-						unreadCount: (isMe || isActiveChat) ? 0 : (Number(contact.unreadCount ?? 0) + 1),
+						unreadCount: (isMe || isSentByTeam || isActiveChat) ? 0 : (Number(contact.unreadCount ?? 0) + 1),
 					};
-					return updated;
 				}
 				return contact;
 			};
 
-			// Update contacts list with new message
-			setContacts(prev => {
-				const contactExists = prev.some(c => String(c.id) === otherUserId);
-
-				// If contact doesn't exist, create a placeholder and trigger background refresh
-				if (!contactExists) {
-					// Create optimistic placeholder contact with message info
-					const newSentViaStaffId = msg.sentViaStaffId || msg.sent_via_staff_id || msg.sentviastaffid;
-					let inferredSentViaStaffId = newSentViaStaffId;
-					if (!inferredSentViaStaffId && role === 'DOCTOR' && selectedStaffId) {
-						if (senderId === selectedStaffId || receiverId === selectedStaffId || viaStaffId === selectedStaffId) {
-							inferredSentViaStaffId = selectedStaffId;
-						}
+			const updater = (prev: Contact[]) => {
+				const exists = prev.some(c => String(c.id) === otherUserId);
+				if (!exists) {
+					// No placeholder for Staff to avoid "Loading..."
+					if (role === 'STAFF') {
+						load(true).catch(() => { });
+						return prev;
 					}
-
-					const isMe = senderId === currentUserId;
-					const isLoggedAsTeam = role === 'DOCTOR' || role === 'STAFF';
-					const isTeamSender = isLoggedAsTeam && (
-						isMe || 
-						(selectedStaffId && senderId === selectedStaffId) ||
-						(senderRole === 'DOCTOR' || senderRole === 'STAFF')
-					);
-					const activeIdForCheck = options?.activeChatId || internalActiveChatRef.current;
-					const isActiveChat = activeIdForCheck && String(otherUserId) === String(activeIdForCheck);
-
-					const placeholderContact: Contact = {
+					// Placeholder for others
+					const placeholder: Contact = {
 						id: otherUserId,
 						first_name: 'Loading',
 						last_name: '...',
@@ -299,134 +275,22 @@ export function useContacts(options: ContactsFetchOptions) {
 						role: 'PATIENT' as ContactRole,
 						lastMessage: messageContent,
 						lastMessageTime: messageTime,
-						lastMessageSenderId: senderId,
-						lastMessageSenderRole: senderRole,
-						sentViaStaffId: inferredSentViaStaffId,
-						unreadCount: (isMe || isActiveChat) ? 0 : 1,
+						unreadCount: 1,
 					};
-
-					// Invalidate cache to force fresh fetch and then refresh in background
-					try { invalidateContactsCache(); } catch { }
 					load(true).catch(() => { });
-
-					// Add placeholder and sort immediately to ensure newest at top
-					const updatedList = [placeholderContact, ...prev].sort((a, b) => {
-						const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
-						const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
-						return timeB - timeA; // Most recent first
-					});
-
-					return updatedList;
-				}
-
-				// Create new array with updated contact to ensure React detects the change
-				const updated = prev.map(updateContact);
-
-				// Check if anything actually changed by comparing the updated contact
-				const updatedContact = updated.find(c => String(c.id) === otherUserId);
-				const oldContact = prev.find(c => String(c.id) === otherUserId);
-
-				if (!updatedContact || !oldContact) {
-					return updated;
-				}
-
-				const changed = updatedContact.lastMessage !== oldContact.lastMessage ||
-					updatedContact.lastMessageTime !== oldContact.lastMessageTime ||
-					updatedContact.lastMessageSenderId !== oldContact.lastMessageSenderId ||
-					updatedContact.sentViaStaffId !== oldContact.sentViaStaffId || // NEW: Check sentViaStaffId change
-					updatedContact.unreadCount !== oldContact.unreadCount;
-
-				// Sort by lastMessageTime to keep most recent at top
-				if (changed) {
-					return updated.sort((a, b) => {
-						const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
-						const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
-						return timeB - timeA; // Most recent first
-					});
-				}
-
-				return prev;
-			});
-
-			// Also update conversations (they're the same as contacts in this case)
-			setConversations(prev => {
-				const contactExists = prev.some(c => String(c.id) === otherUserId);
-
-				if (!contactExists) {
-					// Create optimistic placeholder contact with message info
-					const newSentViaStaffId = msg.sentViaStaffId || msg.sent_via_staff_id || msg.sentviastaffid;
-					let inferredSentViaStaffId = newSentViaStaffId;
-					if (!inferredSentViaStaffId && role === 'DOCTOR' && selectedStaffId) {
-						if (senderId === selectedStaffId || receiverId === selectedStaffId || viaStaffId === selectedStaffId) {
-							inferredSentViaStaffId = selectedStaffId;
-						}
-					}
-
-					const isMe = senderId === currentUserId;
-					const isLoggedAsTeam = role === 'DOCTOR' || role === 'STAFF';
-					const isTeamSender = isLoggedAsTeam && (
-						isMe || 
-						(selectedStaffId && senderId === selectedStaffId) ||
-						(senderRole === 'DOCTOR' || senderRole === 'STAFF')
+					return [placeholder, ...prev].sort((a, b) => 
+						new Date(b.lastMessageTime || 0).getTime() - new Date(a.lastMessageTime || 0).getTime()
 					);
-					const activeIdForCheck = options?.activeChatId || internalActiveChatRef.current;
-					const isActiveChat = activeIdForCheck && String(otherUserId) === String(activeIdForCheck);
-
-					const placeholderContact: Contact = {
-						id: otherUserId,
-						first_name: 'Loading',
-						last_name: '...',
-						email: '',
-						role: 'PATIENT' as ContactRole,
-						lastMessage: messageContent,
-						lastMessageTime: messageTime,
-						lastMessageSenderId: senderId,
-						lastMessageSenderRole: senderRole,
-						sentViaStaffId: inferredSentViaStaffId,
-						unreadCount: (isMe || isActiveChat) ? 0 : 1,
-					};
-
-					// Invalidate cache to force fresh fetch and then load in background without showing loading state
-					try { invalidateContactsCache(); } catch { }
-					load(true).catch(() => { }); // Silent background refresh
-
-					// Add placeholder and sort immediately to ensure newest at top
-					const updatedList = [placeholderContact, ...prev].sort((a, b) => {
-						const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
-						const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
-						return timeB - timeA; // Most recent first
-					});
-
-					return updatedList;
 				}
 
 				const updated = prev.map(updateContact);
+				return updated.sort((a, b) => 
+					new Date(b.lastMessageTime || 0).getTime() - new Date(a.lastMessageTime || 0).getTime()
+				);
+			};
 
-				// Check if anything actually changed by comparing the updated contact
-				const updatedContact = updated.find(c => String(c.id) === otherUserId);
-				const oldContact = prev.find(c => String(c.id) === otherUserId);
-
-				if (!updatedContact || !oldContact) {
-					return updated; // Safety fallback
-				}
-
-				const changed = updatedContact.lastMessage !== oldContact.lastMessage ||
-					updatedContact.lastMessageTime !== oldContact.lastMessageTime ||
-					updatedContact.lastMessageSenderId !== oldContact.lastMessageSenderId ||
-					updatedContact.sentViaStaffId !== oldContact.sentViaStaffId || // NEW: Check sentViaStaffId change
-					updatedContact.unreadCount !== oldContact.unreadCount;
-
-				// Sort by lastMessageTime to keep most recent at top
-				if (changed) {
-					return updated.sort((a, b) => {
-						const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
-						const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
-						return timeB - timeA; // Most recent first
-					});
-				}
-
-				return prev;
-			});
+			setContacts(updater);
+			setConversations(updater);
 		};
 
 		// Listen for socket connection and chat messages

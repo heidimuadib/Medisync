@@ -68,12 +68,47 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         const handleNewMessage = (msg: any) => {
             const senderId = String(msg.senderId);
             const receiverId = String(msg.receiverId);
+            const viaStaffId = String(msg.sentViaStaffId || msg.sent_via_staff_id || '');
             const currentUserId = String(user.id);
+            const senderRole = (msg.senderRole || msg.sender_role || '').toUpperCase();
+            const receiverRole = (msg.receiverRole || msg.receiver_role || '').toUpperCase();
+
+            console.log('📬 [ChatContext] New Message:', {
+                senderId, receiverId, senderRole, receiverRole, viaStaffId,
+                currentUser: { id: user.id, role: user.role }
+            });
 
             // Update conversation preview and unread count locally
             setConversations(prev => {
-                const contactId = senderId === currentUserId ? receiverId : senderId;
+                let contactId = senderId === currentUserId ? receiverId : senderId;
+                
+                const originalId = contactId;
+
+                // 💡 NEW Logic: If I am STAFF or DOCTOR, and this message involves a PATIENT, 
+                // the conversation "thread" is always with the PATIENT.
+                if (user.role === 'STAFF' || user.role === 'DOCTOR') {
+                    if (senderRole === 'PATIENT') contactId = senderId;
+                    else if (receiverRole === 'PATIENT') contactId = receiverId;
+                    else if (viaStaffId && viaStaffId !== 'undefined' && viaStaffId !== 'null') {
+                        // If it's sent via a staff member, the "other party" is the patient.
+                        // If I am that staff member, then the other party is whoever isn't me.
+                        if (viaStaffId === currentUserId) {
+                            contactId = senderId === currentUserId ? receiverId : senderId;
+                        } else {
+                            // If I am the doctor, the thread is with the patient (receiverId)
+                            contactId = receiverId;
+                        }
+                    }
+                }
+
+                // Final safety for Staff: If contactId is still a Doctor (detected by role), 
+                // we should probably NOT create a new thread for it.
+                if (user.role === 'STAFF' && senderRole === 'DOCTOR' && receiverRole === 'PATIENT') {
+                    contactId = receiverId;
+                }
+
                 const exists = prev.some(c => String(c.id) === contactId);
+                console.log(`🎯 [ChatContext] Routing: ${originalId} -> ${contactId} (Exists: ${exists})`);
                 const messageContent = msg.messageText || msg.content || (msg.imageUrl ? '📷 Image' : msg.fileUrl ? '📄 Attachment' : msg.audioUrl ? '🎤 Voice Message' : '');
                 const messageTime = msg.sent_at || msg.timestamp || new Date().toISOString();
 
@@ -81,10 +116,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                     return prev.map(c =>
                         String(c.id) === contactId ? {
                             ...c,
-                            unreadCount: receiverId === currentUserId ? (c.unreadCount || 0) + 1 : 0,
+                            unreadCount: (receiverId === currentUserId && senderRole !== 'DOCTOR' && senderRole !== 'STAFF') ? (c.unreadCount || 0) + 1 : 0,
                             lastMessage: messageContent,
                             lastMessageTime: messageTime,
-                            lastMessageSenderId: senderId
+                            lastMessageSenderId: senderId,
+                            lastMessageSenderRole: senderRole,
+                            sentViaStaffId: viaStaffId
                         } : c
                     ).sort((a, b) => {
                         const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
