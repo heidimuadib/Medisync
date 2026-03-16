@@ -434,7 +434,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				if (existsSimilar) return prev;
 
 				// 🚀 Mark incoming real-time message as read immediately if we're active receiver
-				const isIncoming = user && String(mapped.senderId) !== String(user.id) && mapped.recipientRole !== 'patient';
+				const isIncoming = user && String(mapped.senderId) !== String(user.id);
 				if (isIncoming && !markAsReadRef.current.has(mapped.id)) {
 					markAsRead(mapped.id);
 					markAsReadRef.current.add(mapped.id);

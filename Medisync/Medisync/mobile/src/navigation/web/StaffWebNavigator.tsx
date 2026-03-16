@@ -5,7 +5,7 @@ import { LucideIcon } from 'lucide-react-native';
 import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
-import { StaffMessagesScreen } from '../../screens/STAFF/messages';
+// Removed standalone messages screen
 import { StaffProfileScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
 import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
@@ -46,7 +46,7 @@ function NavigatorInner() {
   };
 
   const handleEndCall = () => {
-    setActiveScreen('messages');
+    setActiveScreen('queue');
     setCallParams(null);
   };
 
@@ -55,7 +55,7 @@ function NavigatorInner() {
 
   if (activeScreen === 'call' && callParams) {
     const handleEndCall = () => {
-      setActiveScreen('messages' as any);
+      setActiveScreen('queue' as any);
       setCallParams(null);
     };
     componentProps = {
@@ -71,6 +71,21 @@ function NavigatorInner() {
       }
     };
   }
+
+  // Listen for custom event to open dropdown
+  React.useEffect(() => {
+    const handleOpenDropdown = () => {
+      setShowMessagesDropdown(true);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('openMessagesDropdown', handleOpenDropdown);
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('openMessagesDropdown', handleOpenDropdown);
+      }
+    };
+  }, []);
 
   const handleLogout = async () => {
     const confirmed = window.confirm('Are you sure you want to logout?');
@@ -206,8 +221,6 @@ function NavigatorInner() {
           <StaffCallScreen
             {...componentProps}
           />
-        ) : activeScreen === 'messages' ? (
-          <StaffMessagesScreen onNavigateToCall={handleNavigateToCall} />
         ) : (
           <ActiveComponent {...componentProps} />
         )}

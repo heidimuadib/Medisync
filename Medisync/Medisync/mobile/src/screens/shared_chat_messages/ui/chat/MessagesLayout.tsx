@@ -210,31 +210,46 @@ export default function MessagesLayout(props: Props) {
                   <Text style={[
                       styles.name,
                       (() => {
-                        const isFromPatient = item.lastMessageSenderId && String(item.lastMessageSenderId) === String(item.id);
-                        const isLoggedAsTeam = currentUserRole === 'DOCTOR' || currentUserRole === 'STAFF';
+                        const sId = String(item.lastMessageSenderId || '');
+                        const pId = String(item.id || '');
+                        const currId = String(currentUserId || '');
+                        const cRole = String(currentUserRole || '').toUpperCase();
                         
-                        // If it's NOT from the patient and I'm a team member, it MUST be from the team (outgoing)
-                        const isOutgoing = isLoggedAsTeam && !isFromPatient;
-                        const hasUnread = item.unreadCount > 0 && !isOutgoing;
+                        const isLoggedAsTeam = cRole === 'DOCTOR' || cRole === 'STAFF';
                         
-                        return (hasUnread || !isOutgoing) ? styles.contactNameUnread : styles.contactNameRead;
+                        // It's outgoing if I sent it (my id matches sender id)
+                        // OR if I am a team member and the message was NOT sent by the patient.
+                        const isOutgoing = (currId !== '' && sId === currId) || (isLoggedAsTeam && sId !== '' && sId !== pId);
+                        
+                        // ONLY highlight as unread if there's actually an unread count and I didn't send it.
+                        const showAsUnread = (item.unreadCount > 0) && !isOutgoing;
+                        
+                        return showAsUnread ? styles.contactNameUnread : styles.contactNameRead;
                       })()
                   ]} numberOfLines={1}>
                     {item.first_name || 'Unknown'} {item.last_name || ''}
                   </Text>
                   {item.lastMessage ? (
                     <Text style={(() => {
-                      const isFromPatient = item.lastMessageSenderId && String(item.lastMessageSenderId) === String(item.id);
-                      const isLoggedAsTeam = currentUserRole === 'DOCTOR' || currentUserRole === 'STAFF';
-                      const isOutgoing = isLoggedAsTeam && !isFromPatient;
-                      const hasUnread = item.unreadCount > 0 && !isOutgoing;
+                      const sId = String(item.lastMessageSenderId || '');
+                      const pId = String(item.id || '');
+                      const currId = String(currentUserId || '');
+                      const cRole = String(currentUserRole || '').toUpperCase();
+                      const isLoggedAsTeam = cRole === 'DOCTOR' || cRole === 'STAFF';
                       
-                      return (hasUnread || !isOutgoing) ? styles.contactLastMessageUnread : styles.contactLastMessageRead;
+                      const isOutgoing = (currId !== '' && sId === currId) || (isLoggedAsTeam && sId !== '' && sId !== pId);
+                      const showAsUnread = (item.unreadCount > 0) && !isOutgoing;
+                      
+                      return showAsUnread ? styles.contactLastMessageUnread : styles.contactLastMessageRead;
                     })()} numberOfLines={1}>
                       {(() => {
-                        const isFromPatient = item.lastMessageSenderId && String(item.lastMessageSenderId) === String(item.id);
-                        const isLoggedAsTeam = currentUserRole === 'DOCTOR' || currentUserRole === 'STAFF';
-                        const isOutgoing = isLoggedAsTeam && !isFromPatient;
+                        const sId = String(item.lastMessageSenderId || '');
+                        const pId = String(item.id || '');
+                        const currId = String(currentUserId || '');
+                        const cRole = String(currentUserRole || '').toUpperCase();
+                        const isLoggedAsTeam = cRole === 'DOCTOR' || cRole === 'STAFF';
+                        
+                        const isOutgoing = (currId !== '' && sId === currId) || (isLoggedAsTeam && sId !== '' && sId !== pId);
                         return isOutgoing ? `You: ${item.lastMessage}` : item.lastMessage;
                       })()}
                     </Text>

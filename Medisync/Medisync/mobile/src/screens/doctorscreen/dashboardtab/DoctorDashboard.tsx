@@ -94,7 +94,12 @@ export default function DoctorDashboard() {
                   onNextPatient={() => navigation.navigate('Queue')}
                   onAddPrescription={() => navigation.navigate('Appointments')}
                   onViewHistory={() => navigation.navigate('Patients')}
-                  onStartConsultation={() => navigation.navigate('Messages')}
+                  onStartConsultation={() => {
+                    // Trigger custom event to open dropdown
+                    if (typeof window !== 'undefined') {
+                      window.dispatchEvent(new Event('openMessagesDropdown'));
+                    }
+                  }}
                 />
               </>
             )}
@@ -134,7 +139,11 @@ export default function DoctorDashboard() {
             onNextPatient={() => navigation.navigate('Queue')}
             onAddPrescription={() => navigation.navigate('Appointments')}
             onViewHistory={() => navigation.navigate('Patients')}
-            onStartConsultation={() => navigation.navigate('Messages')}
+            onStartConsultation={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('openMessagesDropdown'));
+              }
+            }}
           />
         </ScrollView>
       )}

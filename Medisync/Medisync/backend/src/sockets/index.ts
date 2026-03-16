@@ -216,6 +216,35 @@ export default function registerSocketHandlers(io: Server) {
           return;
         }
 
+        // RESOLVE receiverId to underlying User ID
+        try {
+          const userCheck = await pool.query('SELECT id FROM users WHERE id = $1', [receiverId]);
+          if (userCheck.rows.length === 0) {
+            // Check Staff
+            const staffCheck = await pool.query('SELECT user_id FROM staff WHERE id = $1', [receiverId]);
+            if (staffCheck.rows.length > 0) {
+              console.log(`✅ Resolved Receiver Staff ID ${receiverId} to User ID ${staffCheck.rows[0].user_id}`);
+              receiverId = staffCheck.rows[0].user_id;
+            } else {
+              // Check Doctors
+              const doctorCheck = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [receiverId]);
+              if (doctorCheck.rows.length > 0) {
+                console.log(`✅ Resolved Receiver Doctor ID ${receiverId} to User ID ${doctorCheck.rows[0].user_id}`);
+                receiverId = doctorCheck.rows[0].user_id;
+              } else {
+                // Check Patients
+                const patientCheck = await pool.query('SELECT user_id FROM patients WHERE id = $1', [receiverId]);
+                if (patientCheck.rows.length > 0) {
+                  console.log(`✅ Resolved Receiver Patient ID ${receiverId} to User ID ${patientCheck.rows[0].user_id}`);
+                  receiverId = patientCheck.rows[0].user_id;
+                }
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('⚠️ Error resolving receiverId for message:', err);
+        }
+
         console.log('✅ Authenticated user, proceeding to save message. SenderId:', senderId, 'ReceiverId:', receiverId);
 
         // Get sender's and receiver's roles for proper recipient logic (declare outside transaction)
@@ -499,22 +528,37 @@ export default function registerSocketHandlers(io: Server) {
     socket.on('chat:read', async ({ messageId, roomId }: any) => {
       if (!user) return;
       try {
-        console.log(`[Socket] chat:read event: User ${user.id} in room ${roomId}`);
+        console.log(`[Socket] chat:read event: User ${user.id} (${user.role}) in room ${roomId}`);
 
-        // Mark all messages as read for this user in this room
-        // Support both formats: chat_UUID1_UUID2 (mobile) or user:A-user:B (web/legacy)
         let otherUserId: string | undefined;
         
         if (roomId && typeof roomId === 'string') {
+          // Identify participants in the room name
+          let participants: string[] = [];
           if (roomId.startsWith('chat_')) {
-            // Format: chat_UUID1_UUID2
-            const parts = roomId.replace('chat_', '').split('_');
-            otherUserId = parts.find(p => p !== String(user.id));
+            participants = roomId.replace('chat_', '').split('_');
           } else {
-            // Format: user:A-user:B or legacy formats
-            const participants = roomId.split('-').map(p => p.replace('user:', ''));
-            otherUserId = participants.find(p => p !== String(user.id));
+            participants = roomId.split('-').map(p => p.replace('user:', ''));
           }
+
+          // Resolve ALL participants to their underlying User IDs to find the OTHER person
+          const resolvedParticipants = await Promise.all(participants.map(async (pid) => {
+            try {
+              const uCheck = await pool.query('SELECT id FROM users WHERE id = $1', [pid]);
+              if (uCheck.rows.length > 0) return String(uCheck.rows[0].id).toLowerCase();
+              const sCheck = await pool.query('SELECT user_id FROM staff WHERE id = $1', [pid]);
+              if (sCheck.rows.length > 0) return String(sCheck.rows[0].user_id).toLowerCase();
+              const dCheck = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [pid]);
+              if (dCheck.rows.length > 0) return String(dCheck.rows[0].user_id).toLowerCase();
+              const pCheck = await pool.query('SELECT user_id FROM patients WHERE id = $1', [pid]);
+              if (pCheck.rows.length > 0) return String(pCheck.rows[0].user_id).toLowerCase();
+              return pid.toLowerCase();
+            } catch { return pid.toLowerCase(); }
+          }));
+
+          const currentUserId = String(user.id).toLowerCase();
+          otherUserId = resolvedParticipants.find(p => p !== currentUserId);
+          console.log(`[Socket] chat:read - Identified otherUserId: ${otherUserId} from participants: ${resolvedParticipants.join(', ')}`);
         }
 
         if (!otherUserId) {
@@ -522,12 +566,15 @@ export default function registerSocketHandlers(io: Server) {
           return;
         }
 
-        // Start transaction for shared read state
         const client = await pool.connect();
         try {
           await client.query('BEGIN');
 
-          // 1. Mark my own records as read
+          // 1. Mark my own records as read in this conversation thread
+          // We mark messages where I am a recipient AND the chat partner is either:
+          // - The sender
+          // - The 'sent via' staff member
+          // - Also a recipient (part of the same thread)
           await client.query(`
             UPDATE message_recipients 
             SET is_read = true, read_at = NOW() 
@@ -535,45 +582,31 @@ export default function registerSocketHandlers(io: Server) {
             AND is_read = false
             AND message_id IN (
               SELECT m.id FROM messages m
-              JOIN message_recipients mr ON m.id = mr.message_id
-              WHERE mr.user_id = $2
+              LEFT JOIN message_recipients mr2 ON m.id = mr2.message_id
+              WHERE (m.sender_id = $2 OR m.sent_via_staff_id = $2 OR mr2.user_id = $2)
             )
           `, [user.id, otherUserId]);
 
-          // 2. SHARED READ STATE: If I am a DOCTOR, also mark for STAFF I'm aliasing (if applicable)
-          // Since we might not know which specific staff right now, we can check messages sent to this doctor 
-          // that were also sent to a staff member in the same transaction.
-          // For simplicity, for now, let's mark all related recipients as read if the doctor reads it.
-          if (user.role === 'DOCTOR') {
+          // 2. SHARED READ STATE: If I am a DOCTOR/STAFF, also mark for my teammates
+          if (user.role === 'DOCTOR' || user.role === 'STAFF') {
             await client.query(`
                UPDATE message_recipients
                SET is_read = true, read_at = NOW()
                WHERE is_read = false
-               AND user_id IN (SELECT id FROM users WHERE role = 'STAFF')
+               AND user_id IN (SELECT id FROM users WHERE role IN ('STAFF', 'DOCTOR'))
                AND message_id IN (
                   SELECT m.id FROM messages m
                   JOIN message_recipients mr_me ON m.id = mr_me.message_id AND mr_me.user_id = $1
-                  JOIN message_recipients mr_target ON m.id = mr_target.message_id AND mr_target.user_id = $2
-               )
-             `, [user.id, otherUserId]);
-          }
-
-          // 3. Similarly for STAFF -> DOCTOR
-          if (user.role === 'STAFF') {
-            await client.query(`
-               UPDATE message_recipients
-               SET is_read = true, read_at = NOW()
-               WHERE is_read = false
-               AND user_id IN (SELECT id FROM users WHERE role = 'DOCTOR')
-               AND message_id IN (
-                  SELECT m.id FROM messages m
-                  JOIN message_recipients mr_me ON m.id = mr_me.message_id AND mr_me.user_id = $1
-                  JOIN message_recipients mr_target ON m.id = mr_target.message_id AND mr_target.user_id = $2
+                  WHERE (m.sender_id = $2 OR m.sent_via_staff_id = $2 OR EXISTS (
+                    SELECT 1 FROM message_recipients mr_target 
+                    WHERE mr_target.message_id = m.id AND mr_target.user_id = $2
+                  ))
                )
              `, [user.id, otherUserId]);
           }
 
           await client.query('COMMIT');
+          console.log(`[Socket] chat:read - Successfully marked messages as read for User ${user.id} in conversation with ${otherUserId}`);
         } catch (e) {
           await client.query('ROLLBACK');
           throw e;
@@ -581,13 +614,8 @@ export default function registerSocketHandlers(io: Server) {
           client.release();
         }
 
-        // Emit read receipt to the room
-        console.log(`[Socket] Broadcasting read receipt to room ${roomId}`);
         io.to(roomId).emit('chat:read_receipt', { messageId, roomId, userId: user.id });
-
-        // Also notify the other participant specifically in case they're not in the room
         io.to(`user:${otherUserId}`).emit('chat:read_receipt', { messageId, roomId, userId: user.id });
-
       } catch (error) {
         console.error('Error handling chat:read:', error);
       }

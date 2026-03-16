@@ -243,7 +243,7 @@ export function useContacts(options: ContactsFetchOptions) {
 					const isMe = senderId === currentUserId;
 					const activeIdForCheck = options?.activeChatId || internalActiveChatRef.current;
 					const isActiveChat = activeIdForCheck && String(otherUserId) === String(activeIdForCheck);
-					const isSentByTeam = senderRole === 'DOCTOR' || senderRole === 'STAFF';
+					const isTeamMessageToTeam = (role === 'DOCTOR' || role === 'STAFF') && (senderRole === 'DOCTOR' || senderRole === 'STAFF');
 
 					return {
 						...contact,
@@ -252,7 +252,7 @@ export function useContacts(options: ContactsFetchOptions) {
 						lastMessageSenderId: senderId,
 						lastMessageSenderRole: senderRole,
 						sentViaStaffId: finalSentViaStaffId,
-						unreadCount: (isMe || isSentByTeam || isActiveChat) ? 0 : (Number(contact.unreadCount ?? 0) + 1),
+						unreadCount: (isMe || isTeamMessageToTeam || isActiveChat) ? 0 : (Number(contact.unreadCount ?? 0) + 1),
 					};
 				}
 				return contact;

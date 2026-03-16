@@ -13,7 +13,7 @@ import { useChatContext } from '../../context/ChatContext';
 // Import screens
 import DoctorDashboard from '../../screens/doctorscreen/dashboardtab/DoctorDashboard';
 import DoctorScheduleScreen from '../../screens/doctorscreen/appointmentsTab/AppointmentsScreen';
-import DoctorMessagesScreen from '../../screens/doctorscreen/messagesTab/MessagesScreen';
+// Import screens
 import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
 import DoctorQueueScreen from '../../screens/doctorscreen/queuetab/QueueScreen.web';
 import ProfileScreen from '../../screens/sharedprofile/ProfileScreen';
@@ -37,7 +37,6 @@ const allMenuItems: MenuItem[] = [
 const bottomNavItems: MenuItem[] = allMenuItems;
 
 function NavigatorInner() {
-  const [isChatActive, setIsChatActive] = useState(false);
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
@@ -54,7 +53,7 @@ function NavigatorInner() {
     ActiveComponent = DoctorCallScreen;
     const handleEndCall = () => {
       setCallParams(null);
-      setActiveScreen('messages' as any);
+      setActiveScreen('dashboard' as any);
     };
     componentProps = {
       route: {
@@ -79,17 +78,22 @@ function NavigatorInner() {
   const profileInitial = ((user?.first_name || user?.email || 'D')[0] || 'D').toUpperCase();
   const profilePictureUrl = getProfilePictureUrl(user?.profile_picture_url);
 
-  // Handle chat mode changes
-  const handleChatModeChange = (chatActive: boolean) => {
-    setIsChatActive(chatActive);
-  };
+  // Chat mode is now fully handled by floating components
 
-  // Reset chat mode when navigating away from messages
+  // Listen for custom event to open dropdown
   useEffect(() => {
-    if (activeScreen !== 'messages') {
-      setIsChatActive(false);
+    const handleOpenDropdown = () => {
+      setShowMessagesDropdown(true);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('openMessagesDropdown', handleOpenDropdown);
     }
-  }, [activeScreen]);
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('openMessagesDropdown', handleOpenDropdown);
+      }
+    };
+  }, []);
 
   const handleLogout = async () => {
     // Use web-compatible confirmation dialog
@@ -222,18 +226,13 @@ function NavigatorInner() {
         style={[
           styles.main,
           isMobile && styles.mobileMain,
-          isMobile && isChatActive && styles.mobileMainChat,
           !isMobile && styles.desktopMain
         ]}>
-        {activeScreen === 'messages' ? (
-          <DoctorMessagesScreen onChatModeChange={handleChatModeChange} />
-        ) : (
-          <ActiveComponent {...componentProps} />
-        )}
+        <ActiveComponent {...componentProps} />
       </View>
 
       {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
-      {isMobile && !isChatActive && activeScreen !== 'call' && (
+      {isMobile && activeScreen !== 'call' && (
         <View style={styles.bottomNav}>
           {bottomNavItems.map((item) => {
             const Icon = item.icon;

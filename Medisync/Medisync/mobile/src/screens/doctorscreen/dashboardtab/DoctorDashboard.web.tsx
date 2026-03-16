@@ -99,7 +99,11 @@ export default function DoctorDashboard() {
                 onNextPatient={() => navigate('/queue')}
                 onAddPrescription={() => navigate('/appointments')}
                 onViewHistory={() => navigate('/patients')}
-                onStartConsultation={() => navigate('/messages')}
+                onStartConsultation={() => {
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event('openMessagesDropdown'));
+                  }
+                }}
               />
             </>
           ) : (
@@ -117,7 +121,11 @@ export default function DoctorDashboard() {
                 onNextPatient={() => navigate('/queue')}
                 onAddPrescription={() => navigate('/appointments')}
                 onViewHistory={() => navigate('/patients')}
-                onStartConsultation={() => navigate('/messages')}
+                onStartConsultation={() => {
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event('openMessagesDropdown'));
+                  }
+                }}
               />
             </>
           )}

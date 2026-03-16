@@ -113,17 +113,24 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 const messageTime = msg.sent_at || msg.timestamp || new Date().toISOString();
 
                 if (exists) {
-                    return prev.map(c =>
-                        String(c.id) === contactId ? {
-                            ...c,
-                            unreadCount: (receiverId === currentUserId && senderRole !== 'DOCTOR' && senderRole !== 'STAFF') ? (c.unreadCount || 0) + 1 : 0,
-                            lastMessage: messageContent,
-                            lastMessageTime: messageTime,
-                            lastMessageSenderId: senderId,
-                            lastMessageSenderRole: senderRole,
-                            sentViaStaffId: viaStaffId
-                        } : c
-                    ).sort((a, b) => {
+                    return prev.map(c => {
+                        if (String(c.id) === contactId) {
+                            const isFromMe = String(senderId) === String(currentUserId);
+                            const isTeamMessageToTeam = (user.role === 'DOCTOR' || user.role === 'STAFF') && (senderRole === 'DOCTOR' || senderRole === 'STAFF');
+                            const shouldClearUnread = isFromMe || isTeamMessageToTeam;
+                            
+                            return {
+                                ...c,
+                                unreadCount: shouldClearUnread ? 0 : (c.unreadCount || 0) + 1,
+                                lastMessage: messageContent,
+                                lastMessageTime: messageTime,
+                                lastMessageSenderId: senderId,
+                                lastMessageSenderRole: senderRole,
+                                sentViaStaffId: viaStaffId
+                            };
+                        }
+                        return c;
+                    }).sort((a, b) => {
                         const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
                         const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
                         return timeB - timeA;

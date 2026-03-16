@@ -342,7 +342,7 @@ router.get('/doctors/conversations', protect, async (req: any, res: any) => {
 
     // Updated to use NEW clean database structure with message_recipients
     const { rows } = await pool.query(`
-      SELECT d.id, d.first_name, d.last_name, u.email, u.profile_picture_url,
+      SELECT d.id, u.id as user_id, d.first_name, d.last_name, u.email, u.profile_picture_url,
         m.content as lastMessage, m.created_at as lastMessageTime, 
         m.sender_id as lastMessageSenderId, m.sent_via_staff_id,
         m.audio_url, m.image_url, m.file_url
@@ -384,7 +384,7 @@ router.get('/staff/conversations', protect, async (req: any, res: any) => {
 
     // Fetch staff members who have conversations with this patient
     const { rows } = await pool.query(`
-      SELECT s.id, s.first_name, s.last_name, u.email, u.profile_picture_url,
+      SELECT s.id, u.id as user_id, s.first_name, s.last_name, u.email, u.profile_picture_url,
         m.content as lastMessage, m.created_at as lastMessageTime, 
         m.sender_id as lastMessageSenderId, m.sent_via_staff_id,
         m.audio_url, m.image_url, m.file_url,
@@ -540,7 +540,7 @@ router.get('/patients/conversations', protect, async (req: any, res: any) => {
     // Get conversations with PRIMARY patients only (relationship_to_user = 'SELF')
     // This ensures we show the account holder's name, not dependent names
     const { rows } = await pool.query(
-      `SELECT p.id, p.first_name, p.last_name, u.email, u.profile_picture_url,
+      `SELECT p.id, u.id as user_id, p.first_name, p.last_name, u.email, u.profile_picture_url,
               lm.content AS lastMessage, lm.created_at AS lastMessageTime,
               lm.sender_id AS lastMessageSenderId,
               lm.sent_via_staff_id, lm.sent_by_doctor_id, lm.last_sender_name,
