@@ -10,6 +10,7 @@ import {
     Platform,
     Linking,
     Alert,
+    Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Message } from '../../types/chat.types';
@@ -66,162 +67,206 @@ export default function ConversationDetails({
 
     if (!isVisible) return null;
 
-    return (
-        <View style={styles.fullscreen}>
-            {/* Header */}
-            <View style={styles.header}>
-                <TouchableOpacity onPress={onClose} style={styles.backBtn}>
-                    <Ionicons name="arrow-back" size={24} color="#0084ff" />
+    const renderHeader = () => (
+        <View style={styles.header}>
+            <View style={styles.headerTop}>
+                <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                    <Ionicons name="close" size={24} color="#64748b" />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Conversation Details</Text>
+                <Text style={styles.headerTitle}>Shared Content</Text>
+                <View style={{ width: 40 }} /> 
             </View>
 
-            <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-                {/* Profile Info */}
-                <View style={styles.profileSection}>
-                    <View style={styles.avatarWrap}>
-                        {contactAvatar ? (
-                            <Image source={{ uri: contactAvatar }} style={styles.avatarImage} />
-                        ) : (
-                            <View style={styles.avatarPlaceholder}>
-                                <Ionicons name="person" size={48} color="#9ca3af" />
+            <View style={styles.profileSummary}>
+                <View style={styles.avatarWrap}>
+                    {contactAvatar ? (
+                        <Image source={{ uri: contactAvatar }} style={styles.avatarImage} />
+                    ) : (
+                        <View style={styles.avatarPlaceholder}>
+                            <Text style={styles.avatarInitial}>{contactName?.charAt(0).toUpperCase()}</Text>
+                        </View>
+                    )}
+                </View>
+                <View style={styles.profileInfo}>
+                    <Text style={styles.profileName} numberOfLines={1}>{contactName}</Text>
+                    <Text style={styles.profileStatus}>Contact Info & Media</Text>
+                </View>
+            </View>
+        </View>
+    );
+
+    const renderTabs = () => (
+        <View style={styles.tabContainer}>
+            <View style={styles.tabPill}>
+                <TouchableOpacity
+                    onPress={() => setActiveTab('media')}
+                    style={[styles.tab, activeTab === 'media' && styles.activeTab]}
+                >
+                    <Ionicons name="images" size={16} color={activeTab === 'media' ? '#fff' : '#64748b'} />
+                    <Text style={[styles.tabText, activeTab === 'media' && styles.activeTabText]}>Media</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    onPress={() => setActiveTab('files')}
+                    style={[styles.tab, activeTab === 'files' && styles.activeTab]}
+                >
+                    <Ionicons name="document-attach" size={16} color={activeTab === 'files' ? '#fff' : '#64748b'} />
+                    <Text style={[styles.tabText, activeTab === 'files' && styles.activeTabText]}>Files</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    onPress={() => setActiveTab('links')}
+                    style={[styles.tab, activeTab === 'links' && styles.activeTab]}
+                >
+                    <Ionicons name="link" size={16} color={activeTab === 'links' ? '#fff' : '#64748b'} />
+                    <Text style={[styles.tabText, activeTab === 'links' && styles.activeTabText]}>Links</Text>
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+
+    return (
+        <View style={styles.fullscreen}>
+            <TouchableOpacity 
+                activeOpacity={1} 
+                style={styles.backdrop} 
+                onPress={onClose} 
+            />
+            <Animated.View style={styles.panel}>
+                {renderHeader()}
+                {renderTabs()}
+
+                <ScrollView 
+                    style={styles.content} 
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={{ paddingBottom: 40 }}
+                >
+                    <View style={styles.sectionContent}>
+                        {activeTab === 'media' && (
+                            <View style={styles.mediaGrid}>
+                                {media.length > 0 ? (
+                                    media.map((item, idx) => (
+                                        <TouchableOpacity
+                                            key={item.id + idx}
+                                            style={styles.mediaItem}
+                                            onPress={() => {
+                                                const url = resolveMediaUrl(item.imageUrl || item.videoUrl);
+                                                if (url) {
+                                                    if (item.imageUrl) {
+                                                        setPreviewImage(url);
+                                                    } else {
+                                                        Linking.openURL(url);
+                                                    }
+                                                }
+                                            }}
+                                        >
+                                            {item.imageUrl ? (
+                                                <Image
+                                                    source={{ uri: resolveMediaUrl(item.imageUrl) || '' }}
+                                                    style={styles.mediaThumb}
+                                                    resizeMode="cover"
+                                                />
+                                            ) : (
+                                                <View style={styles.videoPlaceholder}>
+                                                    <View style={styles.videoOverlay}>
+                                                        <Ionicons name="play-circle" size={32} color="white" />
+                                                    </View>
+                                                    <Image
+                                                        source={{ uri: resolveMediaUrl(item.videoUrl) }}
+                                                        style={styles.mediaThumb}
+                                                        resizeMode="cover"
+                                                    />
+                                                </View>
+                                            )}
+                                        </TouchableOpacity>
+                                    ))
+                                ) : (
+                                    <View style={styles.emptyContainer}>
+                                        <Ionicons name="image-outline" size={48} color="#e2e8f0" />
+                                        <Text style={styles.emptyText}>No shared media</Text>
+                                    </View>
+                                )}
+                            </View>
+                        )}
+
+                        {activeTab === 'files' && (
+                            <View style={styles.list}>
+                                {files.length > 0 ? (
+                                    files.map((item, idx) => (
+                                        <TouchableOpacity
+                                            key={item.id + idx}
+                                            style={styles.fileCard}
+                                            onPress={() => {
+                                                const url = resolveMediaUrl(item.fileUrl);
+                                                if (url) {
+                                                    if (Platform.OS === 'web') {
+                                                        window.open(url, '_blank');
+                                                    } else {
+                                                        Alert.alert(
+                                                            'Download Document',
+                                                            `Do you want to download and open "${item.fileName || 'this document'}"?`,
+                                                            [
+                                                                { text: 'Cancel', style: 'cancel' },
+                                                                { text: 'Open', onPress: () => Linking.openURL(url) }
+                                                            ]
+                                                        );
+                                                    }
+                                                }
+                                            }}
+                                        >
+                                            <View style={styles.fileIconBox}>
+                                                <Ionicons name="document-text" size={24} color="#0084ff" />
+                                            </View>
+                                            <View style={styles.fileInfo}>
+                                                <Text style={styles.fileName} numberOfLines={1}>
+                                                    {item.fileName || 'Document'}
+                                                </Text>
+                                                <Text style={styles.fileMeta}>
+                                                    {new Date(item.timestamp).toLocaleDateString()}
+                                                </Text>
+                                            </View>
+                                            <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+                                        </TouchableOpacity>
+                                    ))
+                                ) : (
+                                    <View style={styles.emptyContainer}>
+                                        <Ionicons name="document-outline" size={48} color="#e2e8f0" />
+                                        <Text style={styles.emptyText}>No shared files</Text>
+                                    </View>
+                                )}
+                            </View>
+                        )}
+
+                        {activeTab === 'links' && (
+                            <View style={styles.list}>
+                                {links.length > 0 ? (
+                                    links.map((link, idx) => (
+                                        <TouchableOpacity
+                                            key={idx}
+                                            style={styles.linkCard}
+                                            onPress={() => Linking.openURL(link.url)}
+                                        >
+                                            <View style={styles.linkIconBox}>
+                                                <Ionicons name="link-outline" size={20} color="#0084ff" />
+                                            </View>
+                                            <View style={styles.linkInfo}>
+                                                <Text style={styles.linkUrl} numberOfLines={1}>
+                                                    {link.url}
+                                                </Text>
+                                                <Text style={styles.fileMeta}>Shared on {new Date(link.timestamp).toLocaleDateString()}</Text>
+                                            </View>
+                                            <Ionicons name="open-outline" size={16} color="#94a3b8" />
+                                        </TouchableOpacity>
+                                    ))
+                                ) : (
+                                    <View style={styles.emptyContainer}>
+                                        <Ionicons name="link-outline" size={48} color="#e2e8f0" />
+                                        <Text style={styles.emptyText}>No shared links</Text>
+                                    </View>
+                                )}
                             </View>
                         )}
                     </View>
-                    <Text style={styles.profileName}>{contactName}</Text>
-                </View>
-
-                {/* Tab Switcher */}
-                <View style={styles.tabContainer}>
-                    <TouchableOpacity
-                        onPress={() => setActiveTab('media')}
-                        style={[styles.tab, activeTab === 'media' && styles.activeTab]}
-                    >
-                        <Text style={[styles.tabText, activeTab === 'media' && styles.activeTabText]}>Media</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        onPress={() => setActiveTab('files')}
-                        style={[styles.tab, activeTab === 'files' && styles.activeTab]}
-                    >
-                        <Text style={[styles.tabText, activeTab === 'files' && styles.activeTabText]}>Files</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        onPress={() => setActiveTab('links')}
-                        style={[styles.tab, activeTab === 'links' && styles.activeTab]}
-                    >
-                        <Text style={[styles.tabText, activeTab === 'links' && styles.activeTabText]}>Links</Text>
-                    </TouchableOpacity>
-                </View>
-
-                {/* Content Section */}
-                <View style={styles.sectionContent}>
-                    {activeTab === 'media' && (
-                        <View style={styles.mediaGrid}>
-                            {media.length > 0 ? (
-                                media.map((item, idx) => (
-                                    <TouchableOpacity
-                                        key={item.id + idx}
-                                        style={styles.mediaItem}
-                                        onPress={() => {
-                                            const url = resolveMediaUrl(item.imageUrl || item.videoUrl);
-                                            if (url) {
-                                                if (item.imageUrl) {
-                                                    setPreviewImage(url);
-                                                } else {
-                                                    Linking.openURL(url);
-                                                }
-                                            }
-                                        }}
-                                    >
-                                        {item.imageUrl ? (
-                                            <Image
-                                                source={{ uri: resolveMediaUrl(item.imageUrl) || '' }}
-                                                style={styles.mediaThumb}
-                                                resizeMode="cover"
-                                            />
-                                        ) : (
-                                            <View style={styles.videoPlaceholder}>
-                                                <Ionicons name="play-circle" size={32} color="white" />
-                                            </View>
-                                        )}
-                                    </TouchableOpacity>
-                                ))
-                            ) : (
-                                <Text style={styles.emptyText}>No shared media</Text>
-                            )}
-                        </View>
-                    )}
-
-                    {activeTab === 'files' && (
-                        <View style={styles.list}>
-                            {files.length > 0 ? (
-                                files.map((item, idx) => (
-                                    <TouchableOpacity
-                                        key={item.id + idx}
-                                        style={[styles.listItem, { backgroundColor: '#f9fafb', padding: 12, borderRadius: 12, marginBottom: 8, borderBottomWidth: 0 }]}
-                                        onPress={() => {
-                                            const url = resolveMediaUrl(item.fileUrl);
-                                            if (url) {
-                                                if (Platform.OS === 'web') {
-                                                    window.open(url, '_blank');
-                                                } else {
-                                                    Alert.alert(
-                                                        'Download Document',
-                                                        `Do you want to download and open "${item.fileName || 'this document'}" outside the app?`,
-                                                        [
-                                                            { text: 'Cancel', style: 'cancel' },
-                                                            { text: 'Download / Open', onPress: () => Linking.openURL(url) }
-                                                        ]
-                                                    );
-                                                }
-                                            }
-                                        }}
-                                    >
-                                        <View style={[styles.fileIcon, { backgroundColor: '#e0f2fe' }]}>
-                                            <Ionicons name={
-                                                String(item.fileName || '').toLowerCase().endsWith('.pdf') ? "document-text" : "document-attach"
-                                            } size={24} color="#0084ff" />
-                                        </View>
-                                        <View style={{ flex: 1, marginLeft: 12 }}>
-                                            <Text style={[styles.fileName, { fontWeight: '700', marginLeft: 0 }]} numberOfLines={1}>
-                                                {item.fileName || 'Attached file'}
-                                            </Text>
-                                            <Text style={{ fontSize: 11, color: '#6b7280', marginTop: 2 }}>
-                                                {(item.fileName?.split('.').pop()?.toUpperCase() || 'FILE')} • Tap to view/download
-                                            </Text>
-                                        </View>
-                                    </TouchableOpacity>
-                                ))
-                            ) : (
-                                <Text style={styles.emptyText}>No shared files</Text>
-                            )}
-                        </View>
-                    )}
-
-                    {activeTab === 'links' && (
-                        <View style={styles.list}>
-                            {links.length > 0 ? (
-                                links.map((link, idx) => (
-                                    <TouchableOpacity
-                                        key={idx}
-                                        style={styles.listItem}
-                                        onPress={() => Linking.openURL(link.url)}
-                                    >
-                                        <View style={styles.linkIcon}>
-                                            <Ionicons name="link" size={24} color="#0084ff" />
-                                        </View>
-                                        <Text style={styles.linkUrl} numberOfLines={1}>
-                                            {link.url}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))
-                            ) : (
-                                <Text style={styles.emptyText}>No shared links</Text>
-                            )}
-                        </View>
-                    )}
-                </View>
-            </ScrollView>
+                </ScrollView>
+            </Animated.View>
         </View>
     );
 }
@@ -233,80 +278,147 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'white',
-        zIndex: 1000,
+        zIndex: 2000,
+        justifyContent: 'flex-end', // For mobile feel, slide from bottom
+        flexDirection: Platform.OS === 'web' ? 'row' : 'column',
+        alignItems: Platform.OS === 'web' ? 'stretch' : 'flex-end',
+    },
+    backdrop: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(0,0,0,0.4)',
+    },
+    panel: {
+        width: Platform.OS === 'web' ? 380 : '100%',
+        height: Platform.OS === 'web' ? '100%' : '85%',
+        backgroundColor: '#fff',
+        borderTopLeftRadius: Platform.OS === 'web' ? 0 : 24,
+        borderTopRightRadius: Platform.OS === 'web' ? 0 : 24,
+        shadowColor: '#000',
+        shadowOffset: { width: -2, height: 0 },
+        shadowOpacity: 0.1,
+        shadowRadius: 10,
+        elevation: 20,
+        overflow: 'hidden',
     },
     header: {
+        paddingTop: Platform.OS === 'ios' ? 20 : 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f1f5f9',
+    },
+    headerTop: {
         flexDirection: 'row',
         alignItems: 'center',
-        height: 56,
+        justifyContent: 'space-between',
         paddingHorizontal: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f3f4f6',
+        height: 50,
     },
-    backBtn: {
-        marginRight: 16,
+    closeBtn: {
+        width: 40,
+        height: 40,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderRadius: 20,
     },
     headerTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    profileSummary: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 16,
+        paddingTop: 8,
+    },
+    avatarWrap: {
+        width: 54,
+        height: 54,
+        borderRadius: 27,
+        backgroundColor: '#f1f5f9',
+        overflow: 'hidden',
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 2,
+        borderColor: '#fff',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+    },
+    avatarImage: {
+        width: '100%',
+        height: '100%',
+    },
+    avatarPlaceholder: {
+        width: '100%',
+        height: '100%',
+        backgroundColor: '#3b82f6',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    avatarInitial: {
+        color: '#fff',
+        fontSize: 20,
+        fontWeight: 'bold',
+    },
+    profileInfo: {
+        marginLeft: 14,
+        flex: 1,
+    },
+    profileName: {
         fontSize: 18,
         fontWeight: '700',
-        color: '#1f2937',
+        color: '#1e293b',
+    },
+    profileStatus: {
+        fontSize: 13,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    tabContainer: {
+        padding: 16,
+        backgroundColor: '#fff',
+    },
+    tabPill: {
+        flexDirection: 'row',
+        backgroundColor: '#f1f5f9',
+        borderRadius: 12,
+        padding: 4,
+    },
+    tab: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 8,
+        borderRadius: 10,
+        gap: 6,
+    },
+    activeTab: {
+        backgroundColor: '#0084ff',
+        shadowColor: '#0084ff',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+    },
+    tabText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#64748b',
+    },
+    activeTabText: {
+        color: '#fff',
     },
     content: {
         flex: 1,
     },
-    profileSection: {
-        alignItems: 'center',
-        paddingVertical: 32,
-        borderBottomWidth: 8,
-        borderBottomColor: '#f9fafb',
-    },
-    avatarWrap: {
-        width: 96,
-        height: 96,
-        borderRadius: 48,
-        backgroundColor: '#f3f4f6',
-        marginBottom: 16,
-        overflow: 'hidden',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    avatarImage: {
-        width: 96,
-        height: 96,
-    },
-    avatarPlaceholder: {},
-    profileName: {
-        fontSize: 24,
-        fontWeight: '700',
-        color: '#111827',
-    },
-    tabContainer: {
-        flexDirection: 'row',
-        paddingHorizontal: 16,
-        marginTop: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f3f4f6',
-    },
-    tab: {
-        paddingVertical: 12,
-        marginRight: 24,
-        borderBottomWidth: 2,
-        borderBottomColor: 'transparent',
-    },
-    activeTab: {
-        borderBottomColor: '#0084ff',
-    },
-    tabText: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#9ca3af',
-    },
-    activeTabText: {
-        color: '#0084ff',
-    },
     sectionContent: {
         padding: 16,
+        paddingTop: 0,
     },
     mediaGrid: {
         flexDirection: 'row',
@@ -314,12 +426,14 @@ const styles = StyleSheet.create({
         marginHorizontal: -4,
     },
     mediaItem: {
-        width: '31%', // roughly 3 columns
+        width: '31.33%',
         aspectRatio: 1,
         margin: '1%',
-        borderRadius: 8,
-        backgroundColor: '#f3f4f6',
+        borderRadius: 12,
+        backgroundColor: '#f1f5f9',
         overflow: 'hidden',
+        borderWidth: 0.5,
+        borderColor: '#e2e8f0',
     },
     mediaThumb: {
         width: '100%',
@@ -328,52 +442,88 @@ const styles = StyleSheet.create({
     videoPlaceholder: {
         width: '100%',
         height: '100%',
-        backgroundColor: '#000',
+        position: 'relative',
+    },
+    videoOverlay: {
+        position: 'absolute',
+        zIndex: 1,
+        top: 0, left: 0, right: 0, bottom: 0,
+        backgroundColor: 'rgba(0,0,0,0.2)',
         justifyContent: 'center',
         alignItems: 'center',
     },
     list: {
-        marginTop: 8,
+        gap: 12,
     },
-    listItem: {
+    fileCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f9fafb',
+        padding: 12,
+        backgroundColor: '#fff',
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: '#f1f5f9',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.03,
+        shadowRadius: 4,
     },
-    fileIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#e0f2fe',
+    fileIconBox: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        backgroundColor: '#f0f9ff',
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 12,
     },
-    linkIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#f3f4f6',
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: 12,
+    fileInfo: {
+        flex: 1,
+        marginLeft: 12,
     },
     fileName: {
-        fontSize: 15,
-        color: '#374151',
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#334155',
+    },
+    fileMeta: {
+        fontSize: 11,
+        color: '#94a3b8',
+        marginTop: 2,
+    },
+    linkCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 12,
+        backgroundColor: '#fff',
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: '#f1f5f9',
+    },
+    linkIconBox: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        backgroundColor: '#f0f7ff',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    linkInfo: {
         flex: 1,
+        marginLeft: 12,
     },
     linkUrl: {
-        fontSize: 15,
-        color: '#3b82f6',
-        flex: 1,
+        fontSize: 14,
+        color: '#0084ff',
+        fontWeight: '500',
+    },
+    emptyContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 60,
+        gap: 12,
     },
     emptyText: {
-        textAlign: 'center',
-        color: '#9ca3af',
-        marginTop: 32,
-        fontSize: 15,
+        fontSize: 14,
+        color: '#94a3b8',
     },
 });
