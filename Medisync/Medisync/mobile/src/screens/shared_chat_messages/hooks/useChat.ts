@@ -32,6 +32,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 	const markAsReadRef = useRef<Set<string>>(new Set());
 	const clearedUnreadRef = useRef<string | null>(null);
+	const socketInstanceRef = useRef<any>(null);
 
 	// Emit 'chat:opened' event whenever the contact changes so the conversation list
 	// can clear unread counts immediately.
@@ -90,13 +91,21 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		return Array.from(byId.values()).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 	}, []);
 
-	// Mark message as read
+	// Keep socketInstanceRef up to date so markAsRead always uses the latest socket
+	useEffect(() => {
+		socketInstanceRef.current = socketInstance;
+	}, [socketInstance]);
+
+	// Mark message as read – uses ref so it never has a stale socket
 	const markAsRead = useCallback((messageId: string) => {
-		if (!socketInstance) {
+		const sock = socketInstanceRef.current;
+		if (!sock) {
+			console.warn('⚠️ markAsRead: socket not ready yet for message', messageId);
 			return;
 		}
-		socketInstance.emit('chat:read', { messageId, roomId });
-	}, [socketInstance, roomId]);
+		console.log('📖 markAsRead: emitting chat:read', { messageId, roomId });
+		sock.emit('chat:read', { messageId, roomId });
+	}, [roomId]);
 
 	// --- Fetch logic ---
 	const loadMessages = useCallback(async (page: number = 1, append: boolean = false) => {
@@ -302,6 +311,31 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		};
 	}, [contact?.id, roomId, loadMessages, user?.role, selectedStaff?.id]);
 
+	// 🔑 FIX: When socket first connects, mark all currently-loaded unread messages as read.
+	// This covers the race condition where loadMessages finishes BEFORE the socket connects.
+	useEffect(() => {
+		if (!socketInstance || !roomId || !user || messages.length === 0) return;
+		// Small delay to ensure socket has joined the room
+		const timer = setTimeout(() => {
+			let markedCount = 0;
+			messages.forEach((m) => {
+				const senderIdStr = String(m.senderId);
+				const currentUserIdStr = String(user.id);
+				if (senderIdStr !== currentUserIdStr && !m.isRead && !markAsReadRef.current.has(m.id)) {
+					console.log('📖 [socket-ready] Marking message as read:', m.id);
+					socketInstance.emit('chat:read', { messageId: m.id, roomId });
+					markAsReadRef.current.add(m.id);
+					markedCount++;
+				}
+			});
+			if (markedCount > 0) {
+				console.log(`📖 [socket-ready] Marked ${markedCount} messages as read`);
+			}
+		}, 500);
+		return () => clearTimeout(timer);
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [socketInstance, roomId]);
+
 	// When messages become empty (all deleted), update contacts list to clear lastMessage
 	useEffect(() => {
 		// Only trigger if we've loaded once, have no messages, and have a contact
@@ -397,7 +431,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				senderName: msg.senderName || msg.sender_name,
 				senderAvatar: msg.senderAvatar || msg.sender_avatar,
 				recipientRole: msg.recipient_role,
-				senderRole: (msg.senderRole || msg.sender_role || '').toUpperCase(),
+				senderRole: (msg.senderRole || msg.sender_role || msg.sender_role_raw || '').toUpperCase(),
 			};
 
 			setMessages(prev => {
@@ -446,10 +480,14 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		const onTyping = (data: { userId: string; isTyping: boolean; roomId: string }) => {
 			if (data.roomId === roomId && data.userId === contact?.id) setIsTyping(data.isTyping);
 		};
-		const onRead = (data: { messageId: string; roomId: string }) => {
+		const onRead = (data: { messageId?: string; roomId: string }) => {
+			if (data.roomId !== roomId) return;
+
 			setMessages((prev) => {
 				const updated = prev.map((m) => {
-					if (m.id === data.messageId) {
+					// 💡 If messageId is provided, mark specific message.
+					// 💡 If messageId is MISSING, mark ALL messages in this room as read.
+					if (!data.messageId || m.id === data.messageId) {
 						return { ...m, isRead: true, status: 'read' as const };
 					}
 					return m;
@@ -603,22 +641,23 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			roomId
 		});
 
+
 		// Generate unique ID using timestamp + random number to avoid collisions
 		const uniqueId = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-		// For doctor messaging via staff, the sender should be the doctor, not the staff
-		// The staff context is just for routing/filtering purposes
-		// FIXED: For PATIENT and STAFF roles, always use user.id directly
-		const actualSenderId = user.role === 'DOCTOR' ? user.id : user.id;
+		// The actual sender is the logged in person (doctor or staff)
+		const currentUserId = user.id;
+		const currentUserRole = (user.role || '').toUpperCase();
 
 		const optimistic: Message = {
 			id: uniqueId,
-			senderId: String(actualSenderId),
+			senderId: String(currentUserId),
 			receiverId: String(contact.id),
 			content: newMessage.trim(),
 			timestamp: new Date().toISOString(),
 			isRead: false,
 			status: 'sending',
+			senderRole: currentUserRole, // NEW: Include role for layout logic
 		};
 
 		setMessages((prev) => [...prev, optimistic]);
@@ -629,8 +668,8 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			roomId,
 			receiverId: contact.id,
 			messageText: optimistic.content,
-			// The actual sender is the doctor when using staff
-			senderId: actualSenderId,
+			senderId: currentUserId,
+			senderRole: currentUserRole, // NEW: Include role for real-time recipients
 			// Clean structure - only sent_via_staff_id
 			sentViaStaffId: selectedStaff?.id || undefined,
 			sent_via_staff_id: selectedStaff?.id || undefined,
@@ -685,19 +724,19 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		// Generate unique ID using timestamp + random number to avoid collisions
 		const uniqueId = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-		// For doctor messaging via staff, the sender should be the doctor, not the staff
-		// FIXED: For PATIENT and STAFF roles, always use user.id directly
-		const actualSenderId = user.role === 'DOCTOR' ? user.id : user.id;
+		const currentUserId = user.id;
+		const currentUserRole = (user.role || '').toUpperCase();
 
 		const optimistic: Message = {
 			id: uniqueId,
-			senderId: String(actualSenderId),
+			senderId: String(currentUserId),
 			receiverId: String(contact.id),
 			content: '',
 			imageUrl: imageUrl,
 			timestamp: new Date().toISOString(),
 			isRead: false,
 			status: 'sending',
+			senderRole: currentUserRole,
 		};
 
 		setMessages((prev) => [...prev, optimistic]);
@@ -707,8 +746,8 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			roomId,
 			receiverId: contact.id,
 			imageUrl: imageUrl,
-			// The actual sender is the doctor when using staff
-			senderId: actualSenderId,
+			senderId: currentUserId,
+			senderRole: currentUserRole,
 			// Clean structure - only sent_via_staff_id
 			sentViaStaffId: selectedStaff?.id || undefined,
 			sent_via_staff_id: selectedStaff?.id || undefined,
@@ -763,12 +802,12 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		// Generate unique ID using timestamp + random number to avoid collisions
 		const uniqueId = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-		// For doctor messaging via staff, the sender should be the doctor, not the staff
-		const actualSenderId = user.role === 'DOCTOR' ? user.id : user.id;
+		const currentUserId = user.id;
+		const currentUserRole = (user.role || '').toUpperCase();
 
 		const optimistic: Message = {
 			id: uniqueId,
-			senderId: String(actualSenderId),
+			senderId: String(currentUserId),
 			receiverId: String(contact.id),
 			content: '',
 			fileUrl,
@@ -776,6 +815,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			timestamp: new Date().toISOString(),
 			isRead: false,
 			status: 'sending',
+			senderRole: currentUserRole,
 		};
 
 		setMessages((prev) => [...prev, optimistic]);
@@ -786,8 +826,8 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			receiverId: contact.id,
 			fileUrl,
 			fileName,
-			// The actual sender is the doctor when using staff
-			senderId: actualSenderId,
+			senderId: currentUserId,
+			senderRole: currentUserRole,
 			sentViaStaffId: selectedStaff?.id || undefined,
 			sent_via_staff_id: selectedStaff?.id || undefined,
 		};
@@ -841,9 +881,12 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 
 		const uniqueId = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
+		const currentUserId = user.id;
+		const currentUserRole = (user.role || '').toUpperCase();
+
 		const optimistic: Message = {
 			id: uniqueId,
-			senderId: String(actualSenderId),
+			senderId: String(currentUserId),
 			receiverId: String(contact.id),
 			content: '',
 			audioUrl,
@@ -851,6 +894,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			timestamp: new Date().toISOString(),
 			isRead: false,
 			status: 'sending',
+			senderRole: currentUserRole,
 		};
 
 		setMessages((prev) => [...prev, optimistic]);
@@ -858,8 +902,11 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		const emitData = {
 			roomId,
 			receiverId: contact.id,
+			audioUrl,
+			audio_url: audioUrl,
 			duration: Number(duration) || undefined,
-			senderId: actualSenderId,
+			senderId: currentUserId,
+			senderRole: currentUserRole,
 			sentViaStaffId: selectedStaff?.id || undefined,
 			sent_via_staff_id: selectedStaff?.id || undefined,
 		};
@@ -912,15 +959,19 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 
 		const uniqueId = `temp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
+		const currentUserId = user.id;
+		const currentUserRole = (user.role || '').toUpperCase();
+
 		const optimistic: Message = {
 			id: uniqueId,
-			senderId: String(actualSenderId),
+			senderId: String(currentUserId),
 			receiverId: String(contact.id),
 			content: '',
 			videoUrl: videoUrl,
 			timestamp: new Date().toISOString(),
 			isRead: false,
 			status: 'sending',
+			senderRole: currentUserRole,
 		};
 
 		setMessages((prev) => [...prev, optimistic]);
@@ -930,7 +981,8 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			receiverId: contact.id,
 			videoUrl: videoUrl,
 			video_url: videoUrl,
-			senderId: actualSenderId,
+			senderId: currentUserId,
+			senderRole: currentUserRole,
 			sentViaStaffId: selectedStaff?.id || undefined,
 			sent_via_staff_id: selectedStaff?.id || undefined,
 		};

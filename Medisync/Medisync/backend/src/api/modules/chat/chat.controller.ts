@@ -634,34 +634,36 @@ export const sendMessage = async (req: Request, res: Response) => {
         // Always add sender (they've read their own message)
         const senderRoleQuery = await client.query('SELECT role FROM users WHERE id = $1', [senderId]);
         const senderRoleRaw = senderRoleQuery.rows[0]?.role;
-        const senderRole = senderRoleRaw || 'patient';
+        const senderRole = (senderRoleRaw || 'patient').toUpperCase();
 
         recipients.push({
           user_id: senderId,
-          role: senderRole.toLowerCase(),
+          role: senderRole,
           is_read: true
         });
 
         // Add receiver with their correct role
         const receiverRoleQuery = await client.query('SELECT role FROM users WHERE id = $1', [receiverId]);
         const receiverRoleRaw = receiverRoleQuery.rows[0]?.role;
-        const receiverRole = (receiverRoleRaw || 'patient').toUpperCase(); 
+        const receiverRole = (receiverRoleRaw || 'patient').toUpperCase();
 
-        // 🔑 TEAM LOGIC: If sender is STAFF/DOCTOR, then teammate recipients should be IS_READ = TRUE
+        // 🔑 TEAM SYNC LOGIC: If a STAFF or DOCTOR sends a message, it should be marked as READ
+        // for ALL other doctors and staff members involved in the message thread.
         const isTeamOutgoing = senderRole === 'STAFF' || senderRole === 'DOCTOR';
 
         recipients.push({
           user_id: receiverId,
-          role: receiverRole.toLowerCase(),
+          role: receiverRole,
+          // If it's team-outgoing and receiver is also team, it's read
           is_read: isTeamOutgoing && (receiverRole === 'STAFF' || receiverRole === 'DOCTOR')
         });
 
-        // If sent via staff, add staff as recipient (unless they're already added)
+        // If sent via staff, add staff as recipient
         if (sent_via_staff_id && sent_via_staff_id !== senderId && sent_via_staff_id !== receiverId) {
           recipients.push({
             user_id: sent_via_staff_id,
-            role: 'staff',
-            is_read: isTeamOutgoing // If doctor sends via staff, staff has "read" it by participating
+            role: 'STAFF',
+            is_read: isTeamOutgoing // Always read for team if team sent it
           });
         }
 
@@ -683,11 +685,26 @@ export const sendMessage = async (req: Request, res: Response) => {
             if (!recipients.some(r => r.user_id === doctorId)) {
               recipients.push({
                 user_id: doctorId,
-                role: 'doctor',
-                is_read: isTeamOutgoing // If staff is sending to patient, doctor sees it as "read" sent message
+                role: 'DOCTOR',
+                is_read: isTeamOutgoing // If staff is sending to patient, doctor sees it as "read"
               });
             }
           }
+        }
+
+        // 🔑 TEAM SYNC: If a team member sends a message, mark ALL previous unread messages 
+        // in this conversation (from the patient) as READ for the entire team.
+        if (isTeamOutgoing) {
+          await client.query(`
+            UPDATE message_recipients 
+            SET is_read = true, read_at = NOW() 
+            WHERE is_read = false
+            AND user_id IN (SELECT id FROM users WHERE role IN ('STAFF', 'DOCTOR'))
+            AND message_id IN (
+              SELECT m.id FROM messages m
+              WHERE m.sender_id = $1 -- Messages from the patient
+            )
+          `, [receiverId]);
         }
 
         // Insert all recipients with correct roles

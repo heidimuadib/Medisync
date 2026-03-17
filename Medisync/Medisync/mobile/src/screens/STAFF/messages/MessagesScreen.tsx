@@ -49,7 +49,8 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
     includePatients: true,
     includeStaff: false,
     includeDoctors: false, // Explicitly exclude doctors from staff view
-    activeChatId: fixedContact?.id ? String(fixedContact.id) : undefined
+    activeChatId: fixedContact?.id ? String(fixedContact.id) : undefined,
+    conversationsOnly: true, // Only need conversations, not full patient list
   });
   // UI guard: ensure staff only see patients in both contacts and conversations
   const patientsOnlyContacts = React.useMemo(() => (
@@ -75,11 +76,9 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
   } = useChat(fixedContact);
 
 
+  // Removed: invalidateContactsCache() on mount was causing full network refetch every time
+  // Cache is maintained by useContacts hook and socket updates instead
 
-  // Invalidate contacts cache on mount to ensure fresh data
-  useEffect(() => {
-    invalidateContactsCache();
-  }, []);
 
   const handleSelect = (contact: any) => {
     if (!isFocused) return;

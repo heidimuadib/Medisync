@@ -66,6 +66,8 @@ export type ContactsFetchOptions = {
 	includeStaff?: boolean;
 	selectedStaffId?: string; // Add this to force different cache keys per staff
 	activeChatId?: string; // NEW: The ID of the currently open chat room
+	currentUserId?: string; // Pass to avoid redundant /auth/me call
+	conversationsOnly?: boolean; // Skip bulk /users/* calls, only fetch /conversations
 };
 
 export async function getCachedContacts(options: ContactsFetchOptions, page: number = 1, search?: string): Promise<ContactsResult | null> {
@@ -104,41 +106,38 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 	if (!token) return { contacts: [], conversations: [] };
 	const headers = { headers: { Authorization: `Bearer ${token}` } } as const;
 
-	// Get current user info to exclude from contacts
-	let currentUserId: string | null = null;
-	try {
-		const userRes = await axios.get(getApiUrl('/auth/me'), headers);
-		currentUserId = userRes.data?.id || null;
-	} catch (error) {
-		console.warn('Could not fetch current user info:', error);
-	}
+	// Use passed-in userId to skip the redundant /auth/me call
+	const currentUserId: string | null = options.currentUserId || null;
 
 	const requests: Promise<any>[] = [];
 	const roles: ContactRole[] = [];
 
-	if (options.includeDoctors) {
-		const params = new URLSearchParams();
-		params.append('page', page.toString());
-		params.append('limit', '50');
-		if (search) params.append('search', search);
-		requests.push(axios.get(getApiUrl(`/users/doctors?${params.toString()}`), headers));
-		roles.push('DOCTOR');
-	}
-	if (options.includePatients) {
-		const params = new URLSearchParams();
-		params.append('page', page.toString());
-		params.append('limit', '50');
-		if (search) params.append('search', search);
-		requests.push(axios.get(getApiUrl(`/users/patients?${params.toString()}`), headers));
-		roles.push('PATIENT');
-	}
-	if (options.includeStaff) {
-		const params = new URLSearchParams();
-		params.append('page', page.toString());
-		params.append('limit', '50');
-		if (search) params.append('search', search);
-		requests.push(axios.get(getApiUrl(`/users/staff?${params.toString()}`), headers));
-		roles.push('STAFF');
+	// Skip bulk contact list fetches if only conversations are needed
+	if (!options.conversationsOnly) {
+		if (options.includeDoctors) {
+			const params = new URLSearchParams();
+			params.append('page', page.toString());
+			params.append('limit', '50');
+			if (search) params.append('search', search);
+			requests.push(axios.get(getApiUrl(`/users/doctors?${params.toString()}`), headers));
+			roles.push('DOCTOR');
+		}
+		if (options.includePatients) {
+			const params = new URLSearchParams();
+			params.append('page', page.toString());
+			params.append('limit', '50');
+			if (search) params.append('search', search);
+			requests.push(axios.get(getApiUrl(`/users/patients?${params.toString()}`), headers));
+			roles.push('PATIENT');
+		}
+		if (options.includeStaff) {
+			const params = new URLSearchParams();
+			params.append('page', page.toString());
+			params.append('limit', '50');
+			if (search) params.append('search', search);
+			requests.push(axios.get(getApiUrl(`/users/staff?${params.toString()}`), headers));
+			roles.push('STAFF');
+		}
 	}
 
 	const convReq = axios.get(getApiUrl(`/conversations${options.selectedStaffId ? `?selectedStaffId=${options.selectedStaffId}` : ''}`), headers).catch(() => ({ data: [] }));

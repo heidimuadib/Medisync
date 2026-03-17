@@ -534,6 +534,11 @@ CREATE INDEX idx_message_recipients_user ON message_recipients(user_id);
 CREATE INDEX idx_message_recipients_role ON message_recipients(role);
 CREATE INDEX idx_message_recipients_deleted ON message_recipients(is_deleted);
 
+-- Composite indexes for fast conversation queries
+CREATE INDEX IF NOT EXISTS idx_mr_user_msg_read ON message_recipients(user_id, message_id, is_read, is_deleted);
+CREATE INDEX IF NOT EXISTS idx_mr_msg_user ON message_recipients(message_id, user_id);
+CREATE INDEX IF NOT EXISTS idx_messages_via_staff_created ON messages(sent_via_staff_id, created_at DESC) WHERE sent_via_staff_id IS NOT NULL;
+
 -- Migration: Add image_url to messages if missing
 DO $$
 BEGIN

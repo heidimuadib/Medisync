@@ -103,15 +103,15 @@ function NavigatorInner() {
       // @ts-ignore
       className="staff-navigator-container"
       style={styles.container}>
-      {/* Top Navigation Bar - Only show on desktop */}
-      {!isMobile && (
-        <View style={styles.topNav}>
-          <View style={styles.topNavInner}>
-            <View style={styles.topNavHeader}>
-              <Text style={styles.appTitle}>MediSync</Text>
-              <Text style={styles.appSubtitle}>Staff Portal</Text>
-            </View>
+      {/* Top Navigation Bar - Now shown on mobile too, but simplified */}
+      <View style={[styles.topNav, isMobile && styles.mobileTopNav]}>
+        <View style={styles.topNavInner}>
+          <View style={styles.topNavHeader}>
+            <Text style={styles.appTitle}>MediSync</Text>
+            {!isMobile && <Text style={styles.appSubtitle}>Staff Portal</Text>}
+          </View>
 
+          {!isMobile && (
             <View style={styles.topNavMenu}>
               {allMenuItems.map((item) => {
                 const Icon = item.icon;
@@ -169,44 +169,46 @@ function NavigatorInner() {
                 );
               })}
             </View>
+          )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <View style={{ position: 'relative', marginRight: 8 }}>
-                <TouchableOpacity
-                  style={styles.topNavActionBtn}
-                  onPress={() => setShowMessagesDropdown(!showMessagesDropdown)}
-                >
-                  <View style={styles.topNavActionInner}>
-                    <MessageCircle size={20} {...({ color: '#050505' } as any)} />
-                    {totalUnreadCount > 0 && (
-                      <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
-                      </View>
-                    )}
-                  </View>
-                </TouchableOpacity>
-                {showMessagesDropdown && (
-                  <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
-                )}
-              </View>
+          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '12px' }}>
+            <View style={{ position: 'relative' }}>
+              <TouchableOpacity
+                style={styles.topNavActionBtn}
+                onPress={() => setShowMessagesDropdown(!showMessagesDropdown)}
+              >
+                <View style={styles.topNavActionInner}>
+                  <MessageCircle size={isMobile ? 18 : 20} {...({ color: '#050505' } as any)} />
+                  {totalUnreadCount > 0 && (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
+                    </View>
+                  )}
+                </View>
+              </TouchableOpacity>
+              {showMessagesDropdown && (
+                <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
+              )}
+            </View>
 
+            {!isMobile && (
               <TouchableOpacity style={styles.topNavActionBtn} onPress={() => console.log('Bell clicked')}>
                 <View style={styles.topNavActionInner}>
                   <Bell size={20} {...({ color: '#050505' } as any)} />
                 </View>
               </TouchableOpacity>
+            )}
 
-              <TouchableOpacity
-                style={styles.logoutButton}
-                onPress={handleLogout}
-              >
-                <LogOut size={14} {...({ color: '#ef4444' } as any)} style={styles.logoutIcon} />
-                <Text style={styles.logoutText}>Logout</Text>
-              </TouchableOpacity>
-            </div>
-          </View>
+            <TouchableOpacity
+              style={[styles.logoutButton, isMobile && { paddingHorizontal: 8 }]}
+              onPress={handleLogout}
+            >
+              <LogOut size={isMobile ? 16 : 14} {...({ color: '#ef4444' } as any)} style={!isMobile && styles.logoutIcon} />
+              {!isMobile && <Text style={styles.logoutText}>Logout</Text>}
+            </TouchableOpacity>
+          </div>
         </View>
-      )}
+      </View>
 
       {/* Main Content */}
       <View
@@ -292,6 +294,11 @@ function NavigatorInner() {
                       </Text>
                     </View>
                   )}
+                  {item.id === 'queue' && totalUnreadCount > 0 && (
+                    <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
+                    </View>
+                  )}
                 </View>
                 <Text style={[
                   styles.bottomNavLabel,
@@ -335,6 +342,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.03,
     shadowRadius: 8,
     elevation: 4,
+    flexShrink: 0,
+  },
+  mobileTopNav: {
+    paddingVertical: 8,
+    height: 54,
   },
   topNavInner: {
     flex: 1,

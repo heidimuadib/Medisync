@@ -73,7 +73,7 @@ export default function FloatingChatWindow({ chat, index }: Props) {
         (url) => sendVideo(url)
     );
 
-    const { isRecording, recordingDuration, startRecording, stopRecording } = useVoiceRecorder(
+    const { isRecording, recordingDuration, isUploading: audioUploading, startRecording, stopRecording, cancelRecording } = useVoiceRecorder(
         token,
         (url) => sendAudio(url, recordingDuration)
     );
@@ -286,8 +286,11 @@ export default function FloatingChatWindow({ chat, index }: Props) {
                 <View style={styles.recordingOverlay}>
                     <Ionicons name="mic" size={20} color="#ff3b30" />
                     <Text style={styles.recordingText}>{Math.floor(recordingDuration / 60)}:{String(recordingDuration % 60).padStart(2, '0')}</Text>
-                    <TouchableOpacity onPress={stopRecording} style={styles.stopRecordingBtn}>
-                        <Text style={styles.stopRecordingText}>Stop</Text>
+                    <TouchableOpacity onPress={cancelRecording} style={[styles.stopRecordingBtn, { backgroundColor: 'transparent', marginRight: 4 }]}>
+                        <Text style={[styles.stopRecordingText, { color: '#ff3b30' }]}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={stopRecording} style={[styles.stopRecordingBtn, { backgroundColor: '#0084ff' }]}>
+                        <Text style={[styles.stopRecordingText, { color: '#fff' }]}>Send</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -304,7 +307,7 @@ export default function FloatingChatWindow({ chat, index }: Props) {
                     style={styles.inputIcon}
                     onPress={isRecording ? stopRecording : startRecording}
                 >
-                    <Ionicons name={isRecording ? "stop-circle" : "mic"} size={20} color={isRecording ? "#ff3b30" : "#0084ff"} />
+                    <Ionicons name={isRecording ? "send" : "mic"} size={20} color={isRecording ? "#0084ff" : "#0084ff"} />
                 </TouchableOpacity>
                 <View style={styles.inputContainer}>
                     <TextInput
@@ -323,7 +326,7 @@ export default function FloatingChatWindow({ chat, index }: Props) {
                 </TouchableOpacity>
             </View>
 
-            {imageUploading && (
+            {(imageUploading || audioUploading) && (
                 <View style={styles.uploadingMini}>
                     <ActivityIndicator size="small" color="#0084ff" />
                 </View>

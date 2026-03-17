@@ -172,9 +172,13 @@ class SocketService {
       // Find staff recipient to use as fallback for sentViaStaffId
       const staffRecipient = recipientsWithRoles.find(r => r.role === 'staff')?.user_id;
 
-      // Find sender role
-      const senderRoleEntry = recipientsWithRoles.find(r => r.user_id === senderIdStr);
-      const senderRole = senderRoleEntry?.role || 'patient'; // fallback
+      // Find sender role - look in recipients first, but fallback to a fresh DB query if not found
+      let senderRoleRaw = recipientsWithRoles.find(r => r.user_id === senderIdStr)?.role;
+      if (!senderRoleRaw) {
+        const uRes = await pool.query('SELECT role FROM users WHERE id = $1', [senderIdStr]);
+        senderRoleRaw = uRes.rows[0]?.role;
+      }
+      const senderRole = (senderRoleRaw || 'patient').toUpperCase();
 
       // Create the message object that matches what the mobile app expects (NEW CLEAN STRUCTURE)
       const messageToEmit = {
@@ -188,7 +192,7 @@ class SocketService {
         audioUrl: (message as any).audio_url || (message as any).audioUrl,
         duration: (message as any).duration,
         senderId: senderIdStr,
-        senderRole: senderRole.toUpperCase(),
+        senderRole: senderRole,
         receiverId: firstOther,
         sentViaStaffId: message.sent_via_staff_id || staffRecipient,
         timestamp: message.created_at,

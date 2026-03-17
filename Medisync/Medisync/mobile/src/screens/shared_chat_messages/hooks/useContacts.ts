@@ -34,6 +34,9 @@ export function useContacts(options: ContactsFetchOptions) {
 	}, [options?.activeChatId]);
 
 	const load = useCallback(async (silent: boolean = false, force: boolean = false) => {
+		// Inject currentUserId to avoid /auth/me call
+		const opts = { ...options, currentUserId: user?.id };
+
 		// Only hydrate from preloaded data on non-silent loads to avoid overwriting
 		// recent socket-driven updates during background refreshes.
 		if (!force && !silent && preloadedData) {
@@ -52,7 +55,7 @@ export function useContacts(options: ContactsFetchOptions) {
 
 		// Otherwise, fetch normally
 		if (!silent) {
-			const cached = force ? null : await getCachedContacts(options);
+			const cached = force ? null : await getCachedContacts(opts);
 			if (cached && cached.contacts.length > 0) {
 				setContacts(cached.contacts);
 				setConversations(cached.conversations);
@@ -64,7 +67,7 @@ export function useContacts(options: ContactsFetchOptions) {
 		}
 
 		try {
-			const res: ContactsResult = await fetchContactsAndConversations(options, 1, searchQuery, force);
+			const res: ContactsResult = await fetchContactsAndConversations(opts, 1, searchQuery, force);
 			const mergeLists = (prev: Contact[], incoming: Contact[]) => {
 				const mapPrev = new Map<string, Contact>();
 				prev.forEach(c => mapPrev.set(String(c.id), c));
@@ -181,8 +184,17 @@ export function useContacts(options: ContactsFetchOptions) {
 		}
 
 		const handleNewMessage = (msg: any) => {
-			const messageContent = msg.messageText || msg.content || '';
-			if (!msg || !msg.senderId || !msg.receiverId || !messageContent) return;
+			const messageContent = msg.messageText || msg.content || (
+				(msg.audioUrl || msg.audio_url) ? '🎤 Voice Message' : 
+				(msg.videoUrl || msg.video_url) ? '🎥 Video' :
+				(msg.imageUrl || msg.image_url) ? '📷 Image' : 
+				(msg.fileUrl || msg.file_url) ? '📄 Attachment' : ''
+			);
+			
+			if (!msg || !msg.senderId || !msg.receiverId || (!messageContent && !msg.audioUrl && !msg.imageUrl && !msg.videoUrl && !msg.fileUrl)) {
+				console.log('⚠️ [useContacts] Skipping message update due to missing content fields', msg);
+				return;
+			}
 
 			const senderId = String(msg.senderId);
 			const receiverId = String(msg.receiverId);
@@ -200,10 +212,15 @@ export function useContacts(options: ContactsFetchOptions) {
 			let otherUserId = originalId;
 
 			// Routing Logic
-			if (role === 'DOCTOR' && selectedStaffId) {
-				if (senderId === selectedStaffId) otherUserId = receiverId;
-				else if (receiverId === selectedStaffId) otherUserId = senderId;
-				else if (viaStaffId === selectedStaffId) otherUserId = senderId === currentUserId ? receiverId : senderId;
+			if (role === 'DOCTOR') {
+				// Doctor always wants to see the Patient thread if one is involved
+				if (senderRole === 'PATIENT') otherUserId = senderId;
+				else if (receiverRole === 'PATIENT') otherUserId = receiverId;
+				else if (selectedStaffId) {
+					if (senderId === selectedStaffId) otherUserId = receiverId;
+					else if (receiverId === selectedStaffId) otherUserId = senderId;
+					else if (viaStaffId === selectedStaffId) otherUserId = senderId === currentUserId ? receiverId : senderId;
+				}
 			} else if (role === 'STAFF') {
 				// Staff always wants to see the Patient thread
 				if (senderRole === 'PATIENT') otherUserId = senderId;
@@ -216,6 +233,17 @@ export function useContacts(options: ContactsFetchOptions) {
 					const receiverIsKnown = contactsRef.current.some((c: any) => String(c.id) === receiverId && String(c.role).toUpperCase() === 'PATIENT');
 					if (senderIsKnown) otherUserId = senderId;
 					else if (receiverIsKnown) otherUserId = receiverId;
+				}
+			} else if (role === 'PATIENT') {
+				// 💡 PATIENT routing: When a doctor sends via staff, the patient's
+				// conversation is with the STAFF, not the doctor.
+				if (viaStaffId && viaStaffId !== 'undefined' && viaStaffId !== 'null' && viaStaffId !== '') {
+					// Doctor sent via staff → route to staff conversation
+					otherUserId = viaStaffId;
+				} else if (senderRole === 'STAFF') {
+					otherUserId = senderId;
+				} else if (receiverRole === 'STAFF') {
+					otherUserId = receiverId;
 				}
 			}
 
@@ -243,7 +271,9 @@ export function useContacts(options: ContactsFetchOptions) {
 					const isMe = senderId === currentUserId;
 					const activeIdForCheck = options?.activeChatId || internalActiveChatRef.current;
 					const isActiveChat = activeIdForCheck && String(otherUserId) === String(activeIdForCheck);
-					const isTeamMessageToTeam = (role === 'DOCTOR' || role === 'STAFF') && (senderRole === 'DOCTOR' || senderRole === 'STAFF');
+					const isTeamViewer = (role === 'DOCTOR' || role === 'STAFF');
+					const isFromPatient = (senderRole === 'PATIENT');
+					const shouldClearUnread = isMe || isActiveChat || (isTeamViewer && !isFromPatient);
 
 					return {
 						...contact,
@@ -252,7 +282,7 @@ export function useContacts(options: ContactsFetchOptions) {
 						lastMessageSenderId: senderId,
 						lastMessageSenderRole: senderRole,
 						sentViaStaffId: finalSentViaStaffId,
-						unreadCount: (isMe || isTeamMessageToTeam || isActiveChat) ? 0 : (Number(contact.unreadCount ?? 0) + 1),
+						unreadCount: shouldClearUnread ? 0 : (Number(contact.unreadCount ?? 0) + 1),
 					};
 				}
 				return contact;
@@ -266,16 +296,21 @@ export function useContacts(options: ContactsFetchOptions) {
 						load(true).catch(() => { });
 						return prev;
 					}
-					// Placeholder for others
+					const isMe = senderId === currentUserId;
+					const isTeamViewer = (role === 'DOCTOR' || role === 'STAFF');
+					const isFromPatient = (senderRole === 'PATIENT');
 					const placeholder: Contact = {
 						id: otherUserId,
 						first_name: 'Loading',
 						last_name: '...',
 						email: '',
-						role: 'PATIENT' as ContactRole,
+						role: (receiverRole === 'PATIENT' || senderRole === 'PATIENT') ? 'PATIENT' : (senderRole as ContactRole),
 						lastMessage: messageContent,
 						lastMessageTime: messageTime,
-						unreadCount: 1,
+						lastMessageSenderId: senderId,
+						lastMessageSenderRole: senderRole,
+						sentViaStaffId: viaStaffId,
+						unreadCount: (isMe || (isTeamViewer && !isFromPatient)) ? 0 : 1,
 					};
 					load(true).catch(() => { });
 					return [placeholder, ...prev].sort((a, b) => 
@@ -302,24 +337,29 @@ export function useContacts(options: ContactsFetchOptions) {
 			handleConnect();
 		};
 
-		const handleReadReceipt = (data: { messageId: string; roomId: string, userId?: string }) => {
-			// roomId format: user:A-user:B or chat_A_B
-			let participants: string[] = [];
-			if (data.roomId.startsWith('chat_')) {
-				participants = data.roomId.replace('chat_', '').split('_');
-			} else {
-				participants = data.roomId.split('-').map(p => p.replace('user:', ''));
+		const handleReadReceipt = (data: { messageId: string; roomId: string, userId?: string, role?: string }) => {
+			const readByUserId = String(data.userId || '');
+			const readByRole = String(data.role || '').toUpperCase();
+			
+			// 💡 SHARED READ Logic: If someone from the medical team (DOCTOR/STAFF) read it, 
+			// and I am also part of the medical team, clear my unread count too.
+			const isTeamRead = readByRole === 'STAFF' || readByRole === 'DOCTOR';
+			const amITeam = String(user.role).toUpperCase() === 'STAFF' || String(user.role).toUpperCase() === 'DOCTOR';
+
+			if (readByUserId !== String(user.id) && !(isTeamRead && amITeam)) {
+				// Not me and not a team-wide read event
+				return;
 			}
 
-			const otherId = participants.find(p => p !== String(user.id) && 
-				(!options?.selectedStaffId || p !== String(options.selectedStaffId)));
+			// roomId format: user:A-user:B or chat_A_B or chat_A-B
+			const participants = (data.roomId || '').replace('chat_', '').split(/[-_]/).map(p => p.replace('user:', ''));
+			// 🎯 For team members, we want to clear unread counts for any participant in this room
+			// that might be in our conversation/contact list (usually the Patient).
+			const targetIds = participants.filter(p => p !== String(user.id));
 
-			if (otherId) {
-				const idStr = String(otherId);
-				lastReadWatermarkRef.current[idStr] = Date.now();
-				
+			if (targetIds.length > 0) {
 				const updateList = (prev: Contact[]) => prev.map(c =>
-					String(c.id) === idStr ? { ...c, unreadCount: 0 } : c
+					targetIds.includes(String(c.id)) ? { ...c, unreadCount: 0 } : c
 				);
 				setConversations(updateList);
 				setContacts(updateList);

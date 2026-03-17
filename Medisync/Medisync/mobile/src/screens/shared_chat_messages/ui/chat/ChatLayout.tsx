@@ -433,7 +433,7 @@ export default function ChatLayout({
   const reversedMessages = React.useMemo(() => [...messages].reverse(), [messages]);
 
   // Use token for voice uploads
-  const { isRecording, recordingDuration, startRecording, stopRecording, cancelRecording } = useVoiceRecorder(
+  const { isRecording, recordingDuration, isUploading, startRecording, stopRecording, cancelRecording } = useVoiceRecorder(
     token,
     (audioUrl) => {
       if (onSendAudio) {
@@ -659,9 +659,9 @@ export default function ChatLayout({
           inverted
           keyExtractor={(m) => `${m.id}`}
           renderItem={({ item: m, index }: { item: Message, index: number }) => {
-            const isDoctor = user?.role === 'DOCTOR';
-            const isStaff = user?.role === 'STAFF';
-            const isPatient = user?.role === 'PATIENT';
+            const isDoctor = String(user?.role || '').toUpperCase() === 'DOCTOR';
+            const isStaff = String(user?.role || '').toUpperCase() === 'STAFF';
+            const isPatient = String(user?.role || '').toUpperCase() === 'PATIENT';
 
             // Neighbor messages in time:
             // Inverted list: index 0 is latest.
@@ -671,16 +671,30 @@ export default function ChatLayout({
             const nextM = reversedMessages[index - 1]; // Newer
 
             const getMine = (msg: Message) => {
-              const isMyId = String(msg.senderId) === String(userId);
-              const isLoggedAsTeam = isDoctor || isStaff;
-              const isSentByTeam = msg.senderRole === 'DOCTOR' || msg.senderRole === 'STAFF';
-              
-              // A message is "mine/team" if:
-              // 1. I sent it.
-              // 2. Someone else on my team sent it to a patient (not to me).
-              const isTeamOutgoing = isLoggedAsTeam && isSentByTeam && String(msg.receiverId) !== String(userId);
+              // 1. If currently being sent, it's definitely ours (right side)
+              if (msg.status === 'sending') return true;
 
-              return isMyId || isTeamOutgoing;
+              // 2. Direct ID match (case-insensitive for UUIDs)
+              const msgSenderId = String(msg.senderId || '').toLowerCase();
+              const currentUserId = String(userId || '').toLowerCase();
+              if (msgSenderId && currentUserId && msgSenderId === currentUserId) return true;
+
+              // 3. Team Logic: If I am Team (Doctor/Staff) and sender is Team,
+              // it's "one of ours" (right side) UNLESS they sent it specifically TO me.
+              const isLoggedAsTeam = isDoctor || isStaff;
+              const sRole = (msg.senderRole || '').toUpperCase();
+              const isSentByTeam = sRole === 'DOCTOR' || sRole === 'STAFF';
+              
+              const msgReceiverId = String(msg.receiverId || '').toLowerCase();
+              
+              // If I'm team, and it's from team, and it's NOT to me personally, it belongs on my side
+              const isTeamOutgoing = isLoggedAsTeam && isSentByTeam && msgReceiverId !== currentUserId;
+              if (isTeamOutgoing) return true;
+
+              // 4. Fallback for via-staff routing
+              if (isLoggedAsTeam && msg.sentViaStaffId && msgReceiverId !== currentUserId) return true;
+
+              return false;
             };
 
             const mine = getMine(m);
@@ -794,7 +808,8 @@ export default function ChatLayout({
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={stopRecording} style={styles.sendRecordBtn}>
-              <Ionicons name="send" size={20} color="#fff" />
+              <Ionicons name="send" size={18} color="#fff" style={{ marginRight: 4 }} />
+              <Text style={styles.sendRecordText}>Send</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -934,6 +949,13 @@ export default function ChatLayout({
         resolveMediaUrl={resolveMediaUrl}
         setPreviewImage={setPreviewImage}
       />
+
+      {isUploading && (
+        <View style={styles.uploadingOverlay}>
+          <ActivityIndicator size="large" color="#0084ff" />
+          <Text style={styles.uploadingText}>Sending voice message...</Text>
+        </View>
+      )}
     </RootView>
   );
 }
@@ -1124,13 +1146,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   sendRecordBtn: {
-    width: 36,
+    paddingHorizontal: 12,
     height: 36,
     borderRadius: 18,
     backgroundColor: '#0084ff',
-    justifyContent: 'center',
+    flexDirection: 'row',
     alignItems: 'center',
     marginLeft: 12,
+  },
+  sendRecordText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
   },
   contextMenu: {
     backgroundColor: 'white',
@@ -1170,5 +1197,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#666',
     fontStyle: 'italic',
+  },
+  uploadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  uploadingText: {
+    marginTop: 10,
+    color: '#0084ff',
+    fontWeight: '600',
   },
 });

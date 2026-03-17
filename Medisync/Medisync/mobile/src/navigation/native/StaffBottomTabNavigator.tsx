@@ -7,6 +7,7 @@ import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { Ticket, Calendar, Users, MessageCircle, User } from 'lucide-react-native';
 import { TabIcon } from '../shared';
 import { usePendingAppointments } from '../../screens/shared_appointments/hooks/useAppointments';
+import { useChatContext } from '../../context/ChatContext';
 
 // Import STAFF screens
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
@@ -62,6 +63,7 @@ export default function StaffBottomTabNavigator() {
 
   const { appointments: pendingAppointments } = usePendingAppointments();
   const pendingCount = pendingAppointments?.length ?? 0;
+  const { totalUnreadCount } = useChatContext();
 
   return (
     <Tab.Navigator
@@ -116,8 +118,17 @@ export default function StaffBottomTabNavigator() {
           const routeName = getFocusedRouteNameFromRoute(route) ?? 'StaffMessagesHome';
           const shouldHide = routeName === 'StaffChat';
           return {
-            tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={MessageCircle} focused={focused} />,
+            tabBarIcon: ({ focused }: { focused: boolean }) => (
+              <TabIcon icon={MessageCircle} focused={focused} badgeCount={totalUnreadCount} />
+            ),
             tabBarLabel: 'Messages',
+            tabBarBadge: totalUnreadCount > 0 ? totalUnreadCount : undefined,
+            tabBarBadgeStyle: {
+              backgroundColor: '#ef4444',
+              color: 'white',
+              fontSize: 10,
+              fontWeight: 'bold',
+            },
             tabBarStyle: shouldHide ? { display: 'none' } as any : tabBarStyle,
           };
         }}

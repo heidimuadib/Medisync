@@ -69,17 +69,25 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
 
             if (uri) {
                 console.log('[VoiceRecorder] Recording stopped, URI:', uri);
-                // Allow file to finalize and ensure it exists with some bytes before uploading
-                await new Promise(res => setTimeout(res, 250));
+                
+                // On web, we skip the FileSystem info check as it's not available
+                if (Platform.OS !== 'web') {
+                    // Allow file to finalize and ensure it exists with some bytes before uploading
+                    await new Promise(res => setTimeout(res, 250));
 
-                const info = await FileSystem.getInfoAsync(uri);
-                const size = info.exists ? (info.size ?? 0) : 0;
+                    try {
+                        const info = await FileSystem.getInfoAsync(uri);
+                        const size = info.exists ? (info.size ?? 0) : 0;
 
-                if (!info.exists || size < 100) { // Relaxed size check slightly but still ensuring some data
-                    throw new Error(`Audio file not ready or empty. exists=${info.exists} size=${size}`);
+                        if (!info.exists || size < 100) { 
+                            throw new Error(`Audio file not ready or empty. exists=${info.exists} size=${size}`);
+                        }
+                        console.log(`[VoiceRecorder] File ready for upload. Size: ${size} bytes`);
+                    } catch (fsErr) {
+                        console.warn('[VoiceRecorder] FileSystem info check failed:', fsErr);
+                    }
                 }
 
-                console.log(`[VoiceRecorder] File ready for upload. Size: ${size} bytes`);
                 await handleAudioUpload(uri);
             }
         } catch (error) {
@@ -144,21 +152,32 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
             const formData = new FormData();
             const filename = uri.split('/').pop() || 'recording.m4a';
 
-            // IMPORTANT: For React Native fetch + FormData, keep the URI prefix if present
-            const uploadUri = Platform.OS === 'ios' && !uri.startsWith('file://')
-                ? `file://${uri}`
-                : uri;
+            if (Platform.OS === 'web') {
+                // On web, we must fetch the blob from the blob URI
+                const response = await fetch(uri);
+                const blob = await response.blob();
+                formData.append('audio', blob, filename);
+            } else {
+                // IMPORTANT: For React Native fetch + FormData, keep the URI prefix if present
+                const uploadUri = Platform.OS === 'ios' && !uri.startsWith('file://')
+                    ? `file://${uri}`
+                    : uri;
 
-            // @ts-ignore
-            formData.append('audio', {
-                uri: uploadUri,
-                name: filename,
-                type: 'audio/m4a',
-            });
+                // @ts-ignore
+                formData.append('audio', {
+                    uri: uploadUri,
+                    name: filename,
+                    type: 'audio/m4a',
+                });
+            }
 
             // Get dynamic base URL and hard-normalize any typo variants to the correct upload-audio endpoint
-            let uploadEndpoint = getApiUrl('/chat/upload-audio');
+            const baseApiUrl = getApiUrl('');
+            let uploadEndpoint = baseApiUrl + (baseApiUrl.endsWith('/') ? '' : '/') + 'chat/upload-audio';
+            
+            // Clean up any double slashes or typical typo variants
             uploadEndpoint = uploadEndpoint
+                .replace(/([^:]\/)\/+/g, "$1") 
                 .replace('upload-aaudio', 'upload-audio')
                 .replace('upload-auudio', 'upload-audio')
                 .replace('/cchat/', '/chat/');
@@ -170,7 +189,6 @@ export const useVoiceRecorder = (token: string | undefined, onAudioSent: (audioU
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${uploadToken}`,
-                        'Content-Type': 'multipart/form-data',
                     },
                     body: formData,
                 });

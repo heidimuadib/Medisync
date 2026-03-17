@@ -115,6 +115,25 @@ export default function MessagesLayout(props: Props) {
   // Force re-render every minute to keep relative time fresh (e.g., "Just now" → "2m ago")
   const RootView = Platform.OS === 'web' ? View : SafeAreaView;
 
+  const isItemOutgoing = (item: Contact) => {
+    const sId = String(item.lastMessageSenderId || '');
+    const sRole = String(item.lastMessageSenderRole || '').toUpperCase();
+    const pId = String(item.id || '');
+    const currId = String(currentUserId || '');
+    const cRole = String(currentUserRole || '').toUpperCase();
+    
+    const isLoggedAsTeam = cRole === 'DOCTOR' || cRole === 'STAFF';
+    const isLastSenderTeam = sRole === 'DOCTOR' || sRole === 'STAFF';
+    
+    // It's outgoing (read-style) if:
+    // 1. I sent it
+    // 2. I'm a team member and the sender is a recognized team teammate
+    // 3. I'm a team member and the message is NOT from the patient participant (item.id)
+    const isTeamOutgoing = isLoggedAsTeam && (isLastSenderTeam || (sId !== '' && sId !== pId));
+    
+    return (currId !== '' && sId === currId) || isTeamOutgoing;
+  };
+
   return (
     <RootView style={styles.safeArea}>
       <View style={styles.container}>
@@ -207,50 +226,24 @@ export default function MessagesLayout(props: Props) {
                   </View>
                 </View>
                 <View style={[styles.rowContent, { marginLeft: 10 }]}>
-                  <Text style={[
-                      styles.name,
-                      (() => {
-                        const sId = String(item.lastMessageSenderId || '');
-                        const pId = String(item.id || '');
-                        const currId = String(currentUserId || '');
-                        const cRole = String(currentUserRole || '').toUpperCase();
-                        
-                        const isLoggedAsTeam = cRole === 'DOCTOR' || cRole === 'STAFF';
-                        
-                        // It's outgoing if I sent it (my id matches sender id)
-                        // OR if I am a team member and the message was NOT sent by the patient.
-                        const isOutgoing = (currId !== '' && sId === currId) || (isLoggedAsTeam && sId !== '' && sId !== pId);
-                        
-                        // ONLY highlight as unread if there's actually an unread count and I didn't send it.
-                        const showAsUnread = (item.unreadCount > 0) && !isOutgoing;
-                        
-                        return showAsUnread ? styles.contactNameUnread : styles.contactNameRead;
-                      })()
-                  ]} numberOfLines={1}>
+                    <Text style={[
+                        styles.name,
+                        (() => {
+                          const isOutgoing = isItemOutgoing(item);
+                          const showAsUnread = (Number(item.unreadCount || 0) > 0) && !isOutgoing;
+                          return showAsUnread ? styles.contactNameUnread : styles.contactNameRead;
+                        })()
+                    ]} numberOfLines={1}>
                     {item.first_name || 'Unknown'} {item.last_name || ''}
                   </Text>
                   {item.lastMessage ? (
                     <Text style={(() => {
-                      const sId = String(item.lastMessageSenderId || '');
-                      const pId = String(item.id || '');
-                      const currId = String(currentUserId || '');
-                      const cRole = String(currentUserRole || '').toUpperCase();
-                      const isLoggedAsTeam = cRole === 'DOCTOR' || cRole === 'STAFF';
-                      
-                      const isOutgoing = (currId !== '' && sId === currId) || (isLoggedAsTeam && sId !== '' && sId !== pId);
-                      const showAsUnread = (item.unreadCount > 0) && !isOutgoing;
-                      
-                      return showAsUnread ? styles.contactLastMessageUnread : styles.contactLastMessageRead;
+                        const isOutgoing = isItemOutgoing(item);
+                        const showAsUnread = (Number(item.unreadCount || 0) > 0) && !isOutgoing;
+                        return showAsUnread ? styles.contactLastMessageUnread : styles.contactLastMessageRead;
                     })()} numberOfLines={1}>
                       {(() => {
-                        const sId = String(item.lastMessageSenderId || '');
-                        const pId = String(item.id || '');
-                        const currId = String(currentUserId || '');
-                        const cRole = String(currentUserRole || '').toUpperCase();
-                        const isLoggedAsTeam = cRole === 'DOCTOR' || cRole === 'STAFF';
-                        
-                        const isOutgoing = (currId !== '' && sId === currId) || (isLoggedAsTeam && sId !== '' && sId !== pId);
-                        return isOutgoing ? `You: ${item.lastMessage}` : item.lastMessage;
+                        return isItemOutgoing(item) ? `You: ${item.lastMessage}` : item.lastMessage;
                       })()}
                     </Text>
                   ) : (
@@ -259,21 +252,29 @@ export default function MessagesLayout(props: Props) {
                 </View>
                 <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
                   <Text style={(() => {
-                    const isUnread = item.unreadCount && item.unreadCount > 0;
-                    return isUnread ? styles.timeAgoUnread : styles.timeAgo;
+                    const isOutgoing = isItemOutgoing(item);
+                    const showAsUnread = (Number(item.unreadCount || 0) > 0) && !isOutgoing;
+                    return showAsUnread ? styles.timeAgoUnread : styles.timeAgo;
                   })()}>{formatTimeAgo(item.lastMessageTime) || 'No messages'}</Text>
                   {(() => {
-                    // Only show unread badge if unreadCount > 0
-                    const showBadge = item.unreadCount && item.unreadCount > 0;
-
+                    const isOutgoing = isItemOutgoing(item);
+                    const unreadCount = Number(item.unreadCount || 0);
+                    const showBadge = unreadCount > 0 && !isOutgoing;
+                    
                     return showBadge ? (
-                      <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{item.unreadCount}</Text></View>
+                      <View style={styles.unreadBadge}>
+                        <Text style={styles.unreadBadgeText}>
+                          {unreadCount > 99 ? '99+' : unreadCount}
+                        </Text>
+                      </View>
                     ) : null;
                   })()}
                 </View>
-                {item.unreadCount > 0 && (
-                  <View style={styles.unreadDot} />
-                )}
+                {(() => {
+                    const isOutgoing = isItemOutgoing(item);
+                    const showDot = Number(item.unreadCount || 0) > 0 && !isOutgoing;
+                    return showDot ? <View style={styles.unreadDot} /> : null;
+                })()}
               </TouchableOpacity>
             )}
             style={styles.contactsList}

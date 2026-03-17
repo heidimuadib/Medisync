@@ -103,11 +103,31 @@ export function WebNavProvider({ children }: { children: ReactNode }) {
         selectedStaffId: selectedStaffId
       };
       const newList = [newChat, ...prev].slice(0, 3); // Max 3 chats
+      
+      // 🚀 Emit chat:opened so unread counts clear immediately
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('chat:opened', { detail: { contactId: userId } }));
+          // @ts-ignore
+          const RN = require('react-native');
+          RN?.DeviceEventEmitter?.emit?.('chat:opened', { contactId: userId });
+        }
+      } catch (e) {}
+
       return newList;
     });
   };
 
   const closeFloatingChat = (userId: string) => {
+    // 🚀 Emit chat:closed
+    try {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('chat:closed', { detail: { contactId: userId } }));
+        // @ts-ignore
+        const RN = require('react-native');
+        RN?.DeviceEventEmitter?.emit?.('chat:closed', { contactId: userId });
+      }
+    } catch (e) {}
     setFloatingChats(prev => prev.filter(chat => chat.id !== userId));
   };
 

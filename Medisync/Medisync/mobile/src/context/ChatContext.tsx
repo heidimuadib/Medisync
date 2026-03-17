@@ -4,12 +4,13 @@ import { fetchContactsAndConversations, invalidateContactsCache } from '../scree
 import { useSocket } from './SocketContext';
 import { useAuth } from './AuthContext';
 import { DeviceEventEmitter, Platform } from 'react-native';
+import { buildRoomId, createSocket } from '../screens/shared_chat_messages/services/chat.service';
 
 interface ChatContextType {
     conversations: Contact[];
     totalUnreadCount: number;
     loading: boolean;
-    refresh: () => Promise<void>;
+    refresh: (force?: boolean) => Promise<void>;
     markAsRead: (contactId: string) => void;
 }
 
@@ -18,41 +19,64 @@ const ChatContext = createContext<ChatContextType | undefined>(undefined);
 export function ChatProvider({ children }: { children: ReactNode }) {
     const [conversations, setConversations] = useState<Contact[]>([]);
     const [loading, setLoading] = useState(false);
+    const [activeChatId, setActiveChatId] = useState<string | null>(null);
     const { socket } = useSocket();
     const { user } = useAuth();
 
     const totalUnreadCount = conversations.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
 
-    const loadConversations = useCallback(async () => {
+    const loadConversations = useCallback(async (force: boolean = false) => {
         if (!user?.id) return;
 
-        // For doctors, we might need a specific staff ID filter if we want to mirror the MessagesScreen logic
-        // But for a global badge, we probably want to see ALL unread messages across all staff?
-        // The requirement says "chat icon sa babaw naay mo tatak 1".
-        // For now, let's fetch default conversations.
         try {
             const result: ContactsResult = await fetchContactsAndConversations({
                 includePatients: user.role === 'DOCTOR' || user.role === 'STAFF',
                 includeDoctors: user.role === 'PATIENT',
                 includeStaff: user.role === 'PATIENT' || user.role === 'DOCTOR',
-            });
+                currentUserId: user.id,
+                conversationsOnly: true,
+            }, 1, undefined, force);
+            
             setConversations(result.conversations);
+            
+            // Sync count globally after any load
+            const newTotal = result.conversations.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+            DeviceEventEmitter.emit('chatcontext:count_updated', { totalUnreadCount: newTotal });
+            
         } catch (error) {
             console.error('[ChatContext] Error loading conversations:', error);
         }
     }, [user?.id, user?.role]);
 
-    const refresh = async () => {
+    const refresh = async (force: boolean = false) => {
         setLoading(true);
-        await loadConversations();
+        await loadConversations(force);
         setLoading(false);
     };
 
-    const markAsRead = useCallback((contactId: string) => {
-        setConversations(prev => prev.map(conv =>
-            String(conv.id) === String(contactId) ? { ...conv, unreadCount: 0 } : conv
-        ));
-    }, []);
+    const markAsRead = useCallback(async (contactId: string) => {
+        setConversations(prev => {
+            const updated = prev.map(conv =>
+                String(conv.id) === String(contactId) ? { ...conv, unreadCount: 0 } : conv
+            );
+            
+            // 💡 Sync count immediately after marking as read
+            const newTotal = updated.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+            DeviceEventEmitter.emit('chatcontext:count_updated', { totalUnreadCount: newTotal });
+            
+            return updated;
+        });
+
+        // 🚀 Mark all as read on server for the medical team
+        try {
+            if (socket && user?.id && contactId) {
+                const roomId = buildRoomId(user.id, contactId);
+                socket.emit('chat:read', { roomId });
+            }
+        } catch (e) {
+            console.error('[ChatContext] Error marking as read on server:', e);
+        }
+    }, [user?.id, socket]);
 
     useEffect(() => {
         if (user?.id) {
@@ -70,13 +94,18 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             const receiverId = String(msg.receiverId);
             const viaStaffId = String(msg.sentViaStaffId || msg.sent_via_staff_id || '');
             const currentUserId = String(user.id);
+            const role = String(user.role).toUpperCase();
             const senderRole = (msg.senderRole || msg.sender_role || '').toUpperCase();
             const receiverRole = (msg.receiverRole || msg.receiver_role || '').toUpperCase();
 
             console.log('📬 [ChatContext] New Message:', {
                 senderId, receiverId, senderRole, receiverRole, viaStaffId,
-                currentUser: { id: user.id, role: user.role }
+                currentUser: { id: user.id, role: role },
+                activeChatId
             });
+
+            // Is this message part of a thread I am currently viewing?
+            const isChatActive = activeChatId && (senderId === String(activeChatId) || receiverId === String(activeChatId));
 
             // Update conversation preview and unread count locally
             setConversations(prev => {
@@ -86,38 +115,62 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
                 // 💡 NEW Logic: If I am STAFF or DOCTOR, and this message involves a PATIENT, 
                 // the conversation "thread" is always with the PATIENT.
-                if (user.role === 'STAFF' || user.role === 'DOCTOR') {
-                    if (senderRole === 'PATIENT') contactId = senderId;
-                    else if (receiverRole === 'PATIENT') contactId = receiverId;
-                    else if (viaStaffId && viaStaffId !== 'undefined' && viaStaffId !== 'null') {
-                        // If it's sent via a staff member, the "other party" is the patient.
-                        // If I am that staff member, then the other party is whoever isn't me.
-                        if (viaStaffId === currentUserId) {
-                            contactId = senderId === currentUserId ? receiverId : senderId;
-                        } else {
-                            // If I am the doctor, the thread is with the patient (receiverId)
+                if (role === 'STAFF' || role === 'DOCTOR') {
+                    if (senderRole === 'PATIENT') {
+                        contactId = senderId;
+                    } else if (receiverRole === 'PATIENT') {
+                        contactId = receiverId;
+                    } else if (viaStaffId && viaStaffId !== 'undefined' && viaStaffId !== 'null' && viaStaffId !== '') {
+                        // Check if this is a team conversation with a patient
+                        contactId = (senderRole === 'PATIENT' ? senderId : (receiverRole === 'PATIENT' ? receiverId : contactId));
+                        
+                        // If it's still not a patient, and it came via staff, it might be a message
+                        // intended for a patient thread we are viewing.
+                        if (viaStaffId === currentUserId && receiverRole === 'PATIENT') {
                             contactId = receiverId;
                         }
                     }
                 }
 
+                // 💡 PATIENT routing: When a doctor sends via staff, the patient's
+                // conversation is with the STAFF, not the doctor.
+                if (role === 'PATIENT') {
+                    if (viaStaffId && viaStaffId !== 'undefined' && viaStaffId !== 'null' && viaStaffId !== '') {
+                        // Doctor sent via staff → route to staff conversation
+                        contactId = viaStaffId;
+                    } else if (senderRole === 'STAFF' || senderRole === 'DOCTOR') {
+                        contactId = senderId;
+                    } else if (receiverRole === 'STAFF' || receiverRole === 'DOCTOR') {
+                        contactId = receiverId;
+                    }
+                }
+
                 // Final safety for Staff: If contactId is still a Doctor (detected by role), 
                 // we should probably NOT create a new thread for it.
-                if (user.role === 'STAFF' && senderRole === 'DOCTOR' && receiverRole === 'PATIENT') {
+                if (role === 'STAFF' && senderRole === 'DOCTOR' && receiverRole === 'PATIENT') {
                     contactId = receiverId;
                 }
 
                 const exists = prev.some(c => String(c.id) === contactId);
                 console.log(`🎯 [ChatContext] Routing: ${originalId} -> ${contactId} (Exists: ${exists})`);
-                const messageContent = msg.messageText || msg.content || (msg.imageUrl ? '📷 Image' : msg.fileUrl ? '📄 Attachment' : msg.audioUrl ? '🎤 Voice Message' : '');
+                const messageContent = msg.messageText || msg.content || (
+                    (msg.audioUrl || msg.audio_url) ? '🎤 Voice Message' : 
+                    (msg.videoUrl || msg.video_url) ? '🎥 Video' :
+                    (msg.imageUrl || msg.image_url) ? '📷 Image' : 
+                    (msg.fileUrl || msg.file_url) ? '📄 Attachment' : 'New message'
+                );
                 const messageTime = msg.sent_at || msg.timestamp || new Date().toISOString();
 
                 if (exists) {
-                    return prev.map(c => {
+                    const updated = prev.map(c => {
                         if (String(c.id) === contactId) {
                             const isFromMe = String(senderId) === String(currentUserId);
-                            const isTeamMessageToTeam = (user.role === 'DOCTOR' || user.role === 'STAFF') && (senderRole === 'DOCTOR' || senderRole === 'STAFF');
-                            const shouldClearUnread = isFromMe || isTeamMessageToTeam;
+                            const isTeamViewer = (role === 'DOCTOR' || role === 'STAFF');
+                            const isFromPatient = (senderRole === 'PATIENT');
+                            
+                            // If a team member is viewing, clear unread if the message is NOT from a patient
+                            // (meaning it's from a teammate or themselves)
+                            const shouldClearUnread = isFromMe || isChatActive || (isTeamViewer && !isFromPatient);
                             
                             return {
                                 ...c,
@@ -135,28 +188,57 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                         const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
                         return timeB - timeA;
                     });
+
+                    // 🔑 Emit sync event AFTER state update so useContacts can match
+                    const newTotal = updated.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+                    DeviceEventEmitter.emit('chatcontext:count_updated', { totalUnreadCount: newTotal });
+
+                    return updated;
                 } else {
-                    // Re-fetch if it's a new conversation to get full details
-                    loadConversations();
+                    // 🔑 NEW: Force re-fetch and bypass cache because this is a new conversation
+                    // We also invalidate cache to be absolutely sure
+                    invalidateContactsCache();
+                    loadConversations(true); 
                     return prev;
                 }
             });
-
-            DeviceEventEmitter.emit('contacts:refresh');
         };
 
-        const handleReadReceipt = (data: { roomId: string }) => {
-            const participants = (data.roomId || '').split('-').map(p => p.replace('user:', ''));
-            const otherId = participants.find(p => p !== String(user.id));
+        const handleReadReceipt = (data: { roomId: string; userId?: string; role?: string }) => {
+            const readByUserId = String(data.userId || '');
+            const readByRole = String(data.role || '').toUpperCase();
+            
+            // 💡 SHARED READ Logic: If someone from the medical team (DOCTOR/STAFF) read it, 
+            // and I am also part of the medical team, clear my unread count too.
+            const isTeamRead = readByRole === 'STAFF' || readByRole === 'DOCTOR';
+            const userRoleNormalized = String(user.role).toUpperCase();
+            const amITeam = userRoleNormalized === 'STAFF' || userRoleNormalized === 'DOCTOR';
 
-            if (otherId) {
-                setConversations(prev => prev.map(c =>
-                    String(c.id) === String(otherId) ? { ...c, unreadCount: 0 } : c
-                ));
+            if (readByUserId !== String(user.id) && !(isTeamRead && amITeam)) {
+                // Not me and not a team-wide read event
+                return;
+            }
+
+            const participants = (data.roomId || '').replace('chat_', '').split(/[-_]/).map(p => p.replace('user:', ''));
+            // 🎯 For team members, we want to clear unread counts for any participant in this room
+            // that might be in our conversation list (usually the Patient).
+            const targetIds = participants.filter(p => p !== String(user.id));
+
+            if (targetIds.length > 0) {
+                setConversations(prev => {
+                    const updated = prev.map(c =>
+                        targetIds.includes(String(c.id)) ? { ...c, unreadCount: 0 } : c
+                    );
+
+                    // 🔑 Emit sync event
+                    const newTotal = updated.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+                    DeviceEventEmitter.emit('chatcontext:count_updated', { totalUnreadCount: newTotal });
+
+                    return updated;
+                });
             } else {
                 loadConversations();
             }
-            DeviceEventEmitter.emit('contacts:refresh');
         };
 
         socket.on('chat:message', handleNewMessage);
@@ -172,7 +254,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         const handleChatOpened = (data: any) => {
             const contactId = data?.contactId || data?.detail?.contactId;
-            if (contactId) markAsRead(contactId);
+            if (contactId) {
+                setActiveChatId(String(contactId));
+                markAsRead(String(contactId));
+            }
+        };
+
+        const handleChatClosed = (data: any) => {
+            const contactId = data?.contactId || data?.detail?.contactId;
+            if (contactId) {
+                setActiveChatId(prev => String(prev) === String(contactId) ? null : prev);
+            } else {
+                setActiveChatId(null);
+            }
         };
 
         const handleRefresh = () => {
@@ -181,19 +275,23 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
         // Native
         const sub1 = DeviceEventEmitter.addListener('chat:opened', handleChatOpened);
-        const sub2 = DeviceEventEmitter.addListener('contacts:refresh', handleRefresh);
+        const sub2 = DeviceEventEmitter.addListener('chat:closed', handleChatClosed);
+        const sub3 = DeviceEventEmitter.addListener('contacts:refresh', handleRefresh);
 
         // Web
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
             window.addEventListener('chat:opened', handleChatOpened as EventListener);
+            window.addEventListener('chat:closed', handleChatClosed as EventListener);
             window.addEventListener('contacts:refresh', handleRefresh as EventListener);
         }
 
         return () => {
             sub1.remove();
             sub2.remove();
+            sub3.remove();
             if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
                 window.removeEventListener('chat:opened', handleChatOpened as EventListener);
+                window.removeEventListener('chat:closed', handleChatClosed as EventListener);
                 window.removeEventListener('contacts:refresh', handleRefresh as EventListener);
             }
         };

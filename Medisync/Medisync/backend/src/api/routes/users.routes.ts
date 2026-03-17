@@ -543,9 +543,10 @@ router.get('/patients/conversations', protect, async (req: any, res: any) => {
       `SELECT p.id, u.id as user_id, p.first_name, p.last_name, u.email, u.profile_picture_url,
               lm.content AS lastMessage, lm.created_at AS lastMessageTime,
               lm.sender_id AS lastMessageSenderId,
-              lm.sent_via_staff_id, lm.sent_by_doctor_id, lm.last_sender_name,
+              lm.sender_role AS "lastMessageSenderRole",
+              lm.sent_via_staff_id AS "sentViaStaffId", lm.sent_by_doctor_id, lm.last_sender_name,
               lm.audio_url, lm.image_url, lm.file_url,
-              COALESCE(un.unread_count, 0) AS unreadCount
+              COALESCE(un.unreadCount, 0) AS "unreadCount"
        FROM users u
        JOIN LATERAL (
          SELECT id, first_name, last_name
@@ -556,13 +557,14 @@ router.get('/patients/conversations', protect, async (req: any, res: any) => {
        ) p ON TRUE
        WHERE u.role = 'PATIENT' AND u.is_active = true
        LEFT JOIN LATERAL (
-         SELECT m.content, m.image_url, m.audio_url, m.created_at, m.sender_id, m.sent_via_staff_id, m.sent_by_doctor_id,
+         SELECT m.content, m.image_url, m.audio_url, m.created_at, m.sender_id, m.sent_via_staff_id, m.sent_by_doctor_id, u_lm.role AS sender_role,
                 CASE
                   WHEN m.sent_by_doctor_id IS NOT NULL THEN 
                     COALESCE(d.first_name || ' ' || d.last_name, s.first_name || ' ' || s.last_name)
                   ELSE NULL
                 END as last_sender_name
          FROM messages m
+         JOIN users u_lm ON m.sender_id = u_lm.id
          JOIN message_recipients mr ON m.id = mr.message_id
          LEFT JOIN staff s ON s.user_id = m.sent_via_staff_id
          LEFT JOIN doctors d ON d.user_id = m.sent_by_doctor_id
@@ -574,12 +576,17 @@ router.get('/patients/conversations', protect, async (req: any, res: any) => {
          LIMIT 1
        ) lm ON TRUE
        LEFT JOIN LATERAL (
-         SELECT COUNT(*) AS unread_count
-         FROM message_recipients mr
-         JOIN messages m2 ON mr.message_id = m2.id
-         WHERE ((m2.sender_id = u.id AND mr.user_id = $1)   -- primary patient sent to staff
-             OR (m2.sent_via_staff_id = $1 AND mr.user_id = u.id))  -- doctor sent via staff to primary patient
-           AND mr.is_read = false
+         SELECT COUNT(DISTINCT m2.id)::int AS unreadCount
+         FROM messages m2
+         WHERE m2.sender_id = u.id -- FROM patient
+         -- Shared state verify: NONE of the team members have read it yet
+         AND NOT EXISTS (
+           SELECT 1 FROM message_recipients mr_team_read
+           JOIN users u_team_read ON u_team_read.id = mr_team_read.user_id
+           WHERE mr_team_read.message_id = m2.id
+           AND (u_team_read.role = 'STAFF' OR u_team_read.role = 'DOCTOR')
+           AND mr_team_read.is_read = true
+         )
        ) un ON TRUE
        -- Only include patients who have actual conversations
        WHERE lm.content IS NOT NULL OR lm.image_url IS NOT NULL OR lm.audio_url IS NOT NULL
