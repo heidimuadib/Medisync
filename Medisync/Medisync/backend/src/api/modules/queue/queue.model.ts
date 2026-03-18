@@ -11,9 +11,13 @@ export interface QueueEntry {
   relationship_to_user?: string;
   date_of_birth?: string;
   gender?: string;
+  patient_email?: string;
   primary_user_first_name?: string;
   primary_user_last_name?: string;
   doctor_id: string;
+  doctor_user_id?: string;
+  doctor_first_name?: string;
+  doctor_last_name?: string;
   queue_number: number;
   status: string;
   reason_for_visit?: string;
@@ -234,11 +238,9 @@ export const getQueueByType = async (doctorId: string, queueType: 'walk-in' | 'a
   return rows;
 };
 
-export const getPatientQueueStatus = async (patientUserId: string): Promise<QueueEntry | null> => {
+export const getPatientQueueStatus = async (patientUserId?: string, email?: string, patientId?: string): Promise<QueueEntry | null> => {
   try {
-    
-    const result = await pool.query(
-      `SELECT 
+    let query = `SELECT 
         q.id,
         q.queue_type,
         q.appointment_id,
@@ -259,18 +261,48 @@ export const getPatientQueueStatus = async (patientUserId: string): Promise<Queu
         p.relationship_to_user,
         p.date_of_birth,
         p.gender,
+        p.email as patient_email,
         primary_patient.first_name as primary_user_first_name,
-        primary_patient.last_name as primary_user_last_name
+        primary_patient.last_name as primary_user_last_name,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        du.id as doctor_user_id
        FROM queue q
        JOIN patients p ON q.patient_id = p.id
+       LEFT JOIN users u ON p.user_id = u.id
        LEFT JOIN patients primary_patient ON p.user_id = primary_patient.user_id AND primary_patient.relationship_to_user = 'SELF'
-       WHERE p.user_id = $1 
-         AND q.queue_date = CURRENT_DATE
-         AND q.status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')
-       ORDER BY q.created_at DESC
-       LIMIT 1`,
-      [patientUserId]
-    );
+       LEFT JOIN users primary_user ON primary_patient.user_id = primary_user.id
+       LEFT JOIN doctors d ON q.doctor_id = d.id
+       LEFT JOIN users du ON d.user_id = du.id
+       WHERE q.queue_date = CURRENT_DATE
+         AND q.status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')`;
+    
+    const params: any[] = [];
+    const searchConditions: string[] = [];
+    
+    if (patientUserId) {
+      params.push(patientUserId);
+      searchConditions.push(`(p.user_id = $${params.length} OR primary_patient.user_id = $${params.length})`);
+    }
+    
+    if (email) {
+      params.push((email as string).trim().toLowerCase());
+      searchConditions.push(`(LOWER(p.email::text) = $${params.length} OR LOWER(u.email) = $${params.length} OR LOWER(primary_patient.email::text) = $${params.length} OR LOWER(primary_user.email) = $${params.length})`);
+    }
+    
+    if (patientId) {
+      params.push(patientId);
+      searchConditions.push(`q.patient_id = $${params.length}`);
+    }
+
+    if (searchConditions.length === 0) {
+      return null;
+    }
+
+    query += ` AND (${searchConditions.join(' OR ')})`;
+    query += ` ORDER BY q.created_at DESC LIMIT 1`;
+    
+    const result = await pool.query(query, params);
     
     if (result.rows.length > 0) {
       const row = result.rows[0];

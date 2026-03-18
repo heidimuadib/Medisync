@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity, RefreshControl, Alert, StatusBar } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, AlertCircle } from 'lucide-react-native';
 import { usePatientQueue, useQueueActions } from '../../hooks/useQueue';
 import { usePatient } from '../../../../context/PatientContext';
 import { useQueueSocket } from '../../hooks/useQueueSocket';
@@ -58,6 +58,7 @@ interface PatientQueueContainerProps {
     dateOfBirth?: string;
     address?: string;
     dependentId?: string | null;
+    id?: string;
     dependentInfo?: {
       firstName: string;
       middleName?: string;
@@ -71,9 +72,10 @@ interface PatientQueueContainerProps {
   };
   isStaffMode?: boolean;
   onClose?: () => void;
+  onBack?: () => void;
 }
 
-export default function PatientQueueContainer({ preselectedDoctor, patientInfo, isStaffMode = false, onClose }: PatientQueueContainerProps = {}) {
+export default function PatientQueueContainer({ preselectedDoctor, patientInfo, isStaffMode = false, onClose, onBack }: PatientQueueContainerProps = {}) {
   // Get safe area insets and lock them on first render to prevent recalculation
   const insets = useSafeAreaInsets();
   const insetsRef = useRef<{ top: number; bottom: number } | null>(null);
@@ -142,20 +144,33 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     loading,
     error,
     refreshQueue,
-  } = usePatientQueue(({} as any), { autoRefresh: false, initialLoad: true, pendingAction });
+  } = usePatientQueue(({} as any), { 
+    autoRefresh: false, 
+    initialLoad: true, 
+    pendingAction, 
+    patientEmail: isStaffMode ? patientInfo?.email : undefined,
+    patientId: isStaffMode ? patientInfo?.id : undefined,
+    firstName: isStaffMode ? patientInfo?.firstName : undefined,
+    lastName: isStaffMode ? patientInfo?.lastName : undefined 
+  });
 
+  /* ── Status Logic Section ─────────────────────────────────────────── */
+  /* These variables MUST be declared before any useEffect that relies on them. */
+  
+  // Basic joined state
   const isInQueue = status?.joined || false;
-  // Determine if the patient is in the queue for the currently selected doctor
+  
+  // Normalize doctor IDs from API to ensure consistent comparison regardless of role
   const statusDoctorUserId = (status as any)?.doctorUserId || status?.doctor?.userId || (status as any)?.doctor?.userid || status?.doctorId;
   const statusDoctorInternalId = (status as any)?.doctor_id || (status as any)?.doctorId || status?.doctor?.id;
   const selectedDoctorUserId = (selectedDoctor as any)?.userid || (selectedDoctor as any)?.userId || selectedDoctor?.id;
   const selectedDoctorInternalId = (selectedDoctor as any)?.doctorId || (selectedDoctor as any)?.doctor_id || selectedDoctor?.id;
 
+  // Determine if patient is with THIS specific doctor
   const isInSelectedDoctorQueue = !!(
     isInQueue && (
       (statusDoctorUserId && selectedDoctorUserId && String(statusDoctorUserId) === String(selectedDoctorUserId)) ||
       (statusDoctorInternalId && selectedDoctorInternalId && String(statusDoctorInternalId) === String(selectedDoctorInternalId)) ||
-      // Fallback: check if we just joined this doctor locally
       (joinedDoctorIdRef.current && (
         String(joinedDoctorIdRef.current) === String(selectedDoctorUserId) ||
         String(joinedDoctorIdRef.current) === String(selectedDoctorInternalId)
@@ -163,19 +178,63 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     )
   );
 
-  // Check if patient is queued with a different doctor
+  // Determine if patient is with a DIFFERENT doctor
   const isQueuedWithOtherDoctor = isInQueue && !isInSelectedDoctorQueue;
   const otherDoctorName = isQueuedWithOtherDoctor
     ? `${status?.doctor?.firstName || ''} ${status?.doctor?.lastName || ''}`.trim() || 'another doctor'
     : undefined;
 
-  // Use local status override if available, otherwise use hook status
-  // But if we've left the queue, always show as not joined until server confirms
-  // If queued with other doctor, show as not joined for THIS doctor (so card shows "Ready to Join" state)
+  // Final status object for UI cards. 
+  // CRITICAL: We NO LONGER hide the joined status if it's another doctor in staff mode. 
+  // Staff MUST see that the email is already in the queue immediately to prevent double-joining.
   const baseStatus = (localQueueStatus || status || {}) as any;
+  const isCurrentlyJoined = !!(baseStatus?.joined || status?.joined || (status as any)?.id);
+
   const effectiveStatus = hasLeftQueue
     ? { joined: false, status: baseStatus?.status, message: 'Left queue successfully' }
-    : (isQueuedWithOtherDoctor ? { joined: false, status: baseStatus?.status } : baseStatus);
+    : { 
+        ...baseStatus, 
+        joined: isCurrentlyJoined, // Ensure this is always true if we found an ID
+        doctor: baseStatus.doctor || status?.doctor,
+        patient: baseStatus.patient || status?.patient
+      };
+
+  // Determine the display state for staff: if they should even see the "Join" button
+  const shouldBlockJoinForStaff = isStaffMode && isCurrentlyJoined;
+
+  /* ── Effects ─────────────────────────────────────────────────────── */
+
+  useEffect(() => {
+    // 1. Error notifications
+    if (error && !loading) {
+      setToast({ 
+        message: error.message || 'Unable to sync queue status. Please check your connection.', 
+        type: 'error', 
+        visible: true,
+        duration: 5000
+      });
+    }
+    
+    // 2. IMMEDIATE FEEDBACK FOR STAFF: if patient is discovered to be in another queue upon email input
+    // We make it INSTANT as soon as the identity is found or status changes
+    if (isCurrentlyJoined && isStaffMode && patientInfo?.email) {
+      const msg = isQueuedWithOtherDoctor 
+        ? `Patient is ALREADY JOINED in the queue with Dr. ${otherDoctorName || 'a doctor'}.`
+        : `Patient is ALREADY JOINED in Dr. ${selectedDoctor?.firstName || 'this'}'s queue.`;
+        
+      setToast({
+        message: msg,
+        type: 'warning',
+        visible: true,
+        duration: 8000 // Slightly longer for visibility
+      });
+      // Force UI refresh pointers
+      setLastUpdate(new Date());
+    } else if (!loading && !isCurrentlyJoined && isStaffMode && patientInfo?.email) {
+      // Trace log for terminal debugging
+      console.log(`[QueueSync] No active entry for ${patientInfo.email}. Showing Join card.`);
+    }
+  }, [error, loading, isCurrentlyJoined, isStaffMode, otherDoctorName, isQueuedWithOtherDoctor, selectedDoctor, patientInfo?.email]);
 
   // Safe ref to always call the latest refreshQueue without re-subscribing listeners
   const refreshQueueRef = useRef<any>(() => Promise.resolve());
@@ -194,7 +253,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const [showQueueClosedModal, setShowQueueClosedModal] = useState(false);
   const [queueClosedMessage, setQueueClosedMessage] = useState('');
   const [showLeaveConfirmModal, setShowLeaveConfirmModal] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'warning' | 'info'; visible: boolean }>({
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'warning' | 'info'; visible: boolean; duration?: number }>({
     message: '',
     type: 'info',
     visible: false,
@@ -208,20 +267,22 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const loadPublicQueue = useCallback(async () => {
     try {
       const docId = String((selectedDoctor as any)?.userid || (selectedDoctor as any)?.userId || (selectedDoctor as any)?.doctorId || selectedDoctor?.id);
-      if (docId && docId !== 'undefined') {
+      if (docId && docId !== 'undefined' && docId !== 'null') {
         const resp = await queueService.getDoctorQueueForPatients(docId);
         const serving = resp.queue?.find(p => p.status === 'SERVING');
-        setPublicServing(serving ? Number(serving.queueNumber) : null);
+        if (serving) setPublicServing(serving.queueNumber);
+        if (resp.next) setPublicNext({ queueNumber: Number(resp.next.queueNumber) });
+        if (resp.upcoming) setPublicUpcoming(resp.upcoming.map(u => ({ queueNumber: Number(u.queueNumber) })));
       }
-    } catch (e) { }
-    setLastUpdate(new Date());
+    } catch (error) { }
   }, [selectedDoctor]);
 
+  // Handle auto-lookup of public queue data
   useEffect(() => {
-    if (!isInSelectedDoctorQueue && selectedDoctor) {
+    if (!status?.joined && selectedDoctor) {
       loadPublicQueue();
     }
-  }, [isInSelectedDoctorQueue, loadPublicQueue, selectedDoctor]);
+  }, [selectedDoctor, status?.joined, loadPublicQueue]);
 
   // Socket room management
   const currentRoomRef = useRef<string | null>(null);
@@ -333,6 +394,10 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   };
 
   const handleBackToDoctorSelection = () => {
+    if (isStaffMode && onBack) {
+      onBack();
+      return;
+    }
     setSelectedDoctor(null);
     setShowDoctorSelection(true);
   };
@@ -364,6 +429,17 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const handleJoin = async (reasonForVisit?: string, patientId?: string) => {
     if (!selectedDoctor) return;
     if (isStaffMode && patientInfo) {
+      // FRONTEND LOCK: If the hook already says they are in queue, block immediately
+      if (isInQueue) {
+        setToast({ 
+          message: 'This patient is already in the queue.', 
+          type: 'warning', 
+          visible: true,
+          duration: 5000
+        });
+        return;
+      }
+
       setPendingAction('join');
       try {
         const doctorUserId = selectedDoctor.userid || selectedDoctor.id || (selectedDoctor as any).userId;
@@ -392,18 +468,45 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
           extraFields.dependent_relationship = patientInfo.dependentInfo.relationship;
         }
 
-        await joinWalkInQueueAsStaff(doctorUserId, patientInfo.email, reason, target, extraFields);
+        const result = await joinWalkInQueueAsStaff(doctorUserId, patientInfo.email, reason, target, extraFields);
         setShowJoinModal(false);
-        setToast({ message: `Successfully created queue entry for ${patientInfo.email}!`, type: 'success', visible: true });
-        if (onClose) setTimeout(() => { onClose(); }, 1500);
+        const lowerMsg = (result.message || '').toLowerCase();
+        // Be very aggressive in detecting current enrollment
+        const isAlreadyJoined = lowerMsg.includes('already') || 
+                               lowerMsg.includes('duplicate') || 
+                               lowerMsg.includes('exist') || 
+                               lowerMsg.includes('enrolled') ||
+                               lowerMsg.includes('current') ||
+                               lowerMsg.includes('waiting');
+
+        setToast({ 
+          message: result.message || `Successfully created queue entry for ${patientInfo.email}!`, 
+          type: isAlreadyJoined ? 'warning' : 'success', 
+          visible: true,
+          duration: isAlreadyJoined ? 5000 : 3000
+        });
+        
+        // IMPORTANT: Trigger a status refresh so the card updates immediately
+        refreshQueue(true).catch(() => {});
+        setLastUpdate(new Date());
+        // If it's a new join, close after success. If already in queue, stay for a bit so they can see the status card.
+        if (onClose) {
+          setTimeout(() => { 
+            if (isMounted.current) onClose(); 
+          }, isAlreadyJoined ? 3500 : 2000);
+        }
       } catch (error: any) {
         setPendingAction(null);
-        const errorMessage = error.response?.data?.message || error.message || 'Failed to create queue entry.';
+        const errorMessage = error.response?.data?.message || (error as any).message || 'Failed to create queue entry.';
+        
+        // Ensure modal is closed so the error toast/modal is visible
+        setShowJoinModal(false);
+        
         if (errorMessage.includes('closed') || errorMessage.includes('8:00')) {
           setQueueClosedMessage(errorMessage);
           setShowQueueClosedModal(true);
         } else {
-          setToast({ message: errorMessage, type: 'error', visible: true });
+          setToast({ message: errorMessage, type: 'error', visible: true, duration: 5000 });
         }
       }
       return;
@@ -417,7 +520,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     setPendingAction('join');
     try {
       const docId = String((selectedDoctor as any).userid || selectedDoctor.doctorId || selectedDoctor.id || (selectedDoctor as any).userId);
-      await joinQueue(docId, reasonForVisit, targetPatientId);
+      const result = await joinQueue(docId, reasonForVisit, targetPatientId);
       if (!isMounted.current) return;
       if (docId && socket && socket.connected) {
         socket.emit('join', { room: `queue:doctor:${docId}` });
@@ -426,7 +529,21 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         joinedDoctorIdRef.current = docId;
       }
       setShowJoinModal(false);
-      setToast({ message: `Successfully joined Dr. ${selectedDoctor.firstName || selectedDoctor.first_name || selectedDoctor.firstname || ''} ${selectedDoctor.lastName || selectedDoctor.last_name || selectedDoctor.lastname || ''}'s queue!`, type: 'success', visible: true });
+      const lowerMsg = (result?.message || '').toLowerCase();
+      // Detection for patient's own join
+      const isAlreadyJoined = lowerMsg.includes('already') || 
+                             lowerMsg.includes('duplicate') || 
+                             lowerMsg.includes('exist') || 
+                             lowerMsg.includes('enrolled') ||
+                             lowerMsg.includes('current') ||
+                             lowerMsg.includes('waiting');
+
+      setToast({ 
+        message: result?.message || `Successfully joined Dr. ${selectedDoctor.firstName || selectedDoctor.first_name || selectedDoctor.firstname || ''} ${selectedDoctor.lastName || selectedDoctor.last_name || selectedDoctor.lastname || ''}'s queue!`, 
+        type: isAlreadyJoined ? 'warning' : 'success', 
+        visible: true,
+        duration: isAlreadyJoined ? 5000 : 3000
+      });
       refreshQueue(true).catch(() => { });
       setLastUpdate(new Date());
       setPendingAction(null);
@@ -437,7 +554,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         setQueueClosedMessage(errorMessage);
         setShowQueueClosedModal(true);
       } else {
-        setToast({ message: errorMessage, type: 'error', visible: true });
+        setToast({ message: errorMessage, type: 'error', visible: true, duration: 5000 });
       }
     }
   };
@@ -445,30 +562,74 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const executeLeaveQueue = async () => {
     try {
       setPendingAction('leave');
-      try { await leaveQueue(); } catch (leaveError: any) {
-        if (!leaveError?.message?.toLowerCase()?.includes('not in')) throw leaveError;
+      let result;
+      
+      if (isStaffMode) {
+        // Staff can cancel any entry they find - we search for the ID from our status fetch
+        const entryId = status?.id || (status as any)?.queueEntryId;
+        if (!entryId) {
+          throw new Error('Unable to identify the active queue entry for removal.');
+        }
+        result = await queueService.cancelQueueEntryAsStaff(entryId);
+      } else {
+        // Standard patient leave
+        try { 
+          result = await leaveQueue(); 
+        } catch (leaveError: any) {
+          // If already not in queue, treat as success locally
+          if (!leaveError?.message?.toLowerCase()?.includes('not in')) throw leaveError;
+          result = { success: true, message: 'Patient not currently in any queue.' };
+        }
       }
+
       const docId = String((joinedDoctorIdRef.current) || (status as any)?.doctorUserId || status?.doctorId || status?.doctor?.id || '');
-      const isCurrentDoctor = selectedDoctor && (String((selectedDoctor as any).userid || selectedDoctor.id) === docId || String((selectedDoctor as any).doctorId) === docId);
-      if (!isCurrentDoctor && docId && socket && socket.connected) {
+      
+      // Emit socket leave event
+      if (docId && socket && socket.connected) {
         socket.emit('leave', { room: `queue:doctor:${docId}` });
         socket.emit('leave', { room: `doctor:${docId}` });
         socket.emit('queue:leave', { doctorId: docId });
       }
+
       joinedDoctorIdRef.current = null;
-      setToast({ message: 'You have left the queue.', type: 'error', visible: true });
+      setLocalQueueStatus({ joined: false, status: 'CANCELLED' });
       setHasLeftQueue(true);
+      
+      setToast({ 
+        message: result?.message || (isStaffMode ? 'Patient removed from queue.' : 'You have left the queue.'), 
+        type: isStaffMode ? 'success' : 'error', 
+        visible: true 
+      });
+
+      // Refresh data
       refreshQueue(true).catch(() => { });
       setLastUpdate(new Date());
       setForceRefresh(prev => prev + 1);
+
     } catch (error: any) {
-      setToast({ message: 'Failed to leave queue.', type: 'error', visible: true });
-    } finally { setPendingAction(null); }
+      console.error('[PatientQueue] Leave error:', error);
+      setToast({ 
+        message: error.message || 'Failed to remove patient from queue. Please try again.', 
+        type: 'error', 
+        visible: true 
+      });
+    } finally { 
+      setPendingAction(null); 
+    }
   };
 
   const handleLeave = () => {
-    if (Platform.OS === 'web') { setShowLeaveConfirmModal(true); } else {
-      Alert.alert('Leave Queue', 'Are you sure you want to leave the queue?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Leave Queue', style: 'destructive', onPress: () => executeLeaveQueue() }]);
+    if (Platform.OS === 'web') { 
+      setShowLeaveConfirmModal(true); 
+    } else {
+      Alert.alert(
+        isStaffMode ? 'Remove Patient' : 'Leave Queue', 
+        isStaffMode ? 'Are you sure you want to remove this patient from the queue?' : 'Are you sure you want to leave the queue? You will lose your position.', 
+        [
+          { text: 'Cancel', style: 'cancel' }, 
+          { text: isStaffMode ? 'Remove' : 'Leave', style: 'destructive', onPress: () => executeLeaveQueue() }
+        ]
+      );
     }
   };
 
@@ -517,7 +678,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
             <DoctorSelectionScreen
               onDoctorSelected={handleDoctorSelected as (doctor: any) => void}
               onDoctorView={handleDoctorView}
-              hideHeader={isStaffMode}
+              onBack={isStaffMode ? onBack : undefined}
             />
           ) : (
             <View style={styles.contentWrapper}>
@@ -544,10 +705,9 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                     <ActivityIndicator size="large" color="#3B82F6" />
                     <Text style={styles.loadingText}>Syncing queue status...</Text>
                   </View>
-                ) : error ? (
-                  <Text style={styles.error}>{error?.message || 'Error'}</Text>
                 ) : (
                   <>
+                    {/* Error container removed from here and moved to a Toast via useEffect for better visibility */}
                     <NowServingCard
                       key={`serving-${selectedDoctor?.id || 'unknown'}-${lastUpdate.getTime()}`}
                       nowServing={effectiveStatus?.nowServing || publicServing || undefined}
@@ -573,6 +733,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                       onJoinQueue={handleJoinPress}
                       isQueuedWithOtherDoctor={isQueuedWithOtherDoctor}
                       otherDoctorName={otherDoctorName}
+                      isStaffMode={isStaffMode}
                     />
                   </>
                 )}
@@ -791,6 +952,25 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 8,
     textAlign: 'center'
+  },
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
+    borderRadius: 12,
+    padding: 16,
+    marginHorizontal: 16,
+    marginBottom: 20,
+    gap: 12,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#B91C1C',
+    fontWeight: '500',
+    lineHeight: 20,
   },
   statusIndicator: {
     flexDirection: 'row',

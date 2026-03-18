@@ -1,34 +1,41 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
-import { Stethoscope } from 'lucide-react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
+import { Stethoscope, ArrowLeft } from 'lucide-react-native';
 import { GSYPharmaColors } from '../../theme';
 
 interface HeaderCardProps {
   title?: string;
   subtitle?: string;
   tagline?: string;
+  onBack?: () => void;
 }
 
 const HeaderCard = React.memo(function HeaderCard({
   title = 'Doctor Queue',
   subtitle,
-  tagline = 'Fast • Trusted • Safe'
+  tagline = 'Fast • Trusted • Safe',
+  onBack
 }: HeaderCardProps) {
+  const isStaff = !!onBack;
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isStaff && { marginTop: 0, marginBottom: 8 }]}>
       {/* Gradient Overlay */}
       <View style={styles.gradientOverlay} />
 
       <View style={styles.headerContent}>
-        <View style={styles.titleSection}>
-          <View style={styles.titleRow}>
-            <Text style={styles.mainTitle}>{title}</Text>
-          </View>
-          <View style={styles.taglineRow}>
-            <Text style={styles.tagline}>{tagline}</Text>
-          </View>
+        {isStaff && (
+          <TouchableOpacity onPress={onBack} style={styles.backButton}>
+            <ArrowLeft size={24} {...({ color: '#0f172a' } as any)} />
+          </TouchableOpacity>
+        )}
+
+        <View style={[styles.titleSection, isStaff && { alignItems: 'flex-end', paddingRight: 0 }]}>
+          <Text style={[styles.mainTitle, isStaff && { textAlign: 'right' }]}>{title}</Text>
+          <Text style={[styles.tagline, isStaff && { textAlign: 'right', marginTop: 2 }]}>{tagline}</Text>
         </View>
-        {subtitle && (
+
+        {!isStaff && subtitle && (
           <View style={styles.badgeContainer}>
             <Stethoscope size={14} {...({ color: GSYPharmaColors.primary.main } as any)} style={{ marginRight: 5 }} />
             <Text style={styles.badgeText}>{subtitle}</Text>
@@ -84,9 +91,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   mainTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '900',
     color: '#0f172a',
+    letterSpacing: -0.5,
   },
   badgeContainer: {
     flexDirection: 'row',
@@ -103,16 +111,17 @@ const styles = StyleSheet.create({
     color: '#0284c7',
     letterSpacing: 0.2,
   },
-  taglineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 2,
-  },
   tagline: {
     fontSize: 13,
     fontWeight: '600',
     color: '#64748B',
     letterSpacing: 0.2,
     lineHeight: 18,
+  },
+  backButton: {
+    padding: 8,
+    marginRight: 10,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 12,
   },
 });

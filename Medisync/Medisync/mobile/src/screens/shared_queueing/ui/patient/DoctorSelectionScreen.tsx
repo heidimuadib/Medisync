@@ -28,7 +28,7 @@ type Doctor = {
 interface DoctorSelectionScreenProps {
   onDoctorSelected: (doctor: Doctor) => void;
   onDoctorView?: (doctor: Doctor) => void; // For viewing doctor details
-  hideHeader?: boolean; // For staff mode: hide HeaderCard
+  onBack?: () => void;
 }
 
 // Stable categories array - defined outside component to prevent recreation
@@ -55,7 +55,7 @@ const normalizeDoctor = (d: any): Doctor => {
   };
 };
 
-export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, hideHeader = false }: DoctorSelectionScreenProps) {
+export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, onBack }: DoctorSelectionScreenProps) {
   const { socket } = useSocket();
   // Get safe area insets and lock them on first render to prevent recalculation
   const insets = useSafeAreaInsets();
@@ -178,15 +178,18 @@ export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, 
       style={[
         styles.container,
         {
-          backgroundColor: '#F0F4F8',
-          paddingTop: topInset,
-          paddingBottom: bottomInset,
+          backgroundColor: '#f8fafc',
+          paddingTop: onBack ? 0 : topInset,
+          paddingBottom: onBack ? 0 : bottomInset,
         }
       ]}
     >
       <StatusBar barStyle="dark-content" />
       <View style={styles.content} collapsable={false}>
-        {!hideHeader && <HeaderCard />}
+        <HeaderCard 
+          onBack={onBack} 
+          title={onBack ? 'Select Doctor' : undefined} 
+        />
         <SearchFilterCard
           searchQuery={searchQuery}
           onSearchChange={handleSearchChange}
@@ -210,7 +213,7 @@ export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F0F4F8',
+    backgroundColor: '#f8fafc',
   },
   content: {
     flex: 1,

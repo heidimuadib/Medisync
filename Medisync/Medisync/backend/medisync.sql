@@ -1756,31 +1756,31 @@ ORDER BY total_sales DESC;
 -- Insert sample users (password: 'password123' - hashed with bcrypt)
 -- Admin user (admin account, profile_completed = true)
 INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed) VALUES
-('superadmin@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'SUPERADMIN', true, true);
+('superadmin@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'SUPERADMIN', true, true);
 
 -- Doctor users (admin-created accounts, profile_completed = true)
 INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed) VALUES
-('dr.smith@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'DOCTOR', true, true),
-('dr.johnson@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'DOCTOR', true, true),
-('dr.wilson@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'DOCTOR', true, true);
+('dr.smith@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'DOCTOR', true, true),
+('dr.johnson@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'DOCTOR', true, true),
+('dr.wilson@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'DOCTOR', true, true);
 
 -- Patient users
 INSERT INTO users (email, password_hash, role, is_email_verified) VALUES
-('patient1@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true),
-('patient2@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true),
-('patient3@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true);
+('patient1@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true),
+('patient2@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true),
+('patient3@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'PATIENT', true);
 
 -- Staff users (admin-created accounts, profile_completed = true)
 INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed) VALUES
-('staff1@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'STAFF', true, true),
-('staff2@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'STAFF', true, true),
-('staff3@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'STAFF', true, true);
+('staff1@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'STAFF', true, true),
+('staff2@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'STAFF', true, true),
+('staff3@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'STAFF', true, true);
 
 -- Insert doctor profiles
 INSERT INTO doctors (user_id, first_name, middle_name, last_name, phone_number, specialization, license_number, bio, consultation_fee) VALUES
-((SELECT id FROM users WHERE email = 'dr.smith@medisync.com'), 'John', 'Michael', 'Smith', '+1234567891', 'Cardiology', 'MD12345', 'Experienced cardiologist with 15+ years of practice', 150.00),
-((SELECT id FROM users WHERE email = 'dr.johnson@medisync.com'), 'Sarah', 'Elizabeth', 'Johnson', '+1234567892', 'Pediatrics', 'MD12346', 'Pediatrician specializing in child development', 120.00),
-((SELECT id FROM users WHERE email = 'dr.wilson@medisync.com'), 'Michael', 'David', 'Wilson', '+1234567893', 'General Medicine', 'MD12347', 'Family medicine practitioner with holistic approach', 100.00);
+((SELECT id FROM users WHERE email = 'dr.smith@gmail.com'), 'John', 'Michael', 'Smith', '+1234567891', 'Cardiology', 'MD12345', 'Experienced cardiologist with 15+ years of practice', 150.00),
+((SELECT id FROM users WHERE email = 'dr.johnson@gmail.com'), 'Sarah', 'Elizabeth', 'Johnson', '+1234567892', 'Pediatrics', 'MD12346', 'Pediatrician specializing in child development', 120.00),
+((SELECT id FROM users WHERE email = 'dr.wilson@gmail.com'), 'Michael', 'David', 'Wilson', '+1234567893', 'General Medicine', 'MD12347', 'Family medicine practitioner with holistic approach', 100.00);
 
 -- Add INVENTORY_ADMIN role to user_role enum
 DO $$
@@ -1792,7 +1792,7 @@ END $$;
 
 -- Insert inventory admin user (password: 'password123') - admin account, profile_completed = true
 INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed)
-VALUES ('inventory@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'INVENTORY_ADMIN', true, true);
+VALUES ('inventory@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'INVENTORY_ADMIN', true, true);
 
 -- Add POS_ADMIN role to user_role enum
 DO $$
@@ -1804,7 +1804,7 @@ END $$;
 
 -- Insert POS admin user (password: 'password123') - admin account, profile_completed = true
 INSERT INTO users (email, password_hash, role, is_email_verified, profile_completed)
-VALUES ('pos@medisync.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'POS_ADMIN', true, true);
+VALUES ('pos@gmail.com', '$2a$10$zslm8qmw9BKJ0X/cypLPdenKj03/htkvhdamK7hRkNE2rokpZE8Em', 'POS_ADMIN', true, true);
 
 -- Add STAFF role to user_role enum if not exists
 DO $$
@@ -1837,7 +1837,7 @@ DECLARE
     v_sale2_id UUID;
 BEGIN
     -- Get cashier ID
-    SELECT id INTO v_cashier_id FROM users WHERE email = 'pos@medisync.com' LIMIT 1;
+    SELECT id INTO v_cashier_id FROM users WHERE email = 'pos@gmail.com' LIMIT 1;
     
     -- Get product IDs if they exist
     SELECT id INTO v_product1_id FROM inventory_products WHERE brand_name = 'Biogesic 500mg' LIMIT 1;
@@ -1867,66 +1867,66 @@ END $$;
 
 -- Insert patient profiles
 INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address) VALUES
-((SELECT id FROM users WHERE email = 'patient1@medisync.com'), 'Alice', 'Marie', 'Brown', '+1234567894', '1990-05-15', 'FEMALE', '123 Main St, City, State 12345'),
-((SELECT id FROM users WHERE email = 'patient2@medisync.com'), 'Bob', 'James', 'Davis', '+1234567895', '1985-08-22', 'MALE', '456 Oak Ave, City, State 12345'),
-((SELECT id FROM users WHERE email = 'patient3@medisync.com'), 'Carol', 'Ann', 'Miller', '+1234567896', '1992-12-10', 'FEMALE', '789 Pine Rd, City, State 12345');
+((SELECT id FROM users WHERE email = 'patient1@gmail.com'), 'Alice', 'Marie', 'Brown', '+1234567894', '1990-05-15', 'FEMALE', '123 Main St, City, State 12345'),
+((SELECT id FROM users WHERE email = 'patient2@gmail.com'), 'Bob', 'James', 'Davis', '+1234567895', '1985-08-22', 'MALE', '456 Oak Ave, City, State 12345'),
+((SELECT id FROM users WHERE email = 'patient3@gmail.com'), 'Carol', 'Ann', 'Miller', '+1234567896', '1992-12-10', 'FEMALE', '789 Pine Rd, City, State 12345');
 
 -- Insert staff profiles
 INSERT INTO staff (user_id, first_name, middle_name, last_name, phone_number, employee_id, department, job_title, hire_date, salary) VALUES
-((SELECT id FROM users WHERE email = 'staff1@medisync.com'), 'Maria', 'Cruz', 'Santos', '+639999999996', 'EMP001', 'Reception', 'Receptionist', '2024-01-15', 25000.00),
-((SELECT id FROM users WHERE email = 'staff2@medisync.com'), 'Juan', 'Carlos', 'Cruz', '+639999999995', 'EMP002', 'Administration', 'Administrative Assistant', '2024-02-01', 28000.00),
-((SELECT id FROM users WHERE email = 'staff3@medisync.com'), 'Ana', 'Isabel', 'Reyes', '+639999999994', 'EMP003', 'Nursing', 'Nurse Assistant', '2024-03-01', 30000.00);
+((SELECT id FROM users WHERE email = 'staff1@gmail.com'), 'Maria', 'Cruz', 'Santos', '+639999999996', 'EMP001', 'Reception', 'Receptionist', '2024-01-15', 25000.00),
+((SELECT id FROM users WHERE email = 'staff2@gmail.com'), 'Juan', 'Carlos', 'Cruz', '+639999999995', 'EMP002', 'Administration', 'Administrative Assistant', '2024-02-01', 28000.00),
+((SELECT id FROM users WHERE email = 'staff3@gmail.com'), 'Ana', 'Isabel', 'Reyes', '+639999999994', 'EMP003', 'Nursing', 'Nurse Assistant', '2024-03-01', 30000.00);
 
 -- Note: Removed doctor_schedules - all doctors have fixed 9 AM to 12 PM schedule
 
 -- Insert sample doctor exceptions (unavailable days)
 INSERT INTO doctor_exceptions (doctor_id, exception_date, is_available, reason) VALUES
 -- Dr. Smith unavailable on specific dates
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-12-25', false, 'Christmas Day'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-12-26', false, 'Boxing Day'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2026-01-01', false, 'New Year Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), '2025-12-25', false, 'Christmas Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), '2025-12-26', false, 'Boxing Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), '2026-01-01', false, 'New Year Day'),
 
 -- Dr. Johnson unavailable on specific dates
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-12-25', false, 'Christmas Day'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2026-01-01', false, 'New Year Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@gmail.com')), '2025-12-25', false, 'Christmas Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@gmail.com')), '2026-01-01', false, 'New Year Day'),
 
 -- Dr. Wilson unavailable on specific dates
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-12-25', false, 'Christmas Day'),
-((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2026-01-01', false, 'New Year Day');
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@gmail.com')), '2025-12-25', false, 'Christmas Day'),
+((SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@gmail.com')), '2026-01-01', false, 'New Year Day');
 
 -- Insert sample appointments
 INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit) VALUES
 -- Today's appointments for Dr. Smith (Updated to current date)
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', 'PENDING', 'Heart checkup - Today'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', 'PENDING', 'Blood pressure check - Today'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-03', 'APPROVED', 'ECG Test - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), '2025-10-03', 'PENDING', 'Heart checkup - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), '2025-10-03', 'PENDING', 'Blood pressure check - Today'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), '2025-10-03', 'APPROVED', 'ECG Test - Today'),
 
 -- Tomorrow's appointments for Dr. Smith (Updated to current date + 1)
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-04', 'PENDING', 'Follow-up consultation'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-10-04', 'PENDING', 'Cardiac stress test'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), '2025-10-04', 'PENDING', 'Follow-up consultation'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), '2025-10-04', 'PENDING', 'Cardiac stress test'),
 
 -- Day after tomorrow for Dr. Smith
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), '2025-08-29', 'PENDING', 'Echocardiogram'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), '2025-08-29', 'PENDING', 'Echocardiogram'),
 
 -- This week appointments for Dr. Johnson
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-28', 'PENDING', 'Child wellness check'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), '2025-08-30', 'PENDING', 'Vaccination appointment'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@gmail.com')), '2025-08-28', 'PENDING', 'Child wellness check'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@gmail.com')), '2025-08-30', 'PENDING', 'Vaccination appointment'),
 
 -- This week appointments for Dr. Wilson
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-29', 'PENDING', 'General consultation'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), '2025-08-31', 'PENDING', 'Annual physical exam');
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@gmail.com')), '2025-08-29', 'PENDING', 'General consultation'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@gmail.com')), '2025-08-31', 'PENDING', 'Annual physical exam');
 
 -- Insert sample queue entries
 INSERT INTO queue (patient_id, doctor_id, appointment_id, queue_type, queue_date, queue_number, status) VALUES
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), (SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')) AND appointment_date = '2025-10-03' LIMIT 1), 'appointment', '2025-10-03', 1, 'WAITING'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), (SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')) AND appointment_date = '2025-08-28' LIMIT 1), 'appointment', '2025-08-28', 1, 'WAITING'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), (SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')) AND appointment_date = '2025-08-29' LIMIT 1), 'appointment', '2025-08-29', 1, 'WAITING');
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), (SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@gmail.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')) AND appointment_date = '2025-10-03' LIMIT 1), 'appointment', '2025-10-03', 1, 'WAITING'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@gmail.com')), (SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@gmail.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@gmail.com')) AND appointment_date = '2025-08-28' LIMIT 1), 'appointment', '2025-08-28', 1, 'WAITING'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@gmail.com')), (SELECT id FROM appointments WHERE patient_id = (SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@gmail.com')) AND doctor_id = (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@gmail.com')) AND appointment_date = '2025-08-29' LIMIT 1), 'appointment', '2025-08-29', 1, 'WAITING');
 
 -- Insert sample walk-in queue entries with different statuses
 INSERT INTO queue (patient_id, doctor_id, queue_type, queue_date, queue_number, status, reason_for_visit) VALUES
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@medisync.com')), 'walk-in', '2025-10-03', 4, 'WAITING', 'Walk-in consultation for chest pain'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@medisync.com')), 'walk-in', '2025-10-03', 2, 'CALLING', 'Walk-in consultation for fever'),
-((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@medisync.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@medisync.com')), 'walk-in', '2025-10-03', 2, 'SERVING', 'Walk-in consultation for back pain');
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient1@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.smith@gmail.com')), 'walk-in', '2025-10-03', 4, 'WAITING', 'Walk-in consultation for chest pain'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient2@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.johnson@gmail.com')), 'walk-in', '2025-10-03', 2, 'CALLING', 'Walk-in consultation for fever'),
+((SELECT id FROM patients WHERE user_id = (SELECT id FROM users WHERE email = 'patient3@gmail.com')), (SELECT id FROM doctors WHERE user_id = (SELECT id FROM users WHERE email = 'dr.wilson@gmail.com')), 'walk-in', '2025-10-03', 2, 'SERVING', 'Walk-in consultation for back pain');
 
 
 -- Sample chat messages removed - chat will start empty for real conversations
@@ -2109,9 +2109,9 @@ AND s.is_active = true;
 -- 4. Email is verified (is_email_verified = true)
 --
 -- Sample staff login credentials:
--- Email: staff1@medisync.com, Password: password123 (Maria Santos - Receptionist)
--- Email: staff2@medisync.com, Password: password123 (Juan Cruz - Administrative Assistant)  
--- Email: staff3@medisync.com, Password: password123 (Ana Reyes - Nurse Assistant)
+-- Email: staff1@gmail.com, Password: password123 (Maria Santos - Receptionist)
+-- Email: staff2@gmail.com, Password: password123 (Juan Cruz - Administrative Assistant)  
+-- Email: staff3@gmail.com, Password: password123 (Ana Reyes - Nurse Assistant)
 --
 -- =============================
 -- AUTOMATIC PROFILE COMPLETION TRIGGERS

@@ -1,4 +1,5 @@
 import * as queueModel from './queue.model.js';
+import { QueueEntry } from './queue.model.js';
 import { pool } from '../../../config/database.js';
 
 // Function to sync appointment status with queue status
@@ -125,8 +126,9 @@ export const removePatientFromWalkInQueue = async (patientId: string) => {
   await queueModel.removePatientFromWalkInQueue(patientId);
 };
 
-export const getPatientQueueStatus = async (patientUserId: string) => {
-  return await queueModel.getPatientQueueStatus(patientUserId);
+
+export const getPatientQueueStatus = async (patientUserId?: string, email?: string, patientId?: string): Promise<QueueEntry | null> => {
+  return await queueModel.getPatientQueueStatus(patientUserId, email, patientId);
 };
 
 export const getQueueStats = async (doctorId: string) => {

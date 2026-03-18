@@ -203,10 +203,10 @@ let globalPatientQueueRequestToken = 0;
 // Patient queue hook
 export const usePatientQueue = (
   initialFilters: PatientQueueFilters = {},
-  options: { autoRefresh?: boolean; refreshInterval?: number; initialLoad?: boolean; pendingAction?: 'join' | 'leave' | null } = {}
+  options: { autoRefresh?: boolean; refreshInterval?: number; initialLoad?: boolean; pendingAction?: 'join' | 'leave' | null, patientEmail?: string, patientId?: string, firstName?: string, lastName?: string } = {}
 ): UseQueueReturn<PatientQueueEntry> => {
-  const { autoRefresh = false, refreshInterval = 30000, initialLoad = true, pendingAction } = options;
-  const { socket } = useSocket();
+  const { autoRefresh = false, refreshInterval = 30000, initialLoad = true, pendingAction, patientEmail, patientId, firstName, lastName } = options;
+  const { socket, isConnected } = useSocket();
 
   const [queue, setQueue] = useState<PatientQueueEntry[]>([]);
   const [stats, setStats] = useState<PatientQueueStats>({
@@ -226,48 +226,49 @@ export const usePatientQueue = (
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<QueueError | null>(null);
   const [filters, setFilters] = useState<PatientQueueFilters>(initialFilters);
-  const [hasMore, setHasMore] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  // Store the last join/leave/poll request ID using ref to avoid closure staleness
-  const lastActionIdRef = useRef(0);
-  // Track if a join/leave/queue request is in progress
   const [actionPending, setActionPending] = useState(false);
 
+  // Store the last join/leave/poll request ID using ref to avoid closure staleness
+  const lastActionIdRef = useRef(0);
+
   // Unified loadQueue with race protection
+  // Load queue
   const loadQueue = useCallback(async (page = 1, reset = false) => {
     const thisRequestId = ++globalPatientQueueRequestToken;
-    lastActionIdRef.current = thisRequestId;
-
+    lastActionIdRef.current = thisRequestId; // CRITICAL: Update the ref to track the latest request
+    
     setActionPending(true);
+    setError(null);
+    
     try {
       if (reset) {
         setLoading(true);
       }
-      setError(null);
-      // Main fetch
-      const queueStatus = await queueService.getPatientQueueStatus();
-      // Also get the full queue list if patient is in queue
-      let queueListData: { queue: any[] } = { queue: [] };
-      if (queueStatus && queueStatus.joined) {
-        try {
-          queueListData = await queueService.getPatientQueueList();
-        } catch (error) { }
-      }
 
-      // --- Race protect: strictly check against the current ref value
-      // If a newer request started while we were fetching, discard this result
+      // Fetch status and list in parallel for speed and consistency
+      const [queueStatus, queueListData] = await Promise.all([
+        queueService.getPatientQueueStatus(patientEmail, patientId, firstName, lastName),
+        patientEmail ? queueService.getPatientQueueList(patientEmail).catch(() => ({ queue: [] })) : Promise.resolve({ queue: [] })
+      ]);
+
+      // Check if this is still the latest request BEFORE updating state
       if (thisRequestId < lastActionIdRef.current) {
-        return;
+        setActionPending(false);
+        return; 
       }
 
       if (queueStatus && queueStatus.joined) {
-        // Map API response to expected format
         const resolvedId = queueStatus.id || queueStatus.queueEntryId || queueStatus.queue_id;
-        // Defensive: resolvedId should always exist
-        if (!resolvedId) {
-          console.error('[Queue] No valid queueEntryId provided in status response:', queueStatus);
-        }
+        
+        // Construct patient object from any available source
+        const patientData = queueStatus.patient || {
+          firstName: queueStatus.patientFirstName || queueStatus.patient_first_name,
+          lastName: queueStatus.patientLastName || queueStatus.patient_last_name,
+          email: patientEmail
+        };
+
         const mappedQueueStatus = {
+          ...queueStatus,
           id: resolvedId,
           queueNumber: queueStatus.queueNumber || queueStatus.queue_number,
           status: queueStatus.status,
@@ -330,9 +331,9 @@ export const usePatientQueue = (
         setActionPending(false);
         return mappedQueueStatus;
       } else {
-        // Only allow status=left if newest AND no join/leave just happened AND no pending action
+        // Only allow status=left if newest AND no pending action
         // Note: We already checked thisRequestId < lastActionIdRef.current above, so we are the newest.
-        if (!actionPending && !pendingAction) {
+        if (!pendingAction) {
           const emptyStatus = { joined: false, message: 'Patient not in any queue' };
           setQueue([emptyStatus as any]);
           setStats({
@@ -361,7 +362,7 @@ export const usePatientQueue = (
       setLoading(false);
       setActionPending(false);
     }
-  }, [filters, actionPending, pendingAction]);
+  }, [filters, actionPending, pendingAction, patientEmail]);
 
   // Always call latest loadQueue after join/leave
   const refreshQueue = useCallback(async (silent = false) => {
@@ -374,7 +375,11 @@ export const usePatientQueue = (
   }, [loadQueue]);
 
   // Socket/interval: always ignore old/stale changes
-  useEffect(() => { refreshQueue(true); }, [filters]);
+  useEffect(() => { 
+    if (initialLoad) {
+      refreshQueue(true); 
+    }
+  }, [filters, patientEmail, patientId, firstName, lastName, initialLoad]);
 
   // Socket listeners for real-time updates
   useEffect(() => {

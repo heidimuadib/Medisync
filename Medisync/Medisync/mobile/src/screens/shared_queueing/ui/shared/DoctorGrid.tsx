@@ -139,7 +139,7 @@ const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, 
               activeOpacity={0.7}
               style={styles.viewIconButton}
             >
-              <Eye size={15} {...({ color: '#3B82F6', strokeWidth: 2.5 } as any)} />
+              <Eye size={15} {...({ color: '#0f172a', strokeWidth: 2.5 } as any)} />
             </TouchableOpacity>
           )}
         </View>
@@ -319,26 +319,32 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     top: 0,
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 12,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#f8fafc',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
     borderWidth: 1,
-    borderColor: '#DBEAFE',
+    borderColor: '#e2e8f0',
   },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
     paddingTop: 20,
     paddingBottom: 20,
     paddingRight: 20,
     paddingLeft: 16,
-    // Flat white aesthetic
     overflow: 'hidden',
     position: 'relative',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.05,
+    shadowRadius: 16,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
   },
   gradientOverlay: {
     display: 'none',
@@ -460,14 +466,13 @@ const styles = StyleSheet.create({
   compactActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 14,
     flexShrink: 0,
-    // Flat button aesthetic
   },
   compactActionButtonActive: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#0f172a',
     borderWidth: 0,
   },
   compactActionButtonDisabled: {
@@ -478,7 +483,7 @@ const styles = StyleSheet.create({
   },
   compactActionButtonText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.2,
   },
   compactActionButtonTextActive: {

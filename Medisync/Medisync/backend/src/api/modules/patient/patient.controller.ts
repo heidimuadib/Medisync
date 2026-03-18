@@ -407,7 +407,7 @@ export const checkPatientEmail = async (req: Request, res: Response) => {
     let partial = null;
     
     // 1. See if a user exists for this email
-    const userRes = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    const userRes = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [email]);
     
     if (userRes && userRes.rowCount && userRes.rowCount > 0) {
       const userId = userRes.rows[0].id;
@@ -444,7 +444,7 @@ export const checkPatientEmail = async (req: Request, res: Response) => {
     }
     
     // 2. Check for a partial patient (user_id IS NULL, email match exactly)
-    const partialRes = await pool.query('SELECT * FROM patients WHERE user_id IS NULL AND email = $1 LIMIT 1', [email]);
+    const partialRes = await pool.query('SELECT * FROM patients WHERE user_id IS NULL AND LOWER(email::text) = LOWER($1) LIMIT 1', [email]);
     
     if (partialRes && partialRes.rowCount && partialRes.rowCount > 0) {
       partial = partialRes.rows[0];
@@ -475,7 +475,21 @@ export const checkPatientEmail = async (req: Request, res: Response) => {
         address: patient.address || '',
       };
       
-      return res.json({ exists: true, patient: camelPatient, dependents });
+      // NEW: Check if this patient is currently in a queue
+      let queueStatus = null;
+      try {
+        const { getPatientQueueStatus } = await import('../queue/queue.service.js');
+        queueStatus = await getPatientQueueStatus(patient.user_id, email as string, patient.id);
+      } catch (err) {
+        console.error('Error checking patient queue status in check-email:', err);
+      }
+      
+      return res.json({ 
+        exists: true, 
+        patient: camelPatient, 
+        dependents,
+        queueStatus: queueStatus || { joined: false }
+      });
     }
     
     // If neither found, return exists false

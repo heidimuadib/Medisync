@@ -50,6 +50,7 @@ interface StaffQueueuingDetailsProps {
   onCallPatient: (queueEntryId: string) => void;
   onRecallPatient: (queueEntryId: string) => void;
   onMarkAsNoShow: (queueEntryId: string) => void;
+  onRemovePatient: (queueEntryId: string) => void;
 }
 
 export default function StaffQueueuingDetails({
@@ -61,6 +62,7 @@ export default function StaffQueueuingDetails({
   onCallPatient,
   onRecallPatient,
   onMarkAsNoShow,
+  onRemovePatient,
 }: StaffQueueuingDetailsProps) {
   if (!selectedEntry) return null;
 
@@ -112,6 +114,13 @@ export default function StaffQueueuingDetails({
       onClose();
     };
 
+    const removeAction: QueueAction = {
+      label: 'Remove from Queue',
+      icon: 'delete',
+      variant: 'error',
+      onPress: () => handleAction(() => onRemovePatient(selectedEntry.id)),
+    };
+
     switch (selectedEntry.status) {
       case QueueStatus.WAITING:
         return [
@@ -127,6 +136,7 @@ export default function StaffQueueuingDetails({
             variant: 'warning',
             onPress: () => handleAction(() => onSkipPatient(selectedEntry.id)),
           },
+          removeAction,
         ];
       case QueueStatus.SKIPPED:
         return selectedEntry.wasArrivedBeforeSkip
@@ -137,6 +147,7 @@ export default function StaffQueueuingDetails({
                 variant: 'primary',
                 onPress: () => handleAction(() => onCallPatient(selectedEntry.id)),
               },
+              removeAction,
             ]
           : [
               {
@@ -145,6 +156,7 @@ export default function StaffQueueuingDetails({
                 variant: 'success',
                 onPress: () => handleAction(() => onMarkAsArrived(selectedEntry.id)),
               },
+              removeAction,
             ];
       case QueueStatus.ARRIVED:
         return [
@@ -160,6 +172,7 @@ export default function StaffQueueuingDetails({
             variant: 'warning',
             onPress: () => handleAction(() => onSkipPatient(selectedEntry.id)),
           },
+          removeAction,
         ];
       case QueueStatus.CALLING:
         return [
@@ -175,13 +188,14 @@ export default function StaffQueueuingDetails({
             variant: 'warning',
             onPress: () => handleAction(() => onSkipPatient(selectedEntry.id)),
           },
+          removeAction,
         ];
       case QueueStatus.SERVING:
-        return [];
+        return [removeAction];
       default:
         return [];
     }
-  }, [selectedEntry, onMarkAsArrived, onSkipPatient, onCallPatient, onRecallPatient, onClose]);
+  }, [selectedEntry, onMarkAsArrived, onSkipPatient, onCallPatient, onRecallPatient, onRemovePatient, onClose]);
 
   return (
     <QueueDetailsModalBase

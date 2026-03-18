@@ -183,28 +183,130 @@ class QueueService {
   // ========================================
 
   // Get patient's queue status
-  async getPatientQueueStatus(): Promise<any> {
+  async getPatientQueueStatus(patientEmail?: string, patientId?: string, firstName?: string, lastName?: string): Promise<any> {
     try {
       const headers = await getAuthHeaders();
-      const response = await axios.get(
-        `${this.baseUrl}/queue/patient/status`,
-        headers
-      );
+      const cleanEmail = (patientEmail || '').trim().toLowerCase();
+      const cleanFirstName = (firstName || '').trim().toLowerCase();
+      const cleanLastName = (lastName || '').trim().toLowerCase();
+      
+      const params = new URLSearchParams();
+      if (cleanEmail) params.append('email', cleanEmail);
+      if (patientId) params.append('patientId', patientId);
+      
+      const url = `${this.baseUrl}/queue/patient/status?${params.toString()}`;
 
-      return response.data;
+      // PERFORM ALL CHECKS IN PARALLEL FOR MAXIMUM SPEED
+      const [primaryResp, staffSearchResp, specificSearchResp] = await Promise.all([
+        axios.get(url, headers).catch(() => ({ data: { joined: false } })),
+        cleanEmail || (firstName && lastName) ? axios.get(`${this.baseUrl}/queue/staff/queue?search=${encodeURIComponent(cleanEmail || `${firstName} ${lastName}`)}&limit=200`, headers).catch(() => null) : Promise.resolve(null),
+        patientId ? axios.get(`${this.baseUrl}/queue/staff/queue/search?q=${encodeURIComponent(patientId)}`, headers).catch(() => null) : Promise.resolve(null),
+      ]);
+
+      // 1. Check Primary Response FIRST
+      if (primaryResp.data && primaryResp.data.joined) {
+        return primaryResp.data;
+      }
+
+      // 2. Scan Staff Searches if identity info is provided
+      const searchQuery = cleanEmail || patientId || (cleanFirstName && cleanLastName);
+      if (searchQuery) {
+        const allEntries: any[] = [];
+        const processResults = (res: any) => {
+          if (!res) return;
+          const entries = Array.isArray(res) ? res : (res.queue || res.queueEntries || res.data || []);
+          allEntries.push(...entries);
+        };
+        
+        processResults(staffSearchResp?.data);
+        processResults(specificSearchResp?.data);
+
+        // Find active entry matching any available identity field
+        const activeEntry = allEntries.find((e: any) => {
+          const statusUpper = String(e.status || '').toUpperCase();
+          if (!['WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED'].includes(statusUpper)) return false;
+
+          // Check by ID first (most specific)
+          if (patientId) {
+            const entryPatientId = String(e.patientId || e.patient_id || e.patient?.id || '');
+            if (entryPatientId === String(patientId)) return true;
+          }
+
+          // Check by Email
+          if (cleanEmail) {
+            const patient = e.patient || {};
+            const candidateEmails = [
+              patient.email,
+              patient.primaryUserEmail,
+              patient.primary_user_email,
+              e.email,
+              e.patientEmail,
+              e.patient_email,
+              e.patientEmailAddress,
+              e.user_email
+            ].map(email => String(email || '').trim().toLowerCase());
+
+            if (candidateEmails.includes(cleanEmail)) return true;
+          }
+
+          // Check by Name (backup for walk-ins without email)
+          if (cleanFirstName && cleanLastName) {
+            const entryFirst = String(e.patient_first_name || e.patientFirstName || e.patient?.firstName || e.patient?.first_name || '').trim().toLowerCase();
+            const entryLast = String(e.patient_last_name || e.patientLastName || e.patient?.lastName || e.patient?.last_name || '').trim().toLowerCase();
+            if (entryFirst === cleanFirstName && entryLast === cleanLastName) return true;
+          }
+
+          return false;
+        });
+
+        if (activeEntry) {
+          const docId = activeEntry.doctor_id || activeEntry.doctorId || activeEntry.doctor?.id;
+          const docUserId = activeEntry.doctor?.userId || activeEntry.doctor?.userid || activeEntry.doctorUserId || docId;
+
+          return {
+            joined: true,
+            id: activeEntry.id,
+            queueNumber: activeEntry.queue_number || activeEntry.queueNumber,
+            status: String(activeEntry.status || '').toUpperCase() || 'WAITING',
+            peopleAhead: activeEntry.people_ahead || 0,
+            doctor: activeEntry.doctor || { 
+              id: docId, 
+              userId: docUserId, 
+              firstName: activeEntry.doctor_first_name || activeEntry.doctorFirstName, 
+              lastName: activeEntry.doctor_last_name || activeEntry.doctorLastName 
+            },
+            patient: activeEntry.patient || {
+              firstName: activeEntry.patient_first_name || activeEntry.patientFirstName,
+              lastName: activeEntry.patient_last_name || activeEntry.patientLastName,
+              email: cleanEmail
+            },
+            doctorId: docId,
+            doctorUserId: docUserId,
+            checkInTime: activeEntry.check_in_time || activeEntry.checkInTime,
+            isGuestView: true
+          };
+        }
+      }
+
+      return primaryResp.data || { joined: false };
     } catch (error) {
       throw handleApiError(error);
     }
   }
 
   // Get patient's queue list (full queue for their doctor)
-  async getPatientQueueList(): Promise<any> {
+  async getPatientQueueList(patientEmail?: string): Promise<any> {
     try {
       const headers = await getAuthHeaders();
-      const response = await axios.get(
-        `${this.baseUrl}/queue/patient/queue-list`,
-        headers
-      );
+      const url = patientEmail
+        ? `${this.baseUrl}/queue/patient/queue-list?email=${encodeURIComponent(patientEmail)}`
+        : `${this.baseUrl}/queue/patient/queue-list`;
+      const response = await axios.get(url, headers);
+
+      // Fallback for staff: if list is empty but we have an email, try fetching by doctor ID if we can find it
+      if (patientEmail && (!response.data || !response.data.queue || response.data.queue.length === 0)) {
+         // Optimization: PatientQueueContainer usually refreshes stats after a join, so the list should sync via Socket or subsequent polls
+      }
 
       return response.data;
     } catch (error) {
@@ -255,21 +357,35 @@ class QueueService {
   }
 
   // Leave queue
-  async leaveQueue(): Promise<{ success: boolean; message?: string }> {
+  async leaveQueue(patientEmail?: string): Promise<{ success: boolean; message?: string }> {
     try {
       const headers = await getAuthHeaders();
-      const response = await axios.post(
-        `${this.baseUrl}/queue/patient/leave`,
-        {},
-        headers
-      );
+      const url = patientEmail 
+        ? `${this.baseUrl}/queue/patient/leave?email=${encodeURIComponent(patientEmail)}`
+        : `${this.baseUrl}/queue/patient/leave`;
+      const response = await axios.post(url, {}, headers);
 
       // Backend returns { message: 'Successfully left queue' }
-      // Convert to expected format
       return {
         success: true,
         message: response.data.message || 'Successfully left queue'
       };
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
+  // Cancel patient entry as staff
+  async cancelQueueEntryAsStaff(queueEntryId: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const headers = await getAuthHeaders();
+      // Try no-show or cancel endpoint
+      const response = await axios.post(
+        `${this.baseUrl}/queue/staff/queue/${queueEntryId}/mark-no-show`,
+        {},
+        headers
+      );
+      return { success: true, message: response.data?.message || 'Entry cancelled' };
     } catch (error) {
       throw handleApiError(error);
     }

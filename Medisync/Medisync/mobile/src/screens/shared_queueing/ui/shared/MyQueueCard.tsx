@@ -332,8 +332,8 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
 
       {/* Action Button */}
       {(() => {
-        // If already queued with another doctor, show disabled state
-        if (isQueuedWithOtherDoctor) {
+        // If already queued with another doctor, only block if it's NOT a staff member
+        if (isQueuedWithOtherDoctor && !isStaffMode) {
           return (
             <View style={styles.disabledButtonContainer}>
               <Text style={styles.disabledButtonText}>
@@ -352,7 +352,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
               disabled={false}
               activeOpacity={0.7}
             >
-              <Text style={styles.leaveButtonText}>Leave Queue</Text>
+              <Text style={styles.leaveButtonText}>{isStaffMode ? 'Remove Patient' : 'Leave Queue'}</Text>
             </TouchableOpacity>
           );
         }

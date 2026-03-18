@@ -452,10 +452,33 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
 
 export const getPatientQueueStatus = async (req: Request, res: Response) => {
   try {
-    const patientUserId = (req as any).user?.id;
-    if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
+    const user = (req as any).user;
+    if (!user) { return res.status(401).json({ message: 'User not authenticated' }); }
 
-    const queueStatus = await queueService.getPatientQueueStatus(patientUserId);
+    const { email, patientId } = req.query;
+    
+    // IDENTITY RESOLUTION: Determine whose queue status we are checking.
+    // 1. If requester is a PATIENT, they check their own status by default.
+    // 2. If requester is STAFF/ADMIN, we MUST have email or patientId to check a patient's status.
+    let lookupUserId = user.role === 'PATIENT' ? user.id : undefined;
+    
+    // For staff, if email is provided, resolve it to a userId if possible (for registered users)
+    if (user.role !== 'PATIENT' && email) {
+      const userByEmail = await pool.query(
+        'SELECT id FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1',
+        [email]
+      );
+      if (userByEmail.rowCount && userByEmail.rowCount > 0) {
+        lookupUserId = userByEmail.rows[0].id;
+      }
+    }
+    
+    // Now get the status using either the userId (registered), email (walk-in), or specific patientId
+    const queueStatus = await queueService.getPatientQueueStatus(
+      lookupUserId, 
+      email as string, 
+      patientId as string
+    );
 
     if (!queueStatus) {
       return res.status(200).json({ joined: false, message: 'Patient not in any queue' });
@@ -512,18 +535,27 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
       joined: true,
       id: queueStatus.id, // ensure mobile receives the queue entry id
       doctorId: queueStatus.doctor_id,
+      doctorUserId: queueStatus.doctor_user_id,
       queueType: queueStatus.queue_type || 'walk-in',
       queueNumber: queuePosition,
       status: queueStatus.status || 'WAITING',
       reasonForVisit: queueStatus.reason_for_visit || null,
       checkInTime: queueStatus.check_in_time || new Date().toISOString(),
-      consultationStartTime: queueStatus.consultation_start_time || null, // Add consultation start time
-      doctorName,
+      consultationStartTime: queueStatus.consultation_start_time || null,
+      doctorName: queueStatus.doctor_first_name && queueStatus.doctor_last_name 
+        ? `${queueStatus.doctor_first_name} ${queueStatus.doctor_last_name}`
+        : doctorName,
       department,
       peopleAhead,
       nowServing,
       etaMinutes: peopleAhead * 15,
-      patientId: patientIdVal,
+      patientId: patientIdVal || queueStatus.patient_id,
+      doctor: {
+         id: queueStatus.doctor_id,
+         userId: queueStatus.doctor_user_id,
+         firstName: queueStatus.doctor_first_name,
+         lastName: queueStatus.doctor_last_name
+      },
       patient: {
         firstName: queueStatus.patient_first_name,
         lastName: queueStatus.patient_last_name,
@@ -531,7 +563,8 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
         dateOfBirth: queueStatus.date_of_birth,
         gender: queueStatus.gender,
         primaryUserFirstName: queueStatus.primary_user_first_name,
-        primaryUserLastName: queueStatus.primary_user_last_name
+        primaryUserLastName: queueStatus.primary_user_last_name,
+        email: queueStatus.patient_email
       }
     };
     res.status(200).json(response);
@@ -544,12 +577,31 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
 // Get the full queue list for a patient's doctor
 export const getPatientQueueList = async (req: Request, res: Response) => {
   try {
-    const patientUserId = (req as any).user?.id;
-    if (!patientUserId) { return res.status(401).json({ message: 'User not authenticated' }); }
+    const user = (req as any).user;
+    if (!user) { return res.status(401).json({ message: 'User not authenticated' }); }
 
+    const { email, patientId } = req.query;
+    
+    // For patients, prioritize their own ID. 
+    // For staff, they must provide email or patientId.
+    let lookupUserId = user.role === 'PATIENT' ? user.id : undefined;
+    
+    if (!lookupUserId && email) {
+      const userByEmail = await pool.query(
+        'SELECT id FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1',
+        [email]
+      );
+      if (userByEmail.rowCount && userByEmail.rowCount > 0) {
+        lookupUserId = userByEmail.rows[0].id;
+      }
+    }
 
-    // First get the patient's queue status to find their doctor
-    const queueStatus = await queueService.getPatientQueueStatus(patientUserId);
+    // Get the patient's queue status using the same robust logic as getPatientQueueStatus
+    const queueStatus = await queueService.getPatientQueueStatus(
+      lookupUserId, 
+      email as string, 
+      patientId as string
+    );
 
     if (!queueStatus) {
       return res.status(200).json({ queue: [], message: 'Patient not in any queue' });
@@ -576,6 +628,7 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
         q.was_arrived_before_skip,
         q.created_at,
         q.updated_at,
+        q.patient_id,
         p.first_name as patient_first_name,
         p.last_name as patient_last_name,
         p.user_id as patient_user_id
@@ -602,7 +655,8 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
       updatedAt: row.updated_at,
       patientName: row.patient_first_name ? `${row.patient_first_name} ${row.patient_last_name || ''}`.trim() : 'Unknown',
       patientUserId: row.patient_user_id,
-      isCurrentPatient: row.patient_user_id === patientUserId
+      patientId: row.patient_id,
+      isCurrentPatient: (lookupUserId && row.patient_user_id === lookupUserId) || (row.id === queueStatus.id)
     }));
 
 
@@ -943,7 +997,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
 
     // First, check if a patient record already exists with this email (whether linked to user or not)
     const existingPatientByEmailRes = await pool.query(
-      'SELECT id, user_id FROM patients WHERE email = $1 AND relationship_to_user = $2 LIMIT 1',
+      'SELECT id, user_id FROM patients WHERE LOWER(email::text) = LOWER($1) AND relationship_to_user = $2 LIMIT 1',
       [patientEmail, 'SELF']
     );
 
@@ -953,7 +1007,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       patientUserId = existingPatientByEmailRes.rows[0].user_id;
     } else {
       // No patient record exists - check if user exists for this email
-      const userRes = await pool.query('SELECT id FROM users WHERE email = $1', [patientEmail]);
+      const userRes = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [patientEmail]);
       if (userRes.rowCount && userRes.rowCount > 0) {
         patientUserId = userRes.rows[0].id;
         // Get primary patient for this user
@@ -1051,8 +1105,8 @@ export const createStaffQueue = async (req: Request, res: Response) => {
         existingDependentRes = await pool.query(
           `SELECT id FROM patients 
            WHERE user_id = $1 
-           AND first_name = $2 
-           AND last_name = $3 
+           AND LOWER(first_name) = LOWER($2) 
+           AND LOWER(last_name) = LOWER($3) 
            AND relationship_to_user = $4 
            AND relationship_to_user != 'SELF'
            LIMIT 1`,
@@ -1072,28 +1126,28 @@ export const createStaffQueue = async (req: Request, res: Response) => {
         // Dependent already exists - use it
         patientId = existingDependentRes.rows[0].id;
       } else {
-        // Create new dependent - link to primary user_id
+        // Create new dependent - link to primary user_id (if exists) and store email
         try {
           const dependentRes = await pool.query(
             `INSERT INTO patients (
-            user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed
+            user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, email
           ) VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, false
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, false, $10
           ) RETURNING id`,
-            [primaryUserForDependent, dependent_first_name, dependent_middle_name_final, dependent_last_name, dependent_phone_final, dependent_gender, dependent_dob, dependent_address_final, dependent_relationship]
+            [primaryUserForDependent, dependent_first_name, dependent_middle_name_final, dependent_last_name, dependent_phone_final, dependent_gender, dependent_dob, dependent_address_final, dependent_relationship, patientEmail]
           );
           patientId = dependentRes.rows[0].id;
         } catch (insertError: any) {
           // If insert fails, try to find existing dependent one more time
-          if (primaryUserForDependent) {
+          if (primaryUserForDependent || patientEmail) {
             const retryDependentRes = await pool.query(
               `SELECT id FROM patients 
-               WHERE user_id = $1 
-               AND first_name = $2 
-               AND last_name = $3 
-               AND relationship_to_user = $4 
+               WHERE (user_id = $1 OR email = $2)
+               AND first_name = $3 
+               AND last_name = $4 
+               AND relationship_to_user = $5 
                LIMIT 1`,
-              [primaryUserForDependent, dependent_first_name, dependent_last_name, dependent_relationship]
+              [primaryUserForDependent, patientEmail, dependent_first_name, dependent_last_name, dependent_relationship]
             );
             if (retryDependentRes.rowCount && retryDependentRes.rowCount > 0) {
               patientId = retryDependentRes.rows[0].id;
@@ -1128,6 +1182,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Doctor ID not found' });
     }
     // Before creating a new queue entry, check if patient is already in today's queue for this doctor
+    // Check 1: by exact patient_id
     const existingQueueRes = await pool.query(
       `SELECT * FROM queue
        WHERE doctor_id = $1
@@ -1139,11 +1194,31 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       [actualDoctorId, patientId]
     );
 
+    // Check 2: by email (case-insensitive) — catches cases where patient_id differs but same person
+    let existingByEmailRes: any = { rowCount: 0, rows: [] };
+    if (patientEmail && (!existingQueueRes.rowCount || existingQueueRes.rowCount === 0)) {
+      existingByEmailRes = await pool.query(
+        `SELECT q.* FROM queue q
+         JOIN patients p ON q.patient_id = p.id
+         LEFT JOIN users u ON p.user_id = u.id
+         WHERE q.doctor_id = $1
+           AND q.queue_date = CURRENT_DATE
+           AND q.status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')
+           AND (LOWER(p.email::text) = LOWER($2) OR LOWER(u.email) = LOWER($2))
+         ORDER BY q.created_at DESC
+         LIMIT 1`,
+        [actualDoctorId, patientEmail]
+      );
+    }
+
     let queueEntry: any;
 
     if (existingQueueRes.rowCount && existingQueueRes.rowCount > 0) {
       // Reuse existing queue entry (could be appointment or walk-in) to avoid duplicates
       queueEntry = existingQueueRes.rows[0];
+    } else if (existingByEmailRes.rowCount && existingByEmailRes.rowCount > 0) {
+      // Same email already in this doctor's queue today
+      queueEntry = existingByEmailRes.rows[0];
     } else {
       // Create new walk-in queue entry with staff ID
       queueEntry = await queueService.addPatientToQueue(
@@ -1371,19 +1446,19 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     }
 
     if (search) {
+      const searchParam = `%${search}%`;
       query += ` AND (
         p.first_name ILIKE $${paramCount} OR 
         p.last_name ILIKE $${paramCount} OR 
+        p.email ILIKE $${paramCount} OR
         pu.email ILIKE $${paramCount} OR
+        primary_patient.email ILIKE $${paramCount} OR
+        primary_pu.email ILIKE $${paramCount} OR
         qe.reason_for_visit ILIKE $${paramCount} OR
         qe.queue_number::text ILIKE $${paramCount}
       )`;
-      queryParams.push(`%${search}%`);
-      queryParams.push(`%${search}%`);
-      queryParams.push(`%${search}%`);
-      queryParams.push(`%${search}%`);
-      queryParams.push(`%${search}%`);
-      paramCount += 5;
+      queryParams.push(searchParam);
+      paramCount++;
     }
 
     if (showPendingOnly === 'true') {

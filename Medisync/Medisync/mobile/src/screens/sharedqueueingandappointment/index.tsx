@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Alert, TouchableOpacity, Platform, Modal, ScrollView, KeyboardAvoidingView, TextInput } from 'react-native';
+import { Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, Alert, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArrowLeft } from 'lucide-react-native';
 import { RadioButton } from 'react-native-paper';
 import { getApiUrl } from '../../utils/networkConfig';
 import PhilippineAddressSelector from '../lsmobileandweb/sharedUI/components/PhilippineAddressSelector';
@@ -119,6 +120,7 @@ export interface PatientInfoStepperProps {
   onClose: () => void;
   onPatientInfoCollected?: (patientData: any) => void;
   onNavigateToQueue?: (doctor?: any, patientInfo?: any) => void; // For queue mode: navigate to patient queue screen after joining with selected doctor and patient info
+  initialStep?: 'email' | 'emailConfirmation' | 'patientType' | 'forms' | 'booking' | 'dependentSelection';
 }
 
 interface PatientInfo {
@@ -347,11 +349,18 @@ const DatePickerModal = ({
   );
 };
 
-const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, onSuccess, onClose, onPatientInfoCollected, onNavigateToQueue }) => {
+const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, onSuccess, onClose, onPatientInfoCollected, onNavigateToQueue, initialStep }) => {
   const insets = useSafeAreaInsets();
   // Core state management
-  const [createStep, setCreateStep] = useState<'email' | 'emailConfirmation' | 'patientType' | 'forms' | 'booking' | 'dependentSelection'>('email');
-  
+  const [createStep, setCreateStep] = useState<'email' | 'emailConfirmation' | 'patientType' | 'forms' | 'booking' | 'dependentSelection'>(initialStep || 'email');
+
+  const prevVisibleRef = useRef(visible);
+  useEffect(() => {
+    if (visible && !prevVisibleRef.current && initialStep) {
+      setCreateStep(initialStep);
+    }
+    prevVisibleRef.current = visible;
+  }, [visible, initialStep]);
   const [patientEmail, setPatientEmail] = useState('');
   const [patientFirstName, setPatientFirstName] = useState('');
   const [patientMiddleName, setPatientMiddleName] = useState('');
@@ -507,15 +516,26 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
       
       if (data.exists) {
         setEmailExists(true);
-        setPatientFirstName(data.patient?.first_name || '');
-        setPatientMiddleName(data.patient?.middle_name || '');
-        setPatientLastName(data.patient?.last_name || '');
+        setPatientFirstName(data.patient?.firstName || data.patient?.first_name || '');
+        setPatientMiddleName(data.patient?.middleName || data.patient?.middle_name || '');
+        setPatientLastName(data.patient?.lastName || data.patient?.last_name || '');
         setPatientPhone(data.patient?.phone || '');
         setPatientAddress(data.patient?.address || '');
         setPatientGender(data.patient?.gender || '');
         setPatientBirthdate(data.patient?.date_of_birth || '');
         setExistingDependents(data.dependents || []);
         lastFetchedPatientRef.current = data.patient || {};
+        
+        // IMMEDIATE FEEDBACK: If already in queue, warn staff NOW
+        if (data.queueStatus && data.queueStatus.joined) {
+          const docName = data.queueStatus.doctorName || 'a doctor';
+          Alert.alert(
+            'Already in Queue',
+            `${data.patient?.firstName || 'This patient'} is already joined in the queue with Dr. ${docName}.`,
+            [{ text: 'OK' }]
+          );
+        }
+        
         setCreateStep('emailConfirmation');
       } else {
         setEmailExists(false);
@@ -898,7 +918,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                 const isValid = isPrimaryValid && isDependentValid;
                 
                 return (
-              <TouchableOpacity
+                  <TouchableOpacity
                     style={[styles.nextButton, !isValid && styles.nextButtonDisabled]}
                     onPress={() => {
                       if (isValid) {
@@ -906,11 +926,11 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                       }
                     }}
                     disabled={!isValid}
-              >
+                  >
                     <Text style={[styles.nextButtonText, !isValid && styles.nextButtonTextDisabled]}>
-                  Next - {mode === 'appointment' ? 'Select Doctor & Time' : 'Queue Details'}
-                </Text>
-              </TouchableOpacity>
+                      Next - {mode === 'appointment' ? 'Select Doctor & Time' : 'Select Doctor'}
+                    </Text>
+                  </TouchableOpacity>
                 );
               })()}
             </ScrollView>
@@ -984,24 +1004,33 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
               }}
               onSuccess={() => {
                 onSuccess();
-                handleClose();
               }}
             />
           );
         } else if (mode === 'queue') {
-          // For queue mode, show doctor selection and join queue flow
           return (
             <View style={styles.queueFlowContainer}>
-              <View style={styles.queueFlowHeader}>
-                <TouchableOpacity onPress={() => setCreateStep('emailConfirmation')} style={styles.backButton}>
-                  <Text style={styles.backButtonText}>←</Text>
-                </TouchableOpacity>
-                <Text style={styles.queueFlowTitle}>Select Doctor</Text>
-              </View>
-              
               <View style={styles.queueFlowContent}>
                 {/* Import and use the patient-side DoctorSelectionScreen */}
                 <DoctorSelectionScreen
+                  onBack={() => {
+                    if (!emailExists) {
+                      // For new patients, always go back to the forms step
+                      setCreateStep('forms');
+                    } else if (appointmentTarget === 'SELF') {
+                      // For existing primary patient, go back to confirmation
+                      setCreateStep('emailConfirmation');
+                    } else if (appointmentTarget === 'DEPENDENT') {
+                      // For dependents, check if we were adding a new one or selecting existing
+                      if (selectedDependentId) {
+                        setCreateStep('dependentSelection');
+                      } else {
+                        setCreateStep('forms');
+                      }
+                    } else {
+                      setCreateStep('email');
+                    }
+                  }}
                   onDoctorSelected={doc => {
                     const userId = doc.userid || doc.id;
                     const fixed = {
@@ -1050,6 +1079,8 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                       } : null;
                       
                       const patientInfo = {
+                        id: target === 'DEPENDENT' ? (selectedDependentId || (dependentInfo as any)?.id) : (existingPatient.id || (primaryPatientData as any)?.id),
+                        patientId: target === 'DEPENDENT' ? (selectedDependentId || (dependentInfo as any)?.id) : (existingPatient.id || (primaryPatientData as any)?.id),
                         email: patientEmail,
                         target: target,
                         ...primaryPatientData,
@@ -1057,7 +1088,6 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                         dependentInfo: dependentInfo,
                       };
                       
-                      handleClose();
                       onNavigateToQueue(fixed, patientInfo);
                     }
                   }}
@@ -1072,41 +1102,73 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
     }
   };
 
-  // For appointment mode, only render BookingFlow (stepper) full screen - keep other steps in modal
-  if (mode === 'appointment' && visible && createStep === 'booking') {
-    return (
-      <View style={{ 
-        flex: 1, 
-        position: 'absolute', 
-        top: 0, 
-        left: 0, 
-        right: 0, 
-        bottom: 0, 
-        zIndex: 1000, 
-        backgroundColor: '#F9FAFB',
-        paddingTop: Platform.OS !== 'web' ? insets.top : 0,
-        paddingBottom: Platform.OS !== 'web' ? insets.bottom : 0,
-      }}>
-        {/* Header with back button */}
-        <View style={{
-          backgroundColor: '#fff',
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: 16,
-          paddingVertical: 12,
-          borderBottomWidth: 1,
-          borderBottomColor: '#e5e7eb',
+  // For appointment mode and queue mode, render BookingFlow / Doctor Selection full screen
+  if (visible && createStep === 'booking') {
+    if (mode === 'appointment') {
+      return (
+        <View style={{ 
+          flex: 1, 
+          position: 'absolute', 
+          top: 0, 
+          left: 0, 
+          right: 0, 
+          bottom: 0, 
+          zIndex: 1000, 
+          backgroundColor: '#F9FAFB',
+          paddingTop: Platform.OS !== 'web' ? insets.top : 0,
+          paddingBottom: Platform.OS !== 'web' ? insets.bottom : 0,
         }}>
-          <TouchableOpacity
-            onPress={() => setCreateStep('emailConfirmation')}
-            style={{ paddingVertical: 8, paddingRight: 12 }}
-          >
-            <Text style={{ fontSize: 18, fontWeight: '600', color: '#2563EB' }}>← Back</Text>
-          </TouchableOpacity>
+          {/* Header with back button */}
+          <View style={{
+            backgroundColor: '#fff',
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            borderBottomWidth: 1,
+            borderBottomColor: '#e5e7eb',
+          }}>
+            <TouchableOpacity
+              onPress={() => {
+                if (!emailExists) {
+                  setCreateStep('forms');
+                } else if (appointmentTarget === 'SELF') {
+                  setCreateStep('emailConfirmation');
+                } else if (appointmentTarget === 'DEPENDENT') {
+                  if (selectedDependentId) {
+                    setCreateStep('dependentSelection');
+                  } else {
+                    setCreateStep('forms');
+                  }
+                } else {
+                  setCreateStep('email');
+                }
+              }}
+              style={{ paddingVertical: 8, paddingRight: 12 }}
+            >
+              <Text style={{ fontSize: 18, fontWeight: '600', color: '#2563EB' }}>← Back</Text>
+            </TouchableOpacity>
+          </View>
+          {renderCurrentStep()}
         </View>
-        {renderCurrentStep()}
-      </View>
-    );
+      );
+    } else if (mode === 'queue') {
+      return (
+        <View style={{ 
+          flex: 1, 
+          position: 'absolute', 
+          top: 0, 
+          left: 0, 
+          right: 0, 
+          bottom: 0, 
+          zIndex: 1000, 
+          backgroundColor: '#f8fafc',
+          paddingTop: Platform.OS !== 'web' ? 0 : 0,
+        }}>
+          {renderCurrentStep()}
+        </View>
+      );
+    }
   }
   
   // For queue mode and appointment mode early steps (email, forms, etc), use modal
@@ -1390,19 +1452,19 @@ const styles = StyleSheet.create({
   },
   selectArrow: {
     fontSize: 18,
-    color: '#3b82f6',
+    color: '#0f172a',
   },
   addDependentButton: {
-    backgroundColor: '#3b82f6',
-    borderRadius: 8,
+    backgroundColor: '#0f172a',
+    borderRadius: 12,
     padding: 16,
     alignItems: 'center',
     marginTop: 16,
   },
   addDependentButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
   },
   formsContainer: {
     flex: 1,
@@ -1425,31 +1487,39 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   nextButton: {
-    backgroundColor: '#3b82f6',
-    borderRadius: 8,
+    backgroundColor: '#0f172a',
+    borderRadius: 12,
     padding: 16,
     alignItems: 'center',
-    marginTop: 20,
+    marginTop: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
   },
   nextButtonDisabled: {
-    backgroundColor: '#9CA3AF',
+    backgroundColor: '#94a3b8',
     opacity: 0.6,
+    elevation: 0,
+    shadowOpacity: 0,
   },
   nextButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
   },
   nextButtonTextDisabled: {
-    color: '#F3F4F6',
+    color: '#e2e8f0',
   },
   backButton: {
     padding: 8,
     marginRight: 12,
   },
   backButtonText: {
-    fontSize: 18,
-    color: '#3b82f6',
+    fontSize: 20,
+    fontWeight: '500',
+    color: '#0f172a',
   },
   modalOverlay: {
     flex: 1,
@@ -1519,8 +1589,8 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   genderModalBtnSelected: {
-    backgroundColor: '#3b82f6',
-    borderColor: '#3b82f6',
+    backgroundColor: '#0f172a',
+    borderColor: '#0f172a',
   },
   genderModalBtnText: {
     fontSize: 16,
@@ -1572,25 +1642,26 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   confirmationCard: {
-    backgroundColor: '#EFF6FF',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 10,
-    borderWidth: 1.5,
-    borderColor: '#3B82F6',
+    backgroundColor: '#f8fafc',
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   confirmationText: {
     fontSize: 13,
-    color: '#1E40AF',
+    color: '#475569',
     marginBottom: 8,
-    fontWeight: '500',
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
   patientCard: {
-    backgroundColor: 'white',
-    borderRadius: 8,
-    padding: 10,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#DBEAFE',
+    borderColor: '#f1f5f9',
   },
   patientName: {
     fontSize: 15,
@@ -1608,12 +1679,12 @@ const styles = StyleSheet.create({
     color: '#64748b',
   },
   notFoundCard: {
-    backgroundColor: '#FEF2F2',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 10,
-    borderWidth: 1.5,
-    borderColor: '#F87171',
+    backgroundColor: '#fef2f2',
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#fecaca',
     alignItems: 'center',
   },
   notFoundIcon: {
@@ -1633,20 +1704,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   continueButton: {
-    backgroundColor: '#3b82f6',
-    borderRadius: 10,
-    paddingVertical: 14,
+    backgroundColor: '#0f172a',
+    borderRadius: 12,
+    paddingVertical: 16,
     paddingHorizontal: 16,
     alignItems: 'center',
-    marginTop: 6,
-    shadowColor: '#3b82f6',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
+    marginTop: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
   },
   continueButtonDisabled: {
-    backgroundColor: '#9CA3AF',
+    backgroundColor: '#94a3b8',
     opacity: 0.6,
     shadowOpacity: 0,
     elevation: 0,
@@ -1670,25 +1741,14 @@ const styles = StyleSheet.create({
   // Queue flow styles
   queueFlowContainer: {
     flex: 1,
-    backgroundColor: 'white',
+    backgroundColor: '#f8fafc',
   },
   queueFlowHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-  },
-  queueFlowTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1e293b',
-    marginLeft: 12,
+    display: 'none',
   },
   queueFlowContent: {
     flex: 1,
-    padding: 20,
+    padding: 0,
   },
   queueFlowSubtitle: {
     fontSize: 16,

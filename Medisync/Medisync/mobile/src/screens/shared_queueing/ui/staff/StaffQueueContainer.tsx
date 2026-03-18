@@ -124,6 +124,8 @@ export default function StaffQueueContainer() {
   const [showPatientQueue, setShowPatientQueue] = useState(false);
   const [selectedDoctorForQueue, setSelectedDoctorForQueue] = useState<any>(null);
   const [patientInfoForQueue, setPatientInfoForQueue] = useState<any>(null);
+  const [stepperInitialStep, setStepperInitialStep] = useState<'email' | 'booking'>('email');
+  const [stepperKey, setStepperKey] = useState(0);
 
   const { queue, stats, loading, error, refreshQueue } = useStaffQueue(
     {},
@@ -225,6 +227,28 @@ export default function StaffQueueContainer() {
   const handleFinishConsultation = useCallback(async (id: string) => {
     try { await queueService.finishConsultation(id); await refreshQueue(); }
     catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
+  }, [refreshQueue]);
+
+  const handleRemovePatient = useCallback((id: string) => {
+    Alert.alert(
+      'Remove Patient',
+      'Are you sure you want to remove this patient from the queue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Remove', 
+          style: 'destructive', 
+          onPress: async () => {
+            try {
+              await queueService.cancelQueueEntryAsStaff(id);
+              await refreshQueue();
+            } catch (e: any) {
+              Alert.alert('Error', `Failed to remove: ${e.message}`);
+            }
+          } 
+        }
+      ]
+    );
   }, [refreshQueue]);
 
   /* ── Render ──────────────────────────────────────────────────── */
@@ -355,7 +379,10 @@ export default function StaffQueueContainer() {
 
                 <TouchableOpacity
                   style={styles.addQueueButton}
-                  onPress={() => setShowAddQueueModal(true)}
+                  onPress={() => {
+                    setStepperKey(prev => prev + 1);
+                    setShowAddQueueModal(true);
+                  }}
                 >
                   <Text style={styles.addQueueButtonText}>Add Queue</Text>
                   <Text style={styles.addQueueIcon}>➕</Text>
@@ -569,6 +596,7 @@ export default function StaffQueueContainer() {
             onCallPatient={handleCallPatient}
             onRecallPatient={handleRecallPatient}
             onMarkAsNoShow={handleMarkAsNoShow}
+            onRemovePatient={handleRemovePatient}
           />
 
           {/* ── Patient Queue Overlay ── */}
@@ -578,10 +606,16 @@ export default function StaffQueueContainer() {
                 preselectedDoctor={selectedDoctorForQueue}
                 patientInfo={patientInfoForQueue}
                 isStaffMode={true}
+                onBack={() => {
+                  setShowPatientQueue(false);
+                  setStepperInitialStep('booking');
+                  setShowAddQueueModal(true);
+                }}
                 onClose={() => {
                   setShowPatientQueue(false);
                   setSelectedDoctorForQueue(null);
                   setPatientInfoForQueue(null);
+                  setStepperInitialStep('email');
                   refreshQueue();
                 }}
               />
@@ -589,12 +623,13 @@ export default function StaffQueueContainer() {
           )}
 
           {/* ── Add Queue Modal ── */}
-          {!showPatientQueue && (
-            <PatientInfoStepper
+          <PatientInfoStepper
+              key={`stepper-${stepperKey}`}
               mode="queue"
               visible={showAddQueueModal}
-              onSuccess={() => { refreshQueue(); setShowAddQueueModal(false); setShowPatientQueue(false); }}
-              onClose={() => { setShowAddQueueModal(false); setShowPatientQueue(false); }}
+              initialStep={stepperInitialStep === 'booking' ? 'booking' : 'email'}
+              onSuccess={() => { refreshQueue(); setShowAddQueueModal(false); setShowPatientQueue(false); setStepperInitialStep('email'); }}
+              onClose={() => { setShowAddQueueModal(false); setShowPatientQueue(false); setStepperInitialStep('email'); }}
               onNavigateToQueue={(doctor, patientInfo) => {
                 setSelectedDoctorForQueue(doctor);
                 setPatientInfoForQueue(patientInfo);
@@ -602,7 +637,6 @@ export default function StaffQueueContainer() {
                 setShowPatientQueue(true);
               }}
             />
-          )}
 
         </View>
       </View>
