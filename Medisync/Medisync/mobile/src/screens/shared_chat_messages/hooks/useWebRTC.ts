@@ -45,6 +45,7 @@ interface UseWebRTCOptions {
   onRemoteTrackStateChange?: (data: { type: 'audio' | 'video'; enabled: boolean }) => void;
   callType?: 'audio' | 'video';
   sentViaStaffId?: string;
+  roomId: string | null;
 }
 
 function preferVideoCodecInSdp(sdp: string, codecName: string) {
@@ -92,7 +93,8 @@ export function useWebRTC({
   onConnectionStateChange,
   onRemoteTrackStateChange,
   callType = 'video',
-  sentViaStaffId
+  sentViaStaffId,
+  roomId
 }: UseWebRTCOptions) {
   const { showToast } = useToast();
   const [localStream, setLocalStream] = useState<any>(null);
@@ -770,37 +772,53 @@ export function useWebRTC({
   useEffect(() => {
     if (!socket) return;
 
-    const handleOfferEvent = ({ from, offer }: any) => {
-      if (from === targetId) {
+    const currentTargetIdRef = useRef(targetId);
+    useEffect(() => { currentTargetIdRef.current = targetId; }, [targetId]);
+
+    const handleOfferEvent = useCallback(({ from, offer, roomId: msgRoomId }: any) => {
+      // 🔑 ROOM-BASED CONTINUITY: If a new offer arrives for the SAME room, 
+      // accept it regardless of 'from' ID (Doctor taking over for Staff).
+      const myRoomId = roomId; 
+      const isCorrectRoom = msgRoomId && myRoomId && String(msgRoomId) === String(myRoomId);
+      
+      if (from === currentTargetIdRef.current || isCorrectRoom) {
+        if (isCorrectRoom && from !== currentTargetIdRef.current) {
+            console.log(`🔄 [WebRTC] Room Continuity: Switching target from ${currentTargetIdRef.current} to ${from}`);
+            currentTargetIdRef.current = from;
+        }
         handleOffer(offer);
       }
-    };
+    }, [handleOffer, roomId]);
 
     const handleAnswerEvent = ({ from, answer }: any) => {
-      if (from === targetId) {
+      if (from === currentTargetIdRef.current) {
         handleAnswer(answer);
       }
     };
 
     const handleIceCandidateEvent = ({ from, candidate }: any) => {
-      if (from === targetId) {
+      if (from === currentTargetIdRef.current) {
         handleIceCandidate(candidate);
       }
     };
 
     const handleTrackStateEvent = ({ from, type, enabled }: any) => {
-      if (from === targetId && onRemoteTrackStateChangeRef.current) {
-        console.log(`[WebRTC] Remote track state changed: ${type} enabled=${enabled}`);
+      if (from === currentTargetIdRef.current && onRemoteTrackStateChangeRef.current) {
         onRemoteTrackStateChangeRef.current({ type, enabled });
         setTrackUpdateTrigger(prev => prev + 1);
       }
     };
 
-    const handleEndedEvent = ({ from }: any) => {
-      console.log('[WebRTC] Call termination event received from:', from, 'Current targetId:', targetId);
-      // In the Doctor/Staff model, the 'from' ID might be the Doctor's ID while the targetId 
-      // used for the call was the Staff's ID. To ensure calls always end correctly, we 
-      // accept ANY termination signal while this session is active.
+    const handleEndedEvent = ({ from, wasTakeover }: any) => {
+      console.log('[WebRTC] Call termination event. wasTakeover:', wasTakeover);
+      
+      if (wasTakeover) {
+          // 🛡️ DO NOT trigger onCallEnded yet. We are waiting for the doctor takeover.
+          console.log('[WebRTC] Call is being taken over. Cleaning up current PeerConnection...');
+          cleanup();
+          return;
+      }
+
       cleanup();
       if (onCallEndedRef.current) onCallEndedRef.current();
     };
@@ -811,6 +829,7 @@ export function useWebRTC({
     socket.on('call:track-state', handleTrackStateEvent);
     socket.on('call:ended', handleEndedEvent);
     socket.on('call:end', handleEndedEvent);
+    socket.on('call:dismissed', handleEndedEvent);
 
     return () => {
       socket.off('call:offer', handleOfferEvent);
@@ -819,8 +838,9 @@ export function useWebRTC({
       socket.off('call:track-state', handleTrackStateEvent);
       socket.off('call:ended', handleEndedEvent);
       socket.off('call:end', handleEndedEvent);
+      socket.off('call:dismissed', handleEndedEvent);
     };
-  }, [socket, targetId, handleOffer, handleAnswer, handleIceCandidate, cleanup]);
+  }, [socket, handleOffer, handleAnswer, handleIceCandidate, cleanup, roomId]);
 
   // Ensure all state is reset when the hook unmounts or dependencies change
   useEffect(() => {

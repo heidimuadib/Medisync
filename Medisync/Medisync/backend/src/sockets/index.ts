@@ -661,10 +661,57 @@ export default function registerSocketHandlers(io: Server) {
       }
     });
 
+    // --- Call Registry for Continuity ---
+    // Key: roomId, Value: { initiatorId, targetId, status: 'ringing'|'active', type: 'audio'|'video' }
+    const activeCalls = new Map<string, { initiatorId: string; targetId: string; status: string; type: string }>();
+
     // --- WebRTC Signaling Events ---
     socket.on('call:initiate', async (data: { targetId: string; offer: any; type: 'audio' | 'video'; sentViaStaffId?: string; sent_via_staff_id?: string; roomId?: string }) => {
       if (!user) return;
-      console.log(`📞 Call initiate from ${user.id} to ${data.targetId}`);
+      const viaStaffId = data.sentViaStaffId || data.sent_via_staff_id;
+      
+      // 🔑 Room ID Consistency: Anchor to the Staff-Patient thread for Continuity
+      let patientId, staffId;
+      if (user.role === 'PATIENT') {
+        patientId = user.id;
+        staffId = data.targetId; // Patient sees staff as target
+      } else if (viaStaffId) {
+        // Doctor calling via staff, staff is known
+        staffId = viaStaffId;
+        // The other participant is the target (patient)
+        patientId = data.targetId;
+      } else {
+        // Direct call or staff calling patient
+        staffId = user.role === 'STAFF' ? user.id : data.targetId;
+        patientId = user.role === 'PATIENT' ? user.id : data.targetId;
+      }
+
+      const roomId = data.roomId || `chat_${[patientId, staffId].sort().join('-')}`;
+      
+      console.log(`📞 Call initiate from ${user.id} to ${data.targetId} (Room: ${roomId})`);
+
+      // 🔄 Continuity Check: If a call already exists in this conversation
+      const existingCall = activeCalls.get(roomId);
+      if (existingCall && existingCall.status !== 'ended') {
+          const isTeamMemberInitiator = user.role === 'STAFF' || user.role === 'DOCTOR';
+          if (isTeamMemberInitiator) {
+              console.log(`🔄 Call Continuity: Team member ${user.id} taking over call from ${existingCall.initiatorId} in ${roomId}`);
+              
+              // 1. Notify the old initiator to end their session
+              io.to(`user:${existingCall.initiatorId}`).emit('call:ended', { from: user.id, roomId, wasTakeover: true });
+              
+              // 2. Clear old session (will be re-registered below)
+              activeCalls.delete(roomId);
+          }
+      }
+
+      // Register new call session
+      activeCalls.set(roomId, {
+          initiatorId: user.id,
+          targetId: data.targetId,
+          status: 'ringing',
+          type: data.type
+      });
 
       const targetRoom = io.sockets.adapter.rooms.get(`user:${data.targetId}`);
       console.log(`[Socket] Target room user:${data.targetId} has ${targetRoom ? targetRoom.size : 0} clients`);
@@ -696,37 +743,49 @@ export default function registerSocketHandlers(io: Server) {
           offer: data.offer,
           type: data.type,
           sentViaStaffId: data.sentViaStaffId || data.sent_via_staff_id,
-          roomId: data.roomId
+          roomId: roomId
         });
       } catch (error) {
         console.error('Error fetching caller info:', error);
-        // Fallback if query fails
         io.to(`user:${data.targetId}`).emit('call:offer', {
           from: user.id,
           fromName: 'Someone',
           offer: data.offer,
           type: data.type,
           sentViaStaffId: data.sentViaStaffId || data.sent_via_staff_id,
-          roomId: data.roomId
+          roomId: roomId
         });
       }
     });
 
-    socket.on('call:respond', (data: { targetId: string; answer: any }) => {
+    socket.on('call:respond', (data: { targetId: string; answer: any; roomId?: string }) => {
       if (!user) return;
+      const roomId = data.roomId || `chat_${[user.id, data.targetId].sort().join('-')}`;
       console.log(`📞 Call respond from ${user.id} to ${data.targetId}`);
 
-      const targetRoom = io.sockets.adapter.rooms.get(`user:${data.targetId}`);
-      console.log(`[Socket] Target room user:${data.targetId} has ${targetRoom ? targetRoom.size : 0} clients`);
+      // Update call status to active
+      const call = activeCalls.get(roomId);
+      if (call) {
+          call.status = 'active';
+          activeCalls.set(roomId, call);
+      }
 
       io.to(`user:${data.targetId}`).emit('call:answer', {
         from: user.id,
-        answer: data.answer
+        answer: data.answer,
+        roomId: roomId
       });
 
-      // Notify other devices of the responder that the call was answered elsewhere
-      // so they can dismiss the incoming call modal.
       socket.broadcast.to(`user:${user.id}`).emit('call:dismissed');
+    });
+
+    socket.on('call:end', (data: { targetId: string; roomId?: string }) => {
+        if (!user) return;
+        const roomId = data.roomId || `chat_${[user.id, data.targetId].sort().join('-')}`;
+        console.log(`📞 Call end from ${user.id} in ${roomId}`);
+        
+        activeCalls.delete(roomId);
+        io.to(`user:${data.targetId}`).emit('call:ended', { from: user.id, roomId });
     });
 
     socket.on('call:ice-candidate', (data: { targetId: string; candidate: any }) => {
