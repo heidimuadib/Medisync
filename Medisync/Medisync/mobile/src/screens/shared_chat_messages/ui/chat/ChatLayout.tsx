@@ -435,9 +435,9 @@ export default function ChatLayout({
   // Use token for voice uploads
   const { isRecording, recordingDuration, isUploading, startRecording, stopRecording, cancelRecording } = useVoiceRecorder(
     token,
-    (audioUrl) => {
+    (audioUrl, duration) => {
       if (onSendAudio) {
-        onSendAudio(audioUrl, recordingDuration);
+        onSendAudio(audioUrl, duration);
       }
     }
   );

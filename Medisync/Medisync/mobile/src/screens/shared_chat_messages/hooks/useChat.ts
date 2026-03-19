@@ -437,15 +437,23 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			setMessages(prev => {
 				const nowMs = Date.now();
 				// First try to reconcile an optimistic "sending" message that matches this payload
-				const optimisticIndex = prev.findIndex(m =>
-					m.status === 'sending' &&
-					m.senderId === mapped.senderId &&
-					(
-						(mapped.audioUrl && m.audioUrl === mapped.audioUrl) ||
-						(!mapped.audioUrl && m.content === mapped.content)
-					) &&
-					Math.abs(new Date(m.timestamp).getTime() - nowMs) < 60 * 1000
-				);
+				const optimisticIndex = prev.findIndex(m => {
+					// Must be our sending message within a reasonable time window
+					if (m.status !== 'sending' || m.senderId !== mapped.senderId) return false;
+					if (Math.abs(new Date(m.timestamp).getTime() - nowMs) > 60 * 1000) return false;
+
+					// Match by content
+					if (mapped.content && m.content === mapped.content) return true;
+
+					// Match by media (matching last component of filename since temp URI != final URL)
+					const tempFile = (m.audioUrl || m.imageUrl || m.videoUrl || m.fileUrl || '').split('/').pop() || 'temp1';
+					const finalFile = (mapped.audioUrl || mapped.imageUrl || mapped.videoUrl || mapped.fileUrl || '').split('/').pop() || 'final1';
+					
+					if (finalFile && tempFile && finalFile.includes(tempFile)) return true;
+					if (finalFile && tempFile && tempFile.includes(finalFile)) return true;
+
+					return false;
+				});
 				if (optimisticIndex !== -1) {
 					const newMessages = [...prev];
 					newMessages[optimisticIndex] = { ...mapped, status: 'delivered' };

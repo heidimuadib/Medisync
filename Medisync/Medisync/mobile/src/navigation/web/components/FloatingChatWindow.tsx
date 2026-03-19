@@ -75,7 +75,7 @@ export default function FloatingChatWindow({ chat, index }: Props) {
 
     const { isRecording, recordingDuration, isUploading: audioUploading, startRecording, stopRecording, cancelRecording } = useVoiceRecorder(
         token,
-        (url) => sendAudio(url, recordingDuration)
+        (url, duration) => sendAudio(url, duration)
     );
 
     const resolveMediaUrl = (url?: string) => {
@@ -304,10 +304,10 @@ export default function FloatingChatWindow({ chat, index }: Props) {
                     <Ionicons name="attach" size={24} color="#0084ff" />
                 </TouchableOpacity>
                 <TouchableOpacity
-                    style={styles.inputIcon}
-                    onPress={isRecording ? stopRecording : startRecording}
+                    style={[styles.inputIcon, isRecording && { backgroundColor: '#ffefef' }]}
+                    onPress={startRecording}
                 >
-                    <Ionicons name={isRecording ? "send" : "mic"} size={20} color={isRecording ? "#0084ff" : "#0084ff"} />
+                    <Ionicons name="mic" size={20} color={isRecording ? "#ff3636" : "#0084ff"} />
                 </TouchableOpacity>
                 <View style={styles.inputContainer}>
                     <TextInput
