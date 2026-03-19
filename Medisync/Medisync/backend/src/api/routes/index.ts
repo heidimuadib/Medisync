@@ -192,14 +192,13 @@ router.get('/conversations', protect, async (req, res) => {
             SELECT 1 FROM message_recipients mrp3
             WHERE mrp3.message_id = m3.id AND mrp3.user_id = u.id
           )
-          AND EXISTS (
-             -- Unread by AT LEAST ONE team member (Staff or Doctor)
+          -- SHARED READ Logic: A message is only unread if NO team member (Staff or Doctor) has read it yet.
+          AND NOT EXISTS (
              SELECT 1 FROM message_recipients mrt
              JOIN users ut ON mrt.user_id = ut.id
              WHERE mrt.message_id = m3.id 
              AND (ut.role = 'STAFF' OR ut.role = 'DOCTOR')
-             AND mrt.is_read = false
-             AND mrt.is_deleted = false
+             AND mrt.is_read = true
           )
         ) un ON TRUE
         WHERE u.role = 'PATIENT' AND u.is_active = true

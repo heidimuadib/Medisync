@@ -24,6 +24,7 @@ export function useContacts(options: ContactsFetchOptions) {
 	const [internalActiveChatId, setInternalActiveChatId] = useState<string | null>(options.activeChatId || null);
 	const internalActiveChatRef = useRef<string | null>(options.activeChatId || null);
 	const lastReadWatermarkRef = useRef<Record<string, number>>({});
+	const processedMessagesRef = useRef<Set<string>>(new Set());
 
 	// Sync activeChatId from options if provided (e.g. desktop side-by-side)
 	useEffect(() => {
@@ -194,6 +195,21 @@ export function useContacts(options: ContactsFetchOptions) {
 			if (!msg || !msg.senderId || !msg.receiverId || (!messageContent && !msg.audioUrl && !msg.imageUrl && !msg.videoUrl && !msg.fileUrl)) {
 				console.log('⚠️ [useContacts] Skipping message update due to missing content fields', msg);
 				return;
+			}
+
+			// 🛡️ Deduplication safety: ignore if we already processed this message ID
+			const messageId = String(msg.id || msg.messageId || '');
+			if (messageId && processedMessagesRef.current.has(messageId)) {
+				console.log(`🛡️ [useContacts] Ignoring duplicate message ${messageId}`);
+				return;
+			}
+			if (messageId) {
+				processedMessagesRef.current.add(messageId);
+				// Cleanup set occasionally or keep last 100 for safety
+				if (processedMessagesRef.current.size > 100) {
+					const [first] = processedMessagesRef.current;
+					processedMessagesRef.current.delete(first);
+				}
 			}
 
 			const senderId = String(msg.senderId);

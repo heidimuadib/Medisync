@@ -199,13 +199,16 @@ class SocketService {
         ts: Date.now(),
       } as any;
 
-      // Emit to sender
-      this.io.to(`user:${senderIdStr}`).emit('chat:message', messageToEmit);
+      // Deduplicate recipients: Combine sender and all recipient IDs
+      const allRecipientIds = new Set<string>();
+      allRecipientIds.add(String(senderIdStr));
+      recipientIds.forEach(id => allRecipientIds.add(String(id)));
 
-      // Emit to all recipients
-      for (const rid of recipientIds) {
+      // Emit EXACTLY ONCE to each user's private room
+      for (const rid of allRecipientIds) {
         this.io.to(`user:${rid}`).emit('chat:message', messageToEmit);
       }
+
 
     } catch (error) {
       console.error('❌ Error broadcasting message via Socket.IO:', error);

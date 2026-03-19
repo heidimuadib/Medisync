@@ -469,33 +469,33 @@ export default function registerSocketHandlers(io: Server) {
           ts: Date.now()
         };
 
-        // helper to notify team (all staff and all doctors)
-        const notifyTeam = async () => {
-          // Broadast to staff room
-          io.to('staff:all').emit('chat:message', messageToEmit);
-          // Broadcast to doctors
-          io.to('doctors:all').emit('chat:message', messageToEmit);
-          
-          // Fallback to individual user rooms for extra reliability
-          const teamRes = await pool.query("SELECT id FROM users WHERE role IN ('DOCTOR', 'STAFF')");
-          for (const member of teamRes.rows) {
-            io.to(`user:${member.id}`).emit('chat:message', messageToEmit);
-          }
-        };
-
-        // Emit to the single standardized room to prevent duplicates
-        io.to(roomId).emit('chat:message', messageToEmit);
-
-        // ALSO emit to user rooms so MessagesLayout can receive real-time updates
-        io.to(`user:${senderId}`).emit('chat:message', messageToEmit);
-        io.to(`user:${receiverId}`).emit('chat:message', messageToEmit);
-
         // 🏆 TEAM SYNC: If it's a Patient-Staff/Doctor conversation, notify EVERYONE on the team
-        // This ensures unread count badges update globally.
-        if ((senderRole === 'PATIENT' && (receiverRole === 'STAFF' || receiverRole === 'DOCTOR')) || 
-            (receiverRole === 'PATIENT' && (senderRole === 'STAFF' || senderRole === 'DOCTOR'))) {
-            notifyTeam();
+        // This ensures unread count badges update globally across all staff/doctors.
+        const isTeamConversation = (senderRole === 'PATIENT' && (receiverRole === 'STAFF' || receiverRole === 'DOCTOR')) || 
+                                    (receiverRole === 'PATIENT' && (senderRole === 'STAFF' || senderRole === 'DOCTOR'));
+
+        if (isTeamConversation) {
+            // Collect all unique targets
+            const targets = new Set<string>();
+            targets.add(String(senderId));
+            targets.add(String(receiverId));
+            
+            const teamRes = await pool.query("SELECT id FROM users WHERE role IN ('DOCTOR', 'STAFF') AND is_active = true");
+            teamRes.rows.forEach(r => targets.add(String(r.id)));
+
+            // Emit exactly once to each user's private room
+            for (const uid of targets) {
+              io.to(`user:${uid}`).emit('chat:message', messageToEmit);
+            }
+            // Also notify the active chat window room (Web/Desktop)
+            io.to(roomId).emit('chat:message', messageToEmit);
+        } else {
+            // General 1-on-1 (e.g. Staff-to-Doctor direct chat)
+            io.to(`user:${senderId}`).emit('chat:message', messageToEmit);
+            io.to(`user:${receiverId}`).emit('chat:message', messageToEmit);
+            io.to(roomId).emit('chat:message', messageToEmit);
         }
+
         
         // Stop typing indicator after sending message
         const userStatus = onlineUsers.get(senderId);
