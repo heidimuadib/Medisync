@@ -17,6 +17,7 @@ import {
   sendPasswordResetEmail, 
   generateVerificationCode 
 } from '../../../services/email.service.js';
+import { socketService } from '../../../services/socket.service.js';
 
 interface TempUserData {
   email: string;
@@ -114,6 +115,22 @@ export const completeSignup = async (token: string, password: string) => {
   
   global.tempUsers.delete(userEmail);
   
+  // Real-time update for staff/doctors to see the new patient
+  try {
+    const io = socketService.getIO();
+    if (io) {
+      io.emit('user:status_changed', {
+        userId: user.id,
+        role: user.role,
+        is_active: true,
+        action: 'created',
+        ts: Date.now(),
+      });
+    }
+  } catch (err) {
+    console.error('Socket emission failure for signup:', err);
+  }
+  
   return { message: 'Account created successfully. You can now log in.', user: { id: user.id, email: user.email, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url, profile_completed: user.profile_completed } };
 };
 
@@ -166,6 +183,23 @@ export const register = async (userData: any) => {
   }
   
   const emailSent = await sendVerificationEmail(user.email, verificationToken, 'User');
+  
+  // Real-time update for staff/doctors to see the new patient
+  try {
+    const io = socketService.getIO();
+    if (io) {
+      io.emit('user:status_changed', {
+        userId: user.id,
+        role: user.role,
+        is_active: true,
+        action: 'created',
+        ts: Date.now(),
+      });
+    }
+  } catch (err) {
+    console.warn('Socket emission failure for register:', err);
+  }
+
   if (!emailSent) {
     // We don't necessarily want to fail registration if the user is already created,
     // but we should at least log it or inform the user they need to resend it.

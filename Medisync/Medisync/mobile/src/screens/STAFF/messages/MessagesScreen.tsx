@@ -50,7 +50,7 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
     includeStaff: false,
     includeDoctors: false, // Explicitly exclude doctors from staff view
     activeChatId: fixedContact?.id ? String(fixedContact.id) : undefined,
-    conversationsOnly: true, // Only need conversations, not full patient list
+    conversationsOnly: false, // Show all registered patients, not just those with conversations
   });
   // UI guard: ensure staff only see patients in both contacts and conversations
   const patientsOnlyContacts = React.useMemo(() => (

@@ -2,6 +2,7 @@ import { findUserByEmail, createUser as createUserInDb } from '../api/modules/us
 import type { User } from '../api/modules/users/user.interface.js';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/index.js';
+import { socketService } from './socket.service.js';
 
 export interface GoogleUserInfo {
   id: string;
@@ -263,6 +264,22 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
         config.jwtSecret,
         { expiresIn: '1d' }
       );
+
+      // Emit real-time update for staff/doctors
+      try {
+        const io = socketService.getIO();
+        if (io) {
+          io.emit('user:status_changed', {
+            userId: user.id,
+            role: user.role,
+            is_active: true,
+            action: 'created',
+            ts: Date.now(),
+          });
+        }
+      } catch (err) {
+        console.warn('Socket emission failure for Google signup:', err);
+      }
 
       return {
         user: {
