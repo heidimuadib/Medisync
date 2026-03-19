@@ -426,7 +426,12 @@ router.get('/conversations', protect, async (req, res) => {
           u.id,
           u.email,
           u.role,
-          COALESCE(s.first_name || ' ' || s.last_name, d.first_name || ' ' || d.last_name, u.email) as name,
+          COALESCE(
+            NULLIF(TRIM(COALESCE(s.first_name, '') || ' ' || COALESCE(s.last_name, '')), ''),
+            NULLIF(TRIM(COALESCE(d.first_name, '') || ' ' || COALESCE(d.last_name, '')), ''),
+            u.email,
+            'Medical Staff'
+          ) as name,
           COALESCE(s.first_name, d.first_name, '') as first_name,
           COALESCE(s.last_name, d.last_name, '') as last_name,
           u.profile_picture_url,

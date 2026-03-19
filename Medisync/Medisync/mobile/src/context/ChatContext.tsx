@@ -177,20 +177,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 );
                 const messageTime = msg.sent_at || msg.timestamp || new Date().toISOString();
                 
-                // 💡 CLEAR UNREAD Logic: If I am currently viewing this chat, don't count it as unread.
-                const shouldClearUnread = activeChatId && String(activeChatId) === String(contactId);
+                // 💡 TEAM-TO-TEAM Logic: If a team member is receiving a message 
+                // from another team member, it should NEVER count as unread.
+                const isTeamMember = role === 'STAFF' || role === 'DOCTOR';
+                const isFromPatient = senderRole === 'PATIENT';
+                const isTeamToTeam = isTeamMember && !isFromPatient;
+                
+                // 💡 CLEAR UNREAD Logic: If I am currently viewing this chat, OR it's a team-to-team message.
+                const isChatActive = activeChatId && String(activeChatId) === String(contactId);
+                const shouldClearUnread = isChatActive || isTeamToTeam || String(senderId) === String(currentUserId);
 
                 if (exists) {
                     const updated = prev.map(c => {
                         if (String(c.id) === contactId) {
-                            const isFromMe = String(senderId) === String(currentUserId);
-                            const isTeamViewer = (role === 'DOCTOR' || role === 'STAFF');
-                            const isFromPatient = (senderRole === 'PATIENT');
-                            
-                            // If a team member is viewing, clear unread if the message is NOT from a patient
-                            // (meaning it's from a teammate or themselves)
-                            const shouldClearUnread = isFromMe || isChatActive || (isTeamViewer && !isFromPatient);
-                            
                             return {
                                 ...c,
                                 unreadCount: shouldClearUnread ? 0 : (c.unreadCount || 0) + 1,
@@ -208,23 +207,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                         return timeB - timeA;
                     });
 
-                    // 🔑 Emit sync event AFTER state update so useContacts can match
+                    // 🔑 Emit sync event
                     const newTotal = updated.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
                     DeviceEventEmitter.emit('chatcontext:count_updated', { totalUnreadCount: newTotal });
 
                     return updated;
                 } else {
-                    // 🔑 OPTIMISTIC ADD: If it's a new conversation, add it to the list 
-                    // immediately using the metadata from the socket event.
-                    // This prevents "Loading..." or empty states during the first message.
-                    const rawName = msg.senderName || msg.sender_name || (msg.senderRole === 'STAFF' ? 'Medical Staff' : (msg.senderRole === 'DOCTOR' ? 'Doctor' : 'User'));
+                    // 🔑 OPTIMISTIC ADD: If it's a new conversation
+                    const fallbackName = senderRole === 'STAFF' ? 'Medical Staff' : (senderRole === 'DOCTOR' ? 'Doctor' : 'User');
+                    const rawName = msg.senderName || msg.sender_name || fallbackName;
                     const nameParts = rawName.split(' ');
                     const firstName = nameParts[0] || '';
                     const lastName = nameParts.slice(1).join(' ') || '';
 
                     const newConversation = {
                         id: contactId,
-                        email: msg.senderEmail || '', // Not critical for display
+                        email: msg.senderEmail || '', 
                         role: senderRole,
                         profile_picture_url: msg.senderAvatar || msg.sender_avatar || null,
                         first_name: firstName,
