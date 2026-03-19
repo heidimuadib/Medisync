@@ -406,11 +406,22 @@ router.get('/conversations', protect, async (req, res) => {
             m.file_url,
             m.audio_url,
             m.created_at,
-            -- Determine the "Team Partner" (always STAFF if involved, or SENDER)
-            COALESCE(m.sent_via_staff_id, m.sender_id) AS partner_id
+            -- Determine the "Team Partner" (always STAFF if involved, or the other side)
+            CASE 
+              WHEN m.sender_id != $1 THEN COALESCE(m.sent_via_staff_id, m.sender_id)
+              ELSE (
+                SELECT mr_o.user_id 
+                FROM message_recipients mr_o 
+                WHERE mr_o.message_id = m.id 
+                AND mr_o.user_id != $1
+                AND mr_o.role IN ('STAFF', 'DOCTOR')
+                ORDER BY CASE WHEN mr_o.role = 'STAFF' THEN 1 ELSE 2 END
+                LIMIT 1
+              )
+            END AS partner_id
           FROM messages m
           JOIN message_recipients mr_me ON m.id = mr_me.message_id
-          WHERE mr_me.user_id = $1 
+          WHERE (m.sender_id = $1 OR mr_me.user_id = $1)
             AND (mr_me.is_deleted = false OR mr_me.is_deleted IS NULL)
         ),
         conversation_latest_msg AS (
