@@ -8,15 +8,17 @@ interface FloatingLabelInputProps extends TextInputProps {
   error?: string;
 }
 
-export default function FloatingLabelInput({
+const FloatingLabelInput = React.forwardRef<TextInput, FloatingLabelInputProps>(({
   label,
   icon,
   error,
   value,
   style,
   secureTextEntry,
+  onFocus,
+  onBlur,
   ...props
-}: FloatingLabelInputProps) {
+}, ref) => {
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const animatedLabel = useRef(new Animated.Value(value ? 1 : 0)).current;
@@ -93,16 +95,17 @@ export default function FloatingLabelInput({
         </Animated.Text>
         <TextInput
           {...props}
+          ref={ref}
           value={value}
           secureTextEntry={isPasswordField && !isPasswordVisible}
           placeholderTextColor="#C0C7D0"
           onFocus={(e) => {
             setIsFocused(true);
-            props.onFocus?.(e);
+            onFocus?.(e);
           }}
           onBlur={(e) => {
             setIsFocused(false);
-            props.onBlur?.(e);
+            onBlur?.(e);
           }}
           style={[
             styles.input,
@@ -130,7 +133,9 @@ export default function FloatingLabelInput({
       )}
     </View>
   );
-}
+});
+
+export default FloatingLabelInput;
 
 const styles = StyleSheet.create({
   container: {

@@ -378,16 +378,18 @@ export default function registerSocketHandlers(io: Server) {
           // 🔑 TEAM SYNC: If a team member sends a message, mark ALL previous unread messages 
           // in this conversation (from the patient) as READ for the entire team.
           if (isTeamOutgoing) {
+            // 🏆 TEAM SYNC: Mark ALL unread messages in this room as read for EVERY team member
+            // This ensures the unread count drops to 0 globally for the team.
             await client.query(`
-              UPDATE message_recipients 
-              SET is_read = true, read_at = NOW() 
-              WHERE is_read = false
-              AND user_id IN (SELECT id FROM users WHERE role IN ('STAFF', 'DOCTOR'))
-              AND message_id IN (
-                SELECT m.id FROM messages m
-                WHERE m.sender_id = $1 -- Messages from the patient
-              )
-            `, [receiverId]);
+              UPDATE message_recipients mr
+              SET is_read = true, read_at = NOW()
+              FROM users u, messages m
+              WHERE mr.user_id = u.id 
+              AND mr.message_id = m.id
+              AND m.room_id = $1
+              AND (u.role = 'STAFF' OR u.role = 'DOCTOR')
+              AND mr.is_read = false
+            `, [roomId]);
           }
 
           // Insert all recipients with correct roles

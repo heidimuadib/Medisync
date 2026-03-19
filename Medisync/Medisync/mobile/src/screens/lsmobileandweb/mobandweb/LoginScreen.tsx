@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Platform, Alert, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useEffect, useState, useRef } from 'react';
+import { Platform, Alert, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
@@ -41,6 +41,8 @@ export default function LoginScreen() {
   const { formState, updateField, validateForm, getFormData } = useAuthForm('login');
   const { loading, error, handleLogin } = useAuthActions();
   const { googleSignIn, setUserState } = useAuth();
+
+  const passwordRef = useRef<TextInput>(null);
 
   useEffect(() => { console.log('LoginScreen rendered'); }, []);
 
@@ -118,14 +120,20 @@ export default function LoginScreen() {
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
+          returnKeyType="next"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          blurOnSubmit={false}
         />
         <FloatingLabelInput
           label="Password"
           icon="lock"
+          ref={passwordRef}
           value={formState.password}
           onChangeText={(v) => updateField('password', v)}
           secureTextEntry
           autoCapitalize="none"
+          returnKeyType="done"
+          onSubmitEditing={handleSubmit}
         />
 
         <View style={s.optionsRow}>

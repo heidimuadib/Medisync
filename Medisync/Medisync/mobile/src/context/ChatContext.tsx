@@ -22,6 +22,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const [activeChatId, setActiveChatId] = useState<string | null>(null);
     const { socket } = useSocket();
     const { user } = useAuth();
+    const processedMessagesRef = React.useRef<Set<string>>(new Set());
 
     const totalUnreadCount = conversations.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
 
@@ -103,6 +104,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 currentUser: { id: user.id, role: role },
                 activeChatId
             });
+
+            // 🛡️ Deduplication safety: ignore if we already processed this message ID
+            const messageId = String(msg.id || msg.messageId || '');
+            if (messageId && processedMessagesRef.current.has(messageId)) {
+                console.log(`🛡️ [ChatContext] Ignoring duplicate message ${messageId}`);
+                return;
+            }
+            if (messageId) {
+                processedMessagesRef.current.add(messageId);
+                // Cleanup set occasionally or keep last 100 for safety
+                if (processedMessagesRef.current.size > 100) {
+                    const [first] = processedMessagesRef.current;
+                    processedMessagesRef.current.delete(first);
+                }
+            }
 
             // Is this message part of a thread I am currently viewing?
             const isChatActive = activeChatId && (senderId === String(activeChatId) || receiverId === String(activeChatId));
@@ -204,7 +220,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             });
         };
 
-        const handleReadReceipt = (data: { roomId: string; userId?: string; role?: string }) => {
+        const handleReadReceipt = (data: { messageId?: string, roomId: string; userId?: string; role?: string; contactId?: string }) => {
             const readByUserId = String(data.userId || '');
             const readByRole = String(data.role || '').toUpperCase();
             
@@ -219,15 +235,23 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 return;
             }
 
+            // 🎯 Identify target contact ID
+            const targetIds = new Set<string>();
+            if (data.contactId) {
+                targetIds.add(String(data.contactId));
+            }
+
             const participants = (data.roomId || '').replace('chat_', '').split(/[-_]/).map(p => p.replace('user:', ''));
             // 🎯 For team members, we want to clear unread counts for any participant in this room
             // that might be in our conversation list (usually the Patient).
-            const targetIds = participants.filter(p => p !== String(user.id));
+            participants.forEach(p => {
+                if (p !== String(user.id)) targetIds.add(p);
+            });
 
-            if (targetIds.length > 0) {
+            if (targetIds.size > 0) {
                 setConversations(prev => {
                     const updated = prev.map(c =>
-                        targetIds.includes(String(c.id)) ? { ...c, unreadCount: 0 } : c
+                        targetIds.has(String(c.id)) ? { ...c, unreadCount: 0 } : c
                     );
 
                     // 🔑 Emit sync event
@@ -270,7 +294,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         };
 
         const handleRefresh = () => {
-            loadConversations();
+            loadConversations(true);
         };
 
         // Native

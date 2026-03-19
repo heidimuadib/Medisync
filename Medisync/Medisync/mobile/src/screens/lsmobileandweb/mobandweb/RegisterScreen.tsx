@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Platform, Alert, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { Platform, Alert, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -35,6 +35,8 @@ export default function RegisterScreen() {
   const [existingUserEmail, setExistingUserEmail] = useState('');
   const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
   const [showTermsModal, setShowTermsModal] = useState(false);
+
+  const confirmPasswordRef = useRef<TextInput>(null);
 
   const { initiateSignup, verifyEmail, completeSignup, googleSignIn, logout, user, setUserState, login } = useAuth();
   const navigation = isWeb ? null : useNavigation();
@@ -192,7 +194,7 @@ export default function RegisterScreen() {
       <View style={s.form}>
         {currentStep === 'email' && (
           <>
-            <FloatingLabelInput label="Email Address" icon="email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+            <FloatingLabelInput label="Email Address" icon="email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} returnKeyType="next" onSubmitEditing={() => handleRegister({ email })} />
             <Button title={loading ? 'Sending...' : 'Continue with Email'} variant="secondary" onPress={() => handleRegister({ email })} disabled={loading || !email} />
             <View style={s.divider}>
               <View style={s.dividerLine} />
@@ -211,7 +213,7 @@ export default function RegisterScreen() {
 
         {currentStep === 'verification' && (
           <>
-            <FloatingLabelInput label="Verification Code" icon="verified-user" value={verificationCode} onChangeText={setVerificationCode} keyboardType="numeric" maxLength={6} autoCapitalize="none" />
+            <FloatingLabelInput label="Verification Code" icon="verified-user" value={verificationCode} onChangeText={setVerificationCode} keyboardType="numeric" maxLength={6} autoCapitalize="none" returnKeyType="done" onSubmitEditing={() => handleRegister({ email, verificationCode })} />
             <Button title={loading ? 'Verifying...' : 'Verify Code'} onPress={() => handleRegister({ email, verificationCode })} disabled={loading || !verificationCode} />
             <LinkButton title="← Back to Email" variant="secondary" onPress={() => setCurrentStep('email')} disabled={loading} />
           </>
@@ -219,8 +221,8 @@ export default function RegisterScreen() {
 
         {currentStep === 'password' && (
           <>
-            <FloatingLabelInput label="Password" icon="lock" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
-            <FloatingLabelInput label="Confirm Password" icon="lock-outline" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry autoCapitalize="none" />
+            <FloatingLabelInput label="Password" icon="lock" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" returnKeyType="next" onSubmitEditing={() => confirmPasswordRef.current?.focus()} blurOnSubmit={false} />
+            <FloatingLabelInput label="Confirm Password" icon="lock-outline" ref={confirmPasswordRef} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry autoCapitalize="none" returnKeyType="done" onSubmitEditing={() => handleRegister({ email, verificationCode, password, confirmPassword })} />
             <Button title={loading ? 'Creating...' : 'Create Account'} onPress={() => handleRegister({ email, verificationCode, password, confirmPassword })} disabled={loading || !password || !confirmPassword} />
             <LinkButton title="← Back to Verification" variant="secondary" onPress={() => setCurrentStep('verification')} disabled={loading} />
           </>

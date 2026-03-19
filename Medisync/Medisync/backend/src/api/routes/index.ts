@@ -188,11 +188,8 @@ router.get('/conversations', protect, async (req, res) => {
         LEFT JOIN LATERAL (
           SELECT COUNT(*)::int AS unread_count
           FROM messages m3
-          WHERE EXISTS (
-            SELECT 1 FROM message_recipients mrp3
-            WHERE mrp3.message_id = m3.id AND mrp3.user_id = u.id
-          )
-          -- SHARED READ Logic: A message is only unread if NO team member (Staff or Doctor) has read it yet.
+          WHERE m3.sender_id = u.id
+          -- SHARED READ Logic: Message from patient is unread if NO team member (Staff or Doctor) has read it yet.
           AND NOT EXISTS (
              SELECT 1 FROM message_recipients mrt
              JOIN users ut ON mrt.user_id = ut.id
@@ -201,6 +198,7 @@ router.get('/conversations', protect, async (req, res) => {
              AND mrt.is_read = true
           )
         ) un ON TRUE
+
         WHERE u.role = 'PATIENT' AND u.is_active = true
           AND EXISTS (
             SELECT 1
@@ -234,7 +232,7 @@ router.get('/conversations', protect, async (req, res) => {
       let params: any[];
 
       if (selectedStaffId) {
-        // Specific staff selected: show patients that have messages involving this staff (as recipient OR via sent_via_staff_id)
+        // 🔹 Doctor viewing patients associated with a SPECIFIC Staff member
         query = `
           WITH patient_conversations AS (
             SELECT DISTINCT mr_patient.user_id AS patient_id
@@ -259,7 +257,7 @@ router.get('/conversations', protect, async (req, res) => {
             lm.sender_id as "lastMessageSenderId",
             lm.sender_role as "lastMessageSenderRole",
             $1 as "sentViaStaffId",
-            COALESCE(un.unreadCount, 0)::int AS "unreadCount"
+            COALESCE(un.unread_count, 0)::int AS "unreadCount"
           FROM patient_conversations pc
           JOIN users u ON u.id = pc.patient_id
           LEFT JOIN LATERAL (
@@ -269,7 +267,7 @@ router.get('/conversations', protect, async (req, res) => {
             ORDER BY created_at ASC
             LIMIT 1
           ) p ON TRUE
-          -- Last message between this patient and the selected staff (direct or via staff)
+          -- Latest message between this patient and the selected staff
           LEFT JOIN LATERAL (
             SELECT m.id, m.content, m.image_url, m.file_url, m.audio_url, m.created_at, m.sender_id, u_lm.role as sender_role, m.sent_via_staff_id, m.image_url as "lastMessageImageUrl", m.file_url as "lastMessageFileUrl", m.audio_url as "lastMessageAudioUrl"
             FROM messages m
@@ -292,30 +290,24 @@ router.get('/conversations', protect, async (req, res) => {
             ORDER BY m.created_at DESC
             LIMIT 1
           ) lm ON TRUE
-          -- Unread from doctor perspective (shared read state with team)
-          -- Message is unread ONLY if NO staff AND NO doctor has read it
+          -- 🏆 SHARED READ Logic: Count patient messages NO team member has read yet
           LEFT JOIN LATERAL (
-            SELECT COUNT(DISTINCT m2.id)::int AS unreadCount
-            FROM messages m2
-            WHERE m2.sender_id = pc.patient_id
-            AND EXISTS (
-              SELECT 1 FROM message_recipients mr_p
-              WHERE mr_p.message_id = m2.id AND mr_p.user_id = pc.patient_id
-            )
-            -- Shared state verify: NONE of the team members have read it yet
+            SELECT COUNT(DISTINCT m3.id)::int AS unread_count
+            FROM messages m3
+            WHERE m3.sender_id = pc.patient_id
             AND NOT EXISTS (
-              SELECT 1 FROM message_recipients mr_team_read
-              JOIN users u_team_read ON u_team_read.id = mr_team_read.user_id
-              WHERE mr_team_read.message_id = m2.id
-              AND (u_team_read.role = 'STAFF' OR u_team_read.role = 'DOCTOR')
-              AND mr_team_read.is_read = true
+              SELECT 1 FROM message_recipients mr_team
+              JOIN users u_team ON u_team.id = mr_team.user_id
+              WHERE mr_team.message_id = m3.id
+              AND (u_team.role = 'STAFF' OR u_team.role = 'DOCTOR')
+              AND mr_team.is_read = true
             )
           ) un ON TRUE
-          ORDER BY lm.created_at DESC NULLS LAST, COALESCE(p.first_name, '') ASC
+          ORDER BY lm.created_at DESC NULLS LAST, p.first_name ASC
         `;
-        params = [selectedStaffId, userId]; // staffId, doctorId
+        params = [selectedStaffId, userId];
       } else {
-        // No staff selected: show patients that have any messages involving any staff
+        // 🔹 Doctor viewing ALL patients involved with ANY staff
         query = `
           WITH patient_conversations AS (
             SELECT DISTINCT mr_patient.user_id AS patient_id
@@ -344,23 +336,7 @@ router.get('/conversations', protect, async (req, res) => {
             lm.sender_id as "lastMessageSenderId",
             lm.sender_role as "lastMessageSenderRole",
             lm.sent_via_staff_id as "sentViaStaffId",
-            COALESCE((
-              SELECT COUNT(DISTINCT m3.id)::int
-              FROM messages m3
-              WHERE m3.sender_id = pc.patient_id
-              AND EXISTS (
-                 SELECT 1 FROM message_recipients mr_p 
-                 WHERE mr_p.message_id = m3.id AND mr_p.user_id = pc.patient_id
-              )
-              -- Shared state verify: NONE of the team members have read it yet
-              AND NOT EXISTS (
-                SELECT 1 FROM message_recipients mr_team_read
-                JOIN users u_team_read ON u_team_read.id = mr_team_read.user_id
-                WHERE mr_team_read.message_id = m3.id
-                AND (u_team_read.role = 'STAFF' OR u_team_read.role = 'DOCTOR')
-                AND mr_team_read.is_read = true
-              )
-            ), 0) AS "unreadCount"
+            COALESCE(un.unread_count, 0)::int AS "unreadCount"
           FROM patient_conversations pc
           JOIN users u ON u.id = pc.patient_id
           LEFT JOIN LATERAL (
@@ -370,41 +346,20 @@ router.get('/conversations', protect, async (req, res) => {
             ORDER BY created_at ASC
             LIMIT 1
           ) p ON TRUE
+          -- Latest message context
           LEFT JOIN LATERAL (
             SELECT 
-              m.id, 
-              m.content, 
-              m.image_url,
-              m.file_url,
-              m.audio_url,
-              m.image_url as "lastMessageImageUrl",
-              m.file_url as "lastMessageFileUrl",
-              m.audio_url as "lastMessageAudioUrl",
-              m.created_at, 
-              m.sender_id, 
-              u_lm.role as sender_role,
+              m.id, m.content, m.image_url, m.file_url, m.audio_url, m.created_at, m.sender_id, u_lm.role as sender_role,
               COALESCE(m.sent_via_staff_id, (
-                SELECT mr_s.user_id 
-                FROM message_recipients mr_s 
+                SELECT mr_s.user_id FROM message_recipients mr_s 
                 JOIN users u_s ON mr_s.user_id = u_s.id 
-                WHERE mr_s.message_id = m.id AND u_s.role = 'STAFF' 
-                LIMIT 1
-              ), (
-                SELECT id FROM users WHERE id = m.sender_id AND role = 'STAFF'
+                WHERE mr_s.message_id = m.id AND u_s.role = 'STAFF' LIMIT 1
               )) as sent_via_staff_id
             FROM messages m
             JOIN users u_lm ON m.sender_id = u_lm.id
             WHERE EXISTS (
               SELECT 1 FROM message_recipients mr_patient
               WHERE mr_patient.message_id = m.id AND mr_patient.user_id = pc.patient_id
-            )
-            AND (
-              EXISTS (
-                SELECT 1 FROM message_recipients mr_staff_any
-                JOIN users u_staff ON u_staff.id = mr_staff_any.user_id AND u_staff.role = 'STAFF'
-                WHERE mr_staff_any.message_id = m.id
-              )
-              OR m.sent_via_staff_id IS NOT NULL
             )
             AND NOT EXISTS (
               SELECT 1 FROM message_recipients mrdel
@@ -413,15 +368,28 @@ router.get('/conversations', protect, async (req, res) => {
             ORDER BY m.created_at DESC
             LIMIT 1
           ) lm ON TRUE
-          ORDER BY lm.created_at DESC NULLS LAST, COALESCE(p.first_name, '') ASC
+          -- 🏆 SHARED READ Logic: Count patient messages NO team member has read yet
+          LEFT JOIN LATERAL (
+            SELECT COUNT(DISTINCT m3.id)::int AS unread_count
+            FROM messages m3
+            WHERE m3.sender_id = pc.patient_id
+            AND NOT EXISTS (
+              SELECT 1 FROM message_recipients mr_team
+              JOIN users u_team ON u_team.id = mr_team.user_id
+              WHERE mr_team.message_id = m3.id
+              AND (u_team.role = 'STAFF' OR u_team.role = 'DOCTOR')
+              AND mr_team.is_read = true
+            )
+          ) un ON TRUE
+          ORDER BY lm.created_at DESC NULLS LAST, p.first_name ASC
         `;
-        params = [userId]; // userId required to filter deleted messages
+        params = [userId];
       }
 
       const { rows } = await pool.query(query, params);
-
       return res.json(rows);
     }
+
 
     if (userRole === 'PATIENT') {
       const { rows } = await pool.query(`
