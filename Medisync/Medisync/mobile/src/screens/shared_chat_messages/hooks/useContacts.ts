@@ -353,7 +353,7 @@ export function useContacts(options: ContactsFetchOptions) {
 			handleConnect();
 		};
 
-		const handleReadReceipt = (data: { messageId: string; roomId: string, userId?: string, role?: string }) => {
+		const handleReadReceipt = (data: { messageId?: string; roomId: string, userId?: string, role?: string, contactId?: string }) => {
 			const readByUserId = String(data.userId || '');
 			const readByRole = String(data.role || '').toUpperCase();
 			
@@ -367,15 +367,21 @@ export function useContacts(options: ContactsFetchOptions) {
 				return;
 			}
 
-			// roomId format: user:A-user:B or chat_A_B or chat_A-B
+			// 🎯 Identify target contact ID
+			const targetIds = new Set<string>();
+			if (data.contactId) {
+				targetIds.add(String(data.contactId));
+			}
+			
+			// Fallback: roomId format: chat_A_B or chat_A-B
 			const participants = (data.roomId || '').replace('chat_', '').split(/[-_]/).map(p => p.replace('user:', ''));
-			// 🎯 For team members, we want to clear unread counts for any participant in this room
-			// that might be in our conversation/contact list (usually the Patient).
-			const targetIds = participants.filter(p => p !== String(user.id));
+			participants.forEach(p => {
+				if (p !== String(user.id)) targetIds.add(p);
+			});
 
-			if (targetIds.length > 0) {
+			if (targetIds.size > 0) {
 				const updateList = (prev: Contact[]) => prev.map(c =>
-					targetIds.includes(String(c.id)) ? { ...c, unreadCount: 0 } : c
+					targetIds.has(String(c.id)) ? { ...c, unreadCount: 0 } : c
 				);
 				setConversations(updateList);
 				setContacts(updateList);

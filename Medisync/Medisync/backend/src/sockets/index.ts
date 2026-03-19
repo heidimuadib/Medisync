@@ -633,7 +633,13 @@ export default function registerSocketHandlers(io: Server) {
             teamRes.rows.forEach(r => targets.add(String(r.id)));
         }
 
-        const readReceiptData = { messageId, roomId, userId: user.id, role: user.role };
+        const readReceiptData = { 
+          messageId, 
+          roomId, 
+          userId: user.id, 
+          role: user.role, 
+          contactId: otherUserId 
+        };
         
         let emitter: any = io;
         for (const uid of targets) {
