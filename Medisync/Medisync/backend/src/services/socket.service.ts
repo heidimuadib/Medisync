@@ -204,10 +204,15 @@ class SocketService {
       allRecipientIds.add(String(senderIdStr));
       recipientIds.forEach(id => allRecipientIds.add(String(id)));
 
-      // Emit EXACTLY ONCE to each user's private room
-      for (const rid of allRecipientIds) {
-        this.io.to(`user:${rid}`).emit('chat:message', messageToEmit);
+      // Emit EXACTLY ONCE to all target user rooms to prevent duplicates
+      if (allRecipientIds.size > 0) {
+        let emitter: any = this.io;
+        for (const rid of allRecipientIds) {
+          emitter = emitter.to(`user:${rid}`);
+        }
+        emitter.emit('chat:message', messageToEmit);
       }
+
 
 
     } catch (error) {

@@ -483,18 +483,20 @@ export default function registerSocketHandlers(io: Server) {
             const teamRes = await pool.query("SELECT id FROM users WHERE role IN ('DOCTOR', 'STAFF') AND is_active = true");
             teamRes.rows.forEach(r => targets.add(String(r.id)));
 
-            // Emit exactly once to each user's private room
+            // Emit EXACTLY ONCE across all target rooms to prevent duplicates
+            let emitter: any = io;
             for (const uid of targets) {
-              io.to(`user:${uid}`).emit('chat:message', messageToEmit);
+              emitter = emitter.to(`user:${uid}`);
             }
-            // Also notify the active chat window room (Web/Desktop)
-            io.to(roomId).emit('chat:message', messageToEmit);
+            if (roomId) emitter = emitter.to(roomId);
+            
+            emitter.emit('chat:message', messageToEmit);
+
         } else {
             // General 1-on-1 (e.g. Staff-to-Doctor direct chat)
-            io.to(`user:${senderId}`).emit('chat:message', messageToEmit);
-            io.to(`user:${receiverId}`).emit('chat:message', messageToEmit);
-            io.to(roomId).emit('chat:message', messageToEmit);
+            io.to(`user:${senderId}`).to(`user:${receiverId}`).to(roomId).emit('chat:message', messageToEmit);
         }
+
 
         
         // Stop typing indicator after sending message
@@ -623,22 +625,24 @@ export default function registerSocketHandlers(io: Server) {
         }
 
         // 🏆 TEAM SYNC: Notify ALL staff and doctors of this read receipt
-        const readReceiptData = { messageId, roomId, userId: user.id, role: user.role };
-        
-        io.to(roomId).emit('chat:read_receipt', readReceiptData);
-        io.to(`user:${otherUserId}`).emit('chat:read_receipt', readReceiptData);
+        const targets = new Set<string>();
+        targets.add(String(otherUserId));
 
         if (user.role === 'DOCTOR' || user.role === 'STAFF') {
-            // Broadcast to team rooms
-            io.to('staff:all').emit('chat:read_receipt', readReceiptData);
-            io.to('doctors:all').emit('chat:read_receipt', readReceiptData);
-            
-            // Also individual user rooms for reliability
-            const teamRes = await pool.query("SELECT id FROM users WHERE role IN ('STAFF', 'DOCTOR')");
-            for (const member of teamRes.rows) {
-              io.to(`user:${member.id}`).emit('chat:read_receipt', readReceiptData);
-            }
+            const teamRes = await pool.query("SELECT id FROM users WHERE role IN ('STAFF', 'DOCTOR') AND is_active = true");
+            teamRes.rows.forEach(r => targets.add(String(r.id)));
         }
+
+        const readReceiptData = { messageId, roomId, userId: user.id, role: user.role };
+        
+        let emitter: any = io;
+        for (const uid of targets) {
+          emitter = emitter.to(`user:${uid}`);
+        }
+        if (roomId) emitter = emitter.to(roomId);
+        
+        emitter.emit('chat:read_receipt', readReceiptData);
+
       } catch (error) {
         console.error('Error handling chat:read:', error);
       }
