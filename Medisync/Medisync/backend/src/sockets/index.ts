@@ -286,13 +286,14 @@ export default function registerSocketHandlers(io: Server) {
 
           // Insert into clean messages table
           const messageQuery = `
-            INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
-            RETURNING id, sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at
+            INSERT INTO messages (sender_id, room_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+            RETURNING id, sender_id, room_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at
           `;
 
           console.log('💾 Inserting message:', {
             senderId,
+            roomId,
             finalSentViaStaffId,
             messageText: messageText?.substring(0, 50),
             imageUrl: imageUrl ? 'YES' : 'NO',
@@ -302,6 +303,7 @@ export default function registerSocketHandlers(io: Server) {
           });
           const messageResult = await client.query(messageQuery, [
             senderId,
+            roomId,
             finalSentViaStaffId || null,
             messageText || null,
             imageUrl || null,
@@ -447,8 +449,19 @@ export default function registerSocketHandlers(io: Server) {
         const senderInfo = senderResult.rows[0] || {};
 
         // Emit the saved message with correct format that mobile app expects (NEW CLEAN STRUCTURE)
+        // 🔑 REAL-TIME MONITORING FIX: 
+        // 1. If Patient → Staff: sentViaStaffId = StaffID
+        // 2. If Staff → Patient: sentViaStaffId = StaffID (so monitoring doctor sees it)
+        // 3. If Doctor → Patient: sentViaStaffId = StaffID
+        let inferredStaffId = savedMessage.sent_via_staff_id;
+        if (!inferredStaffId) {
+            if (senderRole === 'PATIENT' && receiverRole === 'STAFF') inferredStaffId = receiverId;
+            else if (senderRole === 'STAFF' && receiverRole === 'PATIENT') inferredStaffId = senderId;
+        }
+
         const messageToEmit = {
           id: savedMessage.id,
+          roomId: roomId,
           senderId: savedMessage.sender_id,
           receiverId: receiverId, // Use the receiverId from the event data
           messageText: savedMessage.content,
@@ -465,9 +478,7 @@ export default function registerSocketHandlers(io: Server) {
           senderName: senderInfo.sender_name,
           senderAvatar: senderInfo.profile_picture_url,
           senderRole: senderRole, // NEW: Include senderRole
-          // 🔑 FIX: For Doctor's real-time filter, we MUST provide a sentViaStaffId.
-          // If a patient sends to a Staff member, that Staff member IS the 'viaStaffId'.
-          sentViaStaffId: savedMessage.sent_via_staff_id || (senderRole === 'PATIENT' && receiverRole === 'STAFF' ? receiverId : undefined),
+          sentViaStaffId: inferredStaffId,
           ts: Date.now()
         };
 
