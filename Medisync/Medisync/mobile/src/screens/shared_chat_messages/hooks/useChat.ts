@@ -186,13 +186,18 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 					return combined;
 				});
 			} else {
-				// Initial load or refresh - replace all messages
-				setMessages(sortedMessages);
-				// Update session cache (keep last 100 messages max for performance)
-				const cacheKey = roomId;
-				const cacheLimit = 100;
-				const toCache = sortedMessages.slice(-cacheLimit);
-				sessionMessageCache.set(cacheKey, toCache);
+				// Initial load or refresh - merge with current to avoid losing optimistic messages
+				setMessages(prev => {
+					const combined = dedupeAndSort([...sortedMessages, ...prev]);
+					
+					// Update session cache
+					const cacheKey = roomId;
+					const cacheLimit = 100;
+					const toCache = combined.slice(-cacheLimit);
+					sessionMessageCache.set(cacheKey, toCache);
+					
+					return combined;
+				});
 			}
 
 			setHasMoreMessages(result.pagination.hasMore);
