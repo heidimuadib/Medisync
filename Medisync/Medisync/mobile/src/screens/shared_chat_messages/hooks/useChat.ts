@@ -85,9 +85,29 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	// Backend returns messages in DESC order (newest first), so we reverse to show oldest first
 	const dedupeAndSort = useCallback((list: Message[]): Message[] => {
 		const byId = new Map<string, Message>();
+		const seenContent = new Set<string>();
+
+		// First pass: Index all permanent messages and track their identity markers (content/urls)
 		for (const m of list) {
-			if (!byId.has(m.id)) byId.set(m.id, m);
+			if (!m.id.startsWith('temp_')) {
+				byId.set(m.id, m);
+				const marker = m.audioUrl || m.imageUrl || m.videoUrl || m.fileUrl || m.content;
+				if (marker) seenContent.add(marker);
+			}
 		}
+
+		// Second pass: Add temporary messages only if their content hasn't been "claimed" by a permanent one
+		for (const m of list) {
+			if (m.id.startsWith('temp_')) {
+				const marker = m.audioUrl || m.imageUrl || m.videoUrl || m.fileUrl || m.content;
+				if (!marker || !seenContent.has(marker)) {
+					// Also ensure we don't have multiple temp messages for the same thing
+					if (marker) seenContent.add(marker);
+					byId.set(m.id, m);
+				}
+			}
+		}
+
 		return Array.from(byId.values()).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 	}, []);
 
