@@ -315,12 +315,18 @@ export function useContacts(options: ContactsFetchOptions) {
 					const isMe = senderId === currentUserId;
 					const isTeamViewer = (role === 'DOCTOR' || role === 'STAFF');
 					const isFromPatient = (senderRole === 'PATIENT');
+					const rawName = msg.senderName || msg.sender_name || (senderRole === 'STAFF' ? 'Medical Staff' : (senderRole === 'DOCTOR' ? 'Doctor' : 'User'));
+					const nameParts = rawName.split(' ');
+					const firstName = nameParts[0] || '';
+					const lastName = nameParts.slice(1).join(' ') || '';
+
 					const placeholder: Contact = {
 						id: otherUserId,
-						first_name: 'Loading',
-						last_name: '...',
-						email: '',
+						first_name: firstName,
+						last_name: lastName,
+						email: msg.senderEmail || '',
 						role: (receiverRole === 'PATIENT' || senderRole === 'PATIENT') ? 'PATIENT' : (senderRole as ContactRole),
+						profile_picture_url: msg.senderAvatar || msg.sender_avatar || null,
 						lastMessage: messageContent,
 						lastMessageTime: messageTime,
 						lastMessageSenderId: senderId,
