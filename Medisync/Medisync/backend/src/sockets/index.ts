@@ -286,14 +286,13 @@ export default function registerSocketHandlers(io: Server) {
 
           // Insert into clean messages table
           const messageQuery = `
-            INSERT INTO messages (sender_id, room_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
-            RETURNING id, sender_id, room_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at
+            INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+            RETURNING id, sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at
           `;
 
           console.log('💾 Inserting message:', {
             senderId,
-            roomId,
             finalSentViaStaffId,
             messageText: messageText?.substring(0, 50),
             imageUrl: imageUrl ? 'YES' : 'NO',
@@ -303,7 +302,6 @@ export default function registerSocketHandlers(io: Server) {
           });
           const messageResult = await client.query(messageQuery, [
             senderId,
-            roomId,
             finalSentViaStaffId || null,
             messageText || null,
             imageUrl || null,
@@ -317,16 +315,12 @@ export default function registerSocketHandlers(io: Server) {
           console.log('✅ Message saved with ID:', savedMessage.id, 'Image:', !!savedMessage.image_url, 'File:', !!savedMessage.file_url);
 
           // ✅ CORRECT RECIPIENT LOGIC: Each participant gets their proper role
-          // Patient sends to Staff: patient (read), staff (unread), doctor (unread)
-          // Staff sends to Patient: staff (read), patient (unread), doctor (unread)
-          // Doctor sends via Staff: doctor (read), staff (unread), patient (unread)
-
           const recipients = [];
 
           // Always add sender (they've read their own message)
           recipients.push({
             user_id: senderId,
-            role: senderRole.toLowerCase(),
+            role: senderRole.toUpperCase(),
             is_read: true
           });
 
@@ -337,7 +331,7 @@ export default function registerSocketHandlers(io: Server) {
           // Add receiver with their correct role
           recipients.push({
             user_id: receiverId,
-            role: receiverRole.toLowerCase(),
+            role: receiverRole.toUpperCase(),
             // If it's team-outgoing and receiver is also team, it's read
             is_read: isTeamOutgoing && (receiverRole === 'STAFF' || receiverRole === 'DOCTOR')
           });
@@ -352,7 +346,6 @@ export default function registerSocketHandlers(io: Server) {
           }
 
           // For staff↔patient conversations, always include ALL doctors
-          // This ensures all doctors can see and manage all messages in staff conversations
           if ((senderRole === 'STAFF' && receiverRole === 'PATIENT') ||
             (senderRole === 'PATIENT' && receiverRole === 'STAFF')) {
 
@@ -380,18 +373,19 @@ export default function registerSocketHandlers(io: Server) {
           // 🔑 TEAM SYNC: If a team member sends a message, mark ALL previous unread messages 
           // in this conversation (from the patient) as READ for the entire team.
           if (isTeamOutgoing) {
-            // 🏆 TEAM SYNC: Mark ALL unread messages in this room as read for EVERY team member
-            // This ensures the unread count drops to 0 globally for the team.
+            // 🏆 TEAM SYNC: Filter by sender/receiver since room_id column doesn't exist in messages table
             await client.query(`
               UPDATE message_recipients mr
               SET is_read = true, read_at = NOW()
-              FROM users u, messages m
-              WHERE mr.user_id = u.id 
-              AND mr.message_id = m.id
-              AND m.room_id = $1
-              AND (u.role = 'STAFF' OR u.role = 'DOCTOR')
+              FROM message_recipients mr_other
+              WHERE mr.message_id = mr_other.message_id
+              AND (
+                (mr.user_id = $1 AND mr_other.user_id = $2) OR
+                (mr.user_id = $2 AND mr_other.user_id = $1)
+              )
+              AND (mr.role = 'STAFF' OR mr.role = 'DOCTOR')
               AND mr.is_read = false
-            `, [roomId]);
+            `, [senderId, receiverId]);
           }
 
           // Insert all recipients with correct roles

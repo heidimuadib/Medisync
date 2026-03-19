@@ -650,22 +650,18 @@ export const sendMessage = async (req: Request, res: Response) => {
       const client = await pool.connect();
       let savedMessage;
 
-      // Deriving roomId for persistent storage if not provided
-      const finalRoomId = req.body.roomId || req.body.room_id || (senderId && receiverId ? `chat_${[senderId, receiverId].sort().join('_')}` : null);
-
       try {
         await client.query('BEGIN');
 
         // Insert into clean messages table
         const messageQuery = `
-          INSERT INTO messages (sender_id, room_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
-          RETURNING id, sender_id, room_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at
+          INSERT INTO messages (sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+          RETURNING id, sender_id, sent_via_staff_id, content, image_url, video_url, file_url, file_name, audio_url, duration, created_at
         `;
 
         const messageResult = await client.query(messageQuery, [
           senderId,
-          finalRoomId,
           sent_via_staff_id || null,
           content || null,
           image_url || null,
