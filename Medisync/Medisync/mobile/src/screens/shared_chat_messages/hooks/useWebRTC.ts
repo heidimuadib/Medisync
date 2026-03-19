@@ -109,6 +109,12 @@ export function useWebRTC({
   const maxReconnectAttempts = 3;
   const iceCandidatesQueue = useRef<any[]>([]);
   const intentionalEndRef = useRef(false);
+  const currentTargetIdRef = useRef(targetId);
+
+  // Sync currentTargetIdRef whenever targetId prop changes
+  useEffect(() => {
+    currentTargetIdRef.current = targetId;
+  }, [targetId]);
 
   // Use refs for callbacks to prevent re-initialization loops
   const onRemoteStreamRef = useRef(onRemoteStream);
@@ -769,59 +775,56 @@ export function useWebRTC({
     }
   }, [socket, targetId, initialOffer, handleOffer]);
 
+  const handleOfferEvent = useCallback(({ from, offer, roomId: msgRoomId }: any) => {
+    // 🔑 ROOM-BASED CONTINUITY: If a new offer arrives for the SAME room, 
+    // accept it regardless of 'from' ID (Doctor taking over for Staff).
+    const myRoomId = roomId; 
+    const isCorrectRoom = msgRoomId && myRoomId && String(msgRoomId) === String(myRoomId);
+    
+    if (from === currentTargetIdRef.current || isCorrectRoom) {
+      if (isCorrectRoom && from !== currentTargetIdRef.current) {
+          console.log(`🔄 [WebRTC] Room Continuity: Switching target from ${currentTargetIdRef.current} to ${from}`);
+          currentTargetIdRef.current = from;
+      }
+      handleOffer(offer);
+    }
+  }, [handleOffer, roomId]);
+
+  const handleAnswerEvent = useCallback(({ from, answer }: any) => {
+    if (from === currentTargetIdRef.current) {
+      handleAnswer(answer);
+    }
+  }, [handleAnswer]);
+
+  const handleIceCandidateEvent = useCallback(({ from, candidate }: any) => {
+    if (from === currentTargetIdRef.current) {
+      handleIceCandidate(candidate);
+    }
+  }, [handleIceCandidate]);
+
+  const handleTrackStateEvent = useCallback(({ from, type, enabled }: any) => {
+    if (from === currentTargetIdRef.current && onRemoteTrackStateChangeRef.current) {
+      onRemoteTrackStateChangeRef.current({ type, enabled });
+      setTrackUpdateTrigger(prev => prev + 1);
+    }
+  }, []);
+
+  const handleEndedEvent = useCallback(({ from, wasTakeover }: any) => {
+    console.log('[WebRTC] Call termination event. wasTakeover:', wasTakeover);
+    
+    if (wasTakeover) {
+        // 🛡️ DO NOT trigger onCallEnded yet. We are waiting for the doctor takeover.
+        console.log('[WebRTC] Call is being taken over. Cleaning up current PeerConnection...');
+        cleanup();
+        return;
+    }
+
+    cleanup();
+    if (onCallEndedRef.current) onCallEndedRef.current();
+  }, [cleanup]);
+
   useEffect(() => {
     if (!socket) return;
-
-    const currentTargetIdRef = useRef(targetId);
-    useEffect(() => { currentTargetIdRef.current = targetId; }, [targetId]);
-
-    const handleOfferEvent = useCallback(({ from, offer, roomId: msgRoomId }: any) => {
-      // 🔑 ROOM-BASED CONTINUITY: If a new offer arrives for the SAME room, 
-      // accept it regardless of 'from' ID (Doctor taking over for Staff).
-      const myRoomId = roomId; 
-      const isCorrectRoom = msgRoomId && myRoomId && String(msgRoomId) === String(myRoomId);
-      
-      if (from === currentTargetIdRef.current || isCorrectRoom) {
-        if (isCorrectRoom && from !== currentTargetIdRef.current) {
-            console.log(`🔄 [WebRTC] Room Continuity: Switching target from ${currentTargetIdRef.current} to ${from}`);
-            currentTargetIdRef.current = from;
-        }
-        handleOffer(offer);
-      }
-    }, [handleOffer, roomId]);
-
-    const handleAnswerEvent = ({ from, answer }: any) => {
-      if (from === currentTargetIdRef.current) {
-        handleAnswer(answer);
-      }
-    };
-
-    const handleIceCandidateEvent = ({ from, candidate }: any) => {
-      if (from === currentTargetIdRef.current) {
-        handleIceCandidate(candidate);
-      }
-    };
-
-    const handleTrackStateEvent = ({ from, type, enabled }: any) => {
-      if (from === currentTargetIdRef.current && onRemoteTrackStateChangeRef.current) {
-        onRemoteTrackStateChangeRef.current({ type, enabled });
-        setTrackUpdateTrigger(prev => prev + 1);
-      }
-    };
-
-    const handleEndedEvent = ({ from, wasTakeover }: any) => {
-      console.log('[WebRTC] Call termination event. wasTakeover:', wasTakeover);
-      
-      if (wasTakeover) {
-          // 🛡️ DO NOT trigger onCallEnded yet. We are waiting for the doctor takeover.
-          console.log('[WebRTC] Call is being taken over. Cleaning up current PeerConnection...');
-          cleanup();
-          return;
-      }
-
-      cleanup();
-      if (onCallEndedRef.current) onCallEndedRef.current();
-    };
 
     socket.on('call:offer', handleOfferEvent);
     socket.on('call:answer', handleAnswerEvent);
@@ -840,7 +843,7 @@ export function useWebRTC({
       socket.off('call:end', handleEndedEvent);
       socket.off('call:dismissed', handleEndedEvent);
     };
-  }, [socket, handleOffer, handleAnswer, handleIceCandidate, cleanup, roomId]);
+  }, [socket, handleOfferEvent, handleAnswerEvent, handleIceCandidateEvent, handleTrackStateEvent, handleEndedEvent]);
 
   // Ensure all state is reset when the hook unmounts or dependencies change
   useEffect(() => {
