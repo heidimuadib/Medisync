@@ -150,8 +150,9 @@ router.get('/conversations', protect, async (req, res) => {
           u.role,
           p.first_name,
           p.last_name,
-          COALESCE(NULLIF(lm.content, ''), CASE WHEN lm.audio_url IS NOT NULL THEN '🎤 Voice Message' WHEN lm.image_url IS NOT NULL THEN '📷 Image' WHEN lm.file_url IS NOT NULL THEN '📄 Attachment' ELSE NULL END) AS "lastMessage",
+          COALESCE(NULLIF(lm.content, ''), CASE WHEN lm.audio_url IS NOT NULL THEN '🎤 Voice Message' WHEN lm.video_url IS NOT NULL THEN '🎥 Video' WHEN lm.image_url IS NOT NULL THEN '📷 Image' WHEN lm.file_url IS NOT NULL THEN '📄 Attachment' ELSE NULL END) AS "lastMessage",
           lm.image_url AS "lastMessageImageUrl",
+          lm.video_url AS "lastMessageVideoUrl",
           lm.file_url AS "lastMessageFileUrl",
           lm.audio_url AS "lastMessageAudioUrl",
           lm.created_at AS "lastMessageTime",
@@ -162,7 +163,7 @@ router.get('/conversations', protect, async (req, res) => {
         JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
         -- Latest message between this staff and patient (direct or via staff)
         LEFT JOIN LATERAL (
-          SELECT m2.content, m2.image_url, m2.file_url, m2.audio_url, m2.created_at, m2.sender_id, m2.sent_via_staff_id, m2.image_url as "lastMessageImageUrl", m2.file_url as "lastMessageFileUrl", m2.audio_url as "lastMessageAudioUrl"
+          SELECT m2.content, m2.image_url, m2.video_url, m2.file_url, m2.audio_url, m2.created_at, m2.sender_id, m2.sent_via_staff_id, m2.image_url as "lastMessageImageUrl", m2.file_url as "lastMessageFileUrl", m2.audio_url as "lastMessageAudioUrl"
           FROM messages m2
           WHERE
             EXISTS (
@@ -249,8 +250,9 @@ router.get('/conversations', protect, async (req, res) => {
             COALESCE(p.first_name || ' ' || p.last_name, '') as name,
             COALESCE(p.first_name, '') as first_name,
             COALESCE(p.last_name, '') as last_name,
-            COALESCE(NULLIF(lm.content, ''), CASE WHEN lm.audio_url IS NOT NULL THEN '🎤 Voice Message' WHEN lm.image_url IS NOT NULL THEN '📷 Image' WHEN lm.file_url IS NOT NULL THEN '📄 Attachment' ELSE '' END) as "lastMessage",
+            COALESCE(NULLIF(lm.content, ''), CASE WHEN lm.audio_url IS NOT NULL THEN '🎤 Voice Message' WHEN lm.video_url IS NOT NULL THEN '🎥 Video' WHEN lm.image_url IS NOT NULL THEN '📷 Image' WHEN lm.file_url IS NOT NULL THEN '📄 Attachment' ELSE '' END) as "lastMessage",
             lm.image_url as "lastMessageImageUrl",
+            lm.video_url as "lastMessageVideoUrl",
             lm.file_url as "lastMessageFileUrl",
             lm.audio_url as "lastMessageAudioUrl",
             lm.created_at as "lastMessageTime",
@@ -269,7 +271,7 @@ router.get('/conversations', protect, async (req, res) => {
           ) p ON TRUE
           -- Latest message between this patient and the selected staff
           LEFT JOIN LATERAL (
-            SELECT m.id, m.content, m.image_url, m.file_url, m.audio_url, m.created_at, m.sender_id, u_lm.role as sender_role, m.sent_via_staff_id, m.image_url as "lastMessageImageUrl", m.file_url as "lastMessageFileUrl", m.audio_url as "lastMessageAudioUrl"
+            SELECT m.id, m.content, m.image_url, m.video_url, m.file_url, m.audio_url, m.created_at, m.sender_id, u_lm.role as sender_role, m.sent_via_staff_id, m.image_url as "lastMessageImageUrl", m.file_url as "lastMessageFileUrl", m.audio_url as "lastMessageAudioUrl"
             FROM messages m
             JOIN users u_lm ON m.sender_id = u_lm.id
             WHERE EXISTS (
@@ -328,8 +330,9 @@ router.get('/conversations', protect, async (req, res) => {
             COALESCE(p.first_name || ' ' || p.last_name, '') as name,
             COALESCE(p.first_name, '') as first_name,
             COALESCE(p.last_name, '') as last_name,
-            COALESCE(NULLIF(lm.content, ''), CASE WHEN lm.audio_url IS NOT NULL THEN '🎤 Voice Message' WHEN lm.image_url IS NOT NULL THEN '📷 Image' WHEN lm.file_url IS NOT NULL THEN '📄 Attachment' ELSE '' END) as "lastMessage",
+            COALESCE(NULLIF(lm.content, ''), CASE WHEN lm.audio_url IS NOT NULL THEN '🎤 Voice Message' WHEN lm.video_url IS NOT NULL THEN '🎥 Video' WHEN lm.image_url IS NOT NULL THEN '📷 Image' WHEN lm.file_url IS NOT NULL THEN '📄 Attachment' ELSE '' END) as "lastMessage",
             lm.image_url as "lastMessageImageUrl",
+            lm.video_url as "lastMessageVideoUrl",
             lm.file_url as "lastMessageFileUrl",
             lm.audio_url as "lastMessageAudioUrl",
             lm.created_at as "lastMessageTime",
@@ -349,7 +352,7 @@ router.get('/conversations', protect, async (req, res) => {
           -- Latest message context
           LEFT JOIN LATERAL (
             SELECT 
-              m.id, m.content, m.image_url, m.file_url, m.audio_url, m.created_at, m.sender_id, u_lm.role as sender_role,
+              m.id, m.content, m.image_url, m.video_url, m.file_url, m.audio_url, m.created_at, m.sender_id, u_lm.role as sender_role,
               COALESCE(m.sent_via_staff_id, (
                 SELECT mr_s.user_id FROM message_recipients mr_s 
                 JOIN users u_s ON mr_s.user_id = u_s.id 
@@ -399,6 +402,7 @@ router.get('/conversations', protect, async (req, res) => {
             m.sender_id,
             m.content,
             m.image_url,
+            m.video_url,
             m.file_url,
             m.audio_url,
             m.created_at,
@@ -416,6 +420,7 @@ router.get('/conversations', protect, async (req, res) => {
             sender_id,
             content,
             image_url,
+            video_url,
             file_url,
             audio_url,
             created_at
@@ -438,6 +443,7 @@ router.get('/conversations', protect, async (req, res) => {
           COALESCE(NULLIF(clm.content, ''), 
             CASE 
               WHEN clm.audio_url IS NOT NULL THEN '🎤 Voice Message' 
+              WHEN clm.video_url IS NOT NULL THEN '🎥 Video'
               WHEN clm.image_url IS NOT NULL THEN '📷 Image' 
               WHEN clm.file_url IS NOT NULL THEN '📄 Attachment' 
               ELSE '' 
