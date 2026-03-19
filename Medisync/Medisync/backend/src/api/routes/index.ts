@@ -419,21 +419,21 @@ router.get('/conversations', protect, async (req, res) => {
         FROM users u
         LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
         LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
-        -- Latest message between this patient and the other user (can be doctor or staff)
+        -- Latest message context: Patient only sees conversations where the other user was EXPLICITLY involved
+        -- (either as sender, or via a specific staff proxy, or as the intended unique recipient)
         JOIN LATERAL (
           SELECT m2.content, m2.image_url, m2.file_url, m2.audio_url, m2.created_at, m2.sender_id, m2.sent_via_staff_id
           FROM messages m2
           WHERE
-            EXISTS (
-              SELECT 1 FROM message_recipients mrp2
-              WHERE mrp2.message_id = m2.id AND mrp2.user_id = $1
+            (
+              m2.sender_id = $1 OR 
+              EXISTS (SELECT 1 FROM message_recipients mrp2 WHERE mrp2.message_id = m2.id AND mrp2.user_id = $1)
             )
             AND (
-              EXISTS (
-                SELECT 1 FROM message_recipients mrother2
-                WHERE mrother2.message_id = m2.id AND mrother2.user_id = u.id
-              )
-              OR m2.sent_via_staff_id = u.id
+              m2.sender_id = u.id OR
+              m2.sent_via_staff_id = u.id
+              -- 🔑 Note: Monitoring recipients (extra doctors) are EXCLUDED from initiating a 'conversation' 
+              -- in the patient's view unless they actually sent the message.
             )
             AND NOT EXISTS (
               SELECT 1 FROM message_recipients mrdel
@@ -442,7 +442,7 @@ router.get('/conversations', protect, async (req, res) => {
           ORDER BY m2.created_at DESC
           LIMIT 1
         ) lm ON TRUE
-        -- Unread count for messages received by the patient from this specific other user
+        -- Unread count for messages received by the patient from this specific participant context
         LEFT JOIN LATERAL (
           SELECT COUNT(*) AS unread_count
           FROM message_recipients mr_me
@@ -452,11 +452,7 @@ router.get('/conversations', protect, async (req, res) => {
             AND mr_me.is_deleted = false
             AND (
               m3.sender_id = u.id OR
-              m3.sent_via_staff_id = u.id OR
-              EXISTS (
-                SELECT 1 FROM message_recipients mrother3
-                WHERE mrother3.message_id = m3.id AND mrother3.user_id = u.id
-              )
+              m3.sent_via_staff_id = u.id
             )
         ) un ON TRUE
         WHERE (u.role = 'STAFF' OR u.role = 'DOCTOR') AND u.is_active = true

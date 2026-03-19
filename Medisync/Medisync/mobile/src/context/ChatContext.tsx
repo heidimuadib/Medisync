@@ -176,6 +176,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                     (msg.fileUrl || msg.file_url) ? '📄 Attachment' : 'New message'
                 );
                 const messageTime = msg.sent_at || msg.timestamp || new Date().toISOString();
+                
+                // 💡 CLEAR UNREAD Logic: If I am currently viewing this chat, don't count it as unread.
+                const shouldClearUnread = activeChatId && String(activeChatId) === String(contactId);
 
                 if (exists) {
                     const updated = prev.map(c => {
@@ -211,11 +214,38 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
                     return updated;
                 } else {
-                    // 🔑 NEW: Force re-fetch and bypass cache because this is a new conversation
-                    // We also invalidate cache to be absolutely sure
-                    invalidateContactsCache();
+                    // 🔑 OPTIMISTIC ADD: If it's a new conversation, add it to the list 
+                    // immediately using the metadata from the socket event.
+                    // This prevents "Loading..." or empty states during the first message.
+                    const nameParts = (msg.senderName || '').split(' ');
+                    const firstName = nameParts[0] || '';
+                    const lastName = nameParts.slice(1).join(' ') || '';
+
+                    const newConversation = {
+                        id: contactId,
+                        email: '', // Not critical for display
+                        role: senderRole,
+                        profile_picture_url: msg.senderAvatar || null,
+                        first_name: firstName,
+                        last_name: lastName,
+                        name: msg.senderName || '',
+                        unreadCount: shouldClearUnread ? 0 : 1,
+                        lastMessage: messageContent,
+                        lastMessageTime: messageTime,
+                        lastMessageSenderId: senderId,
+                        lastMessageSenderRole: senderRole,
+                        sentViaStaffId: viaStaffId
+                    };
+
+                    const updated = [newConversation, ...prev];
+                    
+                    // 🔑 Sync count immediately
+                    const newTotal = updated.reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+                    DeviceEventEmitter.emit('chatcontext:count_updated', { totalUnreadCount: newTotal });
+
+                    // Still refresh in background to get full server-side data (like emails, other details)
                     loadConversations(true); 
-                    return prev;
+                    return updated;
                 }
             });
         };
