@@ -309,7 +309,57 @@ export const getMessages = async (req: Request, res: Response) => {
           LIMIT $3 OFFSET $4
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset];
-        console.log('🔍 Executing simplified staff query with params:', queryParams);
+      } else if (currentUserRole === 'DOCTOR' && sentViaStaffId) {
+        // Doctor viewing messages of an assigned staff member
+        query = `
+          SELECT 
+            m.id,
+            m.sender_id,
+            m.sent_via_staff_id,
+            m.content,
+            m.image_url,
+            m.video_url,
+            m.file_url,
+            m.file_name,
+            m.audio_url,
+            m.duration,
+            m.created_at,
+            u_sender.role as sender_role,
+            mr.role as recipient_role,
+            mr.is_read,
+            mr.read_at,
+            CASE 
+              WHEN u_sender.role = 'PATIENT' THEN COALESCE(p_sender.first_name || ' ' || COALESCE(p_sender.middle_name || ' ', '') || p_sender.last_name, u_sender.email)
+              WHEN u_sender.role = 'DOCTOR' THEN COALESCE(d_sender.first_name || ' ' || COALESCE(d_sender.middle_name || ' ', '') || d_sender.last_name, u_sender.email)
+              WHEN u_sender.role = 'STAFF' THEN COALESCE(s_sender.first_name || ' ' || COALESCE(s_sender.middle_name || ' ', '') || s_sender.last_name, u_sender.email)
+              ELSE u_sender.email
+            END as sender_name,
+            u_sender.profile_picture_url as sender_avatar
+          FROM messages m
+          JOIN message_recipients mr ON m.id = mr.message_id
+          JOIN users u_sender ON m.sender_id = u_sender.id
+          LEFT JOIN patients p_sender ON u_sender.id = p_sender.user_id AND u_sender.role = 'PATIENT' AND p_sender.relationship_to_user = 'SELF'
+          LEFT JOIN doctors d_sender ON u_sender.id = d_sender.user_id AND u_sender.role = 'DOCTOR'
+          LEFT JOIN staff s_sender ON u_sender.id = s_sender.user_id AND u_sender.role = 'STAFF'
+          WHERE 
+            (
+              -- Case 1: Message involves this staff member's context
+              m.sent_via_staff_id = $3 OR 
+              m.sender_id = $3 OR 
+              mr.user_id = $3
+            )
+            AND
+            (
+              -- Case 2: Involves the target patient
+              m.sender_id = $2 OR 
+              mr.user_id = $2
+            )
+            AND mr.user_id = $1 -- Current doctor is a recipient
+          AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
+          ORDER BY m.created_at DESC
+          LIMIT $4 OFFSET $5
+        `;
+        queryParams = [currentUserId, targetUserId, sentViaStaffId, maxLimit, offset];
       } else if (currentUserRole === 'PATIENT') {
         // Patient viewing messages with a staff member
 
@@ -386,7 +436,7 @@ export const getMessages = async (req: Request, res: Response) => {
       } else {
         // Regular message fetching (no staff filtering) - for other roles
         query = `
-          SELECT 
+          SELECT
             m.id,
             m.sender_id,
             m.sent_via_staff_id,
@@ -402,7 +452,7 @@ export const getMessages = async (req: Request, res: Response) => {
             mr.role as recipient_role,
             mr.is_read,
             mr.read_at,
-            CASE 
+            CASE
               WHEN u_sender.role = 'PATIENT' THEN COALESCE(p_sender.first_name || ' ' || COALESCE(p_sender.middle_name || ' ', '') || p_sender.last_name, u_sender.email)
               WHEN u_sender.role = 'DOCTOR' THEN COALESCE(d_sender.first_name || ' ' || COALESCE(d_sender.middle_name || ' ', '') || d_sender.last_name, u_sender.email)
               WHEN u_sender.role = 'STAFF' THEN COALESCE(s_sender.first_name || ' ' || COALESCE(s_sender.middle_name || ' ', '') || s_sender.last_name, u_sender.email)
@@ -416,7 +466,7 @@ export const getMessages = async (req: Request, res: Response) => {
           LEFT JOIN doctors d_sender ON u_sender.id = d_sender.user_id AND u_sender.role = 'DOCTOR'
           LEFT JOIN staff s_sender ON u_sender.id = s_sender.user_id AND u_sender.role = 'STAFF'
           WHERE (
-            (m.sender_id = $1 AND mr.user_id = $2) OR 
+            (m.sender_id = $1 AND mr.user_id = $2) OR
             (m.sender_id = $2 AND mr.user_id = $1)
           )
           AND (mr.is_deleted = false OR mr.is_deleted IS NULL)
