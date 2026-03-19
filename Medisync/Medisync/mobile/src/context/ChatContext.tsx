@@ -217,18 +217,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                     // 🔑 OPTIMISTIC ADD: If it's a new conversation, add it to the list 
                     // immediately using the metadata from the socket event.
                     // This prevents "Loading..." or empty states during the first message.
-                    const nameParts = (msg.senderName || '').split(' ');
+                    const rawName = msg.senderName || msg.sender_name || (msg.senderRole === 'STAFF' ? 'Medical Staff' : (msg.senderRole === 'DOCTOR' ? 'Doctor' : 'User'));
+                    const nameParts = rawName.split(' ');
                     const firstName = nameParts[0] || '';
                     const lastName = nameParts.slice(1).join(' ') || '';
 
                     const newConversation = {
                         id: contactId,
-                        email: '', // Not critical for display
+                        email: msg.senderEmail || '', // Not critical for display
                         role: senderRole,
-                        profile_picture_url: msg.senderAvatar || null,
+                        profile_picture_url: msg.senderAvatar || msg.sender_avatar || null,
                         first_name: firstName,
                         last_name: lastName,
-                        name: msg.senderName || '',
+                        name: rawName,
                         unreadCount: shouldClearUnread ? 0 : 1,
                         lastMessage: messageContent,
                         lastMessageTime: messageTime,

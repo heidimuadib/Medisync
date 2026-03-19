@@ -393,70 +393,73 @@ router.get('/conversations', protect, async (req, res) => {
 
     if (userRole === 'PATIENT') {
       const { rows } = await pool.query(`
+        WITH recent_messages AS (
+          SELECT
+            m.id,
+            m.sender_id,
+            m.content,
+            m.image_url,
+            m.file_url,
+            m.audio_url,
+            m.created_at,
+            -- Determine the "Team Partner" (always STAFF if involved, or SENDER)
+            COALESCE(m.sent_via_staff_id, m.sender_id) AS partner_id
+          FROM messages m
+          JOIN message_recipients mr_me ON m.id = mr_me.message_id
+          WHERE mr_me.user_id = $1 
+            AND (mr_me.is_deleted = false OR mr_me.is_deleted IS NULL)
+        ),
+        conversation_latest_msg AS (
+          SELECT DISTINCT ON (partner_id)
+            partner_id,
+            id as message_id,
+            sender_id,
+            content,
+            image_url,
+            file_url,
+            audio_url,
+            created_at
+          FROM recent_messages
+          ORDER BY partner_id, created_at DESC
+        )
         SELECT
           u.id,
           u.email,
-          u.profile_picture_url,
           u.role,
-          CASE 
-            WHEN u.role = 'STAFF' THEN s.first_name 
-            WHEN u.role = 'DOCTOR' THEN d.first_name 
-            ELSE '' 
-          END as first_name,
-          CASE 
-            WHEN u.role = 'STAFF' THEN s.last_name 
-            WHEN u.role = 'DOCTOR' THEN d.last_name 
-            ELSE '' 
-          END as last_name,
-          COALESCE(NULLIF(lm.content, ''), CASE WHEN lm.audio_url IS NOT NULL THEN '🎤 Voice Message' WHEN lm.image_url IS NOT NULL THEN '📷 Image' WHEN lm.file_url IS NOT NULL THEN '📄 Attachment' ELSE '' END) AS "lastMessage",
-          lm.image_url AS "lastMessageImageUrl",
-          lm.file_url AS "lastMessageFileUrl",
-          lm.audio_url AS "lastMessageAudioUrl",
-          lm.created_at AS "lastMessageTime",
-          lm.sender_id AS "lastMessageSenderId",
-          lm.sent_via_staff_id AS "sentViaStaffId",
+          COALESCE(s.first_name || ' ' || s.last_name, d.first_name || ' ' || d.last_name, u.email) as name,
+          COALESCE(s.first_name, d.first_name, '') as first_name,
+          COALESCE(s.last_name, d.last_name, '') as last_name,
+          u.profile_picture_url,
+          COALESCE(NULLIF(clm.content, ''), 
+            CASE 
+              WHEN clm.audio_url IS NOT NULL THEN '🎤 Voice Message' 
+              WHEN clm.image_url IS NOT NULL THEN '📷 Image' 
+              WHEN clm.file_url IS NOT NULL THEN '📄 Attachment' 
+              ELSE '' 
+            END
+          ) AS "lastMessage",
+          clm.image_url AS "lastMessageImageUrl",
+          clm.file_url AS "lastMessageFileUrl",
+          clm.audio_url AS "lastMessageAudioUrl",
+          clm.created_at AS "lastMessageTime",
+          clm.sender_id AS "lastMessageSenderId",
           COALESCE(un.unread_count, 0)::int AS "unreadCount"
-        FROM users u
+        FROM conversation_latest_msg clm
+        JOIN users u ON clm.partner_id = u.id
         LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
         LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
-        -- Latest message context: Patient only sees conversations where the other user was EXPLICITLY involved
-        -- (either as sender, or via a specific staff proxy, or as the intended unique recipient)
-        JOIN LATERAL (
-          SELECT m2.content, m2.image_url, m2.file_url, m2.audio_url, m2.created_at, m2.sender_id, m2.sent_via_staff_id
-          FROM messages m2
-          WHERE
-            (
-              m2.sender_id = $1 OR 
-              EXISTS (SELECT 1 FROM message_recipients mrp2 WHERE mrp2.message_id = m2.id AND mrp2.user_id = $1)
-            )
-            AND (
-              m2.sender_id = u.id OR
-              m2.sent_via_staff_id = u.id
-              -- 🔑 Note: Monitoring recipients (extra doctors) are EXCLUDED from initiating a 'conversation' 
-              -- in the patient's view unless they actually sent the message.
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM message_recipients mrdel
-              WHERE mrdel.message_id = m2.id AND mrdel.user_id = $1 AND mrdel.is_deleted = true
-            )
-          ORDER BY m2.created_at DESC
-          LIMIT 1
-        ) lm ON TRUE
-        -- Unread count for messages received by the patient from this specific participant context
+        -- Compute unread count specifically for this conversation partner chain
         LEFT JOIN LATERAL (
-          SELECT COUNT(*) AS unread_count
-          FROM message_recipients mr_me
-          JOIN messages m3 ON m3.id = mr_me.message_id
-          WHERE mr_me.user_id = $1
-            AND mr_me.is_read = false
-            AND mr_me.is_deleted = false
-            AND (
-              m3.sender_id = u.id OR
-              m3.sent_via_staff_id = u.id
-            )
+          SELECT COUNT(*)::int AS unread_count
+          FROM messages m3
+          JOIN message_recipients mr3 ON m3.id = mr3.message_id
+          WHERE mr3.user_id = $1
+            AND mr3.is_read = false
+            AND (mr3.is_deleted = false OR mr3.is_deleted IS NULL)
+            AND COALESCE(m3.sent_via_staff_id, m3.sender_id) = clm.partner_id
         ) un ON TRUE
-        WHERE (u.role = 'STAFF' OR u.role = 'DOCTOR') AND u.is_active = true
-        ORDER BY lm.created_at DESC NULLS LAST
+        WHERE (u.role = 'STAFF' OR u.role = 'DOCTOR')
+        ORDER BY clm.created_at DESC
       `, [userId]);
 
       return res.json(rows);
