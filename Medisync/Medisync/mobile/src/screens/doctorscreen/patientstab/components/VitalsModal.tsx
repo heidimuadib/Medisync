@@ -59,11 +59,47 @@ export default function VitalsModal({ visible, onClose, onSubmit, submitting, pa
       oxygen_saturation_pct: parseNum(data.oxygen_saturation_pct),
       notes: data.notes?.trim() || null,
     };
+
     const anyProvided = Object.values(payload).some(v => v !== undefined && v !== null && `${v}`.toString().trim() !== '');
     if (!anyProvided) {
       Alert.alert('Error', 'Enter at least one vital or note');
       return;
     }
+
+    // Validation matching database constraints
+    if (payload.weight_kg != null && (payload.weight_kg < 0 || payload.weight_kg > 500)) {
+      Alert.alert('Invalid Input', 'Weight must be between 0 and 500 kg');
+      return;
+    }
+    if (payload.height_cm != null && (payload.height_cm < 0 || payload.height_cm > 300)) {
+      Alert.alert('Invalid Input', 'Height must be between 0 and 300 cm');
+      return;
+    }
+    if (payload.systolic_bp != null && (payload.systolic_bp < 50 || payload.systolic_bp > 300)) {
+      Alert.alert('Invalid Input', 'Systolic BP must be between 50 and 300 mmHg');
+      return;
+    }
+    if (payload.diastolic_bp != null && (payload.diastolic_bp < 30 || payload.diastolic_bp > 200)) {
+      Alert.alert('Invalid Input', 'Diastolic BP must be between 30 and 200 mmHg');
+      return;
+    }
+    if (payload.temperature_c != null && (payload.temperature_c < 30 || payload.temperature_c > 45)) {
+      Alert.alert('Invalid Input', 'Temperature must be between 30°C and 45°C');
+      return;
+    }
+    if (payload.heart_rate_bpm != null && (payload.heart_rate_bpm < 0 || payload.heart_rate_bpm > 300)) {
+      Alert.alert('Invalid Input', 'Heart rate must be between 0 and 300 bpm');
+      return;
+    }
+    if (payload.respiratory_rate_bpm != null && (payload.respiratory_rate_bpm < 0 || payload.respiratory_rate_bpm > 100)) {
+      Alert.alert('Invalid Input', 'Respiratory rate must be between 0 and 100 bpm');
+      return;
+    }
+    if (payload.oxygen_saturation_pct != null && (payload.oxygen_saturation_pct < 0 || payload.oxygen_saturation_pct > 100)) {
+      Alert.alert('Invalid Input', 'Oxygen saturation must be between 0 and 100%');
+      return;
+    }
+
     await onSubmit(payload);
     setData({});
   };

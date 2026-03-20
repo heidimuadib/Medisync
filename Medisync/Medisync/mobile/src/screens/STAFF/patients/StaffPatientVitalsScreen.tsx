@@ -118,7 +118,7 @@ export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVital
     }
   }, [patient?.id, loadVitals]);
 
-  const renderVitalsItem = useCallback(({ item }: { item: PatientVitalsHistoryItem }) => {
+  const renderVitalsItem = useCallback(({ item, index }: { item: PatientVitalsHistoryItem, index: number }) => {
     const recordedAt = item.recorded_at || item.created_at;
     const recordedDate = recordedAt ? new Date(recordedAt) : null;
     const formattedDate = recordedDate ? `${recordedDate.toLocaleDateString()} ${recordedDate.toLocaleTimeString()}` : 'Unknown time';
@@ -132,6 +132,17 @@ export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVital
       ? item.recorded_by_role
       : null;
 
+    const prevItem = history[index + 1];
+
+    const isFieldEdited = (field: keyof PatientVitalsHistoryItem) => {
+      if (!prevItem) return false;
+      const curr = item[field];
+      const prev = prevItem[field];
+      if (curr === prev) return false;
+      if (curr == null && prev == null) return false;
+      return String(curr) !== String(prev);
+    };
+
     const measurementDetails: Array<{
       label: string;
       value?: number | null | string;
@@ -139,14 +150,15 @@ export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVital
       icon: keyof typeof MaterialIcons.glyphMap;
       iconColor: string;
       iconBg: string;
+      isEdited?: boolean;
     }> = [
-        { label: 'Weight', value: item.weight_kg, unit: item.weight_kg != null ? 'kg' : undefined, icon: 'fitness-center', iconColor: '#2563eb', iconBg: 'rgba(37, 99, 235, 0.12)' },
-        { label: 'Height', value: item.height_cm, unit: item.height_cm != null ? 'cm' : undefined, icon: 'accessibility', iconColor: '#f97316', iconBg: 'rgba(249, 115, 22, 0.12)' },
-        { label: 'Blood Pressure', value: item.systolic_bp != null && item.diastolic_bp != null ? `${item.systolic_bp}/${item.diastolic_bp}` : null, unit: item.systolic_bp != null && item.diastolic_bp != null ? 'mmHg' : undefined, icon: 'monitor-heart', iconColor: '#ec4899', iconBg: 'rgba(236, 72, 153, 0.12)' },
-        { label: 'Temperature', value: item.temperature_c, unit: item.temperature_c != null ? '°C' : undefined, icon: 'thermostat', iconColor: '#f59e0b', iconBg: 'rgba(245, 158, 11, 0.12)' },
-        { label: 'Heart Rate', value: item.heart_rate_bpm, unit: item.heart_rate_bpm != null ? 'bpm' : undefined, icon: 'favorite', iconColor: '#ef4444', iconBg: 'rgba(239, 68, 68, 0.12)' },
-        { label: 'Respiratory Rate', value: item.respiratory_rate_bpm, unit: item.respiratory_rate_bpm != null ? 'bpm' : undefined, icon: 'air', iconColor: '#0ea5e9', iconBg: 'rgba(14, 165, 233, 0.12)' },
-        { label: 'Oxygen Saturation', value: item.oxygen_saturation_pct, unit: item.oxygen_saturation_pct != null ? '%' : undefined, icon: 'water-drop', iconColor: '#10b981', iconBg: 'rgba(16, 185, 129, 0.12)' },
+        { label: 'Weight', value: item.weight_kg, unit: item.weight_kg != null ? 'kg' : undefined, icon: 'fitness-center', iconColor: '#2563eb', iconBg: 'rgba(37, 99, 235, 0.12)', isEdited: isFieldEdited('weight_kg') },
+        { label: 'Height', value: item.height_cm, unit: item.height_cm != null ? 'cm' : undefined, icon: 'accessibility', iconColor: '#f97316', iconBg: 'rgba(249, 115, 22, 0.12)', isEdited: isFieldEdited('height_cm') },
+        { label: 'Blood Pressure', value: item.systolic_bp != null && item.diastolic_bp != null ? `${item.systolic_bp}/${item.diastolic_bp}` : null, unit: item.systolic_bp != null && item.diastolic_bp != null ? 'mmHg' : undefined, icon: 'monitor-heart', iconColor: '#ec4899', iconBg: 'rgba(236, 72, 153, 0.12)', isEdited: isFieldEdited('systolic_bp') || isFieldEdited('diastolic_bp') },
+        { label: 'Temperature', value: item.temperature_c, unit: item.temperature_c != null ? '°C' : undefined, icon: 'thermostat', iconColor: '#f59e0b', iconBg: 'rgba(245, 158, 11, 0.12)', isEdited: isFieldEdited('temperature_c') },
+        { label: 'Heart Rate', value: item.heart_rate_bpm, unit: item.heart_rate_bpm != null ? 'bpm' : undefined, icon: 'favorite', iconColor: '#ef4444', iconBg: 'rgba(239, 68, 68, 0.12)', isEdited: isFieldEdited('heart_rate_bpm') },
+        { label: 'Respiratory Rate', value: item.respiratory_rate_bpm, unit: item.respiratory_rate_bpm != null ? 'bpm' : undefined, icon: 'air', iconColor: '#0ea5e9', iconBg: 'rgba(14, 165, 233, 0.12)', isEdited: isFieldEdited('respiratory_rate_bpm') },
+        { label: 'Oxygen Saturation', value: item.oxygen_saturation_pct, unit: item.oxygen_saturation_pct != null ? '%' : undefined, icon: 'water-drop', iconColor: '#10b981', iconBg: 'rgba(16, 185, 129, 0.12)', isEdited: isFieldEdited('oxygen_saturation_pct') },
       ];
 
     const metricsToDisplay = measurementDetails
@@ -194,10 +206,17 @@ export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVital
                     </View>
                     <View style={styles.metricContent}>
                       <Text style={styles.metricLabel}>{metric.label}</Text>
-                      <Text style={styles.metricValue}>
-                        {metric.value}
-                        {metric.unit ? ` ${metric.unit}` : ''}
-                      </Text>
+                      <View style={styles.metricValueContainer}>
+                        <Text style={styles.metricValue}>
+                          {metric.value}
+                          {metric.unit ? ` ${metric.unit}` : ''}
+                        </Text>
+                        {metric.isEdited && (
+                          <View style={styles.editedBadge}>
+                            <Text style={styles.editedText}>Edited</Text>
+                          </View>
+                        )}
+                      </View>
                     </View>
                   </View>
                 ))}
@@ -211,13 +230,20 @@ export function StaffPatientVitalsContent({ patient, onBack }: StaffPatientVital
 
         {item.notes ? (
           <View style={styles.notesContainer}>
-            <Text style={styles.notesLabel}>Notes</Text>
+            <View style={styles.notesHeaderRow}>
+              <Text style={styles.notesLabel}>Notes</Text>
+              {isFieldEdited('notes') && (
+                <View style={styles.editedBadge}>
+                  <Text style={styles.editedText}>Edited</Text>
+                </View>
+              )}
+            </View>
             <Text style={styles.notesText}>{item.notes}</Text>
           </View>
         ) : null}
       </View>
     );
-  }, []);
+  }, [history]);
 
   const keyExtractor = useCallback((item: PatientVitalsHistoryItem) => item.id, []);
 
@@ -515,8 +541,13 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#0f172a',
+  },
+  metricValueContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   summaryEmpty: {
     fontSize: 13,
@@ -542,6 +573,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#1f2937',
     lineHeight: 20,
+  },
+  notesHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  editedBadge: {
+    marginLeft: 6,
+    backgroundColor: '#fff7ed',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#ffedd5',
+  },
+  editedText: {
+    fontSize: 9,
+    color: '#c2410c',
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   modalNotesText: {
     fontSize: 14,
