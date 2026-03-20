@@ -178,11 +178,11 @@ export default function StaffAppointmentScreen() {
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     setViewMode(mode);
     if (mode === 'card') {
-      // Clear date range when switching to card view to show all
+      // Set date range to full currentYear when switching to card view
       setFilters(prev => {
         const newFilters = { ...prev };
-        delete newFilters.dateFrom;
-        delete newFilters.dateTo;
+        newFilters.dateFrom = `${currentYear}-01-01`;
+        newFilters.dateTo = `${currentYear}-12-31`;
         return newFilters;
       });
     } else {

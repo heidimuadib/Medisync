@@ -107,7 +107,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   // Year options (current year ± 2 years)
   const currentYear = new Date().getFullYear();
   const yearOptions = Array.from({ length: 5 }, (_, i) => {
-    const year = currentYear - 2 + i;
+    const year = currentYear + i;
     return { value: year.toString(), label: year.toString() };
   });
 
@@ -200,16 +200,19 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         onMonthYearChange(m, y);
       }
     } else {
-      // Card View → All Months (clear month range) and keep current year in local UI
-      // Create new filters object with dateFrom/dateTo explicitly removed
+      // Card View -> All Months of the selected year instead of clearing everything
+      const y = selectedYear || String(new Date().getFullYear());
+      const firstDay = `${y}-01-01`;
+      const lastDay = `${y}-12-31`;
+
       const newFilters = { ...filters };
-      delete newFilters.dateFrom;
-      delete newFilters.dateTo;
+      newFilters.dateFrom = firstDay;
+      newFilters.dateTo = lastDay;
       onFiltersChange(newFilters);
 
       // Represent "All Months" in the local dropdown
       setSelectedMonth('ALL');
-      setSelectedYear(String(y));
+      setSelectedYear(y);
     }
 
     if (onViewModeChange) {
