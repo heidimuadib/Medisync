@@ -182,12 +182,12 @@ export const useDoctorAppointments = (
   const hasDateFilter = useMemo(() => !!(filters.dateFrom && filters.dateTo), [filters.dateFrom, filters.dateTo]);
 
   // Load appointments
-  const loadAppointments = useCallback(async (pageNum = 1, reset = false, skipCache = false, targetFilters?: DoctorAppointmentFilters, targetCacheKey?: string) => {
+  const loadAppointments = useCallback(async (pageNum = 1, reset = false, skipLoading = false, targetFilters?: DoctorAppointmentFilters, targetCacheKey?: string) => {
     try {
       const actualFilters = targetFilters || filters;
       const actualCacheKey = targetCacheKey || cacheKey;
       
-      if (reset && !skipCache) {
+      if (reset && !skipLoading) {
         setLoading(true);
         setPage(1);
       } else if (pageNum > 1) {
@@ -232,8 +232,9 @@ export const useDoctorAppointments = (
   }, [filters, cacheKey]);
 
   // Refresh appointments
-  const refreshAppointments = useCallback(async () => {
-    await loadAppointments(1, true);
+  const refreshAppointments = useCallback(async (silent = true) => {
+    // If silent, we skip the main loading state but still update the data
+    await loadAppointments(1, true, silent);
   }, [loadAppointments]);
 
   // Register refresh callback with context for socket events
@@ -526,9 +527,11 @@ export const usePatientAppointments = (
   }, [initialFilters]);
 
   // Load appointments
-  const loadAppointments = useCallback(async (page = 1, reset = false) => {
+  const loadAppointments = useCallback(async (page = 1, reset = false, skipLoading = false) => {
     try {
-      setLoading(true);
+      if (!skipLoading) {
+        setLoading(true);
+      }
       setError(null);
 
       const response = await appointmentService.getPatientAppointments(filters, page, 20);
@@ -568,8 +571,9 @@ export const usePatientAppointments = (
   }, [filters]);
 
   // Refresh appointments
-  const refreshAppointments = useCallback(async () => {
-    await loadAppointments(1, true);
+  const refreshAppointments = useCallback(async (silent = true) => {
+    // If silent, we skip the main loading state but still update the data
+    await loadAppointments(1, true, silent);
   }, [loadAppointments]);
 
   // Register refresh callback with context for socket events
@@ -653,9 +657,9 @@ export const useStaffAppointments = (
   const [hasMore, setHasMore] = useState(true);
 
   // Load appointments
-  const loadAppointments = useCallback(async (pageNum = 1, reset = false) => {
+  const loadAppointments = useCallback(async (pageNum = 1, reset = false, skipLoading = false) => {
     try {
-      if (reset) {
+      if (reset && !skipLoading) {
         setLoading(true);
         setPage(1);
       }
@@ -703,8 +707,9 @@ export const useStaffAppointments = (
   }, [initialFilters]);
 
   // Refresh appointments
-  const refreshAppointments = useCallback(async () => {
-    await loadAppointments(1, true);
+  const refreshAppointments = useCallback(async (silent = true) => {
+    // If silent, we skip the main loading state but still update the data
+    await loadAppointments(1, true, silent);
   }, [loadAppointments]);
 
   // Register refresh callback with context for socket events

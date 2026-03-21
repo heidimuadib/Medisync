@@ -16,6 +16,7 @@ import {
   useAppointmentHandlers,
   useAppointmentSocket
 } from '../../shared_appointments';
+import { useAppointmentContext } from '../../shared_appointments/context/AppointmentContext';
 import { useAppointmentsQuery } from '../../shared_appointments/hooks/useAppointmentsQuery';
 import {
   AppointmentList,
@@ -38,6 +39,7 @@ export default function AppointmentsScreenBase() {
   const { user, setUserState } = useAuth();
   const { patients, hasMultiplePatients } = usePatient();
   const selfPatientId = useMemo(() => patients.find(p => p.relationship_to_user === 'SELF')?.id, [patients]);
+  const { updateAppointment } = useAppointmentContext();
   
   // Modal state
   const [selectedAppointment, setSelectedAppointment] = useState<PatientAppointment | null>(null);
@@ -80,11 +82,8 @@ export default function AppointmentsScreenBase() {
   } = useAppointmentsQuery(filters);
 
   const handleRefresh = useCallback(() => {
-    setRefreshing(true);
     refreshAppointments();
-    // Reset refreshing state after a delay
-    setTimeout(() => setRefreshing(false), 500);
-  }, [refreshAppointments, setRefreshing]);
+  }, [refreshAppointments]);
 
   const handleLoadMore = useCallback(() => {
     if (hasMore && !loading) {
@@ -147,7 +146,10 @@ export default function AppointmentsScreenBase() {
           return;
         }
         await appointmentService.cancelPatientAppointment(appointmentId, reason);
-        await refreshAppointments();
+        // OPTIMISTIC UPDATE: Update local status immediately
+        updateAppointment(appointmentId, { status: AppointmentStatus.CANCELLED });
+        // Silent refresh in background
+        refreshAppointments();
         handleCloseModal();
       }
     } catch (error) {

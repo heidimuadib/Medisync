@@ -308,7 +308,14 @@ export function useAppointmentsQuery(
       serverAppointments = query.data.pages.flatMap(page => page.appointments);
     }
 
-    // Merge with optimistic updates from context (like old hook)
+    // Merge logic:
+    // 1. Start with server appointments
+    // 2. Identify optimistic-only items (not yet in server list)
+    // 3. APPLY status updates from context to server items (for instant feedback)
+    
+    // Create a map of context appointments for quick lookup
+    const contextMap = new Map(contextAppointments.map(apt => [apt.id, apt]));
+    
     const serverIds = new Set(serverAppointments.map(apt => apt.id));
     
     // Helper to check if an appointment matches the current filters
@@ -333,10 +340,6 @@ export function useAppointmentsQuery(
       const today = new Date().toISOString().split('T')[0];
       if (filters.showUpcoming && apt.appointmentDate < today) return false;
       
-      // Note: showPast is usually covered by status filter (COMPLETED, EXPIRED, etc), 
-      // but if explicit check needed:
-      // if (filters.showPast && apt.appointmentDate >= today && !isTerminalStatus(apt.status)) return false;
-
       return true;
     };
 
@@ -344,7 +347,16 @@ export function useAppointmentsQuery(
       !serverIds.has(apt.id) && matchesFilters(apt)
     );
     
-    return [...optimisticOnly, ...serverAppointments];
+    // Apply context updates to server appointments (for status changes)
+    const updatedServerAppointments = serverAppointments.map(apt => {
+      const contextApt = contextMap.get(apt.id);
+      if (contextApt) {
+        return { ...apt, ...contextApt };
+      }
+      return apt;
+    });
+    
+    return [...optimisticOnly, ...updatedServerAppointments];
   }, [query.data, cachedData, contextAppointments, filters]);
 
   // Get stats from latest page or cache or global module cache
@@ -376,34 +388,31 @@ export function useAppointmentsQuery(
   }, [query.hasNextPage, cachedData]);
 
   // Refresh function - register with context for socket events
-  const refreshAppointments = useCallback(async () => {
-    console.log('[useAppointmentsQuery] Refreshing appointments, clearing all caches');
+  const refreshAppointments = useCallback(async (silent = true) => {
+    console.log(`[useAppointmentsQuery] Refreshing appointments (${silent ? 'silent' : 'full'})`);
     
-    // 1. Invalidate ALL patient appointment queries in React Query
-    // This marks them as stale so they refetch when mounted/accessed
-    await queryClient.invalidateQueries({ queryKey: ['patientAppointments'] });
-    
-    // 2. Clear ALL memory cache to ensure other tabs update when visited
-    memoryCache.clear();
-    
-    // 3. Clear ALL AsyncStorage keys for appointments to prevent stale data on tab switch
-    try {
-      const keys = await AsyncStorage.getAllKeys();
-      const appointmentKeys = keys.filter(key => key.startsWith(CACHE_KEY_PREFIX));
-      if (appointmentKeys.length > 0) {
-        await AsyncStorage.multiRemove(appointmentKeys);
-        console.log('[useAppointmentsQuery] Cleared async cache keys:', appointmentKeys.length);
+    if (!silent) {
+      // Full refresh: Clear memory cache to ensure we get fresh data
+      memoryCache.delete(cacheKey);
+      
+      // Clear async cache for this specific tab
+      try {
+        await AsyncStorage.removeItem(cacheKey);
+      } catch (err) {
+        console.error('[useAppointmentsQuery] Error clearing async cache:', err);
       }
-    } catch (err) {
-      console.error('[useAppointmentsQuery] Error clearing async cache:', err);
     }
 
-    // 4. Reset asyncCachedData so cachedData stops overriding fresh query.data
-    setAsyncCachedData(undefined);
-
-    // 5. Clear optimistic updates when fresh data loads (like old hook)
+    // Always invalidate React Query - this triggers a background refetch
+    // without clearing current data (stale-while-revalidate)
+    await queryClient.invalidateQueries({ 
+      queryKey: ['patientAppointments', cacheKey],
+      exact: false 
+    });
+    
+    // Clear optimistic updates when fresh data starts loading
     clearAppointments();
-  }, [clearAppointments, queryClient, setAsyncCachedData]); // Removed cacheKey dependency as we clear ALL
+  }, [cacheKey, queryClient, clearAppointments]);
 
   // Register refresh callback with context for socket events (like old hook)
   useEffect(() => {

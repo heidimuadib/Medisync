@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { Alert } from 'react-native';
 import { PatientAppointment, AppointmentStatus, AppointmentError } from '../types/appointment.types';
 import { appointmentService } from '../services/appointment.service';
+import { useAppointmentContext } from '../context/AppointmentContext';
 
 interface UsePatientAppointmentActionsReturn {
   cancelWithReason: (appointment: PatientAppointment) => void;
@@ -14,6 +15,7 @@ interface UsePatientAppointmentActionsReturn {
 export const usePatientAppointmentActions = (): UsePatientAppointmentActionsReturn => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<AppointmentError | null>(null);
+  const { updateAppointment, refreshAppointments } = useAppointmentContext();
 
   // Generic action handler
   const handleAction = useCallback(async (
@@ -60,10 +62,15 @@ export const usePatientAppointmentActions = (): UsePatientAppointmentActionsRetu
               return;
             }
 
-            try {
+             try {
               await handleAction(
                 async () => {
-                  return await appointmentService.cancelPatientAppointment(appointment.id, reason);
+                   const result = await appointmentService.cancelPatientAppointment(appointment.id, reason);
+                   // OPTIMISTIC UPDATE: Update local status immediately
+                   updateAppointment(appointment.id, { status: AppointmentStatus.CANCELLED });
+                   // Silent background refresh to sync with server
+                   refreshAppointments();
+                   return result;
                 },
                 'Appointment cancelled successfully',
                 'Failed to cancel appointment'
