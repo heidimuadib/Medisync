@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Access
 import { Clock, Users, CheckCircle, Loader } from 'lucide-react-native';
 import { queueService } from '../../services/queue.service';
 import { GSYPharmaColors } from '../../theme';
+import { useSocket } from '../../../../context/SocketContext';
 
 /*
 Global CSS animations for enhanced interactions (add to your global styles):
@@ -126,12 +127,12 @@ const setCachedData = (doctorId: string, next: any, upcoming: any[]) => {
 };
 
 // Export prefetch function for use in parent components
-export const prefetchQueueData = async (doctorId: string): Promise<void> => {
+export const prefetchQueueData = async (doctorId: string, force = false): Promise<void> => {
   try {
     const currentDoctorId = String(doctorId);
 
-    // Skip if we have fresh cache
-    if (getCachedData(currentDoctorId)) {
+    // Skip if we have fresh cache unless forced
+    if (!force && getCachedData(currentDoctorId)) {
       return;
     }
 
@@ -179,6 +180,8 @@ const NextAndUpcomingCardComponent = React.memo(({
   const [error, setError] = useState<string | null>(externalError);
   const [next, setNext] = useState<{ queueNumber: number | string } | null>(cachedData?.next || null);
   const [upcoming, setUpcoming] = useState<Array<{ queueNumber: number | string }>>(cachedData?.upcoming || []);
+
+  const { socket } = useSocket();
 
   // Memoized computed values for performance
   const cardState = useMemo(() => {
@@ -305,10 +308,41 @@ const NextAndUpcomingCardComponent = React.memo(({
   // Handle external updates via lastUpdate prop
   useEffect(() => {
     if (lastUpdate) {
-      // Refresh data without clearing cache first to prevent flickering (stale-while-revalidate)
+      // Refresh data bypassing local component check (refetch needed)
       load();
     }
-  }, [lastUpdate, load, doctorId]);
+  }, [lastUpdate, load]);
+
+  // Real-time socket updates
+  useEffect(() => {
+    if (!socket || !doctorId) return;
+
+    const handleUpdate = () => {
+      console.log(`[NextAndUpcoming] Real-time update for doctor ${doctorId}`);
+      load();
+    };
+
+    // Listen for events that would change the public queue list
+    socket.on('queue:updated', handleUpdate);
+    socket.on('queue:patient_joined', handleUpdate);
+    socket.on('queue:patient:joined', handleUpdate);
+    socket.on('queue:patient_left', handleUpdate);
+    socket.on('queue:patient:left', handleUpdate);
+    socket.on('queue:status_update', handleUpdate);
+    socket.on('queue:global_update', handleUpdate);
+    socket.on('queue:next', handleUpdate);
+
+    return () => {
+      socket.off('queue:updated', handleUpdate);
+      socket.off('queue:patient_joined', handleUpdate);
+      socket.off('queue:patient:joined', handleUpdate);
+      socket.off('queue:patient_left', handleUpdate);
+      socket.off('queue:patient:left', handleUpdate);
+      socket.off('queue:status_update', handleUpdate);
+      socket.off('queue:global_update', handleUpdate);
+      socket.off('queue:next', handleUpdate);
+    };
+  }, [socket, doctorId, load]);
 
   // Memoize computed values to prevent recalculations
   const hasNext = useMemo(() => !!next, [next]);

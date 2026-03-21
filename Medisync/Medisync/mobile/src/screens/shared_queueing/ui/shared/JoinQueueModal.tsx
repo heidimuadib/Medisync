@@ -23,6 +23,13 @@ export default function JoinQueueModal({
 }: Props) {
   const [reasonForVisit, setReasonForVisit] = useState('');
 
+  // Clear state when modal is closed
+  React.useEffect(() => {
+    if (!visible) {
+      setReasonForVisit('');
+    }
+  }, [visible]);
+
   const handleJoin = () => {
     onJoin(reasonForVisit || undefined);
   };
