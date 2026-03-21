@@ -5,7 +5,7 @@ import { useStaffAppointments } from '../../shared_appointments/hooks/useAppoint
 import { useAppointmentActions } from '../../shared_appointments/hooks/useAppointmentActions';
 import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
 import { StaffAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../shared_appointments/types/appointment.types';
-import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent } from '../../shared_appointments/ui/shared';
+import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent, AppointmentSuccessModal } from '../../shared_appointments/ui/shared';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
 import { StaffTheme } from '../shared';
 import { useSocket } from '../../../context/SocketContext';
@@ -48,6 +48,9 @@ export default function StaffAppointmentScreen() {
   const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
+
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successAppointment, setSuccessAppointment] = useState<StaffAppointment | null>(null);
 
 
   const {
@@ -127,6 +130,14 @@ export default function StaffAppointmentScreen() {
     try {
       if (newStatus === 'APPROVED') {
         await approveAppointment(appointmentId);
+        
+        // Find the appointment details for the success modal
+        const approvedApt = appointments.find(a => a.id === appointmentId) || selectedAppointment;
+        if (approvedApt) {
+          setSuccessAppointment(approvedApt);
+          setShowSuccessModal(true);
+        }
+
         await Promise.all([
           refreshAppointments(),
           loadOverallStats()
@@ -395,6 +406,15 @@ export default function StaffAppointmentScreen() {
             setRejectLoading(false);
           }
         }}
+      />
+
+      <AppointmentSuccessModal
+        visible={showSuccessModal}
+        onClose={() => {
+          setShowSuccessModal(false);
+          setSuccessAppointment(null);
+        }}
+        appointment={successAppointment}
       />
     </View>
   );

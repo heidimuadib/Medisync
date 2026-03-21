@@ -43,7 +43,11 @@ export function NotificationPopover() {
           Authorization: `Bearer ${token}`,
         },
       });
-      setNotifications(response.data as Notification[]);
+      const sanitizedData = (response.data as Notification[]).map(n => ({
+        ...n,
+        message: sanitizeNotificationMessage(n.message)
+      }));
+      setNotifications(sanitizedData);
     } catch (error) {
       console.error('Error fetching notifications:', error);
     } finally {
@@ -221,12 +225,14 @@ export function NotificationPopover() {
 
     // Listen for appointment approval notifications
     const handleAppointmentApproved = (data: any) => {
+      const sanitizedMessage = sanitizeNotificationMessage(data.message || 'Your appointment has been approved.');
+      
       const notification: Notification = {
         id: `appointment-approved-${Date.now()}`,
         user_id: user.id,
         notification_type: 'APPOINTMENT_UPDATE',
         title: 'Appointment Approved! 📅',
-        message: data.message || 'Your appointment has been approved.',
+        message: sanitizedMessage,
         is_read: false,
         created_at: new Date().toISOString()
       };
@@ -236,7 +242,7 @@ export function NotificationPopover() {
       // Show local notification
       notificationService.scheduleLocalNotification(
         'Appointment Approved! 📅',
-        data.message || 'Your appointment has been approved.',
+        sanitizedMessage,
         { notificationId: notification.id, type: 'APPOINTMENT_UPDATE' }
       );
     };
@@ -255,6 +261,26 @@ export function NotificationPopover() {
       socket.off('appointment:approved', handleAppointmentApproved);
     };
   }, [socket, user?.id]);
+
+  // Helper to sanitize notification messages (Remove time info if it only has a date)
+  const sanitizeNotificationMessage = (message: string): string => {
+    if (!message) return '';
+    
+    // 1. Remove "at HH:MM AM/PM" or similar patterns
+    let sanitized = message.replace(/\s+at\s+\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?/g, '');
+    
+    // 2. Remove mention of specific time strings like "Time: 10:00" or "Coordinated Time: ..."
+    sanitized = sanitized.replace(/Time:?\s*\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?/gi, '');
+    sanitized = sanitized.replace(/Coordinated Time:?.*$/gi, ''); // Remve everything after Coordinated Time as it's usually the end
+    
+    // 3. Clean up extra spaces
+    sanitized = sanitized.replace(/\s{2,}/g, ' ').trim();
+    
+    // 4. If it ends with a dot, keep it, otherwise add one if it ends with year
+    if (sanitized.match(/\d{4}$/)) sanitized += '.';
+    
+    return sanitized;
+  };
 
   // Fetch notifications on mount and when modal opens
   useEffect(() => {

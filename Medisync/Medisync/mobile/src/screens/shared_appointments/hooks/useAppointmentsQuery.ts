@@ -356,7 +356,9 @@ export function useAppointmentsQuery(
       return apt;
     });
     
-    return [...optimisticOnly, ...updatedServerAppointments];
+    // 5. Final filter to ensure current tab only shows matching items
+    // (Crucial if an optimistic update changed a status that no longer fits this tab)
+    return [...optimisticOnly, ...updatedServerAppointments].filter(matchesFilters);
   }, [query.data, cachedData, contextAppointments, filters]);
 
   // Get stats from latest page or cache or global module cache
@@ -404,9 +406,9 @@ export function useAppointmentsQuery(
     }
 
     // Always invalidate React Query - this triggers a background refetch
-    // without clearing current data (stale-while-revalidate)
+    // for ALL tabs so they are fresh when visited
     await queryClient.invalidateQueries({ 
-      queryKey: ['patientAppointments', cacheKey],
+      queryKey: ['patientAppointments'],
       exact: false 
     });
     

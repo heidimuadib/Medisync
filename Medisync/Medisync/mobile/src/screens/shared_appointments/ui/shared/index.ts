@@ -22,3 +22,5 @@ export * from './DateTimePicker';
 export * from './DoctorPicker';
 // @ts-ignore - TS resolver sometimes fails on .tsx in some setups
 export { default as ReasonPromptModal } from './ReasonPromptModal';
+// @ts-ignore - TS resolver sometimes fails on .tsx in some setups
+export { default as AppointmentSuccessModal } from './AppointmentSuccessModal';
