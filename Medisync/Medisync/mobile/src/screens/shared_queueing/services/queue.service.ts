@@ -437,10 +437,21 @@ class QueueService {
 
       const response = await axios.get(url, headers);
 
-      // Transform the response data
-      const queue = response.data.queue?.map((raw: any) => {
-        return this.normalizeStaffQueueEntry(raw);
-      }) || [];
+      // Be extremely flexible with response format: handle .queue, .data, or direct array
+      const rawData = response.data;
+      let rawQueue = [];
+      
+      if (Array.isArray(rawData)) {
+        rawQueue = rawData;
+      } else if (rawData && Array.isArray(rawData.queue)) {
+        rawQueue = rawData.queue;
+      } else if (rawData && Array.isArray(rawData.data)) {
+        rawQueue = rawData.data;
+      } else if (rawData && Array.isArray(rawData.results)) {
+        rawQueue = rawData.results;
+      }
+
+      const queue = rawQueue.map((raw: any) => this.normalizeStaffQueueEntry(raw));
       const stats = response.data.stats || {};
       const pagination = response.data.pagination;
 
@@ -717,23 +728,23 @@ class QueueService {
     })();
 
     const normalizedEntry = {
-      id: raw.id,
-      queueNumber: raw.queueNumber ?? raw.queue_number,
+      id: String(raw.id || raw._id || ''),
+      queueNumber: String(raw.queueNumber ?? raw.queue_number ?? ''),
       status: normalizedStatus,
       type: raw.type || raw.queue_type || QueueType.WALK_IN,
-      reasonForVisit: raw.reasonForVisit || raw.reason_for_visit,
+      reasonForVisit: raw.reasonForVisit || raw.reason_for_visit || '',
       checkInTime: normalizeTimeToIso(raw.checkInTime || raw.check_in_time),
       consultationStartTime: raw.consultationStartTime || raw.consultation_start_time,
       consultationEndTime: raw.consultationEndTime || raw.consultation_end_time,
-      createdAt: raw.createdAt || raw.created_at,
-      updatedAt: raw.updatedAt || raw.updated_at,
+      createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),
+      updatedAt: raw.updatedAt || raw.updated_at || new Date().toISOString(),
       appointmentId: raw.appointmentId || raw.appointment_id,
       patient,
       doctor,
-      patientId: raw.patientId || raw.patient_id,
-      doctorId: raw.doctorId || raw.doctor_id,
-      peopleAhead: raw.peopleAhead || raw.people_ahead || 0,
-      wasArrivedBeforeSkip: raw.wasArrivedBeforeSkip || raw.was_arrived_before_skip || false,
+      patientId: String(raw.patientId || raw.patient_id || ''),
+      doctorId: String(raw.doctorId || raw.doctor_id || ''),
+      peopleAhead: Number(raw.peopleAhead || raw.people_ahead || 0),
+      wasArrivedBeforeSkip: !!(raw.wasArrivedBeforeSkip || raw.was_arrived_before_skip),
       createdByStaffId: raw.createdByStaffId || raw.created_by_staff_id || null,
     };
 

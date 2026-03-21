@@ -147,23 +147,43 @@ export default function StaffQueueContainer() {
     let filtered = [...queue];
 
     if (activeTab === 'active') {
-      filtered = filtered.filter((e: any) =>
-        [QueueStatus.WAITING, QueueStatus.ARRIVED, QueueStatus.CALLING, QueueStatus.SERVING, QueueStatus.SKIPPED].includes(e.status)
-      );
+      filtered = filtered.filter((e: any) => {
+        const s = String(e.status || '').toUpperCase();
+        return ['WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED'].includes(s);
+      });
     } else if (activeTab === 'history') {
-      filtered = filtered.filter((e: any) => [QueueStatus.DONE, QueueStatus.CANCELLED].includes(e.status));
+      filtered = filtered.filter((e: any) => {
+        const s = String(e.status || '').toUpperCase();
+        return ['DONE', 'CANCELLED'].includes(s);
+      });
     } else if (activeTab === 'consultation') {
-      filtered = filtered.filter((e: any) => [QueueStatus.SERVING, QueueStatus.DONE].includes(e.status));
+      filtered = filtered.filter((e: any) => {
+        const s = String(e.status || '').toUpperCase();
+        return ['SERVING', 'DONE'].includes(s);
+      });
     }
     return filtered;
   }, [queue, activeTab]);
 
   /* Sorted display queue */
   const displayQueue = useMemo(() => {
-    const notSkipped = [...filteredQueue].filter(e => e.status !== 'SKIPPED').sort((a, b) => Number(a.queueNumber) - Number(b.queueNumber));
-    const sk = [...filteredQueue].filter(e => e.status === 'SKIPPED').sort((a, b) => Number(a.queueNumber) - Number(b.queueNumber));
+    const parseQueueNum = (n: any) => {
+      if (typeof n === 'number') return n;
+      const s = String(n || '0').replace(/[^0-9]/g, '');
+      return parseInt(s, 10) || 0;
+    };
+
+    const notSkipped = [...filteredQueue].filter(e => String(e.status).toUpperCase() !== 'SKIPPED')
+      .sort((a, b) => parseQueueNum(a.queueNumber) - parseQueueNum(b.queueNumber));
+    const sk = [...filteredQueue].filter(e => String(e.status).toUpperCase() === 'SKIPPED')
+      .sort((a, b) => parseQueueNum(a.queueNumber) - parseQueueNum(b.queueNumber));
     return notSkipped.concat(sk);
   }, [filteredQueue]);
+
+  /* Initial fetch */
+  useEffect(() => {
+    refreshQueue(true);
+  }, []);
 
   // Real-time socket updates are handled by useQueueSocket and useStaffQueue hooks
 
