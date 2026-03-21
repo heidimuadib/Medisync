@@ -154,7 +154,7 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
         }
         return await appointmentService.approveAppointment(appointmentId, notes);
       },
-      'Appointment approved',
+      undefined, // No redundant alert - screen uses a custom success modal
       'Failed to approve appointment'
     );
   }, [handleAction, userRole]);
@@ -292,6 +292,7 @@ export const useAppointmentManagement = (userRole: UserRole) => {
       [AppointmentStatus.REJECTED]: 'Reject this appointment?',
       [AppointmentStatus.PENDING]: 'Mark as pending?',
       [AppointmentStatus.RESCHEDULED]: 'Mark as rescheduled?',
+      [AppointmentStatus.EXPIRED]: 'Mark as expired?',
     };
 
     const message = statusMessages[newStatus];

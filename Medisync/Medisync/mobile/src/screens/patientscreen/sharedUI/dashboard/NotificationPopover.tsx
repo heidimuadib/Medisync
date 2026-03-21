@@ -266,24 +266,28 @@ export function NotificationPopover() {
   const sanitizeNotificationMessage = (message: string): string => {
     if (!message) return '';
     
-    // 1. Remove time patterns like "at 10:00 AM", "for 9:00", "at 2:30pm", etc.
-    // Enhanced regex to catch more variations (at/on/for/time followed by HH:MM with optional AM/PM)
-    const timeRegex = /\s+(?:at|on|for|time:?)\s+\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?/gi;
-    let sanitized = message.replace(timeRegex, '');
+    // 1. Remove specific time components that appear in backend timestamps
+    // Catch patterns like "00:00", "00:00:00", "GMT", "UTC", etc.
+    let sanitized = message.replace(/\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|am|pm|GMT|UTC)?/gi, '');
+    sanitized = sanitized.replace(/\s+(?:GMT|UTC)\b/gi, '');
     
-    // 2. Catch loose time strings that might not have a prefix
+    // 2. Remove time patterns like "at 10:00 AM", "for 9:00", "at 2:30pm", etc.
+    const timeRegex = /\s+(?:at|on|for|time:?)\s+\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?/gi;
+    sanitized = sanitized.replace(timeRegex, '');
+    
+    // 3. Catch loose time strings that might not have a prefix
     sanitized = sanitized.replace(/\b\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?\b/gi, '');
     
-    // 3. Remove "Coordinated Time" lines (often added by backend/systems)
+    // 4. Remove "Coordinated Time" lines (often added by backend/systems)
     sanitized = sanitized.replace(/Coordinated Time:?.*$/gi, '');
     
-    // 4. Remove any trailing prepositions left over at the end of the sentence
+    // 5. Remove any trailing prepositions left over at the end of the sentence
     sanitized = sanitized.replace(/\s+(?:at|for|on|time:?)\.?\s*$/gi, '.');
     
-    // 5. Clean up multiple spaces and trim
+    // 6. Clean up multiple spaces and trim
     sanitized = sanitized.replace(/\s{2,}/g, ' ').trim();
     
-    // 6. Final cleanup: Ensure the sentence doesn't end with a comma/colon and add a period if missing
+    // 7. Final cleanup: Ensure the sentence doesn't end with a comma/colon and add a period if missing
     sanitized = sanitized.replace(/[,:]\s*$/, '');
     if (sanitized && !sanitized.endsWith('.') && !sanitized.endsWith('!') && !sanitized.endsWith('?')) {
       sanitized += '.';

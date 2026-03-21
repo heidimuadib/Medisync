@@ -145,12 +145,13 @@ export default function AppointmentsScreenBase() {
           setIsUpdatingStatus(null);
           return;
         }
-        await appointmentService.cancelPatientAppointment(appointmentId, reason);
-        // OPTIMISTIC UPDATE: Update local status immediately
+        // OPTIMISTIC UPDATE: Update local status immediately so the user doesn't see it linger
         updateAppointment(appointmentId, { status: AppointmentStatus.CANCELLED });
+        handleCloseModal();
+        
+        await appointmentService.cancelPatientAppointment(appointmentId, reason);
         // Silent refresh in background
         refreshAppointments();
-        handleCloseModal();
       }
     } catch (error) {
       console.error('Error updating appointment status:', error);
