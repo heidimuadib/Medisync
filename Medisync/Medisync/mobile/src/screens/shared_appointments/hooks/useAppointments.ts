@@ -212,7 +212,11 @@ export const useDoctorAppointments = (
           hasMore: response.pagination ? pageNum < response.pagination.totalPages : false,
         });
       } else {
-        setAppointments(prev => [...prev, ...response.appointments]);
+        setAppointments(prev => {
+          const existingIds = new Set(prev.map(a => a.id));
+          const newAppointments = response.appointments.filter(a => !existingIds.has(a.id));
+          return [...prev, ...newAppointments];
+        });
       }
 
       // Set hasMore based on pagination response
@@ -534,7 +538,11 @@ export const usePatientAppointments = (
         // Clear optimistic updates when fresh data loads
         clearAppointments();
       } else {
-        setServerAppointments(prev => [...prev, ...response.appointments]);
+        setServerAppointments(prev => {
+          const existingIds = new Set(prev.map(a => a.id));
+          const newAppointments = response.appointments.filter(a => !existingIds.has(a.id));
+          return [...prev, ...newAppointments];
+        });
       }
 
       setStats(response.stats ?? {
@@ -659,7 +667,11 @@ export const useStaffAppointments = (
       if (reset || pageNum === 1) {
         setAppointments(response.appointments);
       } else {
-        setAppointments(prev => [...prev, ...response.appointments]);
+        setAppointments(prev => {
+          const existingIds = new Set(prev.map(a => a.id));
+          const newAppointments = response.appointments.filter(a => !existingIds.has(a.id));
+          return [...prev, ...newAppointments];
+        });
       }
 
       setStats(response.stats ?? {
