@@ -309,6 +309,14 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     }
 
     const handleDoctorQueueUpdate = (data: any) => {
+      setLastUpdate(new Date());
+      
+      // Refresh BOTH the patient's personal status and the doctor's public stats
+      (refreshQueueRef.current || refreshQueue)(true).finally(() => {
+        setLocalQueueStatus(null);
+      });
+      loadPublicQueue();
+
       const isJoinEvent = data.message?.includes('added') || data.queueEntry?.status === 'WAITING';
       if (data.queueEntry && isJoinEvent) {
         const q = data.queueEntry;
@@ -328,15 +336,10 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         };
         setLocalQueueStatus(optimisticStatus);
         setHasLeftQueue(false);
-      } else if (data && data.status === 'DONE') {
+      } else if (data && (data.status === 'DONE' || data.status === 'CANCELLED')) {
         // Clear local status if it's for this user's queue entry
         setLocalQueueStatus(null);
-        refreshQueue(true);
       }
-      setLastUpdate(new Date());
-      (refreshQueueRef.current || refreshQueue)(true).finally(() => {
-        setLocalQueueStatus(null);
-      });
     };
 
     socket.on('queue:status_update', handleDoctorQueueUpdate);

@@ -759,6 +759,11 @@ export const getDoctorQueueForPatients = async (req: Request, res: Response) => 
       isCurrentPatient: row.patient_user_id === patientUserId
     }));
 
+    // Find the current serving patient
+    const servingEntry = queue.find(p => p.status === 'SERVING');
+    const nowServing = servingEntry ? `MS-${servingEntry.queueNumber}` : null;
+    const nowServingConsultationStartTime = servingEntry ? servingEntry.consultationStartTime : null;
+
     // Derive next and upcoming with SKIPPED de-prioritized
     const nextCandidate = queue.find((p: any) => p.status !== 'SERVING' && p.status !== 'SKIPPED')
       || queue.find((p: any) => p.status === 'SKIPPED');
@@ -768,6 +773,8 @@ export const getDoctorQueueForPatients = async (req: Request, res: Response) => 
 
     res.status(200).json({
       queue,
+      nowServing,
+      nowServingConsultationStartTime,
       next: nextCandidate ? { queueNumber: nextCandidate.queueNumber, patientUserId: nextCandidate.patientUserId } : null,
       upcoming
     });
