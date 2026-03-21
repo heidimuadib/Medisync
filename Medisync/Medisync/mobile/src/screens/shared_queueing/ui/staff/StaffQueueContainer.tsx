@@ -127,7 +127,7 @@ export default function StaffQueueContainer() {
   const [stepperInitialStep, setStepperInitialStep] = useState<'email' | 'booking'>('email');
   const [stepperKey, setStepperKey] = useState(0);
 
-  const { queue, stats, loading, error, refreshQueue } = useStaffQueue(
+  const { queue, stats, loading, refreshing: queueRefreshing, error, refreshQueue } = useStaffQueue(
     {},
     { autoRefresh: false, refreshInterval: 30000 }
   );
@@ -411,7 +411,7 @@ export default function StaffQueueContainer() {
             }
             showsVerticalScrollIndicator={false}
           >
-            {loading ? (
+            {loading && !queueRefreshing ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color={BRAND.indigo} />
                 <Text style={styles.loadingText}>Loading queue…</Text>

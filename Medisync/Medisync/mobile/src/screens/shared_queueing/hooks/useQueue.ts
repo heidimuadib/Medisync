@@ -110,7 +110,7 @@ export const useDoctorQueue = (
 
   // Load queue when filters change
   useEffect(() => {
-    loadQueue(1, true);
+    loadQueue(1, false);
   }, [filters]);
 
   // Auto-refresh setup
@@ -521,7 +521,7 @@ export const useStaffQueue = (
 
   // Load queue when filters change
   useEffect(() => {
-    loadQueue(1, true);
+    loadQueue(1, false);
   }, [filters]);
 
   // Auto-refresh setup

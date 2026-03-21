@@ -92,7 +92,7 @@ export default function DoctorQueueContainer() {
     setFinishSuccess(false);
   };
 
-  const { queue, loading, error, refreshQueue, setFilters } = useDoctorQueue({}, { autoRefresh: false });
+  const { queue, loading, refreshing, error, refreshQueue, setFilters } = useDoctorQueue({}, { autoRefresh: false });
 
   useEffect(() => { if (queue && queue.length > 0 && socketQueue.length === 0) setSocketQueue(queue); }, [queue]);
 
@@ -195,7 +195,7 @@ export default function DoctorQueueContainer() {
             <View style={styles.loadingWrap}><Text style={styles.error}>Missing doctor ID</Text></View>
           ) : error ? (
             <View style={styles.loadingWrap}><Text style={styles.error}>{error.message}</Text></View>
-          ) : loading ? (
+          ) : loading && !refreshing ? (
             <View style={styles.loadingWrap}><ActivityIndicator size="large" color={GSYPharmaColors.primary.main} /><Text style={styles.loadingText}>Loading queue...</Text></View>
           ) : (
             <View style={{ flex: 1 }}>

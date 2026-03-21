@@ -142,6 +142,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const {
     status,
     loading,
+    refreshing: queueHookRefreshing, // Renamed to avoid conflict with local state
     error,
     refreshQueue,
   } = usePatientQueue(({} as any), { 
@@ -699,7 +700,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#3B82F6']} tintColor="#3B82F6" />}
                 showsVerticalScrollIndicator={false}
               >
-                {loading && !refreshing && !isInQueue ? (
+                {loading && !queueHookRefreshing ? (
                   <View style={styles.loadingWrap}>
                     <ActivityIndicator size="large" color="#3B82F6" />
                     <Text style={styles.loadingText}>Syncing queue status...</Text>
@@ -708,19 +709,19 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                   <>
                     {/* Error container removed from here and moved to a Toast via useEffect for better visibility */}
                     <NowServingCard
-                      key={`serving-${selectedDoctor?.id || 'unknown'}-${lastUpdate.getTime()}`}
+                      key={`serving-${selectedDoctor?.id || 'unknown'}`}
                       nowServing={effectiveStatus?.nowServing || publicServing || undefined}
                       consultationStartTime={effectiveStatus?.nowServingConsultationStartTime}
                     />
 
                     <NextAndUpcomingPublicCard
-                      key={`public-queue-${selectedDoctor?.id || 'unknown'}-${lastUpdate.getTime()}`}
+                      key={`public-queue-${selectedDoctor?.id || 'unknown'}`}
                       doctorId={String((selectedDoctor as any)?.userid || (selectedDoctor as any)?.userId || (selectedDoctor as any)?.doctorId || selectedDoctor?.id)}
                       lastUpdate={lastUpdate}
                     />
 
                     <MyQueueCard
-                      key={`my-queue-${effectiveStatus.queueNumber || 'not-joined'}-${forceRefresh}`}
+                      key={`my-queue-${effectiveStatus.id || 'not-joined'}`}
                       status={effectiveStatus}
                       queueNumber={effectiveStatus.queueNumber}
                       peopleAhead={effectiveStatus.peopleAhead}

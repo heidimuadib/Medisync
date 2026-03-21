@@ -253,8 +253,8 @@ const NextAndUpcomingCardComponent = React.memo(({
     try {
       loadingRef.current = true;
 
-      // Only show loading if we don't have cached data
-      if (!getCachedData(currentDoctorId)) {
+      // Stale-while-revalidate: only show initial loading if we have NO data yet
+      if (!next && upcoming.length === 0 && !getCachedData(currentDoctorId)) {
         setLoading(true);
       }
 
