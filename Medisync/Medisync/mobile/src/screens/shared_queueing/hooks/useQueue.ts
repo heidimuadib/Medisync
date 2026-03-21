@@ -427,6 +427,7 @@ export const useStaffQueue = (
   const { socket } = useSocket();
 
   const [queue, setQueue] = useState<StaffQueueEntry[]>([]);
+  const lastRequestTimeRef = useRef<number>(0);
   const [stats, setStats] = useState<StaffQueueStats>({
     total: 0,
     waiting: 0,
@@ -450,8 +451,12 @@ export const useStaffQueue = (
 
   // Load queue
   const loadQueue = useCallback(async (pageNum = 1, reset = false, silent = false) => {
+    const requestTime = Date.now();
+    lastRequestTimeRef.current = requestTime;
+
     try {
-      if (reset) {
+      const isReset = reset || pageNum === 1;
+      if (isReset) {
         if (!silent) setLoading(true);
         else setRefreshing(true);
         setPage(1);
@@ -463,25 +468,31 @@ export const useStaffQueue = (
 
       const response = await queueService.getStaffQueue(filters, pageNum, 20);
 
-      if (reset) {
+      // Only apply updates from the most recent request
+      if (requestTime < lastRequestTimeRef.current) return;
+
+      if (isReset) {
         setQueue(response.queue);
         setStats(response.stats);
       } else {
         setQueue(prev => {
-          const newQueue = [...prev, ...response.queue];
-          return newQueue;
+          const existingIds = new Set(prev.map(item => item.id));
+          const netNew = response.queue.filter(item => !existingIds.has(item.id));
+          return [...prev, ...netNew];
         });
       }
 
       setHasMore(response.pagination ? pageNum < response.pagination.totalPages : false);
       setPage(pageNum);
     } catch (err) {
+      if (requestTime < lastRequestTimeRef.current) return;
       const error = err as QueueError;
       setError(error);
-      // Error is handled below with setError
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestTime === lastRequestTimeRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [filters]);
 
