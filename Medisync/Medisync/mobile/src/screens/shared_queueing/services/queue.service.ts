@@ -445,6 +445,8 @@ class QueueService {
         rawQueue = rawData;
       } else if (rawData && Array.isArray(rawData.queue)) {
         rawQueue = rawData.queue;
+      } else if (rawData && Array.isArray(rawData.queueEntries)) {
+        rawQueue = rawData.queueEntries;
       } else if (rawData && Array.isArray(rawData.data)) {
         rawQueue = rawData.data;
       } else if (rawData && Array.isArray(rawData.results)) {
@@ -666,13 +668,16 @@ class QueueService {
   };
 
   private normalizeStaffQueueEntry = (raw: any): StaffQueueEntry => {
-    const patientRaw = raw.patient || {};
+    // Check both patient and user properties as different endpoints return different structures
+    const patientRaw = raw.patient || raw.user || {};
+    // Ensure we handle when the doctor info is nested or flat
     const doctorRaw = raw.doctor || {
-      // Fallback: try to get doctor data from raw object if doctor object is missing
-      id: raw.doctor_id,
-      firstName: raw.doctor_first_name,
-      lastName: raw.doctor_last_name,
-      specialization: raw.doctor_specialization,
+      id: raw.doctor_id || raw.doctorId || '',
+      userId: raw.doctor_user_id || raw.doctorUserId || '',
+      firstName: raw.doctor_firstName || raw.doctor_first_name || '',
+      lastName: raw.doctor_lastName || raw.doctor_last_name || '',
+      email: raw.doctor_email || '',
+      specialization: raw.doctor_specialization || '',
       consultationFee: raw.doctor_consultation_fee
     };
 
