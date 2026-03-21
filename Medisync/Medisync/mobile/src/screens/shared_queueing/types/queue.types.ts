@@ -176,6 +176,7 @@ export interface UseQueueReturn<T = any> {
   currentPage?: number;
   filters?: any;
   setFilters?: (filters: any) => void;
+  updateLocalEntryStatus?: (entryId: string, newStatus: QueueStatus) => void;
 }
 
 // Action interfaces

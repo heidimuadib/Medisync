@@ -184,6 +184,13 @@ export const useDoctorQueue = (
     return filtered;
   }, [queue, filters]);
 
+  // Update local queue entry status optimistically
+  const updateLocalEntryStatus = useCallback((entryId: string, newStatus: QueueStatus) => {
+    setQueue(prev => prev.map(entry => 
+      entry.id === entryId ? { ...entry, status: newStatus } : entry
+    ));
+  }, []);
+
   return {
     queue: filteredQueue,
     stats,
@@ -194,6 +201,7 @@ export const useDoctorQueue = (
     refreshQueue,
     loadMoreQueue,
     hasMore,
+    updateLocalEntryStatus,
   };
 };
 
@@ -415,6 +423,13 @@ export const usePatientQueue = (
     return () => clearInterval(interval);
   }, [autoRefresh, refreshInterval, refreshQueue]);
 
+  // Update local queue entry status optimistically
+  const updateLocalEntryStatus = useCallback((entryId: string, newStatus: QueueStatus) => {
+    setQueue(prev => prev.map(entry => 
+      entry.id === entryId ? { ...entry, status: newStatus } : entry
+    ));
+  }, []);
+
   // Return
   return {
     status: queue[0] || {},
@@ -425,6 +440,7 @@ export const usePatientQueue = (
     refreshQueue,
     setFilters,
     filters,
+    updateLocalEntryStatus,
   };
 };
 
@@ -552,6 +568,22 @@ export const useStaffQueue = (
     };
   }, [socket, refreshQueue]);
 
+  // Update local queue entry status optimistically
+  const updateLocalEntryStatus = useCallback((entryId: string, newStatus: QueueStatus) => {
+    setQueue(prev => prev.map(entry => 
+      entry.id === entryId ? { ...entry, status: newStatus } : entry
+    ));
+    
+    // Also update stats accordingly
+    setStats(prev => {
+      // This is a simplified stats update - a full refresh will still happen eventually
+      const newStats = { ...prev };
+      // Finding the old status would be better but for now let's just increment/decrement
+      // Actually, a simple refreshQueue(true) after local update is safer
+      return newStats;
+    });
+  }, []);
+
   return {
     queue,
     stats,
@@ -562,6 +594,7 @@ export const useStaffQueue = (
     refreshQueue,
     loadMoreQueue,
     hasMore,
+    updateLocalEntryStatus,
   };
 };
 

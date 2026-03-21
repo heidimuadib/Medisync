@@ -127,7 +127,7 @@ export default function StaffQueueContainer() {
   const [stepperInitialStep, setStepperInitialStep] = useState<'email' | 'booking'>('email');
   const [stepperKey, setStepperKey] = useState(0);
 
-  const { queue, stats, loading, error, refreshQueue } = useStaffQueue(
+  const { queue, stats, loading, error, refreshQueue, updateLocalEntryStatus } = useStaffQueue(
     {},
     { autoRefresh: false, refreshInterval: 30000 }
   );
@@ -168,17 +168,19 @@ export default function StaffQueueContainer() {
   useEffect(() => {
     if (!socket || !isConnected) return;
     let t: ReturnType<typeof setTimeout>;
-    const debounced = () => { clearTimeout(t); t = setTimeout(() => refreshQueue(), 500); };
+    const debounced = () => { clearTimeout(t); t = setTimeout(() => refreshQueue(true), 500); };
     socket.on('queue:update', debounced);
     socket.on('queue:patient_joined', debounced);
     socket.on('queue:patient_left', debounced);
     socket.on('queue:status:changed', debounced);
+    socket.on('queue:status_update', debounced); // Listen to status_update too
     return () => {
       clearTimeout(t);
       socket.off('queue:update', debounced);
       socket.off('queue:patient_joined', debounced);
       socket.off('queue:patient_left', debounced);
       socket.off('queue:status:changed', debounced);
+      socket.off('queue:status_update', debounced);
     };
   }, [socket, isConnected, refreshQueue]);
 
@@ -194,40 +196,93 @@ export default function StaffQueueContainer() {
   }, []);
 
   /* Actions */
-  const handleCallPatient = useCallback(async (id: string) => {
-    try { await queueService.callPatient(id); await refreshQueue(); }
-    catch (e: any) { Alert.alert('Error', `Failed to call patient: ${e.message}`); }
-  }, [refreshQueue]);
+  const handleCallPatient = useCallback(async (id: string, entry?: any) => {
+    try { 
+      // Update local state immediately for a smooth feel
+      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.CALLING);
+      
+      await queueService.callPatient(id); 
+      // Refresh silently in background to keep data in sync
+      await refreshQueue(true); 
+    }
+    catch (e: any) { 
+      // If error, refresh properly to revert state
+      await refreshQueue(false);
+      Alert.alert('Error', `Failed to call patient: ${e.message}`); 
+    }
+  }, [refreshQueue, updateLocalEntryStatus]);
 
   const handleRecallPatient = useCallback(async (id: string) => {
-    try { await queueService.recallPatient(id); await refreshQueue(); }
-    catch (e: any) { Alert.alert('Error', `Failed to recall: ${e.message}`); }
-  }, [refreshQueue]);
+    try { 
+      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.CALLING);
+      await queueService.recallPatient(id); 
+      await refreshQueue(true); 
+    }
+    catch (e: any) { 
+      await refreshQueue(false);
+      Alert.alert('Error', `Failed to recall: ${e.message}`); 
+    }
+  }, [refreshQueue, updateLocalEntryStatus]);
 
   const handleMarkAsDone = useCallback(async (id: string) => {
-    try { await queueService.markPatientAsDone(id); await refreshQueue(); }
-    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
-  }, [refreshQueue]);
+    try { 
+      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.DONE);
+      await queueService.markPatientAsDone(id); 
+      await refreshQueue(true); 
+    }
+    catch (e: any) { 
+      await refreshQueue(false);
+      Alert.alert('Error', `Failed: ${e.message}`); 
+    }
+  }, [refreshQueue, updateLocalEntryStatus]);
 
   const handleMarkAsNoShow = useCallback(async (id: string) => {
-    try { await queueService.markPatientAsNoShow(id); await refreshQueue(); }
-    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
-  }, [refreshQueue]);
+    try { 
+      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.CANCELLED);
+      await queueService.markPatientAsNoShow(id); 
+      await refreshQueue(true); 
+    }
+    catch (e: any) { 
+      await refreshQueue(false);
+      Alert.alert('Error', `Failed: ${e.message}`); 
+    }
+  }, [refreshQueue, updateLocalEntryStatus]);
 
   const handleMarkAsArrived = useCallback(async (id: string) => {
-    try { await queueService.markPatientAsArrived(id); await refreshQueue(); }
-    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
-  }, [refreshQueue]);
+    try { 
+      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.ARRIVED);
+      await queueService.markPatientAsArrived(id); 
+      await refreshQueue(true); 
+    }
+    catch (e: any) { 
+      await refreshQueue(false);
+      Alert.alert('Error', `Failed: ${e.message}`); 
+    }
+  }, [refreshQueue, updateLocalEntryStatus]);
 
   const handleSkipPatient = useCallback(async (id: string) => {
-    try { await queueService.skipPatient(id); await refreshQueue(); }
-    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
-  }, [refreshQueue]);
+    try { 
+      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.SKIPPED);
+      await queueService.skipPatient(id); 
+      await refreshQueue(true); 
+    }
+    catch (e: any) { 
+      await refreshQueue(false);
+      Alert.alert('Error', `Failed: ${e.message}`); 
+    }
+  }, [refreshQueue, updateLocalEntryStatus]);
 
   const handleFinishConsultation = useCallback(async (id: string) => {
-    try { await queueService.finishConsultation(id); await refreshQueue(); }
-    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
-  }, [refreshQueue]);
+    try { 
+      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.DONE);
+      await queueService.finishConsultation(id); 
+      await refreshQueue(true); 
+    }
+    catch (e: any) { 
+      await refreshQueue(false);
+      Alert.alert('Error', `Failed: ${e.message}`); 
+    }
+  }, [refreshQueue, updateLocalEntryStatus]);
 
   const handleRemovePatient = useCallback((id: string) => {
     Alert.alert(
@@ -241,7 +296,7 @@ export default function StaffQueueContainer() {
           onPress: async () => {
             try {
               await queueService.cancelQueueEntryAsStaff(id);
-              await refreshQueue();
+              await refreshQueue(true);
             } catch (e: any) {
               Alert.alert('Error', `Failed to remove: ${e.message}`);
             }
