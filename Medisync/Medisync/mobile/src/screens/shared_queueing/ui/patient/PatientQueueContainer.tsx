@@ -217,10 +217,9 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
     
     // 2. IMMEDIATE FEEDBACK FOR STAFF: if patient is discovered to be in another queue upon email input
     // We make it INSTANT as soon as the identity is found or status changes
-    if (isCurrentlyJoined && isStaffMode && patientInfo?.email) {
-      const msg = isQueuedWithOtherDoctor 
-        ? `Patient is ALREADY JOINED in the queue with Dr. ${otherDoctorName || 'a doctor'}.`
-        : `Patient is ALREADY JOINED in Dr. ${selectedDoctor?.firstName || 'this'}'s queue.`;
+    // FIX: Only show warning if queued with a DIFFERENT doctor. If same doctor, the UI already shows the position card.
+    if (isCurrentlyJoined && isStaffMode && patientInfo?.email && isQueuedWithOtherDoctor) {
+      const msg = `Patient is ALREADY JOINED in the queue with Dr. ${otherDoctorName || 'a doctor'}.`;
         
       setToast({
         message: msg,
@@ -480,10 +479,10 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                                lowerMsg.includes('waiting');
 
         setToast({ 
-          message: result.message || `Successfully created queue entry for ${patientInfo.email}!`, 
-          type: isAlreadyJoined ? 'warning' : 'success', 
+          message: result.message || `Successfully created queue entry for ${patientInfo.firstName || patientInfo.email}!`, 
+          type: 'success', 
           visible: true,
-          duration: isAlreadyJoined ? 5000 : 3000
+          duration: 3000
         });
         
         // IMPORTANT: Trigger a status refresh so the card updates immediately
