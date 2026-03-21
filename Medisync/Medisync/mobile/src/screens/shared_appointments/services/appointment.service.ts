@@ -258,7 +258,7 @@ class AppointmentService {
       const headers = await getAuthHeaders();
       const params = new URLSearchParams();
       
-      if (filters.status) params.append('status', filters.status);
+      if (filters.status) params.append('status', String(filters.status));
       if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
       if (filters.dateTo) params.append('dateTo', filters.dateTo);
       if (filters.doctorName) params.append('doctorName', filters.doctorName);
@@ -494,7 +494,7 @@ class AppointmentService {
       const headers = await getAuthHeaders();
       const params = new URLSearchParams();
       
-      if (filters.status) params.append('status', filters.status);
+      if (filters.status) params.append('status', String(filters.status));
       if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
       if (filters.dateTo) params.append('dateTo', filters.dateTo);
       if (filters.patientName) params.append('patientName', filters.patientName);

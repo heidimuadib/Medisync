@@ -409,6 +409,7 @@ export const checkAndExpireAppointments = async () => {
     try {
       await pool.query("ALTER TYPE appointment_status ADD VALUE IF NOT EXISTS 'EXPIRED'");
       await pool.query("ALTER TYPE appointment_status ADD VALUE IF NOT EXISTS 'RESCHEDULED'");
+      await pool.query("ALTER TYPE appointment_status ADD VALUE IF NOT EXISTS 'SCHEDULED'");
     } catch (err: any) {
       // Ignore if it fails (likely exists or permission issue), log warning
       if (!err.message.includes('already exists') && !err.message.includes('not exist')) {

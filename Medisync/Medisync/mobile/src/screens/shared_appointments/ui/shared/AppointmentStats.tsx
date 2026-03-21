@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform, useWindowDimensions, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Platform, useWindowDimensions, TouchableOpacity, Modal } from 'react-native';
 import { AppointmentStats as AppointmentStatsType, UserRole } from '../../types/appointment.types';
 import { appointmentTheme, getRoleTheme } from '../../theme';
 import {
@@ -21,6 +21,10 @@ interface AppointmentStatsProps {
   userRole?: UserRole;
   doctorName?: string;
   onStatPress?: (key: 'total' | 'today' | 'upcoming' | 'completed' | 'cancelled' | 'pending' | 'approved' | 'rejected' | 'noshow' | 'expired') => void;
+  month?: number;
+  year?: number;
+  onMonthYearChange?: (month: number, year: number) => void;
+  activeTab?: string;
 }
 
 const AppointmentStats: React.FC<AppointmentStatsProps> = ({
@@ -30,7 +34,13 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   userRole = UserRole.PATIENT,
   doctorName = 'Dr. Smith',
   onStatPress,
+  month = new Date().getMonth(),
+  year = new Date().getFullYear(),
+  onMonthYearChange,
+  activeTab = 'pending',
 }) => {
+  const [showMonthPicker, setShowMonthPicker] = React.useState(false);
+  const [showYearPicker, setShowYearPicker] = React.useState(false);
   const { width: screenWidth } = useWindowDimensions();
   const isLargeScreen = screenWidth >= 1024;
   const isWeb = Platform.OS === 'web';
@@ -79,6 +89,13 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
     };
   };
 
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ];
+
+  const years = Array.from({ length: 5 }, (_, i) => year - 1 + i);
+
   // Get current date and time for display
   const getCurrentDateTime = () => {
     const now = new Date();
@@ -100,9 +117,10 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const getStatItems = () => {
     if (userRole === UserRole.PATIENT) {
       return [
-        { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#3B82F6', bgColor: '#EFF6FF', icon: Calendar },
-        { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE', icon: Clock },
-        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
+        { key: 'pending' as const, label: 'Pend.', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
+        { key: 'approved' as const, label: 'Appr.', value: scheduled + approved, color: '#3B82F6', bgColor: '#EFF6FF', icon: Calendar },
+        { key: 'completed' as const, label: 'Done', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
+        { key: 'cancelled' as const, label: 'Misc.', value: cancelled + rejected + noShow, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
       ];
     } else if (userRole === UserRole.STAFF) {
       return [
@@ -231,18 +249,141 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         </View>
       )}
 
-      {/* Enhanced Header Section for Patient Stats */}
+      {/* Entire Premium Redesign for Patient */}
       {userRole === UserRole.PATIENT && (
-        <View style={styles.patientHeaderSection}>
-          <View style={styles.patientHeaderContent}>
-            <Text style={styles.patientHeaderTitle}>Your Appointments</Text>
-            <Text style={styles.patientHeaderSubtitle}>Stay on top of your healthcare schedule</Text>
+        <View style={styles.patientPremiumWrapper}>
+          <View style={styles.patientPremiumHeader}>
+            <Text style={styles.patientPremiumTitle}>Your Timeline</Text>
+            
+            <TouchableOpacity 
+              style={styles.filterPillCombined} 
+              onPress={() => setShowMonthPicker(true)}
+              activeOpacity={0.7}
+            >
+              <Calendar size={12} {...({ color: "#3b82f6" } as any)} style={{ marginRight: 6 }} />
+              <Text style={styles.filterPillCombinedText}>{months[month]} {year}</Text>
+            </TouchableOpacity>
           </View>
+
+          <View style={styles.patientPremiumGrid}>
+            {statItems.map((item, index) => {
+              const IconComponent = (item as any).icon || Activity;
+              const isActive = activeTab === item.key;
+              return (
+                <TouchableOpacity
+                  key={index}
+                  activeOpacity={0.8}
+                  onPress={() => onStatPress && onStatPress(item.key)}
+                  style={[
+                    styles.staffStatItemCompact,
+                    { width: '24%' }
+                  ]}
+                >
+                  <View style={[
+                    styles.staffStatCardCompact,
+                    {
+                      backgroundColor: '#f8fafc',
+                      borderRadius: 12,
+                      paddingVertical: 6,
+                      paddingHorizontal: 2,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 1.5,
+                      borderColor: isActive ? item.color : '#eef2f6',
+                      minHeight: 68,
+                      // Subtle lift for active tab
+                      shadowColor: isActive ? item.color : 'transparent',
+                      shadowOpacity: isActive ? 0.1 : 0,
+                      shadowRadius: 6,
+                      elevation: isActive ? 2 : 0,
+                    }
+                  ]}>
+                    <View style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 7,
+                      backgroundColor: item.bgColor,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: 2,
+                    }}>
+                      <IconComponent size={13} color={item.color} strokeWidth={2.5} />
+                    </View>
+                    <Text style={{
+                      color: isActive ? item.color : '#0f172a',
+                      fontSize: 15,
+                      fontWeight: '900',
+                      letterSpacing: -0.2,
+                      lineHeight: 18,
+                      marginBottom: 1,
+                    }}>
+                      {item.value}
+                    </Text>
+                    <Text style={{
+                      fontSize: 8,
+                      fontWeight: '800',
+                      color: isActive ? item.color : '#94a3b8',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0,
+                      textAlign: 'center',
+                      lineHeight: 9,
+                    }}>
+                      {item.label}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              )
+            })}
+          </View>
+
+          {/* Combined Picker Modal for a more premium experience */}
+          <Modal visible={showMonthPicker || showYearPicker} transparent animationType="slide">
+            <TouchableOpacity 
+              style={styles.modalOverlay} 
+              activeOpacity={1} 
+              onPress={() => { setShowMonthPicker(false); setShowYearPicker(false); }}
+            >
+              <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>Select Month & Year</Text>
+                  <TouchableOpacity onPress={() => { setShowMonthPicker(false); setShowYearPicker(false); }}>
+                    <Text style={{ color: '#3b82f6', fontWeight: '700' }}>Done</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Years Row */}
+                <View style={[styles.pickerGrid, { marginBottom: 16, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 16 }]}>
+                  {years.map((y) => (
+                    <TouchableOpacity 
+                      key={y} 
+                      style={[styles.yearPill, year === y && styles.yearPillActive]}
+                      onPress={() => onMonthYearChange?.(month, y)}
+                    >
+                      <Text style={[styles.yearPillText, year === y && styles.yearPillTextActive]}>{y}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Months Grid */}
+                <View style={styles.pickerGrid}>
+                  {months.map((m, i) => (
+                    <TouchableOpacity 
+                      key={m} 
+                      style={[styles.monthItem, month === i && styles.monthItemActive]}
+                      onPress={() => onMonthYearChange?.(i, year)}
+                    >
+                      <Text style={[styles.monthItemText, month === i && styles.monthItemTextActive]}>{m}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </TouchableOpacity>
+          </Modal>
         </View>
       )}
 
-      {/* Modern Stats Grid */}
-      {(isStaffCompact || isDoctorCompact) ? (
+      {/* Modern Stats Grid for Staff/Doctor */}
+      {(userRole !== UserRole.PATIENT) && ((isStaffCompact || isDoctorCompact) ? (
         <View style={[
           styles.staffStatsMainContainer,
           isDoctorCompact && styles.doctorStatsMainContainer
@@ -327,7 +468,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     <Text style={{
                       fontSize: 7.2,
                       fontWeight: '800',
-                      color: '#94a3b8', // BRAND.textMuted
+                      color: '#94a3b8',
                       textTransform: 'uppercase',
                       letterSpacing: 0,
                       textAlign: 'center',
@@ -344,7 +485,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       ) : (
         <>
           {/* Header with loading indicator - only for non-doctors */}
-          {userRole !== UserRole.DOCTOR && userRole !== UserRole.PATIENT && (
+          {userRole !== UserRole.DOCTOR && (
             <View style={styles.header}>
               <Text style={styles.subtitle}>
                 Today's appointment statistics
@@ -387,21 +528,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.statCard,
                     { backgroundColor: 'rgba(255,255,255,0.80)', borderRadius: 18, padding: 18, borderWidth: 1.5, borderColor: item.color },
                     variant === 'compact' && { padding: 12, minHeight: 24, borderRadius: 10 },
-                    userRole === UserRole.PATIENT && styles.patientStatCard,
-                    // subtle glass border
                     { borderBottomWidth: 3, borderBottomColor: `${item.color}80` }
                   ]}
                 >
-                  {userRole === UserRole.PATIENT && (
-                    <View style={styles.statIconContainer}>
-                      {/* Optionally replace emoji with animated Lottie or SVG icon in future */}
-                      <Text style={[styles.statIcon, { fontSize: 30, marginBottom: 2 }]}>
-                        {item.key === 'upcoming' ? '🗓️' :
-                          item.key === 'today' ? '⏰' :
-                            item.key === 'completed' ? '✅' : '📊'}
-                      </Text>
-                    </View>
-                  )}
                   <Text style={[
                     styles.statValue,
                     {
@@ -414,8 +543,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       textShadowColor: `${item.color}99`,
                       textShadowOffset: { width: 0, height: 2 },
                       textShadowRadius: 6
-                    },
-                    userRole === UserRole.PATIENT && styles.patientStatValue,
+                    }
                   ]}>
                     {item.value}
                   </Text>
@@ -428,8 +556,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       textTransform: 'uppercase',
                       fontWeight: '900',
                       marginTop: 2
-                    },
-                    userRole === UserRole.PATIENT && styles.patientStatLabel,
+                    }
                   ]}>
                     {item.label}
                   </Text>
@@ -438,7 +565,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             ))}
           </View>
         </>
-      )}
+      ))}
     </View>
   );
 };
@@ -671,60 +798,138 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  // Enhanced patient-specific styles
-  patientHeaderSection: {
-    marginBottom: 12,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+  // Premium Dashboard-like patient styles
+  patientPremiumWrapper: {
+    marginVertical: 4,
   },
-  patientHeaderContent: {
+  patientPremiumHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 10,
+    paddingHorizontal: 0,
   },
-  patientHeaderTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1F2937',
-    marginBottom: 2,
-    textAlign: 'center',
-  },
-  patientHeaderSubtitle: {
-    fontSize: 12,
-    color: '#6B7280',
-    textAlign: 'center',
-    fontWeight: '500',
-  },
-  patientStatCard: {
-    borderRadius: 8,
-    padding: 8,
-    minHeight: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.05)',
-  },
-  statIconContainer: {
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-  statIcon: {
-    fontSize: 16,
-  },
-  patientStatValue: {
-    fontSize: 16,
+  patientPremiumTitle: {
+    fontSize: 14,
     fontWeight: '800',
-    textAlign: 'center',
-    marginBottom: 1,
-  },
-  patientStatLabel: {
-    fontSize: 9,
-    fontWeight: '600',
-    textAlign: 'center',
+    color: '#94a3b8',
     textTransform: 'uppercase',
-    letterSpacing: 0.10,
+    letterSpacing: 1.2,
+  },
+  filterPillCombined: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  filterPillCombinedText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  patientPremiumGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 0,
+  },
+  patientPremiumCard: {
+    // This is now redundant as we use staff-inspired inline styles for precision
+    flex: 1,
+  },
+  patientPremiumIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  patientPremiumValue: {
+    fontSize: 18,
+    fontWeight: '900',
+    marginBottom: 0,
+    letterSpacing: -0.5,
+  },
+  patientPremiumLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0,
+    textAlign: 'center',
+  },
+  // Unified Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.4)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    padding: 24,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  pickerGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'flex-start',
+  },
+  yearPill: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: '#f1f5f9',
+  },
+  yearPillActive: {
+    backgroundColor: '#3b82f6',
+  },
+  yearPillText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  yearPillTextActive: {
+    color: '#ffffff',
+  },
+  monthItem: {
+    width: '23%',
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+  },
+  monthItemActive: {
+    backgroundColor: '#3b82f6',
+  },
+  monthItemText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  monthItemTextActive: {
+    color: '#ffffff',
   },
 });
 

@@ -614,7 +614,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             shadowOffset: { width: 0, height: 7 },
             elevation: 9,
             backgroundColor: 'rgba(255,255,255,0.96)',
-            marginHorizontal: 12,
+            marginHorizontal: 8,
             marginBottom: 6,
             borderRadius: 26,
             minHeight: 140,

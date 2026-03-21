@@ -78,7 +78,7 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
     // Calculate basic stats from ALL appointments
     const stats = {
       total: allAppointments.length,
-      scheduled: allAppointments.filter((apt: any) => apt.status === 'SCHEDULED' || apt.status === 'PENDING').length,
+      scheduled: allAppointments.filter((apt: any) => apt.status === 'SCHEDULED').length,
       completed: allAppointments.filter((apt: any) => apt.status === 'COMPLETED').length,
       cancelled: allAppointments.filter((apt: any) => apt.status === 'CANCELLED').length,
       noShow: allAppointments.filter((apt: any) => apt.status === 'NO_SHOW').length,
