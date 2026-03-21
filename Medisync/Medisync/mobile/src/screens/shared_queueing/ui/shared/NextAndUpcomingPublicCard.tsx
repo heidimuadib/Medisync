@@ -175,7 +175,7 @@ const NextAndUpcomingCardComponent = React.memo(({
   // Try to get cached data immediately (synchronous, no flicker)
   const cachedData = useMemo(() => getCachedData(doctorId), [doctorId]);
 
-  const [loading, setLoading] = useState(!cachedData && !externalLoading); // Only show loading if no cache
+  const [loading, setLoading] = useState(false); // Never show explicit loading spinner as per user request
   const [error, setError] = useState<string | null>(externalError);
   const [next, setNext] = useState<{ queueNumber: number | string } | null>(cachedData?.next || null);
   const [upcoming, setUpcoming] = useState<Array<{ queueNumber: number | string }>>(cachedData?.upcoming || []);
@@ -253,10 +253,8 @@ const NextAndUpcomingCardComponent = React.memo(({
     try {
       loadingRef.current = true;
 
-      // Stale-while-revalidate: only show initial loading if we have NO data yet
-      if (!next && upcoming.length === 0 && !getCachedData(currentDoctorId)) {
-        setLoading(true);
-      }
+      // Stale-while-revalidate: background update only
+      // No longer calls setLoading(true) to avoid UI flicker
 
       setError(null);
       const resp = await queueService.getDoctorQueueForPatients(currentDoctorId);
@@ -371,12 +369,7 @@ const NextAndUpcomingCardComponent = React.memo(({
         )}
       </View>
 
-      {loading ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color={GSYPharmaColors.primary.main} />
-          <Text style={styles.loadingText}>Loading queue status...</Text>
-        </View>
-      ) : error ? (
+      {error && !hasNext && !hasUpcoming ? (
         <View style={styles.emptyStateContainer}>
           <View style={styles.emptyState}>
             <Text style={styles.emptyTitle}>Unable to load</Text>

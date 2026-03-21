@@ -596,7 +596,7 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
       }
     }
 
-    // Get the patient's queue status using the same robust logic as getPatientQueueStatus
+    // Get the patient's queue status
     const queueStatus = await queueService.getPatientQueueStatus(
       lookupUserId, 
       email as string, 
@@ -604,17 +604,16 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
     );
 
     if (!queueStatus) {
-      return res.status(200).json({ queue: [], message: 'Patient not in any queue' });
+      return res.status(200).json({ joined: false, queue: [], message: 'Patient not in any queue' });
     }
 
-
-    // Resolve doctor identifier: accept either internal doctor.id or user_id
+    // Resolve doctor identifier
     const actualDoctorId2 = await resolveDoctorId(queueStatus.doctor_id);
     if (!actualDoctorId2) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
 
-    // Get the full queue for this doctor
+    // Performance Optimization: Get full queue and compute status info in ONE go
     const queueResult = await pool.query(
       `SELECT 
         q.id,
@@ -629,11 +628,18 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
         q.created_at,
         q.updated_at,
         q.patient_id,
+        q.doctor_id,
         p.first_name as patient_first_name,
         p.last_name as patient_last_name,
-        p.user_id as patient_user_id
+        p.user_id as patient_user_id,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        d.specialization as doctor_specialization,
+        du.id as doctor_user_id
        FROM queue q
        LEFT JOIN patients p ON q.patient_id = p.id
+       LEFT JOIN doctors d ON q.doctor_id = d.id
+       LEFT JOIN users du ON d.user_id = du.id
        WHERE q.doctor_id = $1 
          AND q.queue_date = CURRENT_DATE 
          AND q.status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED')
@@ -641,7 +647,10 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
       [actualDoctorId2]
     );
 
-    const queue = queueResult.rows.map(row => ({
+    const queueRows = queueResult.rows;
+    
+    // Compute dashboard metrics from the fetched queue list (saves DB roundtrips)
+    const activeQueue = queueRows.map(row => ({
       id: row.id,
       queueNumber: row.queue_number,
       status: row.status,
@@ -649,18 +658,43 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
       reasonForVisit: row.reason_for_visit,
       checkInTime: row.check_in_time,
       consultationStartTime: row.consultation_start_time,
-      consultationEndTime: row.consultation_end_time,
-      wasArrivedBeforeSkip: row.was_arrived_before_skip,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      patientName: row.patient_first_name ? `${row.patient_first_name} ${row.patient_last_name || ''}`.trim() : 'Unknown',
-      patientUserId: row.patient_user_id,
-      patientId: row.patient_id,
-      isCurrentPatient: (lookupUserId && row.patient_user_id === lookupUserId) || (row.id === queueStatus.id)
+      patientFirstName: row.patient_first_name,
+      patientLastName: row.patient_last_name,
+      patientUserId: row.patient_user_id
     }));
 
+    // Find the current serving patient
+    const servingEntry = activeQueue.find(p => p.status === 'SERVING');
+    const nowServing = servingEntry ? `MS-${servingEntry.queueNumber}` : null;
+    const nowServingConsultationStartTime = servingEntry ? servingEntry.consultationStartTime : null;
 
-    res.status(200).json({ queue });
+    // Calculate people ahead of this specific patient
+    const patientQueueNum = queueStatus.queue_number;
+    const peopleAhead = activeQueue.filter(p => 
+      p.queueNumber < patientQueueNum && 
+      ['WAITING', 'ARRIVED', 'CALLING', 'SKIPPED'].includes(p.status)
+    ).length;
+
+    // Construct the consolidated response
+    return res.status(200).json({
+      joined: true,
+      id: queueStatus.id,
+      patientId: queueStatus.patient_id,
+      patientUserId: lookupUserId,
+      queueNumber: queueStatus.queue_number,
+      status: queueStatus.status,
+      queueType: queueStatus.queue_type,
+      reasonForVisit: queueStatus.reason_for_visit,
+      checkInTime: queueStatus.check_in_time,
+      peopleAhead,
+      nowServing,
+      nowServingConsultationStartTime,
+      doctorName: `${queueRows[0]?.doctor_first_name || ''} ${queueRows[0]?.doctor_last_name || ''}`.trim() || 'Unknown Doctor',
+      doctorId: queueRows[0]?.doctor_id,
+      doctorUserId: queueRows[0]?.doctor_user_id,
+      department: queueRows[0]?.doctor_specialization || 'General Medicine',
+      queue: activeQueue
+    });
   } catch (error: any) {
     console.error('Error getting patient queue list:', error);
     res.status(500).json({ message: 'Failed to get queue list', error: error.message });

@@ -700,12 +700,8 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#3B82F6']} tintColor="#3B82F6" />}
                 showsVerticalScrollIndicator={false}
               >
-                {loading && !queueHookRefreshing ? (
-                  <View style={styles.loadingWrap}>
-                    <ActivityIndicator size="large" color="#3B82F6" />
-                    <Text style={styles.loadingText}>Syncing queue status...</Text>
-                  </View>
-                ) : (
+                {/* Main content area: no longer shows global loading spinner to maintain real-time feel */}
+                {false ? <View /> : (
                   <>
                     {/* Error container removed from here and moved to a Toast via useEffect for better visibility */}
                     <NowServingCard
