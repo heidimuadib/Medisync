@@ -270,9 +270,9 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
       if (docId && docId !== 'undefined' && docId !== 'null') {
         const resp = await queueService.getDoctorQueueForPatients(docId);
         const serving = resp.queue?.find(p => p.status === 'SERVING');
-        if (serving) setPublicServing(serving.queueNumber);
-        if (resp.next) setPublicNext({ queueNumber: Number(resp.next.queueNumber) });
-        if (resp.upcoming) setPublicUpcoming(resp.upcoming.map(u => ({ queueNumber: Number(u.queueNumber) })));
+        setPublicServing(serving ? serving.queueNumber : null);
+        setPublicNext(resp.next ? { queueNumber: Number(resp.next.queueNumber) } : null);
+        setPublicUpcoming(resp.upcoming ? resp.upcoming.map(u => ({ queueNumber: Number(u.queueNumber) })) : []);
       }
     } catch (error) { }
   }, [selectedDoctor]);
