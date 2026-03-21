@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { appointmentService } from '../services';
 import { BookingState } from './useBookingStepper';
+import { useAppointmentContext } from '../context/AppointmentContext';
 
 export interface UseConfirmBookingReturn {
   submitting: boolean;
@@ -26,6 +27,7 @@ export const useConfirmBooking = (
 ): UseConfirmBookingReturn => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const { replaceAppointment } = useAppointmentContext();
 
   const submit = useCallback(async () => {
     const state = getState();
@@ -155,6 +157,10 @@ export const useConfirmBooking = (
             console.log('Auto-join failed:', error);
           }
         }
+      }
+      
+      if ((result as any)?.appointment && optimisticAppointment.id) {
+        replaceAppointment(optimisticAppointment.id, (result as any).appointment);
       }
       
       onSuccess && onSuccess((result as any)?.appointment);

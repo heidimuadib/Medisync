@@ -1,12 +1,16 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 import { PatientAppointment } from '../types/appointment.types';
 
+type ContextAppointment = PatientAppointment & { _isOptimistic?: boolean; _timestamp?: number };
+
 interface AppointmentContextType {
-  appointments: PatientAppointment[];
+  appointments: ContextAppointment[];
   addAppointment: (appointment: PatientAppointment) => void;
   updateAppointment: (id: string, updates: Partial<PatientAppointment>) => void;
   removeAppointment: (id: string) => void;
+  replaceAppointment: (oldId: string, newAppointment: PatientAppointment) => void;
   clearAppointments: () => void;
+  clearStaleAppointments: (maxAgeMs?: number) => void;
   refreshAppointments: () => void;
   setRefreshCallback: (callback: () => void) => void;
 }
@@ -14,7 +18,7 @@ interface AppointmentContextType {
 const AppointmentContext = createContext<AppointmentContextType | undefined>(undefined);
 
 export const AppointmentProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [appointments, setAppointments] = useState<PatientAppointment[]>([]);
+  const [appointments, setAppointments] = useState<ContextAppointment[]>([]);
   const [refreshCallback, setRefreshCallbackState] = useState<(() => void) | null>(null);
 
   const addAppointment = useCallback((appointment: PatientAppointment) => {
@@ -23,13 +27,22 @@ export const AppointmentProvider: React.FC<{ children: ReactNode }> = ({ childre
       const exists = prev.some(apt => apt.id === appointment.id);
       if (exists) return prev;
       
-      // Add to beginning of list (most recent first)
-      return [appointment, ...prev];
+      // Add to beginning of list (most recent first) with metadata
+      return [{ ...appointment, _isOptimistic: true, _timestamp: Date.now() }, ...prev];
     });
   }, []);
 
   const clearAppointments = useCallback(() => {
     setAppointments([]);
+  }, []);
+
+  const clearStaleAppointments = useCallback((maxAgeMs = 10000) => {
+    const now = Date.now();
+    setAppointments(prev => prev.filter(apt => {
+      if (!apt._isOptimistic) return true;
+      if (!apt._timestamp) return false;
+      return (now - apt._timestamp) < maxAgeMs;
+    }));
   }, []);
 
   const updateAppointment = useCallback((id: string, updates: Partial<PatientAppointment>) => {
@@ -42,6 +55,12 @@ export const AppointmentProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   const removeAppointment = useCallback((id: string) => {
     setAppointments(prev => prev.filter(apt => apt.id !== id));
+  }, []);
+
+  const replaceAppointment = useCallback((oldId: string, newAppointment: PatientAppointment) => {
+    setAppointments(prev => prev.map(apt => 
+      apt.id === oldId ? { ...newAppointment, _isOptimistic: true, _timestamp: Date.now() } : apt
+    ));
   }, []);
 
   const refreshAppointments = useCallback(() => {
@@ -66,7 +85,9 @@ export const AppointmentProvider: React.FC<{ children: ReactNode }> = ({ childre
         addAppointment,
         updateAppointment,
         removeAppointment,
+        replaceAppointment,
         clearAppointments,
+        clearStaleAppointments,
         refreshAppointments,
         setRefreshCallback,
       }}

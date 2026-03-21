@@ -94,7 +94,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
   ];
 
-  const years = Array.from({ length: 5 }, (_, i) => year - 1 + i);
+  const [currentYear] = React.useState(new Date().getFullYear());
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
 
   // Get current date and time for display
   const getCurrentDateTime = () => {
@@ -419,14 +420,14 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                   key={index}
                   activeOpacity={onStatPress ? 0.7 : 1}
                   onPress={() => onStatPress && onStatPress(item.key)}
-                  style={[
-                    styles.statItem,
-                    styles.staffStatItemCompact,
-                    {
-                      width: isLargeScreen ? '24.5%' : '24%',
-                      marginBottom: 6,
-                    }
-                  ]}
+                    style={[
+                      styles.statItem,
+                      styles.staffStatItemCompact,
+                      {
+                        width: isDoctorCompact ? '32.3%' : (isLargeScreen ? '24.5%' : '24%'),
+                        marginBottom: 6,
+                      }
+                    ]}
                 >
                   <View style={[
                     styles.statCard,
@@ -515,7 +516,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                   },
                   {
                     width: userRole === UserRole.DOCTOR
-                      ? (index < 3 ? '32%' : '48%')
+                      ? '32%'
                       : (variant === 'compact' ? (statItems.length === 3 ? '31%' : '31%') : (statItems.length === 3 ? '32%' : '48%')),
                     marginBottom: variant === 'compact' ? 2 : 18
                   }

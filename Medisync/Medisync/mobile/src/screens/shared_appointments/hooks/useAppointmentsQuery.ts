@@ -143,7 +143,7 @@ export function useAppointmentsQuery(
   const queryClient = useQueryClient();
   
   // Get context for optimistic updates and socket refresh callbacks
-  const { appointments: contextAppointments, setRefreshCallback, clearAppointments } = useAppointmentContext();
+  const { appointments: contextAppointments, setRefreshCallback, clearStaleAppointments } = useAppointmentContext();
 
   const cacheKey = useMemo(() => {
     const key = getCacheKey(filters);
@@ -234,10 +234,11 @@ export function useAppointmentsQuery(
         existing
       );
 
-      // Clear optimistic updates when fresh data loads (on first page load only)
+      // Clear ONLY stale optimistic updates when fresh data loads
       if (pageParam === 1) {
         // Use setTimeout to avoid calling during render
-        setTimeout(() => clearAppointments(), 0);
+        // 5 seconds allow for race conditions to settle
+        setTimeout(() => clearStaleAppointments(5000), 500);
       }
 
       return {
@@ -412,9 +413,9 @@ export function useAppointmentsQuery(
       exact: false 
     });
     
-    // Clear optimistic updates when fresh data starts loading
-    clearAppointments();
-  }, [cacheKey, queryClient, clearAppointments]);
+    // Clear old optimistic updates when fresh data starts loading
+    clearStaleAppointments(10000);
+  }, [cacheKey, queryClient, clearStaleAppointments]);
 
   // Register refresh callback with context for socket events (like old hook)
   useEffect(() => {

@@ -286,11 +286,15 @@ class AppointmentService {
   }
 
   // Get patient's appointment statistics
-  async getPatientAppointmentStats(): Promise<AppointmentStats> {
+  async getPatientAppointmentStats(filters: PatientAppointmentFilters = {}): Promise<AppointmentStats> {
     try {
       const headers = await getAuthHeaders();
+      const params = new URLSearchParams();
+      if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
+      if (filters.dateTo) params.append('dateTo', filters.dateTo);
+      
       const response = await axios.get<AppointmentStats>(
-        `${this.baseUrl}/patient/appointments/stats`,
+        `${this.baseUrl}/patient/appointments/stats?${params.toString()}`,
         headers
       );
 
