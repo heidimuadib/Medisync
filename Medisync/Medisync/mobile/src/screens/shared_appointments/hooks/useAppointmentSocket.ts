@@ -30,6 +30,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
   }, [contextRefreshAppointments, updateAppointment, onRefresh]);
 
   const handleAppointmentCancelled = useCallback((data: any) => {
+    console.log('🛑 Socket: Appointment Cancelled:', data);
     const apt = data?.appointment || data;
     if (apt?.id) {
       updateAppointment(apt.id, { ...apt, status: 'CANCELLED' });
@@ -39,6 +40,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
   }, [contextRefreshAppointments, updateAppointment, onRefresh]);
 
   const handleNewBooking = useCallback((data: any) => {
+    console.log('🆕 Socket: New Booking:', data);
     if (data?.appointment?.id) {
       updateAppointment(data.appointment.id, data.appointment);
     }
@@ -62,9 +64,17 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
 
     // Join user-specific appointment room for targeted updates
     socket.emit('appointment:join', { userId: user.id });
-    // Join staff:all room for staff role
+
+    // Role-specific room joining
     if (user.role === UserRole.STAFF) {
+      console.log('👥 Joining Staff Appointment Rooms');
       socket.emit('staff:join');
+      socket.emit('join', { room: 'staff:all' });
+      socket.emit('appointment:join', { role: 'staff' });
+    } else if (user.role === UserRole.DOCTOR) {
+      console.log('👨‍⚕️ Joining Doctor Appointment Rooms');
+      socket.emit('doctor:join');
+      socket.emit('appointment:join', { doctorId: user.id });
     }
 
     // Set up appointment event listeners
@@ -72,6 +82,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     socket.on('appointment:updated', handleAppointmentUpdated);
     socket.on('appointment:approved', handleAppointmentUpdated);
     socket.on('appointment:cancelled', handleAppointmentCancelled);
+    socket.on('appointment:cancel', handleAppointmentCancelled);
     socket.on('appointment:new_booking', handleNewBooking);
     socket.on('appointment:pending_approval', handlePendingApproval);
     socket.on('appointment:staff_created', handleStaffAppointmentCreated);
@@ -90,6 +101,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
       socket.off('appointment:updated', handleAppointmentUpdated);
       socket.off('appointment:approved', handleAppointmentUpdated);
       socket.off('appointment:cancelled', handleAppointmentCancelled);
+      socket.off('appointment:cancel', handleAppointmentCancelled);
       socket.off('appointment:new_booking', handleNewBooking);
       socket.off('appointment:pending_approval', handlePendingApproval);
       socket.off('appointment:staff_created', handleStaffAppointmentCreated);
