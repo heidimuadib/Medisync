@@ -535,6 +535,16 @@ export const useStaffQueue = (
     socket.on('queue:patient_joined', handlePatientJoined);
     socket.on('queue:patient:joined', handlePatientJoined); // Legacy
     socket.on('queue:update', handlePatientJoined); // General update
+    socket.on('queue:updated', handlePatientJoined);
+    socket.on('queue:status:changed', handleQueueStatusUpdate);
+    socket.on('queue:patient_left', handleQueueStatusUpdate);
+    socket.on('queue:patient:left', handleQueueStatusUpdate);
+    socket.on('queue:patient_removed', handleQueueStatusUpdate);
+    socket.on('queue:patient_arrived', handleQueueStatusUpdate);
+    socket.on('queue:completed', handleQueueStatusUpdate);
+    socket.on('queue:skipped', handleQueueStatusUpdate);
+    socket.on('queue:patient_added', handlePatientJoined);
+    socket.on('queue:global_update', handleQueueStatusUpdate);
     // Refresh when a user is activated/deactivated by superadmin
     socket.on('user:status_changed', handleQueueStatusUpdate);
 
@@ -543,6 +553,16 @@ export const useStaffQueue = (
       socket.off('queue:patient_joined', handlePatientJoined);
       socket.off('queue:patient:joined', handlePatientJoined);
       socket.off('queue:update', handlePatientJoined);
+      socket.off('queue:updated', handlePatientJoined);
+      socket.off('queue:status:changed', handleQueueStatusUpdate);
+      socket.off('queue:patient_left', handleQueueStatusUpdate);
+      socket.off('queue:patient:left', handleQueueStatusUpdate);
+      socket.off('queue:patient_removed', handleQueueStatusUpdate);
+      socket.off('queue:patient_arrived', handleQueueStatusUpdate);
+      socket.off('queue:completed', handleQueueStatusUpdate);
+      socket.off('queue:skipped', handleQueueStatusUpdate);
+      socket.off('queue:patient_added', handlePatientJoined);
+      socket.off('queue:global_update', handleQueueStatusUpdate);
       socket.off('user:status_changed', handleQueueStatusUpdate);
     };
   }, [socket, refreshQueue]);

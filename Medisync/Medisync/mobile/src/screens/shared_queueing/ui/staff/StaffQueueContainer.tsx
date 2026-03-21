@@ -29,6 +29,7 @@ import {
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
 import { useStaffQueue, useQueueActions } from '../../hooks/useQueue';
+import { useQueueSocket } from '../../hooks/useQueueSocket';
 import { UserRole } from '../../permissions';
 import { QueueStatus, QueueType } from '../../types/queue.types';
 import { queueService } from '../../services/queue.service';
@@ -108,7 +109,7 @@ const StatCard = ({ icon, count, label, iconBg, iconColor, countColor }: StatCar
 /* ── Main Component ─────────────────────────────────────────────── */
 export default function StaffQueueContainer() {
   const { user } = useAuth();
-  const { socket, isConnected } = useSocket();
+  const { socket, isConnected } = useQueueSocket(UserRole.STAFF);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const staffId = user?.id || '';
@@ -164,23 +165,7 @@ export default function StaffQueueContainer() {
     return notSkipped.concat(sk);
   }, [filteredQueue]);
 
-  /* Socket refresh */
-  useEffect(() => {
-    if (!socket || !isConnected) return;
-    let t: ReturnType<typeof setTimeout>;
-    const debounced = () => { clearTimeout(t); t = setTimeout(() => refreshQueue(true), 500); };
-    socket.on('queue:update', debounced);
-    socket.on('queue:patient_joined', debounced);
-    socket.on('queue:patient_left', debounced);
-    socket.on('queue:status:changed', debounced);
-    return () => {
-      clearTimeout(t);
-      socket.off('queue:update', debounced);
-      socket.off('queue:patient_joined', debounced);
-      socket.off('queue:patient_left', debounced);
-      socket.off('queue:status:changed', debounced);
-    };
-  }, [socket, isConnected, refreshQueue]);
+  // Real-time socket updates are handled by useQueueSocket and useStaffQueue hooks
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);

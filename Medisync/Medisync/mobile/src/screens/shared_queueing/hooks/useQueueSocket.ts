@@ -17,6 +17,11 @@ export const useQueueSocket = (userRole: UserRole) => {
     } else if (userRole === UserRole.PATIENT) {
       socket.emit('queue:patient:join', { patientUserId: user.id });
       socket.emit('notifications:join', { userId: user.id });
+    } else if (userRole === UserRole.STAFF) {
+      // Staff joins global rooms for updates across all doctors
+      socket.emit('staff:join');
+      socket.emit('join', { room: 'staff:all' });
+      socket.emit('queue:join', { role: 'staff' });
     }
 
     return () => {
@@ -25,6 +30,10 @@ export const useQueueSocket = (userRole: UserRole) => {
       } else if (userRole === UserRole.PATIENT) {
         socket.emit('queue:patient:leave', { patientUserId: user.id });
         socket.emit('notifications:leave', { userId: user.id });
+      } else if (userRole === UserRole.STAFF) {
+        socket.emit('staff:leave');
+        socket.emit('leave', { room: 'staff:all' });
+        socket.emit('queue:leave', { role: 'staff' });
       }
     };
   }, [socket, user?.id, userRole]);
