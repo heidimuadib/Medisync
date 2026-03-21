@@ -128,8 +128,9 @@ export default function StaffQueueContainer() {
   const [stepperInitialStep, setStepperInitialStep] = useState<'email' | 'booking'>('email');
   const [stepperKey, setStepperKey] = useState(0);
 
-  const { queue, stats, loading, refreshing: queueRefreshing, error, refreshQueue } = useStaffQueue(
-    {},
+  const today = new Date().toISOString().split('T')[0];
+  const { queue, stats, loading, refreshing: queueRefreshing, error, refreshQueue, setFilters } = useStaffQueue(
+    { dateFrom: today, dateTo: today },
     { autoRefresh: false, refreshInterval: 30000 }
   );
   const { loading: actionLoading } = useQueueActions(UserRole.STAFF);

@@ -62,7 +62,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       });
 
       // Add connection event listeners
-      newSocket.on('connect', () => {
+      newSocket.on('connect', async () => {
         setIsConnected(true);
         setConnectionError(null);
         
@@ -78,7 +78,16 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         
         // Join the patient queue room for call/recall notifications
         console.log(`[SocketContext] Emitting join for room: queue:patient:${userId}`);
-        newSocket.emit('join', { room: `queue:patient:${userId}` });
+        // Join staff room for real-time updates if user is staff
+        const storedUser = await secureStorage.getItem('user');
+        if (storedUser) {
+          const userObj = JSON.parse(storedUser);
+          if (userObj?.role === 'STAFF') {
+            console.log('[SocketContext] User is staff, joining staff:all room');
+            newSocket.emit('join', { room: 'staff:all' });
+            newSocket.emit('staff:join');
+          }
+        }
       });
 
       newSocket.on('connect_error', (error) => {
