@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, useContext, createContext } from 'react';
 import { Alert } from 'react-native';
 import { useSocket } from '../../../context/SocketContext';
 import {
@@ -19,6 +19,8 @@ import {
   QueueType
 } from '../types/queue.types';
 import { queueService } from '../services/queue.service';
+import { secureStorage } from '../../../utils/secureStorage';
+import { QueueContext } from '../context/QueueContext';
 
 // Base hook interface
 interface UseQueueProps {
@@ -206,9 +208,15 @@ export const usePatientQueue = (
 ): UseQueueReturn<PatientQueueEntry> => {
   const { autoRefresh = false, refreshInterval = 30000, initialLoad = true, pendingAction, patientEmail, patientId, firstName, lastName } = options;
   const { socket, isConnected } = useSocket();
+  const context = useContext(QueueContext) as any;
 
-  const [queue, setQueue] = useState<PatientQueueEntry[]>([]);
-  const [stats, setStats] = useState<PatientQueueStats>({
+  // If we are looking for the "logged in patient" queue and have no special filters,
+  // we can use the pre-loaded data from QueueContext for instant display.
+  const isGlobalFetch = !patientEmail && !patientId && !firstName && !lastName;
+  const useGlobalContext = isGlobalFetch && context;
+
+  const [queue, setQueue] = useState<PatientQueueEntry[]>(useGlobalContext ? context.queue : []);
+  const [stats, setStats] = useState<PatientQueueStats>(useGlobalContext ? context.stats : {
     total: 0,
     waiting: 0,
     arrived: 0,
@@ -222,8 +230,8 @@ export const usePatientQueue = (
     myPosition: 0,
     isNext: false,
   });
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(useGlobalContext ? false : false);
+  const [refreshing, setRefreshing] = useState(useGlobalContext ? context.refreshing : false);
   const [error, setError] = useState<QueueError | null>(null);
   const [filters, setFilters] = useState<PatientQueueFilters>(initialFilters);
   const [actionPending, setActionPending] = useState(false);
@@ -363,10 +371,22 @@ export const usePatientQueue = (
     }
   }, [loadQueue]);
 
+  // Sync with context if using global
+  useEffect(() => {
+    if (useGlobalContext && context) {
+      setQueue(context.queue);
+      setStats(context.stats);
+      setRefreshing(context.refreshing);
+      setError(context.error);
+    }
+  }, [useGlobalContext, context?.queue, context?.stats, context?.refreshing, context?.error]);
+
   // Socket/interval: always ignore old/stale changes
   useEffect(() => { 
     if (initialLoad) {
-      refreshQueue(true); 
+      // If we already have data from context, we can skip the initial visible loader refresh
+      const shouldSilentRefresh = useGlobalContext && context.queue.length > 0;
+      refreshQueue(shouldSilentRefresh); 
     }
   }, [filters, patientEmail, patientId, firstName, lastName, initialLoad]);
 

@@ -7,6 +7,7 @@ import { ChatProvider } from './src/context/ChatContext';
 import { PatientProvider } from './src/context/PatientContext';
 import { SocketProvider } from './src/context/SocketContext';
 import { AppointmentProvider } from './src/screens/shared_appointments/context';
+import { QueueProvider } from './src/screens/shared_queueing/context/QueueContext';
 import RootNavigator from './src/navigation';
 import { StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -82,17 +83,19 @@ export default function App() {
               <ChatProvider>
                 <PatientProvider>
                   <AppointmentProvider>
-                    <ToastProvider>
-                      {/* Preload icons globally to prevent async loading */}
-                      <IconPreloader />
-                      {Constants.appOwnership === 'expo' ? (
-                        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+                    <QueueProvider>
+                      <ToastProvider>
+                        {/* Preload icons globally to prevent async loading */}
+                        <IconPreloader />
+                        {Constants.appOwnership === 'expo' ? (
+                          <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+                            <RootNavigator />
+                          </SafeAreaView>
+                        ) : (
                           <RootNavigator />
-                        </SafeAreaView>
-                      ) : (
-                        <RootNavigator />
-                      )}
-                    </ToastProvider>
+                        )}
+                      </ToastProvider>
+                    </QueueProvider>
                   </AppointmentProvider>
                 </PatientProvider>
               </ChatProvider>

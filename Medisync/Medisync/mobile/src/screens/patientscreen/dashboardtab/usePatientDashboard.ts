@@ -20,7 +20,7 @@ import { getApiUrl } from '../../../utils/networkConfig';
 import { secureStorage } from '../../../utils/secureStorage';
 import { queueService } from '../../shared_queueing/services/queue.service';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
-// import { UserRole } from '../../shared_queueing/types/queue.types';
+import { useQueueContext } from '../../shared_queueing/context/QueueContext';
 
 type ActionType = 'queue' | 'booking';
 type PendingAction = () => void | Promise<void>;
@@ -75,35 +75,14 @@ export function usePatientDashboard() {
 
   const multiplePatients = hasMultiplePatients();
 
-  // --- Real Data Integration using Services directly ---
-  const [queueStatus, setQueueStatus] = useState<any>(null);
+  const { status: queueStatus, loading: queueLoading, refreshQueue: globalRefreshQueue } = useQueueContext();
   const [appointments, setAppointments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Track last socket update to prevent stale reads
-  const lastSocketUpdateRef = useRef<number>(0);
-
-  // Load queue status
+  // Load queue status - now handled by context, but we can trigger a refresh if needed
   const refreshQueue = useCallback(async () => {
-    try {
-      const status = await queueService.getPatientQueueStatus();
-      
-      // If we recently received a socket update (within 5s) saying we ARE in queue,
-      // but the fetch says we ARE NOT, trust the socket update (DB might be lagging)
-      if (!status?.joined && Date.now() - lastSocketUpdateRef.current < 5000) {
-        console.log('[Dashboard] Ignoring stale empty read (trusting socket)');
-        return;
-      }
-      
-      setQueueStatus(status);
-    } catch (error) {
-      console.error('Error loading queue status:', error);
-      // Only clear status if we're not in the "sticky" window
-      if (Date.now() - lastSocketUpdateRef.current >= 5000) {
-        setQueueStatus(null);
-      }
-    }
-  }, []);
+    return globalRefreshQueue(true);
+  }, [globalRefreshQueue]);
 
   // Load appointments (APPROVED and PENDING)
   const refreshAppointments = useCallback(async () => {
@@ -125,67 +104,8 @@ export function usePatientDashboard() {
     }
   }, []);
 
-  // Listen for real-time queue updates (e.g. added by admin)
-  useEffect(() => {
-    if (!socket || !isConnected || !user?.id) return;
+  // Listen for real-time queue updates - handled globally in QueueContext
 
-    // Ensure we are joined to our own patient room
-    socket.emit('join', { room: `queue:patient:${user.id}` });
-
-    const handleQueueUpdate = async (data: any) => {
-      console.log('[Dashboard] Received queue update:', data);
-
-      // Verify this update is for us
-      if (data.patientUserId && data.patientUserId !== user.id) {
-        return;
-      }
-
-      // Optimistic update: ONLY if it looks like a join/add event
-      // Check for specific message or queue status 'WAITING'
-      const isJoinEvent = data.message?.includes('added') || 
-                          data.queueEntry?.status === 'WAITING';
-
-      if (data.queueEntry && isJoinEvent) {
-        // Mark that we have a fresh socket update so we can trust it over stale DB reads
-        lastSocketUpdateRef.current = Date.now();
-
-        const q = data.queueEntry;
-        const optimisticStatus = {
-          joined: true,
-          id: q.id,
-          doctorId: q.doctor_id || q.doctorId,
-          queueType: q.queue_type || q.queueType || 'walk-in',
-          queueNumber: `MS-${q.queue_number || q.queueNumber}`,
-          status: q.status || 'WAITING',
-          reasonForVisit: q.reason_for_visit || q.reasonForVisit,
-          checkInTime: q.check_in_time || q.checkInTime || new Date().toISOString(),
-          peopleAhead: 0, 
-          etaMinutes: 0,
-          doctor: {
-            specialization: 'Updating...',
-            firstName: '',
-            lastName: ''
-          }
-        };
-        console.log('[Dashboard] Optimistic update:', optimisticStatus);
-        setQueueStatus(optimisticStatus);
-      }
-      
-      // Single delayed refresh to get updated data from server
-      setTimeout(refreshQueue, 1500);
-    };
-
-    // Listen for specific patient added event (targeted) and general join (if broadcasted)
-    socket.on('queue:patient_added', handleQueueUpdate);
-    socket.on('queue:patient:joined', handleQueueUpdate); 
-    socket.on('queue:status_changed', handleQueueUpdate); // Also listen for status changes
-
-    return () => {
-      socket.off('queue:patient_added', handleQueueUpdate);
-      socket.off('queue:patient:joined', handleQueueUpdate);
-      socket.off('queue:status_changed', handleQueueUpdate);
-    };
-  }, [socket, isConnected, refreshQueue, user?.id]);
 
   // Load data on mount - only once
   useEffect(() => {

@@ -7,6 +7,7 @@ import { ChatProvider } from './src/context/ChatContext';
 import { SocketProvider } from './src/context/SocketContext.web';
 import RootNavigator from './src/navigation/index.web';
 import { AppointmentProvider } from './src/screens/shared_appointments/context/AppointmentContext';
+import { QueueProvider } from './src/screens/shared_queueing/context/QueueContext';
 import { ToastProvider } from './src/context/ToastContext';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PatientProvider } from './src/context/PatientContext';
@@ -35,9 +36,11 @@ export default function App() {
                 <ChatProvider>
                   <PatientProvider>
                     <AppointmentProvider>
-                      <ToastProvider>
-                        <RootNavigator />
-                      </ToastProvider>
+                      <QueueProvider>
+                        <ToastProvider>
+                          <RootNavigator />
+                        </ToastProvider>
+                      </QueueProvider>
                     </AppointmentProvider>
                   </PatientProvider>
                 </ChatProvider>
