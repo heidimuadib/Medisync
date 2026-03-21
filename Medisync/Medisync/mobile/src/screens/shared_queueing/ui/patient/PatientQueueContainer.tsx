@@ -378,7 +378,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   // Handle refresh
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    await refreshQueue();
+    await refreshQueue(true);
     setLastUpdate(new Date());
     setRefreshing(false);
   }, [refreshQueue]);

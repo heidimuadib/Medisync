@@ -23,6 +23,7 @@ export default function DoctorQueueContainer() {
   const { width } = useWindowDimensions();
   const doctorId = user?.id || '';
 
+  const [socketQueue, setSocketQueue] = useState<any[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [finishModalVisible, setFinishModalVisible] = useState(false);
@@ -55,10 +56,6 @@ export default function DoctorQueueContainer() {
       const token = Platform.OS === 'web' ? localStorage.getItem('access_token') : await secureStorage.getItem('access_token');
       if (!token) return alert('Authentication required');
       await axios.post(getApiUrl(`/queue/staff/queue/${patient.id}/start-consultation`), {}, { headers: { Authorization: `Bearer ${token}` } });
-      
-      // Update local state immediately
-      if (updateLocalEntryStatus) updateLocalEntryStatus(patient.id, QueueStatus.SERVING);
-      
       setModalVisible(false);
       await refreshQueue(true);
     } catch (error: any) { 
@@ -77,10 +74,6 @@ export default function DoctorQueueContainer() {
       await axios.post(url, {}, { headers: { Authorization: `Bearer ${token}` } });
       
       setFinishSuccess(true);
-      
-      // Update local state immediately
-      if (updateLocalEntryStatus) updateLocalEntryStatus(patientToFinish.id, QueueStatus.DONE);
-      
       setTimeout(() => {
         setFinishModalVisible(false);
         setFinishSuccess(false);
@@ -99,20 +92,22 @@ export default function DoctorQueueContainer() {
     setFinishSuccess(false);
   };
 
-  const { queue, loading, error, refreshQueue, setFilters, updateLocalEntryStatus } = useDoctorQueue({}, { autoRefresh: false });
+  const { queue, loading, error, refreshQueue, setFilters } = useDoctorQueue({}, { autoRefresh: false });
 
+  useEffect(() => { if (queue && queue.length > 0 && socketQueue.length === 0) setSocketQueue(queue); }, [queue]);
 
   useEffect(() => {
     if (!socket || !doctorId) return;
     socket.emit('queue:join', { doctorId });
+    const handleUpdated = (updatedQueue: any[]) => setSocketQueue(Array.isArray(updatedQueue) ? updatedQueue : []);
     const handleStatusUpdate = () => refreshQueue?.(true);
-    socket.on('queue:updated', handleStatusUpdate); // We just refresh our hook's queue silently
+    socket.on('queue:updated', handleUpdated);
     socket.on('queue:patient_arrived', handleStatusUpdate);
     socket.on('queue:status_update', handleStatusUpdate);
     socket.on('queue:status:changed', handleStatusUpdate);
     return () => {
       socket.emit('queue:leave', { doctorId });
-      socket.off('queue:updated', handleStatusUpdate);
+      socket.off('queue:updated', handleUpdated);
       socket.off('queue:patient_arrived', handleStatusUpdate);
       socket.off('queue:status_update', handleStatusUpdate);
       socket.off('queue:status:changed', handleStatusUpdate);
@@ -130,8 +125,9 @@ export default function DoctorQueueContainer() {
     setFilters?.({ searchQuery: searchQuery || undefined, status: selectedStatus, type: selectedType });
   }, [searchQuery, selectedStatus, selectedType, setFilters]);
 
+  const currentQueue = socketQueue.length > 0 ? socketQueue : queue;
   const displayPatients = useMemo(() => {
-    const normalized = Array.isArray(queue) ? queue : [];
+    const normalized = Array.isArray(currentQueue) ? currentQueue : [];
     return normalized
       .filter((q: any) => {
         if (statusTab !== 'ALL') {
@@ -152,9 +148,9 @@ export default function DoctorQueueContainer() {
         return true;
       })
       .sort((a: any, b: any) => (a.queueNumber || a.queue_number) - (b.queueNumber || b.queue_number));
-  }, [queue, selectedStatus, selectedType, searchQuery, statusTab]);
+  }, [currentQueue, selectedStatus, selectedType, searchQuery, statusTab]);
 
-  const nowServing = useMemo(() => queue.find((q: any) => q.status === 'SERVING'), [queue]);
+  const nowServing = useMemo(() => currentQueue.find((q: any) => q.status === 'SERVING'), [currentQueue]);
 
   const dynamicStyles = useMemo(() => ({
     container: {
@@ -208,10 +204,10 @@ export default function DoctorQueueContainer() {
                 <View style={styles.topSection}>
                   <View style={dynamicStyles.leftColumn}>
                     <NowServingCard
-                      nowServing={(nowServing as any)?.queueNumber || (nowServing as any)?.queue_number}
+                      nowServing={nowServing?.queueNumber || nowServing?.queue_number}
                       showMockup={false}
                       onPress={nowServing ? () => handleFinishConsultationClick(nowServing) : undefined}
-                      consultationStartTime={(nowServing as any)?.consultation_start_time || (nowServing as any)?.consultationStartTime || (nowServing as any)?.started_at || (nowServing as any)?.startedAt}
+                      consultationStartTime={nowServing?.consultation_start_time || nowServing?.consultationStartTime || nowServing?.started_at || nowServing?.startedAt}
                       containerStyle={{ marginHorizontal: 4, marginTop: 8 }}
                       compact={true}
                     />

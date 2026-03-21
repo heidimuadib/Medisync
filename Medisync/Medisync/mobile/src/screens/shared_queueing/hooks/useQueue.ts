@@ -2,11 +2,9 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Alert } from 'react-native';
 import { useSocket } from '../../../context/SocketContext';
 import {
-  BaseQueueEntry,
   DoctorQueueEntry,
   PatientQueueEntry,
   StaffQueueEntry,
-  QueueStats,
   DoctorQueueStats,
   PatientQueueStats,
   StaffQueueStats,
@@ -120,7 +118,7 @@ export const useDoctorQueue = (
     if (!autoRefresh) return;
 
     const interval = setInterval(() => {
-      refreshQueue();
+      refreshQueue(true);
     }, refreshInterval);
 
     return () => clearInterval(interval);
@@ -184,24 +182,17 @@ export const useDoctorQueue = (
     return filtered;
   }, [queue, filters]);
 
-  // Update local queue entry status optimistically
-  const updateLocalEntryStatus = useCallback((entryId: string, newStatus: QueueStatus) => {
-    setQueue(prev => prev.map(entry => 
-      entry.id === entryId ? { ...entry, status: newStatus } : entry
-    ));
-  }, []);
-
   return {
     queue: filteredQueue,
     stats,
     loading,
+    refreshing,
     error,
     filters,
     setFilters: updateFilters,
     refreshQueue,
     loadMoreQueue,
     hasMore,
-    updateLocalEntryStatus,
   };
 };
 
@@ -232,6 +223,7 @@ export const usePatientQueue = (
     isNext: false,
   });
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<QueueError | null>(null);
   const [filters, setFilters] = useState<PatientQueueFilters>(initialFilters);
   const [actionPending, setActionPending] = useState(false);
@@ -251,6 +243,8 @@ export const usePatientQueue = (
     try {
       if (reset) {
         setLoading(true);
+      } else {
+        setRefreshing(true);
       }
 
       // Fetch status and list in parallel for speed and consistency
@@ -368,7 +362,11 @@ export const usePatientQueue = (
     } catch (e: any) {
       setError(e);
       setLoading(false);
+      setRefreshing(false);
       setActionPending(false);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   }, [filters, actionPending, pendingAction, patientEmail]);
 
@@ -423,24 +421,17 @@ export const usePatientQueue = (
     return () => clearInterval(interval);
   }, [autoRefresh, refreshInterval, refreshQueue]);
 
-  // Update local queue entry status optimistically
-  const updateLocalEntryStatus = useCallback((entryId: string, newStatus: QueueStatus) => {
-    setQueue(prev => prev.map(entry => 
-      entry.id === entryId ? { ...entry, status: newStatus } : entry
-    ));
-  }, []);
-
   // Return
   return {
     status: queue[0] || {},
     queue,
     stats,
     loading,
+    refreshing,
     error,
     refreshQueue,
     setFilters,
     filters,
-    updateLocalEntryStatus,
   };
 };
 
@@ -468,6 +459,7 @@ export const useStaffQueue = (
     completedToday: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<QueueError | null>(null);
   const [filters, setFilters] = useState<StaffQueueFilters>(initialFilters);
   const [page, setPage] = useState(1);
@@ -478,7 +470,10 @@ export const useStaffQueue = (
     try {
       if (reset) {
         if (!silent) setLoading(true);
+        else setRefreshing(true);
         setPage(1);
+      } else if (pageNum > 1) {
+        setRefreshing(true);
       }
 
       setError(null);
@@ -503,6 +498,7 @@ export const useStaffQueue = (
       // Error is handled below with setError
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [filters]);
 
@@ -533,7 +529,7 @@ export const useStaffQueue = (
     if (!autoRefresh) return;
 
     const interval = setInterval(() => {
-      refreshQueue();
+      refreshQueue(true);
     }, refreshInterval);
 
     return () => clearInterval(interval);
@@ -544,11 +540,11 @@ export const useStaffQueue = (
     if (!socket) return;
 
     const handleQueueStatusUpdate = (data: any) => {
-      refreshQueue();
+      refreshQueue(true);
     };
 
     const handlePatientJoined = (data: any) => {
-      refreshQueue();
+      refreshQueue(true);
     };
 
     // Listen for queue status updates
@@ -568,33 +564,17 @@ export const useStaffQueue = (
     };
   }, [socket, refreshQueue]);
 
-  // Update local queue entry status optimistically
-  const updateLocalEntryStatus = useCallback((entryId: string, newStatus: QueueStatus) => {
-    setQueue(prev => prev.map(entry => 
-      entry.id === entryId ? { ...entry, status: newStatus } : entry
-    ));
-    
-    // Also update stats accordingly
-    setStats(prev => {
-      // This is a simplified stats update - a full refresh will still happen eventually
-      const newStats = { ...prev };
-      // Finding the old status would be better but for now let's just increment/decrement
-      // Actually, a simple refreshQueue(true) after local update is safer
-      return newStats;
-    });
-  }, []);
-
   return {
     queue,
     stats,
     loading,
+    refreshing,
     error,
     filters,
     setFilters: updateFilters,
     refreshQueue,
     loadMoreQueue,
     hasMore,
-    updateLocalEntryStatus,
   };
 };
 

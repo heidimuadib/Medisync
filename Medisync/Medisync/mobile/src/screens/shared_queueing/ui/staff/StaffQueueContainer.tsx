@@ -127,7 +127,7 @@ export default function StaffQueueContainer() {
   const [stepperInitialStep, setStepperInitialStep] = useState<'email' | 'booking'>('email');
   const [stepperKey, setStepperKey] = useState(0);
 
-  const { queue, stats, loading, error, refreshQueue, updateLocalEntryStatus } = useStaffQueue(
+  const { queue, stats, loading, error, refreshQueue } = useStaffQueue(
     {},
     { autoRefresh: false, refreshInterval: 30000 }
   );
@@ -173,14 +173,12 @@ export default function StaffQueueContainer() {
     socket.on('queue:patient_joined', debounced);
     socket.on('queue:patient_left', debounced);
     socket.on('queue:status:changed', debounced);
-    socket.on('queue:status_update', debounced); // Listen to status_update too
     return () => {
       clearTimeout(t);
       socket.off('queue:update', debounced);
       socket.off('queue:patient_joined', debounced);
       socket.off('queue:patient_left', debounced);
       socket.off('queue:status:changed', debounced);
-      socket.off('queue:status_update', debounced);
     };
   }, [socket, isConnected, refreshQueue]);
 
@@ -196,93 +194,40 @@ export default function StaffQueueContainer() {
   }, []);
 
   /* Actions */
-  const handleCallPatient = useCallback(async (id: string, entry?: any) => {
-    try { 
-      // Update local state immediately for a smooth feel
-      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.CALLING);
-      
-      await queueService.callPatient(id); 
-      // Refresh silently in background to keep data in sync
-      await refreshQueue(true); 
-    }
-    catch (e: any) { 
-      // If error, refresh properly to revert state
-      await refreshQueue(false);
-      Alert.alert('Error', `Failed to call patient: ${e.message}`); 
-    }
-  }, [refreshQueue, updateLocalEntryStatus]);
+  const handleCallPatient = useCallback(async (id: string) => {
+    try { await queueService.callPatient(id); await refreshQueue(true); }
+    catch (e: any) { Alert.alert('Error', `Failed to call patient: ${e.message}`); }
+  }, [refreshQueue]);
 
   const handleRecallPatient = useCallback(async (id: string) => {
-    try { 
-      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.CALLING);
-      await queueService.recallPatient(id); 
-      await refreshQueue(true); 
-    }
-    catch (e: any) { 
-      await refreshQueue(false);
-      Alert.alert('Error', `Failed to recall: ${e.message}`); 
-    }
-  }, [refreshQueue, updateLocalEntryStatus]);
+    try { await queueService.recallPatient(id); await refreshQueue(true); }
+    catch (e: any) { Alert.alert('Error', `Failed to recall: ${e.message}`); }
+  }, [refreshQueue]);
 
   const handleMarkAsDone = useCallback(async (id: string) => {
-    try { 
-      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.DONE);
-      await queueService.markPatientAsDone(id); 
-      await refreshQueue(true); 
-    }
-    catch (e: any) { 
-      await refreshQueue(false);
-      Alert.alert('Error', `Failed: ${e.message}`); 
-    }
-  }, [refreshQueue, updateLocalEntryStatus]);
+    try { await queueService.markPatientAsDone(id); await refreshQueue(true); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
+  }, [refreshQueue]);
 
   const handleMarkAsNoShow = useCallback(async (id: string) => {
-    try { 
-      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.CANCELLED);
-      await queueService.markPatientAsNoShow(id); 
-      await refreshQueue(true); 
-    }
-    catch (e: any) { 
-      await refreshQueue(false);
-      Alert.alert('Error', `Failed: ${e.message}`); 
-    }
-  }, [refreshQueue, updateLocalEntryStatus]);
+    try { await queueService.markPatientAsNoShow(id); await refreshQueue(true); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
+  }, [refreshQueue]);
 
   const handleMarkAsArrived = useCallback(async (id: string) => {
-    try { 
-      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.ARRIVED);
-      await queueService.markPatientAsArrived(id); 
-      await refreshQueue(true); 
-    }
-    catch (e: any) { 
-      await refreshQueue(false);
-      Alert.alert('Error', `Failed: ${e.message}`); 
-    }
-  }, [refreshQueue, updateLocalEntryStatus]);
+    try { await queueService.markPatientAsArrived(id); await refreshQueue(true); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
+  }, [refreshQueue]);
 
   const handleSkipPatient = useCallback(async (id: string) => {
-    try { 
-      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.SKIPPED);
-      await queueService.skipPatient(id); 
-      await refreshQueue(true); 
-    }
-    catch (e: any) { 
-      await refreshQueue(false);
-      Alert.alert('Error', `Failed: ${e.message}`); 
-    }
-  }, [refreshQueue, updateLocalEntryStatus]);
+    try { await queueService.skipPatient(id); await refreshQueue(true); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
+  }, [refreshQueue]);
 
   const handleFinishConsultation = useCallback(async (id: string) => {
-    try { 
-      if (updateLocalEntryStatus) updateLocalEntryStatus(id, QueueStatus.DONE);
-      await queueService.finishConsultation(id); 
-      await refreshQueue(true); 
-    }
-    catch (e: any) { 
-      await refreshQueue(false);
-      Alert.alert('Error', `Failed: ${e.message}`); 
-    }
-  }, [refreshQueue, updateLocalEntryStatus]);
+    try { await queueService.finishConsultation(id); await refreshQueue(true); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
+  }, [refreshQueue]);
 
   const handleRemovePatient = useCallback((id: string) => {
     Alert.alert(
@@ -671,7 +616,7 @@ export default function StaffQueueContainer() {
                   setSelectedDoctorForQueue(null);
                   setPatientInfoForQueue(null);
                   setStepperInitialStep('email');
-                  refreshQueue();
+                  refreshQueue(true);
                 }}
               />
             </View>
@@ -683,7 +628,7 @@ export default function StaffQueueContainer() {
               mode="queue"
               visible={showAddQueueModal}
               initialStep={stepperInitialStep === 'booking' ? 'booking' : 'email'}
-              onSuccess={() => { refreshQueue(); setShowAddQueueModal(false); setShowPatientQueue(false); setStepperInitialStep('email'); }}
+              onSuccess={() => { refreshQueue(true); setShowAddQueueModal(false); setShowPatientQueue(false); setStepperInitialStep('email'); }}
               onClose={() => { setShowAddQueueModal(false); setShowPatientQueue(false); setStepperInitialStep('email'); }}
               onNavigateToQueue={(doctor, patientInfo) => {
                 setSelectedDoctorForQueue(doctor);

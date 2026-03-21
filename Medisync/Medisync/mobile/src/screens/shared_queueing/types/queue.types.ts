@@ -168,6 +168,7 @@ export interface UseQueueReturn<T = any> {
   stats: any;
   status?: any;
   loading: boolean;
+  refreshing: boolean;
   error: QueueError | null;
   refreshQueue: (silent?: boolean) => Promise<any>;
   loadMoreQueue?: () => Promise<void>;
@@ -176,7 +177,6 @@ export interface UseQueueReturn<T = any> {
   currentPage?: number;
   filters?: any;
   setFilters?: (filters: any) => void;
-  updateLocalEntryStatus?: (entryId: string, newStatus: QueueStatus) => void;
 }
 
 // Action interfaces
