@@ -247,11 +247,9 @@ export const usePatientQueue = (
         setRefreshing(true);
       }
 
-      // Fetch status and list in parallel for speed and consistency
-      const [queueStatus, queueListData] = await Promise.all([
-        queueService.getPatientQueueStatus(patientEmail, patientId, firstName, lastName),
-        patientEmail ? queueService.getPatientQueueList(patientEmail).catch(() => ({ queue: [] })) : Promise.resolve({ queue: [] })
-      ]);
+      // SINGLE OPTIMIZED DASHBOARD FETCH
+      // Returns joined status, people ahead, now serving, and the full queue list in one response
+      const queueStatus = await queueService.getPatientQueueList(patientEmail, patientId, firstName, lastName);
 
       // Check if this is still the latest request BEFORE updating state
       if (thisRequestId < lastActionIdRef.current) {
@@ -260,58 +258,43 @@ export const usePatientQueue = (
       }
 
       if (queueStatus && queueStatus.joined) {
-        const resolvedId = queueStatus.id || queueStatus.queueEntryId || queueStatus.queue_id;
-        
-        // Construct patient object from any available source
-        const patientData = queueStatus.patient || {
-          firstName: queueStatus.patientFirstName || queueStatus.patient_first_name,
-          lastName: queueStatus.patientLastName || queueStatus.patient_last_name,
-          email: patientEmail
-        };
-
         const mappedQueueStatus = {
           ...queueStatus,
-          id: resolvedId,
-          queueNumber: queueStatus.queueNumber || queueStatus.queue_number,
+          id: queueStatus.id,
+          queueNumber: queueStatus.queueNumber,
           status: queueStatus.status,
-          type: queueStatus.queueType || queueStatus.type || QueueType.WALK_IN,
-          reasonForVisit: queueStatus.reasonForVisit || queueStatus.reason_for_visit,
-          checkInTime: queueStatus.checkInTime || queueStatus.check_in_time,
-          consultationStartTime: queueStatus.consultationStartTime || queueStatus.consultation_start_time,
-          consultationEndTime: queueStatus.consultationEndTime || queueStatus.consultation_end_time,
-          createdAt: queueStatus.checkInTime || queueStatus.check_in_time || new Date().toISOString(),
-          updatedAt: queueStatus.updatedAt || queueStatus.updated_at || new Date().toISOString(),
+          type: queueStatus.queueType || QueueType.WALK_IN,
+          reasonForVisit: queueStatus.reasonForVisit,
+          checkInTime: queueStatus.checkInTime,
+          consultationStartTime: queueStatus.nowServingConsultationStartTime,
+          createdAt: queueStatus.checkInTime || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
           doctor: {
-            id: queueStatus.doctorId || queueStatus.doctor_id || 'temp-doctor-id',
-            userId: queueStatus.doctorUserId || queueStatus.doctorId || queueStatus.doctor_id || 'temp-doctor-id',
+            id: queueStatus.doctorId || 'unknown',
+            userId: queueStatus.doctorUserId || 'unknown',
             firstName: queueStatus.doctorName?.split(' ')[0] || 'Unknown',
             lastName: queueStatus.doctorName?.split(' ').slice(1).join(' ') || 'Doctor',
-            specialization: queueStatus.department || queueStatus.specialization,
+            specialization: queueStatus.department,
           },
           peopleAhead: queueStatus.peopleAhead || 0,
-          etaMinutes: queueStatus.etaMinutes || 0,
+          etaMinutes: queueStatus.etaMinutes || (queueStatus.peopleAhead * 10), // Base estimate if missing
           isNext: queueStatus.peopleAhead === 0,
           nowServing: queueStatus.nowServing ? parseInt(queueStatus.nowServing.replace('MS-', '')) : null,
-          nowServingConsultationStartTime: (() => {
-            if (!queueListData.queue || queueListData.queue.length === 0) return null;
-            const serving = queueListData.queue.find((p: any) => p.status === "SERVING");
-            return serving ? (serving.consultationStartTime || serving.consultation_start_time) : null;
-          })(),
+          nowServingConsultationStartTime: queueStatus.nowServingConsultationStartTime,
           patientId: queueStatus.patientId || null,
           patient: queueStatus.patient || null,
-          // Next/upcoming from full list
+          // Extract from list
           nextPatient: (() => {
-            if (!queueListData.queue || queueListData.queue.length === 0) return null;
-            const next = queueListData.queue.find((p: any) => p.status !== "SERVING");
-            return next ? { queueNumber: next.queueNumber, isYou: next.patientUserId === queueStatus.patientUserId } : null;
+            if (!queueStatus.queue || queueStatus.queue.length === 0) return null;
+            const next = queueStatus.queue.find((p: any) => p.status !== "SERVING");
+            return next ? { queueNumber: next.queueNumber, isYou: (next as any).patientUserId === queueStatus.patientUserId } : null;
           })(),
-          upcoming: (() => {
-            if (!queueListData.queue || queueListData.queue.length === 0) return [];
-            const next = queueListData.queue.find((p: any) => p.status !== "SERVING");
-            return queueListData.queue.filter((p: any) => p.status !== "SERVING" && p.id !== next?.id).map((p: any) => ({ queueNumber: p.queueNumber }));
-          })(),
+          upcoming: (queueStatus.queue || []).filter((p: any) => 
+            p.status !== "SERVING" && 
+            p.queueNumber !== queueStatus.queueNumber // Don't include self in upcoming list
+          ).map((p: any) => ({ queueNumber: p.queueNumber })),
           joined: true,
-          queueList: queueListData.queue || [],
+          queueList: queueStatus.queue || [],
         };
         setQueue([mappedQueueStatus]);
         setStats({

@@ -294,26 +294,6 @@ class QueueService {
     }
   }
 
-  // Get patient's queue list (full queue for their doctor)
-  async getPatientQueueList(patientEmail?: string): Promise<any> {
-    try {
-      const headers = await getAuthHeaders();
-      const url = patientEmail
-        ? `${this.baseUrl}/queue/patient/queue-list?email=${encodeURIComponent(patientEmail)}`
-        : `${this.baseUrl}/queue/patient/queue-list`;
-      const response = await axios.get(url, headers);
-
-      // Fallback for staff: if list is empty but we have an email, try fetching by doctor ID if we can find it
-      if (patientEmail && (!response.data || !response.data.queue || response.data.queue.length === 0)) {
-         // Optimization: PatientQueueContainer usually refreshes stats after a join, so the list should sync via Socket or subsequent polls
-      }
-
-      return response.data;
-    } catch (error) {
-      throw handleApiError(error);
-    }
-  }
-
   // Public view for patients: get full queue for a specific doctor (even if not joined)
   async getDoctorQueueForPatients(doctorId: string): Promise<{
     queue: Array<{ id: string; queueNumber: number; status: string; patientUserId?: string }>,
@@ -328,6 +308,24 @@ class QueueService {
       );
       return response.data;
     } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
+  // Consolidated Patient Dashboard - Returns everything (status, list, ahead, serving) in ONE request
+  async getPatientQueueList(patientEmail?: string, patientId?: string, firstName?: string, lastName?: string): Promise<any> {
+    try {
+      const headers = await getAuthHeaders();
+      const params = new URLSearchParams();
+      if (patientEmail) params.append('email', patientEmail);
+      if (patientId) params.append('patientId', patientId);
+      
+      const url = `${this.baseUrl}/queue/patient/queue-list?${params.toString()}`;
+      const response = await axios.get(url, headers);
+      
+      return response.data;
+    } catch (error) {
+      console.error('[QueueService] getPatientQueueList error:', error);
       throw handleApiError(error);
     }
   }
