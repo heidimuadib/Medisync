@@ -38,9 +38,12 @@ export const useDoctorQueue = (
 ): UseQueueReturn<DoctorQueueEntry> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
   const { socket } = useSocket();
+  const context = useContext(QueueContext) as any;
+  const isGlobalFetch = Object.keys(initialFilters).length === 0;
+  const useGlobalContext = isGlobalFetch && context;
 
-  const [queue, setQueue] = useState<DoctorQueueEntry[]>([]);
-  const [stats, setStats] = useState<DoctorQueueStats>({
+  const [queue, setQueue] = useState<DoctorQueueEntry[]>(useGlobalContext ? context.doctorData?.queue : []);
+  const [stats, setStats] = useState<DoctorQueueStats>(useGlobalContext ? context.doctorData?.stats : {
     total: 0,
     waiting: 0,
     arrived: 0,
@@ -52,7 +55,7 @@ export const useDoctorQueue = (
     walkInCount: 0,
     scheduledCount: 0,
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(useGlobalContext ? false : true);
   const [error, setError] = useState<QueueError | null>(null);
   const [filters, setFilters] = useState<DoctorQueueFilters>(initialFilters);
   const [page, setPage] = useState(1);
@@ -97,6 +100,16 @@ export const useDoctorQueue = (
   const refreshQueue = useCallback(async (silent = false) => {
     await loadQueue(1, true, silent);
   }, [loadQueue]);
+
+  // Sync with context if using global
+  useEffect(() => {
+    if (useGlobalContext && context) {
+      setQueue(context.doctorData?.queue);
+      setStats(context.doctorData?.stats);
+      setRefreshing(context.refreshing);
+      setError(context.error);
+    }
+  }, [useGlobalContext, context?.doctorData, context?.refreshing, context?.error]);
 
   // Load more queue entries
   const loadMoreQueue = useCallback(async () => {
@@ -215,8 +228,8 @@ export const usePatientQueue = (
   const isGlobalFetch = !patientEmail && !patientId && !firstName && !lastName;
   const useGlobalContext = isGlobalFetch && context;
 
-  const [queue, setQueue] = useState<PatientQueueEntry[]>(useGlobalContext ? context.queue : []);
-  const [stats, setStats] = useState<PatientQueueStats>(useGlobalContext ? context.stats : {
+  const [queue, setQueue] = useState<PatientQueueEntry[]>(useGlobalContext ? context.patientData?.queue : []);
+  const [stats, setStats] = useState<PatientQueueStats>(useGlobalContext ? context.patientData?.stats : {
     total: 0,
     waiting: 0,
     arrived: 0,
@@ -374,18 +387,18 @@ export const usePatientQueue = (
   // Sync with context if using global
   useEffect(() => {
     if (useGlobalContext && context) {
-      setQueue(context.queue);
-      setStats(context.stats);
+      setQueue(context.patientData?.queue);
+      setStats(context.patientData?.stats);
       setRefreshing(context.refreshing);
       setError(context.error);
     }
-  }, [useGlobalContext, context?.queue, context?.stats, context?.refreshing, context?.error]);
+  }, [useGlobalContext, context?.patientData, context?.refreshing, context?.error]);
 
   // Socket/interval: always ignore old/stale changes
   useEffect(() => { 
     if (initialLoad) {
       // If we already have data from context, we can skip the initial visible loader refresh
-      const shouldSilentRefresh = useGlobalContext && context.queue.length > 0;
+      const shouldSilentRefresh = useGlobalContext && context.patientData?.queue?.length > 0;
       refreshQueue(shouldSilentRefresh); 
     }
   }, [filters, patientEmail, patientId, firstName, lastName, initialLoad]);
@@ -445,10 +458,13 @@ export const useStaffQueue = (
 ): UseQueueReturn<StaffQueueEntry> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
   const { socket } = useSocket();
+  const context = useContext(QueueContext) as any;
+  const isGlobalFetch = Object.keys(initialFilters).length === 0;
+  const useGlobalContext = isGlobalFetch && context;
 
-  const [queue, setQueue] = useState<StaffQueueEntry[]>([]);
+  const [queue, setQueue] = useState<StaffQueueEntry[]>(useGlobalContext ? context.staffData?.queue : []);
   const lastRequestTimeRef = useRef<number>(0);
-  const [stats, setStats] = useState<StaffQueueStats>({
+  const [stats, setStats] = useState<StaffQueueStats>(useGlobalContext ? context.staffData?.stats : {
     total: 0,
     waiting: 0,
     arrived: 0,
@@ -462,7 +478,7 @@ export const useStaffQueue = (
     pendingApprovals: 0,
     completedToday: 0,
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(useGlobalContext ? false : true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<QueueError | null>(null);
   const [filters, setFilters] = useState<StaffQueueFilters>(initialFilters);
@@ -520,6 +536,16 @@ export const useStaffQueue = (
   const refreshQueue = useCallback(async (silent = false) => {
     await loadQueue(1, true, silent);
   }, [loadQueue]);
+
+  // Sync with context if using global
+  useEffect(() => {
+    if (useGlobalContext && context) {
+      setQueue(context.staffData?.queue);
+      setStats(context.staffData?.stats);
+      setRefreshing(context.refreshing);
+      setError(context.error);
+    }
+  }, [useGlobalContext, context?.staffData, context?.refreshing, context?.error]);
 
   // Load more queue entries
   const loadMoreQueue = useCallback(async () => {

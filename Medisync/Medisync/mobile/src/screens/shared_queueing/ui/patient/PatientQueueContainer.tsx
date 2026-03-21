@@ -482,6 +482,17 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                                lowerMsg.includes('current') ||
                                lowerMsg.includes('waiting');
 
+        // OPTIMISTIC / IMMEDIATE UPDATE: Set local status with result entry if available
+        if (result.data) {
+          setLocalQueueStatus({ 
+            joined: true, 
+            status: result.data.status || 'WAITING', 
+            ...result.data,
+            doctor: result.data.doctor || selectedDoctor,
+            patient: result.data.patient || { email: patientInfo.email, firstName: patientInfo.firstName, lastName: patientInfo.lastName }
+          });
+        }
+
         setToast({ 
           message: result.message || `Successfully created queue entry for ${patientInfo.firstName || patientInfo.email}!`, 
           type: 'success', 
@@ -489,7 +500,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
           duration: 3000
         });
         
-        // IMPORTANT: Trigger a status refresh so the card updates immediately
+        // IMPORTANT: Still trigger silent refresh to ensure all global data is synced
         refreshQueue(true).catch(() => {});
         setLastUpdate(new Date());
         // If it's a new join, close after success. If already in queue, stay for a bit so they can see the status card.
@@ -547,6 +558,18 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         visible: true,
         duration: isAlreadyJoined ? 5000 : 3000
       });
+
+      // OPTIMISTIC / IMMEDIATE UPDATE: Set local status with result entry if available
+      if (result?.data) {
+        setLocalQueueStatus({ 
+          joined: true, 
+          status: result.data.status || 'WAITING', 
+          ...result.data,
+          doctor: result.data.doctor || selectedDoctor,
+          patient: result.data.patient || patients.find(p => p.id === targetPatientId)
+        });
+      }
+
       refreshQueue(true).catch(() => { });
       setLastUpdate(new Date());
       setPendingAction(null);

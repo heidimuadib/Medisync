@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { fetchDashboardStats, fetchDoctorQueue, fetchDoctorAppointments } from '../services/doctorService';
+import { useQueueContext } from '../screens/shared_queueing/context/QueueContext';
 
 export interface DashboardStats {
   totalAppointments: number;
@@ -16,6 +17,15 @@ export interface DashboardStats {
 
 export const useDoctorDashboardData = () => {
   const { user } = useAuth();
+  const { doctorData, loading: queueLoading, refreshing: queueRefreshing, refreshQueue: globalRefreshQueue } = useQueueContext() as any;
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   const [stats, setStats] = useState<DashboardStats>({
     totalAppointments: 0,
@@ -40,9 +50,9 @@ export const useDoctorDashboardData = () => {
       
       const doctorId = safeUser.doctor_id || safeUser.id; // Fallback for doctor ID
       
-      const [appointmentsResponse, queue] = await Promise.all([
+      const [appointmentsResponse] = await Promise.all([
         fetchDoctorAppointments(),
-        fetchDoctorQueue(doctorId),
+        globalRefreshQueue(true), // Ensure queue is also refreshed silently
       ]);
 
       const appointmentsData: any = appointmentsResponse;
@@ -79,9 +89,7 @@ export const useDoctorDashboardData = () => {
       const remainingToday = Math.max(scheduledToday - completedToday, 0);
 
       // Handle both formats: direct array or object with queue property
-      const queueItems = Array.isArray(queue) 
-        ? queue 
-        : (Array.isArray((queue as any)?.queue) ? (queue as any).queue : []);
+      const queueItems = doctorData?.queue || [];
         
       const waitingQueue = queueItems.filter((item: any) => 
         item.status === 'WAITING' || item.status === 'ARRIVED' || item.status === 'CALLING'
@@ -124,10 +132,12 @@ export const useDoctorDashboardData = () => {
       console.error('Error loading dashboard data:', err);
       setError(err.message || 'Failed to load dashboard data');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (isMounted.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [user]);
+  }, [user, globalRefreshQueue, doctorData?.queue]);
 
   // Use the socket from context for real-time updates
   const { socket } = useSocket();
@@ -178,9 +188,9 @@ export const useDoctorDashboardData = () => {
 
   return {
     stats,
-    loading,
+    loading: loading && !doctorData?.queue?.length, // Only show loading if we have NO data at all
     error,
-    refreshing,
+    refreshing: refreshing || queueRefreshing,
     onRefresh,
     user
   };

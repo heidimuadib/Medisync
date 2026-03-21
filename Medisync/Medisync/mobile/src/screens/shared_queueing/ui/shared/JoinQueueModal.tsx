@@ -25,7 +25,6 @@ export default function JoinQueueModal({
 
   const handleJoin = () => {
     onJoin(reasonForVisit || undefined);
-    setReasonForVisit('');
   };
 
   const handleClose = () => {

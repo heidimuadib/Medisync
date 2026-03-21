@@ -331,7 +331,7 @@ class QueueService {
   }
 
   // Join walk-in queue
-  async joinWalkInQueue(doctorId: string, reasonForVisit?: string, patientId?: string): Promise<{ success: boolean; message?: string }> {
+  async joinWalkInQueue(doctorId: string, reasonForVisit?: string, patientId?: string): Promise<{ success: boolean; message?: string; data?: any }> {
     try {
       const headers = await getAuthHeaders();
       const url = `${this.baseUrl}/queue/patient/walk-in`;
@@ -344,10 +344,10 @@ class QueueService {
       const response = await axios.post(url, requestData, headers);
 
       // Backend returns { message: 'Successfully joined walk-in queue', queueEntry }
-      // Convert to expected format
       return {
         success: true,
-        message: response.data.message || 'Successfully joined queue'
+        message: response.data.message || 'Successfully joined queue',
+        data: response.data
       };
     } catch (error) {
       throw handleApiError(error);
