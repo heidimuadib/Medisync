@@ -47,14 +47,34 @@ export const AppointmentProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   const updateAppointment = useCallback((id: string, updates: Partial<PatientAppointment>) => {
     setAppointments(prev => {
-      const exists = prev.some(apt => apt.id === id);
-      if (exists) {
+      // 1. Check if ID already exists (standard update)
+      const existingById = prev.find(apt => apt.id === id);
+      if (existingById) {
         return prev.map(apt => 
           apt.id === id ? { ...apt, ...updates, _isOptimistic: true, _timestamp: Date.now() } : apt
         );
       }
-      // If NOT in context yet, add it as an override entry
-      // It will be merged with server data in the hooks
+
+      // 2. SMART DEDUPLICATION: Check if we have an optimistic appointment for same doctor/date
+      // This catches the case where a socket event arrives with a real ID before 
+      // the local API call has finished replacing the temp ID.
+      const existingOptimistic = prev.find(apt => 
+        apt._isOptimistic && 
+        apt.doctor?.id && updates.doctor?.id &&
+        apt.doctor.id === updates.doctor.id && 
+        apt.appointmentDate === updates.appointmentDate
+      );
+
+      if (existingOptimistic) {
+        console.log('🔄 Context: Merging new status/ID into existing optimistic appointment', id);
+        return prev.map(apt => 
+          apt.id === existingOptimistic.id 
+            ? { ...apt, ...updates, id, _isOptimistic: true, _timestamp: Date.now() } 
+            : apt
+        );
+      }
+
+      // 3. Fallback: Add as new if it's not a known or optimistic entry
       return [...prev, { id, ...updates, _isOptimistic: true, _timestamp: Date.now() } as ContextAppointment];
     });
   }, []);
@@ -64,9 +84,25 @@ export const AppointmentProvider: React.FC<{ children: ReactNode }> = ({ childre
   }, []);
 
   const replaceAppointment = useCallback((oldId: string, newAppointment: PatientAppointment) => {
-    setAppointments(prev => prev.map(apt => 
-      apt.id === oldId ? { ...newAppointment, _isOptimistic: true, _timestamp: Date.now() } : apt
-    ));
+    setAppointments(prev => {
+      const oldExists = prev.some(apt => apt.id === oldId);
+      const newExists = prev.some(apt => apt.id === newAppointment.id);
+
+      if (oldExists) {
+        // Normal replacement of the temp ID
+        return prev.map(apt => 
+          apt.id === oldId ? { ...newAppointment, _isOptimistic: true, _timestamp: Date.now() } : apt
+        );
+      } else if (newExists) {
+        // If oldID is gone (maybe socket already updated it) but newID is there, just update that
+        return prev.map(apt => 
+          apt.id === newAppointment.id ? { ...newAppointment, _isOptimistic: true, _timestamp: Date.now() } : apt
+        );
+      } else {
+        // Fallback: If neither exists, just add it (this shouldn't really happen but is safe)
+        return [{ ...newAppointment, _isOptimistic: true, _timestamp: Date.now() }, ...prev];
+      }
+    });
   }, []);
 
   const refreshAppointments = useCallback(() => {

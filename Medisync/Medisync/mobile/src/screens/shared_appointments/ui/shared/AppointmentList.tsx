@@ -86,8 +86,6 @@ interface AppointmentListProps {
   userRole?: UserRole;
   emptyMessage?: string;
   activeTab?: string;
-  doctors?: Array<{ id: string; firstName: string; lastName: string; specialization?: string }>;
-  patients?: Array<{ id: string; firstName: string; lastName: string }>;
   onCreateAppointment?: () => void;
   onViewModeChange?: (mode: 'card' | 'calendar') => void;
   onMonthYearChange?: (month: number, year: number) => void;
@@ -109,8 +107,6 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
   userRole = UserRole.PATIENT,
   emptyMessage = 'No appointments found',
   activeTab,
-  doctors = [],
-  patients = [],
   onCreateAppointment,
   onViewModeChange,
   onMonthYearChange,
@@ -302,8 +298,6 @@ const AppointmentListComponent: React.FC<AppointmentListProps> = ({
           onReset={handleFilterReset}
           loading={loading}
           userRole={userRole}
-          doctors={doctors}
-          patients={patients}
           onCreateAppointment={onCreateAppointment}
           onViewModeChange={onViewModeChange}
           onMonthYearChange={onMonthYearChange}
@@ -477,33 +471,6 @@ const styles = StyleSheet.create({
 });
 
 // Memoize AppointmentList to prevent unnecessary re-renders when switching tabs
-const AppointmentList = memo(AppointmentListComponent, (prevProps: AppointmentListProps, nextProps: AppointmentListProps) => {
-  // Only re-render if critical props actually change
-  const prevAppsLength = prevProps.appointments?.length || 0;
-  const nextAppsLength = nextProps.appointments?.length || 0;
-
-  // Quick length check first (fastest)
-  if (prevAppsLength !== nextAppsLength) return false;
-
-  // If lengths match, check first item ID (cheap comparison)
-  const prevFirstId = prevProps.appointments?.[0]?.id;
-  const nextFirstId = nextProps.appointments?.[0]?.id;
-  if (prevFirstId !== nextFirstId) return false;
-
-  // Check other props - more aggressive comparison to prevent re-renders
-  const prevLastId = prevProps.appointments?.[prevAppsLength - 1]?.id;
-  const nextLastId = nextProps.appointments?.[nextAppsLength - 1]?.id;
-
-  return (
-    prevFirstId === nextFirstId &&
-    prevLastId === nextLastId &&
-    prevProps.loading === nextProps.loading &&
-    prevProps.refreshing === nextProps.refreshing &&
-    prevProps.filters?.status === nextProps.filters?.status &&
-    prevProps.variant === nextProps.variant &&
-    prevProps.userRole === nextProps.userRole &&
-    prevProps.activeTab === nextProps.activeTab
-  );
-});
+const AppointmentList = memo(AppointmentListComponent);
 
 export default AppointmentList;

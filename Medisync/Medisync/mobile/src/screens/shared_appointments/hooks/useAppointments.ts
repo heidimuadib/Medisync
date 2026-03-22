@@ -739,10 +739,21 @@ export const useStaffAppointments = (
 
       setError(null);
 
+      // If dateFrom and dateTo are the same (e.g. "Today" filter), 
+      // we want the stats header to still show the month's totals.
+      let statsDateFrom = filters.dateFrom;
+      let statsDateTo = filters.dateTo;
+      
+      if (filters.dateFrom && filters.dateTo && filters.dateFrom === filters.dateTo) {
+        const d = new Date(filters.dateFrom);
+        statsDateFrom = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+        statsDateTo = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split('T')[0];
+      }
+
       const [response, filteredStats] = await Promise.all([
         appointmentService.getStaffAppointments(filters, pageNum, 20),
         (pageNum === 1 || reset) 
-          ? appointmentService.getStaffAppointmentStats(filters.dateFrom, filters.dateTo)
+          ? appointmentService.getStaffAppointmentStats(statsDateFrom, statsDateTo)
               .catch(err => {
                 console.warn('[useStaffAppointments] Stats fetch failed:', err.message);
                 return null;

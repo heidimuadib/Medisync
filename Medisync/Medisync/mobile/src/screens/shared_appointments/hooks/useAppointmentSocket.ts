@@ -27,6 +27,15 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
   const handleAppointmentCreated = useCallback((data: any) => {
     console.log('✨ Socket: Appointment Created:', data);
     const apt = data?.appointment || data;
+    
+    // Safety check: avoid double entry if this booking was created by the current user
+    // (The booking flow already handles the optimistic and final state updates)
+    const patientUserId = apt.patient?.userId || apt.patient_userId || apt.userId;
+    if (user?.role === UserRole.PATIENT && patientUserId === user?.id) {
+      console.log('✨ Socket: Ignoring own booking to prevent duplicate card');
+      return;
+    }
+
     if (apt?.id) {
       const normalized = getNormalizedApt(apt) || apt;
       updateAppointment(normalized.id, normalized);
@@ -34,7 +43,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     contextRefreshAppointments();
     // Small delay to allow server stats to re-calculate before we fetch them
     setTimeout(() => onRefresh?.(), 300);
-  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
+  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt, user?.id, user?.role]);
 
   const handleAppointmentUpdated = useCallback((data: any) => {
     console.log('🔄 Socket: Appointment Updated:', data);
@@ -67,9 +76,18 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
 
   const handleNewBooking = useCallback((data: any) => {
     console.log('🆕 Socket: New Booking:', data);
+    const apt = data?.appointment || data;
+    
+    // Safety check: avoid redundant refresh if this booking was created by the current user
+    const patientUserId = apt?.patient?.userId || apt?.patient_userId || apt?.userId;
+    if (user?.role === UserRole.PATIENT && patientUserId === user?.id) {
+      console.log('🆕 Socket: Ignoring own new booking refresh');
+      return;
+    }
+
     contextRefreshAppointments();
     onRefresh?.();
-  }, [contextRefreshAppointments, onRefresh]);
+  }, [contextRefreshAppointments, onRefresh, user?.id, user?.role]);
 
   const handlePendingApproval = useCallback((data: any) => {
     contextRefreshAppointments();
