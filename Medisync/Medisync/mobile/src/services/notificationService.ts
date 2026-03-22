@@ -221,6 +221,41 @@ export class NotificationService {
   public getPushToken(): string | null {
     return this.expoPushToken;
   }
+
+  // Static helper to sanitize notification messages (Remove time info if it only has a date)
+  public static sanitizeMessage(message: string): string {
+    if (!message) return '';
+    
+    // 1. Remove specific time components that appear in backend timestamps
+    // Catch patterns like "00:00", "00:00:00", "GMT", "UTC", etc.
+    let sanitized = message.replace(/\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|am|pm|GMT|UTC)?/gi, '');
+    sanitized = sanitized.replace(/\s+(?:GMT|UTC)\b/gi, '');
+    
+    // 2. Remove time patterns (HH:MM AM/PM) with common prefixes
+    const timeRegex = /\s+(?:at|on|for|time:?)\s+\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?/gi;
+    sanitized = sanitized.replace(timeRegex, '');
+    
+    // 3. Catch loose time strings (HH:MM or HH:MM AM/PM)
+    sanitized = sanitized.replace(/\b\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?\b/gi, '');
+    
+    // 4. Remove "Coordinated Time" markers
+    sanitized = sanitized.replace(/Coordinated Time:?.*$/gi, '');
+    
+    // 5. Cleanup trailing prepositions left at the end
+    sanitized = sanitized.replace(/\s+(?:at|for|on|time:?)\.?\s*$/gi, '.');
+    
+    // 6. Normalize whitespace
+    sanitized = sanitized.replace(/\s{2,}/g, ' ').trim();
+    
+    // 7. Ensure proper punctuation
+    sanitized = sanitized.replace(/[,:]\s*$/, '');
+    if (sanitized && !sanitized.endsWith('.') && !sanitized.endsWith('!') && !sanitized.endsWith('?')) {
+      sanitized += '.';
+    }
+    
+    return sanitized;
+  }
 }
 
-export default NotificationService.getInstance();
+const serviceInstance = NotificationService.getInstance();
+export default serviceInstance;

@@ -6,7 +6,7 @@ import { useSocket } from '../../../../context/SocketContext';
 import { secureStorage } from '../../../../utils/secureStorage';
 import axios from 'axios';
 import { getApiUrl } from '../../../../utils/networkConfig';
-import notificationService from '../../../../services/notificationService';
+import notificationService, { NotificationService } from '../../../../services/notificationService';
 
 interface Notification {
   id: string;
@@ -164,7 +164,8 @@ export function NotificationPopover() {
     // Join patient's notification room
     socket.emit('notifications:join', { userId: user.id });
     
-    // Join patient-specific queue room to receive call/recall notifications
+    // Join patient-specific appointment and queue rooms to receive updates/notifications
+    socket.emit('appointment:join', { userId: user.id });
     socket.emit('join', { room: `queue:patient:${user.id}` });
 
     // Listen for new notifications
@@ -225,7 +226,8 @@ export function NotificationPopover() {
 
     // Listen for appointment approval notifications
     const handleAppointmentApproved = (data: any) => {
-      const sanitizedMessage = sanitizeNotificationMessage(data.message || 'Your appointment has been approved.');
+      const msg = data?.message || data?.appointment?.message || 'Your appointment has been approved.';
+      const sanitizedMessage = NotificationService.sanitizeMessage(msg);
       
       const notification: Notification = {
         id: `appointment-approved-${Date.now()}`,
@@ -239,7 +241,7 @@ export function NotificationPopover() {
       
       setNotifications(prev => [notification, ...prev]);
       
-      // Show local notification
+      // Show local push notification
       notificationService.scheduleLocalNotification(
         'Appointment Approved! 📅',
         sanitizedMessage,
