@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Alert } from 'react-native';
-import { useNavigation, NavigationContext } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { PatientAppointment, Patient } from '../../types/appointment.types';
 import AppointmentDetailsModalBase, { AppointmentAction } from '../shared/AppointmentDetailsModalBase';
 import ReasonPromptModal from '../shared/ReasonPromptModal';
@@ -23,7 +23,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
   isUpdatingStatus,
   onReschedule
 }) => {
-  const navigation = React.useContext(NavigationContext) as any;
+  const navigation = useNavigation() as any;
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const { patients, selectedPatient, getPrimaryPatient } = usePatient();
@@ -68,54 +68,46 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
     }
   };
 
+  const [showRescheduleConfirm, setShowRescheduleConfirm] = useState(false);
+
   const handleReschedule = async () => {
     if (!appointment) return;
+    setShowRescheduleConfirm(true);
+  };
+
+  const confirmReschedule = async () => {
+    if (!appointment) return;
     
-    Alert.alert(
-      'Reschedule Appointment',
-      'To reschedule, we will cancel your current appointment and help you book a new one. Proceed?',
-      [
-        { text: 'No', style: 'cancel' },
-        { 
-          text: 'Yes, Reschedule', 
-          style: 'default',
-          onPress: async () => {
-            setCancelLoading(true);
-            try {
-              // Cancel current appointment if not already cancelled
-              if (onStatusUpdate && 
-                  appointment.status !== 'CANCELLED' && 
-                  appointment.status !== 'RESCHEDULED' &&
-                  appointment.status !== 'REJECTED') {
-                await onStatusUpdate(appointment.id, 'CANCELLED', 'Rescheduling');
-              }
-              
-              onClose();
-              
-              if (onReschedule) {
-                onReschedule(appointment);
-              } else if (navigation) {
-                // Navigate to booking with pre-filled doctor
-                // We use a timeout to ensure the modal close animation finishes or doesn't conflict
-                setTimeout(() => {
-                  navigation.navigate('PatientBooking' as never, { 
-                    initialDoctor: appointment.doctor,
-                    selectedPatient: patient 
-                  } as any);
-                }, 100);
-              } else {
-                Alert.alert('Error', 'Unable to navigate to booking screen.');
-              }
-              
-            } catch (err) {
-              Alert.alert('Error', 'Failed to initiate rescheduling. Please try again.');
-            } finally {
-              setCancelLoading(false);
-            }
-          }
-        }
-      ]
-    );
+    setShowRescheduleConfirm(false);
+    setCancelLoading(true);
+    try {
+      // Cancel current appointment if not already cancelled - mark as 'RESCHEDULED' so it disappears
+      if (onStatusUpdate && 
+          appointment.status !== 'CANCELLED' && 
+          appointment.status !== 'RESCHEDULED' &&
+          appointment.status !== 'REJECTED') {
+        await onStatusUpdate(appointment.id, 'CANCELLED', 'Rescheduling');
+      }
+      
+      onClose();
+      
+      if (onReschedule) {
+        onReschedule(appointment);
+      } else if (navigation) {
+        // Navigate to booking with pre-filled doctor
+        setTimeout(() => {
+          navigation.navigate('PatientBooking' as never, { 
+            initialDoctor: appointment.doctor,
+            selectedPatient: patient 
+          } as any);
+        }, 100);
+      }
+      
+    } catch (err) {
+      Alert.alert('Error', 'Failed to initiate rescheduling. Please try again.');
+    } finally {
+      setCancelLoading(false);
+    }
   };
 
   const actions = useMemo((): AppointmentAction[] => {
@@ -178,6 +170,18 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
         loading={cancelLoading}
         onCancel={() => !cancelLoading && setShowCancelModal(false)}
         onSubmit={handleCancelAppointment}
+      />
+
+      <ReasonPromptModal
+        visible={showRescheduleConfirm}
+        title="Reschedule Appointment"
+        description="To reschedule, we will cancel your current appointment and help you book a new one. Do you want to proceed?"
+        placeholder="Optional note (e.g. why rescheduling)"
+        loading={cancelLoading}
+        confirmLabel="Yes, Reschedule"
+        cancelLabel="Keep it"
+        onCancel={() => !cancelLoading && setShowRescheduleConfirm(false)}
+        onSubmit={confirmReschedule}
       />
     </>
   );

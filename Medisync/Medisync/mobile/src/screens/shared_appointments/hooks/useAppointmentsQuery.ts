@@ -214,7 +214,19 @@ export function useAppointmentsQuery(
     queryFn: async ({ pageParam = 1 }) => {
       console.log('[useAppointmentsQuery] Fetching data for:', cacheKey, 'Page:', pageParam);
       const limit = pageParam === 1 ? INITIAL_LIMIT : PAGE_SIZE;
-      const response = await appointmentService.getPatientAppointments(filters, pageParam, limit);
+      
+      // Parallel fetch appointments and FILTERED stats for page 1
+      const [response, filteredStats] = await Promise.all([
+        appointmentService.getPatientAppointments(filters, pageParam, limit),
+        pageParam === 1 
+          ? appointmentService.getPatientAppointmentStats({ dateFrom: filters.dateFrom, dateTo: filters.dateTo })
+          : Promise.resolve(null)
+      ]);
+      
+      // Merge filtered stats if we have them
+      if (filteredStats) {
+        response.stats = filteredStats;
+      }
 
       // Save to cache
       const existing = cachedData || (await getCachedData(cacheKey));
@@ -243,7 +255,7 @@ export function useAppointmentsQuery(
 
       return {
         appointments: response.appointments,
-        stats: response.stats,
+        stats: filteredStats || response.stats, // Ensure we return the filtered stats if present
         pagination: response.pagination,
         page: pageParam,
       };
@@ -365,7 +377,8 @@ export function useAppointmentsQuery(
   // Get stats from latest page or cache or global module cache
   const stats = useMemo(() => {
     if (query.data?.pages && query.data.pages.length > 0) {
-      return query.data.pages[query.data.pages.length - 1].stats;
+      // Use stats from FIRST page as it's the one that fetches filtered results
+      return query.data.pages[0].stats;
     }
     return cachedData?.stats || lastKnownStats;
   }, [query.data, cachedData]);

@@ -9,10 +9,11 @@ interface ReasonPromptModalProps {
   loading?: boolean;
   onCancel: () => void;
   onSubmit: (reason: string) => void;
-  confirmLabel?: string; // new prop
+  confirmLabel?: string;
+  cancelLabel?: string;
 }
 
-const ReasonPromptModal: React.FC<ReasonPromptModalProps> = ({ visible, title = 'Enter reason', description, placeholder = 'Reason...', loading = false, onCancel, onSubmit, confirmLabel = 'Confirm' }) => {
+const ReasonPromptModal: React.FC<ReasonPromptModalProps> = ({ visible, title = 'Enter reason', description, placeholder = 'Reason...', loading = false, onCancel, onSubmit, confirmLabel = 'Confirm', cancelLabel = 'Cancel' }) => {
   const [reason, setReason] = useState('');
   const inputRef = useRef<TextInput>(null);
   useEffect(() => { if (visible) setReason(''); }, [visible]);
@@ -59,7 +60,7 @@ const ReasonPromptModal: React.FC<ReasonPromptModalProps> = ({ visible, title = 
             />
             <View style={styles.buttonRow}>
               <TouchableOpacity onPress={onCancel} style={styles.cancelButton} disabled={loading}>
-                <Text style={styles.cancelText}>Cancel</Text>
+                <Text style={styles.cancelText}>{cancelLabel}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => { if (!loading) onSubmit(reason.trim()); }}

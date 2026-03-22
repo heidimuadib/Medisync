@@ -48,7 +48,7 @@ export const AppointmentProvider: React.FC<{ children: ReactNode }> = ({ childre
   const updateAppointment = useCallback((id: string, updates: Partial<PatientAppointment>) => {
     setAppointments(prev => 
       prev.map(apt => 
-        apt.id === id ? { ...apt, ...updates } : apt
+        apt.id === id ? { ...apt, ...updates, _isOptimistic: true, _timestamp: Date.now() } : apt
       )
     );
   }, []);

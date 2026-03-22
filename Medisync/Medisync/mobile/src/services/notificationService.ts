@@ -238,7 +238,9 @@ export class NotificationService {
     // 3. Catch loose time strings (HH:MM or HH:MM AM/PM)
     sanitized = sanitized.replace(/\b\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?\b/gi, '');
     
-    // 4. Remove "Coordinated Time" markers
+    // 4. Remove exact UTC/GMT markers, timezone bracket expressions, and offsets
+    sanitized = sanitized.replace(/\s*\+\d{4}\b/g, ''); // Remove +0000
+    sanitized = sanitized.replace(/\s*\(Coordinated Universal Time\)/gi, '');
     sanitized = sanitized.replace(/Coordinated Time:?.*$/gi, '');
     
     // 5. Cleanup trailing prepositions left at the end

@@ -666,10 +666,32 @@ export const useStaffAppointments = (
 
       setError(null);
 
-      const response = await appointmentService.getStaffAppointments(filters, pageNum, 20);
+      const [response, filteredStats] = await Promise.all([
+        appointmentService.getStaffAppointments(filters, pageNum, 20),
+        (pageNum === 1 || reset) 
+          ? appointmentService.getStaffAppointmentStats(filters.dateFrom, filters.dateTo)
+          : Promise.resolve(null)
+      ]);
       
       if (reset || pageNum === 1) {
         setAppointments(response.appointments);
+        if (filteredStats) {
+          setStats(filteredStats);
+        } else {
+          setStats(response.stats ?? {
+            total: 0,
+            scheduled: 0,
+            completed: 0,
+            cancelled: 0,
+            noShow: 0,
+            inProgress: 0,
+            pending: 0,
+            approved: 0,
+            rejected: 0,
+            todayCount: 0,
+            thisWeekCount: 0,
+          } as any);
+        }
       } else {
         setAppointments(prev => {
           const existingIds = new Set(prev.map(a => a.id));

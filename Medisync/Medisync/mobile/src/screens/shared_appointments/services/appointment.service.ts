@@ -565,6 +565,25 @@ class AppointmentService {
     }
   }
 
+  // Get staff appointment statistics with date filters
+  async getStaffAppointmentStats(dateFrom?: string, dateTo?: string): Promise<AppointmentStats> {
+    try {
+      const headers = await getAuthHeaders();
+      const params = new URLSearchParams();
+      if (dateFrom) params.append('dateFrom', dateFrom);
+      if (dateTo) params.append('dateTo', dateTo);
+      
+      const response = await axios.get<AppointmentStats>(
+        `${this.baseUrl}/staff/appointments/stats?${params.toString()}`,
+        headers
+      );
+
+      return response.data;
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
   // Get pending appointments for approval
   async getPendingAppointments(): Promise<StaffAppointment[]> {
     // Reuse the main staff appointments endpoint with a PENDING status filter.
