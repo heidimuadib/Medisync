@@ -987,8 +987,35 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
       }
     }
     
-    // Send response immediately
-    res.json(result.rows[0]);
+    // Send response with full context
+    if (fullQuery.rows.length > 0) {
+      const appointment = fullQuery.rows[0];
+      const richAppointment = {
+        ...appointment,
+        patient: {
+          id: appointment.patient_id,
+          firstName: appointment.patient_first_name,
+          lastName: appointment.patient_last_name,
+          userId: appointment.patient_user_id,
+          email: appointment.patient_email_from_user || appointment.patient_email_direct,
+          phoneNumber: appointment.patient_phone,
+          dateOfBirth: appointment.patient_date_of_birth,
+          gender: appointment.patient_gender,
+          address: appointment.patient_address,
+          relationshipToUser: appointment.relationship_to_user
+        },
+        doctor: {
+          id: appointment.doctor_id,
+          firstName: appointment.doctor_first_name,
+          lastName: appointment.doctor_last_name,
+          userId: appointment.doctor_user_id,
+          specialization: appointment.doctor_specialization
+        }
+      };
+      res.json(richAppointment);
+    } else {
+      res.json(result.rows[0]);
+    }
   } catch (error: any) {
     console.error('Error updating appointment status:', error);
     res.status(500).json({ message: 'Failed to update appointment status', error: error.message });
@@ -1168,13 +1195,53 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         [primaryPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
       );
 
+      // 🔥 REAL-TIME: Fetch FULL details for emit and response
+      const fullApptQuery = await pool.query(`
+        SELECT 
+          a.*, p.first_name as patient_first_name, p.last_name as patient_last_name, 
+          p.email as patient_email_direct, p.phone_number as patient_phone,
+          p.date_of_birth as patient_date_of_birth, p.gender as patient_gender,
+          p.address as patient_address, p.user_id as patient_user_id,
+          p.relationship_to_user as patient_relationship_to_user,
+          d.first_name as doctor_first_name, d.last_name as doctor_last_name,
+          d.user_id as doctor_user_id, d.specialization as doctor_specialization
+        FROM appointments a
+        JOIN patients p ON a.patient_id = p.id
+        JOIN doctors d ON a.doctor_id = d.id
+        WHERE a.id = $1
+      `, [apptInsert.rows[0].id]);
+      
+      const fullAppt = fullApptQuery.rows[0];
+      const richAppt = {
+        ...fullAppt,
+        patient: {
+          id: fullAppt.patient_id,
+          firstName: fullAppt.patient_first_name,
+          lastName: fullAppt.patient_last_name,
+          userId: fullAppt.patient_user_id,
+          email: fullAppt.patient_email_direct,
+          phoneNumber: fullAppt.patient_phone,
+          dateOfBirth: fullAppt.patient_date_of_birth,
+          gender: fullAppt.patient_gender,
+          address: fullAppt.patient_address,
+          relationshipToUser: fullAppt.patient_relationship_to_user
+        },
+        doctor: {
+          id: fullAppt.doctor_id,
+          firstName: fullAppt.doctor_first_name,
+          lastName: fullAppt.doctor_last_name,
+          userId: fullAppt.doctor_user_id,
+          specialization: fullAppt.doctor_specialization
+        }
+      };
+
       // 🔥 REAL-TIME: Emit appointment created event for primary patient
       const { socketService } = await import('../../../services/socket.service.js');
-      socketService.broadcastAppointmentCreated(apptInsert.rows[0]);
+      socketService.broadcastAppointmentCreated(richAppt);
       
       // 🔥 REAL-TIME: Emit to staff room for real-time dashboard updates
       socketService.emitToRoom('staff:all', 'appointment:staff_created', {
-        ...apptInsert.rows[0],
+        ...richAppt,
         createdBy: 'staff',
         patientType: 'SELF',
         patientName: `${primary_first_name} ${primary_last_name}`,
@@ -1184,7 +1251,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       const { autoJoinQueueIfToday } = await import('../queue/queue.service.js');
       await autoJoinQueueIfToday(apptInsert.rows[0].id);
 
-      return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'SELF' });
+      return res.status(201).json({ success: true, appointment: richAppt, patientType: 'SELF' });
     }
 
     // If appointment is for a dependent
@@ -1231,13 +1298,53 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         [dependentPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
       );
 
+      // 🔥 REAL-TIME: Fetch FULL details for emit and response
+      const fullApptQuery = await pool.query(`
+        SELECT 
+          a.*, p.first_name as patient_first_name, p.last_name as patient_last_name, 
+          p.email as patient_email_direct, p.phone_number as patient_phone,
+          p.date_of_birth as patient_date_of_birth, p.gender as patient_gender,
+          p.address as patient_address, p.user_id as patient_user_id,
+          p.relationship_to_user as patient_relationship_to_user,
+          d.first_name as doctor_first_name, d.last_name as doctor_last_name,
+          d.user_id as doctor_user_id, d.specialization as doctor_specialization
+        FROM appointments a
+        JOIN patients p ON a.patient_id = p.id
+        JOIN doctors d ON a.doctor_id = d.id
+        WHERE a.id = $1
+      `, [apptInsert.rows[0].id]);
+      
+      const fullAppt = fullApptQuery.rows[0];
+      const richAppt = {
+        ...fullAppt,
+        patient: {
+          id: fullAppt.patient_id,
+          firstName: fullAppt.patient_first_name,
+          lastName: fullAppt.patient_last_name,
+          userId: fullAppt.patient_user_id,
+          email: fullAppt.patient_email_direct,
+          phoneNumber: fullAppt.patient_phone,
+          dateOfBirth: fullAppt.patient_date_of_birth,
+          gender: fullAppt.patient_gender,
+          address: fullAppt.patient_address,
+          relationshipToUser: fullAppt.patient_relationship_to_user
+        },
+        doctor: {
+          id: fullAppt.doctor_id,
+          firstName: fullAppt.doctor_first_name,
+          lastName: fullAppt.doctor_last_name,
+          userId: fullAppt.doctor_user_id,
+          specialization: fullAppt.doctor_specialization
+        }
+      };
+
       // 🔥 REAL-TIME: Emit appointment created event for dependent patient
       const { socketService } = await import('../../../services/socket.service.js');
-      socketService.broadcastAppointmentCreated(apptInsert.rows[0]);
+      socketService.broadcastAppointmentCreated(richAppt);
       
       // 🔥 REAL-TIME: Emit to staff room for real-time dashboard updates
       socketService.emitToRoom('staff:all', 'appointment:staff_created', {
-        ...apptInsert.rows[0],
+        ...richAppt,
         createdBy: 'staff',
         patientType: 'DEPENDENT',
         patientName: `${dependent_first_name} ${dependent_last_name}`,
@@ -1247,7 +1354,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       const { autoJoinQueueIfToday } = await import('../queue/queue.service.js');
       await autoJoinQueueIfToday(apptInsert.rows[0].id);
 
-      return res.status(201).json({ success: true, appointment: apptInsert.rows[0], patientType: 'DEPENDENT' });
+      return res.status(201).json({ success: true, appointment: richAppt, patientType: 'DEPENDENT' });
     }
 
     return res.status(400).json({ message: 'Unknown appointment target.' });

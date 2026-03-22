@@ -153,90 +153,98 @@ export const bookAppointment = async (req: Request, res: Response) => {
     const { autoJoinQueueIfToday } = await import('../queue/queue.service.js');
     await autoJoinQueueIfToday(result.id);
     
+    // 🔥 NEW: Fetch FULL appointment details for response and sockets
+    const { pool } = await import('../../../config/database.js');
+    const fullDetails = await pool.query(`
+      SELECT 
+        a.id,
+        a.appointment_date,
+        a.status,
+        a.reason_for_visit,
+        a.created_at,
+        p.id as patient_id,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        p.user_id as patient_user_id,
+        p.email as patient_email_direct,
+        p.phone_number as patient_phone,
+        p.date_of_birth as patient_date_of_birth,
+        p.gender as patient_gender,
+        p.address as patient_address,
+        p.relationship_to_user as patient_relationship_to_user,
+        pu.email as patient_email,
+        d.id as doctor_id,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        d.user_id as doctor_user_id,
+        d.specialization as doctor_specialization
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      LEFT JOIN users pu ON p.user_id = pu.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE a.id = $1
+    `, [result.id]);
+
+    const appointment = fullDetails.rows[0];
+    const richAppointment = {
+      id: appointment.id,
+      appointmentDate: appointment.appointment_date,
+      status: appointment.status,
+      reasonForVisit: appointment.reason_for_visit,
+      createdAt: appointment.created_at,
+      patient: {
+        id: appointment.patient_id,
+        firstName: appointment.patient_first_name,
+        lastName: appointment.patient_last_name,
+        userId: appointment.patient_user_id,
+        email: appointment.patient_email || appointment.patient_email_direct,
+        phoneNumber: appointment.patient_phone,
+        dateOfBirth: appointment.patient_date_of_birth,
+        gender: appointment.patient_gender,
+        address: appointment.patient_address,
+        relationshipToUser: appointment.patient_relationship_to_user
+      },
+      doctor: {
+        id: appointment.doctor_id,
+        firstName: appointment.doctor_first_name,
+        lastName: appointment.doctor_last_name,
+        userId: appointment.doctor_user_id,
+        specialization: appointment.doctor_specialization
+      }
+    };
+
     // Emit real-time appointment creation event
     try {
       const io = (global as any).io;
-      // Removed verbose socket instance logging
-      if (io) {
-        // Get appointment details with patient and doctor info for the event
-        const { pool } = await import('../../../config/database.js');
-        const appointmentDetails = await pool.query(`
-          SELECT 
-            a.id,
-            a.appointment_date,
-            a.status,
-            a.reason_for_visit,
-            a.created_at,
-            p.first_name as patient_first_name,
-            p.last_name as patient_last_name,
-            p.user_id as patient_user_id,
-            d.first_name as doctor_first_name,
-            d.last_name as doctor_last_name,
-            d.user_id as doctor_user_id,
-            d.specialization as doctor_specialization
-          FROM appointments a
-          JOIN patients p ON a.patient_id = p.id
-          JOIN doctors d ON a.doctor_id = d.id
-          WHERE a.id = $1
-        `, [result.id]);
-        
-        if (appointmentDetails.rowCount && appointmentDetails.rowCount > 0) {
-          const appointment = appointmentDetails.rows[0];
-          
-          // Debug log before emitting (pending_approval)
-          // Emit to all connected clients for real-time updates
-          io.to('staff:all').emit('appointment:pending_approval', {
-            appointment: appointment,
-            message: `New appointment pending approval: ${appointment.patient_first_name} ${appointment.patient_last_name} with Dr. ${appointment.doctor_first_name} ${appointment.doctor_last_name}`,
-            timestamp: new Date().toISOString()
-          });
+      if (io && appointment) {
+        // Emit to staff room for approval workflow
+        io.to('staff:all').emit('appointment:pending_approval', {
+          appointment: appointment, // Legacy flat format
+          richAppointment: richAppointment, // Modern nested format
+          message: `New appointment pending approval: ${appointment.patient_first_name} ${appointment.patient_last_name} with Dr. ${appointment.doctor_first_name} ${appointment.doctor_last_name}`,
+          timestamp: new Date().toISOString()
+        });
 
-          // Debug log before emitting (created)
-          io.emit('appointment:created', {
-            appointment: {
-              id: appointment.id,
-              appointmentDate: appointment.appointment_date,
-              status: appointment.status,
-              reasonForVisit: appointment.reason_for_visit,
-              createdAt: appointment.created_at,
-              patient: {
-                firstName: appointment.patient_first_name,
-                lastName: appointment.patient_last_name,
-                userId: appointment.patient_user_id
-              },
-              doctor: {
-                firstName: appointment.doctor_first_name,
-                lastName: appointment.doctor_last_name,
-                userId: appointment.doctor_user_id,
-                specialization: appointment.doctor_specialization
-              }
-            },
-            message: `New appointment booked for ${appointment.patient_first_name} ${appointment.patient_last_name}`,
-            timestamp: new Date().toISOString()
-          });
-          
-          // Emit to specific doctor's room for their dashboard
-          io.to(`doctor:${appointment.doctor_user_id}`).emit('appointment:new_booking', {
-            appointment: appointment,
-            message: `New appointment request from ${appointment.patient_first_name} ${appointment.patient_last_name}`
-          });
-          
-          // Emit to staff room for approval workflow
-          // Emitting appointment:pending_approval to staff:all room
-          io.to('staff:all').emit('appointment:pending_approval', {
-            appointment: appointment,
-            message: `New appointment pending approval: ${appointment.patient_first_name} ${appointment.patient_last_name} with Dr. ${appointment.doctor_first_name} ${appointment.doctor_last_name}`
-          });
-        }
+        // Broadcast to all to update global state
+        io.emit('appointment:created', {
+          appointment: richAppointment,
+          message: `New appointment booked for ${appointment.patient_first_name} ${appointment.patient_last_name}`,
+          timestamp: new Date().toISOString()
+        });
+        
+        // Specific doctor notification
+        io.to(`doctor:${appointment.doctor_user_id}`).emit('appointment:new_booking', {
+          appointment: richAppointment,
+          message: `New appointment request from ${appointment.patient_first_name} ${appointment.patient_last_name}`
+        });
       }
     } catch (socketError) {
       console.error('Socket emission failed for appointment creation:', socketError);
-      // Don't fail the appointment booking if socket emission fails
     }
     
     res.status(201).json({ 
       message: 'Appointment booked successfully', 
-      appointment: result 
+      appointment: richAppointment 
     });
   } catch (error: any) {
     console.error('Error booking appointment:', error);
@@ -263,23 +271,33 @@ export const cancelAppointment = async (req: Request, res: Response) => {
     
     // Get appointment details with patient and doctor info for socket notifications
     const { pool } = await import('../../../config/database.js');
-    const appointmentDetails = await pool.query(`
+    const fullDetails = await pool.query(`
       SELECT 
         a.id,
         a.appointment_date,
-        a.status,
+        a.status as status,
         a.reason_for_visit,
         a.created_at,
         a.updated_at,
+        p.id as patient_id,
         p.first_name as patient_first_name,
         p.last_name as patient_last_name,
         p.user_id as patient_user_id,
+        p.email as patient_email_direct,
+        p.phone_number as patient_phone,
+        p.date_of_birth as patient_date_of_birth,
+        p.gender as patient_gender,
+        p.address as patient_address,
+        p.relationship_to_user as patient_relationship_to_user,
+        pu.email as patient_email,
+        d.id as doctor_id,
         d.first_name as doctor_first_name,
         d.last_name as doctor_last_name,
         d.user_id as doctor_user_id,
         d.specialization as doctor_specialization
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
+      LEFT JOIN users pu ON p.user_id = pu.id
       JOIN doctors d ON a.doctor_id = d.id
       WHERE a.id = $1
     `, [id]);
@@ -287,21 +305,43 @@ export const cancelAppointment = async (req: Request, res: Response) => {
     // Emit socket events for real-time updates
     try {
       const io = (global as any).io;
-      if (io && appointmentDetails.rowCount && appointmentDetails.rowCount > 0) {
-        const appointment = appointmentDetails.rows[0];
-        
+      if (io && fullDetails.rowCount && fullDetails.rowCount > 0) {
+        const appointment = fullDetails.rows[0];
+        const richAppt = {
+          ...appointment,
+          patient: {
+            id: appointment.patient_id,
+            firstName: appointment.patient_first_name,
+            lastName: appointment.patient_last_name,
+            userId: appointment.patient_user_id,
+            email: appointment.patient_email || appointment.patient_email_direct,
+            phoneNumber: appointment.patient_phone,
+            dateOfBirth: appointment.patient_date_of_birth,
+            gender: appointment.patient_gender,
+            address: appointment.patient_address,
+            relationshipToUser: appointment.patient_relationship_to_user
+          },
+          doctor: {
+            id: appointment.doctor_id,
+            firstName: appointment.doctor_first_name,
+            lastName: appointment.doctor_last_name,
+            userId: appointment.doctor_user_id,
+            specialization: appointment.doctor_specialization
+          }
+        };
+
         // Notify patient
         if (appointment.patient_user_id) {
-          io.to(`appointment:patient:${appointment.patient_user_id}`).emit('appointment:updated', { appointment });
+          io.to(`appointment:patient:${appointment.patient_user_id}`).emit('appointment:updated', { appointment: richAppt });
         }
         // Notify doctor
         if (appointment.doctor_user_id) {
-          io.to(`appointment:doctor:${appointment.doctor_user_id}`).emit('appointment:updated', { appointment });
+          io.to(`appointment:doctor:${appointment.doctor_user_id}`).emit('appointment:updated', { appointment: richAppt });
         }
         // Notify staff
-        io.to('staff:all').emit('appointment:updated', { appointment });
+        io.to('staff:all').emit('appointment:updated', { appointment: richAppt });
         // Global broadcast
-        io.emit('appointment:updated', { appointment });
+        io.emit('appointment:updated', { appointment: richAppt });
       }
     } catch (socketError) {
       console.error('Socket emission failed:', socketError);

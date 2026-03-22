@@ -804,7 +804,7 @@ class AppointmentService {
 
     const doctorRaw = raw.doctor || {
       id: raw.doctorId || raw.doctor_id || raw.userId || raw.user_id,
-      userId: raw.doctorId || raw.doctor_id || raw.userId || raw.user_id,
+      userId: raw.doctorId || raw.doctor_id || raw.userId || raw.user_id || raw.doctor_user_id,
       firstName: raw.doctor_first_name || raw.first_name || raw.firstName,
       lastName: raw.doctor_last_name || raw.last_name || raw.lastName,
       specialization: raw.doctor_specialization || raw.specialization,
@@ -831,8 +831,8 @@ class AppointmentService {
       userId: raw.patient.userId || raw.patient.user_id || raw.patient_user_id,
       firstName: raw.patient.firstName || raw.patient.first_name || raw.patient_first_name || raw.first_name || '',
       lastName: raw.patient.lastName || raw.patient.last_name || raw.patient_last_name || raw.last_name || '',
-      email: raw.patient.email || raw.email || '',
-      phoneNumber: raw.patient.phoneNumber || raw.patient.phone_number || raw.phone || '',
+      email: raw.patient.email || raw.patient_email || raw.email || raw.patient_email_direct || '',
+      phoneNumber: raw.patient.phoneNumber || raw.patient.phone_number || raw.patient_phone || raw.phone || '',
       dateOfBirth: raw.patient.dateOfBirth || raw.patient.date_of_birth || raw.patient_date_of_birth || raw.date_of_birth || '',
       gender: raw.patient.gender || raw.patient_gender || raw.gender || '',
       address: raw.patient.address || raw.patient_address || raw.address || '',
@@ -845,6 +845,8 @@ class AppointmentService {
       userId: raw.patient_user_id,
       firstName: raw.patient_first_name || raw.first_name || '',
       lastName: raw.patient_last_name || raw.last_name || '',
+      email: raw.patient_email || raw.email || raw.patient_email_direct || '',
+      phoneNumber: raw.patient_phone || raw.phone || '',
       relationshipToUser: raw.patient_relationship_to_user || 'SELF',
       dateOfBirth: raw.patient_date_of_birth || raw.date_of_birth || '',
       gender: raw.patient_gender || raw.gender || '',
@@ -879,10 +881,10 @@ class AppointmentService {
     const patientRaw = raw.patient || {};
     const patient: Patient = {
       id: patientRaw.id || raw.patientId || raw.patient_id || raw.id,
-      userId: patientRaw.userId || patientRaw.user_id || raw.patient_user_id,
+      userId: patientRaw.userId || patientRaw.user_id || raw.patient_user_id || raw.userId || raw.user_id,
       firstName: patientRaw.firstName || patientRaw.first_name || raw.patient_first_name || raw.first_name || '',
       lastName: patientRaw.lastName || patientRaw.last_name || raw.patient_last_name || raw.last_name || '',
-      email: patientRaw.email || raw.patient_email || raw.email || '',
+      email: patientRaw.email || raw.patient_email || raw.patient_email_direct || raw.patient_email_from_user || raw.email || '',
       phoneNumber: patientRaw.phoneNumber || patientRaw.phone_number || raw.patient_phone || raw.phone || '',
       dateOfBirth: patientRaw.dateOfBirth || patientRaw.date_of_birth || raw.patient_date_of_birth || raw.date_of_birth || '',
       gender: patientRaw.gender || raw.patient_gender || raw.gender || '',
