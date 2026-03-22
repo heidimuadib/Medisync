@@ -788,9 +788,6 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
 
     // Build the update query dynamically
     let updateQuery = 'UPDATE appointments SET status = $1, updated_at = NOW()';
-    if (status === 'APPROVED') {
-      updateQuery += ', was_approved = TRUE';
-    }
     const queryParams = [status, id];
     let paramCount = 1;
 
@@ -1193,8 +1190,8 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       }
       // Use string with ::date cast to avoid timezone issues
       const apptInsert = await pool.query(
-        `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, was_approved, reason_for_visit, created_at, updated_at)
-         VALUES ($1, $2, $3::date, 'APPROVED', TRUE, $4, NOW(), NOW()) RETURNING *`,
+        `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit, created_at, updated_at)
+         VALUES ($1, $2, $3::date, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
         [primaryPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
       );
 
@@ -1297,8 +1294,8 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       }
     // Use string with ::date cast to avoid timezone issues
     const apptInsert = await pool.query(
-      `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, was_approved, reason_for_visit, created_at, updated_at)
-       VALUES ($1, $2, $3::date, 'APPROVED', TRUE, $4, NOW(), NOW()) RETURNING *`,
+      `INSERT INTO appointments (patient_id, doctor_id, appointment_date, status, reason_for_visit, created_at, updated_at)
+       VALUES ($1, $2, $3::date, 'APPROVED', $4, NOW(), NOW()) RETURNING *`,
         [dependentPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
       );
 

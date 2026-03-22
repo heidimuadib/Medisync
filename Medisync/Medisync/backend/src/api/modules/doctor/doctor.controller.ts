@@ -251,7 +251,6 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         a.status,
         a.reason_for_visit,
         a.notes,
-        a.was_approved,
         a.created_at,
         a.updated_at,
         p.id as patient_id,
@@ -289,13 +288,12 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     const queryParams: any[] = [doctorId];
     let paramCount = 1;
     
+    // Default filter: only show approved appointments unless status filter is applied
     if (status) { 
       query += ` AND a.status = $${++paramCount}`; 
       queryParams.push(status); 
     } else {
-      // Doctor should only see: APPROVED, IN_PROGRESS, COMPLETED, NO_SHOW
-      // and CANCELLED only if it was approved first.
-      query += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
+      query += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')`;
     }
     if (dateFrom) { query += ` AND a.appointment_date >= $${++paramCount}`; queryParams.push(dateFrom); }
     if (dateTo) { query += ` AND a.appointment_date <= $${++paramCount}`; queryParams.push(dateTo); }
@@ -522,11 +520,12 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     const countParams: any[] = [doctorId];
     let countParamCount = 1;
     
+    // Default filter: only count approved appointments unless status filter is applied
     if (status) { 
       countQuery += ` AND a.status = $${++countParamCount}`; 
       countParams.push(status); 
     } else {
-      countQuery += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
+      countQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED')`;
     }
     if (dateFrom) { countQuery += ` AND a.appointment_date >= $${++countParamCount}`; countParams.push(dateFrom); }
     if (dateTo) { countQuery += ` AND a.appointment_date <= $${++countParamCount}`; countParams.push(dateTo); }
@@ -575,17 +574,16 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       status: row.status,
       reasonForVisit: row.reason_for_visit,
       notes: row.notes,
-      wasApproved: row.was_approved,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
     let statsQuery = `
       SELECT 
         COUNT(*) as total,
-        0 as pending,
+        COUNT(CASE WHEN a.status = 'PENDING' THEN 1 END) as pending,
         COUNT(CASE WHEN a.status = 'APPROVED' THEN 1 END) as approved,
         COUNT(CASE WHEN a.status = 'COMPLETED' THEN 1 END) as completed,
-        COUNT(CASE WHEN a.status = 'CANCELLED' AND a.was_approved = TRUE THEN 1 END) as cancelled,
+        COUNT(CASE WHEN a.status = 'CANCELLED' THEN 1 END) as cancelled,
         COUNT(CASE WHEN a.status = 'NO_SHOW' THEN 1 END) as no_show,
         COUNT(CASE WHEN a.appointment_date = CURRENT_DATE THEN 1 END) as today_count,
         COUNT(CASE WHEN a.appointment_date >= CURRENT_DATE AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
@@ -597,12 +595,13 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     const statsParams: any[] = [doctorId];
     let statsParamCount = 1;
     
+    // Default filter: only count approved appointments unless status filter is applied
     if (status) { 
       statsQuery += ` AND a.status = $${++statsParamCount}`; 
       statsParams.push(status); 
     } else {
-      // Stats should reflect doctor-relevant appointments
-      statsQuery += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
+      // Include cancelled and rejected so stats always match real appointment statuses
+      statsQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REJECTED')`;
     }
     if (dateFrom) { statsQuery += ` AND a.appointment_date >= $${++statsParamCount}`; statsParams.push(dateFrom); }
     if (dateTo) { statsQuery += ` AND a.appointment_date <= $${++statsParamCount}`; statsParams.push(dateTo); }
