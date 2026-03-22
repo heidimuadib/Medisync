@@ -1,7 +1,7 @@
 import { useQuery, UseQueryResult, useInfiniteQuery, UseInfiniteQueryResult, useQueryClient } from '@tanstack/react-query';
 import { useState, useLayoutEffect, useMemo, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PatientAppointment, PatientAppointmentFilters, AppointmentStats, AppointmentListResponse } from '../types/appointment.types';
+import { PatientAppointment, PatientAppointmentFilters, AppointmentStats, AppointmentListResponse, AppointmentStatus } from '../types/appointment.types';
 import { appointmentService } from '../services/appointment.service';
 import { useAppointmentContext } from '../context/AppointmentContext';
 
@@ -313,27 +313,22 @@ export function useAppointmentsQuery(
     } : undefined,
   });
 
+  // Expose serverAppointments for stats calculation
+  const serverAppointments = useMemo(() => {
+    if (cachedData && cachedData.appointments.length > 0) {
+      return cachedData.appointments;
+    } else if (query.data?.pages && query.data.pages.length > 0) {
+      return query.data.pages.flatMap(page => page.appointments);
+    }
+    return [];
+  }, [query.data, cachedData]);
+
   // Flatten all pages into single appointments array
   // PRIORITIZE cached data for instant display when switching tabs
   const allAppointments = useMemo(() => {
-    let serverAppointments: PatientAppointment[] = [];
-    
-    // If we have cached data, use it FIRST (instant display)
-    // Only use query.data if cache doesn't exist or is incomplete
-    if (cachedData && cachedData.appointments.length > 0) {
-      serverAppointments = cachedData.appointments;
-    } else if (query.data?.pages && query.data.pages.length > 0) {
-      serverAppointments = query.data.pages.flatMap(page => page.appointments);
-    }
-
     // Merge logic:
     // 1. Start with server appointments
-    // 2. Identify optimistic-only items (not yet in server list)
-    // 3. APPLY status updates from context to server items (for instant feedback)
-    
-    // Create a map of context appointments for quick lookup
     const contextMap = new Map(contextAppointments.map(apt => [apt.id, apt]));
-    
     const serverIds = new Set(serverAppointments.map(apt => apt.id));
     
     // Helper to check if an appointment matches the current filters
@@ -365,11 +360,17 @@ export function useAppointmentsQuery(
       !serverIds.has(apt.id) && matchesFilters(apt)
     );
     
-    // Apply context updates to server appointments (for status changes)
     const updatedServerAppointments = serverAppointments.map(apt => {
       const contextApt = contextMap.get(apt.id);
       if (contextApt) {
-        return { ...apt, ...contextApt };
+        // Deep merge to ensure nested patient/doctor info isn't lost
+        return { 
+          ...apt, 
+          ...contextApt,
+          // Preserve patient info if it exists in server but missing in context override
+          patient: contextApt.patient ? { ...(apt.patient || {}), ...contextApt.patient } : apt.patient,
+          doctor: contextApt.doctor ? { ...(apt.doctor || {}), ...contextApt.doctor } : apt.doctor
+        };
       }
       return apt;
     });
@@ -377,46 +378,58 @@ export function useAppointmentsQuery(
     // 5. Final filter to ensure current tab only shows matching items
     // (Crucial if an optimistic update changed a status that no longer fits this tab)
     return [...optimisticOnly, ...updatedServerAppointments].filter(matchesFilters);
-  }, [query.data, cachedData, contextAppointments, filters]);
+  }, [serverAppointments, contextAppointments, filters]);
 
   // Get stats from latest page or cache
   const stats = useMemo(() => {
+    // Determine source of truth for raw counts
+    let baseStats: AppointmentStats;
     if (query.data?.pages && query.data.pages.length > 0) {
-      // Use stats from FIRST page as it's the one that fetches filtered results
-      return query.data.pages[0].stats;
-    }
-    // If we have cached data for THIS month/year, use it
-    if (cachedData?.stats) {
-      return cachedData.stats;
+      baseStats = { ...query.data.pages[0].stats };
+    } else if (cachedData?.stats) {
+      baseStats = { ...cachedData.stats };
+    } else {
+      baseStats = {
+        total: 0, scheduled: 0, completed: 0, cancelled: 0, noShow: 0,
+        inProgress: 0, pending: 0, approved: 0, rejected: 0, todayCount: 0,
+        thisWeekCount: 0, expired: 0, rescheduled: 0,
+      } as AppointmentStats;
     }
 
-    // Default to zeroed stats for a fresh month search
-    // to prevent showing March stats for April
-    return {
-      total: 0,
-      scheduled: 0,
-      completed: 0,
-      cancelled: 0,
-      noShow: 0,
-      inProgress: 0,
-      pending: 0,
-      approved: 0,
-      rejected: 0,
-      todayCount: 0,
-      thisWeekCount: 0,
-      expired: 0
-    } as AppointmentStats;
-  }, [query.data, cachedData, filters]);
+    // ADJUST counts based on optimistic context updates (Crucial for instant feedback)
+    // If we have local status changes, reflect them in the stats immediately
+    const serverMap = new Map(serverAppointments.map(a => [a.id, a]));
+
+    contextAppointments.forEach(contextApt => {
+      const serverApt = serverMap.get(contextApt.id);
+      
+      // If we have an override on an existing server appointment, adjust counts
+      if (serverApt && contextApt.status !== serverApt.status) {
+        // Decrease count for server's old status
+        const oldStatusKey = serverApt.status.toLowerCase() as keyof AppointmentStats;
+        if (typeof baseStats[oldStatusKey] === 'number') {
+          (baseStats[oldStatusKey] as number) = Math.max(0, (baseStats[oldStatusKey] as number) - 1);
+        }
+        
+        // Increase count for new optimistic status
+        const newStatusKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
+        if (typeof baseStats[newStatusKey] === 'number') {
+          (baseStats[newStatusKey] as number) = (baseStats[newStatusKey] as number) + 1;
+        }
+      }
+      
+      // If this is a NEW optimistic booking (not on server yet), increase pending
+      if (!serverApt && contextApt._isOptimistic && contextApt.status === AppointmentStatus.PENDING) {
+        baseStats.pending += 1;
+        baseStats.total += 1;
+      }
+    });
+
+    return baseStats;
+  }, [query.data, cachedData, contextAppointments, serverAppointments, filters]);
 
   // Loading state - NEVER show loading if we have cached data (instant display)
   const isLoading = useMemo(() => {
-    // If we have any appointments (from cache or query), NEVER show loading
-    if (allAppointments.length > 0) return false;
-    // If we have cached data, NEVER show loading (even if query is loading in background)
-    if (cachedData && cachedData.appointments.length > 0) return false;
-    
-    // If we have stats, we still might need to show loading for the LIST if appointments are empty
-    // So we DO NOT return false here based on stats alone.
     
     // Only show loading if no cache AND query is actually loading
     return query.isLoading && !cachedData;

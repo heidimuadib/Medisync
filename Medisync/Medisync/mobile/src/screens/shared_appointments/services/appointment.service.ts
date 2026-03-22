@@ -856,16 +856,18 @@ class AppointmentService {
       canReschedule: raw.canReschedule ?? raw.can_reschedule,
       canCheckIn: raw.canCheckIn ?? raw.can_check_in,
       patient: raw.patient ? {
-        first_name: raw.patient.first_name,
-        middle_name: raw.patient.middle_name,
-        last_name: raw.patient.last_name,
-        relationship_to_user: raw.patient.relationship_to_user,
-        date_of_birth: raw.patient.date_of_birth,
-        gender: raw.patient.gender,
+        firstName: raw.patient.firstName || raw.patient.first_name || raw.patient_first_name,
+        lastName: raw.patient.lastName || raw.patient.last_name || raw.patient_last_name,
+        first_name: raw.patient.firstName || raw.patient.first_name || raw.patient_first_name,
+        last_name: raw.patient.lastName || raw.patient.last_name || raw.patient_last_name,
+        middle_name: raw.patient.middle_name || raw.patient.middleName,
+        relationship_to_user: raw.patient.relationship_to_user || raw.patient.relationshipToUser || raw.patient_relationship_to_user || 'SELF',
+        date_of_birth: raw.patient.date_of_birth || raw.patient.dateOfBirth || raw.patient_date_of_birth,
+        gender: raw.patient.gender || raw.patient_gender,
         address: raw.patient.address || raw.address || raw.patient_address,
-        primaryUserFirstName: raw.patient.primary_user_first_name,
-        primaryUserLastName: raw.patient.primary_user_last_name
-      } : undefined,
+        primaryUserFirstName: raw.patient.primaryUserFirstName || raw.patient.primary_user_first_name || raw.primary_user_first_name,
+        primaryUserLastName: raw.patient.primaryUserLastName || raw.patient.primary_user_last_name || raw.primary_user_last_name
+      } as any : undefined,
     };
   };
 
