@@ -251,6 +251,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         a.status,
         a.reason_for_visit,
         a.notes,
+        a.was_approved,
         a.created_at,
         a.updated_at,
         p.id as patient_id,

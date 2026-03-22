@@ -86,6 +86,7 @@ export interface BaseAppointment {
   checkInTime?: string;
   consultationStartTime?: string;
   consultationEndTime?: string;
+  was_approved?: boolean;
 }
 
 // Doctor appointment interface (from doctor's perspective)

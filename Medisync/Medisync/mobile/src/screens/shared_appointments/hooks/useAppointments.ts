@@ -494,10 +494,18 @@ export const useDoctorAppointments = (
       });
     }
 
-    // Filter out pending appointments for doctors - only show approved ones
-    filtered = filtered.filter(appointment => 
-      appointment.status !== 'PENDING' && appointment.status !== 'REJECTED'
-    );
+    // Filter out pending/rejected appointments for doctors, and only show cancelled if they were once approved
+    filtered = filtered.filter(appointment => {
+      // Doctors NEVER see Pending or Rejected
+      if (appointment.status === 'PENDING' || appointment.status === 'REJECTED') {
+        return false;
+      }
+      // Doctors ONLY see Cancelled if was_approved is explicitly true
+      if (appointment.status === 'CANCELLED' && appointment.was_approved !== true) {
+        return false;
+      }
+      return true;
+    });
 
     // Apply client-side filters if needed
     if (filters.patientName) {

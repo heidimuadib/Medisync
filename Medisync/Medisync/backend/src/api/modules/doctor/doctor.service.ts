@@ -9,7 +9,8 @@ export const getDoctorAppointments = async (doctorUserId: string) => {
       p.last_name as patient_last_name,
       a.appointment_time,
       a.reason_for_visit,
-      a.status
+      a.status,
+      a.was_approved
     FROM appointments a
     JOIN patients p ON a.patient_id = p.id
     JOIN doctors d ON a.doctor_id = d.id
@@ -24,6 +25,7 @@ export const getDoctorAppointments = async (doctorUserId: string) => {
     appointmentTime: new Date(`1970-01-01T${row.appointment_time}`).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     reason: row.reason_for_visit,
     status: row.status,
+    was_approved: row.was_approved,
   }));
 };
 
@@ -139,7 +141,8 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       primary_patient.phone_number as primary_user_phone,
       primary_patient.address as primary_user_address,
       primary_patient.date_of_birth as primary_user_dob,
-      primary_patient.gender as primary_user_gender
+      primary_patient.gender as primary_user_gender,
+      a.was_approved
     FROM appointments a
     JOIN patients p ON a.patient_id = p.id
     LEFT JOIN users u ON p.user_id = u.id
@@ -296,6 +299,7 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
     status: row.status,
     reasonForVisit: row.reason_for_visit,
     notes: row.notes,
+    was_approved: row.was_approved,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -309,6 +313,7 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
       a.status,
       a.reason_for_visit,
       a.notes,
+      a.was_approved,
       a.created_at,
       a.updated_at,
       p.id as patient_id,
@@ -490,6 +495,7 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
     status: row.status,
     reasonForVisit: row.reason_for_visit,
     notes: row.notes,
+    was_approved: row.was_approved,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));

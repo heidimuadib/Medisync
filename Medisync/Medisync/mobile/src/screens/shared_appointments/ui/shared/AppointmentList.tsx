@@ -35,6 +35,19 @@ const EmptyState = memo(({ filters, activeTab }: { filters?: AppointmentFilters;
           title: 'No Past Appointments',
           message: 'Your appointment history will appear here once you complete appointments.',
         };
+      case 'no_show':
+      case 'no_shows':
+        return {
+          icon: '👤',
+          title: 'No "No Shows"',
+          message: 'Great! All your patients have been showing up for their appointments.',
+        };
+      case 'cancelled':
+        return {
+          icon: '❌',
+          title: 'No Cancelled Appointments',
+          message: 'You have no cancelled appointments to display.',
+        };
       default:
         return {
           icon: '🗓️',

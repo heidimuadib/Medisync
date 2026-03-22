@@ -770,6 +770,7 @@ class AppointmentService {
       status: (raw.status || raw.appointment_status || AppointmentStatus.SCHEDULED) as AppointmentStatus,
       reasonForVisit: raw.reasonForVisit || raw.reason_for_visit || raw.reason,
       notes: raw.notes,
+      was_approved: raw.was_approved,
       createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),
       updatedAt: raw.updatedAt || raw.updated_at || new Date().toISOString(),
       queueNumber: raw.queueNumber ?? raw.queue_number,
