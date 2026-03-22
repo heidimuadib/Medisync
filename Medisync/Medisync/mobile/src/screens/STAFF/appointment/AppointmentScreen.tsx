@@ -319,7 +319,13 @@ export default function StaffAppointmentScreen() {
               userRole={UserRole.STAFF}
               variant="compact"
               onStatPress={handleStatPress}
-              activeTab={filters.status || 'total'}
+              activeTab={
+                filters.status === AppointmentStatus.PENDING ? 'pending' :
+                filters.status === AppointmentStatus.APPROVED ? 'approved' :
+                filters.status === 'REJECTED,CANCELLED' ? 'rejected,cancelled' :
+                (filters.dateFrom === new Date().toISOString().split('T')[0] && filters.dateTo === new Date().toISOString().split('T')[0]) ? 'today' :
+                !filters.status ? 'total' : 'other'
+              }
             />
           </View>
 

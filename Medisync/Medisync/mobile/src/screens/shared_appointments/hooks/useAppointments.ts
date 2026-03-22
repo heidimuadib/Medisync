@@ -739,10 +739,9 @@ export const useStaffAppointments = (
 
       setError(null);
 
-      // We ALWAYS want the stats header to show the month's totals
-      // based on the year and month currently selected in the filters.
-      let statsDateFrom = filters.dateFrom;
-      let statsDateTo = filters.dateTo;
+      // Broad stats fetch (Header Cards)
+      let statsDateFrom = filters.dateFrom || new Date().toISOString().split('T')[0];
+      let statsDateTo = filters.dateTo || new Date().toISOString().split('T')[0];
       
       if (statsDateFrom && statsDateFrom.includes('-')) {
         const [year, month] = statsDateFrom.split('-');
@@ -761,8 +760,8 @@ export const useStaffAppointments = (
       
       if (reset || pageNum === 1) {
         setAppointments(response.appointments);
-        // CRITICAL: Only update the header stats if we have broadly fetched month-wide data.
-        // DO NOT fallback to response.stats (which are filtered by 'Today' or other filters).
+        // CRITICAL: ONLY update header stats from the broad month-wide fetch.
+        // DO NOT use response.stats here, as those are filtered by the current list view (e.g. 'Today').
         if (filteredStats) {
           setStats(filteredStats);
         }
