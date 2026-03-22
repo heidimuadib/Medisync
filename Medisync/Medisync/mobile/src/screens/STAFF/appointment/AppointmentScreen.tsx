@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStaffAppointments } from '../../shared_appointments/hooks/useAppointments';
 import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
 import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
+import { useAppointmentContext } from '../../shared_appointments/context';
 import { StaffAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../shared_appointments/types/appointment.types';
 import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent } from '../../shared_appointments/ui/shared';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
@@ -23,6 +24,7 @@ export default function StaffAppointmentScreen() {
   const { connectSocket, isConnected, socket } = useSocket();
   const { user } = useAuth();
   const { showToast } = useToast();
+  const { updateAppointment } = useAppointmentContext();
   // Ensure socket connection
   React.useEffect(() => {
     connectSocket();
@@ -144,17 +146,20 @@ export default function StaffAppointmentScreen() {
     switch (action) {
       case 'approve':
         await approveAppointment(staffAppointment.id);
+        updateAppointment(staffAppointment.id, { status: AppointmentStatus.APPROVED } as any);
         showToast('Appointment approved successfully.', 'success');
         refreshAppointments();
         loadOverallStats();
         break;
       case 'reject':
         await rejectWithReason(staffAppointment);
+        updateAppointment(staffAppointment.id, { status: AppointmentStatus.REJECTED } as any);
         refreshAppointments();
         loadOverallStats();
         break;
       case 'cancel':
         await cancelWithReason(staffAppointment);
+        updateAppointment(staffAppointment.id, { status: AppointmentStatus.CANCELLED } as any);
         refreshAppointments();
         loadOverallStats();
         break;
@@ -167,7 +172,7 @@ export default function StaffAppointmentScreen() {
         loadOverallStats();
         break;
     }
-  }, [approveAppointment, rejectWithReason, cancelWithReason, addNotesWithInput, handleAppointmentPress, refreshAppointments, loadOverallStats, showToast]);
+  }, [approveAppointment, rejectWithReason, cancelWithReason, addNotesWithInput, handleAppointmentPress, refreshAppointments, loadOverallStats, showToast, updateAppointment]);
 
   const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string, reason?: string) => {
     console.log('🔵 handleStatusUpdate triggered:', { appointmentId, newStatus, reason });
@@ -175,6 +180,7 @@ export default function StaffAppointmentScreen() {
     try {
       if (newStatus === 'APPROVED') {
         await approveAppointment(appointmentId);
+        updateAppointment(appointmentId, { status: AppointmentStatus.APPROVED } as any);
         showToast('Appointment approved successfully.', 'success');
         await Promise.all([refreshAppointments(), loadOverallStats()]);
         handleCloseModal();
@@ -186,11 +192,13 @@ export default function StaffAppointmentScreen() {
         setShowRejectModal(true);
       } else if (newStatus === 'CANCELLED') {
         await cancelAppointment(appointmentId, reason);
+        updateAppointment(appointmentId, { status: AppointmentStatus.CANCELLED } as any);
         showToast('Appointment cancelled successfully.', 'success');
         await Promise.all([refreshAppointments(), loadOverallStats()]);
         handleCloseModal();
       } else {
         await updateStatus(appointmentId, newStatus as any);
+        updateAppointment(appointmentId, { status: newStatus as AppointmentStatus } as any);
         showToast(`Status updated to ${newStatus.toLowerCase()} successfully.`, 'success');
         await Promise.all([refreshAppointments(), loadOverallStats()]);
         handleCloseModal();
@@ -200,7 +208,7 @@ export default function StaffAppointmentScreen() {
     } finally {
       setIsUpdatingStatus(null);
     }
-  }, [approveAppointment, cancelAppointment, updateStatus, handleCloseModal, refreshAppointments, loadOverallStats, showToast]);
+  }, [approveAppointment, cancelAppointment, updateStatus, handleCloseModal, refreshAppointments, loadOverallStats, showToast, updateAppointment]);
 
   const handleFiltersChange = useCallback((newFilters: AppointmentFilters) => {
     setFilters(newFilters);
@@ -414,6 +422,7 @@ export default function StaffAppointmentScreen() {
           setRejectLoading(true);
           try {
             await rejectAppointment(pendingRejectId, reason || 'Rejected by staff');
+            updateAppointment(pendingRejectId, { status: AppointmentStatus.REJECTED } as any);
             showToast('Appointment rejected successfully.', 'success');
             setShowRejectModal(false);
             setRejectReason('');
