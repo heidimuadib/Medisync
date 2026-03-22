@@ -123,14 +123,17 @@ export const useConfirmBooking = (
         throw new Error((result as any)?.message || 'Booking failed');
       }
       
-      // Auto-join to queue if appointment is for today
+      // Auto-join to queue ONLY if appointment is for today AND is APPROVED
+      // Patient-booked appointments start as PENDING (need staff approval first)
+      // Staff-created appointments are auto-approved by the backend, so they will pass this check
       const appointment = (result as any)?.appointment;
       if (appointment && appointment.appointmentDate) {
         const appointmentDate = new Date(appointment.appointmentDate);
         const today = new Date();
         const isToday = appointmentDate.toDateString() === today.toDateString();
+        const isApproved = appointment.status === 'APPROVED';
         
-        if (isToday && appointment.doctor && appointment.doctor.userId) {
+        if (isToday && isApproved && appointment.doctor && appointment.doctor.userId) {
           // Import joinWalkInQueueAsStaff dynamically to avoid circular imports
           const { joinWalkInQueueAsStaff } = await import('../../shared_queueing/services/queue.service');
           
