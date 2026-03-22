@@ -492,12 +492,12 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     // Robust name resolution for patient
     const pFN = patient?.firstName || (patient as any)?.first_name || '';
     const pLN = patient?.lastName || (patient as any)?.last_name || '';
-    const fullName = `${pFN} ${pLN}`.trim() || 'Patient';
+    const patientFullName = `${pFN} ${pLN}`.trim() || 'Patient';
 
     // Robust name resolution for doctor
     const dFN = staffAppointment.doctor?.firstName || (staffAppointment.doctor as any)?.first_name || '';
     const dLN = staffAppointment.doctor?.lastName || (staffAppointment.doctor as any)?.last_name || '';
-    const doctorName = `${dFN} ${dLN}`.trim() || 'Doctor';
+    const doctorFullName = `Dr. ${dFN} ${dLN}`.trim() || 'Doctor';
 
     const relationship = patient?.relationshipToUser || (patient as any)?.relationship_to_user || '';
     const isSelf = !relationship || relationship.toUpperCase() === 'SELF';
@@ -568,7 +568,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                 fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui',
                 flex: 1
               }}>
-                Dr. {doctorName}
+                {doctorFullName}
               </Text>
               {/* Status pill on right side */}
               <View style={{
@@ -660,7 +660,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               letterSpacing: 0.1,
               fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui'
             }}>
-              {fullName}
+              {patientFullName}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>

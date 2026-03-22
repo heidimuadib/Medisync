@@ -885,7 +885,13 @@ export const useStaffAppointments = (
     const merged = appointments.map(apt => {
       const contextApt = contextMap.get(apt.id);
       if (contextApt) {
-        return { ...apt, ...contextApt } as StaffAppointment;
+        // Build merged object carefully - don't let empty fields from context overwrite good server data
+        const result = { ...apt, ...contextApt };
+        // If context has an empty patient (from slim normalization), keep the server's patient
+        if (contextApt.patient && (!contextApt.patient.firstName && !contextApt.patient.lastName)) {
+          result.patient = apt.patient;
+        }
+        return result as StaffAppointment;
       }
       return apt;
     });

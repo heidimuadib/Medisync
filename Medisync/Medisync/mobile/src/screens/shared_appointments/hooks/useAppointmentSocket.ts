@@ -2,7 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { useSocket } from '../../../context/SocketContext';
 import { useAppointmentContext } from '../context';
 import { useAuth } from '../../../context/AuthContext';
-import { UserRole } from '../types/appointment.types';
+import { UserRole, AppointmentStatus } from '../types/appointment.types';
 import { appointmentService } from '../services/appointment.service';
 
 export const useAppointmentSocket = (onRefresh?: () => void) => {
@@ -50,8 +50,15 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     console.log('🛑 Socket: Appointment Cancelled:', data);
     const apt = data?.appointment || data;
     if (apt?.id) {
-      const normalized = getNormalizedApt(apt) || apt;
-      updateAppointment(normalized.id, { ...normalized, status: 'CANCELLED' });
+      // If message has patient data, normalize it. Otherwise just update status
+      // to avoid wiping out existing details in the context.
+      const hasPatientData = !!(apt.patient || apt.patient_first_name || apt.first_name);
+      if (hasPatientData) {
+        const normalized = getNormalizedApt(apt) || apt;
+        updateAppointment(normalized.id, { ...normalized, status: AppointmentStatus.CANCELLED });
+      } else {
+        updateAppointment(apt.id, { status: AppointmentStatus.CANCELLED });
+      }
     }
     contextRefreshAppointments();
     onRefresh?.();
@@ -59,14 +66,9 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
 
   const handleNewBooking = useCallback((data: any) => {
     console.log('🆕 Socket: New Booking:', data);
-    const apt = data?.appointment || data;
-    if (apt?.id) {
-      const normalized = getNormalizedApt(apt) || apt;
-      updateAppointment(normalized.id, normalized);
-    }
     contextRefreshAppointments();
     onRefresh?.();
-  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
+  }, [contextRefreshAppointments, onRefresh]);
 
   const handlePendingApproval = useCallback((data: any) => {
     contextRefreshAppointments();
@@ -78,6 +80,42 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     contextRefreshAppointments();
     onRefresh?.();
   }, [contextRefreshAppointments, onRefresh]);
+
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    const userRole = user?.role;
+
+    // Room management
+    if (userRole === UserRole.STAFF) {
+      socket.emit('join', 'staff');
+      socket.emit('join', 'appointments');
+      socket.emit('join', 'staff:all');
+    } else if (userRole === UserRole.PATIENT) {
+      socket.emit('join', 'patient');
+    }
+
+    // Appointment events
+    socket.on('appointment:updated', handleAppointmentUpdated);
+    socket.on('appointment:status_changed', handleAppointmentUpdated);
+    socket.on('appointment:cancelled', handleAppointmentCancelled);
+    socket.on('appointment:cancel', handleAppointmentCancelled);
+    socket.on('appointment:cancelled_by_patient', handleAppointmentCancelled);
+    socket.on('appointment:patient_cancelled', handleAppointmentCancelled);
+    socket.on('appointment:new', handleNewBooking);
+    socket.on('booking:new', handleNewBooking);
+
+    return () => {
+      socket.off('appointment:updated', handleAppointmentUpdated);
+      socket.off('appointment:status_changed', handleAppointmentUpdated);
+      socket.off('appointment:cancelled', handleAppointmentCancelled);
+      socket.off('appointment:cancel', handleAppointmentCancelled);
+      socket.off('appointment:cancelled_by_patient', handleAppointmentCancelled);
+      socket.off('appointment:patient_cancelled', handleAppointmentCancelled);
+      socket.off('appointment:new', handleNewBooking);
+      socket.off('booking:new', handleNewBooking);
+    };
+  }, [socket, isConnected, user?.role, handleAppointmentUpdated, handleAppointmentCancelled, handleNewBooking]);
 
   useEffect(() => {
     if (!socket || !isConnected || !user?.id) return;
