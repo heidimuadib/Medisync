@@ -917,18 +917,40 @@ export const useStaffAppointments = (
     const baseStats = { ...stats };
     const serverMap = new Map(appointments.map(a => [a.id, a]));
     
+    // Helper to check if a new appointment falls within the current master scope
+    const isWithinScope = (aptDate: string) => {
+      if (!statsScope?.dateFrom || !statsScope?.dateTo) return true; // All Months/Overall
+      return aptDate >= statsScope.dateFrom && aptDate <= statsScope.dateTo;
+    };
+
     contextAppointments.forEach(contextApt => {
       const serverApt = serverMap.get(contextApt.id);
-      if (serverApt && contextApt.status !== serverApt.status) {
-        const oldKey = serverApt.status.toLowerCase() as keyof AppointmentStats;
-        const newKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
-        if (typeof baseStats[oldKey] === 'number') baseStats[oldKey] = Math.max(0, (baseStats[oldKey] as number) - 1);
-        if (typeof baseStats[newKey] === 'number') baseStats[newKey] = (baseStats[newKey] as number) + 1;
+      
+      if (serverApt) {
+        if (contextApt.status !== serverApt.status) {
+          const oldKey = serverApt.status.toLowerCase() as keyof AppointmentStats;
+          const newKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
+          if (typeof baseStats[oldKey] === 'number') baseStats[oldKey] = Math.max(0, (baseStats[oldKey] as number) - 1);
+          if (typeof baseStats[newKey] === 'number') baseStats[newKey] = (baseStats[newKey] as number) + 1;
+        }
+      } else if (isWithinScope(contextApt.appointmentDate)) {
+        // NEW Appointment (optimistic/socket) - not in the server fetch yet
+        baseStats.total = (baseStats.total || 0) + 1;
+        const statusKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
+        if (typeof baseStats[statusKey] === 'number') {
+          baseStats[statusKey] = (baseStats[statusKey] as number) + 1;
+        }
+        
+        // Special case for today count
+        const nowStr = new Date().toISOString().split('T')[0];
+        if (contextApt.appointmentDate === nowStr) {
+          baseStats.todayCount = (baseStats.todayCount || 0) + 1;
+        }
       }
     });
     
     return baseStats;
-  }, [stats, contextAppointments, appointments]);
+  }, [stats, contextAppointments, appointments, statsScope]);
 
   return {
     appointments: allAppointments,
