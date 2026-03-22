@@ -405,19 +405,7 @@ export async function getPatientByEmail(email: string) {
  */
 export const checkAndExpireAppointments = async () => {
   try {
-    // 1. Ensure EXPIRED and RESCHEDULED status exists in enum (Lazy Migration)
-    try {
-      await pool.query("ALTER TYPE appointment_status ADD VALUE IF NOT EXISTS 'EXPIRED'");
-      await pool.query("ALTER TYPE appointment_status ADD VALUE IF NOT EXISTS 'RESCHEDULED'");
-      await pool.query("ALTER TYPE appointment_status ADD VALUE IF NOT EXISTS 'SCHEDULED'");
-    } catch (err: any) {
-      // Ignore if it fails (likely exists or permission issue), log warning
-      if (!err.message.includes('already exists') && !err.message.includes('not exist')) {
-        console.warn('[Auto-Status] Note: Could not add enum values:', err.message);
-      }
-    }
-
-    // 2. PENDING -> EXPIRED
+    // 1. PENDING -> EXPIRED
     const expiredResult = await pool.query(`
       UPDATE appointments 
       SET status = 'EXPIRED', updated_at = NOW()

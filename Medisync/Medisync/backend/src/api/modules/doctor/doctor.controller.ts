@@ -443,7 +443,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
              WHERE user_id IS NULL
              AND relationship_to_user = 'SELF'
              AND email IS NOT NULL
-             AND DATE(created_at) = DATE($1)
+             AND created_at::date = $1::date
              ORDER BY created_at DESC
              LIMIT 5`,
             [row.created_at]
