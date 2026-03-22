@@ -5,8 +5,8 @@ import { PatientAppointment, PatientAppointmentFilters, AppointmentStats, Appoin
 import { appointmentService } from '../services/appointment.service';
 import { useAppointmentContext } from '../context/AppointmentContext';
 
-const INITIAL_LIMIT = 2; // Only fetch 2 items initially (minimal, instant load)
-const PAGE_SIZE = 10; // Load 10 more when scrolling
+const INITIAL_LIMIT = 5; // Use a reasonable limit to prevent cache truncation bugs during invalidation sweeps
+const PAGE_SIZE = 10;
 
 const CACHE_KEY_PREFIX = 'patient_appointments_';
 const CACHE_EXPIRY_MS = 1000 * 60 * 5; // 5 minutes cache
@@ -23,7 +23,7 @@ interface CachedData {
 // Module-level stats cache to prevent flickering across tabs
 let lastKnownStats: AppointmentStats = {
   total: 0, scheduled: 0, completed: 0, cancelled: 0, noShow: 0,
-  inProgress: 0, pending: 0, approved: 0, rejected: 0, 
+  inProgress: 0, pending: 0, approved: 0, rejected: 0,
   expired: 0, rescheduled: 0,
   todayCount: 0, thisWeekCount: 0,
 };
@@ -74,12 +74,12 @@ async function getCachedData(cacheKey: string): Promise<CachedData | undefined> 
 
     // Store in memory cache
     memoryCache.set(cacheKey, data);
-    
+
     // Update global stats if available
     if (data.stats && data.stats.total > 0) {
       lastKnownStats = data.stats;
     }
-    
+
     return data;
   } catch {
     return undefined;
@@ -91,7 +91,7 @@ async function saveToCache(cacheKey: string, data: Partial<CachedData>, existing
   try {
     const timestamp = Date.now();
     const stats = data.stats || existing?.stats || lastKnownStats;
-    
+
     // Update global stats
     if (stats.total > 0) {
       lastKnownStats = stats;
@@ -141,7 +141,7 @@ export function useAppointmentsQuery(
 ): UseAppointmentsQueryReturn {
   // Get query client for invalidation
   const queryClient = useQueryClient();
-  
+
   // Get context for optimistic updates and socket refresh callbacks
   const { appointments: contextAppointments, setRefreshCallback, clearStaleAppointments } = useAppointmentContext();
 
@@ -167,7 +167,7 @@ export function useAppointmentsQuery(
   // Only use state for AsyncStorage-loaded data
   const [asyncCachedData, setAsyncCachedData] = useState<{ key: string, data: CachedData } | undefined>(undefined);
   const [cacheLoaded, setCacheLoaded] = useState(!!syncCachedData);
-  
+
   // Prefer sync cache (memory) > async cache (AsyncStorage) (ONLY if key matches) > undefined
   const cachedData = syncCachedData || (asyncCachedData?.key === cacheKey ? asyncCachedData.data : undefined);
 
@@ -192,7 +192,7 @@ export function useAppointmentsQuery(
           // Also update memory cache for next time
           memoryCache.set(cacheKey, data);
         } else {
-           console.log('[useAppointmentsQuery] No async cache for:', cacheKey);
+          console.log('[useAppointmentsQuery] No async cache for:', cacheKey);
         }
       })
       .catch(() => {
@@ -214,20 +214,20 @@ export function useAppointmentsQuery(
     queryFn: async ({ pageParam = 1 }) => {
       console.log('[useAppointmentsQuery] Fetching data for:', cacheKey, 'Page:', pageParam);
       const limit = pageParam === 1 ? INITIAL_LIMIT : PAGE_SIZE;
-      
+
       // Parallel fetch appointments and FILTERED stats for page 1
       // Use .catch to prevent the whole screen from failing if stats endpoint is missing or slow
       const [response, filteredStats] = await Promise.all([
         appointmentService.getPatientAppointments(filters, pageParam, limit),
-        pageParam === 1 
+        pageParam === 1
           ? appointmentService.getPatientAppointmentStats({ dateFrom: filters.dateFrom, dateTo: filters.dateTo })
-              .catch(err => {
-                console.warn('[useAppointmentsQuery] Could not fetch filtered stats:', err.message);
-                return null;
-              })
+            .catch(err => {
+              console.warn('[useAppointmentsQuery] Could not fetch filtered stats:', err.message);
+              return null;
+            })
           : Promise.resolve(null)
       ]);
-      
+
       // Merge filtered stats if we have them
       if (filteredStats) {
         // SAFETY NET: If the broad stats fetch returned 0 but our newly fetched 
@@ -252,7 +252,7 @@ export function useAppointmentsQuery(
       const mergedAppointments = pageParam === 1
         ? response.appointments
         : mergeAppointments(existing?.appointments || [], response.appointments);
-      
+
       await saveToCache(
         cacheKey,
         {
@@ -344,16 +344,16 @@ export function useAppointmentsQuery(
     // 1. Start with server appointments
     const contextMap = new Map(contextAppointments.map(apt => [apt.id, apt]));
     const serverIds = new Set(serverAppointments.map(apt => apt.id));
-    
+
     // Helper to check if an appointment matches the current filters
     const matchesFilters = (apt: PatientAppointment) => {
       // 1. Status Filter
       if (filters.status) {
         const statusFilter = filters.status;
-        const allowedStatuses = Array.isArray(statusFilter) 
-          ? statusFilter 
+        const allowedStatuses = Array.isArray(statusFilter)
+          ? statusFilter
           : (typeof statusFilter === 'string' ? statusFilter.split(',').map(s => s.trim()) : [statusFilter]);
-        
+
         if (!allowedStatuses.includes(apt.status)) {
           return false;
         }
@@ -366,14 +366,14 @@ export function useAppointmentsQuery(
       // 3. Show Upcoming/Past
       const today = new Date().toISOString().split('T')[0];
       if (filters.showUpcoming && apt.appointmentDate < today) return false;
-      
+
       return true;
     };
 
-    const optimisticOnly = contextAppointments.filter(apt => 
+    const optimisticOnly = contextAppointments.filter(apt =>
       !serverIds.has(apt.id) && matchesFilters(apt)
     );
-    
+
     const updatedServerAppointments = serverAppointments.map(apt => {
       const contextApt = contextMap.get(apt.id);
       if (contextApt) {
@@ -382,12 +382,12 @@ export function useAppointmentsQuery(
         // A blind spread { ...apt, ...contextApt } would set patient/doctor to undefined,
         // wiping out the server's complete data. Only merge specific fields.
         const result = { ...apt };
-        
+
         // Only overwrite status if context has one
         if (contextApt.status) result.status = contextApt.status;
         if (contextApt.notes !== undefined) result.notes = contextApt.notes;
         if (contextApt.reasonForVisit !== undefined) result.reasonForVisit = contextApt.reasonForVisit;
-        
+
         // Only overwrite patient if context actually has meaningful patient data
         if (contextApt.patient && (contextApt.patient.firstName || contextApt.patient.lastName || contextApt.patient.email)) {
           result.patient = { ...(apt.patient || {}), ...contextApt.patient } as any;
@@ -396,12 +396,12 @@ export function useAppointmentsQuery(
         if (contextApt.doctor && ((contextApt.doctor as any).firstName || (contextApt.doctor as any).lastName)) {
           result.doctor = { ...(apt.doctor || {}), ...contextApt.doctor } as any;
         }
-        
+
         return result;
       }
       return apt;
     });
-    
+
     // 5. Final filter to ensure current tab only shows matching items
     // (Crucial if an optimistic update changed a status that no longer fits this tab)
     return [...optimisticOnly, ...updatedServerAppointments].filter(matchesFilters);
@@ -435,7 +435,7 @@ export function useAppointmentsQuery(
 
     contextAppointments.forEach(contextApt => {
       const serverApt = serverMap.get(contextApt.id);
-      
+
       // If we have an override on an existing server appointment, adjust counts
       if (serverApt && contextApt.status !== serverApt.status) {
         // Decrease count for server's old status
@@ -443,14 +443,14 @@ export function useAppointmentsQuery(
         if (typeof baseStats[oldStatusKey] === 'number') {
           (baseStats[oldStatusKey] as number) = Math.max(0, (baseStats[oldStatusKey] as number) - 1);
         }
-        
+
         // Increase count for new optimistic status
         const newStatusKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
         if (typeof baseStats[newStatusKey] === 'number') {
           (baseStats[newStatusKey] as number) = (baseStats[newStatusKey] as number) + 1;
         }
       }
-      
+
       // If this is a NEW optimistic booking (not on server yet), increase pending
       if (!serverApt && contextApt._isOptimistic && contextApt.status === AppointmentStatus.PENDING) {
         // Only increase stats if the new appointment actually belongs in the currently viewed month
@@ -466,7 +466,7 @@ export function useAppointmentsQuery(
 
   // Loading state - NEVER show loading if we have cached data (instant display)
   const isLoading = useMemo(() => {
-    
+
     // Only show loading if no cache AND query is actually loading
     return query.isLoading && !cachedData;
   }, [allAppointments.length, cachedData, query.isLoading]);
@@ -480,11 +480,11 @@ export function useAppointmentsQuery(
   // Refresh function - register with context for socket events
   const refreshAppointments = useCallback(async (silent = true) => {
     console.log(`[useAppointmentsQuery] Refreshing appointments (${silent ? 'silent' : 'full'})`);
-    
+
     if (!silent) {
       // Full refresh: Clear memory cache to ensure we get fresh data
       memoryCache.delete(cacheKey);
-      
+
       // Clear async cache for this specific tab
       try {
         await AsyncStorage.removeItem(cacheKey);
@@ -495,11 +495,11 @@ export function useAppointmentsQuery(
 
     // Always invalidate React Query - this triggers a background refetch
     // for ALL tabs so they are fresh when visited
-    await queryClient.invalidateQueries({ 
+    await queryClient.invalidateQueries({
       queryKey: ['patientAppointments'],
-      exact: false 
+      exact: false
     });
-    
+
     // Clear old optimistic updates when fresh data starts loading
     clearStaleAppointments(10000);
   }, [cacheKey, queryClient, clearStaleAppointments]);
