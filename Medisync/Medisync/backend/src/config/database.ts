@@ -25,3 +25,29 @@ pool.on('error', (err: any) => {
   console.log('Continuing without database connection...');
   console.log('The application will use mock data for development when database is unavailable.');
 });
+
+// Auto-run essential schema migrations on startup
+(async () => {
+  try {
+    const client = await pool.connect();
+    
+    // Add was_approved column if missing (essential for doctor workflow)
+    await client.query(`
+      ALTER TABLE appointments 
+      ADD COLUMN IF NOT EXISTS was_approved BOOLEAN DEFAULT FALSE;
+    `);
+    
+    // Backfill historical data so existing approved appointments don't disappear from doctor dashboard
+    await client.query(`
+      UPDATE appointments
+      SET was_approved = TRUE
+      WHERE status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW')
+      AND was_approved = FALSE;
+    `);
+    
+    console.log('[DB Auto-Migration] Verified was_approved column exists and is initialized.');
+    client.release();
+  } catch (err) {
+    console.error('[DB Auto-Migration] Could not apply schema migrations:', err);
+  }
+})();
