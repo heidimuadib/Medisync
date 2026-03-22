@@ -24,13 +24,13 @@ export enum UserRole {
 // Patient information interface
 export interface Patient {
   id: string;
-  userId: string;
+  userId?: string;
   firstName: string;
   lastName: string;
-  email: string;
+  email?: string;
   phoneNumber?: string;
   dateOfBirth?: string;
-  gender?: 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY';
+  gender?: 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY' | string;
   address?: string;
   profilePictureUrl?: string;
   relationshipToUser?: string;

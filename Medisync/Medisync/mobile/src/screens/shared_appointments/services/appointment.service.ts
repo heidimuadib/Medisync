@@ -641,7 +641,7 @@ class AppointmentService {
             
             await joinWalkInQueueAsStaff(
               appointment.doctor.userId,
-              appointment.patient?.email,
+              appointment.patient?.email || '',
               appointment.reasonForVisit || 'Auto-joined from appointment approval',
               target,
               extraFields

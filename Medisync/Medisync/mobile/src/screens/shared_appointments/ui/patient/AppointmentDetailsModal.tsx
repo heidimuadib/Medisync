@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { PatientAppointment, Patient } from '../../types/appointment.types';
+import { PatientAppointment, Patient as AptPatient } from '../../types/appointment.types';
 import AppointmentDetailsModalBase, { AppointmentAction } from '../shared/AppointmentDetailsModalBase';
 import ReasonPromptModal from '../shared/ReasonPromptModal';
 import { usePatient } from '../../../../context/PatientContext';
@@ -26,32 +26,41 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
   const navigation = useNavigation() as any;
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
-  const { patients, selectedPatient, getPrimaryPatient } = usePatient();
+  const { patients, selectedPatient, getPrimaryPatient } = usePatient() as any;
   
   // Convert PatientAppointment patient format to Patient format for base component
-  const patient = useMemo((): Patient | undefined => {
+  const patient = useMemo((): any => {
     if (!appointment?.patient) return undefined;
     
-    const p = appointment.patient;
-    const match = (patients || []).find(pt => 
-      (pt.first_name || '').toLowerCase() === (p.first_name || '').toLowerCase() &&
-      (pt.last_name || '').toLowerCase() === (p.last_name || '').toLowerCase()
+    const p = appointment.patient as any;
+    
+    // Attempt to find the full patient record from the context if possible for extra details
+    const pFN = p.firstName || p.first_name || '';
+    const pLN = p.lastName || p.last_name || '';
+    
+    const match = (patients || []).find((pt: any) => 
+      (pt.firstName || pt.first_name || '').toLowerCase() === pFN.toLowerCase() &&
+      (pt.lastName || pt.last_name || '').toLowerCase() === pLN.toLowerCase()
     );
-    const resolvedId = match?.id || selectedPatient?.id || getPrimaryPatient()?.id || '';
-    return {
+    
+    const resolvedId = p.id || p.patientId || match?.id || selectedPatient?.id || getPrimaryPatient()?.id || '';
+    
+    const convertedPatient = {
       id: resolvedId,
-      userId: '',
-      firstName: p.first_name || '',
-      lastName: p.last_name || '',
-      email: '',
-      phoneNumber: '',
-      dateOfBirth: p.date_of_birth,
-      gender: p.gender as any,
-      address: p.address,
-      relationshipToUser: p.relationship_to_user,
-      primaryUserFirstName: p.primaryUserFirstName,
-      primaryUserLastName: p.primaryUserLastName,
-    };
+      userId: p.userId || p.user_id || '',
+      firstName: pFN,
+      lastName: pLN,
+      email: p.email || match?.email || '',
+      phoneNumber: p.phoneNumber || p.phone_number || p.phone || match?.phoneNumber || match?.phone_number || '',
+      dateOfBirth: (p.dateOfBirth || p.date_of_birth || match?.dateOfBirth || match?.date_of_birth) as any,
+      gender: (p.gender || match?.gender) as any,
+      address: p.address || match?.address,
+      relationshipToUser: (p.relationshipToUser || p.relationship_to_user || match?.relationshipToUser || match?.relationship_to_user || 'SELF') as any,
+      primaryUserFirstName: p.primaryUserFirstName || p.primary_user_first_name || match?.primaryUserFirstName,
+      primaryUserLastName: p.primaryUserLastName || p.primary_user_last_name || match?.primaryUserLastName,
+    } as any;
+
+    return convertedPatient;
   }, [appointment, patients, selectedPatient, getPrimaryPatient]);
 
   const handleCancelAppointment = async (reason: string) => {

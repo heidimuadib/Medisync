@@ -5,17 +5,37 @@ import { secureStorage } from '../utils/secureStorage';
 export interface Patient {
   id: string;
   user_id?: string;
+  userId?: string; // camelCase alias
   first_name: string;
+  firstName?: string; // camelCase alias
   middle_name?: string;
+  middleName?: string; // camelCase alias
   last_name: string;
+  lastName?: string; // camelCase alias
+  email?: string;
   phone_number?: string;
+  phoneNumber?: string; // camelCase alias
   date_of_birth?: string;
+  dateOfBirth?: string; // camelCase alias
   gender?: 'MALE' | 'FEMALE' | 'OTHER' | 'NON_BINARY' | 'PREFER_NOT_TO_SAY';
   address?: string;
   relationship_to_user: RelationshipType;
+  relationshipToUser?: RelationshipType; // camelCase alias
   profile_completed: boolean;
+  profileCompleted?: boolean; // camelCase alias
+  primaryUserFirstName?: string;
+  primary_user_first_name?: string;
+  primaryUserLastName?: string;
+  primary_user_last_name?: string;
+  primaryUserEmail?: string;
+  primaryUserPhone?: string;
+  primaryUserAddress?: string;
+  primaryUserDOB?: string;
+  primaryUserGender?: string;
   created_at: string;
   updated_at: string;
+  profile_picture_url?: string;
+  profilePictureUrl?: string;
 }
 
 export type RelationshipType = 'SELF' | 'SON' | 'DAUGHTER' | 'SPOUSE' | 'FATHER' | 'MOTHER' | 'BROTHER' | 'SISTER' | 'GRANDFATHER' | 'GRANDMOTHER' | 'UNCLE' | 'AUNT' | 'COUSIN' | 'OTHER';

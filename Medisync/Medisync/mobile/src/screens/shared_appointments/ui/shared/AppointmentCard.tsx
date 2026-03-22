@@ -603,8 +603,11 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     const patient = appointmentP.patient;
     
     // Robust name resolution
-    const patientFullName = patient ? `${patient.firstName || ''} ${patient.lastName || ''}`.trim() : 'Patient';
-    const doctorFullName = appointmentP.doctor ? `Dr. ${appointmentP.doctor.firstName || ''} ${appointmentP.doctor.lastName || ''}`.trim() : 'Doctor';
+    const pFN = patient?.firstName || (patient as any)?.first_name || '';
+    const pLN = patient?.lastName || (patient as any)?.last_name || '';
+    const patientFullName = `${pFN} ${pLN}`.trim() || 'Patient';
+    
+    const doctorFullName = appointmentP.doctor ? `Dr. ${appointmentP.doctor.firstName || (appointmentP.doctor as any)?.first_name || ''} ${appointmentP.doctor.lastName || (appointmentP.doctor as any)?.last_name || ''}`.trim() : 'Doctor';
 
     return (
       <TouchableOpacity
@@ -676,14 +679,14 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           {!!appointmentP.queueNumber && <Text style={{ backgroundColor: '#fef9c3', borderRadius: 8, paddingHorizontal: 8, fontSize: 11, color: '#b45309', fontWeight: 'bold', marginLeft: 0 }}>Queue #{appointmentP.queueNumber}</Text>}
           {/* Primary/Dependent chip instead of ID */}
           <Text style={{
-            backgroundColor: patient?.relationshipToUser === 'SELF' ? '#dbeafe' : '#fef3c7',
-            color: patient?.relationshipToUser === 'SELF' ? '#2563eb' : '#92400e',
+            backgroundColor: (patient?.relationshipToUser || (patient as any)?.relationship_to_user) === 'SELF' ? '#dbeafe' : '#fef3c7',
+            color: (patient?.relationshipToUser || (patient as any)?.relationship_to_user) === 'SELF' ? '#2563eb' : '#92400e',
             fontWeight: 'bold', fontSize: 10, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 3, marginLeft: 'auto'
           }}>
-            {patient?.relationshipToUser === 'SELF' ? 'Primary' : 'Dependent'}
+            {(patient?.relationshipToUser || (patient as any)?.relationship_to_user) === 'SELF' ? 'Primary' : 'Dependent'}
           </Text>
         </View>
-        {/* Patient */}
+        {/* Patient Section - Robust */}
         {patient && (
           <View style={{ borderRadius: 13, backgroundColor: '#e0f2fe', padding: 14, marginBottom: 9, borderWidth: 1, borderColor: '#bae6fd' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
@@ -693,37 +696,56 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               </Text>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
-              {patient.dateOfBirth && (
+              {(patient.dateOfBirth || (patient as any)?.date_of_birth) && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Cake size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 13, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
-                    {calculateAge(patient.dateOfBirth)} yrs
+                    {calculateAge(patient.dateOfBirth || (patient as any)?.date_of_birth)} yrs
                   </Text>
                 </View>
               )}
-              {patient.gender && (
+              {(patient.gender || (patient as any)?.gender) && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Users size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 13, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
-                    {patient.gender}
+                    {patient.gender || (patient as any)?.gender}
                   </Text>
                 </View>
               )}
-              {patient.relationshipToUser && patient.relationshipToUser !== 'SELF' && (
+              {(patient.relationshipToUser || (patient as any)?.relationship_to_user) !== 'SELF' && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Users size={12} {...({ color: '#14b8a6' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 12, color: '#14b8a6', fontWeight: '600' }}>
-                    {getRelationshipLabel(patient.relationshipToUser)}
+                    {getRelationshipLabel(patient.relationshipToUser || (patient as any)?.relationship_to_user)}
+                  </Text>
+                </View>
+              )}
+            </View>
+            {/* Essential Contact Info - Added Email/Phone */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 4 }}>
+              {(patient.email || (patient as any)?.email) && (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Mail size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+                  <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
+                    {patient.email || (patient as any)?.email}
+                  </Text>
+                </View>
+              )}
+              {(patient.phoneNumber || (patient as any)?.phone_number || (patient as any)?.phone) && (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Phone size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
+                  <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
+                    {patient.phoneNumber || (patient as any)?.phone_number || (patient as any)?.phone}
                   </Text>
                 </View>
               )}
             </View>
             {/* Address line if present */}
-            {patient.address && (
+            {(patient.address || (patient as any)?.address) && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
                 <MapPin size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
-                  {patient.address}
+                  {patient.address || (patient as any)?.address}
                 </Text>
               </View>
             )}
