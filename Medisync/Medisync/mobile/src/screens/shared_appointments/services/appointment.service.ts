@@ -285,20 +285,11 @@ class AppointmentService {
     }
   }
 
-  // Get patient's appointment statistics
+  // Get patient's appointment statistics (Uses broad list fetch since dedicated stats route doesn't exist)
   async getPatientAppointmentStats(filters: PatientAppointmentFilters = {}): Promise<AppointmentStats> {
     try {
-      const headers = await getAuthHeaders();
-      const params = new URLSearchParams();
-      if (filters.dateFrom) params.append('dateFrom', filters.dateFrom);
-      if (filters.dateTo) params.append('dateTo', filters.dateTo);
-      
-      const response = await axios.get<AppointmentStats>(
-        `${this.baseUrl}/patient/appointments/stats?${params.toString()}`,
-        headers
-      );
-
-      return response.data;
+      const response = await this.getPatientAppointments(filters, 1, 2000);
+      return response.stats;
     } catch (error) {
       throw handleApiError(error);
     }
@@ -571,20 +562,11 @@ class AppointmentService {
     }
   }
 
-  // Get staff appointment statistics with date filters
+  // Get staff appointment statistics with date filters (Uses broad list fetch since dedicated stats route doesn't exist)
   async getStaffAppointmentStats(dateFrom?: string, dateTo?: string): Promise<AppointmentStats> {
     try {
-      const headers = await getAuthHeaders();
-      const params = new URLSearchParams();
-      if (dateFrom) params.append('dateFrom', dateFrom);
-      if (dateTo) params.append('dateTo', dateTo);
-      
-      const response = await axios.get<AppointmentStats>(
-        `${this.baseUrl}/staff/appointments/stats?${params.toString()}`,
-        headers
-      );
-
-      return response.data;
+      const response = await this.getStaffAppointments({ dateFrom, dateTo }, 1, 2000);
+      return response.stats;
     } catch (error) {
       throw handleApiError(error);
     }
