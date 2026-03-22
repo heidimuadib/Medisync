@@ -624,6 +624,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       pagination: { page: Number(page), limit: Number(limit), total, totalPages: Math.ceil(total / Number(limit)) },
     });
   } catch (error: any) {
+    console.error('Error in getAppointmentsWithFilters:', error);
     res.status(500).json({ message: 'Failed to fetch appointments', error: error.message });
   }
 };
