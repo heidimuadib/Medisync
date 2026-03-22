@@ -228,7 +228,7 @@ export const useDoctorAppointments = (
       setPage(pageNum);
 
       // Update memory cache
-      if (pageNum === 1) {
+      if (reset || pageNum === 1) {
         const statusKey = actualFilters.status || 'ALL';
         cacheRef.current[statusKey as string] = response.appointments;
       }
@@ -400,16 +400,11 @@ export const useDoctorAppointments = (
         // Instant switch
         setAppointments(cached);
         // Refresh silently in background
-        loadAppointments(1, true, true).then(() => {
-          // Update cache after fetch
-          cacheRef.current[statusKey as string] = appointments;
-        });
+        loadAppointments(1, true, true);
       } else {
         // No cache, trigger non-silent or semi-silent based on data presence
         const silent = appointments.length > 0;
-        loadAppointments(1, true, silent).then(() => {
-          cacheRef.current[statusKey as string] = appointments;
-        });
+        loadAppointments(1, true, silent);
       }
     }
 
@@ -762,6 +757,12 @@ export const useStaffAppointments = (
       });
       setHasMore(response.pagination ? pageNum < response.pagination.totalPages : false);
       setPage(pageNum);
+
+      // Update memory cache
+      if (reset || pageNum === 1) {
+        const statusKey = filters.status || 'ALL';
+        cacheRef.current[statusKey as string] = response.appointments;
+      }
     } catch (err) {
       const error = err as AppointmentError;
       setError(error);
@@ -816,17 +817,11 @@ export const useStaffAppointments = (
     if (isStatusOnlyChange && cachedData) {
       // Instant switch using cache, then silent fetch in background
       setAppointments(cachedData);
-      loadAppointments(1, true, true).then(() => {
-        // Update cache after fetch
-        cacheRef.current[cacheKey as string] = appointments;
-      });
+      loadAppointments(1, true, true);
     } else {
       // Determine if we should be fully silent
       const silent = appointments.length > 0 && isStatusOnlyChange;
-      loadAppointments(1, true, silent).then(() => {
-        // Update cache after fetch
-        cacheRef.current[cacheKey as string] = appointments;
-      });
+      loadAppointments(1, true, silent);
     }
 
     prevFiltersRef.current = filters;

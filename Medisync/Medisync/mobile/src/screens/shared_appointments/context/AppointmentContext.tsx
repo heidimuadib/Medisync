@@ -46,11 +46,17 @@ export const AppointmentProvider: React.FC<{ children: ReactNode }> = ({ childre
   }, []);
 
   const updateAppointment = useCallback((id: string, updates: Partial<PatientAppointment>) => {
-    setAppointments(prev => 
-      prev.map(apt => 
-        apt.id === id ? { ...apt, ...updates, _isOptimistic: true, _timestamp: Date.now() } : apt
-      )
-    );
+    setAppointments(prev => {
+      const exists = prev.some(apt => apt.id === id);
+      if (exists) {
+        return prev.map(apt => 
+          apt.id === id ? { ...apt, ...updates, _isOptimistic: true, _timestamp: Date.now() } : apt
+        );
+      }
+      // If NOT in context yet, add it as an override entry
+      // It will be merged with server data in the hooks
+      return [...prev, { id, ...updates, _isOptimistic: true, _timestamp: Date.now() } as ContextAppointment];
+    });
   }, []);
 
   const removeAppointment = useCallback((id: string) => {
