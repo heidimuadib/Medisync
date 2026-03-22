@@ -740,15 +740,13 @@ export const useStaffAppointments = (
       setError(null);
 
       // We ALWAYS want the stats header to show the month's totals
-      // based on whatever month is currently active in the filters.
+      // based on the year and month currently selected in the filters.
       let statsDateFrom = filters.dateFrom;
       let statsDateTo = filters.dateTo;
       
       if (statsDateFrom && statsDateFrom.includes('-')) {
         const [year, month] = statsDateFrom.split('-');
-        // Start of month
         statsDateFrom = `${year}-${month}-01`;
-        // End of month (31 is safe fallback for the API as it usually handles 'out of bounds' or we use Date)
         const lastDay = new Date(parseInt(year), parseInt(month), 0).getDate();
         statsDateTo = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
       }
@@ -757,21 +755,16 @@ export const useStaffAppointments = (
         appointmentService.getStaffAppointments(filters, pageNum, 20),
         (pageNum === 1 || reset) 
           ? appointmentService.getStaffAppointmentStats(statsDateFrom, statsDateTo)
-              .catch(err => {
-                console.warn('[useStaffAppointments] Header stats fetch failed:', err.message);
-                return null;
-              })
+              .catch(() => null)
           : Promise.resolve(null)
       ]);
       
       if (reset || pageNum === 1) {
         setAppointments(response.appointments);
-        // Prioritize the broad month-wide stats for the header cards
+        // CRITICAL: Only update the header stats if we have broadly fetched month-wide data.
+        // DO NOT fallback to response.stats (which are filtered by 'Today' or other filters).
         if (filteredStats) {
           setStats(filteredStats);
-        } else if (!stats.total) {
-          // Only fallback if we have absolutely nothing yet
-          setStats(response.stats as any);
         }
       } else {
         setAppointments(prev => {
