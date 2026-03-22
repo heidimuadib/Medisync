@@ -670,6 +670,10 @@ export const useStaffAppointments = (
         appointmentService.getStaffAppointments(filters, pageNum, 20),
         (pageNum === 1 || reset) 
           ? appointmentService.getStaffAppointmentStats(filters.dateFrom, filters.dateTo)
+              .catch(err => {
+                console.warn('[useStaffAppointments] Stats fetch failed:', err.message);
+                return null;
+              })
           : Promise.resolve(null)
       ]);
       

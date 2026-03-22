@@ -216,10 +216,15 @@ export function useAppointmentsQuery(
       const limit = pageParam === 1 ? INITIAL_LIMIT : PAGE_SIZE;
       
       // Parallel fetch appointments and FILTERED stats for page 1
+      // Use .catch to prevent the whole screen from failing if stats endpoint is missing or slow
       const [response, filteredStats] = await Promise.all([
         appointmentService.getPatientAppointments(filters, pageParam, limit),
         pageParam === 1 
           ? appointmentService.getPatientAppointmentStats({ dateFrom: filters.dateFrom, dateTo: filters.dateTo })
+              .catch(err => {
+                console.warn('[useAppointmentsQuery] Could not fetch filtered stats:', err.message);
+                return null;
+              })
           : Promise.resolve(null)
       ]);
       
