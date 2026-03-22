@@ -227,9 +227,9 @@ export default function StaffAppointmentScreen() {
     let dateTo = '';
     
     if (month === -1) {
-      // All Months - send empty strings to get overall/unfiltered results
-      dateFrom = '';
-      dateTo = '';
+      // All Months - Use Jan 01 to Dec 31 to ensure aggregate stats are calculated
+      dateFrom = `${year}-01-01`;
+      dateTo = `${year}-12-31`;
     } else {
       const monthStr = String(month + 1).padStart(2, '0');
       dateFrom = `${year}-${monthStr}-01`;
@@ -247,7 +247,21 @@ export default function StaffAppointmentScreen() {
     switch (key) {
       case 'today':
         const now = new Date();
-        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const y = now.getFullYear();
+        const m = now.getMonth();
+        const todayStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        
+        // JUMP CONTEXT: When clicking Today, jump the "Master Scope" to the current month
+        // This ensures Stats Header reflects March Totals, not January's or Today-only.
+        const monthStartToday = `${y}-${String(m + 1).padStart(2, '0')}-01`;
+        const monthEndToday = new Date(y, m + 1, 0).toISOString().split('T')[0];
+        const todayMonthRange = { dateFrom: monthStartToday, dateTo: monthEndToday };
+        
+        // Sync the dropdown indicators too
+        setCurrentMonth(m);
+        setCurrentYear(y);
+        setMonthRange(todayMonthRange);
+        
         setFilters({ 
           status: undefined, 
           dateFrom: todayStr, 

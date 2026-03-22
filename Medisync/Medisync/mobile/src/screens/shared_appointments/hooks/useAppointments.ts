@@ -735,23 +735,6 @@ export const useStaffAppointments = (
       if (reset && !skipLoading) {
         setLoading(true);
         setPage(1);
-        // Reset stats to zero when switching Master Scopes (e.g. March -> January)
-        // to prevent stale numbers from lingering while loading new data.
-        setStats({
-          total: 0,
-          scheduled: 0,
-          completed: 0,
-          cancelled: 0,
-          noShow: 0,
-          inProgress: 0,
-          pending: 0,
-          approved: 0,
-          rejected: 0,
-          expired: 0,
-          rescheduled: 0,
-          todayCount: 0,
-          thisWeekCount: 0,
-        });
       }
 
       setError(null);
@@ -811,7 +794,7 @@ export const useStaffAppointments = (
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [filters, statsScope]);
 
   // Memory cache for instant stats switching
   const cacheRef = useRef<Record<string, StaffAppointment[]>>({});
@@ -867,7 +850,7 @@ export const useStaffAppointments = (
     }
 
     prevFiltersRef.current = filters;
-  }, [filters, loadAppointments]);
+  }, [filters, statsScope, loadAppointments]);
 
   // Auto-refresh setup
   useEffect(() => {
