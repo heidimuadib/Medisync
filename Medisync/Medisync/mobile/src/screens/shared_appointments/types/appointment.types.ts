@@ -96,17 +96,7 @@ export interface DoctorAppointment extends BaseAppointment {
 // Patient appointment interface (from patient's perspective)
 export interface PatientAppointment extends BaseAppointment {
   doctor: Doctor;
-  patient?: {
-    first_name: string;
-    middle_name?: string;
-    last_name: string;
-    relationship_to_user: string;
-    date_of_birth?: string;
-    gender?: string;
-    address?: string;
-    primaryUserFirstName?: string;
-    primaryUserLastName?: string;
-  };
+  patient: Patient;
   canCancel?: boolean;
   canReschedule?: boolean;
   canCheckIn?: boolean;
