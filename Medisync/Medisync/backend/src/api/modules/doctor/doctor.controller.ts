@@ -238,13 +238,16 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
 export const getAppointmentsWithFilters = async (req: Request, res: Response) => {
   try {
     const doctorUserId = (req as any).user.id;
-    const { status, dateFrom, dateTo, patientName, search, page = 1, limit = 20 } = req.query;
     const doctorRes = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
     if (doctorRes.rowCount === 0) {
       return res.status(404).json({ message: 'Doctor not found' });
     }
     const doctorId = doctorRes.rows[0].id;
-    let query = `
+    const { status, dateFrom, dateTo, search, page = 1, limit = 20 } = req.query;
+    const offset = (Number(page) - 1) * Number(limit);
+    
+    // 1. Fetch appointments with patient data in one go
+    let mainQuery = `
       SELECT 
         a.id,
         TO_CHAR(a.appointment_date, 'YYYY-MM-DD') as appointment_date,
@@ -252,328 +255,45 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         a.reason_for_visit,
         a.notes,
         a.created_at,
-        a.updated_at,
-        p.id as patient_id,
-        p.user_id as patient_user_id,
         p.first_name as patient_first_name,
-        p.middle_name as patient_middle_name,
         p.last_name as patient_last_name,
-        p.email as patient_email_direct,
-        u.email as patient_email,
+        p.email as patient_email,
         p.phone_number as patient_phone,
-        p.date_of_birth,
-        p.gender,
-        p.address,
-        p.relationship_to_user,
-        u.profile_picture_url as patient_profile_picture,
-        primary_patient.first_name as primary_user_first_name,
-        primary_patient.last_name as primary_user_last_name,
-        primary_patient.email as primary_user_email_direct,
-        primary_pu.email as primary_user_email,
-        primary_patient.phone_number as primary_user_phone,
-        primary_patient.address as primary_user_address,
-        primary_patient.date_of_birth as primary_user_dob,
-        primary_patient.gender as primary_user_gender
+        u.profile_picture_url as patient_profile_picture
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
       LEFT JOIN users u ON p.user_id = u.id
-      LEFT JOIN patients primary_patient ON (
-        (p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
-        OR
-        (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
-      )
-      LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
       WHERE a.doctor_id = $1 AND a.approved_at IS NOT NULL
     `;
-    const queryParams: any[] = [doctorId];
+    
+    const params: any[] = [doctorId];
     let paramCount = 1;
-    
-    // Filter by status if provided (still within the approved-only constraint above)
-    if (status) { 
-      query += ` AND a.status = $${++paramCount}`; 
-      queryParams.push(status); 
-    } 
-    // Default: IN clause is implicitly handled by approved_at being NOT NULL for doctor base view
-    if (dateFrom) { query += ` AND a.appointment_date >= $${++paramCount}`; queryParams.push(dateFrom); }
-    if (dateTo) { query += ` AND a.appointment_date <= $${++paramCount}`; queryParams.push(dateTo); }
-    if (patientName) {
-      query += ` AND (p.first_name ILIKE $${++paramCount} OR p.last_name ILIKE $${++paramCount})`;
-      const namePattern = `%${patientName}%`;
-      queryParams.push(namePattern, namePattern);
+
+    if (status) {
+      mainQuery += ` AND a.status = $${++paramCount}`;
+      params.push(status);
+    }
+    if (dateFrom) {
+      mainQuery += ` AND a.appointment_date >= $${++paramCount}`;
+      params.push(dateFrom);
+    }
+    if (dateTo) {
+      mainQuery += ` AND a.appointment_date <= $${++paramCount}`;
+      params.push(dateTo);
     }
     if (search) {
-      query += ` AND (
-        p.first_name ILIKE $${++paramCount} OR 
-        p.last_name ILIKE $${++paramCount} OR 
-        a.reason_for_visit ILIKE $${++paramCount} OR 
-        a.notes ILIKE $${++paramCount}
-      )`;
-      const searchPattern = `%${search}%`;
-      queryParams.push(searchPattern, searchPattern, searchPattern, searchPattern);
+      mainQuery += ` AND (p.first_name ILIKE $${++paramCount} OR p.last_name ILIKE $${++paramCount} OR a.reason_for_visit ILIKE $${++paramCount})`;
+      const pattern = `%${search}%`;
+      params.push(pattern, pattern, pattern);
     }
-    query += ` ORDER BY a.appointment_date ASC`;
-    const offset = (Number(page) - 1) * Number(limit);
-    query += ` LIMIT $${++paramCount} OFFSET $${++paramCount}`;
-    queryParams.push(Number(limit), offset);
-    const result = await pool.query(query, queryParams);
+
+    mainQuery += ` ORDER BY a.appointment_date ASC LIMIT $${++paramCount} OFFSET $${++paramCount}`;
+    params.push(Number(limit), offset);
+
+    const appointmentsRes = await pool.query(mainQuery, params);
     
-    // Post-process rows to ensure primary patient data for dependents (same logic as staff)
-    const processedRows = await Promise.all(result.rows.map(async (row: any) => {
-      // If this is a dependent and we don't have complete primary patient info
-      if (row.relationship_to_user && 
-          row.relationship_to_user !== 'SELF' &&
-          !row.primary_user_first_name) {
-        
-        // Strategy 1: Try to find by user_id (if dependent has user_id)
-        if (row.patient_user_id) {
-          const primaryRes = await pool.query(
-            `SELECT p.*, u.email as user_email
-             FROM patients p
-             LEFT JOIN users u ON p.user_id = u.id
-             WHERE p.user_id = $1 AND p.relationship_to_user = 'SELF'
-             LIMIT 1`,
-            [row.patient_user_id]
-          );
-          
-          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
-            const primary = primaryRes.rows[0];
-            row.primary_user_first_name = primary.first_name;
-            row.primary_user_last_name = primary.last_name;
-            row.primary_user_email = primary.user_email || primary.email;
-            row.primary_user_phone = primary.phone_number;
-            row.primary_user_address = primary.address;
-            row.primary_user_dob = primary.date_of_birth;
-            row.primary_user_gender = primary.gender;
-          }
-        }
-        
-        // Strategy 2: Try to find by email (if dependent has email)
-        if (!row.primary_user_first_name && row.patient_email_direct) {
-          const primaryRes = await pool.query(
-            `SELECT p.*, u.email as user_email
-             FROM patients p
-             LEFT JOIN users u ON p.user_id = u.id
-             WHERE p.email = $1 AND p.relationship_to_user = 'SELF'
-             LIMIT 1`,
-            [row.patient_email_direct]
-          );
-          
-          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
-            const primary = primaryRes.rows[0];
-            row.primary_user_first_name = primary.first_name;
-            row.primary_user_last_name = primary.last_name;
-            row.primary_user_email = primary.user_email || primary.email;
-            row.primary_user_phone = primary.phone_number;
-            row.primary_user_address = primary.address;
-            row.primary_user_dob = primary.date_of_birth;
-            row.primary_user_gender = primary.gender;
-          }
-        }
-        
-        // Strategy 3: Find by matching phone number (if dependent has phone)
-        if (!row.primary_user_first_name && row.patient_phone) {
-          // Try to find primary with SELF relationship
-          const primaryRes = await pool.query(
-            `SELECT p.*, u.email as user_email
-             FROM patients p
-             LEFT JOIN users u ON p.user_id = u.id
-             WHERE p.phone_number = $1 AND p.relationship_to_user = 'SELF'
-             LIMIT 1`,
-            [row.patient_phone]
-          );
-          
-          if (primaryRes.rowCount && primaryRes.rowCount > 0) {
-            const primary = primaryRes.rows[0];
-            row.primary_user_first_name = primary.first_name;
-            row.primary_user_last_name = primary.last_name;
-            row.primary_user_email = primary.user_email || primary.email;
-            row.primary_user_phone = primary.phone_number;
-            row.primary_user_address = primary.address;
-            row.primary_user_dob = primary.date_of_birth;
-            row.primary_user_gender = primary.gender;
-          } else {
-            // Strategy 3b: Find any patient with this phone, then find their primary via user_id
-            const anyPatientRes = await pool.query(
-              `SELECT p.user_id, p.relationship_to_user
-               FROM patients p
-               WHERE p.phone_number = $1
-               LIMIT 1`,
-              [row.patient_phone]
-            );
-            
-            if (anyPatientRes.rowCount && anyPatientRes.rowCount > 0 && anyPatientRes.rows[0].user_id) {
-              const foundPatient = anyPatientRes.rows[0];
-              
-              // Now find the primary patient for this user_id
-              const primaryViaUserIdRes = await pool.query(
-                `SELECT p.*, u.email as user_email
-                 FROM patients p
-                 LEFT JOIN users u ON p.user_id = u.id
-                 WHERE p.user_id = $1 AND p.relationship_to_user = 'SELF'
-                 LIMIT 1`,
-                [foundPatient.user_id]
-              );
-              
-              if (primaryViaUserIdRes.rowCount && primaryViaUserIdRes.rowCount > 0) {
-                const primary = primaryViaUserIdRes.rows[0];
-                row.primary_user_first_name = primary.first_name;
-                row.primary_user_last_name = primary.last_name;
-                row.primary_user_email = primary.user_email || primary.email;
-                row.primary_user_phone = primary.phone_number;
-                row.primary_user_address = primary.address;
-                row.primary_user_dob = primary.date_of_birth;
-                row.primary_user_gender = primary.gender;
-              }
-            }
-          }
-        }
-        
-        // Strategy 4: If still no primary found and no user_id/email/phone worked, try creation time
-        // For partial patients created by staff, primary and dependent are usually created on the same day
-        if (!row.primary_user_first_name && !row.patient_user_id && !row.patient_email_direct && row.created_at) {
-          const appointmentDate = new Date(row.created_at);
-          const startOfDay = new Date(appointmentDate);
-          startOfDay.setHours(0, 0, 0, 0);
-          const endOfDay = new Date(appointmentDate);
-          endOfDay.setHours(23, 59, 59, 999);
-          
-          const primaryByTimeRes = await pool.query(
-            `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id, created_at
-             FROM patients 
-             WHERE user_id IS NULL
-             AND relationship_to_user = 'SELF'
-             AND email IS NOT NULL
-             AND created_at::date = $1::date
-             ORDER BY created_at DESC
-             LIMIT 5`,
-            [row.created_at]
-          );
-          
-          if (primaryByTimeRes.rowCount && primaryByTimeRes.rowCount > 0) {
-            const primary = primaryByTimeRes.rows[0];
-            let primaryEmail = primary.email;
-            if (primary.user_id) {
-              const userRes = await pool.query(
-                'SELECT email FROM users WHERE id = $1',
-                [primary.user_id]
-              );
-              if (userRes.rowCount && userRes.rowCount > 0) {
-                primaryEmail = userRes.rows[0].email;
-              }
-            }
-            
-            row.primary_user_first_name = primary.first_name;
-            row.primary_user_last_name = primary.last_name;
-            row.primary_user_email = primaryEmail || primary.email;
-            row.primary_user_phone = primary.phone_number;
-            row.primary_user_address = primary.address;
-            row.primary_user_dob = primary.date_of_birth;
-            row.primary_user_gender = primary.gender;
-          } else {
-            // Strategy 5: Last resort - find any primary patient (SELF, user_id = NULL) with email
-            const anyPrimaryRes = await pool.query(
-              `SELECT first_name, last_name, email, phone_number, address, date_of_birth, gender, user_id
-               FROM patients 
-               WHERE user_id IS NULL
-               AND relationship_to_user = 'SELF'
-               AND email IS NOT NULL
-               ORDER BY created_at DESC
-               LIMIT 1`
-            );
-            
-            if (anyPrimaryRes.rowCount && anyPrimaryRes.rowCount > 0) {
-              const primary = anyPrimaryRes.rows[0];
-              let primaryEmail = primary.email;
-              if (primary.user_id) {
-                const userRes = await pool.query(
-                  'SELECT email FROM users WHERE id = $1',
-                  [primary.user_id]
-                );
-                if (userRes.rowCount && userRes.rowCount > 0) {
-                  primaryEmail = userRes.rows[0].email;
-                }
-              }
-              
-              row.primary_user_first_name = primary.first_name;
-              row.primary_user_last_name = primary.last_name;
-              row.primary_user_email = primaryEmail || primary.email;
-              row.primary_user_phone = primary.phone_number;
-              row.primary_user_address = primary.address;
-              row.primary_user_dob = primary.date_of_birth;
-              row.primary_user_gender = primary.gender;
-            }
-          }
-        }
-      }
-      
-      return row;
-    }));
-    
-    let countQuery = `
-      SELECT COUNT(*) as total
-      FROM appointments a
-      JOIN patients p ON a.patient_id = p.id
-      LEFT JOIN users u ON p.user_id = u.id
-      WHERE a.doctor_id = $1 AND a.approved_at IS NOT NULL
-    `;
-    const countParams: any[] = [doctorId];
-    let countParamCount = 1;
-    
-    if (status) { 
-      countQuery += ` AND a.status = $${++countParamCount}`; 
-      countParams.push(status); 
-    }
-    if (dateFrom) { countQuery += ` AND a.appointment_date >= $${++countParamCount}`; countParams.push(dateFrom); }
-    if (dateTo) { countQuery += ` AND a.appointment_date <= $${++countParamCount}`; countParams.push(dateTo); }
-    if (patientName) {
-      countQuery += ` AND (p.first_name ILIKE $${++countParamCount} OR p.last_name ILIKE $${++countParamCount})`;
-      const namePattern = `%${patientName}%`;
-      countParams.push(namePattern, namePattern);
-    }
-    if (search) {
-      countQuery += ` AND (
-        p.first_name ILIKE $${++countParamCount} OR 
-        p.last_name ILIKE $${++countParamCount} OR 
-        a.reason_for_visit ILIKE $${++countParamCount} OR 
-        a.notes ILIKE $${++countParamCount}
-      )`;
-      const searchPattern = `%${search}%`;
-      countParams.push(searchPattern, searchPattern, searchPattern, searchPattern);
-    }
-    const countResult = await pool.query(countQuery, countParams);
-    const total = parseInt(countResult.rows[0].total);
-    const appointments = processedRows.map((row: any) => ({
-      id: row.id,
-      patient: {
-        id: row.patient_id,
-        userId: row.patient_id,
-        firstName: row.patient_first_name,
-        middleName: row.patient_middle_name,
-        lastName: row.patient_last_name,
-        email: row.patient_email || row.patient_email_direct,
-        phoneNumber: row.patient_phone,
-        dateOfBirth: row.date_of_birth,
-        gender: row.gender,
-        address: row.address,
-        relationshipToUser: row.relationship_to_user,
-        profilePictureUrl: row.patient_profile_picture,
-        primaryUserFirstName: row.primary_user_first_name,
-        primaryUserLastName: row.primary_user_last_name,
-        primaryUserEmail: row.primary_user_email,
-        primaryUserPhone: row.primary_user_phone,
-        primaryUserAddress: row.primary_user_address,
-        primaryUserDOB: row.primary_user_dob,
-        primaryUserGender: row.primary_user_gender,
-      },
-      appointmentDate: row.appointment_date,
-      appointmentTime: row.appointment_time,
-      status: row.status,
-      reasonForVisit: row.reason_for_visit,
-      notes: row.notes,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    }));
-    let statsQuery = `
+    // 2. Fetch Stats
+    const statsQuery = `
       SELECT 
         COUNT(*) as total,
         COUNT(CASE WHEN a.status = 'PENDING' THEN 1 END) as pending,
@@ -584,31 +304,26 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         COUNT(CASE WHEN a.appointment_date = CURRENT_DATE THEN 1 END) as today_count,
         COUNT(CASE WHEN a.appointment_date >= CURRENT_DATE AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
       FROM appointments a
-      JOIN patients p ON a.patient_id = p.id
-      LEFT JOIN users u ON p.user_id = u.id
       WHERE a.doctor_id = $1 AND a.approved_at IS NOT NULL
     `;
-    const statsParams: any[] = [doctorId];
-    let statsParamCount = 1;
-    if (dateFrom) { statsQuery += ` AND a.appointment_date >= $${++statsParamCount}`; statsParams.push(dateFrom); }
-    if (dateTo) { statsQuery += ` AND a.appointment_date <= $${++statsParamCount}`; statsParams.push(dateTo); }
-    if (patientName) {
-      statsQuery += ` AND (p.first_name ILIKE $${++statsParamCount} OR p.last_name ILIKE $${++statsParamCount})`;
-      const namePattern = `%${patientName}%`;
-      statsParams.push(namePattern, namePattern);
-    }
-    if (search) {
-      statsQuery += ` AND (
-        p.first_name ILIKE $${++statsParamCount} OR 
-        p.last_name ILIKE $${++statsParamCount} OR 
-        a.reason_for_visit ILIKE $${++statsParamCount} OR 
-        a.notes ILIKE $${++statsParamCount}
-      )`;
-      const searchPattern = `%${search}%`;
-      statsParams.push(searchPattern, searchPattern, searchPattern, searchPattern);
-    }
-    const statsResult = await pool.query(statsQuery, statsParams);
-    const stats = statsResult.rows[0];
+    const statsRes = await pool.query(statsQuery, [doctorId]);
+    const stats = statsRes.rows[0];
+
+    // 3. Map to response format
+    const appointments = appointmentsRes.rows.map((row: any) => ({
+      id: row.id,
+      patient: {
+        firstName: row.patient_first_name,
+        lastName: row.patient_last_name,
+        email: row.patient_email,
+        phoneNumber: row.patient_phone,
+        profilePictureUrl: row.patient_profile_picture
+      },
+      appointmentDate: row.appointment_date,
+      status: row.status,
+      reasonForVisit: row.reason_for_visit
+    }));
+
     res.status(200).json({
       appointments,
       stats: {
@@ -619,13 +334,21 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         cancelled: parseInt(stats.cancelled),
         noShow: parseInt(stats.no_show),
         todayCount: parseInt(stats.today_count),
-        thisWeekCount: parseInt(stats.this_week_count),
+        thisWeekCount: parseInt(stats.this_week_count)
       },
-      pagination: { page: Number(page), limit: Number(limit), total, totalPages: Math.ceil(total / Number(limit)) },
+      pagination: { 
+        page: Number(page), 
+        limit: Number(limit), 
+        total: parseInt(stats.total), 
+        totalPages: Math.ceil(parseInt(stats.total) / Number(limit)) 
+      }
     });
   } catch (error: any) {
     console.error('Error in getAppointmentsWithFilters:', error);
-    res.status(500).json({ message: 'Failed to fetch appointments', error: error.message });
+    res.status(500).json({ 
+      message: 'Failed to fetch appointments', 
+      error: error.message 
+    });
   }
 };
 
