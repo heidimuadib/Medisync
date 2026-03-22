@@ -565,6 +565,7 @@ CREATE TABLE appointments (
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
     appointment_date DATE NOT NULL,
     status appointment_status DEFAULT 'PENDING',
+    was_approved BOOLEAN DEFAULT FALSE,
     reason_for_visit TEXT,
     notes TEXT, -- Doctor's notes after consultation
     created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -574,9 +575,20 @@ CREATE TABLE appointments (
 CREATE INDEX idx_appointments_patient_id ON appointments(patient_id);
 CREATE INDEX idx_appointments_doctor_id ON appointments(doctor_id);
 CREATE INDEX idx_appointments_date_status ON appointments(appointment_date, status);
+CREATE INDEX idx_appointments_was_approved ON appointments(was_approved);
 
 
 -- Table: queue
+-- Migration to add was_approved if missing and backfill
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'appointments' AND column_name = 'was_approved') THEN
+        ALTER TABLE appointments ADD COLUMN was_approved BOOLEAN DEFAULT FALSE;
+        -- Backfill: everything that is currently APPROVED, COMPLETED, or NO_SHOW must have been approved
+        UPDATE appointments SET was_approved = TRUE WHERE status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW');
+    END IF;
+END $$;
+
 -- Unified queue table for both walk-in and scheduled appointments
 DROP TABLE IF EXISTS queue CASCADE;
 CREATE TABLE queue (

@@ -293,7 +293,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       query += ` AND a.status = $${++paramCount}`; 
       queryParams.push(status); 
     } else {
-      query += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW')`;
+      query += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
     }
     if (dateFrom) { query += ` AND a.appointment_date >= $${++paramCount}`; queryParams.push(dateFrom); }
     if (dateTo) { query += ` AND a.appointment_date <= $${++paramCount}`; queryParams.push(dateTo); }
@@ -525,7 +525,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       countQuery += ` AND a.status = $${++countParamCount}`; 
       countParams.push(status); 
     } else {
-      countQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW')`;
+      countQuery += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
     }
     if (dateFrom) { countQuery += ` AND a.appointment_date >= $${++countParamCount}`; countParams.push(dateFrom); }
     if (dateTo) { countQuery += ` AND a.appointment_date <= $${++countParamCount}`; countParams.push(dateTo); }
@@ -583,7 +583,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         COUNT(CASE WHEN a.status = 'PENDING' THEN 1 END) as pending,
         COUNT(CASE WHEN a.status = 'APPROVED' THEN 1 END) as approved,
         COUNT(CASE WHEN a.status = 'COMPLETED' THEN 1 END) as completed,
-        COUNT(CASE WHEN a.status = 'CANCELLED' THEN 1 END) as cancelled,
+        COUNT(CASE WHEN a.status = 'CANCELLED' AND a.was_approved = TRUE THEN 1 END) as cancelled,
         COUNT(CASE WHEN a.status = 'NO_SHOW' THEN 1 END) as no_show,
         COUNT(CASE WHEN a.appointment_date = CURRENT_DATE THEN 1 END) as today_count,
         COUNT(CASE WHEN a.appointment_date >= CURRENT_DATE AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
@@ -601,7 +601,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       statsParams.push(status); 
     } else {
       // Include cancelled and rejected so stats always match real appointment statuses
-      statsQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW')`;
+      statsQuery += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
     }
     if (dateFrom) { statsQuery += ` AND a.appointment_date >= $${++statsParamCount}`; statsParams.push(dateFrom); }
     if (dateTo) { statsQuery += ` AND a.appointment_date <= $${++statsParamCount}`; statsParams.push(dateTo); }
@@ -653,7 +653,7 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
         COUNT(CASE WHEN status = 'PENDING' THEN 1 END) as pending,
         COUNT(CASE WHEN status = 'APPROVED' THEN 1 END) as approved,
         COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) as completed,
-        COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) as cancelled,
+        COUNT(CASE WHEN status = 'CANCELLED' AND was_approved = TRUE THEN 1 END) as cancelled,
         COUNT(CASE WHEN status = 'NO_SHOW' THEN 1 END) as no_show,
         COUNT(CASE WHEN appointment_date = CURRENT_DATE THEN 1 END) as today_count,
         COUNT(CASE WHEN appointment_date >= CURRENT_DATE AND appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
@@ -732,7 +732,7 @@ export const startConsultation = async (req: Request, res: Response) => {
     );
     if (verify.rowCount === 0) { return res.status(403).json({ message: 'Not authorized to update this appointment' }); }
     await pool.query(
-      `UPDATE appointments SET status = 'APPROVED', updated_at = NOW() WHERE id = $1`,
+      `UPDATE appointments SET status = 'APPROVED', was_approved = TRUE, updated_at = NOW() WHERE id = $1`,
       [id]
     );
     res.status(200).json({ success: true, message: 'Consultation started' });
