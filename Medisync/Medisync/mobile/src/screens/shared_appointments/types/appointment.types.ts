@@ -91,6 +91,7 @@ export interface BaseAppointment {
 // Doctor appointment interface (from doctor's perspective)
 export interface DoctorAppointment extends BaseAppointment {
   patient: Patient;
+  doctor?: Doctor;
 }
 
 // Patient appointment interface (from patient's perspective)

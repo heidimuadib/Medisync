@@ -754,28 +754,36 @@ class AppointmentService {
       raw.appointmentDate || raw.appointment_date || raw.date || raw.appointment_day
     );
 
-    const patient: Patient = raw.patient ? {
-      id: raw.patient.id || raw.patient_id,
-      userId: raw.patient.userId || raw.patient.user_id,
-      firstName: raw.patient.firstName || raw.patient.first_name || raw.patient_first_name,
-      lastName: raw.patient.lastName || raw.patient.last_name || raw.patient_last_name,
-      email: raw.patient.email || raw.patient_email,
-      phoneNumber: raw.patient.phoneNumber || raw.patient_phone || raw.patient_phone_number,
-      dateOfBirth: raw.patient.dateOfBirth || raw.patient.date_of_birth || raw.patient_dob,
-      gender: raw.patient.gender || raw.patient_gender,
-      relationshipToUser: raw.patient.relationshipToUser || raw.patient.relationship_to_user,
-    } : {
-      id: raw.patientId || raw.patient_id,
-      userId: raw.userId || raw.user_id,
-      firstName: raw.patient_first_name || raw.first_name,
-      lastName: raw.patient_last_name || raw.last_name,
-      email: raw.patient_email || raw.email,
-      phoneNumber: raw.patient_phone || raw.phoneNumber,
+    const patientRaw = raw.patient || {};
+    const patient: Patient = {
+      id: patientRaw.id || raw.patientId || raw.patient_id || raw.id,
+      userId: patientRaw.userId || patientRaw.user_id || raw.patient_user_id || raw.userId,
+      firstName: patientRaw.firstName || patientRaw.first_name || raw.patient_first_name || raw.first_name || '',
+      lastName: patientRaw.lastName || patientRaw.last_name || raw.patient_last_name || raw.last_name || '',
+      email: patientRaw.email || raw.patient_email || raw.email || '',
+      phoneNumber: patientRaw.phoneNumber || patientRaw.phone_number || raw.patient_phone || raw.phone || '',
+      dateOfBirth: patientRaw.dateOfBirth || patientRaw.date_of_birth || raw.patient_date_of_birth || raw.date_of_birth || '',
+      gender: patientRaw.gender || raw.patient_gender || raw.gender || '',
+      address: patientRaw.address || raw.patient_address || raw.address || '',
+      profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url || raw.patient_profile_picture_url || '',
+      relationshipToUser: patientRaw.relationshipToUser || patientRaw.relationship_to_user || raw.patient_relationship_to_user || 'SELF',
+    } as any;
+
+    const doctorRaw = raw.doctor || {};
+    const doctor: Doctor = {
+      id: doctorRaw.id || raw.doctorId || raw.doctor_id,
+      userId: doctorRaw.userId || doctorRaw.user_id || raw.doctorId || raw.doctor_id,
+      firstName: doctorRaw.firstName || doctorRaw.first_name || raw.doctor_first_name || '',
+      lastName: doctorRaw.lastName || doctorRaw.last_name || raw.doctor_last_name || '',
+      email: doctorRaw.email || raw.doctor_email || '',
+      specialization: doctorRaw.specialization || raw.doctor_specialization || '',
+      profilePictureUrl: doctorRaw.profilePictureUrl || doctorRaw.profile_picture_url || '',
     } as any;
 
     return {
       id: raw.id,
       patient,
+      doctor,
       appointmentDate,
       status: (raw.status || raw.appointment_status || AppointmentStatus.SCHEDULED) as AppointmentStatus,
       reasonForVisit: raw.reasonForVisit || raw.reason_for_visit || raw.reason,
@@ -821,26 +829,26 @@ class AppointmentService {
     const patient: Patient = raw.patient ? {
       id: raw.patient.id || raw.patient_id,
       userId: raw.patient.userId || raw.patient.user_id || raw.patient_user_id,
-      firstName: raw.patient.firstName || raw.patient.first_name || raw.patient_first_name || raw.first_name,
-      lastName: raw.patient.lastName || raw.patient.last_name || raw.patient_last_name || raw.last_name,
-      email: raw.patient.email || raw.email,
-      phoneNumber: raw.patient.phoneNumber || raw.patient.phone_number || raw.phone,
-      dateOfBirth: raw.patient.dateOfBirth || raw.patient.date_of_birth || raw.patient_date_of_birth || raw.date_of_birth,
-      gender: raw.patient.gender || raw.patient_gender || raw.gender,
-      address: raw.patient.address || raw.patient_address || raw.address,
+      firstName: raw.patient.firstName || raw.patient.first_name || raw.patient_first_name || raw.first_name || '',
+      lastName: raw.patient.lastName || raw.patient.last_name || raw.patient_last_name || raw.last_name || '',
+      email: raw.patient.email || raw.email || '',
+      phoneNumber: raw.patient.phoneNumber || raw.patient.phone_number || raw.phone || '',
+      dateOfBirth: raw.patient.dateOfBirth || raw.patient.date_of_birth || raw.patient_date_of_birth || raw.date_of_birth || '',
+      gender: raw.patient.gender || raw.patient_gender || raw.gender || '',
+      address: raw.patient.address || raw.patient_address || raw.address || '',
       relationshipToUser: raw.patient.relationshipToUser || raw.patient.relationship_to_user || raw.patient_relationship_to_user || 'SELF',
-      primaryUserFirstName: raw.patient.primaryUserFirstName || raw.patient.primary_user_first_name,
-      primaryUserLastName: raw.patient.primaryUserLastName || raw.patient.primary_user_last_name,
-      profilePictureUrl: raw.patient.profilePictureUrl || raw.patient.profile_picture_url,
+      primaryUserFirstName: raw.patient.primaryUserFirstName || raw.patient.primary_user_first_name || '',
+      primaryUserLastName: raw.patient.primaryUserLastName || raw.patient.primary_user_last_name || '',
+      profilePictureUrl: raw.patient.profilePictureUrl || raw.patient.profile_picture_url || '',
     } as any : {
-      id: raw.patient_id,
+      id: raw.patient_id || raw.id,
       userId: raw.patient_user_id,
-      firstName: raw.patient_first_name || raw.first_name,
-      lastName: raw.patient_last_name || raw.last_name,
+      firstName: raw.patient_first_name || raw.first_name || '',
+      lastName: raw.patient_last_name || raw.last_name || '',
       relationshipToUser: raw.patient_relationship_to_user || 'SELF',
-      dateOfBirth: raw.patient_date_of_birth || raw.date_of_birth,
-      gender: raw.patient_gender || raw.gender,
-      address: raw.patient_address || raw.address,
+      dateOfBirth: raw.patient_date_of_birth || raw.date_of_birth || '',
+      gender: raw.patient_gender || raw.gender || '',
+      address: raw.patient_address || raw.address || '',
     } as any;
 
     return {
@@ -870,17 +878,17 @@ class AppointmentService {
 
     const patientRaw = raw.patient || {};
     const patient: Patient = {
-      id: patientRaw.id || raw.patient_id,
+      id: patientRaw.id || raw.patientId || raw.patient_id || raw.id,
       userId: patientRaw.userId || patientRaw.user_id || raw.patient_user_id,
-      firstName: patientRaw.firstName || patientRaw.first_name || raw.patient_first_name || raw.first_name,
-      lastName: patientRaw.lastName || patientRaw.last_name || raw.patient_last_name || raw.last_name,
-      email: patientRaw.email || raw.patient_email || raw.email,
-      phoneNumber: patientRaw.phoneNumber || patientRaw.phone_number || raw.patient_phone,
-      dateOfBirth: patientRaw.dateOfBirth || patientRaw.date_of_birth || raw.patient_date_of_birth,
-      gender: patientRaw.gender || raw.patient_gender,
-      address: patientRaw.address || raw.patient_address,
-      profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url || raw.patient_profile_picture_url,
-      relationshipToUser: patientRaw.relationshipToUser || patientRaw.relationship_to_user || raw.patient_relationship_to_user,
+      firstName: patientRaw.firstName || patientRaw.first_name || raw.patient_first_name || raw.first_name || '',
+      lastName: patientRaw.lastName || patientRaw.last_name || raw.patient_last_name || raw.last_name || '',
+      email: patientRaw.email || raw.patient_email || raw.email || '',
+      phoneNumber: patientRaw.phoneNumber || patientRaw.phone_number || raw.patient_phone || raw.phone || '',
+      dateOfBirth: patientRaw.dateOfBirth || patientRaw.date_of_birth || raw.patient_date_of_birth || raw.date_of_birth || '',
+      gender: patientRaw.gender || raw.patient_gender || raw.gender || '',
+      address: patientRaw.address || raw.patient_address || raw.address || '',
+      profilePictureUrl: patientRaw.profilePictureUrl || patientRaw.profile_picture_url || raw.patient_profile_picture_url || '',
+      relationshipToUser: patientRaw.relationshipToUser || patientRaw.relationship_to_user || raw.patient_relationship_to_user || 'SELF',
     } as any;
 
     const doctorRaw = raw.doctor || {};
