@@ -118,6 +118,22 @@ export default function FiltersBar({
             label="Month"
             value={selectedMonth}
             onChange={(e) => onChangeMonth(e.target.value)}
+            SelectProps={{
+              MenuProps: {
+                PaperProps: {
+                  sx: {
+                    '& .MuiMenuItem-root.Mui-selected': {
+                      backgroundColor: '#eff6ff !important',
+                      color: '#2563eb',
+                      fontWeight: 600,
+                    },
+                    '& .MuiMenuItem-root.Mui-selected:hover': {
+                      backgroundColor: '#dbeafe !important',
+                    }
+                  }
+                }
+              }
+            }}
             sx={{
               minWidth: 180,
               '& .MuiOutlinedInput-root': {
@@ -143,6 +159,22 @@ export default function FiltersBar({
             value={selectedYear}
             onChange={(e) => onChangeYear(e.target.value)}
             disabled={selectedMonth !== 'ALL'}
+            SelectProps={{
+              MenuProps: {
+                PaperProps: {
+                  sx: {
+                    '& .MuiMenuItem-root.Mui-selected': {
+                      backgroundColor: '#eff6ff !important',
+                      color: '#2563eb',
+                      fontWeight: 600,
+                    },
+                    '& .MuiMenuItem-root.Mui-selected:hover': {
+                      backgroundColor: '#dbeafe !important',
+                    }
+                  }
+                }
+              }
+            }}
             sx={{
               minWidth: 150,
               '& .MuiOutlinedInput-root': {

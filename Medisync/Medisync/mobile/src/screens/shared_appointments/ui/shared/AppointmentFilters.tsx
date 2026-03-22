@@ -349,7 +349,10 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                     {monthOptions.map((option) => (
                       <TouchableOpacity
                         key={option.value}
-                        style={styles.modalOption}
+                        style={[
+                          styles.modalOption,
+                          selectedMonth === option.value && { backgroundColor: '#eff6ff' }
+                        ]}
                         onPress={(e) => {
                           e.stopPropagation();
                           handleMonthSelect(option.value);
@@ -359,7 +362,10 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                         accessible={true}
                         {...(isWeb ? { 'aria-label': option.label } : {})}
                       >
-                        <Text style={styles.modalOptionText}>{option.label}</Text>
+                        <Text style={[
+                          styles.modalOptionText,
+                          selectedMonth === option.value && { color: '#2563eb', fontWeight: '600' }
+                        ]}>{option.label}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -401,13 +407,19 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                       keyExtractor={(item) => item.value}
                       renderItem={({ item: option }) => (
                         <TouchableOpacity
-                          style={styles.modalOption}
+                          style={[
+                            styles.modalOption,
+                            selectedYear === option.value && { backgroundColor: '#eff6ff' }
+                          ]}
                           onPress={() => handleYearSelect(option.value)}
                           accessibilityRole="button"
                           accessible={true}
                           {...(isWeb ? { 'aria-label': option.label } : {})}
                         >
-                          <Text style={styles.modalOptionText}>{option.label}</Text>
+                          <Text style={[
+                            styles.modalOptionText,
+                            selectedYear === option.value && { color: '#2563eb', fontWeight: '600' }
+                          ]}>{option.label}</Text>
                         </TouchableOpacity>
                       )}
                       initialNumToRender={3}
@@ -573,7 +585,10 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                     {monthOptions.map((option) => (
                       <TouchableOpacity
                         key={option.value}
-                        style={styles.modalOption}
+                        style={[
+                          styles.modalOption,
+                          selectedMonth === option.value && { backgroundColor: '#eff6ff' }
+                        ]}
                         onPress={(e) => {
                           e.stopPropagation();
                           handleMonthSelect(option.value);
@@ -583,7 +598,10 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                         accessible={true}
                         {...(isWeb ? { 'aria-label': option.label } : {})}
                       >
-                        <Text style={styles.modalOptionText}>{option.label}</Text>
+                        <Text style={[
+                          styles.modalOptionText,
+                          selectedMonth === option.value && { color: '#2563eb', fontWeight: '600' }
+                        ]}>{option.label}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -641,13 +659,19 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                       keyExtractor={(item) => item.value}
                       renderItem={({ item: option }) => (
                         <TouchableOpacity
-                          style={styles.modalOption}
+                          style={[
+                            styles.modalOption,
+                            selectedYear === option.value && { backgroundColor: '#eff6ff' }
+                          ]}
                           onPress={() => handleYearSelect(option.value)}
                           accessibilityRole="button"
                           accessible={true}
                           {...(isWeb ? { 'aria-label': option.label } : {})}
                         >
-                          <Text style={styles.modalOptionText}>{option.label}</Text>
+                          <Text style={[
+                            styles.modalOptionText,
+                            selectedYear === option.value && { color: '#2563eb', fontWeight: '600' }
+                          ]}>{option.label}</Text>
                         </TouchableOpacity>
                       )}
                       initialNumToRender={3}
@@ -805,7 +829,10 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                   {monthOptions.map((option) => (
                     <TouchableOpacity
                       key={option.value}
-                      style={styles.modalOption}
+                      style={[
+                        styles.modalOption,
+                        selectedMonth === option.value && { backgroundColor: '#eff6ff' }
+                      ]}
                       onPress={(e) => {
                         e.stopPropagation();
                         handleMonthSelect(option.value);
@@ -815,7 +842,10 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                       accessible={true}
                       {...(isWeb ? { 'aria-label': option.label } : {})}
                     >
-                      <Text style={styles.modalOptionText}>{option.label}</Text>
+                      <Text style={[
+                        styles.modalOptionText,
+                        selectedMonth === option.value && { color: '#2563eb', fontWeight: '600' }
+                      ]}>{option.label}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -855,13 +885,19 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                   {yearOptions.map((option) => (
                     <TouchableOpacity
                       key={option.value}
-                      style={styles.modalOption}
+                      style={[
+                        styles.modalOption,
+                        selectedYear === option.value && { backgroundColor: '#eff6ff' }
+                      ]}
                       onPress={() => handleYearSelect(option.value)}
                       accessibilityRole="button"
                       accessible={true}
                       {...(isWeb ? { 'aria-label': option.label } : {})}
                     >
-                      <Text style={styles.modalOptionText}>{option.label}</Text>
+                      <Text style={[
+                        styles.modalOptionText,
+                        selectedYear === option.value && { color: '#2563eb', fontWeight: '600' }
+                      ]}>{option.label}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
