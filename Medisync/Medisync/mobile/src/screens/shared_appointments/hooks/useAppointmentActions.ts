@@ -12,11 +12,15 @@ import {
 } from '../types/appointment.types';
 import { appointmentService } from '../services/appointment.service';
 import { canPerformAction, AppointmentAction } from '../permissions/rolePermissions';
+import { useToast } from '../../../context/ToastContext';
+import { useAppointmentContext } from '../context/AppointmentContext';
 
 // Base appointment actions hook
 export const useAppointmentActions = (userRole: UserRole): UseAppointmentActionsReturn => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<AppointmentError | null>(null);
+  const { showToast } = useToast();
+  const { updateAppointment } = useAppointmentContext();
 
   // Generic action handler
   const handleAction = useCallback(async (
@@ -31,7 +35,7 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
       const result = await action();
       
       if (successMessage) {
-        Alert.alert('Success', successMessage);
+        showToast(successMessage, 'success');
       }
       
       return result;
@@ -40,13 +44,13 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
       setError(error);
       
       const message = errorMessage || error.message || 'An error occurred';
-      Alert.alert('Error', message);
+      showToast(message, 'error');
       
       throw error;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   // Update appointment status
   const updateStatus = useCallback(async (appointmentId: string, status: AppointmentStatus) => {
@@ -101,17 +105,19 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
 
     return handleAction(
       async () => {
+        let result;
         switch (userRole) {
           case UserRole.PATIENT:
-            return await appointmentService.cancelPatientAppointment(appointmentId, reason);
+            result = await appointmentService.cancelPatientAppointment(appointmentId, reason);
+            break;
           case UserRole.STAFF:
-            return await appointmentService.cancelStaffAppointment(appointmentId, reason);
-          case UserRole.DOCTOR:
-            // Doctors might not directly cancel, but could mark as no-show
-            throw new Error('Doctors cannot directly cancel appointments');
+            result = await appointmentService.cancelStaffAppointment(appointmentId, reason);
+            break;
           default:
             throw new Error('Cannot cancel appointment with current role');
         }
+        updateAppointment(appointmentId, { status: AppointmentStatus.CANCELLED });
+        return result;
       },
       'Appointment cancelled',
       'Failed to cancel appointment'
@@ -152,9 +158,11 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
         if (userRole !== UserRole.STAFF) {
           throw new Error('Only staff can approve appointments');
         }
-        return await appointmentService.approveAppointment(appointmentId, notes);
+        const result = await appointmentService.approveAppointment(appointmentId, notes);
+        updateAppointment(appointmentId, { status: AppointmentStatus.APPROVED });
+        return result;
       },
-      undefined, // No redundant alert - screen uses a custom success modal
+      'Appointment approved successfully',
       'Failed to approve appointment'
     );
   }, [handleAction, userRole]);
@@ -172,8 +180,9 @@ export const useAppointmentActions = (userRole: UserRole): UseAppointmentActions
         if (userRole !== UserRole.STAFF) {
           throw new Error('Only staff can reject appointments');
         }
-        console.log('🔍 Calling appointmentService.rejectAppointment...');
-        return await appointmentService.rejectAppointment(appointmentId, reason);
+        const result = await appointmentService.rejectAppointment(appointmentId, reason);
+        updateAppointment(appointmentId, { status: AppointmentStatus.REJECTED });
+        return result;
       },
       'Appointment rejected',
       'Failed to reject appointment'

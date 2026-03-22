@@ -128,13 +128,11 @@ export default function StaffAppointmentScreen() {
       case 'approve':
         await approveAppointment(staffAppointment.id);
         updateAppointment(staffAppointment.id, { status: AppointmentStatus.APPROVED } as any);
-        showToast('Appointment approved successfully.', 'success');
         refreshAppointments();
         break;
       case 'reject':
         await rejectWithReason(staffAppointment);
         updateAppointment(staffAppointment.id, { status: AppointmentStatus.REJECTED } as any);
-        refreshAppointments();
         refreshAppointments();
         break;
       case 'cancel':
@@ -419,11 +417,11 @@ export default function StaffAppointmentScreen() {
             setShowRejectModal(false);
             setRejectReason('');
             setPendingRejectId(null);
-            showToast('Appointment rejected successfully.', 'success');
+            setPendingRejectId(null);
             await refreshAppointments();
             handleCloseModal();
           } catch (err) {
-            showToast('Failed to reject appointment.', 'error');
+            // Already handled in handleAction
           } finally {
             setRejectLoading(false);
           }
