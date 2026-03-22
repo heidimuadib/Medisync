@@ -777,19 +777,10 @@ export const useStaffAppointments = (
         });
       }
 
-      setStats(response.stats ?? {
-        total: 0,
-        scheduled: 0,
-        completed: 0,
-        cancelled: 0,
-        noShow: 0,
-        inProgress: 0,
-        pending: 0,
-        approved: 0,
-        rejected: 0,
-        todayCount: 0,
-        thisWeekCount: 0,
-      });
+      // NOTE: Do NOT call setStats(response.stats) here — response.stats comes from
+      // getStaffAppointments(filters) which is STATUS-FILTERED. The correct overall
+      // stats were already set above from filteredStats or response.stats (lines 755-770).
+      // Calling setStats again here was the root cause of the "Total always wrong" bug.
       setHasMore(response.pagination ? pageNum < response.pagination.totalPages : false);
       setPage(pageNum);
 
@@ -885,12 +876,26 @@ export const useStaffAppointments = (
     const merged = appointments.map(apt => {
       const contextApt = contextMap.get(apt.id);
       if (contextApt) {
-        // Build merged object carefully - don't let empty fields from context overwrite good server data
-        const result = { ...apt, ...contextApt };
-        // If context has an empty patient (from slim normalization), keep the server's patient
-        if (contextApt.patient && (!contextApt.patient.firstName && !contextApt.patient.lastName)) {
-          result.patient = apt.patient;
+        // CRITICAL: Only merge non-destructively.
+        // Context entries from socket events are often "slim" (just { id, status }).
+        // A blind spread like { ...apt, ...contextApt } would set patient/doctor to undefined
+        // because the slim context entry doesn't have them. This was root cause #2.
+        const result = { ...apt };
+        
+        // Only overwrite status if context has one
+        if (contextApt.status) result.status = contextApt.status as any;
+        if (contextApt.notes !== undefined) result.notes = contextApt.notes;
+        if (contextApt.reasonForVisit !== undefined) result.reasonForVisit = contextApt.reasonForVisit;
+        
+        // Only overwrite patient if context actually has meaningful patient data
+        if (contextApt.patient && (contextApt.patient.firstName || contextApt.patient.lastName || contextApt.patient.email)) {
+          result.patient = { ...(apt.patient || {}), ...contextApt.patient } as any;
         }
+        // Only overwrite doctor if context actually has meaningful doctor data  
+        if (contextApt.doctor && ((contextApt.doctor as any).firstName || (contextApt.doctor as any).lastName)) {
+          result.doctor = { ...(apt.doctor || {}), ...contextApt.doctor } as any;
+        }
+        
         return result as StaffAppointment;
       }
       return apt;

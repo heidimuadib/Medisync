@@ -363,14 +363,27 @@ export function useAppointmentsQuery(
     const updatedServerAppointments = serverAppointments.map(apt => {
       const contextApt = contextMap.get(apt.id);
       if (contextApt) {
-        // Deep merge to ensure nested patient/doctor info isn't lost
-        return { 
-          ...apt, 
-          ...contextApt,
-          // Preserve patient info if it exists in server but missing in context override
-          patient: contextApt.patient ? { ...(apt.patient || {}), ...contextApt.patient } : apt.patient,
-          doctor: contextApt.doctor ? { ...(apt.doctor || {}), ...contextApt.doctor } : apt.doctor
-        };
+        // CRITICAL: Non-destructive merge only.
+        // Context entries from socket events are often "slim" (just { id, status }).
+        // A blind spread { ...apt, ...contextApt } would set patient/doctor to undefined,
+        // wiping out the server's complete data. Only merge specific fields.
+        const result = { ...apt };
+        
+        // Only overwrite status if context has one
+        if (contextApt.status) result.status = contextApt.status;
+        if (contextApt.notes !== undefined) result.notes = contextApt.notes;
+        if (contextApt.reasonForVisit !== undefined) result.reasonForVisit = contextApt.reasonForVisit;
+        
+        // Only overwrite patient if context actually has meaningful patient data
+        if (contextApt.patient && (contextApt.patient.firstName || contextApt.patient.lastName || contextApt.patient.email)) {
+          result.patient = { ...(apt.patient || {}), ...contextApt.patient } as any;
+        }
+        // Only overwrite doctor if context actually has meaningful doctor data  
+        if (contextApt.doctor && ((contextApt.doctor as any).firstName || (contextApt.doctor as any).lastName)) {
+          result.doctor = { ...(apt.doctor || {}), ...contextApt.doctor } as any;
+        }
+        
+        return result;
       }
       return apt;
     });
