@@ -283,18 +283,17 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
         (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
       )
       LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
-      WHERE a.doctor_id = $1
+      WHERE a.doctor_id = $1 AND a.approved_at IS NOT NULL
     `;
     const queryParams: any[] = [doctorId];
     let paramCount = 1;
     
-    // Default filter: only show approved appointments unless status filter is applied
+    // Filter by status if provided (still within the approved-only constraint above)
     if (status) { 
       query += ` AND a.status = $${++paramCount}`; 
       queryParams.push(status); 
-    } else {
-      query += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')`;
-    }
+    } 
+    // Default: IN clause is implicitly handled by approved_at being NOT NULL for doctor base view
     if (dateFrom) { query += ` AND a.appointment_date >= $${++paramCount}`; queryParams.push(dateFrom); }
     if (dateTo) { query += ` AND a.appointment_date <= $${++paramCount}`; queryParams.push(dateTo); }
     if (patientName) {
@@ -515,17 +514,14 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
       LEFT JOIN users u ON p.user_id = u.id
-      WHERE a.doctor_id = $1
+      WHERE a.doctor_id = $1 AND a.approved_at IS NOT NULL
     `;
     const countParams: any[] = [doctorId];
     let countParamCount = 1;
     
-    // Default filter: only count approved appointments unless status filter is applied
     if (status) { 
       countQuery += ` AND a.status = $${++countParamCount}`; 
       countParams.push(status); 
-    } else {
-      countQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED')`;
     }
     if (dateFrom) { countQuery += ` AND a.appointment_date >= $${++countParamCount}`; countParams.push(dateFrom); }
     if (dateTo) { countQuery += ` AND a.appointment_date <= $${++countParamCount}`; countParams.push(dateTo); }
@@ -590,19 +586,10 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       FROM appointments a
       JOIN patients p ON a.patient_id = p.id
       LEFT JOIN users u ON p.user_id = u.id
-      WHERE a.doctor_id = $1
+      WHERE a.doctor_id = $1 AND a.approved_at IS NOT NULL
     `;
     const statsParams: any[] = [doctorId];
     let statsParamCount = 1;
-    
-    // Default filter: only count approved appointments unless status filter is applied
-    if (status) { 
-      statsQuery += ` AND a.status = $${++statsParamCount}`; 
-      statsParams.push(status); 
-    } else {
-      // Include cancelled and rejected so stats always match real appointment statuses
-      statsQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REJECTED')`;
-    }
     if (dateFrom) { statsQuery += ` AND a.appointment_date >= $${++statsParamCount}`; statsParams.push(dateFrom); }
     if (dateTo) { statsQuery += ` AND a.appointment_date <= $${++statsParamCount}`; statsParams.push(dateTo); }
     if (patientName) {
@@ -658,7 +645,7 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
         COUNT(CASE WHEN appointment_date = CURRENT_DATE THEN 1 END) as today_count,
         COUNT(CASE WHEN appointment_date >= CURRENT_DATE AND appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
       FROM appointments 
-      WHERE doctor_id = $1
+      WHERE doctor_id = $1 AND approved_at IS NOT NULL
     `;
     const result = await pool.query(statsQuery, [doctorId]);
     const stats = result.rows[0];
