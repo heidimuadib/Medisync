@@ -30,10 +30,14 @@ export default function StaffAppointmentScreen() {
     connectSocket();
   }, [connectSocket]);
 
-  const initialYearValue = new Date().getFullYear();
+  const currentYearValue = new Date().getFullYear();
+  const currentMonthValue = new Date().getMonth() + 1;
+  const monthStart = `${currentYearValue}-${String(currentMonthValue).padStart(2, '0')}-01`;
+  const monthEnd = new Date(currentYearValue, currentMonthValue, 0).toISOString().split('T')[0];
+
   const [filters, setFilters] = useState<AppointmentFilters>({
-    dateFrom: `${initialYearValue}-01-01`,
-    dateTo: `${initialYearValue}-12-31`,
+    dateFrom: monthStart,
+    dateTo: monthEnd,
   });
 
   // Modal and UI state
@@ -61,27 +65,7 @@ export default function StaffAppointmentScreen() {
     setFilters: setStaffFilters
   } = useStaffAppointments(filters, {}); // remove autoRefresh and refreshInterval
 
-  // Separate overall stats (ignore status filter)
-  const [overallStats, setOverallStats] = useState(stats);
-  const loadOverallStats = useCallback(async () => {
-    try {
-      const resp = await appointmentService.getStaffAppointments({
-        // copy date filters but ignore status for overall stats
-        dateFrom: filters.dateFrom,
-        dateTo: filters.dateTo,
-      }, 1, 1);
-      if (resp?.stats) setOverallStats(resp.stats);
-    } catch (_) {
-      // ignore
-    }
-  }, [filters.dateFrom, filters.dateTo]);
-
-  // Real-time socket updates are handled by useAppointmentSocket hook
-
-  // Load overall stats on mount
-  React.useEffect(() => {
-    loadOverallStats();
-  }, [loadOverallStats]);
+  // Real-time socket updates are handled by useAppointmentSocket hook (below)
 
   const { 
     updateStatus, 
@@ -95,15 +79,12 @@ export default function StaffAppointmentScreen() {
   } = useAppointmentManagement(UserRole.STAFF);
 
   // Enable real-time socket updates for staff appointments
-  useAppointmentSocket(loadOverallStats);
+  useAppointmentSocket(refreshAppointments);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await Promise.all([
-        refreshAppointments(), // Force refresh list
-        loadOverallStats()     // Force refresh overall stats
-      ]);
+      await refreshAppointments(); // Force refresh list and stats
     } finally {
       setRefreshing(false);
     }
@@ -149,19 +130,17 @@ export default function StaffAppointmentScreen() {
         updateAppointment(staffAppointment.id, { status: AppointmentStatus.APPROVED } as any);
         showToast('Appointment approved successfully.', 'success');
         refreshAppointments();
-        loadOverallStats();
         break;
       case 'reject':
         await rejectWithReason(staffAppointment);
         updateAppointment(staffAppointment.id, { status: AppointmentStatus.REJECTED } as any);
         refreshAppointments();
-        loadOverallStats();
+        refreshAppointments();
         break;
       case 'cancel':
         await cancelWithReason(staffAppointment);
         updateAppointment(staffAppointment.id, { status: AppointmentStatus.CANCELLED } as any);
         refreshAppointments();
-        loadOverallStats();
         break;
       case 'details':
         handleAppointmentPress(staffAppointment);
@@ -169,10 +148,9 @@ export default function StaffAppointmentScreen() {
       case 'notes':
         await addNotesWithInput(staffAppointment);
         refreshAppointments();
-        loadOverallStats();
         break;
     }
-  }, [approveAppointment, rejectWithReason, cancelWithReason, addNotesWithInput, handleAppointmentPress, refreshAppointments, loadOverallStats, showToast, updateAppointment]);
+  }, [approveAppointment, rejectWithReason, cancelWithReason, addNotesWithInput, handleAppointmentPress, refreshAppointments, showToast, updateAppointment]);
 
   const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string, reason?: string) => {
     console.log('🔵 handleStatusUpdate triggered:', { appointmentId, newStatus, reason });
@@ -182,7 +160,7 @@ export default function StaffAppointmentScreen() {
         await approveAppointment(appointmentId);
         updateAppointment(appointmentId, { status: AppointmentStatus.APPROVED } as any);
         showToast('Appointment approved successfully.', 'success');
-        await Promise.all([refreshAppointments(), loadOverallStats()]);
+        await refreshAppointments();
         handleCloseModal();
       } else if (newStatus === 'REJECTED') {
         // rejection with reason is handled via the separate ReasonPromptModal in this file or useAppointmentManagement
@@ -194,13 +172,13 @@ export default function StaffAppointmentScreen() {
         await cancelAppointment(appointmentId, reason);
         updateAppointment(appointmentId, { status: AppointmentStatus.CANCELLED } as any);
         showToast('Appointment cancelled successfully.', 'success');
-        await Promise.all([refreshAppointments(), loadOverallStats()]);
+        await refreshAppointments();
         handleCloseModal();
       } else {
         await updateStatus(appointmentId, newStatus as any);
         updateAppointment(appointmentId, { status: newStatus as AppointmentStatus } as any);
         showToast(`Status updated to ${newStatus.toLowerCase()} successfully.`, 'success');
-        await Promise.all([refreshAppointments(), loadOverallStats()]);
+        await refreshAppointments();
         handleCloseModal();
       }
     } catch (error) {
@@ -208,7 +186,7 @@ export default function StaffAppointmentScreen() {
     } finally {
       setIsUpdatingStatus(null);
     }
-  }, [approveAppointment, cancelAppointment, updateStatus, handleCloseModal, refreshAppointments, loadOverallStats, showToast, updateAppointment]);
+  }, [approveAppointment, cancelAppointment, updateStatus, handleCloseModal, refreshAppointments, showToast, updateAppointment]);
 
   const handleFiltersChange = useCallback((newFilters: AppointmentFilters) => {
     setFilters(newFilters);
@@ -252,31 +230,38 @@ export default function StaffAppointmentScreen() {
       case 'today':
         const now = new Date();
         const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        setFilters(prev => ({ ...prev, dateFrom: todayStr, dateTo: todayStr, status: undefined }));
+        setFilters({ 
+          status: undefined, 
+          dateFrom: todayStr, 
+          dateTo: todayStr 
+        });
         break;
       case 'pending':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.PENDING }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.PENDING, dateFrom: monthStart, dateTo: monthEnd }));
         break;
       case 'approved':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.APPROVED }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.APPROVED, dateFrom: monthStart, dateTo: monthEnd }));
         break;
       case 'completed':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.COMPLETED }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.COMPLETED, dateFrom: monthStart, dateTo: monthEnd }));
         break;
       case 'rejected':
-        // Show both Rejected and Cancelled as requested "rejected/cancelled in same"
-        setFilters(prev => ({ ...prev, status: 'REJECTED,CANCELLED' }));
+      case 'rejected,cancelled':
+        setFilters(prev => ({ ...prev, status: 'REJECTED,CANCELLED', dateFrom: monthStart, dateTo: monthEnd }));
         break;
       case 'noshow':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.NO_SHOW }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.NO_SHOW, dateFrom: monthStart, dateTo: monthEnd }));
         break;
       case 'expired':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.EXPIRED }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.EXPIRED, dateFrom: monthStart, dateTo: monthEnd }));
+        break;
+      case 'total':
+        setFilters(prev => ({ ...prev, status: undefined, dateFrom: monthStart, dateTo: monthEnd }));
         break;
       default:
         break;
     }
-  }, []);
+  }, [monthStart, monthEnd]);
 
   const handleCreateAppointment = () => {
     setCreateModalVisible(true);
@@ -314,17 +299,18 @@ export default function StaffAppointmentScreen() {
 
             {/* Stats Overview */}
             <AppointmentStats
-              stats={overallStats || stats}
+              stats={stats}
               loading={loading}
               userRole={UserRole.STAFF}
               variant="compact"
               onStatPress={handleStatPress}
               activeTab={
-                filters.status === AppointmentStatus.PENDING ? 'pending' :
-                filters.status === AppointmentStatus.APPROVED ? 'approved' :
+                filters.status === AppointmentStatus.PENDING ? 'pending' : 
+                filters.status === AppointmentStatus.APPROVED ? 'approved' : 
                 filters.status === 'REJECTED,CANCELLED' ? 'rejected,cancelled' :
-                (filters.dateFrom === new Date().toISOString().split('T')[0] && filters.dateTo === new Date().toISOString().split('T')[0]) ? 'today' :
-                !filters.status ? 'total' : 'other'
+                (filters.status === undefined && filters.dateFrom === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}` && filters.dateTo === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`) ? 'today' :
+                (!filters.status && filters.dateFrom === monthStart && filters.dateTo === monthEnd) ? 'total' :
+                'other'
               }
             />
           </View>
@@ -336,8 +322,8 @@ export default function StaffAppointmentScreen() {
               onFiltersChange={handleFiltersChange}
               onReset={() => setFilters({
                 status: AppointmentStatus.PENDING,
-                dateFrom: `${initialYearValue}-01-01`,
-                dateTo: `${initialYearValue}-12-31`,
+                dateFrom: monthStart,
+                dateTo: monthEnd,
               })}
               loading={loading}
               userRole={UserRole.STAFF}
@@ -433,13 +419,11 @@ export default function StaffAppointmentScreen() {
             setShowRejectModal(false);
             setRejectReason('');
             setPendingRejectId(null);
-            await Promise.all([
-              refreshAppointments(),
-              loadOverallStats()
-            ]);
+            showToast('Appointment rejected successfully.', 'success');
+            await refreshAppointments();
             handleCloseModal();
           } catch (err) {
-            Alert.alert('Error', 'Failed to reject appointment.');
+            showToast('Failed to reject appointment.', 'error');
           } finally {
             setRejectLoading(false);
           }

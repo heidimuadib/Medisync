@@ -18,6 +18,7 @@ import {
 } from '../../shared_appointments';
 import { useAppointmentContext } from '../../shared_appointments/context/AppointmentContext';
 import { useAppointmentsQuery } from '../../shared_appointments/hooks/useAppointmentsQuery';
+import { useToast } from '../../../context/ToastContext';
 import {
   AppointmentList,
   AppointmentStatsComponent as PatientAppointmentStats,
@@ -37,6 +38,7 @@ export default function AppointmentsScreenBase() {
   
   const navigation = useNavigation();
   const { user, setUserState } = useAuth();
+  const { showToast } = useToast();
   const { patients, hasMultiplePatients } = usePatient();
   const selfPatientId = useMemo(() => patients.find(p => p.relationship_to_user === 'SELF')?.id, [patients]);
   const { updateAppointment } = useAppointmentContext();
@@ -63,7 +65,6 @@ export default function AppointmentsScreenBase() {
 
   // Default to pending but allow tracking of active visually
   const [activeStat, setActiveStat] = useState<string>('pending');
-
   const { handleAppointmentPress, handleAppointmentAction } = useAppointmentHandlers();
 
   // Enable real-time socket updates
@@ -150,15 +151,17 @@ export default function AppointmentsScreenBase() {
         handleCloseModal();
         
         await appointmentService.cancelPatientAppointment(appointmentId, reason);
+        showToast('Appointment cancelled successfully.', 'success');
         // Silent refresh in background
         refreshAppointments();
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error updating appointment status:', error);
+      showToast(error.message || 'Failed to cancel appointment.', 'error');
     } finally {
       setIsUpdatingStatus(null);
     }
-  }, [refreshAppointments, handleCloseModal]);
+  }, [refreshAppointments, handleCloseModal, showToast]);
 
   const handleStatPress = useCallback((key: any) => {
     setActiveStat(key);

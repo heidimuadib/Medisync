@@ -739,31 +739,47 @@ export const useStaffAppointments = (
 
       setError(null);
 
-      // Broad stats fetch (Header Cards)
+      // BROAD STATS FETCH (Header Cards)
+      // We always expand the stats query to the full month of the dateFrom filter.
       let statsDateFrom = filters.dateFrom || new Date().toISOString().split('T')[0];
       let statsDateTo = filters.dateTo || new Date().toISOString().split('T')[0];
       
-      if (statsDateFrom && statsDateFrom.includes('-')) {
-        const [year, month] = statsDateFrom.split('-');
-        statsDateFrom = `${year}-${month}-01`;
-        const lastDay = new Date(parseInt(year), parseInt(month), 0).getDate();
-        statsDateTo = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
+      try {
+        if (statsDateFrom && statsDateFrom.includes('-')) {
+          const parts = statsDateFrom.split('-');
+          const year = parts[0];
+          const month = parts[1];
+          // Force start of month
+          statsDateFrom = `${year}-${month}-01`;
+          // Force end of month
+          const lastDay = new Date(parseInt(year), parseInt(month), 0).getDate();
+          statsDateTo = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
+        }
+      } catch (e) {
+        console.warn('[useStaffAppointments] Date calc error:', e);
       }
 
       const [response, filteredStats] = await Promise.all([
         appointmentService.getStaffAppointments(filters, pageNum, 20),
         (pageNum === 1 || reset) 
           ? appointmentService.getStaffAppointmentStats(statsDateFrom, statsDateTo)
-              .catch(() => null)
+              .catch(err => {
+                console.warn('[useStaffAppointments] Broad stats fetch failed:', err.message);
+                return null;
+              })
           : Promise.resolve(null)
       ]);
       
       if (reset || pageNum === 1) {
         setAppointments(response.appointments);
-        // CRITICAL: ONLY update header stats from the broad month-wide fetch.
-        // DO NOT use response.stats here, as those are filtered by the current list view (e.g. 'Today').
+        
+        // BEST UX LOGIC: Header cards must prioritize the broad Month/Year context (e.g. March)
+        // even when the appointment list is narrowed by a sub-filter like 'Today'.
         if (filteredStats) {
           setStats(filteredStats);
+        } else if (!stats.total && response.stats) {
+          // Minimal fallback only if filteredStats fails AND we have no data yet
+          setStats(response.stats as any);
         }
       } else {
         setAppointments(prev => {

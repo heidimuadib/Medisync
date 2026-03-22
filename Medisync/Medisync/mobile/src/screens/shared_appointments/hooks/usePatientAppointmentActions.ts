@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { PatientAppointment, AppointmentStatus, AppointmentError } from '../types/appointment.types';
 import { appointmentService } from '../services/appointment.service';
 import { useAppointmentContext } from '../context/AppointmentContext';
+import { useToast } from '../../../context/ToastContext';
 
 interface UsePatientAppointmentActionsReturn {
   cancelWithReason: (appointment: PatientAppointment) => void;
@@ -16,6 +17,7 @@ export const usePatientAppointmentActions = (): UsePatientAppointmentActionsRetu
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<AppointmentError | null>(null);
   const { updateAppointment, refreshAppointments } = useAppointmentContext();
+  const { showToast } = useToast();
 
   // Generic action handler
   const handleAction = useCallback(async (
@@ -30,7 +32,7 @@ export const usePatientAppointmentActions = (): UsePatientAppointmentActionsRetu
       const result = await action();
       
       if (successMessage) {
-        Alert.alert('Success', successMessage);
+        showToast(successMessage, 'success');
       }
       
       return result;
@@ -39,13 +41,13 @@ export const usePatientAppointmentActions = (): UsePatientAppointmentActionsRetu
       setError(error);
       
       const message = errorMessage || error.message || 'An error occurred';
-      Alert.alert('Error', message);
+      showToast(message, 'error');
       
       throw error;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast]);
 
   // Cancel appointment with reason
   const cancelWithReason = useCallback((appointment: PatientAppointment) => {
