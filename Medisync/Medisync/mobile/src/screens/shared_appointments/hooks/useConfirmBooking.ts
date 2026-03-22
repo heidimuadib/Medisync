@@ -148,15 +148,16 @@ export const useConfirmBooking = (
               };
             }
             
-            await joinWalkInQueueAsStaff(
+            // Run auto-join in background without awaiting it to keep booking fast
+            joinWalkInQueueAsStaff(
               appointment.doctor.userId,
               appointment.patientEmail || appointment.patient?.email,
               appointment.reasonForVisit || 'Auto-joined from appointment',
               target,
               extraFields
-            );
+            ).catch(err => console.log('Auto-join background error:', err));
           } catch (error) {
-            console.log('Auto-join failed:', error);
+            console.log('Auto-join preparation failed:', error);
           }
         }
       }
