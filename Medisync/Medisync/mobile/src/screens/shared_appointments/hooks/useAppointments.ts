@@ -500,8 +500,11 @@ export const useDoctorAppointments = (
       if (appointment.status === 'PENDING' || appointment.status === 'REJECTED') {
         return false;
       }
-      // Doctors ONLY see Cancelled if was_approved is explicitly true
-      if (appointment.status === 'CANCELLED' && appointment.was_approved !== true) {
+      // Doctors ONLY see terminal or non-primary statuses if they were explicitly approved at some point
+      const wasApproved = !!appointment.was_approved;
+      const statusRequireApproval = ['CANCELLED', 'NO_SHOW', 'EXPIRED', 'RESCHEDULED'];
+      
+      if (statusRequireApproval.includes(appointment.status) && !wasApproved) {
         return false;
       }
       return true;
