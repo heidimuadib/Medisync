@@ -216,9 +216,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const isDoctorCompact = variant === 'compact' && userRole === UserRole.DOCTOR;
   const isPatientCompact = variant === 'compact' && userRole === UserRole.PATIENT;
 
-  // Only dim stats on loading for staff/doctor views.
-  // For patients, keep the stats visually stable (no opacity blink) while numbers update.
-  const shouldDimOnLoading = loading && userRole !== UserRole.PATIENT;
+  // Subtly dim stats on loading to indicate that numbers are being updated
+  // especially when switching between different months or years.
+  const shouldDimOnLoading = loading;
 
   const finalContainerStyle = isStaffCompact || isDoctorCompact ? platformStyles.compactContainer :
     isPatientCompact ? platformStyles.container : // Patient keeps container

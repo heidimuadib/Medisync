@@ -379,14 +379,34 @@ export function useAppointmentsQuery(
     return [...optimisticOnly, ...updatedServerAppointments].filter(matchesFilters);
   }, [query.data, cachedData, contextAppointments, filters]);
 
-  // Get stats from latest page or cache or global module cache
+  // Get stats from latest page or cache
   const stats = useMemo(() => {
     if (query.data?.pages && query.data.pages.length > 0) {
       // Use stats from FIRST page as it's the one that fetches filtered results
       return query.data.pages[0].stats;
     }
-    return cachedData?.stats || lastKnownStats;
-  }, [query.data, cachedData]);
+    // If we have cached data for THIS month/year, use it
+    if (cachedData?.stats) {
+      return cachedData.stats;
+    }
+
+    // Default to zeroed stats for a fresh month search
+    // to prevent showing March stats for April
+    return {
+      total: 0,
+      scheduled: 0,
+      completed: 0,
+      cancelled: 0,
+      noShow: 0,
+      inProgress: 0,
+      pending: 0,
+      approved: 0,
+      rejected: 0,
+      todayCount: 0,
+      thisWeekCount: 0,
+      expired: 0
+    } as AppointmentStats;
+  }, [query.data, cachedData, filters]);
 
   // Loading state - NEVER show loading if we have cached data (instant display)
   const isLoading = useMemo(() => {
