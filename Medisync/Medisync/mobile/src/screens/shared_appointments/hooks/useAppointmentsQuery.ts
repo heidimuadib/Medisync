@@ -230,7 +230,21 @@ export function useAppointmentsQuery(
       
       // Merge filtered stats if we have them
       if (filteredStats) {
-        response.stats = filteredStats;
+        // SAFETY NET: If the broad stats fetch returned 0 but our newly fetched 
+        // list page has cards, use the higher counts to prevent "Flashing 0" bugs.
+        const pagePending = response.appointments.filter(a => a.status === 'PENDING').length;
+        const pageApproved = response.appointments.filter(a => a.status === 'APPROVED').length;
+        const pageCompleted = response.appointments.filter(a => a.status === 'COMPLETED').length;
+        const pageCancelled = response.appointments.filter(a => a.status === 'CANCELLED' || a.status === 'REJECTED' || a.status === 'NO_SHOW').length;
+
+        response.stats = {
+          ...filteredStats,
+          total: Math.max(filteredStats.total || 0, response.appointments.length),
+          pending: Math.max(filteredStats.pending || 0, pagePending),
+          approved: Math.max(filteredStats.approved || 0, pageApproved),
+          completed: Math.max(filteredStats.completed || 0, pageCompleted),
+          cancelled: Math.max(filteredStats.cancelled || 0, pageCancelled),
+        };
       }
 
       // Save to cache
@@ -413,6 +427,12 @@ export function useAppointmentsQuery(
     // If we have local status changes, reflect them in the stats immediately
     const serverMap = new Map(serverAppointments.map(a => [a.id, a]));
 
+    // Helper to check if an appointment falls within the current date scope
+    const isWithinScope = (aptDate: string) => {
+      if (!filters.dateFrom || !filters.dateTo) return true;
+      return aptDate >= filters.dateFrom && aptDate <= filters.dateTo;
+    };
+
     contextAppointments.forEach(contextApt => {
       const serverApt = serverMap.get(contextApt.id);
       
@@ -433,8 +453,11 @@ export function useAppointmentsQuery(
       
       // If this is a NEW optimistic booking (not on server yet), increase pending
       if (!serverApt && contextApt._isOptimistic && contextApt.status === AppointmentStatus.PENDING) {
-        baseStats.pending += 1;
-        baseStats.total += 1;
+        // Only increase stats if the new appointment actually belongs in the currently viewed month
+        if (!contextApt.appointmentDate || isWithinScope(contextApt.appointmentDate)) {
+          baseStats.pending += 1;
+          baseStats.total += 1;
+        }
       }
     });
 
