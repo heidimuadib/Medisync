@@ -55,6 +55,11 @@ export default function StaffAppointmentScreen() {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
 
+  // The "Master Time Scope" (set by the Month/Year dropdown)
+  const [monthRange, setMonthRange] = useState({ 
+    dateFrom: monthStart, 
+    dateTo: monthEnd 
+  });
 
   const {
     appointments,
@@ -63,7 +68,7 @@ export default function StaffAppointmentScreen() {
     error,
     refreshAppointments,
     setFilters: setStaffFilters
-  } = useStaffAppointments(filters, {}); // remove autoRefresh and refreshInterval
+  } = useStaffAppointments(filters, { statsScope: monthRange });
 
   // Real-time socket updates are handled by useAppointmentSocket hook (below)
 
@@ -217,14 +222,29 @@ export default function StaffAppointmentScreen() {
   const handleMonthYearChange = useCallback((month: number, year: number) => {
     setCurrentMonth(month);
     setCurrentYear(year);
+    
+    let dateFrom = '';
+    let dateTo = '';
+    
+    if (month === -1) {
+      // All Months - send empty strings to get overall/unfiltered results
+      dateFrom = '';
+      dateTo = '';
+    } else {
+      const monthStr = String(month + 1).padStart(2, '0');
+      dateFrom = `${year}-${monthStr}-01`;
+      dateTo = new Date(year, month + 1, 0).toISOString().split('T')[0];
+    }
+    
+    const newRange = { dateFrom, dateTo };
+    setMonthRange(newRange);
+    setFilters(prev => ({ ...prev, ...newRange }));
   }, []);
 
   const handleStatPress = useCallback((key: string) => {
     setViewMode('card');
+    
     switch (key) {
-      case 'total':
-        setFilters(prev => ({ ...prev, status: undefined }));
-        break;
       case 'today':
         const now = new Date();
         const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -235,31 +255,31 @@ export default function StaffAppointmentScreen() {
         });
         break;
       case 'pending':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.PENDING, dateFrom: monthStart, dateTo: monthEnd }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.PENDING, ...monthRange }));
         break;
       case 'approved':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.APPROVED, dateFrom: monthStart, dateTo: monthEnd }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.APPROVED, ...monthRange }));
         break;
       case 'completed':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.COMPLETED, dateFrom: monthStart, dateTo: monthEnd }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.COMPLETED, ...monthRange }));
         break;
       case 'rejected':
       case 'rejected,cancelled':
-        setFilters(prev => ({ ...prev, status: 'REJECTED,CANCELLED', dateFrom: monthStart, dateTo: monthEnd }));
+        setFilters(prev => ({ ...prev, status: 'REJECTED,CANCELLED', ...monthRange }));
         break;
       case 'noshow':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.NO_SHOW, dateFrom: monthStart, dateTo: monthEnd }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.NO_SHOW, ...monthRange }));
         break;
       case 'expired':
-        setFilters(prev => ({ ...prev, status: AppointmentStatus.EXPIRED, dateFrom: monthStart, dateTo: monthEnd }));
+        setFilters(prev => ({ ...prev, status: AppointmentStatus.EXPIRED, ...monthRange }));
         break;
       case 'total':
-        setFilters(prev => ({ ...prev, status: undefined, dateFrom: monthStart, dateTo: monthEnd }));
+        setFilters(prev => ({ ...prev, status: undefined, ...monthRange }));
         break;
       default:
         break;
     }
-  }, [monthStart, monthEnd]);
+  }, [monthRange]);
 
   const handleCreateAppointment = () => {
     setCreateModalVisible(true);

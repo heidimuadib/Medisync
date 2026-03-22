@@ -700,9 +700,9 @@ export const usePatientAppointments = (
 // Staff appointments hook
 export const useStaffAppointments = (
   initialFilters: StaffAppointmentFilters = {},
-  options: { autoRefresh?: boolean; refreshInterval?: number } = {}
+  options: { autoRefresh?: boolean; refreshInterval?: number; statsScope?: { dateFrom: string, dateTo: string } } = {}
 ): UseAppointmentsReturn<StaffAppointment, StaffAppointmentFilters> => {
-  const { autoRefresh = false, refreshInterval = 30000 } = options;
+  const { autoRefresh = false, refreshInterval = 30000, statsScope } = options;
   
   // Get context for refresh callback registration
   const { appointments: contextAppointments, setRefreshCallback } = useAppointmentContext();
@@ -735,29 +735,33 @@ export const useStaffAppointments = (
       if (reset && !skipLoading) {
         setLoading(true);
         setPage(1);
+        // Reset stats to zero when switching Master Scopes (e.g. March -> January)
+        // to prevent stale numbers from lingering while loading new data.
+        setStats({
+          total: 0,
+          scheduled: 0,
+          completed: 0,
+          cancelled: 0,
+          noShow: 0,
+          inProgress: 0,
+          pending: 0,
+          approved: 0,
+          rejected: 0,
+          expired: 0,
+          rescheduled: 0,
+          todayCount: 0,
+          thisWeekCount: 0,
+        });
       }
 
       setError(null);
 
       // BROAD STATS FETCH (Header Cards)
-      // We always expand the stats query to the full month of the dateFrom filter.
-      let statsDateFrom = filters.dateFrom || new Date().toISOString().split('T')[0];
-      let statsDateTo = filters.dateTo || new Date().toISOString().split('T')[0];
-      
-      try {
-        if (statsDateFrom && statsDateFrom.includes('-')) {
-          const parts = statsDateFrom.split('-');
-          const year = parts[0];
-          const month = parts[1];
-          // Force start of month
-          statsDateFrom = `${year}-${month}-01`;
-          // Force end of month
-          const lastDay = new Date(parseInt(year), parseInt(month), 0).getDate();
-          statsDateTo = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
-        }
-      } catch (e) {
-        console.warn('[useStaffAppointments] Date calc error:', e);
-      }
+      // Prioritize explicit statsScope from options (Master Time Scope).
+      // Use null/undefined checks to allow empty strings ('') for overall stats.
+      const today = new Date().toISOString().split('T')[0];
+      const statsDateFrom = statsScope?.dateFrom ?? filters.dateFrom ?? today;
+      const statsDateTo = statsScope?.dateTo ?? filters.dateTo ?? today;
 
       const [response, filteredStats] = await Promise.all([
         appointmentService.getStaffAppointments(filters, pageNum, 20),
