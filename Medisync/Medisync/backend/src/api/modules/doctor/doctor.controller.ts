@@ -293,7 +293,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       query += ` AND a.status = $${++paramCount}`; 
       queryParams.push(status); 
     } else {
-      query += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')`;
+      query += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW')`;
     }
     if (dateFrom) { query += ` AND a.appointment_date >= $${++paramCount}`; queryParams.push(dateFrom); }
     if (dateTo) { query += ` AND a.appointment_date <= $${++paramCount}`; queryParams.push(dateTo); }
@@ -525,7 +525,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       countQuery += ` AND a.status = $${++countParamCount}`; 
       countParams.push(status); 
     } else {
-      countQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED')`;
+      countQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW')`;
     }
     if (dateFrom) { countQuery += ` AND a.appointment_date >= $${++countParamCount}`; countParams.push(dateFrom); }
     if (dateTo) { countQuery += ` AND a.appointment_date <= $${++countParamCount}`; countParams.push(dateTo); }
@@ -601,7 +601,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
       statsParams.push(status); 
     } else {
       // Include cancelled and rejected so stats always match real appointment statuses
-      statsQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REJECTED')`;
+      statsQuery += ` AND a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'NO_SHOW')`;
     }
     if (dateFrom) { statsQuery += ` AND a.appointment_date >= $${++statsParamCount}`; statsParams.push(dateFrom); }
     if (dateTo) { statsQuery += ` AND a.appointment_date <= $${++statsParamCount}`; statsParams.push(dateTo); }

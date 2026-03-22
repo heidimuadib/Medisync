@@ -136,13 +136,15 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       ];
     } else {
       // Doctor stats - 6 stats in 2 rows (3 per row)
+      // Doctors only see doctor-relevant statuses: Approved→Completed/Cancelled/No Show
+      // Pending is NOT a doctor-side status (it's patient/staff approval stage)
       return [
         { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6', icon: Activity },
         { key: 'today' as const, label: 'Today', value: today, color: '#3B82F6', bgColor: '#EFF6FF', icon: Calendar },
         { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#F59E0B', bgColor: '#FFFBEB', icon: TrendingUp },
         { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
         { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
-        { key: 'pending' as const, label: 'Pending', value: pending, color: '#8B5CF6', bgColor: '#F3E8FF', icon: Clock },
+        { key: 'noshow' as const, label: 'No Show', value: noShow, color: '#F97316', bgColor: '#FFF7ED', icon: AlertCircle },
       ];
     }
   };
