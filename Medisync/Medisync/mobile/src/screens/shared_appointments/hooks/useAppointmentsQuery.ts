@@ -451,12 +451,15 @@ export function useAppointmentsQuery(
         }
       }
 
-      // If this is a NEW optimistic booking (not on server yet), increase pending
-      if (!serverApt && contextApt._isOptimistic && contextApt.status === AppointmentStatus.PENDING) {
+      // If this is a NEW optimistic booking (not on server yet), add it to stats dynamically
+      if (!serverApt && contextApt._isOptimistic && contextApt.status) {
         // Only increase stats if the new appointment actually belongs in the currently viewed month
         if (!contextApt.appointmentDate || isWithinScope(contextApt.appointmentDate)) {
-          baseStats.pending += 1;
-          baseStats.total += 1;
+          const newStatusKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
+          if (typeof baseStats[newStatusKey] === 'number') {
+            (baseStats[newStatusKey] as number) = (baseStats[newStatusKey] as number) + 1;
+            baseStats.total += 1;
+          }
         }
       }
     });

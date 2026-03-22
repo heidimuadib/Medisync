@@ -31,7 +31,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     // Safety check: avoid double entry if this booking was created by the current user
     // (The booking flow already handles the optimistic and final state updates)
     const patientUserId = apt.patient?.userId || apt.patient_userId || apt.userId;
-    if (user?.role === UserRole.PATIENT && patientUserId === user?.id) {
+    if (user?.role === UserRole.PATIENT && patientUserId === user?.id && apt?.createdBy !== 'staff') {
       console.log('✨ Socket: Ignoring own booking to prevent duplicate card');
       return;
     }
@@ -80,7 +80,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     
     // Safety check: avoid redundant refresh if this booking was created by the current user
     const patientUserId = apt?.patient?.userId || apt?.patient_userId || apt?.userId;
-    if (user?.role === UserRole.PATIENT && patientUserId === user?.id) {
+    if (user?.role === UserRole.PATIENT && patientUserId === user?.id && apt?.createdBy !== 'staff') {
       console.log('🆕 Socket: Ignoring own new booking refresh');
       return;
     }

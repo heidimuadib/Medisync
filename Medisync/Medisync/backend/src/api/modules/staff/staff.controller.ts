@@ -1214,6 +1214,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       const fullAppt = fullApptQuery.rows[0];
       const richAppt = {
         ...fullAppt,
+        createdBy: 'staff',
         patient: {
           id: fullAppt.patient_id,
           firstName: fullAppt.patient_first_name,
@@ -1317,6 +1318,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       const fullAppt = fullApptQuery.rows[0];
       const richAppt = {
         ...fullAppt,
+        createdBy: 'staff',
         patient: {
           id: fullAppt.patient_id,
           firstName: fullAppt.patient_first_name,
