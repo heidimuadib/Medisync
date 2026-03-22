@@ -739,15 +739,18 @@ export const useStaffAppointments = (
 
       setError(null);
 
-      // If dateFrom and dateTo are the same (e.g. "Today" filter), 
-      // we want the stats header to still show the month's totals.
+      // We ALWAYS want the stats header to show the month's totals
+      // based on whatever month is currently active in the filters.
       let statsDateFrom = filters.dateFrom;
       let statsDateTo = filters.dateTo;
       
-      if (filters.dateFrom && filters.dateTo && filters.dateFrom === filters.dateTo) {
-        const d = new Date(filters.dateFrom);
-        statsDateFrom = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-        statsDateTo = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split('T')[0];
+      if (statsDateFrom && statsDateFrom.includes('-')) {
+        const [year, month] = statsDateFrom.split('-');
+        // Start of month
+        statsDateFrom = `${year}-${month}-01`;
+        // End of month (31 is safe fallback for the API as it usually handles 'out of bounds' or we use Date)
+        const lastDay = new Date(parseInt(year), parseInt(month), 0).getDate();
+        statsDateTo = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
       }
 
       const [response, filteredStats] = await Promise.all([
@@ -755,7 +758,7 @@ export const useStaffAppointments = (
         (pageNum === 1 || reset) 
           ? appointmentService.getStaffAppointmentStats(statsDateFrom, statsDateTo)
               .catch(err => {
-                console.warn('[useStaffAppointments] Stats fetch failed:', err.message);
+                console.warn('[useStaffAppointments] Header stats fetch failed:', err.message);
                 return null;
               })
           : Promise.resolve(null)
@@ -763,22 +766,12 @@ export const useStaffAppointments = (
       
       if (reset || pageNum === 1) {
         setAppointments(response.appointments);
+        // Prioritize the broad month-wide stats for the header cards
         if (filteredStats) {
           setStats(filteredStats);
-        } else {
-          setStats(response.stats ?? {
-            total: 0,
-            scheduled: 0,
-            completed: 0,
-            cancelled: 0,
-            noShow: 0,
-            inProgress: 0,
-            pending: 0,
-            approved: 0,
-            rejected: 0,
-            todayCount: 0,
-            thisWeekCount: 0,
-          } as any);
+        } else if (!stats.total) {
+          // Only fallback if we have absolutely nothing yet
+          setStats(response.stats as any);
         }
       } else {
         setAppointments(prev => {
