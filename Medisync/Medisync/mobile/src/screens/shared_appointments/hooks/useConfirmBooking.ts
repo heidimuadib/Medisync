@@ -59,6 +59,12 @@ export const useConfirmBooking = (
         canCancel: true,
         canReschedule: false,
         canCheckIn: false,
+        // Include patient info in optimistic state to prevent "No patient info" flash
+        patient: state.initialPatientInfo ? {
+          firstName: state.initialPatientInfo.firstName,
+          lastName: state.initialPatientInfo.lastName,
+          email: state.initialPatientInfo.email,
+        } : undefined,
       };
       
       onOptimisticUpdate && onOptimisticUpdate(optimisticAppointment);
@@ -87,7 +93,6 @@ export const useConfirmBooking = (
           staffPayload.primary_address = state.initialPatientInfo.address;
         } else if (appointmentTarget === 'DEPENDENT') {
           // Add primary patient info (guardian)
-          console.log('DEBUG: useConfirmBooking primaryPatientInfo:', primaryPatientInfo);
           if (primaryPatientInfo) {
             staffPayload.primary_first_name = primaryPatientInfo.firstName;
             staffPayload.primary_middle_name = (primaryPatientInfo as any).middleName;
@@ -109,11 +114,11 @@ export const useConfirmBooking = (
           staffPayload.dependent_relationship = (state.initialPatientInfo as any).relationship || 'SON';
         }
 
-        console.log('DEBUG: useConfirmBooking staffPayload:', staffPayload);
         result = await appointmentService.staffCreateAppointment(staffPayload);
       } else {
         result = await appointmentService.bookAppointment(bookingData as any);
       }
+      
       if ((result as any)?.success === false) {
         throw new Error((result as any)?.message || 'Booking failed');
       }
@@ -150,17 +155,16 @@ export const useConfirmBooking = (
               target,
               extraFields
             );
-            // Show success message
-            console.log('Patient auto-joined to queue for today\'s appointment');
           } catch (error) {
-            // Don't show error to user, just log it
             console.log('Auto-join failed:', error);
           }
         }
       }
       
       if ((result as any)?.appointment && optimisticAppointment.id) {
-        replaceAppointment(optimisticAppointment.id, (result as any).appointment);
+        // Normalize the response to ensure nested patient/doctor objects are handled
+        const normalized = appointmentService.normalizePatientAppointment?.((result as any).appointment) || (result as any).appointment;
+        replaceAppointment(optimisticAppointment.id, normalized);
         // Instant trigger of background refresh to sync everything
         refreshAppointments();
       }
@@ -173,7 +177,7 @@ export const useConfirmBooking = (
     } finally {
       setSubmitting(false);
     }
-  }, [getState, onSuccess, onError]);
+  }, [getState, onSuccess, onError, replaceAppointment, refreshAppointments, appointmentTarget, primaryPatientInfo]);
 
   return { submitting, error, submit };
 };

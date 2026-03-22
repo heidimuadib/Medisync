@@ -3,6 +3,7 @@ import { useSocket } from '../../../context/SocketContext';
 import { useAppointmentContext } from '../context';
 import { useAuth } from '../../../context/AuthContext';
 import { UserRole } from '../types/appointment.types';
+import { appointmentService } from '../services/appointment.service';
 
 export const useAppointmentSocket = (onRefresh?: () => void) => {
   const { socket, isConnected } = useSocket();
@@ -12,41 +13,60 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     updateAppointment 
   } = useAppointmentContext();
 
-  const handleAppointmentCreated = useCallback((data: any) => {
-    if (data?.appointment?.id) {
-      updateAppointment(data.appointment.id, data.appointment);
+  const getNormalizedApt = useCallback((apt: any) => {
+    if (!apt) return null;
+    if (user?.role === UserRole.STAFF) {
+      return appointmentService.normalizeStaffAppointment(apt);
+    } else if (user?.role === UserRole.DOCTOR) {
+      return appointmentService.normalizeDoctorAppointment(apt);
+    } else {
+      return appointmentService.normalizePatientAppointment(apt);
     }
-    contextRefreshAppointments();
-    onRefresh?.();
-  }, [contextRefreshAppointments, updateAppointment, onRefresh]);
+  }, [user?.role]);
 
-  const handleAppointmentUpdated = useCallback((data: any) => {
+  const handleAppointmentCreated = useCallback((data: any) => {
+    console.log('✨ Socket: Appointment Created:', data);
     const apt = data?.appointment || data;
     if (apt?.id) {
-      updateAppointment(apt.id, apt);
+      const normalized = getNormalizedApt(apt) || apt;
+      updateAppointment(normalized.id, normalized);
     }
     contextRefreshAppointments();
     onRefresh?.();
-  }, [contextRefreshAppointments, updateAppointment, onRefresh]);
+  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
+
+  const handleAppointmentUpdated = useCallback((data: any) => {
+    console.log('🔄 Socket: Appointment Updated:', data);
+    const apt = data?.appointment || data;
+    if (apt?.id) {
+      const normalized = getNormalizedApt(apt) || apt;
+      updateAppointment(normalized.id, normalized);
+    }
+    contextRefreshAppointments();
+    onRefresh?.();
+  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
 
   const handleAppointmentCancelled = useCallback((data: any) => {
     console.log('🛑 Socket: Appointment Cancelled:', data);
     const apt = data?.appointment || data;
     if (apt?.id) {
-      updateAppointment(apt.id, { ...apt, status: 'CANCELLED' });
+      const normalized = getNormalizedApt(apt) || apt;
+      updateAppointment(normalized.id, { ...normalized, status: 'CANCELLED' });
     }
     contextRefreshAppointments();
     onRefresh?.();
-  }, [contextRefreshAppointments, updateAppointment, onRefresh]);
+  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
 
   const handleNewBooking = useCallback((data: any) => {
     console.log('🆕 Socket: New Booking:', data);
-    if (data?.appointment?.id) {
-      updateAppointment(data.appointment.id, data.appointment);
+    const apt = data?.appointment || data;
+    if (apt?.id) {
+      const normalized = getNormalizedApt(apt) || apt;
+      updateAppointment(normalized.id, normalized);
     }
     contextRefreshAppointments();
     onRefresh?.();
-  }, [contextRefreshAppointments, updateAppointment, onRefresh]);
+  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
 
   const handlePendingApproval = useCallback((data: any) => {
     contextRefreshAppointments();

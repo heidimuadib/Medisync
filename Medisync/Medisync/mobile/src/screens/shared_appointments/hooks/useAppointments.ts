@@ -146,7 +146,7 @@ export const useDoctorAppointments = (
   options: { autoRefresh?: boolean; refreshInterval?: number } = {}
 ): UseAppointmentsReturn<DoctorAppointment, DoctorAppointmentFilters> => {
   const { autoRefresh = false, refreshInterval = 30000 } = options;
-  const { setRefreshCallback } = useAppointmentContext();
+  const { appointments: contextAppointments, setRefreshCallback } = useAppointmentContext();
   
   const [appointments, setAppointments] = useState<DoctorAppointment[]>([]);
   const [stats, setStats] = useState<AppointmentStats>({
@@ -464,9 +464,26 @@ export const useDoctorAppointments = (
     return () => clearInterval(interval);
   }, [autoRefresh, refreshInterval, refreshAppointments]);
 
-  // Memoized filtered appointments
-  const filteredAppointments = useMemo(() => {
-    let filtered = [...appointments];
+  // Memoized filtered appointments with optimistic merge
+  const allAppointments = useMemo(() => {
+    // Only use context appointments if they're not already in server appointments
+    // or if they have a status override
+    const contextMap = new Map(contextAppointments.map(apt => [apt.id, apt]));
+    const serverIds = new Set(appointments.map(apt => apt.id));
+    
+    const optimisticOnly = contextAppointments
+      .filter(apt => !serverIds.has(apt.id))
+      .map(apt => apt as unknown as DoctorAppointment);
+
+    const merged = appointments.map(apt => {
+      const contextApt = contextMap.get(apt.id);
+      if (contextApt) {
+        return { ...apt, ...contextApt } as DoctorAppointment;
+      }
+      return apt;
+    });
+
+    let filtered = [...optimisticOnly, ...merged];
 
     // Apply client-side date range if provided (ensure UI filter always respected)
     const { dateFrom, dateTo } = filters as any;
@@ -495,19 +512,37 @@ export const useDoctorAppointments = (
     if (filters.searchQuery) {
       const searchTerm = filters.searchQuery.toLowerCase();
       filtered = filtered.filter(appointment =>
-        appointment.patient.firstName.toLowerCase().includes(searchTerm) ||
-        appointment.patient.lastName.toLowerCase().includes(searchTerm) ||
+        appointment.patient?.firstName?.toLowerCase().includes(searchTerm) ||
+        appointment.patient?.lastName?.toLowerCase().includes(searchTerm) ||
         appointment.reasonForVisit?.toLowerCase().includes(searchTerm) ||
         appointment.notes?.toLowerCase().includes(searchTerm)
       );
     }
 
     return filtered;
-  }, [appointments, filters]);
+  }, [appointments, contextAppointments, filters]);
+
+  // Adjust stats based on optimistic updates
+  const adjustedStats = useMemo(() => {
+    const baseStats = { ...stats };
+    const serverMap = new Map(appointments.map(a => [a.id, a]));
+    
+    contextAppointments.forEach(contextApt => {
+      const serverApt = serverMap.get(contextApt.id);
+      if (serverApt && contextApt.status !== serverApt.status) {
+        const oldKey = serverApt.status.toLowerCase() as keyof AppointmentStats;
+        const newKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
+        if (typeof baseStats[oldKey] === 'number') baseStats[oldKey] = Math.max(0, (baseStats[oldKey] as number) - 1);
+        if (typeof baseStats[newKey] === 'number') baseStats[newKey] = (baseStats[newKey] as number) + 1;
+      }
+    });
+    
+    return baseStats;
+  }, [stats, contextAppointments, appointments]);
 
   return {
-    appointments: filteredAppointments,
-    stats,
+    appointments: allAppointments,
+    stats: adjustedStats,
     loading,
     error,
     filters,
@@ -670,7 +705,7 @@ export const useStaffAppointments = (
   const { autoRefresh = false, refreshInterval = 30000 } = options;
   
   // Get context for refresh callback registration
-  const { setRefreshCallback } = useAppointmentContext();
+  const { appointments: contextAppointments, setRefreshCallback } = useAppointmentContext();
   
   const [appointments, setAppointments] = useState<StaffAppointment[]>([]);
   const [stats, setStats] = useState<AppointmentStats>({
@@ -838,9 +873,56 @@ export const useStaffAppointments = (
     return () => clearInterval(interval);
   }, [autoRefresh, refreshInterval, refreshAppointments]);
 
+  // Memoized appointments with optimistic merge
+  const allAppointments = useMemo(() => {
+    const contextMap = new Map(contextAppointments.map(apt => [apt.id, apt]));
+    const serverIds = new Set(appointments.map(apt => apt.id));
+    
+    const optimisticOnly = contextAppointments
+      .filter(apt => !serverIds.has(apt.id))
+      .map(apt => apt as unknown as StaffAppointment);
+
+    const merged = appointments.map(apt => {
+      const contextApt = contextMap.get(apt.id);
+      if (contextApt) {
+        return { ...apt, ...contextApt } as StaffAppointment;
+      }
+      return apt;
+    });
+
+    let filtered = [...optimisticOnly, ...merged];
+    
+    // Apply client-side filter for status if REJECTED,CANCELLED is selected
+    if (filters.status === 'REJECTED,CANCELLED') {
+      filtered = filtered.filter(a => a.status === 'REJECTED' || a.status === 'CANCELLED');
+    } else if (filters.status) {
+      filtered = filtered.filter(a => a.status === filters.status);
+    }
+
+    return filtered;
+  }, [appointments, contextAppointments, filters.status]);
+
+  // Adjust stats based on optimistic updates
+  const adjustedStats = useMemo(() => {
+    const baseStats = { ...stats };
+    const serverMap = new Map(appointments.map(a => [a.id, a]));
+    
+    contextAppointments.forEach(contextApt => {
+      const serverApt = serverMap.get(contextApt.id);
+      if (serverApt && contextApt.status !== serverApt.status) {
+        const oldKey = serverApt.status.toLowerCase() as keyof AppointmentStats;
+        const newKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
+        if (typeof baseStats[oldKey] === 'number') baseStats[oldKey] = Math.max(0, (baseStats[oldKey] as number) - 1);
+        if (typeof baseStats[newKey] === 'number') baseStats[newKey] = (baseStats[newKey] as number) + 1;
+      }
+    });
+    
+    return baseStats;
+  }, [stats, contextAppointments, appointments]);
+
   return {
-    appointments,
-    stats,
+    appointments: allAppointments,
+    stats: adjustedStats,
     loading,
     error,
     filters,

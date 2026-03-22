@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, Alert, Platform, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStaffAppointments } from '../../shared_appointments/hooks/useAppointments';
-import { useAppointmentActions } from '../../shared_appointments/hooks/useAppointmentActions';
+import { useAppointmentManagement } from '../../shared_appointments/hooks/useAppointmentActions';
 import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
 import { StaffAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../shared_appointments/types/appointment.types';
 import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent } from '../../shared_appointments/ui/shared';
@@ -81,7 +81,16 @@ export default function StaffAppointmentScreen() {
     loadOverallStats();
   }, [loadOverallStats]);
 
-  const { updateStatus, approveAppointment, rejectAppointment } = useAppointmentActions(UserRole.STAFF);
+  const { 
+    updateStatus, 
+    approveAppointment, 
+    rejectAppointment,
+    cancelAppointment,
+    updateStatusWithConfirmation,
+    cancelWithReason,
+    rejectWithReason,
+    addNotesWithInput
+  } = useAppointmentManagement(UserRole.STAFF);
 
   // Enable real-time socket updates for staff appointments
   useAppointmentSocket(loadOverallStats);
@@ -121,59 +130,74 @@ export default function StaffAppointmentScreen() {
     setSelectedAppointment(null);
   }, []);
 
+  const handleAppointmentPress = useCallback((appointment: StaffAppointment) => {
+    setSelectedAppointment(appointment);
+    setModalVisible(true);
+  }, []);
+
+  const handleAppointmentAction = useCallback(async (action: string, appointment: any) => {
+    const staffAppointment = appointment as StaffAppointment;
+    
+    switch (action) {
+      case 'approve':
+        await approveAppointment(staffAppointment.id);
+        showToast('Appointment approved successfully.', 'success');
+        refreshAppointments();
+        loadOverallStats();
+        break;
+      case 'reject':
+        await rejectWithReason(staffAppointment);
+        refreshAppointments();
+        loadOverallStats();
+        break;
+      case 'cancel':
+        await cancelWithReason(staffAppointment);
+        refreshAppointments();
+        loadOverallStats();
+        break;
+      case 'details':
+        handleAppointmentPress(staffAppointment);
+        break;
+      case 'notes':
+        await addNotesWithInput(staffAppointment);
+        refreshAppointments();
+        loadOverallStats();
+        break;
+    }
+  }, [approveAppointment, rejectWithReason, cancelWithReason, addNotesWithInput, handleAppointmentPress, refreshAppointments, loadOverallStats, showToast]);
+
   const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string, reason?: string) => {
     console.log('🔵 handleStatusUpdate triggered:', { appointmentId, newStatus, reason });
     setIsUpdatingStatus(appointmentId);
     try {
       if (newStatus === 'APPROVED') {
         await approveAppointment(appointmentId);
-        
         showToast('Appointment approved successfully.', 'success');
-
-        await Promise.all([
-          refreshAppointments(),
-          loadOverallStats()
-        ]);
+        await Promise.all([refreshAppointments(), loadOverallStats()]);
         handleCloseModal();
       } else if (newStatus === 'REJECTED') {
-        setModalVisible(false); // Hide the details modal so the reason prompt is visible in front
+        // rejection with reason is handled via the separate ReasonPromptModal in this file or useAppointmentManagement
+        // If we're coming from the details modal, let's use the local state for now to keep it simple
+        setModalVisible(false);
         setPendingRejectId(appointmentId);
         setShowRejectModal(true);
-        setIsUpdatingStatus(null);
-        return;
       } else if (newStatus === 'CANCELLED') {
-        if (!reason || !reason.trim()) {
-          setIsUpdatingStatus(null);
-          Alert.alert('Error', 'Cancellation reason is required.');
-          return;
-        }
-        if (!appointmentService.cancelStaffAppointment) throw new Error('No cancelStaffAppointment method');
-        showToast(`Appointment status updated to ${newStatus.toLowerCase()} successfully.`, 'success');
-        await Promise.all([
-          refreshAppointments(),
-          loadOverallStats()
-        ]);
+        await cancelAppointment(appointmentId, reason);
+        showToast('Appointment cancelled successfully.', 'success');
+        await Promise.all([refreshAppointments(), loadOverallStats()]);
         handleCloseModal();
       } else {
         await updateStatus(appointmentId, newStatus as any);
-        showToast(`Appointment status updated to ${newStatus.toLowerCase()} successfully.`, 'success');
-        await Promise.all([
-          refreshAppointments(),
-          loadOverallStats()
-        ]);
+        showToast(`Status updated to ${newStatus.toLowerCase()} successfully.`, 'success');
+        await Promise.all([refreshAppointments(), loadOverallStats()]);
         handleCloseModal();
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to update appointment status');
+       // Error handled by hook
     } finally {
       setIsUpdatingStatus(null);
     }
-  }, [approveAppointment, rejectAppointment, updateStatus, handleCloseModal, refreshAppointments, loadOverallStats]);
-
-  const handleAppointmentPress = useCallback((appointment: StaffAppointment) => {
-    setSelectedAppointment(appointment);
-    setModalVisible(true);
-  }, []);
+  }, [approveAppointment, cancelAppointment, updateStatus, handleCloseModal, refreshAppointments, loadOverallStats, showToast]);
 
   const handleFiltersChange = useCallback((newFilters: AppointmentFilters) => {
     setFilters(newFilters);
@@ -318,6 +342,7 @@ export default function StaffAppointmentScreen() {
                 onAppointmentPress={(appointment) => handleAppointmentPress(appointment as StaffAppointment)}
                 refreshing={refreshing}
                 onRefresh={handleRefresh}
+                onAppointmentAction={handleAppointmentAction}
                 userRole={UserRole.STAFF}
                 variant="list"
                 emptyMessage="No appointments found"

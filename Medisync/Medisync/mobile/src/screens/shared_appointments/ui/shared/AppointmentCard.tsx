@@ -419,9 +419,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
                       styles.patientInfoText,
                       isSelfAppointment && styles.selfPatientInfoText
                     ]}>
-                      {[patientInfo.first_name, patientInfo.middle_name, patientInfo.last_name]
-                        .filter(Boolean)
-                        .join(' ')}
+                      {(patientInfo.first_name || patientInfo.firstName || '')} {(patientInfo.last_name || patientInfo.lastName || '')}
                     </Text>
                   </View>
 
@@ -556,7 +554,10 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
         if (appointment.status === AppointmentStatus.PENDING) {
           actions.push({ key: 'approve', label: 'Approve', type: 'primary' });
           actions.push({ key: 'reject', label: 'Reject', type: 'secondary' });
+        } else if ([AppointmentStatus.APPROVED, AppointmentStatus.SCHEDULED, AppointmentStatus.RESCHEDULED].includes(appointment.status)) {
+          actions.push({ key: 'cancel', label: 'Cancel', type: 'secondary' });
         }
+        actions.push({ key: 'details', label: 'Details', type: 'ghost' });
         break;
     }
 
@@ -630,7 +631,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           <View style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ fontSize: 16, color: '#000000', marginBottom: 0, fontWeight: '700', letterSpacing: 0.2, fontFamily: Platform.OS === 'ios' ? 'SF Pro Display' : Platform.OS === 'android' ? 'Roboto' : 'system-ui', flex: 1 }}>
-                Dr. {appointmentP.doctor?.firstName || ''} {appointmentP.doctor?.lastName || ''}
+                Dr. {(appointmentP.doctor?.firstName || appointmentP.doctor?.first_name || '')} {(appointmentP.doctor?.lastName || appointmentP.doctor?.last_name || '')}
               </Text>
               {/* Status pill on right side */}
               <View style={{
