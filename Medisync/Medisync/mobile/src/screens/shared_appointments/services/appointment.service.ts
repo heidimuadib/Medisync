@@ -314,6 +314,9 @@ class AppointmentService {
         headers
       );
 
+      if (response.data.appointment) {
+        response.data.appointment = this.normalizePatientAppointment(response.data.appointment);
+      }
       return response.data;
     } catch (error) {
       throw handleApiError(error);
@@ -384,6 +387,9 @@ class AppointmentService {
         transformedPayload,
         headers
       );
+      if (response.data.appointment) {
+        response.data.appointment = this.normalizePatientAppointment(response.data.appointment);
+      }
       return response.data;
     } catch (error) {
       throw handleApiError(error);

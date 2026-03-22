@@ -5,7 +5,7 @@ import { useStaffAppointments } from '../../shared_appointments/hooks/useAppoint
 import { useAppointmentActions } from '../../shared_appointments/hooks/useAppointmentActions';
 import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppointmentSocket';
 import { StaffAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../shared_appointments/types/appointment.types';
-import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent, AppointmentSuccessModal } from '../../shared_appointments/ui/shared';
+import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent } from '../../shared_appointments/ui/shared';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
 import { StaffTheme } from '../shared';
 import { useSocket } from '../../../context/SocketContext';
@@ -48,9 +48,6 @@ export default function StaffAppointmentScreen() {
   const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
-
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [successAppointment, setSuccessAppointment] = useState<StaffAppointment | null>(null);
 
 
   const {
@@ -131,12 +128,7 @@ export default function StaffAppointmentScreen() {
       if (newStatus === 'APPROVED') {
         await approveAppointment(appointmentId);
         
-        // Find the appointment details for the success modal
-        const approvedApt = appointments.find(a => a.id === appointmentId) || selectedAppointment;
-        if (approvedApt) {
-          setSuccessAppointment(approvedApt);
-          setShowSuccessModal(true);
-        }
+        showToast('Appointment approved successfully.', 'success');
 
         await Promise.all([
           refreshAppointments(),
@@ -156,7 +148,7 @@ export default function StaffAppointmentScreen() {
           return;
         }
         if (!appointmentService.cancelStaffAppointment) throw new Error('No cancelStaffAppointment method');
-        await appointmentService.cancelStaffAppointment(appointmentId, reason);
+        showToast(`Appointment status updated to ${newStatus.toLowerCase()} successfully.`, 'success');
         await Promise.all([
           refreshAppointments(),
           loadOverallStats()
@@ -164,6 +156,7 @@ export default function StaffAppointmentScreen() {
         handleCloseModal();
       } else {
         await updateStatus(appointmentId, newStatus as any);
+        showToast(`Appointment status updated to ${newStatus.toLowerCase()} successfully.`, 'success');
         await Promise.all([
           refreshAppointments(),
           loadOverallStats()
@@ -392,6 +385,7 @@ export default function StaffAppointmentScreen() {
           setRejectLoading(true);
           try {
             await rejectAppointment(pendingRejectId, reason || 'Rejected by staff');
+            showToast('Appointment rejected successfully.', 'success');
             setShowRejectModal(false);
             setRejectReason('');
             setPendingRejectId(null);
@@ -408,14 +402,7 @@ export default function StaffAppointmentScreen() {
         }}
       />
 
-      <AppointmentSuccessModal
-        visible={showSuccessModal}
-        onClose={() => {
-          setShowSuccessModal(false);
-          setSuccessAppointment(null);
-        }}
-        appointment={successAppointment}
-      />
+
     </View>
   );
 };

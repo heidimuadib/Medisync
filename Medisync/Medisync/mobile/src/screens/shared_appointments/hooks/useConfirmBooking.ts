@@ -27,7 +27,7 @@ export const useConfirmBooking = (
 ): UseConfirmBookingReturn => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
-  const { replaceAppointment } = useAppointmentContext();
+  const { replaceAppointment, refreshAppointments } = useAppointmentContext();
 
   const submit = useCallback(async () => {
     const state = getState();
@@ -161,6 +161,8 @@ export const useConfirmBooking = (
       
       if ((result as any)?.appointment && optimisticAppointment.id) {
         replaceAppointment(optimisticAppointment.id, (result as any).appointment);
+        // Instant trigger of background refresh to sync everything
+        refreshAppointments();
       }
       
       onSuccess && onSuccess((result as any)?.appointment);

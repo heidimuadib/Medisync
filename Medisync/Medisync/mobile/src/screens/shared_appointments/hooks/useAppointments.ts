@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useLayoutEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo, useLayoutEffect, useRef } from 'react';
 import { Alert, InteractionManager } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAppointmentContext } from '../context';
@@ -172,6 +172,10 @@ export const useDoctorAppointments = (
   const [refreshing, setRefreshing] = useState(false);
   const [cacheLoaded, setCacheLoaded] = useState(false);
 
+  // Memory cache for instant stats switching
+  const cacheRef = useRef<Record<string, DoctorAppointment[]>>({});
+  const prevFiltersRef = useRef(filters);
+
   // Get cache key from current filters
   const cacheKey = useMemo(() => getDoctorCacheKey(filters), [filters]);
   
@@ -222,6 +226,12 @@ export const useDoctorAppointments = (
       // Set hasMore based on pagination response
       setHasMore(response.pagination ? pageNum < response.pagination.totalPages : false);
       setPage(pageNum);
+
+      // Update memory cache
+      if (pageNum === 1) {
+        const statusKey = actualFilters.status || 'ALL';
+        cacheRef.current[statusKey as string] = response.appointments;
+      }
     } catch (err) {
       const error = err as AppointmentError;
       setError(error);
@@ -373,6 +383,39 @@ export const useDoctorAppointments = (
     });
   }, [initialFilters.dateFrom, initialFilters.dateTo, initialFilters.status, initialFilters.searchQuery]);
   
+  // Handle instant stats switching via memory cache
+  useEffect(() => {
+    // Check if only status changed
+    const isStatusOnlyChange = 
+      prevFiltersRef.current.status !== filters.status &&
+      prevFiltersRef.current.dateFrom === filters.dateFrom &&
+      prevFiltersRef.current.dateTo === filters.dateTo &&
+      prevFiltersRef.current.searchQuery === filters.searchQuery;
+
+    if (isStatusOnlyChange) {
+      const statusKey = filters.status || 'ALL';
+      const cached = cacheRef.current[statusKey as string];
+
+      if (cached) {
+        // Instant switch
+        setAppointments(cached);
+        // Refresh silently in background
+        loadAppointments(1, true, true).then(() => {
+          // Update cache after fetch
+          cacheRef.current[statusKey as string] = appointments;
+        });
+      } else {
+        // No cache, trigger non-silent or semi-silent based on data presence
+        const silent = appointments.length > 0;
+        loadAppointments(1, true, silent).then(() => {
+          cacheRef.current[statusKey as string] = appointments;
+        });
+      }
+    }
+
+    prevFiltersRef.current = filters;
+  }, [filters, loadAppointments]);
+
   // Prefetch data for inactive tab - OPTIMIZED: Prefetch both directions
   useEffect(() => {
     // Prefetch "all months" when in calendar view (for card view switch)
@@ -727,6 +770,10 @@ export const useStaffAppointments = (
     }
   }, [filters]);
 
+  // Memory cache for instant stats switching
+  const cacheRef = useRef<Record<string, StaffAppointment[]>>({});
+  const prevFiltersRef = useRef(filters);
+
   // Sync internal filters when caller updates them
   useEffect(() => {
     setFilters(initialFilters);
@@ -757,7 +804,32 @@ export const useStaffAppointments = (
 
   // Load appointments when filters change
   useEffect(() => {
-    loadAppointments(1, true);
+    const isStatusOnlyChange = 
+      prevFiltersRef.current.status !== filters.status &&
+      prevFiltersRef.current.dateFrom === filters.dateFrom &&
+      prevFiltersRef.current.dateTo === filters.dateTo &&
+      prevFiltersRef.current.searchQuery === filters.searchQuery;
+
+    const cacheKey = filters.status || 'ALL';
+    const cachedData = cacheRef.current[cacheKey as string];
+
+    if (isStatusOnlyChange && cachedData) {
+      // Instant switch using cache, then silent fetch in background
+      setAppointments(cachedData);
+      loadAppointments(1, true, true).then(() => {
+        // Update cache after fetch
+        cacheRef.current[cacheKey as string] = appointments;
+      });
+    } else {
+      // Determine if we should be fully silent
+      const silent = appointments.length > 0 && isStatusOnlyChange;
+      loadAppointments(1, true, silent).then(() => {
+        // Update cache after fetch
+        cacheRef.current[cacheKey as string] = appointments;
+      });
+    }
+
+    prevFiltersRef.current = filters;
   }, [filters, loadAppointments]);
 
   // Auto-refresh setup

@@ -123,12 +123,12 @@ export default function FiltersBar({
                 PaperProps: {
                   sx: {
                     '& .MuiMenuItem-root.Mui-selected': {
-                      backgroundColor: '#eff6ff !important',
-                      color: '#2563eb',
-                      fontWeight: 600,
+                      backgroundColor: '#3b82f6 !important',
+                      color: '#ffffff !important',
+                      fontWeight: 700,
                     },
                     '& .MuiMenuItem-root.Mui-selected:hover': {
-                      backgroundColor: '#dbeafe !important',
+                      backgroundColor: '#2563eb !important',
                     }
                   }
                 }
@@ -164,12 +164,12 @@ export default function FiltersBar({
                 PaperProps: {
                   sx: {
                     '& .MuiMenuItem-root.Mui-selected': {
-                      backgroundColor: '#eff6ff !important',
-                      color: '#2563eb',
-                      fontWeight: 600,
+                      backgroundColor: '#3b82f6 !important',
+                      color: '#ffffff !important',
+                      fontWeight: 700,
                     },
                     '& .MuiMenuItem-root.Mui-selected:hover': {
-                      backgroundColor: '#dbeafe !important',
+                      backgroundColor: '#2563eb !important',
                     }
                   }
                 }
