@@ -37,7 +37,7 @@ export const syncAppointmentStatusWithQueue = async (queueId: string, queueStatu
     
     // Update the appointment status
     await pool.query(
-      'UPDATE appointments SET status = $1, updated_at = NOW() WHERE id = $2',
+      'UPDATE appointments SET status = $1, was_approved = (was_approved OR $1 = \'APPROVED\'), updated_at = NOW() WHERE id = $2',
       [appointmentStatus, appointmentId]
     );
     

@@ -80,6 +80,7 @@ export interface BaseAppointment {
   status: AppointmentStatus;
   reasonForVisit?: string;
   notes?: string;
+  wasApproved?: boolean;
   createdAt: string;
   updatedAt: string;
   queueNumber?: number;

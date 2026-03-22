@@ -142,7 +142,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#F59E0B', bgColor: '#FFFBEB', icon: TrendingUp },
         { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
         { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
-        { key: 'noshow' as const, label: 'No Show', value: noShow, color: '#8B5CF6', bgColor: '#F3E8FF', icon: AlertCircle },
+        { key: 'noshow' as const, label: 'No Show', value: noShow, color: '#DC2626', bgColor: '#FEF2F2', icon: AlertCircle },
       ];
     }
   };

@@ -7,19 +7,21 @@ export const getDoctorAppointments = async (doctorUserId: string) => {
       p.first_name as patient_first_name,
       p.middle_name as patient_middle_name,
       p.last_name as patient_last_name,
+      a.appointment_time,
       a.reason_for_visit,
       a.status
     FROM appointments a
     JOIN patients p ON a.patient_id = p.id
     JOIN doctors d ON a.doctor_id = d.id
-    WHERE d.user_id = $1 AND a.appointment_date = CURRENT_DATE AND a.approved_at IS NOT NULL
+    WHERE d.user_id = $1 AND a.appointment_date = CURRENT_DATE
+      AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))
     ORDER BY a.appointment_date ASC`,
     [doctorUserId]
   );
   return result.rows.map((row: any) => ({
     id: row.id,
     patientName: `${row.patient_first_name} ${row.patient_middle_name ? row.patient_middle_name + ' ' : ''}${row.patient_last_name}`,
-    appointmentTime: 'All Day', // Database schema is DATE-only, no time column exists
+    appointmentTime: new Date(`1970-01-01T${row.appointment_time}`).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     reason: row.reason_for_visit,
     status: row.status,
   }));
@@ -148,7 +150,8 @@ export const getTodaysAppointments = async (doctorUserId: string) => {
       (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
     )
     LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
-    WHERE d.user_id = $1 AND a.appointment_date = CURRENT_DATE AND a.approved_at IS NOT NULL
+    WHERE d.user_id = $1 AND a.appointment_date = CURRENT_DATE
+      AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))
     ORDER BY a.appointment_date ASC`,
     [doctorUserId]
   );
@@ -342,8 +345,7 @@ export const getUpcomingAppointments = async (doctorUserId: string) => {
     WHERE d.user_id = $1 
       AND a.appointment_date >= CURRENT_DATE 
       AND a.appointment_date <= CURRENT_DATE + INTERVAL '7 days'
-      AND a.status IN ('SCHEDULED', 'IN_PROGRESS', 'APPROVED')
-      AND a.approved_at IS NOT NULL
+      AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))
     ORDER BY a.appointment_date ASC`,
     [doctorUserId]
   );
