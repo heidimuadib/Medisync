@@ -89,7 +89,9 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     if (user.role === UserRole.STAFF) {
       console.log('👥 Joining Staff Appointment Rooms');
       socket.emit('staff:join');
+      socket.emit('join', { room: 'staff' });
       socket.emit('join', { room: 'staff:all' });
+      socket.emit('join', { room: 'appointments' });
       socket.emit('appointment:join', { role: 'staff' });
     } else if (user.role === UserRole.DOCTOR) {
       console.log('👨‍⚕️ Joining Doctor Appointment Rooms');
@@ -101,6 +103,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     socket.on('appointment:created', handleAppointmentCreated);
     socket.on('appointment:updated', handleAppointmentUpdated);
     socket.on('appointment:approved', handleAppointmentUpdated);
+    socket.on('appointment:status_changed', handleAppointmentUpdated);
     socket.on('appointment:cancelled', handleAppointmentCancelled);
     socket.on('appointment:cancel', handleAppointmentCancelled);
     socket.on('appointment:new_booking', handleNewBooking);

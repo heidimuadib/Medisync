@@ -219,305 +219,13 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
   const renderAppointmentInfo = () => {
     switch (userRole) {
       case UserRole.DOCTOR:
-        const doctorAppointment = appointment as any;
-
-        const patient = doctorAppointment.patient;
-        const isDependentPatient = patient?.relationshipToUser && patient.relationshipToUser !== 'SELF';
-
-        return (
-          <View style={styles.patientInfo}>
-            <Text style={[styles.patientName, { fontSize: variant === 'compact' ? 16 : 18 }]}>
-              {patient?.firstName} {patient?.lastName}
-            </Text>
-            {variant !== 'compact' && (
-              <Text style={styles.patientEmail}>{patient?.email}</Text>
-            )}
-
-            {/* Enhanced Patient Information for Dependent Patients */}
-            {isDependentPatient && (
-              <View style={styles.dependentHeader}>
-                <View style={styles.dependentInfoRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
-                    <Baby size={14} {...({ color: '#92400E' } as any)} />
-                    <Text style={styles.dependentLabel}> For:</Text>
-                  </View>
-                  <Text style={styles.dependentValue}>
-                    {patient.firstName} {patient.lastName} ({getRelationshipLabel(patient.relationshipToUser)}, {calculateAge(patient.dateOfBirth || '')})
-                  </Text>
-                </View>
-                <View style={styles.dependentInfoRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
-                    <User size={14} {...({ color: '#92400E' } as any)} />
-                    <Text style={styles.dependentLabel}> Managed by:</Text>
-                  </View>
-                  <Text style={styles.dependentValue}>
-                    {patient.primaryUserFirstName && patient.primaryUserLastName
-                      ? `${patient.primaryUserFirstName} ${patient.primaryUserLastName}`
-                      : 'Primary Account Holder'
-                    }
-                  </Text>
-                </View>
-                {patient.gender && (
-                  <View style={styles.dependentInfoRow}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8 }}>
-                      <Users size={14} {...({ color: '#92400E' } as any)} />
-                      <Text style={styles.dependentLabel}> Gender:</Text>
-                    </View>
-                    <Text style={styles.dependentValue}>
-                      {patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase()}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-
-            {/* Patient Information for Self Appointments */}
-            {patient?.relationshipToUser === 'SELF' && (
-              <View style={styles.selfPatientInfoContainer}>
-                <View style={styles.patientInfoRow}>
-                  <Text style={styles.patientInfoLabel}>Patient Type:</Text>
-                  <Text style={styles.selfPatientInfoText}>Primary Patient</Text>
-                </View>
-                {patient.dateOfBirth && (
-                  <View style={styles.patientInfoRow}>
-                    <Text style={styles.patientInfoLabel}>Age:</Text>
-                    <Text style={styles.selfPatientInfoText}>
-                      {calculateAge(patient.dateOfBirth)} years old
-                    </Text>
-                  </View>
-                )}
-                {patient.gender && (
-                  <View style={styles.patientInfoRow}>
-                    <Text style={styles.patientInfoLabel}>Gender:</Text>
-                    <Text style={styles.selfPatientInfoText}>
-                      {patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1).toLowerCase()}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-          </View>
-        );
+        return null; // Handled by early return in main component body
 
       case UserRole.PATIENT:
-        const patientAppointment = appointment as any;
-        const doctorName = (() => {
-          // Check multiple possible field names for doctor name
-          const doctor = patientAppointment?.doctor;
-          if (!doctor) {
-            return 'Doctor';
-          }
-
-          // Try various field name variations
-          const fn = doctor.firstName || doctor.first_name || '';
-          const ln = doctor.lastName || doctor.last_name || '';
-
-          // If we have both names, combine them
-          if (fn && ln) {
-            return `${fn} ${ln}`.trim();
-          }
-
-          // If we only have one name, use it
-          if (fn || ln) {
-            return (fn || ln).trim();
-          }
-
-          // Fallback to 'Doctor' if no name found
-          return 'Doctor';
-        })();
-
-        const isPending = appointment.status === AppointmentStatus.PENDING;
-
-        // Get patient information for all appointments (both self and dependent)
-        const patientInfo = patientAppointment?.patient;
-        const isDependentAppointment = patientInfo && patientInfo.relationship_to_user !== 'SELF';
-        const isSelfAppointment = patientInfo && patientInfo.relationship_to_user === 'SELF';
-
-        return (
-          <View style={styles.modernHeaderRow}>
-            {/* Gradient background overlay for pending appointments */}
-            {isPending && (
-              <View style={styles.gradientOverlay} />
-            )}
-
-            {/* Doctor Avatar with shared profile image - Larger */}
-            <View style={{ position: 'relative' }}>
-              <ProfileImage
-                user={patientAppointment?.doctor}
-                size={64}
-                backgroundColor={statusInfo.color}
-                textColor={'#FFFFFF'}
-                showBorder={true}
-                borderColor={statusInfo.color}
-              />
-              {/* Status indicator dot */}
-              <View style={{
-                position: 'absolute',
-                bottom: 2,
-                right: 2,
-                width: 14,
-                height: 14,
-                borderRadius: 7,
-                backgroundColor: statusInfo.color,
-                borderWidth: 2,
-                borderColor: '#FFFFFF',
-              }} />
-            </View>
-
-            {/* Doctor Info */}
-            <View style={styles.modernHeaderTextWrap}>
-              <Text style={[
-                styles.modernTitle,
-                {
-                  fontSize: variant === 'compact' ? 16 : 18,
-                  color: '#000000',
-                  fontWeight: '700'
-                }
-              ]}>
-                Dr. {doctorName}
-              </Text>
-              <View style={styles.modernMetaRow}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={{
-                    backgroundColor: '#E0E7FF',
-                    padding: 6,
-                    borderRadius: 8,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                    <Calendar size={14} {...({ color: '#4F46E5', strokeWidth: 2.5 } as any)} />
-                  </View>
-                  <Text style={[
-                    styles.modernMetaText,
-                    { color: '#1F2937', fontWeight: '600' }
-                  ]}>
-                    {dateStr}
-                  </Text>
-                </View>
-                {appointment.queueNumber && (
-                  <>
-                    <View style={styles.modernDot} />
-                    <Text style={[
-                      styles.modernMetaText,
-                      { color: isPending ? '#A16207' : '#6B7280' }
-                    ]}>
-                      Queue #{appointment.queueNumber}
-                    </Text>
-                  </>
-                )}
-              </View>
-
-              {/* Patient Information for All Appointments */}
-              {patientInfo && (
-                <View style={[
-                  styles.patientInfoContainer,
-                  isSelfAppointment && styles.selfPatientInfoContainer
-                ]}>
-                  <View style={styles.patientInfoRow}>
-                    <Text style={styles.patientInfoLabel}>Patient:</Text>
-                    <Text style={[
-                      styles.patientInfoText,
-                      isSelfAppointment && styles.selfPatientInfoText
-                    ]}>
-                      {(patientInfo.first_name || patientInfo.firstName || '')} {(patientInfo.last_name || patientInfo.lastName || '')}
-                    </Text>
-                  </View>
-
-                  {/* Show relationship for dependents, "Self" for primary user */}
-                  <View style={styles.patientInfoRow}>
-                    <Text style={styles.patientInfoLabel}>Relationship:</Text>
-                    <Text style={[
-                      styles.patientInfoText,
-                      isSelfAppointment && styles.selfPatientInfoText
-                    ]}>
-                      {isSelfAppointment ? 'Self' : getRelationshipLabel(patientInfo.relationship_to_user)}
-                    </Text>
-                  </View>
-
-                  {/* Show age if available */}
-                  {patientInfo.date_of_birth && (
-                    <View style={styles.patientInfoRow}>
-                      <Text style={styles.patientInfoLabel}>Age:</Text>
-                      <Text style={[
-                        styles.patientInfoText,
-                        isSelfAppointment && styles.selfPatientInfoText
-                      ]}>
-                        {calculateAge(patientInfo.date_of_birth)} years old
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* Show gender if available */}
-                  {patientInfo.gender && (
-                    <View style={styles.patientInfoRow}>
-                      <Text style={styles.patientInfoLabel}>Gender:</Text>
-                      <Text style={[
-                        styles.patientInfoText,
-                        isSelfAppointment && styles.selfPatientInfoText
-                      ]}>
-                        {patientInfo.gender.charAt(0).toUpperCase() + patientInfo.gender.slice(1).toLowerCase()}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              )}
-            </View>
-
-            {/* Modern Status Badge with Gradient */}
-            <View style={[
-              styles.modernStatusBadge,
-              {
-                backgroundColor: statusInfo.bgColor,
-                borderWidth: 1.5,
-                borderColor: statusInfo.color,
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 12,
-                shadowColor: statusInfo.color,
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.2,
-                shadowRadius: 4,
-                elevation: 2,
-              }
-            ]}>
-              <Text style={[
-                styles.modernStatusText,
-                { color: statusInfo.color, fontWeight: '700', fontSize: 11, letterSpacing: 0.5 }
-              ]}>
-                {statusInfo.text.toUpperCase()}
-              </Text>
-            </View>
-          </View>
-        );
+        return null; // Handled by early return in main component body
 
       case UserRole.STAFF:
-        const staffAppointment = appointment as StaffAppointment;
-        return (
-          <View style={styles.staffAppointmentHeader}>
-            <View style={styles.staffPatientInfo}>
-              <ProfileImage
-                user={staffAppointment.patient}
-                size={52}
-                backgroundColor={StaffTheme.colors.primary}
-                textColor="#FFFFFF"
-                showBorder={false}
-                style={styles.staffPatientAvatar}
-              />
-              <View style={styles.staffPatientDetails}>
-                <Text style={[styles.staffPatientName, { fontSize: variant === 'compact' ? 16 : 18 }]}>
-                  {staffAppointment.patient.firstName} {staffAppointment.patient.lastName}
-                </Text>
-                <Text style={styles.staffDoctorName}>
-                  Dr. {staffAppointment.doctor.firstName} {staffAppointment.doctor.lastName}
-                </Text>
-              </View>
-            </View>
-            <StatusBadge
-              status={staffAppointment.status}
-              variant={getStaffStatusVariant(staffAppointment.status)}
-            />
-          </View>
-        );
+        return null; // Handled by early return in main component body
 
       default:
         return null;
@@ -2057,6 +1765,34 @@ const styles = StyleSheet.create({
   staffDetailText: {
     fontSize: 14,
     color: '#374151',
+    fontWeight: '500',
+  },
+  staffAppointmentContainer: {
+    padding: 2,
+  },
+  staffAppointmentMainHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  staffExtraInfoContainer: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  infoText: {
+    fontSize: 12,
+    color: '#6B7280',
     fontWeight: '500',
   },
 
