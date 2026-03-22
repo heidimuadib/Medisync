@@ -292,6 +292,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     if (status) { 
       query += ` AND a.status = $${++paramCount}`; 
       queryParams.push(status); 
+      if (status === 'CANCELLED') query += ` AND a.was_approved = TRUE`;
     } else {
       query += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
     }
@@ -524,6 +525,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     if (status) { 
       countQuery += ` AND a.status = $${++countParamCount}`; 
       countParams.push(status); 
+      if (status === 'CANCELLED') countQuery += ` AND a.was_approved = TRUE`;
     } else {
       countQuery += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
     }
@@ -580,7 +582,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     let statsQuery = `
       SELECT 
         COUNT(*) as total,
-        COUNT(CASE WHEN a.status = 'PENDING' THEN 1 END) as pending,
+        0 as pending,
         COUNT(CASE WHEN a.status = 'APPROVED' THEN 1 END) as approved,
         COUNT(CASE WHEN a.status = 'COMPLETED' THEN 1 END) as completed,
         COUNT(CASE WHEN a.status = 'CANCELLED' AND a.was_approved = TRUE THEN 1 END) as cancelled,
@@ -599,6 +601,7 @@ export const getAppointmentsWithFilters = async (req: Request, res: Response) =>
     if (status) { 
       statsQuery += ` AND a.status = $${++statsParamCount}`; 
       statsParams.push(status); 
+      if (status === 'CANCELLED') statsQuery += ` AND a.was_approved = TRUE`;
     } else {
       // Include cancelled and rejected so stats always match real appointment statuses
       statsQuery += ` AND (a.status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (a.status = 'CANCELLED' AND a.was_approved = TRUE))`;
@@ -650,7 +653,7 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
     const statsQuery = `
       SELECT 
         COUNT(*) as total,
-        COUNT(CASE WHEN status = 'PENDING' THEN 1 END) as pending,
+        0 as pending,
         COUNT(CASE WHEN status = 'APPROVED' THEN 1 END) as approved,
         COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END) as completed,
         COUNT(CASE WHEN status = 'CANCELLED' AND was_approved = TRUE THEN 1 END) as cancelled,
@@ -659,6 +662,7 @@ export const getAppointmentStats = async (req: Request, res: Response) => {
         COUNT(CASE WHEN appointment_date >= CURRENT_DATE AND appointment_date <= CURRENT_DATE + INTERVAL '7 days' THEN 1 END) as this_week_count
       FROM appointments 
       WHERE doctor_id = $1
+      AND (status IN ('APPROVED', 'IN_PROGRESS', 'COMPLETED', 'NO_SHOW') OR (status = 'CANCELLED' AND was_approved = TRUE))
     `;
     const result = await pool.query(statsQuery, [doctorId]);
     const stats = result.rows[0];
