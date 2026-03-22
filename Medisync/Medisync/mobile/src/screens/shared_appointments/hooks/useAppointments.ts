@@ -763,7 +763,26 @@ export const useStaffAppointments = (
         // BEST UX LOGIC: Header cards must prioritize the broad Month/Year context (e.g. March)
         // even when the appointment list is narrowed by a sub-filter like 'Today'.
         if (filteredStats) {
-          setStats(filteredStats);
+          // SAFETY NET: If the broad stats fetch returned 0 but our newly fetched 
+          // list page has cards, use the higher counts to prevent "Flashing 0" bugs.
+          const pagePending = response.appointments.filter(a => a.status === 'PENDING').length;
+          const pageApproved = response.appointments.filter(a => a.status === 'APPROVED').length;
+          const pageRejected = response.appointments.filter(a => a.status === 'REJECTED').length;
+          const pageCancelled = response.appointments.filter(a => a.status === 'CANCELLED').length;
+
+          const safeStats: AppointmentStats = {
+            ...filteredStats,
+            total: Math.max(filteredStats.total || 0, response.appointments.length),
+            pending: Math.max(filteredStats.pending || 0, pagePending),
+            approved: Math.max(filteredStats.approved || 0, pageApproved),
+            rejected: Math.max(filteredStats.rejected || 0, pageRejected),
+            cancelled: Math.max(filteredStats.cancelled || 0, pageCancelled),
+            todayCount: Math.max(filteredStats.todayCount || 0, response.appointments.filter(a => {
+              const today = new Date().toISOString().split('T')[0];
+              return a.appointmentDate === today;
+            }).length)
+          };
+          setStats(safeStats);
         } else if (!stats.total && response.stats) {
           // Minimal fallback only if filteredStats fails AND we have no data yet
           setStats(response.stats as any);

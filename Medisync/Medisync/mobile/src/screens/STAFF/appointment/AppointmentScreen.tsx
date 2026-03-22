@@ -227,9 +227,9 @@ export default function StaffAppointmentScreen() {
     let dateTo = '';
     
     if (month === -1) {
-      // All Months - Use Jan 01 to Dec 31 to ensure aggregate stats are calculated
-      dateFrom = `${year}-01-01`;
-      dateTo = `${year}-12-31`;
+      // All Months - Use broad historical range for overall totals
+      dateFrom = '2000-01-01';
+      dateTo = '2099-12-31';
     } else {
       const monthStr = String(month + 1).padStart(2, '0');
       dateFrom = `${year}-${monthStr}-01`;
