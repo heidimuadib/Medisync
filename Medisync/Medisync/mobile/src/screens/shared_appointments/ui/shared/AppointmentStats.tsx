@@ -20,7 +20,7 @@ interface AppointmentStatsProps {
   variant?: 'default' | 'compact' | 'detailed';
   userRole?: UserRole;
   doctorName?: string;
-  onStatPress?: (key: 'total' | 'today' | 'upcoming' | 'completed' | 'cancelled' | 'pending' | 'approved' | 'rejected' | 'noshow' | 'expired') => void;
+  onStatPress?: (key: 'total' | 'today' | 'upcoming' | 'completed' | 'cancelled' | 'pending' | 'approved' | 'rejected' | 'noshow' | 'expired' | 'rejected,cancelled') => void;
   month?: number;
   year?: number;
   onMonthYearChange?: (month: number, year: number) => void;
@@ -129,7 +129,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
         { key: 'approved' as const, label: 'Approved', value: approved, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
         { key: 'completed' as const, label: 'Completed', value: completed, color: '#3B82F6', bgColor: '#EFF6FF', icon: FileText },
-        { key: 'rejected' as const, label: 'Rejected/Cancelled', value: rejected + cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
+        { key: 'rejected,cancelled' as const, label: 'Rejected/Cancelled', value: rejected + cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
         { key: 'noshow' as const, label: 'No Show', value: noShow, color: '#DC2626', bgColor: '#FEF2F2', icon: AlertCircle },
         { key: 'expired' as const, label: 'Expired', value: expired, color: '#6B7280', bgColor: '#F3F4F6', icon: Clock },
         { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE', icon: Calendar },
@@ -414,12 +414,14 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
             {statItems.map((item, index) => {
               // Unified mini vertical style for both Staff and Doctor
               const IconComponent = (item as any).icon || Activity;
+              const isActive = (activeTab?.toLowerCase() === item.key.toLowerCase()) || 
+                               (item.key === 'total' && (!activeTab || activeTab === '' || activeTab.toLowerCase() === 'all'));
 
               return (
                 <TouchableOpacity
                   key={index}
                   activeOpacity={onStatPress ? 0.7 : 1}
-                  onPress={() => onStatPress && onStatPress(item.key)}
+                  onPress={() => onStatPress && onStatPress(item.key as any)}
                     style={[
                       styles.statItem,
                       styles.staffStatItemCompact,
@@ -433,43 +435,49 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     styles.statCard,
                     styles.staffStatCardCompact,
                     {
-                      backgroundColor: '#f8fafc',
+                      backgroundColor: isActive ? item.bgColor : '#f8fafc',
                       borderRadius: 10,
                       paddingVertical: 5,
                       paddingHorizontal: 2,
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: 0,
-                      borderWidth: 1,
-                      borderColor: '#e2e8f0',
+                      borderWidth: 1.5,
+                      borderColor: isActive ? item.color : '#e2e8f0',
                       minHeight: 62,
+                      // Subtle glow for active item
+                      shadowColor: isActive ? item.color : 'transparent',
+                      shadowOffset: { width: 0, height: 2 },
+                      shadowOpacity: isActive ? 0.2 : 0,
+                      shadowRadius: 4,
+                      elevation: isActive ? 3 : 0,
                     }
                   ]}>
                     <View style={{
                       width: 22,
                       height: 22,
                       borderRadius: 6,
-                      backgroundColor: item.bgColor,
+                      backgroundColor: isActive ? '#FFFFFF' : item.bgColor,
                       alignItems: 'center',
                       justifyContent: 'center',
                       marginBottom: 2,
                     }}>
-                      <IconComponent size={12} color={item.color} strokeWidth={2.5} />
+                      <IconComponent size={12} color={item.color} strokeWidth={isActive ? 3 : 2.5} />
                     </View>
                     <Text style={{
-                      color: item.color,
+                      color: isActive ? item.color : '#0f172a',
                       fontSize: 14,
-                      fontWeight: '900',
+                      fontWeight: isActive ? '900' : '700',
                       letterSpacing: -0.2,
                       lineHeight: 16,
                       marginBottom: 1,
                     }}>
-                      {item.value}
+                      {item.value || '0'}
                     </Text>
                     <Text style={{
                       fontSize: 7.2,
-                      fontWeight: '800',
-                      color: '#94a3b8',
+                      fontWeight: isActive ? '900' : '700',
+                      color: isActive ? item.color : '#64748b',
                       textTransform: 'uppercase',
                       letterSpacing: 0,
                       textAlign: 'center',

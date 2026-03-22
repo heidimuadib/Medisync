@@ -32,7 +32,8 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
       updateAppointment(normalized.id, normalized);
     }
     contextRefreshAppointments();
-    onRefresh?.();
+    // Small delay to allow server stats to re-calculate before we fetch them
+    setTimeout(() => onRefresh?.(), 300);
   }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
 
   const handleAppointmentUpdated = useCallback((data: any) => {
@@ -43,7 +44,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
       updateAppointment(normalized.id, normalized);
     }
     contextRefreshAppointments();
-    onRefresh?.();
+    setTimeout(() => onRefresh?.(), 300);
   }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
 
   const handleAppointmentCancelled = useCallback((data: any) => {
@@ -61,7 +62,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
       }
     }
     contextRefreshAppointments();
-    onRefresh?.();
+    setTimeout(() => onRefresh?.(), 600); // Cancellation stats often lag longer on backend
   }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
 
   const handleNewBooking = useCallback((data: any) => {
@@ -78,7 +79,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
   const handleStaffAppointmentCreated = useCallback((data: any) => {
     console.log('🔥 Staff created appointment:', data);
     contextRefreshAppointments();
-    onRefresh?.();
+    setTimeout(() => onRefresh?.(), 300);
   }, [contextRefreshAppointments, onRefresh]);
 
   useEffect(() => {

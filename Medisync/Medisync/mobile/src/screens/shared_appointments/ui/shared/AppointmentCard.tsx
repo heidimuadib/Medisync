@@ -204,16 +204,18 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     return relationshipLabels[relationship] || relationship;
   };
 
-  const calculateAge = (dateOfBirth: string): string => {
-    if (!dateOfBirth) return '';
+  const calculateAge = (dateOfBirth: string | null | undefined): string => {
+    if (!dateOfBirth || dateOfBirth === '') return '';
     const today = new Date();
     const birthDate = new Date(dateOfBirth);
+    if (isNaN(birthDate.getTime())) return ''; // Prevent "NaN yrs"
+    
     let age = today.getFullYear() - birthDate.getFullYear();
     const monthDiff = today.getMonth() - birthDate.getMonth();
     if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
       age--;
     }
-    return age.toString();
+    return age >= 0 ? age.toString() : '0';
   };
 
   const renderAppointmentInfo = () => {
@@ -310,12 +312,21 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     const statusInfo = getStatusInfo(appointmentP.status);
     const patient = appointmentP.patient;
     
-    // Robust name resolution
-    const pFN = patient?.firstName || (patient as any)?.first_name || '';
-    const pLN = patient?.lastName || (patient as any)?.last_name || '';
+    // Robust resolution for patient fields
+    const pFN = patient?.firstName || (patient as any)?.first_name || (appointmentP as any)?.patientFirstName || (appointmentP as any)?.patient_first_name || (appointmentP as any)?.firstName || '';
+    const pLN = patient?.lastName || (patient as any)?.last_name || (appointmentP as any)?.patientLastName || (appointmentP as any)?.patient_last_name || (appointmentP as any)?.lastName || '';
     const patientFullName = `${pFN} ${pLN}`.trim() || 'Patient';
     
+    const email = patient?.email || (patient as any)?.patient_email || (appointmentP as any)?.email || (appointmentP as any)?.patientEmail || (appointmentP as any)?.patient_email;
+    const phone = patient?.phoneNumber || (patient as any)?.phone_number || (patient as any)?.phone || (appointmentP as any)?.phoneNumber || (appointmentP as any)?.patientPhone || (appointmentP as any)?.patient_phone_number;
+    const dob = patient?.dateOfBirth || (patient as any)?.date_of_birth || (appointmentP as any)?.dateOfBirth || (appointmentP as any)?.patientDateOfBirth || (appointmentP as any)?.patient_date_of_birth;
+    const gender = patient?.gender || (patient as any)?.patient_gender || (appointmentP as any)?.gender || (appointmentP as any)?.patientGender || (appointmentP as any)?.patient_gender;
+    const address = patient?.address || (patient as any)?.patient_address || (appointmentP as any)?.address || (appointmentP as any)?.patientAddress || (appointmentP as any)?.patient_address;
+    
     const doctorFullName = appointmentP.doctor ? `Dr. ${appointmentP.doctor.firstName || (appointmentP.doctor as any)?.first_name || ''} ${appointmentP.doctor.lastName || (appointmentP.doctor as any)?.last_name || ''}`.trim() : 'Doctor';
+
+    const age = dob ? calculateAge(dob) : null;
+    const genderDisplay = gender ? (gender.charAt(0).toUpperCase() + gender.slice(1).toLowerCase().replace('_', ' ')) : null;
 
     return (
       <TouchableOpacity
@@ -394,8 +405,8 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             {(patient?.relationshipToUser || (patient as any)?.relationship_to_user) === 'SELF' ? 'Primary' : 'Dependent'}
           </Text>
         </View>
-        {/* Patient Section - Robust */}
-        {patient && (
+        {/* Patient Section - Robust (Checks multiple fields if nested patient is null) */}
+        {(pFN || pLN || dob || gender || email || phone || address) && (
           <View style={{ borderRadius: 13, backgroundColor: '#e0f2fe', padding: 14, marginBottom: 9, borderWidth: 1, borderColor: '#bae6fd' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
               <User size={16} {...({ color: '#000000' } as any)} style={{ marginRight: 6 }} />
@@ -404,19 +415,19 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
               </Text>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginBottom: 0 }}>
-              {(patient.dateOfBirth || (patient as any)?.date_of_birth) && (
+              {age && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Cake size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 13, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
-                    {calculateAge(patient.dateOfBirth || (patient as any)?.date_of_birth)} yrs
+                    {age} yrs
                   </Text>
                 </View>
               )}
-              {(patient.gender || (patient as any)?.gender) && (
+              {genderDisplay && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Users size={14} {...({ color: '#000000' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 13, color: '#000000', fontWeight: '700', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
-                    {patient.gender || (patient as any)?.gender}
+                    {genderDisplay}
                   </Text>
                 </View>
               )}
@@ -431,29 +442,29 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             </View>
             {/* Essential Contact Info - Added Email/Phone */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 4 }}>
-              {(patient.email || (patient as any)?.email) && (
+              {email && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Mail size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
-                    {patient.email || (patient as any)?.email}
+                    {email}
                   </Text>
                 </View>
               )}
-              {(patient.phoneNumber || (patient as any)?.phone_number || (patient as any)?.phone) && (
+              {phone && (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Phone size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
                   <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
-                    {patient.phoneNumber || (patient as any)?.phone_number || (patient as any)?.phone}
+                    {phone}
                   </Text>
                 </View>
               )}
             </View>
             {/* Address line if present */}
-            {(patient.address || (patient as any)?.address) && (
+            {address && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
                 <MapPin size={12} {...({ color: '#334155' } as any)} style={{ marginRight: 4 }} />
                 <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500', letterSpacing: 0.1, fontFamily: Platform.OS === 'ios' ? 'SF Pro Text' : Platform.OS === 'android' ? 'Roboto' : 'system-ui' }}>
-                  {patient.address || (patient as any)?.address}
+                  {address}
                 </Text>
               </View>
             )}
@@ -489,10 +500,16 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     const staffAppointment = appointment as StaffAppointment;
     const patient = staffAppointment.patient;
     
-    // Robust name resolution for patient
-    const pFN = patient?.firstName || (patient as any)?.first_name || '';
-    const pLN = patient?.lastName || (patient as any)?.last_name || '';
+    // Robust resolution for patient fields
+    const pFN = patient?.firstName || (patient as any)?.first_name || (staffAppointment as any)?.patientFirstName || (staffAppointment as any)?.patient_first_name || (staffAppointment as any)?.firstName || '';
+    const pLN = patient?.lastName || (patient as any)?.last_name || (staffAppointment as any)?.patientLastName || (staffAppointment as any)?.patient_last_name || (staffAppointment as any)?.lastName || '';
     const patientFullName = `${pFN} ${pLN}`.trim() || 'Patient';
+
+    const email = patient?.email || (patient as any)?.patient_email || (staffAppointment as any)?.email || (staffAppointment as any)?.patientEmail || (staffAppointment as any)?.patient_email;
+    const phone = patient?.phoneNumber || (patient as any)?.phone_number || (patient as any)?.phone || (staffAppointment as any)?.phoneNumber || (staffAppointment as any)?.patientPhone || (staffAppointment as any)?.patient_phone_number;
+    const dob = patient?.dateOfBirth || (patient as any)?.date_of_birth || (staffAppointment as any)?.dateOfBirth || (staffAppointment as any)?.patientDateOfBirth || (staffAppointment as any)?.patient_date_of_birth;
+    const gender = patient?.gender || (patient as any)?.patient_gender || (staffAppointment as any)?.gender || (staffAppointment as any)?.patientGender || (staffAppointment as any)?.patient_gender;
+    const address = patient?.address || (patient as any)?.patient_address || (staffAppointment as any)?.address || (staffAppointment as any)?.patientAddress || (staffAppointment as any)?.patient_address;
 
     // Robust name resolution for doctor
     const dFN = staffAppointment.doctor?.firstName || (staffAppointment.doctor as any)?.first_name || '';
@@ -502,27 +519,11 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     const relationship = patient?.relationshipToUser || (patient as any)?.relationship_to_user || '';
     const isSelf = !relationship || relationship.toUpperCase() === 'SELF';
     const relationshipLabel = isSelf ? 'Self' : getRelationshipLabel(relationship);
-    const email = patient?.email;
-    const phone = patient?.phoneNumber || (patient as any)?.phone_number || (patient as any)?.phone;
-    const dateOfBirth = patient?.dateOfBirth || (patient as any)?.date_of_birth;
-    const gender = patient?.gender;
-    const address = patient?.address;
     const reason = staffAppointment.reasonForVisit;
     const doctorSpecialization = staffAppointment.doctor?.specialization;
     const statusInfo = getStatusInfo(staffAppointment.status);
 
-    const calculateAge = (dob: string | undefined): string | null => {
-      if (!dob) return null;
-      const birthDate = new Date(dob);
-      const today = new Date();
-      let age = today.getFullYear() - birthDate.getFullYear();
-      const monthDiff = today.getMonth() - birthDate.getMonth();
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
-      }
-      return age >= 0 ? `${age}` : null;
-    };
-    const age = calculateAge(dateOfBirth);
+    const age = dob ? calculateAge(dob) : null;
     const genderDisplay = gender ? gender.charAt(0).toUpperCase() + gender.slice(1).toLowerCase().replace('_', ' ') : null;
 
     return (
@@ -1003,22 +1004,32 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
             )}
           </View>
           {/* Contact info row */}
-          {phone && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#e2e8f0' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Phone size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
-                <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
-                  {phone}
-                </Text>
-              </View>
+          {(email || phone) && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#e2e8f0' }}>
+              {email && (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Mail size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
+                  <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
+                    {email}
+                  </Text>
+                </View>
+              )}
+              {phone && (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Phone size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
+                  <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }}>
+                    {phone}
+                  </Text>
+                </View>
+              )}
             </View>
           )}
           {/* Address line if present */}
-          {address && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-              <MapPin size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
-              <Text style={{
-                fontSize: 12,
+            {address && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                <MapPin size={12} {...({ color: '#64748b' } as any)} style={{ marginRight: 4 }} />
+                <Text style={{
+                  fontSize: 12,
                 color: '#334155',
                 fontWeight: '500',
               }}>

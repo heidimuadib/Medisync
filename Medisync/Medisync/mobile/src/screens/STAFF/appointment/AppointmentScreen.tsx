@@ -98,7 +98,10 @@ export default function StaffAppointmentScreen() {
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await refreshAppointments(); // Force refresh
+      await Promise.all([
+        refreshAppointments(), // Force refresh list
+        loadOverallStats()     // Force refresh overall stats
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -308,6 +311,7 @@ export default function StaffAppointmentScreen() {
               userRole={UserRole.STAFF}
               variant="compact"
               onStatPress={handleStatPress}
+              activeTab={filters.status || 'total'}
             />
           </View>
 
