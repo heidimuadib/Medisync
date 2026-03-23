@@ -1422,7 +1422,13 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
     await updateQueueStatus(queueEntryId, 'ARRIVED', 'walk-in');
     
     const result = await pool.query(
-      'SELECT * FROM queue WHERE id = $1',
+      `SELECT q.*, 
+              p.first_name as patient_first_name, p.last_name as patient_last_name, p.user_id as patient_user_id,
+              d.first_name as doctor_first_name, d.last_name as doctor_last_name, d.user_id as doctor_user_id
+       FROM queue q
+       JOIN patients p ON q.patient_id = p.id
+       JOIN doctors d ON q.doctor_id = d.id
+       WHERE q.id = $1`,
       [queueEntryId]
     );
 
@@ -1432,37 +1438,38 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
 
     const queueEntry = result.rows[0];
     
-    // Get doctor info for notifications
-    const doctorResult = await pool.query(
-      'SELECT d.user_id FROM doctors d WHERE d.id = $1',
-      [queueEntry.doctor_id]
-    );
+    // Emit socket events
+    try {
+      // 1. Centralized broadcast for all status updates
+      await socketService.broadcastQueueStatusUpdate({
+        queueId: queueEntry.id,
+        patientId: queueEntry.patient_user_id,
+        doctorId: queueEntry.doctor_user_id,
+        status: 'ARRIVED',
+        queueNumber: queueEntry.queue_number,
+        patientName: `${queueEntry.patient_first_name} ${queueEntry.patient_last_name}`,
+        doctorName: `${queueEntry.doctor_first_name} ${queueEntry.doctor_last_name}`,
+        queueType: queueEntry.queue_type,
+        timestamp: new Date().toISOString()
+      });
+
+      const io = (global as any).io;
+      if (io) {
+        // 2. Specific notification for doctor
+        io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:patient_arrived', {
+          queueEntry,
+          message: `Patient Q-${queueEntry.queue_number} has arrived`
+        });
       
-      // Emit socket events
-      try {
-        const io = (global as any).io;
-      if (io && doctorResult.rows.length > 0) {
-        const doctorUserId = doctorResult.rows[0].user_id;
-        
-        // Notify doctor that patient has arrived
-          io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_arrived', {
-            queueEntry,
-            message: `Patient Q-${queueEntry.queue_number} has arrived`
-          });
-        
-        // Broadcast full queue to doctor for real-time UI update
-        const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
-        io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
-        
-        // Global broadcast for staff
+        // 3. Global broadcast for staff
         io.emit('queue:global_update', {
           message: `Patient Q-${queueEntry.queue_number} has arrived`,
           queueEntry,
           timestamp: new Date().toISOString()
         });
-        }
-      } catch (socketError) {
-        console.error('Socket emission failed:', socketError);
+      }
+    } catch (socketError) {
+      console.error('Socket emission failed:', socketError);
     }
 
     res.status(200).json({
@@ -1753,7 +1760,13 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
     await updateQueueStatus(queueEntryId, 'CANCELLED', 'walk-in');
     
     const result = await pool.query(
-      'SELECT * FROM queue WHERE id = $1',
+      `SELECT q.*, 
+              p.first_name as patient_first_name, p.last_name as patient_last_name, p.user_id as patient_user_id,
+              d.first_name as doctor_first_name, d.last_name as doctor_last_name, d.user_id as doctor_user_id
+       FROM queue q
+       JOIN patients p ON q.patient_id = p.id
+       JOIN doctors d ON q.doctor_id = d.id
+       WHERE q.id = $1`,
       [queueEntryId]
     );
 
@@ -1763,23 +1776,30 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
 
     const queueEntry = result.rows[0];
     
-    // Get doctor info for notifications
-    const doctorResult = await pool.query(
-      'SELECT d.user_id FROM doctors d WHERE d.id = $1',
-      [queueEntry.doctor_id]
-    );
-    
     // Emit socket events
     try {
+      // 1. Centralized broadcast for all status updates
+      await socketService.broadcastQueueStatusUpdate({
+        queueId: queueEntry.id,
+        patientId: queueEntry.patient_user_id,
+        doctorId: queueEntry.doctor_user_id,
+        status: 'CANCELLED',
+        queueNumber: queueEntry.queue_number,
+        patientName: `${queueEntry.patient_first_name} ${queueEntry.patient_last_name}`,
+        doctorName: `${queueEntry.doctor_first_name} ${queueEntry.doctor_last_name}`,
+        queueType: queueEntry.queue_type,
+        timestamp: new Date().toISOString()
+      });
+
       const io = (global as any).io;
-      if (io && doctorResult.rows.length > 0) {
-        const doctorUserId = doctorResult.rows[0].user_id;
-        io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_no_show', {
+      if (io) {
+        // 2. Specific notification for doctor
+        io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:patient_no_show', {
           queueEntry,
           message: `Q-${queueEntry.queue_number} marked as no show`
         });
         
-        // Global broadcast for staff
+        // 3. Global broadcast for staff
         io.emit('queue:global_update', {
           message: `Q-${queueEntry.queue_number} marked as no show`,
           queueEntry,

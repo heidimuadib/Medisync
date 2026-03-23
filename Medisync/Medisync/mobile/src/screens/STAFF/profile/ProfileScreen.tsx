@@ -110,13 +110,7 @@ const ProfileSection = ({
 export default function StaffProfileScreen({ navigation }: any) {
   const { user, logout } = useAuth();
   const { width } = useWindowDimensions();
-  const isWide = width > 768;
   const [loading, setLoading] = useState(false);
-
-  // Preferences state
-  const [pushEnabled, setPushEnabled] = useState(true);
-  const [emailEnabled, setEmailEnabled] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
 
   const safeNavigate = useCallback((routeName: string) => {
     if (navigation && typeof navigation.navigate === 'function') {
@@ -229,15 +223,13 @@ export default function StaffProfileScreen({ navigation }: any) {
                   <Ionicons name="briefcase" size={10} color="#3b82f6" />
                   <Text style={styles.roleText}>Staff</Text>
                 </View>
-              </View>
-
-              {/* Quick Stats Inline */}
-              <View style={styles.statsInline}>
-                <View style={styles.statItem}>
-                  <Text style={styles.statValue}>128</Text>
-                  <Text style={styles.statLabel}>Tasks</Text>
+                {/* Assigned Doctor info - can be dynamic later */}
+                <View style={styles.assignedDocWrap}>
+                   <Text style={styles.assignedDocLabel}>Assisting: </Text>
+                   <Text style={styles.assignedDocName}>Dr. {(user as any)?.assigned_doctor_name || 'No Doctor Assigned'}</Text>
                 </View>
               </View>
+
             </View>
           </SafeGradient>
 
@@ -256,109 +248,17 @@ export default function StaffProfileScreen({ navigation }: any) {
                 iconColor="#3b82f6"
                 onPress={() => Alert.alert('Coming Soon', 'Edit profile feature coming soon!')}
               />
-              <NavRow
-                label="Work Schedule"
-                subtitle="Availability and shifts"
-                icon="calendar-outline"
-                iconBgColor="#D1FAE5"
-                iconColor="#059669"
-                onPress={() => Alert.alert('Coming Soon', 'Work schedule feature coming soon!')}
-              />
             </ProfileSection>
 
-            {/* Security Section */}
-            <ProfileSection title="Security" icon="shield-checkmark-outline" iconBgColor="#D1FAE5" iconColor="#059669">
+            {/* Settings Section */}
+            <ProfileSection title="Settings" icon="settings-outline" iconBgColor="#F1F5F9" iconColor="#475569">
               <NavRow
-                label="Security & Privacy"
-                subtitle="Password, 2FA, login activity"
+                label="Change Password"
+                subtitle="Update your login credentials"
                 icon="lock-closed-outline"
                 iconBgColor="#E0E7FF"
                 iconColor="#4f46e5"
-                onPress={() => safeNavigate('SecurityScreen')}
-              />
-            </ProfileSection>
-
-            {/* Notifications Section */}
-            <ProfileSection title="Notifications" icon="notifications-outline" iconBgColor="#FEF3C7" iconColor="#f59e0b">
-              <NavRow
-                label="Push Notifications"
-                subtitle="Appointment and task alerts"
-                icon="notifications-outline"
-                iconBgColor="#FEF3C7"
-                iconColor="#f59e0b"
-                rightElement={
-                  <Switch
-                    value={pushEnabled}
-                    onValueChange={setPushEnabled}
-                    trackColor={{ false: '#e2e8f0', true: '#fde68a' }}
-                    thumbColor={pushEnabled ? '#f59e0b' : '#f4f4f5'}
-                  />
-                }
-                showChevron={false}
-              />
-              <NavRow
-                label="Email Notifications"
-                subtitle="Updates and reports"
-                icon="mail-outline"
-                iconBgColor="#DBEAFE"
-                iconColor="#3b82f6"
-                rightElement={
-                  <Switch
-                    value={emailEnabled}
-                    onValueChange={setEmailEnabled}
-                    trackColor={{ false: '#e2e8f0', true: '#bfdbfe' }}
-                    thumbColor={emailEnabled ? '#3b82f6' : '#f4f4f5'}
-                  />
-                }
-                showChevron={false}
-              />
-            </ProfileSection>
-
-            {/* Preferences Section */}
-            <ProfileSection title="Preferences" icon="options-outline" iconBgColor="#E0E7FF" iconColor="#6366f1">
-              <NavRow
-                label="App Preferences"
-                subtitle="Language, theme, display"
-                icon="settings-outline"
-                iconBgColor="#E0E7FF"
-                iconColor="#6366f1"
-                onPress={() => safeNavigate('PreferencesScreen')}
-              />
-              <NavRow
-                label="Dark Mode"
-                subtitle={darkMode ? 'Enabled' : 'Disabled'}
-                icon="moon-outline"
-                iconBgColor="#1e293b"
-                iconColor="#f8fafc"
-                rightElement={
-                  <Switch
-                    value={darkMode}
-                    onValueChange={setDarkMode}
-                    trackColor={{ false: '#e2e8f0', true: '#64748b' }}
-                    thumbColor={darkMode ? '#1e293b' : '#f4f4f5'}
-                  />
-                }
-                showChevron={false}
-              />
-            </ProfileSection>
-
-            {/* Support Section */}
-            <ProfileSection title="Support" icon="help-circle-outline" iconBgColor="#DBEAFE" iconColor="#3b82f6">
-              <NavRow
-                label="Help & Support"
-                subtitle="FAQs, contact, tutorials"
-                icon="help-buoy-outline"
-                iconBgColor="#DBEAFE"
-                iconColor="#3b82f6"
-                onPress={() => safeNavigate('SupportScreen')}
-              />
-              <NavRow
-                label="Report an Issue"
-                subtitle="Let us know about problems"
-                icon="bug-outline"
-                iconBgColor="#FEE2E2"
-                iconColor="#dc2626"
-                onPress={() => Alert.alert('Report Issue', 'Coming soon!')}
+                onPress={() => safeNavigate('StaffChangePassword')}
               />
             </ProfileSection>
 
@@ -491,6 +391,21 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: '#3b82f6',
+  },
+  assignedDocWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    opacity: 0.9,
+  },
+  assignedDocLabel: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.7)',
+  },
+  assignedDocName: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#fff',
   },
 
   // Inline Stats

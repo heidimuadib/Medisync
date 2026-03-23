@@ -12,7 +12,7 @@ import { useChatContext } from '../../context/ChatContext';
 // Import STAFF screens
 import { StaffAppointmentScreen } from '../../screens/STAFF/appointment';
 import { StaffMessagesScreen, StaffChatScreen } from '../../screens/STAFF/messages';
-import { StaffProfileScreen } from '../../screens/STAFF/profile';
+import { StaffProfileScreen, StaffChangePasswordScreen } from '../../screens/STAFF/profile';
 import { StaffQueueScreen } from '../../screens/STAFF/queueing';
 import PatientListScreen from '../../screens/doctorscreen/patientstab/PatientListScreen';
 import StaffPatientVitalsScreen from '../../screens/STAFF/patients/StaffPatientVitalsScreen';
@@ -57,6 +57,19 @@ export default function StaffBottomTabNavigator() {
       <Stack.Screen
         name="StaffPatientVitals"
         component={StaffPatientVitalsScreen}
+      />
+    </Stack.Navigator>
+  ), []);
+
+  const ProfilesStack = useMemo(() => () => (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen
+        name="StaffProfileHome"
+        component={StaffProfileScreen}
+      />
+      <Stack.Screen
+        name="StaffChangePassword"
+        component={StaffChangePasswordScreen}
       />
     </Stack.Navigator>
   ), []);
@@ -135,7 +148,7 @@ export default function StaffBottomTabNavigator() {
       />
       <Tab.Screen 
         name="Profile" 
-        component={StaffProfileScreen}
+        component={ProfilesStack}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon={User} focused={focused} />,
           tabBarLabel: 'Profile',

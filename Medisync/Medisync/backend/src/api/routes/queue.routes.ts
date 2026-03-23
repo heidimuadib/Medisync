@@ -353,65 +353,7 @@ router.get('/doctor/:doctorId/queue-for-patients', protect, getDoctorQueueForPat
 router.get('/staff/queue', protect, getStaffQueue);
 router.post('/staff', protect, createStaffQueue);
 
-// Queue management endpoints
-router.post('/staff/queue/:queueId/mark-arrived', protect, async (req, res) => {
-  try {
-    const { queueId } = req.params;
-    const { pool } = await import('../../config/database.js');
-    const { updateQueueStatus } = await import('../modules/queue/queue.model.js');
-    
-    // Update via model to ensure flags are correct
-    await updateQueueStatus(queueId, 'ARRIVED', 'walk-in');
-    const result = await pool.query('SELECT * FROM queue WHERE id = $1', [queueId]);
-    
-    if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Queue entry not found' });
-    }
-    
-    const queueEntry = result.rows[0];
-    
-    // Get patient and doctor information for broadcasting
-    const patientResult = await pool.query(
-      `SELECT p.first_name, p.last_name, p.user_id as patient_user_id 
-       FROM patients p WHERE p.id = $1`,
-      [queueEntry.patient_id]
-    );
-    
-    const doctorResult = await pool.query(
-      `SELECT d.first_name, d.last_name, d.user_id as doctor_user_id 
-       FROM doctors d WHERE d.id = $1`,
-      [queueEntry.doctor_id]
-    );
-    
-    if (patientResult.rowCount && patientResult.rowCount > 0 && doctorResult.rowCount && doctorResult.rowCount > 0) {
-      const patient = patientResult.rows[0];
-      const doctor = doctorResult.rows[0];
-      
-      // Broadcast queue status update
-      await socketService.broadcastQueueStatusUpdate({
-        queueId: queueEntry.id,
-        patientId: patient.patient_user_id,
-        doctorId: doctor.doctor_user_id,
-        status: 'ARRIVED',
-        queueNumber: queueEntry.queue_number,
-        patientName: `${patient.first_name} ${patient.last_name}`,
-        doctorName: `${doctor.first_name} ${doctor.last_name}`,
-        queueType: queueEntry.queue_type,
-        timestamp: new Date().toISOString()
-      });
-    }
-    
-    res.json({ 
-      message: 'Patient marked as arrived', 
-      queueEntry: result.rows[0] 
-    });
-  } catch (error: any) {
-    console.error('Error marking patient as arrived:', error);
-    res.status(500).json({ message: 'Failed to mark patient as arrived', error: error.message });
-  }
-});
-
-// Staff queue management routes (matching frontend expectations)
+// Queue management endpoints (delegated to staff controller)
 router.post('/staff/queue/:queueEntryId/mark-arrived', protect, async (req, res) => {
   try {
     const { markPatientAsArrived } = await import('../modules/staff/staff.controller.js');

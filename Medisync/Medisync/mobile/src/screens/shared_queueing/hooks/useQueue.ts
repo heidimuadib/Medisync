@@ -161,12 +161,28 @@ export const useDoctorQueue = (
     // Listen for queue status updates
     socket.on('queue:status_update', handleQueueStatusUpdate);
     socket.on('queue:patient_joined', handlePatientJoined);
+    socket.on('queue:patient_arrived', handleQueueStatusUpdate);
+    socket.on('queue:updated', handleQueueStatusUpdate);
+    socket.on('queue:global_update', handleQueueStatusUpdate);
+    socket.on('queue:update', handleQueueStatusUpdate);
+    socket.on('queue:patient_no_show', handleQueueStatusUpdate);
+    socket.on('queue:patient_left', handleQueueStatusUpdate);
+    socket.on('queue:completed', handleQueueStatusUpdate);
+    socket.on('queue:skipped', handleQueueStatusUpdate);
     // Refresh when a user is activated/deactivated by superadmin
     socket.on('user:status_changed', handleQueueStatusUpdate);
 
     return () => {
       socket.off('queue:status_update', handleQueueStatusUpdate);
       socket.off('queue:patient_joined', handlePatientJoined);
+      socket.off('queue:patient_arrived', handleQueueStatusUpdate);
+      socket.off('queue:updated', handleQueueStatusUpdate);
+      socket.off('queue:global_update', handleQueueStatusUpdate);
+      socket.off('queue:update', handleQueueStatusUpdate);
+      socket.off('queue:patient_no_show', handleQueueStatusUpdate);
+      socket.off('queue:patient_left', handleQueueStatusUpdate);
+      socket.off('queue:completed', handleQueueStatusUpdate);
+      socket.off('queue:skipped', handleQueueStatusUpdate);
       socket.off('user:status_changed', handleQueueStatusUpdate);
     };
   }, [socket, refreshQueue]);
