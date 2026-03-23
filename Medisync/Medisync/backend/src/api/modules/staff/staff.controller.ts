@@ -788,14 +788,15 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
     }
 
     // Build the update query dynamically
+    // Use separate parameters for status to avoid "inconsistent types deduced" error ($1 vs $2)
     let updateQuery = `
       UPDATE appointments 
       SET status = $1, 
-          was_approved = CASE WHEN ($1)::text = 'APPROVED' THEN TRUE ELSE was_approved END, 
+          was_approved = CASE WHEN ($2)::text = 'APPROVED' THEN TRUE ELSE was_approved END, 
           updated_at = NOW()`;
     
-    let queryParams: any[] = [status];
-    let paramCount = 1;
+    let queryParams: any[] = [status, status];
+    let paramCount = 2;
 
     // Add reason to notes if provided
     if (reason && reason.trim()) {

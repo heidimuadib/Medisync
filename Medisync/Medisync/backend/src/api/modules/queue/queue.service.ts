@@ -36,13 +36,14 @@ export const syncAppointmentStatusWithQueue = async (queueId: string, queueStatu
     }
     
     // Update the appointment status
+    // Use separate parameters for status to avoid type deduction conflicts ($1 vs $2)
     await pool.query(
       `UPDATE appointments 
        SET status = $1, 
-           was_approved = CASE WHEN ($1)::text = 'APPROVED' THEN TRUE ELSE was_approved END,
+           was_approved = CASE WHEN ($2)::text = 'APPROVED' THEN TRUE ELSE was_approved END,
            updated_at = NOW() 
-       WHERE id = $2`,
-      [appointmentStatus, appointmentId]
+       WHERE id = $3`,
+      [appointmentStatus, appointmentStatus, appointmentId]
     );
     
   } catch (error) {
