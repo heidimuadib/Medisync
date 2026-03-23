@@ -232,7 +232,7 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
     const result = await pool.query(`
       UPDATE appointments 
       SET status = $1, 
-          was_approved = CASE WHEN $1 = 'APPROVED' THEN TRUE ELSE was_approved END,
+          was_approved = CASE WHEN ($1)::text = 'APPROVED' THEN TRUE ELSE was_approved END,
           updated_at = NOW() 
       WHERE id = $2 
       RETURNING *`, 
