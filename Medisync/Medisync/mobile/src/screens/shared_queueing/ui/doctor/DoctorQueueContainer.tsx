@@ -29,6 +29,7 @@ export default function DoctorQueueContainer() {
   const [finishModalVisible, setFinishModalVisible] = useState(false);
   const [finishSuccess, setFinishSuccess] = useState(false);
   const [patientToFinish, setPatientToFinish] = useState<any | null>(null);
+  const [isFinishing, setIsFinishing] = useState(false);
 
   const isExtraSmall = width < 480;
   const isSmall = width >= 480 && width < 640;
@@ -51,25 +52,28 @@ export default function DoctorQueueContainer() {
   const handleCloseModal = () => { setModalVisible(false); setSelectedPatient(null); };
 
   const handleStartConsultation = async (patient: any) => {
-    if (!patient.id) return;
+    if (!patient.id) return false;
     try {
       const token = Platform.OS === 'web' ? localStorage.getItem('access_token') : await secureStorage.getItem('access_token');
-      if (!token) return alert('Authentication required');
+      if (!token) { alert('Authentication required'); return false; }
       await axios.post(getApiUrl(`/queue/staff/queue/${patient.id}/start-consultation`), {}, { headers: { Authorization: `Bearer ${token}` } });
       setModalVisible(false);
       await refreshQueue(true);
+      return true;
     } catch (error: any) { 
       const apiUrl = getApiUrl(`/queue/staff/queue/${patient.id}/start-consultation`);
       alert(`Error starting consultation:\n${error.message}\n\nTarget URL: ${apiUrl}\n\nPlease check if your backend is accessible at this address.`); 
+      return false;
     }
   };
 
   const handleFinishConsultationClick = (patient: any) => { setPatientToFinish(patient); setFinishModalVisible(true); };
   const handleFinishConsultationConfirm = async () => {
     if (!patientToFinish?.id) return;
+    setIsFinishing(true);
     try {
       const token = Platform.OS === 'web' ? localStorage.getItem('access_token') : await secureStorage.getItem('access_token');
-      if (!token) return alert('Authentication required');
+      if (!token) { alert('Authentication required'); return; }
       const url = getApiUrl(`/queue/staff/queue/${patientToFinish.id}/finish`);
       await axios.post(url, {}, { headers: { Authorization: `Bearer ${token}` } });
       
@@ -84,6 +88,8 @@ export default function DoctorQueueContainer() {
     } catch (error: any) { 
       const apiUrl = getApiUrl(`/queue/staff/queue/${patientToFinish?.id}/finish`);
       alert(`Error finishing consultation:\n${error.message}\n\nTarget URL: ${apiUrl}\n\nPlease check if your backend is accessible at this address.`); 
+    } finally {
+      setIsFinishing(false);
     }
   };
   const handleFinishConsultationCancel = () => { 
@@ -341,14 +347,20 @@ export default function DoctorQueueContainer() {
                   <TouchableOpacity 
                     style={[styles.premiumModalButton, styles.premiumCancelButton]} 
                     onPress={handleFinishConsultationCancel}
+                    disabled={isFinishing}
                   >
                     <Text style={styles.premiumCancelButtonText}>Go Back</Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
-                    style={[styles.premiumModalButton, styles.premiumConfirmButton]} 
+                    style={[styles.premiumModalButton, styles.premiumConfirmButton, isFinishing && { opacity: 0.7 }]} 
                     onPress={handleFinishConsultationConfirm}
+                    disabled={isFinishing}
                   >
-                    <Text style={styles.premiumConfirmButtonText}>Finish & Done</Text>
+                    {isFinishing ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <Text style={styles.premiumConfirmButtonText}>Finish & Done</Text>
+                    )}
                   </TouchableOpacity>
                 </View>
               </>

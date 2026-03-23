@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ScrollView, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ScrollView, Alert, Platform, ActivityIndicator } from 'react-native';
 import { UserRole } from '../../permissions';
 
 type Props = {
@@ -111,7 +111,7 @@ export default function JoinQueueModal({
                 styles.joinButtonText,
                 loading && styles.buttonTextDisabled
               ]}>
-                {loading ? 'Joining...' : 'Join Queue'}
+                {loading ? <ActivityIndicator size="small" color="#ffffff" /> : 'Join Queue'}
               </Text>
             </TouchableOpacity>
           </View>

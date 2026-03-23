@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import { QueueStatus, QueueType, Patient } from '../../types/queue.types';
 import QueueDetailsModalBase, { QueueAction } from '../shared/QueueDetailsModalBase';
@@ -8,7 +8,7 @@ interface PatientDetailsModalProps {
   visible: boolean;
   patient: any | null;
   onClose: () => void;
-  onStartConsultation: (patient: any) => void;
+  onStartConsultation: (patient: any) => Promise<boolean | void> | void;
   onMarkCompleted: (patient: any) => void;
   onMarkArrived: (patient: any) => void;
 }
@@ -66,17 +66,29 @@ export default function PatientDetailsModal({
     return isWalkIn ? QueueType.WALK_IN : QueueType.SCHEDULED;
   }, [patient]);
 
-  const handleStartConsultation = () => {
-    onStartConsultation(patient);
-    onClose();
+  const [loadingAction, setLoadingAction] = useState<string | null>(null);
+
+  const handleStartConsultation = async () => {
+    if (loadingAction) return;
+    try {
+      setLoadingAction('start');
+      const success = await onStartConsultation(patient);
+      if (success !== false) {
+        onClose();
+      }
+    } finally {
+      setLoadingAction(null);
+    }
   };
 
   const handleMarkCompleted = () => {
+    if (loadingAction) return;
     onMarkCompleted(patient);
     onClose();
   };
 
   const handleMarkArrived = () => {
+    if (loadingAction) return;
     onMarkArrived(patient);
     onClose();
   };
@@ -93,6 +105,8 @@ export default function PatientDetailsModal({
           icon: 'play-arrow',
           variant: 'primary',
           onPress: handleStartConsultation,
+          isLoading: loadingAction === 'start',
+          isDisabled: !!loadingAction,
         },
       ];
     }
@@ -103,9 +117,11 @@ export default function PatientDetailsModal({
         icon: 'check-circle',
         variant: 'success',
         onPress: handleMarkCompleted,
+        isLoading: false,
+        isDisabled: !!loadingAction,
       },
     ];
-  }, [isServing, handleStartConsultation, handleMarkCompleted]);
+  }, [isServing, handleStartConsultation, handleMarkCompleted, loadingAction]);
 
   return (
     <QueueDetailsModalBase

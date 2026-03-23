@@ -50,9 +50,17 @@ router.get('/doctors', protect, async (req, res) => {
         u.profile_picture_url as "profilePictureUrl",
         d.bio,
         d.consultation_fee as "consultationFee",
-        d.clinic
+        d.clinic,
+        COALESCE(qc.waiting_count, 0)::int as "waitingCount"
       FROM doctors d
       JOIN users u ON d.user_id = u.id
+      LEFT JOIN (
+        SELECT doctor_id, COUNT(*) as waiting_count
+        FROM queue_entries
+        WHERE status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING')
+          AND DATE(created_at) = CURRENT_DATE
+        GROUP BY doctor_id
+      ) qc ON qc.doctor_id = d.id
       WHERE u.role = 'DOCTOR' AND u.is_active = true
       ORDER BY d.first_name, d.last_name, d.id
     `);
@@ -72,8 +80,8 @@ router.get('/doctors', protect, async (req, res) => {
       clinic: row.clinic || null,
       roomNumber: '204', // Default room number (not in database schema)
       isAvailable: true, // Default availability
-      waitingCount: 0, // Default waiting count
-      status: 'Accepting' // Default status
+      waitingCount: row.waitingCount || 0,
+      status: row.waitingCount >= 10 ? 'Busy' : row.waitingCount >= 5 ? 'Limited Slots' : 'Accepting'
     }));
     
     res.json({ doctors: normalizedDoctors });

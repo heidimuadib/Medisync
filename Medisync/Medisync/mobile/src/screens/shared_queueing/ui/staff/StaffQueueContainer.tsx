@@ -201,69 +201,59 @@ export default function StaffQueueContainer() {
   /* Actions */
   const handleCallPatient = useCallback(async (id: string) => {
     try { await queueService.callPatient(id); await refreshQueue(true); }
-    catch (e: any) { Platform.OS === 'web' ? window.alert(`Failed to call patient: ${e.message}`) : Alert.alert('Error', `Failed to call patient: ${e.message}`); }
+    catch (e: any) { Alert.alert('Error', `Failed to call patient: ${e.message}`); }
   }, [refreshQueue]);
 
   const handleRecallPatient = useCallback(async (id: string) => {
     try { await queueService.recallPatient(id); await refreshQueue(true); }
-    catch (e: any) { Platform.OS === 'web' ? window.alert(`Failed to recall: ${e.message}`) : Alert.alert('Error', `Failed to recall: ${e.message}`); }
+    catch (e: any) { Alert.alert('Error', `Failed to recall: ${e.message}`); }
   }, [refreshQueue]);
 
   const handleMarkAsDone = useCallback(async (id: string) => {
     try { await queueService.markPatientAsDone(id); await refreshQueue(true); }
-    catch (e: any) { Platform.OS === 'web' ? window.alert(`Failed: ${e.message}`) : Alert.alert('Error', `Failed: ${e.message}`); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
   const handleMarkAsNoShow = useCallback(async (id: string) => {
     try { await queueService.markPatientAsNoShow(id); await refreshQueue(true); }
-    catch (e: any) { Platform.OS === 'web' ? window.alert(`Failed: ${e.message}`) : Alert.alert('Error', `Failed: ${e.message}`); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
   const handleMarkAsArrived = useCallback(async (id: string) => {
     try { await queueService.markPatientAsArrived(id); await refreshQueue(true); }
-    catch (e: any) { Platform.OS === 'web' ? window.alert(`Failed: ${e.message}`) : Alert.alert('Error', `Failed: ${e.message}`); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
   const handleSkipPatient = useCallback(async (id: string) => {
     try { await queueService.skipPatient(id); await refreshQueue(true); }
-    catch (e: any) { Platform.OS === 'web' ? window.alert(`Failed: ${e.message}`) : Alert.alert('Error', `Failed: ${e.message}`); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
   const handleFinishConsultation = useCallback(async (id: string) => {
     try { await queueService.finishConsultation(id); await refreshQueue(true); }
-    catch (e: any) { Platform.OS === 'web' ? window.alert(`Failed: ${e.message}`) : Alert.alert('Error', `Failed: ${e.message}`); }
+    catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
   }, [refreshQueue]);
 
   const handleRemovePatient = useCallback((id: string) => {
-    const doRemove = async () => {
-      try {
-        await queueService.cancelQueueEntryAsStaff(id);
-        await refreshQueue(true);
-      } catch (e: any) {
-        if (Platform.OS === 'web') {
-          window.alert(`Failed to remove: ${e.message}`);
-        } else {
-          Alert.alert('Error', `Failed to remove: ${e.message}`);
+    Alert.alert(
+      'Remove Patient',
+      'Are you sure you want to remove this patient from the queue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await queueService.cancelQueueEntryAsStaff(id);
+              await refreshQueue(true);
+            } catch (e: any) {
+              Alert.alert('Error', `Failed to remove: ${e.message}`);
+            }
+          }
         }
-      }
-    };
-
-    if (Platform.OS === 'web') {
-      // Alert.alert button callbacks don't work on React Native Web
-      const confirmed = window.confirm('Are you sure you want to remove this patient from the queue?');
-      if (confirmed) {
-        doRemove();
-      }
-    } else {
-      Alert.alert(
-        'Remove Patient',
-        'Are you sure you want to remove this patient from the queue?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Remove', style: 'destructive', onPress: doRemove }
-        ]
-      );
-    }
+      ]
+    );
   }, [refreshQueue]);
 
   /* ── Render ──────────────────────────────────────────────────── */
@@ -639,19 +629,19 @@ export default function StaffQueueContainer() {
 
           {/* ── Add Queue Modal ── */}
           <PatientInfoStepper
-              key={`stepper-${stepperKey}`}
-              mode="queue"
-              visible={showAddQueueModal}
-              initialStep={stepperInitialStep === 'booking' ? 'booking' : 'email'}
-              onSuccess={() => { refreshQueue(true); setShowAddQueueModal(false); setShowPatientQueue(false); setStepperInitialStep('email'); }}
-              onClose={() => { setShowAddQueueModal(false); setShowPatientQueue(false); setStepperInitialStep('email'); }}
-              onNavigateToQueue={(doctor, patientInfo) => {
-                setSelectedDoctorForQueue(doctor);
-                setPatientInfoForQueue(patientInfo);
-                setShowAddQueueModal(false);
-                setShowPatientQueue(true);
-              }}
-            />
+            key={`stepper-${stepperKey}`}
+            mode="queue"
+            visible={showAddQueueModal}
+            initialStep={stepperInitialStep === 'booking' ? 'booking' : 'email'}
+            onSuccess={() => { refreshQueue(true); setShowAddQueueModal(false); setShowPatientQueue(false); setStepperInitialStep('email'); }}
+            onClose={() => { setShowAddQueueModal(false); setShowPatientQueue(false); setStepperInitialStep('email'); }}
+            onNavigateToQueue={(doctor, patientInfo) => {
+              setSelectedDoctorForQueue(doctor);
+              setPatientInfoForQueue(patientInfo);
+              setShowAddQueueModal(false);
+              setShowPatientQueue(true);
+            }}
+          />
 
         </View>
       </View>

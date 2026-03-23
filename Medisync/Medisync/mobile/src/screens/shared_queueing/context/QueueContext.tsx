@@ -1,8 +1,50 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { Platform } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useSocket } from '../../../context/SocketContext';
 import { queueService } from '../services/queue.service';
 import { PatientQueueEntry, PatientQueueStats, QueueStatus, QueueType, QueueError, DoctorQueueEntry, DoctorQueueStats, StaffQueueEntry, StaffQueueStats, UserRole } from '../types/queue.types';
+
+const PATIENT_QUEUE_CACHE_KEY = 'medisync_patient_queue_cache';
+
+// Cross-platform cache helpers
+const saveQueueCache = async (data: any) => {
+  try {
+    const json = JSON.stringify(data);
+    if (Platform.OS === 'web') {
+      localStorage.setItem(PATIENT_QUEUE_CACHE_KEY, json);
+    } else {
+      const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+      await AsyncStorage.setItem(PATIENT_QUEUE_CACHE_KEY, json);
+    }
+  } catch {}
+};
+
+const loadQueueCache = async (): Promise<any | null> => {
+  try {
+    let json: string | null = null;
+    if (Platform.OS === 'web') {
+      json = localStorage.getItem(PATIENT_QUEUE_CACHE_KEY);
+    } else {
+      const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+      json = await AsyncStorage.getItem(PATIENT_QUEUE_CACHE_KEY);
+    }
+    return json ? JSON.parse(json) : null;
+  } catch {
+    return null;
+  }
+};
+
+const clearQueueCache = async () => {
+  try {
+    if (Platform.OS === 'web') {
+      localStorage.removeItem(PATIENT_QUEUE_CACHE_KEY);
+    } else {
+      const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+      await AsyncStorage.removeItem(PATIENT_QUEUE_CACHE_KEY);
+    }
+  } catch {}
+};
 
 interface QueueContextType {
   // Common states
@@ -54,6 +96,21 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   
   const lastRequestIdRef = useRef(0);
   const isInitialLoadDone = useRef(false);
+  const cacheRestoredRef = useRef(false);
+
+  // Restore cached patient queue on mount for instant display
+  useEffect(() => {
+    if (cacheRestoredRef.current) return;
+    cacheRestoredRef.current = true;
+    if (user?.role === 'PATIENT') {
+      loadQueueCache().then((cached) => {
+        if (cached && cached.queue && cached.queue.length > 0 && !isInitialLoadDone.current) {
+          setPatientQueue(cached.queue);
+          setPatientStats(cached.stats);
+        }
+      });
+    }
+  }, [user?.role]);
 
   const loadQueueData = useCallback(async (reset = false, silent = false) => {
     if (!isAuthenticated || !user) return;
@@ -96,7 +153,7 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           } as any;
 
           setPatientQueue([mappedQueueStatus]);
-          setPatientStats({
+          const newStats = {
             total: 1,
             waiting: queueStatus.status === QueueStatus.WAITING ? 1 : 0,
             arrived: queueStatus.status === QueueStatus.ARRIVED ? 1 : 0,
@@ -108,10 +165,15 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             myPosition: queueStatus.peopleAhead ? queueStatus.peopleAhead + 1 : 1,
             estimatedWaitTime: queueStatus.etaMinutes,
             isNext: queueStatus.peopleAhead === 0,
-          });
+          };
+          setPatientStats(newStats);
+          // Persist to cache for instant restore on next page load
+          saveQueueCache({ queue: [mappedQueueStatus], stats: newStats });
         } else {
           setPatientQueue([]);
           setPatientStats(null);
+          // Clear stale cache when patient is no longer in queue
+          clearQueueCache();
         }
       } else if (role === 'DOCTOR') {
         const response = await queueService.getDoctorQueue({}, 1, 50);

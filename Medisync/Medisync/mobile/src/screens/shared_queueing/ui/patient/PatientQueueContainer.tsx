@@ -756,6 +756,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                       isQueuedWithOtherDoctor={isQueuedWithOtherDoctor}
                       otherDoctorName={otherDoctorName}
                       isStaffMode={isStaffMode}
+                      isLoading={(!!pendingAction) || actionLoading}
                     />
                   </>
                 )}
@@ -831,14 +832,20 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
               <TouchableOpacity
                 style={styles.modalButtonCancel}
                 onPress={() => setShowLeaveConfirmModal(false)}
+                disabled={pendingAction === 'leave'}
               >
                 <Text style={styles.modalButtonCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.modalButtonDestructive}
+                style={[styles.modalButtonDestructive, pendingAction === 'leave' && { opacity: 0.7 }]}
                 onPress={handleConfirmLeave}
+                disabled={pendingAction === 'leave'}
               >
-                <Text style={styles.modalButtonText}>Leave Queue</Text>
+                {pendingAction === 'leave' ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Text style={styles.modalButtonText}>Leave Queue</Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>

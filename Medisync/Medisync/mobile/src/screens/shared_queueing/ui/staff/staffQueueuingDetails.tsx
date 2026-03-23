@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { QueueStatus, QueueType } from '../../types/queue.types';
 import QueueDetailsModalBase, { QueueAction } from '../shared/QueueDetailsModalBase';
 import { appointmentTheme } from '../../../shared_appointments/theme';
@@ -45,11 +45,11 @@ interface StaffQueueuingDetailsProps {
   visible: boolean;
   onClose: () => void;
   selectedEntry: QueueEntry | null;
-  onMarkAsArrived: (queueEntryId: string) => void;
-  onSkipPatient: (queueEntryId: string) => void;
-  onCallPatient: (queueEntryId: string) => void;
-  onRecallPatient: (queueEntryId: string) => void;
-  onMarkAsNoShow: (queueEntryId: string) => void;
+  onMarkAsArrived: (queueEntryId: string) => Promise<boolean | void> | void;
+  onSkipPatient: (queueEntryId: string) => Promise<boolean | void> | void;
+  onCallPatient: (queueEntryId: string) => Promise<boolean | void> | void;
+  onRecallPatient: (queueEntryId: string) => Promise<boolean | void> | void;
+  onMarkAsNoShow: (queueEntryId: string) => Promise<boolean | void> | void;
   onRemovePatient: (queueEntryId: string) => void;
 }
 
@@ -106,11 +106,27 @@ export default function StaffQueueuingDetails({
     };
   }, [selectedEntry]);
 
+  const [loadingAction, setLoadingAction] = useState<string | null>(null);
+
   const actions = useMemo((): QueueAction[] => {
     if (!selectedEntry) return [];
 
-    const handleAction = (callback: () => void) => {
-      callback();
+    const handleAction = async (actionId: string, callback: (id: string) => Promise<boolean | void> | void) => {
+      if (loadingAction) return; // prevent duplicate clicks
+      try {
+        setLoadingAction(actionId);
+        const success = await callback(selectedEntry.id);
+        if (success !== false) {
+          onClose();
+        }
+      } finally {
+        setLoadingAction(null);
+      }
+    };
+
+    const handleRemoveAction = () => {
+      if (loadingAction) return;
+      onRemovePatient(selectedEntry.id);
       onClose();
     };
 
@@ -118,7 +134,9 @@ export default function StaffQueueuingDetails({
       label: 'Remove from Queue',
       icon: 'delete',
       variant: 'error',
-      onPress: () => handleAction(() => onRemovePatient(selectedEntry.id)),
+      onPress: handleRemoveAction,
+      isLoading: false, 
+      isDisabled: !!loadingAction,
     };
 
     switch (selectedEntry.status) {
@@ -128,13 +146,17 @@ export default function StaffQueueuingDetails({
             label: 'Mark as Arrived',
             icon: 'check-circle',
             variant: 'success',
-            onPress: () => handleAction(() => onMarkAsArrived(selectedEntry.id)),
+            onPress: () => handleAction('arrived', onMarkAsArrived),
+            isLoading: loadingAction === 'arrived',
+            isDisabled: !!loadingAction,
           },
           {
             label: 'Skip',
             icon: 'skip-next',
             variant: 'warning',
-            onPress: () => handleAction(() => onSkipPatient(selectedEntry.id)),
+            onPress: () => handleAction('skip', onSkipPatient),
+            isLoading: loadingAction === 'skip',
+            isDisabled: !!loadingAction,
           },
           removeAction,
         ];
@@ -145,7 +167,9 @@ export default function StaffQueueuingDetails({
                 label: 'Call Patient',
                 icon: 'phone',
                 variant: 'primary',
-                onPress: () => handleAction(() => onCallPatient(selectedEntry.id)),
+                onPress: () => handleAction('call', onCallPatient),
+                isLoading: loadingAction === 'call',
+                isDisabled: !!loadingAction,
               },
               removeAction,
             ]
@@ -154,7 +178,9 @@ export default function StaffQueueuingDetails({
                 label: 'Mark as Arrived',
                 icon: 'check-circle',
                 variant: 'success',
-                onPress: () => handleAction(() => onMarkAsArrived(selectedEntry.id)),
+                onPress: () => handleAction('arrived', onMarkAsArrived),
+                isLoading: loadingAction === 'arrived',
+                isDisabled: !!loadingAction,
               },
               removeAction,
             ];
@@ -164,13 +190,17 @@ export default function StaffQueueuingDetails({
             label: 'Call Patient',
             icon: 'phone',
             variant: 'primary',
-            onPress: () => handleAction(() => onCallPatient(selectedEntry.id)),
+            onPress: () => handleAction('call', onCallPatient),
+            isLoading: loadingAction === 'call',
+            isDisabled: !!loadingAction,
           },
           {
             label: 'Skip',
             icon: 'skip-next',
             variant: 'warning',
-            onPress: () => handleAction(() => onSkipPatient(selectedEntry.id)),
+            onPress: () => handleAction('skip', onSkipPatient),
+            isLoading: loadingAction === 'skip',
+            isDisabled: !!loadingAction,
           },
           removeAction,
         ];
@@ -180,13 +210,17 @@ export default function StaffQueueuingDetails({
             label: 'Recall',
             icon: 'refresh',
             variant: 'primary',
-            onPress: () => handleAction(() => onRecallPatient(selectedEntry.id)),
+            onPress: () => handleAction('recall', onRecallPatient),
+            isLoading: loadingAction === 'recall',
+            isDisabled: !!loadingAction,
           },
           {
             label: 'Skip',
             icon: 'skip-next',
             variant: 'warning',
-            onPress: () => handleAction(() => onSkipPatient(selectedEntry.id)),
+            onPress: () => handleAction('skip', onSkipPatient),
+            isLoading: loadingAction === 'skip',
+            isDisabled: !!loadingAction,
           },
           removeAction,
         ];
@@ -195,7 +229,7 @@ export default function StaffQueueuingDetails({
       default:
         return [];
     }
-  }, [selectedEntry, onMarkAsArrived, onSkipPatient, onCallPatient, onRecallPatient, onRemovePatient, onClose]);
+  }, [selectedEntry, onMarkAsArrived, onSkipPatient, onCallPatient, onRecallPatient, onRemovePatient, onClose, loadingAction]);
 
   return (
     <QueueDetailsModalBase

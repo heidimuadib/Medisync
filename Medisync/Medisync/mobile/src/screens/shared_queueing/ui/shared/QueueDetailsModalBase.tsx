@@ -24,6 +24,7 @@ export interface QueueAction {
   onPress: () => void;
   variant: 'primary' | 'success' | 'error' | 'secondary' | 'warning';
   isLoading?: boolean;
+  isDisabled?: boolean;
 }
 
 export interface QueueDetailsModalBaseProps {
@@ -739,10 +740,10 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
                   style={[
                     styles.actionButton,
                     getActionButtonStyle(action.variant),
-                    action.isLoading && styles.actionButtonDisabled
+                    (action.isLoading || action.isDisabled) && styles.actionButtonDisabled
                   ]}
                   onPress={action.onPress}
-                  disabled={action.isLoading}
+                  disabled={action.isLoading || action.isDisabled}
                   activeOpacity={0.8}
                 >
                   {action.isLoading ? (

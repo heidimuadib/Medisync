@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, useContext } from 'react';
 import { View, StyleSheet, Platform, StatusBar } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchDoctors } from '../../../../services/patientService';
 import { useSocket } from '../../../../context/SocketContext';
+import { QueueContext } from '../../context/QueueContext';
 import HeaderCard from '../shared/HeaderCard';
 import SearchFilterCard from '../shared/SearchFilterCard';
 import DoctorGrid from '../shared/DoctorGrid';
@@ -57,6 +58,17 @@ const normalizeDoctor = (d: any): Doctor => {
 
 export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, onBack }: DoctorSelectionScreenProps) {
   const { socket } = useSocket();
+  // Try to access queue context to get the patient's current queued doctor
+  const queueCtx = useContext(QueueContext);
+  
+  // Extract the doctor userId the patient is currently queued with (if any)
+  const queuedDoctorId = useMemo(() => {
+    if (!queueCtx) return null;
+    const status = queueCtx.patientData?.status;
+    if (!status || !status.joined) return null;
+    // Try all possible doctor ID fields from the status object
+    return status.doctorUserId || status.doctor?.userId || status.doctor?.userid || status.doctorId || status.doctor?.id || null;
+  }, [queueCtx?.patientData?.status]);
   // Get safe area insets and lock them on first render to prevent recalculation
   const insets = useSafeAreaInsets();
   const insetsRef = useRef<{ top: number; bottom: number } | null>(null);
@@ -204,6 +216,7 @@ export default function DoctorSelectionScreen({ onDoctorSelected, onDoctorView, 
           loading={loading}
           error={error}
           onRetry={loadDoctors}
+          queuedDoctorId={queuedDoctorId}
         />
       </View>
     </View>

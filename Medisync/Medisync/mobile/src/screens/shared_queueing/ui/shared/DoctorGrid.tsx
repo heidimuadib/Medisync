@@ -1,6 +1,6 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, ScrollView, StyleSheet, ActivityIndicator, Text, TouchableOpacity, Platform } from 'react-native';
-import { Users, ArrowRight, Clock, Eye } from 'lucide-react-native';
+import { Users, ArrowRight, Clock, Eye, CheckCircle } from 'lucide-react-native';
 import { GSYPharmaColors } from '../../theme';
 import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 
@@ -27,6 +27,7 @@ interface DoctorCardProps {
   onViewDetails?: (doctor: Doctor) => void;
   onViewDoctor?: (doctor: Doctor) => void;
   index?: number;
+  isQueued?: boolean;
 }
 
 interface DoctorGridProps {
@@ -37,6 +38,7 @@ interface DoctorGridProps {
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  queuedDoctorId?: string | null;
 }
 
 const getStatusConfig = (status?: string) => {
@@ -78,7 +80,7 @@ const getAvatarColor = (index: number) => {
   return '#60A5FA'; // Blue-400: Softer, lighter blue than the active tab
 };
 
-const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, index = 0 }: DoctorCardProps) => {
+const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, index = 0, isQueued = false }: DoctorCardProps) => {
   const viewDoctorHandler = onViewDoctor || onViewDetails;
   console.log('[DoctorCard] viewDoctorHandler exists:', !!viewDoctorHandler, 'doctor:', doctor.firstName);
   const firstName = doctor.firstName || doctor.first_name || doctor.firstname || '';
@@ -107,11 +109,19 @@ const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, 
   return (
     <View style={[styles.cardWrapper, { marginTop: index === 0 ? 0 : 16 }]}>
       <TouchableOpacity
-        style={styles.card}
+        style={[styles.card, isQueued && styles.cardQueued]}
         onPress={handlePress}
         activeOpacity={0.92}
       >
         <View style={styles.gradientOverlay} />
+
+        {/* Queued banner */}
+        {isQueued && (
+          <View style={styles.queuedBanner}>
+            <CheckCircle size={14} {...({ color: '#ffffff' } as any)} />
+            <Text style={styles.queuedBannerText}>You are in this queue</Text>
+          </View>
+        )}
 
         <View style={styles.compactHeader}>
           <View style={styles.avatarWrapper}>
@@ -167,25 +177,38 @@ const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, 
             </Text>
           </View>
 
-          <TouchableOpacity
-            style={[
-              styles.compactActionButton,
-              isAvailable ? styles.compactActionButtonActive : styles.compactActionButtonDisabled
-            ]}
-            disabled={!isAvailable}
-            onPress={handlePress}
-            activeOpacity={0.9}
-          >
-            <Text style={[
-              styles.compactActionButtonText,
-              isAvailable ? styles.compactActionButtonTextActive : styles.compactActionButtonTextDisabled
-            ]}>
-              {isAvailable ? 'Join Queue' : 'Unavailable'}
-            </Text>
-            {isAvailable && (
-              <ArrowRight size={14} {...({ color: '#ffffff' } as any)} style={{ marginLeft: 4 }} />
-            )}
-          </TouchableOpacity>
+          {isQueued ? (
+            <TouchableOpacity
+              style={[styles.compactActionButton, styles.compactActionButtonQueued]}
+              onPress={handlePress}
+              activeOpacity={0.9}
+            >
+              <CheckCircle size={14} {...({ color: '#059669' } as any)} style={{ marginRight: 4 }} />
+              <Text style={[styles.compactActionButtonText, styles.compactActionButtonTextQueued]}>
+                View Queue
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[
+                styles.compactActionButton,
+                isAvailable ? styles.compactActionButtonActive : styles.compactActionButtonDisabled
+              ]}
+              disabled={!isAvailable}
+              onPress={handlePress}
+              activeOpacity={0.9}
+            >
+              <Text style={[
+                styles.compactActionButtonText,
+                isAvailable ? styles.compactActionButtonTextActive : styles.compactActionButtonTextDisabled
+              ]}>
+                {isAvailable ? 'Join Queue' : 'Unavailable'}
+              </Text>
+              {isAvailable && (
+                <ArrowRight size={14} {...({ color: '#ffffff' } as any)} style={{ marginLeft: 4 }} />
+              )}
+            </TouchableOpacity>
+          )}
         </View>
       </TouchableOpacity>
     </View>
@@ -198,7 +221,8 @@ const DoctorCard = React.memo(({ doctor, onSelect, onViewDetails, onViewDoctor, 
     prevProps.doctor.status === nextProps.doctor.status &&
     prevProps.doctor.isAvailable === nextProps.doctor.isAvailable &&
     prevProps.doctor.waitingCount === nextProps.doctor.waitingCount &&
-    prevProps.index === nextProps.index
+    prevProps.index === nextProps.index &&
+    prevProps.isQueued === nextProps.isQueued
   );
 });
 
@@ -209,7 +233,8 @@ const DoctorGrid = React.memo(({
   onDoctorView,
   loading = false,
   error = null,
-  onRetry
+  onRetry,
+  queuedDoctorId = null,
 }: DoctorGridProps) => {
   const viewDoctorHandler = onDoctorView || onDoctorViewDetails;
   const handleRetry = React.useCallback(() => {
@@ -266,22 +291,33 @@ const DoctorGrid = React.memo(({
         showsHorizontalScrollIndicator={false}
         removeClippedSubviews={true}
       >
-        {doctors.map((doctor, index) => (
-          <DoctorCard
-            key={doctor.id}
-            doctor={doctor}
-            onSelect={onDoctorSelect}
-            onViewDetails={onDoctorViewDetails}
-            onViewDoctor={viewDoctorHandler}
-            index={index}
-          />
-        ))}
+        {doctors.map((doctor, index) => {
+          const docUserId = String((doctor as any).userid || (doctor as any).userId || doctor.id || '');
+          const docInternalId = String((doctor as any).doctorId || (doctor as any).doctor_id || '');
+          const isQueued = !!(queuedDoctorId && (
+            queuedDoctorId === docUserId ||
+            queuedDoctorId === docInternalId ||
+            queuedDoctorId === doctor.id
+          ));
+          return (
+            <DoctorCard
+              key={doctor.id}
+              doctor={doctor}
+              onSelect={onDoctorSelect}
+              onViewDetails={onDoctorViewDetails}
+              onViewDoctor={viewDoctorHandler}
+              index={index}
+              isQueued={isQueued}
+            />
+          );
+        })}
       </ScrollView>
     </View>
   );
 }, (prevProps, nextProps) => {
   if (prevProps.loading !== nextProps.loading) return false;
   if (prevProps.error !== nextProps.error) return false;
+  if (prevProps.queuedDoctorId !== nextProps.queuedDoctorId) return false;
 
   const prevDoctors = prevProps.doctors || [];
   const nextDoctors = nextProps.doctors || [];
@@ -345,6 +381,38 @@ const styles = StyleSheet.create({
     elevation: 3,
     borderWidth: 1,
     borderColor: '#f1f5f9',
+  },
+  cardQueued: {
+    borderColor: '#059669',
+    borderWidth: 2,
+    shadowColor: '#059669',
+    shadowOpacity: 0.12,
+  },
+  queuedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#059669',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    marginBottom: 12,
+    gap: 6,
+  },
+  queuedBannerText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  compactActionButtonQueued: {
+    backgroundColor: '#ecfdf5',
+    borderWidth: 1,
+    borderColor: '#059669',
+  },
+  compactActionButtonTextQueued: {
+    color: '#059669',
+    fontWeight: '800',
   },
   gradientOverlay: {
     display: 'none',

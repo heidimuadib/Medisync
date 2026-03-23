@@ -26,6 +26,7 @@ interface MyQueueCardProps {
   isStaffMode?: boolean;
   isQueuedWithOtherDoctor?: boolean;
   otherDoctorName?: string;
+  isLoading?: boolean;
 }
 
 const MyQueueCard: React.FC<MyQueueCardProps> = ({
@@ -42,6 +43,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   isStaffMode = false,
   isQueuedWithOtherDoctor = false,
   otherDoctorName,
+  isLoading = false,
 }) => {
   // Normalize status to a safe object to avoid crashes when status is null/undefined/enum
   const safeStatus = (() => {
@@ -347,9 +349,9 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
         if (isInQueue || isSkipped) {
           return (
             <TouchableOpacity
-              style={[styles.leaveButton, isServing && styles.leaveButtonDisabled]}
+              style={[styles.leaveButton, (isServing || isLoading) && styles.leaveButtonDisabled]}
               onPress={handlePressLeave}
-              disabled={false}
+              disabled={isLoading || false}
               activeOpacity={0.7}
             >
               <Text style={styles.leaveButtonText}>{isStaffMode ? 'Remove Patient' : 'Leave Queue'}</Text>
@@ -357,7 +359,11 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
           );
         }
         return (
-          <TouchableOpacity style={styles.joinButton} onPress={onJoinQueue}>
+          <TouchableOpacity 
+            style={[styles.joinButton, isLoading && styles.joinButtonDisabled]} 
+            onPress={onJoinQueue}
+            disabled={isLoading}
+          >
             <Text style={styles.joinButtonText}>{isStaffMode ? 'Create Entry' : 'Join Queue'}</Text>
           </TouchableOpacity>
         );
@@ -579,6 +585,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  joinButtonDisabled: {
+    opacity: 0.6,
   },
   leaveButton: {
     backgroundColor: GSYPharmaColors.status.error,
