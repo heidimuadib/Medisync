@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Box, Chip, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, IconButton, Tooltip, Fade, Avatar } from "@mui/material";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SkipNextIcon from "@mui/icons-material/SkipNext";
@@ -8,6 +8,7 @@ import PhoneIcon from "@mui/icons-material/Phone";
 import DoneIcon from "@mui/icons-material/Done";
 import PersonIcon from "@mui/icons-material/Person";
 import InboxIcon from "@mui/icons-material/Inbox";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 
 interface QueueEntry {
   id: string;
@@ -23,7 +24,7 @@ interface QueueEntry {
 
 interface QueueListProps {
   queue: QueueEntry[];
-  onAction?: (action: 'markArrived' | 'callPatient' | 'skip' | 'recall' | 'startConsultation' | 'finishConsultation' | 'markAsDone', entry: QueueEntry) => Promise<void>;
+  onAction?: (action: 'markArrived' | 'callPatient' | 'skip' | 'recall' | 'startConsultation' | 'finishConsultation' | 'markAsDone' | 'removePatient', entry: QueueEntry) => Promise<void>;
 }
 
 const statusColors: Record<string, "default" | "primary" | "success" | "warning" | "error" | "info"> = {
@@ -37,7 +38,7 @@ const statusColors: Record<string, "default" | "primary" | "success" | "warning"
 };
 
 export default function QueueList({ queue, onAction }: QueueListProps) {
-  const handleAction = async (action: 'markArrived' | 'callPatient' | 'skip' | 'recall' | 'startConsultation' | 'finishConsultation' | 'markAsDone', entry: QueueEntry) => {
+  const handleAction = async (action: 'markArrived' | 'callPatient' | 'skip' | 'recall' | 'startConsultation' | 'finishConsultation' | 'markAsDone' | 'removePatient', entry: QueueEntry) => {
     if (onAction) {
       await onAction(action, entry);
     }
@@ -51,36 +52,42 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
       case 'WAITING':
         actions.push(
           { action: 'markArrived', icon: <CheckCircleIcon fontSize="small" />, tooltip: 'Mark as Arrived' },
-          { action: 'skip', icon: <SkipNextIcon fontSize="small" />, tooltip: 'Skip' }
+          { action: 'skip', icon: <SkipNextIcon fontSize="small" />, tooltip: 'Skip' },
+          { action: 'removePatient', icon: <DeleteOutlineIcon fontSize="small" />, tooltip: 'Remove from Queue' }
         );
         break;
       case 'ARRIVED':
         actions.push(
           { action: 'callPatient', icon: <PhoneIcon fontSize="small" />, tooltip: 'Call Patient' },
-          { action: 'skip', icon: <SkipNextIcon fontSize="small" />, tooltip: 'Skip' }
+          { action: 'skip', icon: <SkipNextIcon fontSize="small" />, tooltip: 'Skip' },
+          { action: 'removePatient', icon: <DeleteOutlineIcon fontSize="small" />, tooltip: 'Remove from Queue' }
         );
         break;
       case 'CALLING':
         actions.push(
           { action: 'recall', icon: <ReplayIcon fontSize="small" />, tooltip: 'Recall' },
           { action: 'skip', icon: <SkipNextIcon fontSize="small" />, tooltip: 'Skip' },
-          { action: 'startConsultation', icon: <PlayArrowIcon fontSize="small" />, tooltip: 'Start Consultation' }
+          { action: 'startConsultation', icon: <PlayArrowIcon fontSize="small" />, tooltip: 'Start Consultation' },
+          { action: 'removePatient', icon: <DeleteOutlineIcon fontSize="small" />, tooltip: 'Remove from Queue' }
         );
         break;
       case 'SERVING':
         actions.push(
           { action: 'finishConsultation', icon: <CheckCircleIcon fontSize="small" />, tooltip: 'Finish Consultation' },
-          { action: 'markAsDone', icon: <DoneIcon fontSize="small" />, tooltip: 'Mark as Done' }
+          { action: 'markAsDone', icon: <DoneIcon fontSize="small" />, tooltip: 'Mark as Done' },
+          { action: 'removePatient', icon: <DeleteOutlineIcon fontSize="small" />, tooltip: 'Remove from Queue' }
         );
         break;
       case 'SKIPPED':
         if (entry.wasArrivedBeforeSkip) {
           actions.push(
-            { action: 'callPatient', icon: <PhoneIcon fontSize="small" />, tooltip: 'Call Patient' }
+            { action: 'callPatient', icon: <PhoneIcon fontSize="small" />, tooltip: 'Call Patient' },
+            { action: 'removePatient', icon: <DeleteOutlineIcon fontSize="small" />, tooltip: 'Remove from Queue' }
           );
         } else {
           actions.push(
-            { action: 'markArrived', icon: <CheckCircleIcon fontSize="small" />, tooltip: 'Mark as Arrived' }
+            { action: 'markArrived', icon: <CheckCircleIcon fontSize="small" />, tooltip: 'Mark as Arrived' },
+            { action: 'removePatient', icon: <DeleteOutlineIcon fontSize="small" />, tooltip: 'Remove from Queue' }
           );
         }
         break;
@@ -254,6 +261,10 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
                               ...(actionItem.action === 'callPatient' && {
                                 color: 'primary.main',
                                 '&:hover': { backgroundColor: 'primary.light', color: 'primary.dark' }
+                              }),
+                              ...(actionItem.action === 'removePatient' && {
+                                color: 'error.main',
+                                '&:hover': { backgroundColor: 'error.light', color: 'error.dark' }
                               }),
                             }}
                           >

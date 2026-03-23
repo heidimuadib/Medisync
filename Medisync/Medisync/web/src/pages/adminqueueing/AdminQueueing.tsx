@@ -489,6 +489,11 @@ export default function AdminQueueing() {
                   // Mark as done is same as finish consultation
                   await finishConsultation(entry.id);
                   break;
+                case 'removePatient':
+                  if (window.confirm(`Are you sure you want to remove ${entry.patientName} from the queue?`)) {
+                    await markAsNoShow(entry.id);
+                  }
+                  break;
               }
               await refetch(); // Refresh queue after action
             } catch (error) {
