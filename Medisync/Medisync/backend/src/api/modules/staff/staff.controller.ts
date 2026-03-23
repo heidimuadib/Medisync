@@ -1417,28 +1417,36 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
-    // Update queue status from WAITING to ARRIVED using proper function to handle was_arrived_before_skip flag
+    // 1. Get current queue entry to determine queue_type
+    const entryResult = await pool.query('SELECT queue_type, doctor_id FROM queue WHERE id = $1', [queueEntryId]);
+    if (entryResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    const currentEntry = entryResult.rows[0];
+
+    // 2. Update status using the CORRECT queue_type for appointment sync
     const { updateQueueStatus } = await import('../queue/queue.model.js');
-    await updateQueueStatus(queueEntryId, 'ARRIVED', 'walk-in');
+    await updateQueueStatus(queueEntryId, 'ARRIVED', currentEntry.queue_type as any);
     
+    // 3. Fetch full details for notification
     const result = await pool.query(
       `SELECT q.*, 
               p.first_name as patient_first_name, p.last_name as patient_last_name, p.user_id as patient_user_id,
               d.first_name as doctor_first_name, d.last_name as doctor_last_name, d.user_id as doctor_user_id
        FROM queue q
-       JOIN patients p ON q.patient_id = p.id
-       JOIN doctors d ON q.doctor_id = d.id
+       LEFT JOIN patients p ON q.patient_id = p.id
+       LEFT JOIN doctors d ON q.doctor_id = d.id
        WHERE q.id = $1`,
       [queueEntryId]
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Queue entry not found' });
+      return res.status(404).json({ message: 'Queue entry details not found' });
     }
 
     const queueEntry = result.rows[0];
     
-    // Emit socket events
+    // 4. Emit socket events
     try {
       // 1. Centralized broadcast for all status updates
       await socketService.broadcastQueueStatusUpdate({
@@ -1454,26 +1462,35 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
       });
 
       const io = (global as any).io;
-      if (io && queueEntry.doctor_user_id) {
-        // 2. Specific notification for doctor
-        io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:patient_arrived', {
-          queueEntry,
-          message: `Patient Q-${queueEntry.queue_number} has arrived`
-        });
-      
-        // 3. BROADCAST FULL QUEUE: Ensure DoctorQueueContainer (which has its own logic) refreshes immediately
-        const fullQueue = await doctorService.getDoctorQueue(queueEntry.doctor_user_id);
-        io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:updated', fullQueue);
+      if (io) {
+        // Broadcasst to doctor the FULL updated queue (DoctorQueueContainer relies on 'queue:updated')
+        if (queueEntry.doctor_user_id) {
+          const doctorUserId = queueEntry.doctor_user_id;
+          const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
+          io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+          
+          // Specific arrived event
+          io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_arrived', {
+            queueEntry,
+            message: `Patient Q-${queueEntry.queue_number} has arrived`
+          });
+        }
 
-        // 4. Global broadcast for staff
+        // Global broadcast for staff UI
         io.emit('queue:global_update', {
           message: `Patient Q-${queueEntry.queue_number} has arrived`,
           queueEntry,
           timestamp: new Date().toISOString()
         });
+
+        // Emit status update for general listeners
+        io.emit('queue:status_update', {
+          queueId: queueEntry.id,
+          status: 'ARRIVED'
+        });
       }
     } catch (socketError) {
-      console.error('Socket emission failed:', socketError);
+      console.error('Socket emission failed in markPatientAsArrived:', socketError);
     }
 
     res.status(200).json({
@@ -1748,7 +1765,7 @@ export const recallPatient = async (req: Request, res: Response) => {
   }
 };
 
-// Mark patient as no show (CALLING → CANCELLED)
+// Mark patient as no show (CALLING | ARRIVED | WAITING → CANCELLED)
 export const markPatientAsNoShow = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
@@ -1759,28 +1776,37 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
-    // Update queue status from CALLING to CANCELLED using proper function to preserve was_arrived_before_skip flag
+    // 1. Get current queue entry to determine queue_type
+    const entryResult = await pool.query('SELECT queue_type, doctor_id FROM queue WHERE id = $1', [queueEntryId]);
+    if (entryResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    const currentEntry = entryResult.rows[0];
+
+    // 2. Update queue status to CANCELLED using proper function (handles appointment sync)
     const { updateQueueStatus } = await import('../queue/queue.model.js');
-    await updateQueueStatus(queueEntryId, 'CANCELLED', 'walk-in');
+    await updateQueueStatus(queueEntryId, 'CANCELLED', currentEntry.queue_type as any);
     
+    // 3. Fetch full details for notifications
     const result = await pool.query(
       `SELECT q.*, 
               p.first_name as patient_first_name, p.last_name as patient_last_name, p.user_id as patient_user_id,
               d.first_name as doctor_first_name, d.last_name as doctor_last_name, d.user_id as doctor_user_id
        FROM queue q
-       JOIN patients p ON q.patient_id = p.id
-       JOIN doctors d ON q.doctor_id = d.id
+       LEFT JOIN patients p ON q.patient_id = p.id
+       LEFT JOIN doctors d ON q.doctor_id = d.id
        WHERE q.id = $1`,
       [queueEntryId]
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({ message: 'Queue entry not found' });
+      // If we can't find details (maybe patient was deleted?), we still return success because status was updated
+      return res.status(200).json({ success: true, message: 'Queue entry marked as cancelled' });
     }
 
     const queueEntry = result.rows[0];
     
-    // Emit socket events
+    // 4. Emit socket events
     try {
       // 1. Centralized broadcast for all status updates
       await socketService.broadcastQueueStatusUpdate({
@@ -1796,26 +1822,39 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
       });
 
       const io = (global as any).io;
-      if (io && queueEntry.doctor_user_id) {
-        // 2. Specific notification for doctor
-        io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:patient_no_show', {
-          queueEntry,
-          message: `Q-${queueEntry.queue_number} marked as no show`
-        });
-        
-        // 3. BROADCAST FULL QUEUE: Ensure DoctorQueueContainer refreshes immediately
-        const fullQueue = await doctorService.getDoctorQueue(queueEntry.doctor_user_id);
-        io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:updated', fullQueue);
+      if (io) {
+        // Broadcast to doctor the FULL updated queue (removes the patient from active list)
+        if (queueEntry.doctor_user_id) {
+          const doctorUserId = queueEntry.doctor_user_id;
+          const fullQueue = await doctorService.getDoctorQueue(doctorUserId);
+          io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+          
+          // Specific removed/no-show event
+          io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_removed', {
+             queueId: queueEntry.id,
+             message: `Q-${queueEntry.queue_number} removed from queue`
+          });
+          io.to(`queue:doctor:${doctorUserId}`).emit('queue:patient_no_show', {
+            queueEntry,
+            message: `Q-${queueEntry.queue_number} marked as no show`
+          });
+        }
 
-        // 4. Global broadcast for staff
+        // Global broadcast for staff
         io.emit('queue:global_update', {
-          message: `Q-${queueEntry.queue_number} marked as no show`,
+          message: `Q-${queueEntry.queue_number} removed from queue`,
           queueEntry,
           timestamp: new Date().toISOString()
         });
+        
+        // General status update for hooks
+        io.emit('queue:status_update', {
+           queueId: queueEntry.id,
+           status: 'CANCELLED'
+        });
       }
     } catch (socketError) {
-      console.error('Socket emission failed:', socketError);
+      console.error('Socket emission failed in markPatientAsNoShow:', socketError);
     }
 
     res.status(200).json({

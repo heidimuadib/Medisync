@@ -388,14 +388,15 @@ export const removePatientFromQueue = async (req: Request, res: Response) => {
         try {
           const updatedQueue = await doctorService.getDoctorQueue(doctorUserId);
 
-          // Send socket updates
           try {
-            await broadcastQueueUpdate(doctorUserId);
             const io = (global as any).io;
             if (io) {
-              io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); // Global broadcast for staff
-              io.emit('queue:patient:left', { patientUserId, doctorUserId }); // Specific event
-              // Admin dashboard relies on global_update to refresh
+              // Standard plural event for refreshing full lists
+              io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', updatedQueue);
+              
+              // Maintain legacy events for other listeners
+              io.emit('queue:update', { doctorId: doctorUserId, queue: updatedQueue }); 
+              io.emit('queue:patient:left', { patientUserId, doctorUserId });
               io.emit('queue:global_update', { doctorId: doctorUserId, message: 'Patient left queue' });
             }
           } catch (socketError) {
