@@ -440,6 +440,12 @@ router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
           queueType: updated.queue_type,
           timestamp: new Date().toISOString()
         });
+
+        // Broadcast full queue update to doctor
+        const { getDoctorQueue } = await import('../modules/doctor/doctor.service.js');
+        const { io } = await import('../../server.js');
+        const fullQueue = await getDoctorQueue(doctorUserId);
+        io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
       }
       if (patientUserId) {
         // Notify the specific patient their status changed
@@ -451,7 +457,9 @@ router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
           queueId: updated.id
         });
       }
-    } catch {}
+    } catch (socketErr) {
+      console.error('Socket error in skip:', socketErr);
+    }
 
     res.json({
       message: 'Patient skipped - will be called again later',
@@ -538,6 +546,16 @@ router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res
         queueType: updated.queue_type,
         timestamp: new Date().toISOString()
       });
+
+      // Broadcast full queue update to doctor
+      try {
+        const { getDoctorQueue } = await import('../modules/doctor/doctor.service.js');
+        const { io } = await import('../../server.js');
+        const fullQueue = await getDoctorQueue(doctor.doctor_user_id);
+        io.to(`queue:doctor:${doctor.doctor_user_id}`).emit('queue:updated', fullQueue);
+      } catch (err) {
+        console.error('Socket error in start-consultation:', err);
+      }
     }
     res.json({ 
       message: 'Consultation started', 
@@ -596,6 +614,16 @@ router.post('/staff/queue/:queueId/finish', protect, async (req, res) => {
         queueType: updated.queue_type,
         timestamp: new Date().toISOString()
       });
+
+      // Broadcast full queue update to doctor
+      try {
+        const { getDoctorQueue } = await import('../modules/doctor/doctor.service.js');
+        const { io } = await import('../../server.js');
+        const fullQueue = await getDoctorQueue(doctor.doctor_user_id);
+        io.to(`queue:doctor:${doctor.doctor_user_id}`).emit('queue:updated', fullQueue);
+      } catch (err) {
+        console.error('Socket error in finish:', err);
+      }
     }
     
     res.json({ 

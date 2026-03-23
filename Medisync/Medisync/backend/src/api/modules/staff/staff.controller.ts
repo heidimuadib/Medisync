@@ -1443,7 +1443,7 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
       // 1. Centralized broadcast for all status updates
       await socketService.broadcastQueueStatusUpdate({
         queueId: queueEntry.id,
-        patientId: queueEntry.patient_user_id,
+        patientId: queueEntry.patient_user_id || '',
         doctorId: queueEntry.doctor_user_id,
         status: 'ARRIVED',
         queueNumber: queueEntry.queue_number,
@@ -1454,14 +1454,18 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
       });
 
       const io = (global as any).io;
-      if (io) {
+      if (io && queueEntry.doctor_user_id) {
         // 2. Specific notification for doctor
         io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:patient_arrived', {
           queueEntry,
           message: `Patient Q-${queueEntry.queue_number} has arrived`
         });
       
-        // 3. Global broadcast for staff
+        // 3. BROADCAST FULL QUEUE: Ensure DoctorQueueContainer (which has its own logic) refreshes immediately
+        const fullQueue = await doctorService.getDoctorQueue(queueEntry.doctor_user_id);
+        io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:updated', fullQueue);
+
+        // 4. Global broadcast for staff
         io.emit('queue:global_update', {
           message: `Patient Q-${queueEntry.queue_number} has arrived`,
           queueEntry,
@@ -1781,7 +1785,7 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
       // 1. Centralized broadcast for all status updates
       await socketService.broadcastQueueStatusUpdate({
         queueId: queueEntry.id,
-        patientId: queueEntry.patient_user_id,
+        patientId: queueEntry.patient_user_id || '',
         doctorId: queueEntry.doctor_user_id,
         status: 'CANCELLED',
         queueNumber: queueEntry.queue_number,
@@ -1792,14 +1796,18 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
       });
 
       const io = (global as any).io;
-      if (io) {
+      if (io && queueEntry.doctor_user_id) {
         // 2. Specific notification for doctor
         io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:patient_no_show', {
           queueEntry,
           message: `Q-${queueEntry.queue_number} marked as no show`
         });
         
-        // 3. Global broadcast for staff
+        // 3. BROADCAST FULL QUEUE: Ensure DoctorQueueContainer refreshes immediately
+        const fullQueue = await doctorService.getDoctorQueue(queueEntry.doctor_user_id);
+        io.to(`queue:doctor:${queueEntry.doctor_user_id}`).emit('queue:updated', fullQueue);
+
+        // 4. Global broadcast for staff
         io.emit('queue:global_update', {
           message: `Q-${queueEntry.queue_number} marked as no show`,
           queueEntry,
