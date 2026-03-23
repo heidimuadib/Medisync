@@ -56,9 +56,9 @@ router.get('/doctors', protect, async (req, res) => {
       JOIN users u ON d.user_id = u.id
       LEFT JOIN (
         SELECT doctor_id, COUNT(*) as waiting_count
-        FROM queue_entries
+        FROM queue
         WHERE status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING')
-          AND DATE(created_at) = CURRENT_DATE
+          AND queue_date = CURRENT_DATE
         GROUP BY doctor_id
       ) qc ON qc.doctor_id = d.id
       WHERE u.role = 'DOCTOR' AND u.is_active = true
