@@ -745,6 +745,7 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
 
     const { id } = req.params;
     const { status, reason } = req.body;
+    console.log('🔄 [STAFF] updateAppointmentStatus:', { id, status, reason, userRole: user.role });
 
     // Check staff authorization for this appointment (only for STAFF role)
     if (user.role === 'STAFF') {
@@ -787,19 +788,27 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
     }
 
     // Build the update query dynamically
-    let updateQuery = 'UPDATE appointments SET status = $1, was_approved = CASE WHEN $1 = \'APPROVED\' THEN TRUE ELSE was_approved END, updated_at = NOW()';
-    const queryParams = [status, id];
+    let updateQuery = `
+      UPDATE appointments 
+      SET status = $1, 
+          was_approved = CASE WHEN $1 = 'APPROVED' THEN TRUE ELSE was_approved END, 
+          updated_at = NOW()`;
+    
+    let queryParams: any[] = [status];
     let paramCount = 1;
 
     // Add reason to notes if provided
     if (reason && reason.trim()) {
       paramCount++;
       updateQuery += `, notes = COALESCE(notes, '') || $${paramCount}`;
-      queryParams.splice(1, 0, `Rejection reason: ${reason.trim()}`);
+      queryParams.push(`\nRejection reason: ${reason.trim()}`);
     }
 
-    updateQuery += ' WHERE id = $' + (paramCount + 1) + ' RETURNING *';
+    paramCount++;
+    updateQuery += ` WHERE id = $${paramCount} RETURNING *`;
+    queryParams.push(id);
 
+    console.log('📝 Executing update:', { query: updateQuery, params: queryParams });
     const result = await pool.query(updateQuery, queryParams);
 
     if (result.rowCount === 0) {

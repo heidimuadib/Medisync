@@ -228,7 +228,16 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
       [id, doctorUserId]
     );
     if (verify.rowCount === 0) return res.status(403).json({ message: 'Not authorized to update this appointment' });
-    await pool.query(`UPDATE appointments SET status = $1, updated_at = NOW() WHERE id = $2`, [status, id]);
+    console.log('👨‍⚕️ [DOCTOR] updateAppointmentStatus:', { id, status });
+    const result = await pool.query(`
+      UPDATE appointments 
+      SET status = $1, 
+          was_approved = CASE WHEN $1 = 'APPROVED' THEN TRUE ELSE was_approved END,
+          updated_at = NOW() 
+      WHERE id = $2 
+      RETURNING *`, 
+      [status, id]
+    );
     res.status(200).json({ id, status });
   } catch (error: any) {
     res.status(400).json({ message: error.message || 'Failed to update appointment status' });
