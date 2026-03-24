@@ -370,8 +370,20 @@ export const BookingFlow: React.FC<Props> = ({
             refresh={refresh}
             cardSpacing={-2}
             horizontalPadding={17}
-            onSelect={async (d) => { 
-              // Store only required fields to optimize performance
+            onSelect={(d) => {
+              // Just select/highlight the doctor — no navigation
+              const minimalDoctor = {
+                id: d.id || d.userId,
+                userId: d.userId || d.id,
+                firstName: d.firstName,
+                lastName: d.lastName,
+                specialization: d.specialization,
+                profilePictureUrl: d.profilePictureUrl,
+              } as Doctor;
+              setDoctor(minimalDoctor);
+            }}
+            onBookAppointment={async (d) => { 
+              // Select the doctor AND navigate to step 2
               const minimalDoctor = {
                 id: d.id || d.userId,
                 userId: d.userId || d.id,
@@ -385,24 +397,18 @@ export const BookingFlow: React.FC<Props> = ({
               // Prefetch schedule data to prevent flicker in stepper 2
               const doctorId = d.userId || d.id;
               if (doctorId) {
-                // Check memory cache first (synchronous) - if found, navigate immediately
-                // If not in cache, start prefetch and wait briefly (50ms) for memory cache to populate
                 try {
-                  // Start prefetch (it checks memory cache internally and returns immediately if found)
                   const prefetchPromise = prefetchDoctorSchedule(doctorId);
-                  
-                  // Give prefetch a tiny moment to check memory cache (synchronous check happens first)
-                  // If cache exists, this completes instantly. If not, wait max 50ms for fetch
                   await Promise.race([
                     prefetchPromise,
-                    new Promise(resolve => setTimeout(resolve, 50)) // Max 50ms wait
+                    new Promise(resolve => setTimeout(resolve, 50))
                   ]);
                 } catch {
                   // Ignore prefetch errors - will fetch normally when needed
                 }
               }
               
-              // Navigate after ensuring cache is ready (prevents flicker)
+              // Navigate to step 2
               next();
             }}
             onViewDoctor={setViewingDoctor}
@@ -414,14 +420,16 @@ export const BookingFlow: React.FC<Props> = ({
           <Modal
             visible={!!viewingDoctor}
             onRequestClose={() => setViewingDoctor(null)}
-            animationType="slide"
-            transparent={false}
+            animationType="fade"
+            transparent={true}
           >
-            {docLoading ? (
-              <View style={{flex:1, justifyContent:'center', alignItems:'center'}}>
-                <ActivityIndicator size="large" color={appointmentTheme.colors.primary} />
-              </View>
-            ) : (
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
+              <View style={{ width: '92%', maxWidth: 450, height: '85%', maxHeight: 800, backgroundColor: '#F8FAFC', borderRadius: 24, overflow: 'hidden', shadowColor: '#000', shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.2, shadowRadius: 10, elevation: 10 }}>
+                {docLoading ? (
+                  <View style={{flex:1, justifyContent:'center', alignItems:'center', minHeight: 300}}>
+                    <ActivityIndicator size="large" color={appointmentTheme.colors.primary} />
+                  </View>
+                ) : (
               <DoctorProfile
                 doctor={{ ...viewingDoctor, ...docDetail }}
                 scheduleBlocks={scheduleBlocks}
@@ -462,6 +470,8 @@ export const BookingFlow: React.FC<Props> = ({
                 onClose={() => setViewingDoctor(null)}
               />
             )}
+          </View>
+        </View>
           </Modal>
         )}
 

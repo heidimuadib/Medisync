@@ -1393,9 +1393,8 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     overflow: 'hidden',
     position: 'relative',
-    width: Platform.OS === 'web' ? '100%' : '96%', // Increased from 94% to 96% for wider cards
-    maxWidth: Platform.OS === 'web' ? 440 : 320, // Increased from 420/300 to 440/320
-    alignSelf: 'center',
+    width: 'auto',
+    marginHorizontal: 10,
   },
   cardCompact: {
     padding: 10,

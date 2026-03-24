@@ -81,83 +81,80 @@ function NavigatorInner() {
   return (
     <div className="navigator-container">
       {/* Top Navigation Bar - Now hidden on mobile to save space and meet user request */}
-      {!isMobile && (
-        <div className="top-nav">
-          <div className="top-nav-inner">
-            <div className="top-nav-header">
-              <div className="app-title">MediSync</div>
-              <div className="app-subtitle">Patient Portal</div>
-            </div>
+      <div className="top-nav">
+        <div className="top-nav-inner">
+          <div className="top-nav-header">
+            <div className="app-title">GSY Pharma</div>
+          </div>
 
-            <div className="top-nav-menu">
-              {allMenuItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    className={`top-nav-item ${activeScreen === item.id ? 'active' : ''}`}
-                    onClick={() => setActiveScreen(item.id as any)}
-                  >
-                    <span className="top-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Icon size={14} {...({ color: activeScreen === item.id ? '#ffffff' : '#1e293b' } as any)} />
-                    </span>
-                    <span className="top-nav-label">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="top-nav-actions" style={{ gap: '12px' }}>
-              <div style={{ position: 'relative' }}>
+          <div className="top-nav-menu">
+            {allMenuItems.map((item) => {
+              const Icon = item.icon;
+              return (
                 <button
-                  className="top-nav-action-btn"
-                  onClick={() => setShowMessagesDropdown(!showMessagesDropdown)}
+                  key={item.id}
+                  className={`top-nav-item ${activeScreen === item.id ? 'active' : ''}`}
+                  onClick={() => setActiveScreen(item.id as any)}
                 >
-                  <span className="top-nav-action-inner">
-                    <MessageCircle size={20} {...({ color: '#050505' } as any)} />
-                    {totalUnreadCountVal > 0 && (
-                      <span className="top-nav-badge">
-                        {totalUnreadCountVal > 99 ? '99+' : totalUnreadCountVal}
-                      </span>
-                    )}
+                  <span className="top-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon size={14} {...({ color: activeScreen === item.id ? '#ffffff' : '#1e293b' } as any)} />
                   </span>
+                  <span className="top-nav-label">{item.label}</span>
                 </button>
-                {showMessagesDropdown && (
-                  <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
-                )}
-              </div>
-              
+              );
+            })}
+          </div>
+
+          <div className="top-nav-actions" style={{ gap: '12px' }}>
+            <div style={{ position: 'relative' }}>
               <button
                 className="top-nav-action-btn"
-                onClick={() => {
-                  console.log('Notifications clicked');
-                }}
+                onClick={() => setShowMessagesDropdown(!showMessagesDropdown)}
               >
                 <span className="top-nav-action-inner">
-                  <Bell size={20} {...({ color: '#050505' } as any)} />
+                  <MessageCircle size={20} {...({ color: '#050505' } as any)} />
+                  {totalUnreadCountVal > 0 && (
+                    <span className="top-nav-badge">
+                      {totalUnreadCountVal > 99 ? '99+' : totalUnreadCountVal}
+                    </span>
+                  )}
                 </span>
               </button>
-
-              <button
-                className="top-nav-profile"
-                onClick={() => setActiveScreen('profile' as any)}
-              >
-                <div className="top-nav-avatar">
-                  {profilePictureUrl ? (
-                    <img src={profilePictureUrl} alt={displayName} />
-                  ) : (
-                    <span className="top-nav-avatar-initial">{profileInitial}</span>
-                  )}
-                </div>
-                <div className="top-nav-profile-texts">
-                  <span className="top-nav-profile-label">Profile</span>
-                  <span className="top-nav-profile-name">{displayName}</span>
-                </div>
-              </button>
+              {showMessagesDropdown && (
+                <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
+              )}
             </div>
+            
+            <button
+              className="top-nav-action-btn"
+              onClick={() => {
+                console.log('Notifications clicked');
+              }}
+            >
+              <span className="top-nav-action-inner">
+                <Bell size={20} {...({ color: '#050505' } as any)} />
+              </span>
+            </button>
+
+            <button
+              className="top-nav-profile"
+              onClick={() => setActiveScreen('profile' as any)}
+            >
+              <div className="top-nav-avatar">
+                {profilePictureUrl ? (
+                  <img src={profilePictureUrl} alt={displayName} />
+                ) : (
+                  <span className="top-nav-avatar-initial">{profileInitial}</span>
+                )}
+              </div>
+              <div className="top-nav-profile-texts">
+                <span className="top-nav-profile-label">Profile</span>
+                <span className="top-nav-profile-name">{displayName}</span>
+              </div>
+            </button>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Main Content */}
       <div className={`main ${isMobile ? `mobile-main ${activeScreen === 'chat' ? 'chat-mode' : ''}` : 'desktop-main'}`}>
@@ -167,26 +164,28 @@ function NavigatorInner() {
       {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
       {isMobile && activeScreen !== 'chat' && activeScreen !== 'call' && (
         <div className="bottom-nav">
-          {bottomNavItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                className={`bottom-nav-item ${activeScreen === item.id ? 'active' : ''}`}
-                onClick={() => setActiveScreen(item.id as any)}
-              >
-                <span className="bottom-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                  <Icon size={20} {...({ color: activeScreen === item.id ? '#3b82f6' : '#64748b' } as any)} />
-                  {(item.id === 'home' || item.id === 'messages') && totalUnreadCountVal > 0 && (
-                    <span className="bottom-nav-badge">
-                      {totalUnreadCountVal > 99 ? '99+' : totalUnreadCountVal}
-                    </span>
-                  )}
-                </span>
-                <span className="bottom-nav-label">{item.label}</span>
-              </button>
-            );
-          })}
+          <div className="bottom-nav-inner">
+            {bottomNavItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  className={`bottom-nav-item ${activeScreen === item.id ? 'active' : ''}`}
+                  onClick={() => setActiveScreen(item.id as any)}
+                >
+                  <span className="bottom-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                    <Icon size={20} {...({ color: activeScreen === item.id ? '#3b82f6' : '#64748b' } as any)} />
+                    {(item.id === 'home' || item.id === 'messages') && totalUnreadCountVal > 0 && (
+                      <span className="bottom-nav-badge">
+                        {totalUnreadCountVal > 99 ? '99+' : totalUnreadCountVal}
+                      </span>
+                    )}
+                  </span>
+                  <span className="bottom-nav-label">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -209,6 +208,9 @@ function NavigatorInner() {
             justify-content: center;
             flex-shrink: 0;
             z-index: 1500;
+          }
+          @media (max-width: 767px) {
+            .top-nav { display: none !important; }
           }
           .mobile-top-nav {
             height: 54px;
@@ -267,7 +269,13 @@ function NavigatorInner() {
             min-height: 0 !important;
           }
 
-          .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 70px; background: white; border-top: 1px solid #e2e8f0; display: flex; padding: 0; z-index: 1000; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); }
+          .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 70px; background: white; border-top: 1px solid #e2e8f0; display: flex; justify-content: center; padding: 0; z-index: 1100; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); }
+          .bottom-nav-inner { 
+            display: flex; 
+            width: 100%; 
+            max-width: 500px; 
+            height: 100%; 
+          }
           .bottom-nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: none; background: none; cursor: pointer; transition: all 0.2s; }
           .bottom-nav-item:hover { background-color: #f1f5f9; }
           .bottom-nav-item.active { color: #3b82f6; }

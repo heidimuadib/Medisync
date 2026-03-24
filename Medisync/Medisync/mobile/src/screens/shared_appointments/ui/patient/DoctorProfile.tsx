@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView, Dimensions, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { appointmentTheme } from '../../theme';
-import { Stethoscope, Clock, Star, DollarSign, Phone, MapPin, X, Info, Calendar, ChevronRight, Briefcase } from 'lucide-react-native';
+import { Stethoscope, Clock, Phone, MapPin, X, Calendar, ChevronRight } from 'lucide-react-native';
 import { getProfilePictureUrl } from '../../../../services/userService';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -152,23 +152,7 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
           </Text>
         </View>
 
-        {/* Quick Stats Row */}
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Text style={styles.statValue}>{doctor.experience || '—'}</Text>
-            <Text style={styles.statLabel}>Years Exp.</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <Text style={styles.statValue}>{doctor.rating?.toFixed(1) || '—'}</Text>
-            <Text style={styles.statLabel}>Rating</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <Text style={styles.statValue}>{doctor.reviewsCount || '—'}</Text>
-            <Text style={styles.statLabel}>Reviews</Text>
-          </View>
-        </View>
+
       </View>
 
       <ScrollView
@@ -176,19 +160,6 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* About Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionIconWrap}>
-              <Info size={16} {...({ color: '#3B82F6', strokeWidth: 2.5 } as any)} />
-            </View>
-            <Text style={styles.sectionTitle}>About</Text>
-          </View>
-          <Text style={styles.bioText}>
-            {doctor.bio || 'No bio available for this doctor.'}
-          </Text>
-        </View>
-
         {/* Schedule Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -216,51 +187,7 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
           )}
         </View>
 
-        {/* Details Cards */}
-        <View style={styles.detailsGrid}>
-          {/* Experience Card */}
-          <View style={styles.detailCard}>
-            <View style={[styles.detailCardIcon, { backgroundColor: '#EFF6FF' }]}>
-              <Briefcase size={18} {...({ color: '#3B82F6', strokeWidth: 2.5 } as any)} />
-            </View>
-            <Text style={styles.detailCardLabel}>Experience</Text>
-            <Text style={styles.detailCardValue}>
-              {doctor.experience ? `${doctor.experience} yrs` : 'N/A'}
-            </Text>
-          </View>
 
-          {/* Fee Card */}
-          <View style={styles.detailCard}>
-            <View style={[styles.detailCardIcon, { backgroundColor: '#F0FDF4' }]}>
-              <DollarSign size={18} {...({ color: '#10B981', strokeWidth: 2.5 } as any)} />
-            </View>
-            <Text style={styles.detailCardLabel}>Consult Fee</Text>
-            <Text style={styles.detailCardValue}>
-              {doctor.consultationFee != null ? `₱${doctor.consultationFee}` : 'N/A'}
-            </Text>
-          </View>
-
-          {/* Rating Card */}
-          <View style={styles.detailCard}>
-            <View style={[styles.detailCardIcon, { backgroundColor: '#FFFBEB' }]}>
-              <Star size={18} {...({ color: '#F59E0B', strokeWidth: 2.5 } as any)} />
-            </View>
-            <Text style={styles.detailCardLabel}>Rating</Text>
-            <View style={styles.ratingStars}>
-              {[...Array(5)].map((_, i) => (
-                <Star
-                  key={i}
-                  size={12}
-                  {...({
-                    color: '#F59E0B',
-                    fill: doctor.rating && doctor.rating > i ? '#F59E0B' : 'none',
-                    strokeWidth: 2,
-                  } as any)}
-                />
-              ))}
-            </View>
-          </View>
-        </View>
 
         {/* Contact & Location Section */}
         <View style={styles.section}>

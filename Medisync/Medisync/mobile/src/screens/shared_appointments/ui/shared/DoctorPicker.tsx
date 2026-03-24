@@ -3,18 +3,19 @@ import { View, Text, TouchableOpacity, ActivityIndicator, FlatList, StyleSheet, 
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
-import { Stethoscope, Award, Star, DollarSign, Clock, MapPin, CheckCircle2, ShieldCheck } from 'lucide-react-native';
+import { Stethoscope, Award, Star, Clock, MapPin, CheckCircle2, ShieldCheck, Users, CalendarPlus } from 'lucide-react-native';
 
 interface DoctorPickerProps {
   selectedDoctor: Doctor | null;
   onSelect: (doctor: Doctor) => void;
   onViewDoctor?: (doctor: Doctor) => void;
+  onBookAppointment?: (doctor: Doctor) => void;
   doctors: Doctor[];
   loading: boolean;
   error: string | undefined;
   refresh: () => void;
-  cardSpacing?: number; // Optional spacing between cards
-  horizontalPadding?: number; // Optional horizontal padding (controls card width)
+  cardSpacing?: number;
+  horizontalPadding?: number;
 }
 
 
@@ -22,12 +23,13 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
   selectedDoctor, 
   onSelect, 
   onViewDoctor, 
+  onBookAppointment,
   doctors, 
   loading, 
   error, 
   refresh,
-  cardSpacing = appointmentTheme.spacing.md, // Default to md (16px)
-  horizontalPadding = appointmentTheme.spacing.lg // Default to lg (24px)
+  cardSpacing = appointmentTheme.spacing.md,
+  horizontalPadding = appointmentTheme.spacing.lg
 }) => {
   // Only show loading spinner if we have no doctors AND are loading
   // With lazy loading, we don't want to block the UI if we already have some doctors
@@ -65,44 +67,22 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
     
     return (
       <View style={{ width: '100%', position: 'relative', paddingHorizontal: horizontalPadding, marginBottom: cardSpacing }}>
-              {/* Absolute 'View' button sits above, not nested inside the select touchable */}
-        {onViewDoctor && (
-              <TouchableOpacity
-            onPress={() => onViewDoctor(doc)}
-                activeOpacity={0.8}
-                style={{
-                  position: 'absolute',
-              right: appointmentTheme.spacing.sm + appointmentTheme.spacing.lg,
-                  top: appointmentTheme.spacing.sm,
-                  paddingHorizontal: appointmentTheme.spacing.sm,
-                  paddingVertical: appointmentTheme.spacing.xs,
-                  borderRadius: 9999,
-                  borderWidth: 1,
-                  borderColor: appointmentTheme.colors.border,
-                  backgroundColor: appointmentTheme.colors.white,
-                  zIndex: 10,
-                }}
-              >
-                <Text style={{ color: appointmentTheme.colors.primary, fontWeight: '700', fontSize: 12 }}>View</Text>
-              </TouchableOpacity>
-        )}
-
-              <TouchableOpacity
-                  onPress={() => onSelect(doc)}
-                  activeOpacity={0.95}
-                  style={[
-                    styles.doctorCard,
-                    {
-                      backgroundColor: active ? '#FFFFFF' : '#FFFFFF',
-                      borderColor: active ? appointmentTheme.colors.primary : '#E5E7EB',
-                      borderWidth: active ? 2 : 1,
-                    }
-                  ]}
-                >
+        {/* Appointment doctor selection card */}
+        <TouchableOpacity
+            onPress={() => onSelect(doc)}
+            activeOpacity={0.95}
+            style={[
+              styles.doctorCard,
+              {
+                backgroundColor: active ? '#F0F9FF' : '#FFFFFF',
+                borderWidth: 0,
+              }
+            ]}
+          >
                   {/* Simple overlay instead of LinearGradient to avoid IllegalViewOperationException with FlatList removeClippedSubviews on Android */}
                   {active && (
                     <View
-                      style={[styles.gradientOverlay, { backgroundColor: 'rgba(59, 130, 246, 0.06)' }]}
+                      style={[styles.gradientOverlay, { backgroundColor: 'rgba(100, 116, 139, 0.04)' }]}
                     />
                   )}
                 
@@ -113,16 +93,16 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                     <View style={styles.profileImageContainer}>
                       <ProfileImage 
                         user={doc} 
-                        size={68} 
-                        backgroundColor={active ? appointmentTheme.colors.primary : '#6B7280'}
+                        size={76} 
+                        backgroundColor={active ? '#3B82F6' : '#94A3B8'}
                         textColor={appointmentTheme.colors.white}
                         showBorder={true}
-                        borderColor={active ? appointmentTheme.colors.primary : '#E5E7EB'}
+                        borderColor={active ? '#3B82F6' : '#FFFFFF'}
                       />
                       {/* Verification Badge */}
                       <View style={[
                         styles.verificationBadge,
-                        { backgroundColor: active ? '#10B981' : '#3B82F6' }
+                        { backgroundColor: active ? '#10B981' : '#64748B' }
                       ]}>
                         <ShieldCheck size={12} {...({ color: '#FFFFFF', strokeWidth: 3 } as any)} />
                       </View>
@@ -134,12 +114,12 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                     <View style={styles.doctorNameRow}>
                       <Text style={[
                         styles.doctorName,
-                        { color: active ? appointmentTheme.colors.primary : '#1F2937' }
+                        { color: active ? '#0F172A' : '#1F2937' }
                       ]}>
                         Dr. {doc.firstName} {doc.lastName}
                       </Text>
                       {active && (
-                        <CheckCircle2 size={18} {...({ color: appointmentTheme.colors.primary, strokeWidth: 2.5 } as any)} />
+                        <CheckCircle2 size={18} {...({ color: '#3B82F6', strokeWidth: 2.5 } as any)} />
                       )}
                     </View>
                     
@@ -147,11 +127,11 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                       <View style={styles.specializationContainer}>
                         <Stethoscope 
                           size={14} 
-                          {...({ color: active ? '#3B82F6' : '#6B7280', strokeWidth: 2 } as any)}
+                          {...({ color: active ? '#475569' : '#64748B', strokeWidth: 2 } as any)}
                         />
                         <Text style={[
                           styles.specialization,
-                          { color: active ? '#3B82F6' : '#6B7280' }
+                          { color: active ? '#475569' : '#64748B' }
                         ]}>
                           {doc.specialization}
                         </Text>
@@ -163,11 +143,11 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                       <View style={styles.contactInfo}>
                         <MapPin 
                           size={12} 
-                          {...({ color: active ? '#3B82F6' : '#6B7280', strokeWidth: 2 } as any)}
+                          {...({ color: active ? '#475569' : '#6B7280', strokeWidth: 2 } as any)}
                         />
                         <Text style={[
                           styles.contactText,
-                          { color: active ? '#3B82F6' : '#6B7280' }
+                          { color: active ? '#475569' : '#6B7280' }
                         ]}>
                           {doc.clinic}
                         </Text>
@@ -180,16 +160,16 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                         <View style={[
                           styles.infoBadge,
                           { 
-                            backgroundColor: active ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.1)',
-                            borderColor: active ? 'rgba(59, 130, 246, 0.3)' : 'rgba(59, 130, 246, 0.2)'
+                            backgroundColor: active ? 'rgba(71, 85, 105, 0.1)' : 'rgba(100, 116, 139, 0.05)',
+                            borderColor: active ? 'rgba(71, 85, 105, 0.2)' : 'rgba(100, 116, 139, 0.1)'
                           }
                         ]}>
-                          <Award size={11} {...({ color: active ? '#1D4ED8' : '#3B82F6', strokeWidth: 2.5 } as any)} />
+                          <Award size={11} {...({ color: active ? '#334155' : '#64748B', strokeWidth: 2.5 } as any)} />
                           <Text style={[
                             styles.infoBadgeText,
-                            { color: active ? '#1D4ED8' : '#3B82F6' }
+                            { color: active ? '#334155' : '#64748B' }
                           ]}>
-                            {doc.experience} years
+                            {doc.experience} years exp.
                           </Text>
                         </View>
                       )}
@@ -206,24 +186,7 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                             styles.infoBadgeText,
                             { color: active ? '#D97706' : '#F59E0B' }
                           ]}>
-                            {doc.rating}
-                          </Text>
-                        </View>
-                      )}
-                      {doc.consultationFee && (
-                        <View style={[
-                          styles.infoBadge,
-                          { 
-                            backgroundColor: active ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.1)',
-                            borderColor: active ? 'rgba(16, 185, 129, 0.3)' : 'rgba(16, 185, 129, 0.2)'
-                          }
-                        ]}>
-                          <DollarSign size={11} {...({ color: active ? '#047857' : '#10B981', strokeWidth: 2.5 } as any)} />
-                          <Text style={[
-                            styles.infoBadgeText,
-                            { color: active ? '#047857' : '#10B981' }
-                          ]}>
-                            ₱{doc.consultationFee}
+                            {doc.rating} Rating
                           </Text>
                         </View>
                       )}
@@ -251,12 +214,61 @@ export const DoctorPicker: React.FC<DoctorPickerProps> = ({
                         </Text>
                       </View>
                     </View>
+
+                    {/* Action Buttons Row */}
+                    <View style={styles.actionRow}>
+                      {onViewDoctor && (
+                        <TouchableOpacity
+                          onPress={() => onViewDoctor(doc)}
+                          activeOpacity={0.7}
+                          style={[
+                            styles.viewProfileButton,
+                            { 
+                              backgroundColor: active ? '#FFFFFF' : '#F8FAFC'
+                            }
+                          ]}
+                        >
+                          <Users size={14} {...({ color: active ? '#3B82F6' : '#64748B' } as any)} />
+                          <Text 
+                            style={[
+                              styles.viewProfileText,
+                              { color: active ? '#3B82F6' : '#64748B' }
+                            ]}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                          >
+                            Profile
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                      {onBookAppointment && (
+                        <TouchableOpacity
+                          onPress={() => onBookAppointment(doc)}
+                          activeOpacity={0.7}
+                          style={[
+                            styles.bookButton,
+                            { 
+                              backgroundColor: active ? '#2563EB' : '#3B82F6',
+                            }
+                          ]}
+                        >
+                          <CalendarPlus size={14} {...({ color: '#FFFFFF' } as any)} />
+                          <Text 
+                            style={styles.bookButtonText}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                          >
+                            Book Now
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </View>
                 </View>
               </TouchableOpacity>
             </View>
           );
-  }, [selectedDoctor, onSelect, onViewDoctor]);
+  }, [selectedDoctor, onSelect, onViewDoctor, onBookAppointment, horizontalPadding, cardSpacing]);
 
   // Memoize key extractor
   const keyExtractor = useCallback((item: Doctor) => item.id || item.userId || String(Math.random()), []);
@@ -305,13 +317,12 @@ const styles = StyleSheet.create({
     marginBottom: appointmentTheme.spacing.md,
     overflow: 'hidden',
     position: 'relative',
+    backgroundColor: '#FFFFFF',
     shadowColor: '#3B82F6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 15,
     elevation: 6,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   gradientOverlay: {
     position: 'absolute',
@@ -406,7 +417,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
-    borderWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -428,7 +438,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
-    borderWidth: 1,
     alignSelf: 'flex-start',
     shadowColor: '#10B981',
     shadowOffset: { width: 0, height: 1 },
@@ -445,5 +454,44 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.2,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  viewProfileButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+  viewProfileText: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  bookButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 12,
+    shadowColor: '#3B82F6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  bookButtonText: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    color: '#FFFFFF',
   },
 });

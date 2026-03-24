@@ -9,6 +9,7 @@ import { getProfilePictureUrl } from '../../services/userService';
 import MessagesDropdown from './components/MessagesDropdown';
 import FloatingChatOverlay from './components/FloatingChatOverlay';
 import { useChatContext } from '../../context/ChatContext';
+import { useAppointmentBadge } from '../../screens/shared_appointments/hooks/useAppointmentBadge';
 
 // Import screens
 import DoctorDashboard from '../../screens/doctorscreen/dashboardtab/DoctorDashboard';
@@ -45,6 +46,7 @@ function NavigatorInner() {
   const { user, logout } = useAuth();
   const [showMessagesDropdown, setShowMessagesDropdown] = useState(false);
   const { totalUnreadCount } = useChatContext();
+  const approvedCount = useAppointmentBadge();
 
   let ActiveComponent: React.ComponentType<any> = DoctorDashboard;
   let componentProps: any = {};
@@ -128,13 +130,16 @@ function NavigatorInner() {
       className="doctor-navigator-container"
       style={styles.container}>
       {/* Top Navigation Bar - Only show on desktop */}
-      {/* Top Navigation Bar - Now hidden on mobile to save space and meet user request */}
-      {!isMobile && (
-      <View style={styles.topNav}>
+      <View 
+        // @ts-ignore
+        className="top-nav"
+        style={styles.topNav}>
         <View style={styles.topNavInner}>
-          <View style={styles.topNavHeader}>
-            <Text style={styles.appTitle}>MediSync</Text>
-            <Text style={styles.appSubtitle}>Doctor Portal</Text>
+          <View 
+            // @ts-ignore
+            className="top-nav-header"
+            style={styles.topNavHeader}>
+            <Text style={styles.appTitle}>GSY Pharma</Text>
           </View>
 
           <View style={styles.topNavMenu}>
@@ -149,11 +154,18 @@ function NavigatorInner() {
                   ]}
                   onPress={() => setActiveScreen(item.id as any)}
                 >
-                  <Icon
-                    size={14}
-                    {...({ color: activeScreen === item.id ? '#ffffff' : '#94a3b8' } as any)}
-                    style={styles.topNavIcon}
-                  />
+                  <View style={{ position: 'relative', flexDirection: 'row', alignItems: 'center' }}>
+                    <Icon
+                      size={14}
+                      {...({ color: activeScreen === item.id ? '#ffffff' : '#94a3b8' } as any)}
+                      style={styles.topNavIcon}
+                    />
+                    {item.id === 'appointments' && approvedCount > 0 && (
+                      <View style={[styles.badge, { top: -8, right: -8, minWidth: 16, height: 16 }]}>
+                        <Text style={[styles.badgeText, { fontSize: 8 }]}>{approvedCount > 99 ? '99+' : approvedCount}</Text>
+                      </View>
+                    )}
+                  </View>
                   <Text style={[
                     styles.topNavLabel,
                     activeScreen === item.id && styles.activeTopNavLabel
@@ -219,7 +231,6 @@ function NavigatorInner() {
           </div>
         </View>
       </View>
-      )}
 
       {/* Main Content */}
       <View
@@ -236,38 +247,45 @@ function NavigatorInner() {
       {/* Bottom Navigation Bar - Only show on mobile and not during chat */}
       {isMobile && activeScreen !== 'call' && (
         <View style={styles.bottomNav}>
-          {bottomNavItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <TouchableOpacity
-                key={item.id}
-                style={[
-                  styles.bottomNavItem,
-                  activeScreen === item.id && styles.activeBottomNavItem
-                ]}
-                onPress={() => setActiveScreen(item.id as any)}
-              >
-                <View style={{ position: 'relative' }}>
-                  <Icon
-                    size={20}
-                    {...({ color: activeScreen === item.id ? '#3b82f6' : '#94a3b8' } as any)}
-                    style={styles.bottomNavIcon}
-                  />
-                  {(item.id === 'dashboard' || item.id === 'messages') && totalUnreadCount > 0 && (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={[
-                  styles.bottomNavLabel,
-                  activeScreen === item.id && styles.activeBottomNavLabel
-                ]}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+          <View style={{ width: '100%', maxWidth: 500, alignSelf: 'center', flexDirection: 'row', height: '100%' }}>
+            {bottomNavItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.bottomNavItem,
+                    activeScreen === item.id && styles.activeBottomNavItem
+                  ]}
+                  onPress={() => setActiveScreen(item.id as any)}
+                >
+                  <View style={{ position: 'relative' }}>
+                    <Icon
+                      size={20}
+                      {...({ color: activeScreen === item.id ? '#3b82f6' : '#94a3b8' } as any)}
+                      style={styles.bottomNavIcon}
+                    />
+                    {(item.id === 'dashboard' || item.id === 'messages') && totalUnreadCount > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
+                      </View>
+                    )}
+                    {item.id === 'appointments' && approvedCount > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{approvedCount > 99 ? '99+' : approvedCount}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={[
+                    styles.bottomNavLabel,
+                    activeScreen === item.id && styles.activeBottomNavLabel
+                  ]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
         </View>
       )}
@@ -280,6 +298,10 @@ function NavigatorInner() {
             display: flex !important;
             flex-direction: column !important;
             overflow: hidden !important;
+            background-color: #f8fafc !important;
+          }
+          @media (max-width: 767px) {
+            .top-nav { display: none !important; }
           }
           .doctor-main-content > div,
           .staff-main-content > div {
@@ -484,6 +506,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
+    justifyContent: 'center',
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: '#e9ecef',

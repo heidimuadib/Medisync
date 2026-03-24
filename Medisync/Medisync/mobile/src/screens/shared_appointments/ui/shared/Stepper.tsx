@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, useWindowDimensions, Animated, Platform } from 'react-native';
+import { View, Text, useWindowDimensions, Animated, Platform, ActivityIndicator } from 'react-native';
 import { appointmentTheme, commonStyles } from '../../theme';
 import { CheckCircle2 } from 'lucide-react-native';
 

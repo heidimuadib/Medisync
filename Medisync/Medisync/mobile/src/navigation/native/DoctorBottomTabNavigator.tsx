@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Home, Ticket, Calendar, Users, MessageCircle } from 'lucide-react-native';
 import { TabIcon } from '../shared';
 import { useChatContext } from '../../context/ChatContext';
+import { useAppointmentBadge } from '../../screens/shared_appointments/hooks/useAppointmentBadge';
 
 // Import screens
 import DoctorDashboard from '../../screens/doctorscreen/dashboardtab/DoctorDashboard';
@@ -24,6 +25,7 @@ const tabBarStyle = {
 
 export default function DoctorBottomTabNavigator() {
   const { totalUnreadCount } = useChatContext();
+  const approvedCount = useAppointmentBadge();
 
   return (
     <Tab.Navigator
@@ -69,6 +71,13 @@ export default function DoctorBottomTabNavigator() {
             <TabIcon icon={Calendar} focused={focused} color="#3b82f6" inactiveColor="#94a3b8" />
           ),
           tabBarLabel: 'Appointments',
+          tabBarBadge: approvedCount > 0 ? approvedCount : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: '#ef4444',
+            color: 'white',
+            fontSize: 10,
+            fontWeight: 'bold',
+          }
         }}
       />
       <Tab.Screen

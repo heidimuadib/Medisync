@@ -376,9 +376,9 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
                 styles.confirmButton,
                 { 
                   backgroundColor: loading 
-                    ? appointmentTheme.colors.background.secondary 
+                    ? '#94A3B8' // Medium gray that contrasts well with white
                     : appointmentTheme.colors.success,
-                  opacity: loading ? 0.7 : 1,
+                  opacity: loading ? 0.9 : 1, // Keep it solid enough to see the text
                   minWidth: isWeb ? 110 : 110,
                   maxWidth: isWeb ? 160 : 160,
                   paddingHorizontal: isWeb ? 12 : 22,
@@ -399,6 +399,7 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
           </View>
         </View>
       </ScrollView>
+
     </KeyboardAvoidingView>
   );
 };

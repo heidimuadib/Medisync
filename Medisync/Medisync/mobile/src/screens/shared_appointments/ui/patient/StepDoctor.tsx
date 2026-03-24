@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { DoctorPicker } from '../shared';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme } from '../../theme';
@@ -8,6 +8,7 @@ interface StepDoctorProps {
   selectedDoctor: Doctor | null;
   onSelect: (doctor: Doctor) => void;
   onViewDoctor?: (doctor: Doctor) => void;
+  onBookAppointment?: (doctor: Doctor) => void;
   doctors?: Doctor[];
   loading?: boolean;
   error?: string | null;
@@ -18,6 +19,7 @@ const StepDoctor: React.FC<StepDoctorProps> = ({
   selectedDoctor,
   onSelect,
   onViewDoctor,
+  onBookAppointment,
   doctors,
   loading,
   error,
@@ -45,20 +47,12 @@ const StepDoctor: React.FC<StepDoctorProps> = ({
           selectedDoctor={selectedDoctor}
           onSelect={onSelect}
           onViewDoctor={onViewDoctor}
+          onBookAppointment={onBookAppointment}
           doctors={doctors || []}
           loading={loading || false}
           error={error || undefined}
           refresh={refresh || (() => {})}
         />
-
-        {onViewDoctor && selectedDoctor && (
-          <TouchableOpacity
-            style={styles.viewDoctorButton}
-            onPress={() => onViewDoctor(selectedDoctor)}
-          >
-            <Text style={styles.viewDoctorButtonText}>View Doctor Details</Text>
-          </TouchableOpacity>
-        )}
       </View>
     </ScrollView>
   );
@@ -87,22 +81,6 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: appointmentTheme.typography.body.fontSize,
     color: appointmentTheme.colors.text.muted,
-  },
-  viewDoctorButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: appointmentTheme.colors.primary,
-    paddingVertical: appointmentTheme.spacing.md,
-    paddingHorizontal: appointmentTheme.spacing.lg,
-    borderRadius: appointmentTheme.borderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: appointmentTheme.spacing.lg,
-  },
-  viewDoctorButtonText: {
-    color: appointmentTheme.colors.primary,
-    fontSize: appointmentTheme.typography.button.fontSize,
-    fontWeight: appointmentTheme.typography.button.fontWeight,
   },
 });
 

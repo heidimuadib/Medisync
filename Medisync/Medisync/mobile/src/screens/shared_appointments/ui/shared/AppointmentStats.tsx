@@ -218,7 +218,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         backgroundColor: '#FAFBFC',
         borderRadius: 16,
         padding: isWeb ? 20 : 16,
-        marginHorizontal: isLargeScreen ? 0 : 12,
+        marginHorizontal: isLargeScreen ? 0 : 2,
         marginVertical: 8,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
@@ -280,7 +280,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       {userRole === UserRole.PATIENT && (
         <View style={styles.patientPremiumWrapper}>
           <View style={styles.patientPremiumHeader}>
-            <Text style={styles.patientPremiumTitle}>Your Timeline</Text>
+            <Text style={styles.patientPremiumTitle}>Appointment Overview</Text>
             
             <TouchableOpacity 
               style={styles.filterPillCombined} 
@@ -824,11 +824,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
   },
   patientPremiumTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#94a3b8',
-    textTransform: 'uppercase',
-    letterSpacing: 1.2,
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#0f172a',
+    letterSpacing: -0.5,
   },
   filterPillCombined: {
     flexDirection: 'row',
