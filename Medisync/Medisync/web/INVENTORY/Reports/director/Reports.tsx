@@ -140,7 +140,7 @@ export default function Reports() {
               <Button
                 variant="contained"
                 fullWidth
-                onClick={fetchReport}
+                onClick={() => fetchReport()}
                 startIcon={<Refresh />}
                 sx={{
                   fontWeight: 700,

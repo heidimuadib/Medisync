@@ -33,7 +33,7 @@ export default function SalesByHourChart({ data }: { data: Array<{ hour: number;
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(226, 232, 240, 0.8)" vertical={false} />
             <XAxis dataKey="label" fontSize={11} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} />
             <YAxis fontSize={11} tick={{ fill: '#64748b' }} axisLine={false} tickLine={false} tickFormatter={(v) => `₱${v}`} />
-            <Tooltip formatter={(v: number) => [`₱${v.toLocaleString()}`, 'Sales']} contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+            <Tooltip formatter={(v: any) => [`₱${Number(v || 0).toLocaleString()}`, 'Sales']} contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
             <Bar dataKey="sales" fill="#3b82f6" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
