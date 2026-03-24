@@ -72,7 +72,7 @@ export default function PatientQueueCard({ patient, onPress }: PatientQueueCardP
     <TouchableOpacity 
       style={[
         styles.patientCard,
-        isCalling ? styles.callingCard : styles.arrivedCard
+        styles.arrivedCard
       ]} 
       onPress={() => onPress(patient)}
       activeOpacity={0.8}
@@ -95,9 +95,6 @@ export default function PatientQueueCard({ patient, onPress }: PatientQueueCardP
           </View>
         </View>
         
-        {/* Divider */}
-        <View style={styles.divider} />
-
         {/* Patient Name & Details */}
         <View style={styles.patientHeaderRow}>
           <ProfileImage 
@@ -146,6 +143,9 @@ export default function PatientQueueCard({ patient, onPress }: PatientQueueCardP
             </View>
           </View>
         </View>
+        
+        {/* Divider - Same position as staff side */}
+        <View style={styles.divider} />
         
         {/* Bottom Details (Type, Reason, Time) */}
         <View style={styles.detailsRow}>
@@ -313,11 +313,16 @@ const styles = StyleSheet.create({
   metaContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    columnGap: 12,
-    rowGap: 6,
+    columnGap: 16,
+    rowGap: 8,
+    marginTop: 4,
   },
-  patientMetaItem: { flex: 0, flexDirection: 'row', alignItems: 'center' },
-  metaIcon: { marginRight: 4 },
+  patientMetaItem: { 
+    flexDirection: 'row', 
+    alignItems: 'center',
+    minHeight: 20,
+  },
+  metaIcon: { marginRight: 6 },
   patientMetaText: { fontSize: 13, color: '#64748b', fontWeight: '500' },
   patientTypeBadge: {
     paddingHorizontal: 8,

@@ -86,10 +86,11 @@ const DependentForm: React.FC<DependentFormProps> = ({
         <View style={styles.expandedContent}>
           <TextInput
             value={value.phone || ''}
-            onChangeText={t=>onChange({ ...value, phone: t })}
+            onChangeText={t=>onChange({ ...value, phone: t.replace(/[^0-9]/g, '').slice(0, 11) })}
             placeholder="Phone Number (09XXXXXXXXX)"
             style={styles.input}
             keyboardType="phone-pad"
+            maxLength={11}
           />
         </View>
       )}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, AccessibilityInfo, findNodeHandle, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, AccessibilityInfo, findNodeHandle, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Clock, Users, CheckCircle, Loader } from 'lucide-react-native';
 import { queueService } from '../../services/queue.service';
 import { GSYPharmaColors } from '../../theme';
@@ -182,8 +182,10 @@ const NextAndUpcomingCardComponent = React.memo(({
   const [error, setError] = useState<string | null>(externalError);
   const [next, setNext] = useState<{ queueNumber: number | string } | null>(cachedData?.next || null);
   const [upcoming, setUpcoming] = useState<Array<{ queueNumber: number | string }>>(cachedData?.upcoming || []);
+  const [containerWidth, setContainerWidth] = useState(0);
 
   const { socket } = useSocket();
+  const { width: screenWidth } = useWindowDimensions();
 
   // Memoized computed values for performance
   const cardState = useMemo(() => {
@@ -348,8 +350,19 @@ const NextAndUpcomingCardComponent = React.memo(({
 
   // Memoize computed values to prevent recalculations
   const hasNext = useMemo(() => !!next, [next]);
+  // Calculate how many cards can fit in a single row without being cut off
+  const maxCards = useMemo(() => {
+    if (!containerWidth) {
+      // Conservative estimate before layout: (screenWidth - outerMargins - innerPadding) / itemWidthPlusGap
+      // 58px = 52px card + 6px gap
+      return Math.floor((screenWidth - 56) / 58);
+    }
+    // Using actual container width from onLayout
+    return Math.floor(containerWidth / 58);
+  }, [containerWidth, screenWidth]);
+
   const hasUpcoming = useMemo(() => upcoming && upcoming.length > 0, [upcoming]);
-  const displayUpcoming = useMemo(() => hasUpcoming ? upcoming.slice(0, 3) : [], [hasUpcoming, upcoming]);
+  const displayUpcoming = useMemo(() => hasUpcoming ? upcoming.slice(0, maxCards) : [], [hasUpcoming, upcoming, maxCards]);
 
   return (
     <View
@@ -440,53 +453,46 @@ const NextAndUpcomingCardComponent = React.memo(({
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Waiting ({upcoming.length})</Text>
               </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
-                accessible={true}
-                accessibilityLabel={`Upcoming patients: ${upcoming.length} patients waiting`}
-              >
-                {displayUpcoming.map((item, idx) => (
-                  <TouchableOpacity
-                    key={idx}
-                    style={[styles.queueItem, {
-                      borderColor: themeColors.border,
-                      shadowColor: themeColors.primary
-                    }]}
-                    onPress={() => handleQueueItemPress(item.queueNumber)}
-                    accessible={true}
-                    accessibilityLabel={`Patient ${item.queueNumber}, position ${idx + 2} in queue`}
-                    accessibilityHint="Double tap to view patient details"
-                    activeOpacity={0.8}
-                    {...Platform.select({
-                      web: {
-                        tabIndex: 0,
-                        onFocus: (e: any) => e.currentTarget.style.transform = 'scale(1.05)',
-                        onBlur: (e: any) => e.currentTarget.style.transform = 'scale(1)',
-                        onKeyDown: (e: any) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleQueueItemPress(item.queueNumber);
-                          }
+                <View 
+                  style={styles.waitingGrid}
+                  onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
+                  accessible={true}
+                  accessibilityLabel={`Upcoming patients: ${upcoming.length} patients waiting`}
+                >
+                  {displayUpcoming.map((item, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      style={[styles.queueItem, {
+                        borderColor: themeColors.border,
+                        shadowColor: themeColors.primary
+                      }]}
+                      onPress={() => handleQueueItemPress(item.queueNumber)}
+                      accessible={true}
+                      accessibilityLabel={`Patient ${item.queueNumber}, position ${idx + 2} in queue`}
+                      activeOpacity={0.8}
+                      {...Platform.select({
+                        web: {
+                          tabIndex: 0,
+                          onFocus: (e: any) => e.currentTarget.style.transform = 'scale(1.05)',
+                          onBlur: (e: any) => e.currentTarget.style.transform = 'scale(1)',
+                          onKeyDown: (e: any) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleQueueItemPress(item.queueNumber);
+                            }
+                          },
                         },
-                      },
-                    })}
-                  >
-                    <Text style={[styles.queueItemNumber, { color: themeColors.primary }]}>
-                      {String(item.queueNumber)}
-                    </Text>
-                    <Text style={[styles.queueItemLabel, { color: themeColors.secondary }]}>
-                      #{idx + 2}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-                {upcoming.length > 4 && (
-                  <View style={styles.moreItem}>
-                    <Text style={styles.moreText}>+{upcoming.length - 4}</Text>
-                  </View>
-                )}
-              </ScrollView>
+                      })}
+                    >
+                      <Text style={[styles.queueItemNumber, { color: themeColors.primary }]}>
+                        {String(item.queueNumber)}
+                      </Text>
+                      <Text style={[styles.queueItemLabel, { color: themeColors.secondary }]}>
+                        #{idx + 2}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
             </View>
           )}
         </View>
@@ -761,17 +767,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.2,
   },
-  scrollContent: {
-    paddingRight: 12 // Reduced from 16
+  waitingGrid: {
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginTop: 4,
+    width: '100%',
   },
   queueItem: {
     backgroundColor: '#ffffff',
-    paddingHorizontal: 8, // Reduced from 12
-    paddingVertical: 8, // Reduced from 10
-    borderRadius: 10, // Reduced from 12
-    marginRight: 8, // Reduced from 10
+    paddingVertical: 8,
+    borderRadius: 10,
     alignItems: 'center',
-    minWidth: 56, // Reduced from 64
+    width: 52,
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,

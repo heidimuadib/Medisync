@@ -286,7 +286,7 @@ const DatePickerModal = ({
       onRequestClose={onClose}
     >
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center' }}>
-        <View style={{ backgroundColor: '#fff', borderRadius: 14, width: 320, padding: 20, maxHeight: 400 }}>
+        <View style={{ backgroundColor: '#fff', borderRadius: 16, width: '90%', maxWidth: 340, padding: 24, maxHeight: 420, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 20, elevation: 10 }}>
           <Text style={{ fontSize: 17, fontWeight: 'bold', marginBottom: 10 }}>Select Birthdate</Text>
           <View style={{ flexDirection: 'row', height: 150, marginBottom: 10 }}>
             {/* Year column */}
@@ -1487,7 +1487,7 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   nextButton: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#2563eb',
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
@@ -1519,7 +1519,7 @@ const styles = StyleSheet.create({
   backButtonText: {
     fontSize: 20,
     fontWeight: '500',
-    color: '#0f172a',
+    color: '#2563eb',
   },
   modalOverlay: {
     flex: 1,
@@ -1535,10 +1535,16 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: 'white',
-    borderRadius: 12,
-    width: '90%',
-    maxHeight: '80%',
-    padding: 20,
+    borderRadius: 16,
+    width: '95%',
+    maxWidth: 440,
+    maxHeight: '85%',
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 10,
   },
   modalSaveButton: {
     backgroundColor: '#3b82f6',
@@ -1567,12 +1573,17 @@ const styles = StyleSheet.create({
   },
   genderModalCard: {
     backgroundColor: 'white',
-    borderRadius: 12,
-    width: '80%',
-    maxHeight: '60%',
-    padding: 20,
+    borderRadius: 16,
+    width: '90%',
+    maxWidth: 380,
+    maxHeight: '70%',
+    padding: 24,
     zIndex: 10001,
     elevation: 10001,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
   },
   genderModalTitle: {
     fontSize: 18,
@@ -1589,8 +1600,8 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   genderModalBtnSelected: {
-    backgroundColor: '#0f172a',
-    borderColor: '#0f172a',
+    backgroundColor: '#2563eb',
+    borderColor: '#2563eb',
   },
   genderModalBtnText: {
     fontSize: 16,
@@ -1704,15 +1715,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   continueButton: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#2563eb',
     borderRadius: 12,
     paddingVertical: 16,
     paddingHorizontal: 16,
     alignItems: 'center',
     marginTop: 12,
-    shadowColor: '#000',
+    shadowColor: '#2563eb',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.2,
     shadowRadius: 10,
     elevation: 4,
   },

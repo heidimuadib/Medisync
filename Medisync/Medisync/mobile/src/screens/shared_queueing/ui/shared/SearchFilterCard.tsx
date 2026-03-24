@@ -211,8 +211,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   categoryChipActive: {
-    backgroundColor: '#0f172a',
-    borderColor: '#0f172a',
+    backgroundColor: '#2563eb',
+    borderColor: '#2563eb',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,

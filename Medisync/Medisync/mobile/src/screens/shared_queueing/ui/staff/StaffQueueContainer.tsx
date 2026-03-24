@@ -25,6 +25,7 @@ import {
   Plus,
   ArrowRight,
   CheckCircle,
+  AlertCircle,
 } from 'lucide-react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
@@ -51,7 +52,7 @@ const BRAND = {
   surface: '#ffffff',
   surfaceAlt: '#f8fafc',
   border: '#e2e8f0',
-  text: '#0f172a',
+  text: '#1e293b',
   textSecondary: '#64748b',
   textMuted: '#94a3b8',
   amber: '#f59e0b',
@@ -127,6 +128,11 @@ export default function StaffQueueContainer() {
   const [patientInfoForQueue, setPatientInfoForQueue] = useState<any>(null);
   const [stepperInitialStep, setStepperInitialStep] = useState<'email' | 'booking'>('email');
   const [stepperKey, setStepperKey] = useState(0);
+
+  // Remove confirmation states
+  const [showRemoveConfirmModal, setShowRemoveConfirmModal] = useState(false);
+  const [entryToRemove, setEntryToRemove] = useState<string | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
 
   const { queue, stats, loading, refreshing: queueRefreshing, error, refreshQueue, setFilters } = useStaffQueue(
     {},
@@ -235,26 +241,24 @@ export default function StaffQueueContainer() {
   }, [refreshQueue]);
 
   const handleRemovePatient = useCallback((id: string) => {
-    Alert.alert(
-      'Remove Patient',
-      'Are you sure you want to remove this patient from the queue?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await queueService.cancelQueueEntryAsStaff(id);
-              await refreshQueue(true);
-            } catch (e: any) {
-              Alert.alert('Error', `Failed to remove: ${e.message}`);
-            }
-          }
-        }
-      ]
-    );
-  }, [refreshQueue]);
+    setEntryToRemove(id);
+    setShowRemoveConfirmModal(true);
+  }, []);
+
+  const confirmRemovePatient = async () => {
+    if (!entryToRemove) return;
+    try {
+      setIsRemoving(true);
+      await queueService.cancelQueueEntryAsStaff(entryToRemove);
+      setShowRemoveConfirmModal(false);
+      setEntryToRemove(null);
+      await refreshQueue(true);
+    } catch (e: any) {
+      Alert.alert('Error', `Failed to remove: ${e.message}`);
+    } finally {
+      setIsRemoving(false);
+    }
+  };
 
   /* ── Render ──────────────────────────────────────────────────── */
   return (
@@ -443,7 +447,7 @@ export default function StaffQueueContainer() {
                 return (
                   <TouchableOpacity
                     key={entry.id}
-                    style={[styles.queueCard, { borderLeftColor: cfg.color }, index < displayQueue.length - 1 && styles.queueCardSpacing]}
+                    style={[styles.queueCard, index < displayQueue.length - 1 && styles.queueCardSpacing]}
                     onPress={() => handleEntryPress(entry)}
                     activeOpacity={0.75}
                   >
@@ -642,6 +646,49 @@ export default function StaffQueueContainer() {
               setShowPatientQueue(true);
             }}
           />
+
+          {/* ── Modern Remove Confirmation Modal ── */}
+          <Modal
+            visible={showRemoveConfirmModal}
+            transparent={true}
+            animationType="fade"
+            onRequestClose={() => setShowRemoveConfirmModal(false)}
+          >
+            <View style={styles.premiumModalOverlay}>
+              <View style={styles.premiumModalContainer}>
+                <View style={styles.premiumModalHeader}>
+                  <View style={[styles.premiumModalIconContainer, { backgroundColor: '#fee2e2' }]}>
+                    <AlertCircle size={32} {...({ color: '#ef4444' } as any)} />
+                  </View>
+                  <Text style={styles.premiumModalTitle}>Remove Patient?</Text>
+                  <Text style={styles.premiumModalSubtitle}>
+                    This will remove the patient from the queue. This action cannot be undone.
+                  </Text>
+                </View>
+
+                <View style={styles.premiumModalActions}>
+                  <TouchableOpacity
+                    style={[styles.premiumModalButton, styles.premiumCancelButton]}
+                    onPress={() => setShowRemoveConfirmModal(false)}
+                    disabled={isRemoving}
+                  >
+                    <Text style={styles.premiumCancelButtonText}>Go Back</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.premiumModalButton, styles.premiumConfirmButton, { backgroundColor: '#ef4444', shadowColor: '#ef4444' }]}
+                    onPress={confirmRemovePatient}
+                    disabled={isRemoving}
+                  >
+                    {isRemoving ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <Text style={styles.premiumConfirmButtonText}>Remove</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
 
         </View>
       </View>
@@ -904,7 +951,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 4,
     paddingBottom: 40,
   },
@@ -954,7 +1001,6 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND.surface,
     borderRadius: 18,
     padding: 16,
-    borderLeftWidth: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.06,
@@ -1165,5 +1211,86 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     zIndex: 1000,
     backgroundColor: BRAND.surface,
+  },
+
+  /* Premium Confirmation Modal Styles */
+  premiumModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  premiumModalContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 24,
+    width: '100%',
+    maxWidth: 440,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 20,
+  },
+  premiumModalHeader: {
+    paddingTop: 32,
+    paddingHorizontal: 24,
+    paddingBottom: 24,
+    alignItems: 'center',
+  },
+  premiumModalIconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+  },
+  premiumModalTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0f172a',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  premiumModalSubtitle: {
+    fontSize: 14,
+    color: '#64748b',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  premiumModalActions: {
+    flexDirection: 'row',
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+    gap: 12,
+  },
+  premiumModalButton: {
+    flex: 1,
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  premiumCancelButton: {
+    backgroundColor: '#f1f5f9',
+  },
+  premiumConfirmButton: {
+    backgroundColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  premiumCancelButtonText: {
+    color: '#64748b',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  premiumConfirmButtonText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

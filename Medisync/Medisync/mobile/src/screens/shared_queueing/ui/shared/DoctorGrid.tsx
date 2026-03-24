@@ -44,18 +44,12 @@ interface DoctorGridProps {
 const getStatusConfig = (status?: string) => {
   switch (status) {
     case 'Accepting':
+    case 'Limited Slots':
       return {
         backgroundColor: '#D1FAE5',
         color: '#065F46',
         dotColor: '#10B981',
         label: 'Accepting Patients'
-      };
-    case 'Limited Slots':
-      return {
-        backgroundColor: '#FEF3C7',
-        color: '#92400E',
-        dotColor: '#F59E0B',
-        label: 'Limited Slots'
       };
     case 'Busy':
       return {
@@ -383,10 +377,7 @@ const styles = StyleSheet.create({
     borderColor: '#f1f5f9',
   },
   cardQueued: {
-    borderColor: '#059669',
-    borderWidth: 2,
-    shadowColor: '#059669',
-    shadowOpacity: 0.12,
+    // Rely on the banner instead of a bold border
   },
   queuedBanner: {
     flexDirection: 'row',
@@ -452,7 +443,7 @@ const styles = StyleSheet.create({
   },
   specialization: {
     fontSize: 13,
-    color: '#475569',
+    color: '#2563eb',
     fontWeight: '600',
     letterSpacing: 0.2,
     marginBottom: 4,
@@ -540,7 +531,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   compactActionButtonActive: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#2563eb',
     borderWidth: 0,
   },
   compactActionButtonDisabled: {

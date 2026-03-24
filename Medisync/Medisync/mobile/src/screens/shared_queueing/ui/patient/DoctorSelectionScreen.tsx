@@ -33,7 +33,7 @@ interface DoctorSelectionScreenProps {
 }
 
 // Stable categories array - defined outside component to prevent recreation
-const CATEGORIES: string[] = ['All', 'General', 'Dental', 'Pediatrics', 'Cardiology', 'Dermatology'];
+const CATEGORIES: string[] = ['All', 'General Medicine', 'Dentistry', 'Pediatrics', 'Internal Medicine', 'Cardiology', 'Dermatology', 'OB-GYN'];
 
 // Normalize doctor data - stable function
 const normalizeDoctor = (d: any): Doctor => {
