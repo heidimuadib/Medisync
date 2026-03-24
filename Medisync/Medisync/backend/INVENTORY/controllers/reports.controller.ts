@@ -130,14 +130,14 @@ export const getExpiryReport = async (req: Request, res: Response) => {
         p.id,
         p.brand_name as product,
         p.category,
-        si.expiry_date,
+        si.next_expiry as expiry_date,
         si.quantity_on_hand as current_stock,
         s.name as supplier,
-        EXTRACT(DAY FROM (si.expiry_date - CURRENT_DATE)) as days_to_expiry,
+        EXTRACT(DAY FROM (si.next_expiry - CURRENT_DATE)) as days_to_expiry,
         CASE 
-          WHEN si.expiry_date < CURRENT_DATE THEN 'Expired'
-          WHEN si.expiry_date < CURRENT_DATE + INTERVAL '30 days' THEN 'High'
-          WHEN si.expiry_date < CURRENT_DATE + INTERVAL '90 days' THEN 'Medium'
+          WHEN si.next_expiry < CURRENT_DATE THEN 'Expired'
+          WHEN si.next_expiry < CURRENT_DATE + INTERVAL '30 days' THEN 'High'
+          WHEN si.next_expiry < CURRENT_DATE + INTERVAL '90 days' THEN 'Medium'
           ELSE 'Low'
         END as risk
       FROM inventory_stock_items si
@@ -145,7 +145,7 @@ export const getExpiryReport = async (req: Request, res: Response) => {
       LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
       WHERE p.is_active = true
         AND si.quantity_on_hand > 0
-        AND si.expiry_date < CURRENT_DATE + INTERVAL '180 days'
+        AND si.next_expiry < CURRENT_DATE + INTERVAL '180 days'
     `;
 
     const params: any[] = [];
@@ -163,7 +163,7 @@ export const getExpiryReport = async (req: Request, res: Response) => {
       paramIndex++;
     }
 
-    query += ` ORDER BY si.expiry_date ASC`;
+    query += ` ORDER BY si.next_expiry ASC`;
 
     const { rows } = await pool.query(query, params);
 
@@ -189,18 +189,17 @@ export const getFastSlowMoversReport = async (req: Request, res: Response) => {
         p.id,
         p.brand_name as product,
         p.category,
-        COALESCE(COUNT(sm.id), 0) as sales_count,
-        COALESCE(SUM(ABS(sm.quantity_change)), 0) as total_quantity_sold,
-        COALESCE(SUM(ABS(sm.quantity_change) * p.sell_price), 0) as revenue,
+        COALESCE(COUNT(psi.id), 0) as sales_count,
+        COALESCE(SUM(psi.quantity), 0) as total_quantity_sold,
+        COALESCE(SUM(psi.subtotal), 0) as revenue,
         s.name as supplier,
         CASE 
-          WHEN COALESCE(COUNT(sm.id), 0) > 50 THEN 'Fast'
-          WHEN COALESCE(COUNT(sm.id), 0) > 20 THEN 'Medium'
+          WHEN COALESCE(COUNT(psi.id), 0) > 50 THEN 'Fast'
+          WHEN COALESCE(COUNT(psi.id), 0) > 20 THEN 'Medium'
           ELSE 'Slow'
         END as velocity
       FROM inventory_products p
-      LEFT JOIN inventory_stock_movements sm ON p.id = sm.product_id 
-        AND sm.movement_type IN ('SALE', 'DISPENSE')
+      LEFT JOIN pos_sales_items psi ON p.id = psi.product_id
       LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
       WHERE p.is_active = true
     `;
@@ -209,13 +208,13 @@ export const getFastSlowMoversReport = async (req: Request, res: Response) => {
     let paramIndex = 1;
 
     if (dateFrom) {
-      query += ` AND (sm.created_at >= $${paramIndex} OR sm.created_at IS NULL)`;
+      query += ` AND (psi.created_at >= $${paramIndex} OR psi.created_at IS NULL)`;
       params.push(dateFrom);
       paramIndex++;
     }
 
     if (dateTo) {
-      query += ` AND (sm.created_at <= $${paramIndex} OR sm.created_at IS NULL)`;
+      query += ` AND (psi.created_at <= $${paramIndex} OR psi.created_at IS NULL)`;
       params.push(dateTo);
       paramIndex++;
     }
@@ -314,12 +313,11 @@ export const getInventoryTurnoverReport = async (req: Request, res: Response) =>
         p.brand_name as product,
         p.category,
         COALESCE(SUM(si.quantity_on_hand), 0) as avg_inventory,
-        COALESCE(SUM(ABS(sm.quantity_change) * p.cost_price), 0) as cost_of_goods_sold,
+        COALESCE(SUM(psi.quantity * p.cost_price), 0) as cost_of_goods_sold,
         s.name as supplier
       FROM inventory_products p
       LEFT JOIN inventory_stock_items si ON p.id = si.product_id
-      LEFT JOIN inventory_stock_movements sm ON p.id = sm.product_id 
-        AND sm.movement_type IN ('SALE', 'DISPENSE')
+      LEFT JOIN pos_sales_items psi ON p.id = psi.product_id
       LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
       WHERE p.is_active = true
     `;
@@ -328,13 +326,13 @@ export const getInventoryTurnoverReport = async (req: Request, res: Response) =>
     let paramIndex = 1;
 
     if (dateFrom) {
-      query += ` AND (sm.created_at >= $${paramIndex} OR sm.created_at IS NULL)`;
+      query += ` AND (psi.created_at >= $${paramIndex} OR psi.created_at IS NULL)`;
       params.push(dateFrom);
       paramIndex++;
     }
 
     if (dateTo) {
-      query += ` AND (sm.created_at <= $${paramIndex} OR sm.created_at IS NULL)`;
+      query += ` AND (psi.created_at <= $${paramIndex} OR psi.created_at IS NULL)`;
       params.push(dateTo);
       paramIndex++;
     }
