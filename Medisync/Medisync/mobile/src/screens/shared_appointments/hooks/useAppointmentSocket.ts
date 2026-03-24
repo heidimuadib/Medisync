@@ -96,14 +96,9 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
 
   const handleStaffAppointmentCreated = useCallback((data: any) => {
     console.log('🔥 Staff created appointment:', data);
-    const apt = data.appointment || data;
-    if (apt?.id) {
-      const normalized = getNormalizedApt(apt) || apt;
-      updateAppointment(normalized.id, normalized);
-    }
     contextRefreshAppointments();
     setTimeout(() => onRefresh?.(), 300);
-  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
+  }, [contextRefreshAppointments, onRefresh]);
 
   useEffect(() => {
     if (!socket || !isConnected) return;
@@ -171,8 +166,9 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     socket.on('appointment:new_booking', handleNewBooking);
     socket.on('appointment:pending_approval', handlePendingApproval);
     socket.on('appointment:staff_created', handleStaffAppointmentCreated);
-    // Refresh when a user is activated/deactivated by superadmin
+    // Refresh when a user is activated/deactivated by superadmin or merged
     socket.on('user:status_changed', handleAppointmentUpdated);
+    socket.on('user:merged', handleAppointmentUpdated);
 
     return () => {
       // Leave user-specific appointment room
@@ -191,6 +187,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
       socket.off('appointment:pending_approval', handlePendingApproval);
       socket.off('appointment:staff_created', handleStaffAppointmentCreated);
       socket.off('user:status_changed', handleAppointmentUpdated);
+      socket.off('user:merged', handleAppointmentUpdated);
     };
   }, [socket, isConnected, user?.id, user?.role, handleAppointmentCreated, handleAppointmentUpdated, handleAppointmentCancelled, handleNewBooking, handlePendingApproval, handleStaffAppointmentCreated]);
 

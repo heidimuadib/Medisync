@@ -44,15 +44,8 @@ export const getPatientAppointments = async (req: Request, res: Response) => {
     
     // Removed verbose debug logging of query params
     
-    // Get ALL patient IDs for this user (including dependents and matching by email)
-    const userInfo = await pool.query('SELECT email FROM users WHERE id = $1', [patientUserId]);
-    const userEmail = userInfo.rows[0]?.email;
-
-    const patientResult = await pool.query(
-      'SELECT id FROM patients WHERE user_id = $1 OR (email IS NOT NULL AND email ILIKE $2)', 
-      [patientUserId, userEmail || '']
-    );
-    
+    // Get ALL patient IDs for this user (including dependents)
+    const patientResult = await pool.query('SELECT id FROM patients WHERE user_id = $1', [patientUserId]);
     if (patientResult.rowCount === 0) {
       return res.status(404).json({ message: 'Patient profile not found' });
     }

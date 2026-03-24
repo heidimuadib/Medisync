@@ -505,15 +505,15 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
     const pLN = patient?.lastName || (patient as any)?.last_name || (staffAppointment as any)?.patientLastName || (staffAppointment as any)?.patient_last_name || (staffAppointment as any)?.lastName || '';
     const patientFullName = `${pFN} ${pLN}`.trim() || 'Patient';
 
-    const email = patient?.email || (patient as any)?.patient_email || (patient as any)?.email_direct || (staffAppointment as any)?.patient_email_direct || (staffAppointment as any)?.email || (staffAppointment as any)?.patientEmail;
-    const phone = patient?.phoneNumber || (patient as any)?.phone_number || (patient as any)?.phone || (staffAppointment as any)?.patient_phone || (staffAppointment as any)?.phoneNumber || (staffAppointment as any)?.patientPhone;
-    const dob = patient?.dateOfBirth || (patient as any)?.date_of_birth || (staffAppointment as any)?.patient_date_of_birth || (staffAppointment as any)?.dateOfBirth || (staffAppointment as any)?.patientDateOfBirth;
-    const gender = patient?.gender || (patient as any)?.patient_gender || (staffAppointment as any)?.patient_gender || (staffAppointment as any)?.gender || (staffAppointment as any)?.patientGender;
-    const address = patient?.address || (patient as any)?.patient_address || (staffAppointment as any)?.patient_address || (staffAppointment as any)?.address || (staffAppointment as any)?.patientAddress;
+    const email = patient?.email || (patient as any)?.patient_email || (staffAppointment as any)?.email || (staffAppointment as any)?.patientEmail || (staffAppointment as any)?.patient_email;
+    const phone = patient?.phoneNumber || (patient as any)?.phone_number || (patient as any)?.phone || (staffAppointment as any)?.phoneNumber || (staffAppointment as any)?.patientPhone || (staffAppointment as any)?.patient_phone_number;
+    const dob = patient?.dateOfBirth || (patient as any)?.date_of_birth || (staffAppointment as any)?.dateOfBirth || (staffAppointment as any)?.patientDateOfBirth || (staffAppointment as any)?.patient_date_of_birth;
+    const gender = patient?.gender || (patient as any)?.patient_gender || (staffAppointment as any)?.gender || (staffAppointment as any)?.patientGender || (staffAppointment as any)?.patient_gender;
+    const address = patient?.address || (patient as any)?.patient_address || (staffAppointment as any)?.address || (staffAppointment as any)?.patientAddress || (staffAppointment as any)?.patient_address;
 
     // Robust name resolution for doctor
-    const dFN = staffAppointment.doctor?.firstName || (staffAppointment.doctor as any)?.first_name || (staffAppointment as any)?.doctorFirstName || '';
-    const dLN = staffAppointment.doctor?.lastName || (staffAppointment.doctor as any)?.last_name || (staffAppointment as any)?.doctorLastName || '';
+    const dFN = staffAppointment.doctor?.firstName || (staffAppointment.doctor as any)?.first_name || '';
+    const dLN = staffAppointment.doctor?.lastName || (staffAppointment.doctor as any)?.last_name || '';
     const doctorFullName = `Dr. ${dFN} ${dLN}`.trim() || 'Doctor';
 
     const relationship = patient?.relationshipToUser || (patient as any)?.relationship_to_user || '';

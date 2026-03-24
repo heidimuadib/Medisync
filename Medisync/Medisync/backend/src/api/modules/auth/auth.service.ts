@@ -115,20 +115,11 @@ export const completeSignup = async (token: string, password: string) => {
   
   global.tempUsers.delete(userEmail);
   
-  // Real-time update for staff/doctors to see the new patient
+  // Real-time update for staff/doctors to see the new patient and merged records
   try {
-    const io = socketService.getIO();
-    if (io) {
-      io.emit('user:status_changed', {
-        userId: user.id,
-        role: user.role,
-        is_active: true,
-        action: 'created',
-        ts: Date.now(),
-      });
-    }
+    socketService.broadcastUserMerged(user.id, user.email);
   } catch (err) {
-    console.error('Socket emission failure for signup:', err);
+    console.error('Socket emission failure for signup completion:', err);
   }
   
   return { message: 'Account created successfully. You can now log in.', user: { id: user.id, email: user.email, role: user.role, is_email_verified: user.is_email_verified, profile_picture_url: user.profile_picture_url, profile_completed: user.profile_completed } };
@@ -184,20 +175,11 @@ export const register = async (userData: any) => {
   
   const emailSent = await sendVerificationEmail(user.email, verificationToken, 'User');
   
-  // Real-time update for staff/doctors to see the new patient
+  // Real-time update for staff/doctors to see the new patient and merged records
   try {
-    const io = socketService.getIO();
-    if (io) {
-      io.emit('user:status_changed', {
-        userId: user.id,
-        role: user.role,
-        is_active: true,
-        action: 'created',
-        ts: Date.now(),
-      });
-    }
+    socketService.broadcastUserMerged(user.id, user.email);
   } catch (err) {
-    console.warn('Socket emission failure for register:', err);
+    console.error('Socket emission failure for registration:', err);
   }
 
   if (!emailSent) {

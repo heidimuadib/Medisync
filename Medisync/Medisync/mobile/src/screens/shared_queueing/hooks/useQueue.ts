@@ -439,11 +439,16 @@ export const usePatientQueue = (
     socket.on('queue:status_update', handleQueueUpdate);
     socket.on('queue:updated', handleQueueUpdate);
     socket.on('queue:patient_updated', handleQueueUpdate);
+    // Refresh when user status changes (e.g. guest record merged after signup)
+    socket.on('user:status_changed', handleQueueUpdate);
+    socket.on('user:merged', handleQueueUpdate);
 
     return () => {
       socket.off('queue:status_update', handleQueueUpdate);
       socket.off('queue:updated', handleQueueUpdate);
       socket.off('queue:patient_updated', handleQueueUpdate);
+      socket.off('user:status_changed', handleQueueUpdate);
+      socket.off('user:merged', handleQueueUpdate);
     };
   }, [socket, refreshQueue]);
 
@@ -618,8 +623,9 @@ export const useStaffQueue = (
     socket.on('queue:skipped', handleQueueStatusUpdate);
     socket.on('queue:patient_added', handlePatientJoined);
     socket.on('queue:global_update', handleQueueStatusUpdate);
-    // Refresh when a user is activated/deactivated by superadmin
+    // Refresh when a user is activated/deactivated by superadmin or merged after signup
     socket.on('user:status_changed', handleQueueStatusUpdate);
+    socket.on('user:merged', handleQueueStatusUpdate);
 
     return () => {
       socket.off('queue:status_update', handleQueueStatusUpdate);
@@ -637,6 +643,7 @@ export const useStaffQueue = (
       socket.off('queue:patient_added', handlePatientJoined);
       socket.off('queue:global_update', handleQueueStatusUpdate);
       socket.off('user:status_changed', handleQueueStatusUpdate);
+      socket.off('user:merged', handleQueueStatusUpdate);
     };
   }, [socket, refreshQueue]);
 

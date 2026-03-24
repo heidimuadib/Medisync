@@ -230,6 +230,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     socket.on('queue:patient_left', handleUpdate);
     socket.on('queue:patient_arrived', handleUpdate);
     socket.on('queue:skipped', handleUpdate);
+    socket.on('user:status_changed', handleUpdate);
+    socket.on('user:merged', handleUpdate);
     
     // Add staff specific events if needed
     if (user?.role === 'STAFF') {
@@ -244,6 +246,8 @@ export const QueueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       socket.off('queue:patient_arrived', handleUpdate);
       socket.off('queue:skipped', handleUpdate);
       socket.off('queue:global_update', handleUpdate);
+      socket.off('user:status_changed', handleUpdate);
+      socket.off('user:merged', handleUpdate);
     };
   }, [socket, isAuthenticated, refreshQueue, user?.role]);
 

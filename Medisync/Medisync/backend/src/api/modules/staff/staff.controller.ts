@@ -52,8 +52,8 @@ export const getAllAppointments = async (req: Request, res: Response) => {
         -- Case 1: Dependent has user_id - find primary by same user_id
         (p.user_id IS NOT NULL AND primary_patient.user_id = p.user_id AND primary_patient.relationship_to_user = 'SELF')
         OR
-        -- Case 2: Dependent has NULL user_id (partial patient) - find primary by matching email (case-insensitive)
-        (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email ILIKE p.email AND primary_patient.relationship_to_user = 'SELF')
+        -- Case 2: Dependent has NULL user_id (partial patient) - find primary by matching email
+        (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
       )
       LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
       JOIN doctors d ON a.doctor_id = d.id
@@ -1073,8 +1073,6 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
-    console.log(`[StaffController] Creating appointment for email: ${patientEmail}, Target: ${target}`);
-
     // Check staff authorization for this doctor (only for STAFF role)
     if (user.role === 'STAFF') {
       // Resolve the doctor's user_id
@@ -1153,7 +1151,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
     } else {
       // No user exists - check if there's already a patient record with this email
       const existingPatientRes = await pool.query(
-        `SELECT id FROM patients WHERE email ILIKE $1 LIMIT 1`,
+        `SELECT id FROM patients WHERE email = $1 LIMIT 1`,
         [patientEmail]
       );
       
@@ -1172,7 +1170,6 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
           [null, primary_first_name, primary_middle_name || null, primary_last_name, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null, patientEmail]
         );
         primaryPatientId = insPrimary.rows[0].id;
-        console.log(`[StaffController] Created partial patient record with id: ${primaryPatientId}`);
       }
     }
 
@@ -1208,8 +1205,6 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         [primaryPatientId, doctorIdDb, appointmentDate, reasonForVisit || null]
       );
 
-      console.log(`[StaffController] Created appointment with id: ${apptInsert.rows[0].id}`);
-      
       // 🔥 REAL-TIME: Fetch FULL details for emit and response
       const fullApptQuery = await pool.query(`
         SELECT 
@@ -1232,10 +1227,10 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         createdBy: 'staff',
         patient: {
           id: fullAppt.patient_id,
-          firstName: fullAppt.patient_first_name || (typeof primary_first_name !== 'undefined' ? primary_first_name : (typeof dependent_first_name !== 'undefined' ? dependent_first_name : '')),
-          lastName: fullAppt.patient_last_name || (typeof primary_last_name !== 'undefined' ? primary_last_name : (typeof dependent_last_name !== 'undefined' ? dependent_last_name : '')),
+          firstName: fullAppt.patient_first_name,
+          lastName: fullAppt.patient_last_name,
           userId: fullAppt.patient_user_id,
-          email: fullAppt.patient_email_direct || (typeof patientEmail !== 'undefined' ? patientEmail : ''),
+          email: fullAppt.patient_email_direct,
           phoneNumber: fullAppt.patient_phone,
           dateOfBirth: fullAppt.patient_date_of_birth,
           gender: fullAppt.patient_gender,
@@ -1278,13 +1273,12 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       }
       
       
-      // Create dependent patient record (inherited email if primary is partial)
+      // Create dependent patient record (no email - dependents don't have their own email)
       const insDep = await pool.query(
-        `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, email, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, $10, NOW(), NOW()) RETURNING id`,
-        [patientUserId, dependent_first_name, dependent_middle_name || null, dependent_last_name, dependent_phone || null, dependent_gender, dependent_dob, dependent_address || null, dependent_relationship, patientUserId ? null : patientEmail]
+        `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, NOW(), NOW()) RETURNING id`,
+        [patientUserId, dependent_first_name, dependent_middle_name || null, dependent_last_name, dependent_phone || null, dependent_gender, dependent_dob, dependent_address || null, dependent_relationship]
       );
       const dependentPatientId = insDep.rows[0].id;
-      console.log(`[StaffController] Created dependent record with id: ${dependentPatientId}`);
       
       // Check for duplicate appointment for dependent on same day
       const duplicateCheck = await pool.query(
@@ -1337,10 +1331,10 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         createdBy: 'staff',
         patient: {
           id: fullAppt.patient_id,
-          firstName: fullAppt.patient_first_name || (typeof primary_first_name !== 'undefined' ? primary_first_name : (typeof dependent_first_name !== 'undefined' ? dependent_first_name : '')),
-          lastName: fullAppt.patient_last_name || (typeof primary_last_name !== 'undefined' ? primary_last_name : (typeof dependent_last_name !== 'undefined' ? dependent_last_name : '')),
+          firstName: fullAppt.patient_first_name,
+          lastName: fullAppt.patient_last_name,
           userId: fullAppt.patient_user_id,
-          email: fullAppt.patient_email_direct || (typeof patientEmail !== 'undefined' ? patientEmail : ''),
+          email: fullAppt.patient_email_direct,
           phoneNumber: fullAppt.patient_phone,
           dateOfBirth: fullAppt.patient_date_of_birth,
           gender: fullAppt.patient_gender,

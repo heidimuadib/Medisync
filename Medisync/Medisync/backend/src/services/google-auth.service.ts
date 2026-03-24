@@ -265,18 +265,9 @@ export const handleGoogleAuth = async (googleUserInfo: GoogleUserInfo, patientIn
         { expiresIn: '1d' }
       );
 
-      // Emit real-time update for staff/doctors
+      // Real-time update for staff/doctors to see the new patient and merged records
       try {
-        const io = socketService.getIO();
-        if (io) {
-          io.emit('user:status_changed', {
-            userId: user.id,
-            role: user.role,
-            is_active: true,
-            action: 'created',
-            ts: Date.now(),
-          });
-        }
+        socketService.broadcastUserMerged(user.id, user.email);
       } catch (err) {
         console.warn('Socket emission failure for Google signup:', err);
       }
