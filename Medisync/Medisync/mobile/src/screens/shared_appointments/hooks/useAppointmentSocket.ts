@@ -36,6 +36,16 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
       return;
     }
 
+    // PATIENT ISOLATION: Only apply optimistic context updates for appointments
+    // belonging to the current patient. This prevents Patient B from briefly seeing
+    // Patient A's appointment card/stats flash before the refresh corrects it.
+    if (user?.role === UserRole.PATIENT && patientUserId && patientUserId !== user?.id) {
+      console.log('✨ Socket: Ignoring appointment for different patient:', patientUserId);
+      // Still do a background refresh to pick up any indirect changes (e.g. queue)
+      setTimeout(() => onRefresh?.(), 500);
+      return;
+    }
+
     if (apt?.id) {
       const normalized = getNormalizedApt(apt) || apt;
       updateAppointment(normalized.id, normalized);
@@ -48,17 +58,43 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
   const handleAppointmentUpdated = useCallback((data: any) => {
     console.log('🔄 Socket: Appointment Updated:', data);
     const apt = data?.appointment || data;
+
+    // PATIENT ISOLATION: For patients, only apply optimistic context updates
+    // if this appointment belongs to the current logged-in patient.
+    // This prevents cross-patient "glancing" where Patient B briefly sees
+    // Patient A's approval/status change before the server-filtered refresh corrects it.
+    if (user?.role === UserRole.PATIENT) {
+      const patientUserId = apt?.patient?.userId || apt?.patient_userId || apt?.userId;
+      if (patientUserId && patientUserId !== user?.id) {
+        console.log('🔄 Socket: Ignoring update for different patient:', patientUserId);
+        // Still trigger a background refresh so the correct data loads from the server
+        setTimeout(() => onRefresh?.(), 500);
+        return;
+      }
+    }
+
     if (apt?.id) {
       const normalized = getNormalizedApt(apt) || apt;
       updateAppointment(normalized.id, normalized);
     }
     contextRefreshAppointments();
     setTimeout(() => onRefresh?.(), 300);
-  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
+  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt, user?.id, user?.role]);
 
   const handleAppointmentCancelled = useCallback((data: any) => {
     console.log('🛑 Socket: Appointment Cancelled:', data);
     const apt = data?.appointment || data;
+
+    // PATIENT ISOLATION: Same guard as handleAppointmentUpdated
+    if (user?.role === UserRole.PATIENT) {
+      const patientUserId = apt?.patient?.userId || apt?.patient_userId || apt?.userId;
+      if (patientUserId && patientUserId !== user?.id) {
+        console.log('🛑 Socket: Ignoring cancellation for different patient:', patientUserId);
+        setTimeout(() => onRefresh?.(), 600);
+        return;
+      }
+    }
+
     if (apt?.id) {
       // If message has patient data, normalize it. Otherwise just update status
       // to avoid wiping out existing details in the context.
@@ -72,7 +108,7 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     }
     contextRefreshAppointments();
     setTimeout(() => onRefresh?.(), 600); // Cancellation stats often lag longer on backend
-  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
+  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt, user?.id, user?.role]);
 
   const handleNewBooking = useCallback((data: any) => {
     console.log('🆕 Socket: New Booking:', data);
@@ -82,6 +118,12 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
     const patientUserId = apt?.patient?.userId || apt?.patient_userId || apt?.userId;
     if (user?.role === UserRole.PATIENT && patientUserId === user?.id && apt?.createdBy !== 'staff') {
       console.log('🆕 Socket: Ignoring own new booking refresh');
+      return;
+    }
+
+    // PATIENT ISOLATION: Don't trigger refresh/context updates for other patients' bookings
+    if (user?.role === UserRole.PATIENT && patientUserId && patientUserId !== user?.id) {
+      console.log('🆕 Socket: Ignoring new booking for different patient:', patientUserId);
       return;
     }
 

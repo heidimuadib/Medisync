@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { PatientAppointment, Patient as AptPatient } from '../../types/appointment.types';
 import AppointmentDetailsModalBase, { AppointmentAction } from '../shared/AppointmentDetailsModalBase';
@@ -23,7 +23,7 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
   isUpdatingStatus,
   onReschedule
 }) => {
-  const navigation = useNavigation() as any;
+  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const { patients, selectedPatient, getPrimaryPatient } = usePatient() as any;

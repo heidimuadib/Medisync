@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Animated, Keyboard, Easing } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Animated, Keyboard, Easing, ActivityIndicator } from 'react-native';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme, commonStyles } from '../../theme';
 import ProfileImage from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
@@ -386,7 +386,11 @@ export const ConfirmBooking: React.FC<ConfirmBookingProps> = ({
               ]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                {!loading && <CheckCircle2 size={16} {...({ color: appointmentTheme.colors.white } as any)} />}
+                {loading ? (
+                  <ActivityIndicator size="small" color={appointmentTheme.colors.white} />
+                ) : (
+                  <CheckCircle2 size={16} {...({ color: appointmentTheme.colors.white } as any)} />
+                )}
                 <Text style={styles.confirmButtonText} numberOfLines={1}>
                   {loading ? 'Booking...' : 'Confirm Booking'}
                 </Text>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView, useWindowDimensions, RefreshControl } from 'react-native';
+import { View, StyleSheet, ScrollView, useWindowDimensions, RefreshControl, Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useDoctorDashboardData } from '../../../hooks/useDoctorDashboardData';
 
@@ -22,7 +22,7 @@ import MobileQuickActionsBlock from '../sharedUI/dashboard/mobileUI/QuickActions
 import ProfileScreen from '../../sharedprofile/ProfileScreen';
 
 export default function DoctorDashboard() {
-  const navigation = useNavigation() as any;
+  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
   const { stats, loading, refreshing, onRefresh, user } = useDoctorDashboardData();
   const name = useMemo(() => {
     const base = `${user?.first_name || ''} ${user?.last_name || ''}`.trim();

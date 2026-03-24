@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, Text, TouchableOpacity, Platform } from 'react-native';
 import { Ticket, Calendar, LucideProps, User } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import { useNavigation } from '@react-navigation/native';
@@ -9,7 +9,7 @@ import HealthTipsCard from '../sharedUI/dashboard/mobileUI/HealthTipsCard';
 import { usePatientDashboard } from './usePatientDashboard';
 
 export default function PatientDashboard() {
-  const navigation = useNavigation();
+  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
   const {
     user,
     handleNotificationsPress,

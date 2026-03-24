@@ -229,31 +229,33 @@ export default function AppointmentsScreenBase() {
         />
       </View>
       
-      {/* View Mode Toggle and Add Button */}
-      <View style={styles.viewHeaderRow}>
-        <View style={styles.viewToggleTrack}>
-          <TouchableOpacity 
-            style={[styles.viewToggleButton, viewMode === 'card' && styles.viewToggleActive]} 
-            onPress={() => setViewMode('card')}
-            activeOpacity={0.8}
+      {/* Filter and View Toggle Container */}
+      <View style={styles.filterContainer}>
+        <View style={styles.viewHeaderRow}>
+          <View style={styles.viewToggleTrack}>
+            <TouchableOpacity 
+              style={[styles.viewToggleButton, viewMode === 'card' && styles.viewToggleActive]} 
+              onPress={() => setViewMode('card')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.viewToggleText, viewMode === 'card' && styles.viewToggleTextActive]}>Card View</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.viewToggleButton, viewMode === 'calendar' && styles.viewToggleActive]} 
+              onPress={() => setViewMode('calendar')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.viewToggleText, viewMode === 'calendar' && styles.viewToggleTextActive]}>Calendar View</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity
+            style={styles.addButtonInline}
+            onPress={handleBookNewAppointment}
+            activeOpacity={0.85}
           >
-            <Text style={[styles.viewToggleText, viewMode === 'card' && styles.viewToggleTextActive]}>Card View</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.viewToggleButton, viewMode === 'calendar' && styles.viewToggleActive]} 
-            onPress={() => setViewMode('calendar')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.viewToggleText, viewMode === 'calendar' && styles.viewToggleTextActive]}>Calendar View</Text>
+            <Text style={styles.addButtonInlineText}>+</Text>
           </TouchableOpacity>
         </View>
-        <TouchableOpacity
-          style={styles.addButtonInline}
-          onPress={handleBookNewAppointment}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.addButtonInlineText}>+</Text>
-        </TouchableOpacity>
       </View>
       
       <View style={styles.contentArea}>
@@ -279,8 +281,8 @@ export default function AppointmentsScreenBase() {
                 onAppointmentPress={(apt: any) => handleAppointmentModalPress(apt as PatientAppointment)}
                 userRole={UserRole.PATIENT}
                 loading={loading}
-                currentMonth={new Date().getMonth()}
-                currentYear={new Date().getFullYear()}
+                currentMonth={selectedMonth}
+                currentYear={selectedYear}
               />
           </View>
         )}
@@ -347,24 +349,36 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 16,
   },
+  filterContainer: {
+    backgroundColor: '#FAFBFC',
+    borderRadius: 16,
+    marginHorizontal: 10,
+    marginBottom: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
   viewHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    paddingBottom: 16,
   },
   viewToggleTrack: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: '#e2e8f0',
-    borderRadius: 12,
-    padding: 4,
+    backgroundColor: '#EFF1F3',
+    borderRadius: 10,
+    padding: 3,
     marginRight: 10,
   },
   viewToggleButton: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 7,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
@@ -378,31 +392,31 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   viewToggleText: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
     color: '#64748b',
   },
   viewToggleTextActive: {
-    color: '#0f172a',
-    fontWeight: '700',
+    color: '#3b82f6',
+    fontWeight: '800',
   },
   addButtonInline: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 8,
     backgroundColor: '#3b82f6',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#3b82f6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
   },
   addButtonInlineText: {
-    fontSize: 24,
+    fontSize: 20,
     color: '#ffffff',
-    fontWeight: '500',
+    fontWeight: '600',
     marginTop: -2,
   },
   contentArea: {
@@ -410,6 +424,5 @@ const styles = StyleSheet.create({
   },
   calendarWrapper: {
     flex: 1,
-    paddingHorizontal: 0,
   },
 });

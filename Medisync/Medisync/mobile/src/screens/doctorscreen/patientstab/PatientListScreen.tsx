@@ -31,7 +31,7 @@ import type { MedicalRecord } from './types/patient.types';
 export default function PatientListScreen() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
+  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);

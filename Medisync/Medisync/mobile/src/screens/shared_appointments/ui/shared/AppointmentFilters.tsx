@@ -1,7 +1,31 @@
 import React, { useEffect, useState, memo, useMemo, useCallback } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions, Modal, FlatList } from 'react-native';
+import { Calendar, Activity, Plus } from 'lucide-react-native';
 import { AppointmentFilters as AppointmentFiltersType, AppointmentStatus, UserRole } from '../../types/appointment.types';
 import { appointmentTheme, getRoleTheme, commonStyles } from '../../theme';
+
+// Safe gradient wrapper
+let LinearGradientComponent: React.ComponentType<any> | null = null;
+try {
+  LinearGradientComponent = require('expo-linear-gradient').LinearGradient;
+} catch (e) {
+  LinearGradientComponent = null;
+}
+
+const SafeGradient = ({ colors, style, children, start, end, ...props }: any) => {
+  if (Platform.OS === 'web' && LinearGradientComponent) {
+    return (
+      <LinearGradientComponent colors={colors} start={start} end={end} style={style} {...props}>
+        {children}
+      </LinearGradientComponent>
+    );
+  }
+  return (
+    <View style={[style, { backgroundColor: colors[0] || '#ffffff' }]}>
+      {children}
+    </View>
+  );
+};
 
 interface AppointmentFiltersProps {
   filters: AppointmentFiltersType;
@@ -236,7 +260,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         backgroundColor: '#FFFFFF',
         paddingHorizontal: isWeb ? 16 : 14,
         paddingVertical: 10,
-        marginHorizontal: isLargeScreen ? 0 : 12,
+        marginHorizontal: isLargeScreen ? 0 : 2, // Changed from 12 to 2 to match stats
         marginTop: 4,
         marginBottom: 0,
         borderRadius: 16,
@@ -546,92 +570,62 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   const isPatientRole = roleType === String(UserRole.PATIENT);
 
   return (
-    <View style={[styles.container, platformStyles.container, {
-      backgroundColor: 'rgba(255,255,255,0.77)',
-      borderRadius: 14,
-      shadowColor: isDoctorRole ? '#10b981' : isStaffRole ? '#f59e0b' : '#60a5fa',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.10,
-      shadowRadius: 16,
-      elevation: 8,
-      borderWidth: 1,
-      borderColor: '#e0e7ef',
-      marginBottom: isPatientRole ? 24 : 12,
-      marginHorizontal: 12,
-    }]}>
+    <SafeGradient
+      colors={['#ffffff', '#f8fafc']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0, y: 1 }}
+      style={[styles.container, platformStyles.container, {
+        borderRadius: 16,
+        shadowColor: isDoctorRole ? '#10b981' : isStaffRole ? '#f59e0b' : '#3b82f6',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.12,
+        shadowRadius: 16,
+        elevation: 8,
+        borderWidth: 1.5,
+        borderColor: '#f1f5f9',
+        marginBottom: isPatientRole ? 24 : 12,
+        marginHorizontal: isLargeScreen ? 0 : 2, // Corrected to match stats
+        padding: 16,
+      }]}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <Text style={{ fontSize: 13, fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: 1 }}>Filter Results</Text>
+        <TouchableOpacity onPress={handleResetAll} activeOpacity={0.7}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: '#3b82f6' }}>Reset All</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* First Row: Month + Year */}
-      <View style={[styles.firstRow, { marginBottom: 8 }]}>
+      <View style={[styles.firstRow, { marginBottom: 12 }]}>
         <View style={styles.dropdownContainerFlex}>
           <TouchableOpacity
             style={[
-              styles.dropdownButton,
-              {
-                backgroundColor: (selectedMonth !== 'ALL' && selectedMonth !== '') ? '#3B82F6' : '#f1f5f9',
-                borderRadius: 10,
-                borderWidth: 1.5,
-                borderColor: (selectedMonth !== 'ALL' && selectedMonth !== '') ? '#2563EB' : '#bae6fd',
-                flexDirection: 'row',
-                alignItems: 'center',
-                shadowColor: (selectedMonth !== 'ALL' && selectedMonth !== '') ? '#3B82F6' : 'transparent',
-                shadowOpacity: 0.1,
-                shadowRadius: 4,
-              },
+              styles.modernFilterButton as any,
+              (selectedMonth !== 'ALL' && selectedMonth !== '') && styles.modernFilterButtonActive
             ]}
             onPress={() => setShowMonthDropdown(!showMonthDropdown)}
             disabled={loading}
-            accessibilityRole="button"
-            accessible={true}
-            {...(isWeb ? { 'aria-label': 'Select Month' } : {})}
           >
-            <Text style={{ fontSize: 15, marginRight: 6 }}>📅</Text>
+            <Calendar size={14} {...({ color: (selectedMonth !== 'ALL' && selectedMonth !== '') ? '#ffffff' : '#475569' } as any)} style={{ marginRight: 8 }} />
             <Text style={[
-              styles.dropdownButtonText,
-              { color: (selectedMonth !== 'ALL' && selectedMonth !== '') ? '#FFFFFF' : '#0369a1' }
+              styles.modernFilterButtonText as any,
+              (selectedMonth !== 'ALL' && selectedMonth !== '') && styles.modernFilterButtonTextActive
             ]}>
               {monthOptions.find(m => m.value === selectedMonth)?.label || 'Month'}
             </Text>
-            <Text style={[
-              styles.dropdownIcon, 
-              { color: (selectedMonth !== 'ALL' && selectedMonth !== '') ? '#FFFFFF' : '#0ea5e9' }
-            ]}>▼</Text>
           </TouchableOpacity>
           {showMonthDropdown && (
-            <Modal
-              transparent={true}
-              visible={showMonthDropdown}
-              animationType="fade"
-              onRequestClose={() => setShowMonthDropdown(false)}
-            >
-              <TouchableOpacity
-                style={styles.modalOverlay}
-                activeOpacity={1}
-                onPress={() => setShowMonthDropdown(false)}
-              >
-                <View
-                  style={styles.modalContent}
-                  onStartShouldSetResponder={() => true}
-                  onResponderTerminationRequest={() => false}
-                >
+            <Modal transparent={true} visible={showMonthDropdown} animationType="fade" onRequestClose={() => setShowMonthDropdown(false)}>
+              <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowMonthDropdown(false)}>
+                <View style={styles.modalContent}>
+                  <Text style={styles.modalHeaderTitle as any}>Select Month</Text>
                   {monthOptions.map((option) => (
                     <TouchableOpacity
                       key={option.value}
-                      style={[
-                        styles.modalOption,
-                        selectedMonth === option.value && { backgroundColor: '#3b82f6' }
-                      ]}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        handleMonthSelect(option.value);
-                      }}
-                      activeOpacity={0.7}
-                      accessibilityRole="button"
-                      accessible={true}
-                      {...(isWeb ? { 'aria-label': option.label } : {})}
+                      style={[styles.modalOption, selectedMonth === option.value && { backgroundColor: '#3b82f6' }]}
+                      onPress={() => handleMonthSelect(option.value)}
                     >
-                      <Text style={[
-                        styles.modalOptionText,
-                        selectedMonth === option.value && { color: '#ffffff', fontWeight: 'bold' }
-                      ]}>{option.label}</Text>
+                      <Text style={[styles.modalOptionText, selectedMonth === option.value && { color: '#ffffff', fontWeight: 'bold' }]}>{option.label}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -643,72 +637,35 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         <View style={styles.dropdownContainerFlex}>
           <TouchableOpacity
             style={[
-              styles.dropdownButton,
-              {
-                backgroundColor: (selectedYear !== String(new Date().getFullYear())) ? '#3B82F6' : '#f1f5f9',
-                borderRadius: 10,
-                borderWidth: 1.5,
-                borderColor: (selectedYear !== String(new Date().getFullYear())) ? '#2563EB' : '#bae6fd',
-                flexDirection: 'row',
-                alignItems: 'center',
-                shadowColor: (selectedYear !== String(new Date().getFullYear())) ? '#3B82F6' : 'transparent',
-                shadowOpacity: 0.1,
-                shadowRadius: 4,
-              }
+              styles.modernFilterButton as any,
+              (selectedYear !== String(new Date().getFullYear())) && styles.modernFilterButtonActive
             ]}
             onPress={() => setShowYearDropdown(!showYearDropdown)}
             disabled={loading}
-            accessibilityRole="button"
-            accessible={true}
-            {...(isWeb ? { 'aria-label': 'Select Year' } : {})}
           >
-            <Text style={{ fontSize: 15, marginRight: 6 }}>🗓️</Text>
             <Text style={[
-              styles.dropdownButtonText,
-              { color: (selectedYear !== String(new Date().getFullYear())) ? '#FFFFFF' : '#0369a1' }
+              styles.modernFilterButtonText as any,
+              (selectedYear !== String(new Date().getFullYear())) && styles.modernFilterButtonTextActive
             ]}>
               {selectedYear || 'Year'}
             </Text>
-            <Text style={[
-              styles.dropdownIcon, 
-              { color: (selectedYear !== String(new Date().getFullYear())) ? '#FFFFFF' : '#0ea5e9' }
-            ]}>▼</Text>
           </TouchableOpacity>
           {showYearDropdown && (
-            <Modal
-              transparent={true}
-              visible={showYearDropdown}
-              animationType="fade"
-              onRequestClose={() => setShowYearDropdown(false)}
-            >
-              <TouchableOpacity
-                style={styles.modalOverlay}
-                activeOpacity={1}
-                onPress={() => setShowYearDropdown(false)}
-              >
+            <Modal transparent={true} visible={showYearDropdown} animationType="fade" onRequestClose={() => setShowYearDropdown(false)}>
+              <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowYearDropdown(false)}>
                 <View style={styles.modalContent}>
+                  <Text style={styles.modalHeaderTitle as any}>Select Year</Text>
                   <FlatList
                     data={yearOptions}
                     keyExtractor={(item) => item.value}
                     renderItem={({ item: option }) => (
                       <TouchableOpacity
-                        style={[
-                          styles.modalOption,
-                          selectedYear === option.value && { backgroundColor: '#3b82f6' }
-                        ]}
+                        style={[styles.modalOption, selectedYear === option.value && { backgroundColor: '#3b82f6' }]}
                         onPress={() => handleYearSelect(option.value)}
-                        accessibilityRole="button"
-                        accessible={true}
-                        {...(isWeb ? { 'aria-label': option.label } : {})}
                       >
-                        <Text style={[
-                          styles.modalOptionText,
-                          selectedYear === option.value && { color: '#ffffff', fontWeight: 'bold' }
-                        ]}>{option.label}</Text>
+                        <Text style={[styles.modalOptionText, selectedYear === option.value && { color: '#ffffff', fontWeight: 'bold' }]}>{option.label}</Text>
                       </TouchableOpacity>
                     )}
-                    initialNumToRender={3}
-                    windowSize={3}
                     style={{ flexGrow: 0 }}
                   />
                 </View>
@@ -719,148 +676,81 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
       </View>
 
       {/* Second Row: Status + View Mode + Add Button */}
-      <View style={styles.secondRow}>
-        {/* Status Dropdown (Available for all roles except where redundant) */}
-        <View style={styles.dropdownContainerFlex}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        {/* Status Dropdown */}
+        <View style={{ flex: 1.5 }}>
           <TouchableOpacity
             style={[
-              styles.dropdownButton,
-              {
-                backgroundColor: selectedStatus !== '' ? '#F59E0B' : '#fef3c7',
-                borderRadius: 10,
-                borderWidth: 1.5,
-                borderColor: selectedStatus !== '' ? '#D97706' : '#fde68a',
-                flexDirection: 'row',
-                alignItems: 'center',
-                shadowColor: selectedStatus !== '' ? '#F59E0B' : 'transparent',
-                shadowOpacity: 0.1,
-                shadowRadius: 4,
-              }
+              styles.modernFilterButton as any,
+              selectedStatus !== '' && { backgroundColor: '#fef3c7', borderColor: '#f59e0b' }
             ]}
             onPress={() => setShowStatusDropdown(!showStatusDropdown)}
             disabled={loading}
-            accessibilityRole="button"
-            accessible={true}
-            {...(isWeb ? { 'aria-label': 'Select Status' } : {})}
           >
-            <Text style={{ fontSize: 15, marginRight: 7 }}>
-              {selectedStatus === 'PENDING' ? '⏳' : selectedStatus === 'COMPLETED' ? '✅' : selectedStatus === 'APPROVED' ? '🟢' : selectedStatus === 'REJECTED' ? '❌' : '🔎'}
-            </Text>
+            <Activity size={14} {...({ color: selectedStatus !== '' ? '#d97706' : '#475569' } as any)} style={{ marginRight: 8 }} />
             <Text style={[
-              styles.dropdownButtonText, 
-              { color: selectedStatus !== '' ? '#FFFFFF' : '#a16207', textTransform: 'uppercase' }
+              styles.modernFilterButtonText as any,
+              selectedStatus !== '' && { color: '#d97706', fontWeight: 'bold' }
             ]}>
               {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'All Status'}
             </Text>
-            <Text style={[
-              styles.dropdownIcon, 
-              { color: selectedStatus !== '' ? '#FFFFFF' : '#f59e0b' }
-            ]}>▼</Text>
           </TouchableOpacity>
           {showStatusDropdown && (
-            <Modal
-              transparent={true}
-              visible={showStatusDropdown}
-              animationType="fade"
-              onRequestClose={() => setShowStatusDropdown(false)}
-            >
+            <Modal transparent={true} visible={showStatusDropdown} animationType="fade" onRequestClose={() => setShowStatusDropdown(false)}>
               <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowStatusDropdown(false)}>
-                <View style={styles.modalContent}>
-                  {statusOptions.map((option) => (
-                    <TouchableOpacity
-                      key={option.value}
-                      style={[
-                        styles.modalOption,
-                        selectedStatus === option.value && { backgroundColor: '#3b82f6' }
-                      ]}
-                      onPress={() => handleStatusSelect(option.value)}
-                      accessibilityRole="button"
-                      accessible={true}
-                      {...(isWeb ? { 'aria-label': option.label } : {})}
-                    >
-                      <Text style={[
-                        styles.modalOptionText,
-                        selectedStatus === option.value && { color: '#ffffff', fontWeight: 'bold' }
-                      ]}>{option.label}</Text>
-                    </TouchableOpacity>
-                  ))}
+                <View style={[styles.modalContent, { maxHeight: 400 }]}>
+                  <Text style={styles.modalHeaderTitle as any}>Select Status</Text>
+                  <FlatList
+                    data={statusOptions}
+                    keyExtractor={(item) => item.value}
+                    renderItem={({ item: option }) => (
+                      <TouchableOpacity
+                        key={option.value}
+                        style={[styles.modalOption, selectedStatus === option.value && { backgroundColor: '#3b82f6' }]}
+                        onPress={() => handleStatusSelect(option.value)}
+                      >
+                        <Text style={[styles.modalOptionText, selectedStatus === option.value && { color: '#ffffff', fontWeight: 'bold' }]}>{option.label}</Text>
+                      </TouchableOpacity>
+                    )}
+                  />
                 </View>
               </TouchableOpacity>
             </Modal>
           )}
         </View>
 
-        {/* View Mode Toggle (Card vs Calendar) */}
+        {/* View Mode Toggle */}
         {onViewModeChange && (
-          <View style={styles.dropdownContainerFlex}>
+          <View style={{ flexDirection: 'row', backgroundColor: '#f1f5f9', borderRadius: 10, padding: 3, flex: 2 }}>
             <TouchableOpacity
+              onPress={() => handleViewModeChange('card')}
               style={[
-                styles.dropdownButton,
-                {
-                  backgroundColor: '#f1f5f9',
-                  borderRadius: 10,
-                  borderWidth: 1.5,
-                  borderColor: '#cbd5e1',
-                  flexDirection: 'row',
-                  alignItems: 'center'
-                }
+                styles.viewToggleSegment as any,
+                viewMode === 'card' && styles.viewToggleSegmentActive
               ]}
-              onPress={() => setShowViewModeDropdown(!showViewModeDropdown)}
-              accessibilityRole="button"
-              accessible={true}
-              {...(isWeb ? { 'aria-label': `Current view: ${viewMode === 'card' ? 'Card View' : 'Calendar View'}` } : {})}
             >
-              <Text style={{ fontSize: 15, marginRight: 6 }}>{viewMode === 'card' ? '📇' : '📅'}</Text>
-              <Text style={styles.dropdownButtonText}>
-                {viewMode === 'card' ? 'Card View' : 'Calendar View'}
-              </Text>
-              <Text style={[styles.dropdownIcon, { color: '#64748b' }]}>▼</Text>
+              <Text style={[styles.viewToggleSegmentText as any, viewMode === 'card' && styles.viewToggleSegmentTextActive]}>Card</Text>
             </TouchableOpacity>
-            {showViewModeDropdown && (
-              <Modal transparent={true} visible={showViewModeDropdown} animationType="fade" onRequestClose={() => setShowViewModeDropdown(false)}>
-                <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowViewModeDropdown(false)}>
-                  <View style={styles.modalContent}>
-                    <TouchableOpacity
-                      style={styles.modalOption}
-                      onPress={() => { handleViewModeChange('card'); setShowViewModeDropdown(false); }}
-                      accessibilityRole="button"
-                      accessible={true}
-                      {...(isWeb ? { 'aria-label': 'Select Card View' } : {})}
-                    >
-                      <Text style={[styles.modalOptionText, viewMode === 'card' && { color: '#3B82F6', fontWeight: 'bold' }]}>Card View</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.modalOption}
-                      onPress={() => { handleViewModeChange('calendar'); setShowViewModeDropdown(false); }}
-                      accessibilityRole="button"
-                      accessible={true}
-                      {...(isWeb ? { 'aria-label': 'Select Calendar View' } : {})}
-                    >
-                      <Text style={[styles.modalOptionText, viewMode === 'calendar' && { color: '#3B82F6', fontWeight: 'bold' }]}>Calendar View</Text>
-                    </TouchableOpacity>
-                  </View>
-                </TouchableOpacity>
-              </Modal>
-            )}
+            <TouchableOpacity
+              onPress={() => handleViewModeChange('calendar')}
+              style={[
+                styles.viewToggleSegment as any,
+                viewMode === 'calendar' && styles.viewToggleSegmentActive
+              ]}
+            >
+              <Text style={[styles.viewToggleSegmentText as any, viewMode === 'calendar' && styles.viewToggleSegmentTextActive]}>Calendar</Text>
+            </TouchableOpacity>
           </View>
         )}
 
-        {/* Add Button (Staff side fallback) */}
-        {isStaffRole && onCreateAppointment && (
-          <View style={styles.dropdownContainerFlex}>
-            <TouchableOpacity
-              style={[
-                styles.createButton,
-                { backgroundColor: '#10b981', borderRadius: 10, height: 40, justifyContent: 'center' }
-              ]}
-              onPress={onCreateAppointment}
-              accessibilityRole="button"
-              accessible={true}
-              {...(isWeb ? { 'aria-label': 'Add Booking' } : {})}
-            >
-              <Text style={styles.createButtonLabel}>Add Booking</Text>
-            </TouchableOpacity>
-          </View>
+        {/* Add Button */}
+        {onCreateAppointment && (
+          <TouchableOpacity
+            style={styles.modernAddButton as any}
+            onPress={onCreateAppointment}
+          >
+            <Plus size={18} {...({ color: '#fff', strokeWidth: 3 } as any)} />
+          </TouchableOpacity>
         )}
       </View>
 
@@ -890,7 +780,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
           <Text style={{ color: '#fff', fontSize: 37, lineHeight: 40, fontWeight: '900' }}>+</Text>
         </TouchableOpacity>
       )}
-    </View>
+    </SafeGradient>
   );
 }, (prevProps, nextProps) => {
   // Custom comparison - prevent re-renders when props haven't actually changed
@@ -1134,5 +1024,71 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#FFFFFF',
     fontWeight: '600',
+  },
+  modernFilterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  modernFilterButtonActive: {
+    backgroundColor: '#3b82f6',
+    borderColor: '#2563eb',
+  },
+  modernFilterButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  modernFilterButtonTextActive: {
+    color: '#ffffff',
+  },
+  modalHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#1e293b',
+    textAlign: 'center',
+    marginBottom: 12,
+    paddingTop: 8,
+  },
+  viewToggleSegment: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  viewToggleSegmentActive: {
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  viewToggleSegmentText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  viewToggleSegmentTextActive: {
+    color: '#3b82f6',
+  },
+  modernAddButton: {
+    backgroundColor: '#3b82f6',
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#3b82f6',
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
 });

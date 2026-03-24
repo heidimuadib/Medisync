@@ -145,6 +145,11 @@ export default function StaffAppointmentScreen() {
         updateAppointment(staffAppointment.id, { status: AppointmentStatus.CANCELLED } as any);
         refreshAppointments();
         break;
+      case 'reschedule':
+        // For now, trigger basic reschedule status update
+        await updateStatusWithConfirmation(staffAppointment, AppointmentStatus.RESCHEDULED);
+        refreshAppointments();
+        break;
       case 'details':
         handleAppointmentPress(staffAppointment);
         break;
@@ -153,7 +158,7 @@ export default function StaffAppointmentScreen() {
         refreshAppointments();
         break;
     }
-  }, [approveAppointment, rejectWithReason, cancelWithReason, addNotesWithInput, handleAppointmentPress, refreshAppointments, showToast, updateAppointment]);
+  }, [approveAppointment, rejectWithReason, cancelWithReason, addNotesWithInput, handleAppointmentPress, refreshAppointments, showToast, updateAppointment, updateStatusWithConfirmation]);
 
   const handleStatusUpdate = useCallback(async (appointmentId: string, newStatus: string, reason?: string) => {
     console.log('🔵 handleStatusUpdate triggered:', { appointmentId, newStatus, reason });

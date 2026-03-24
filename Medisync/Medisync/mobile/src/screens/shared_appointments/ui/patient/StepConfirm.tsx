@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { Doctor } from '../../types/appointment.types';
 import { appointmentTheme } from '../../theme';
 
@@ -75,9 +75,14 @@ const StepConfirm: React.FC<StepConfirmProps> = ({
           onPress={onConfirm}
           disabled={loading}
         >
-          <Text style={styles.confirmButtonText}>
-            {loading ? 'Booking...' : 'Confirm Booking'}
-          </Text>
+          {loading ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ActivityIndicator size="small" color="#fff" />
+              <Text style={styles.confirmButtonText}>Booking...</Text>
+            </View>
+          ) : (
+            <Text style={styles.confirmButtonText}>Confirm Booking</Text>
+          )}
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>

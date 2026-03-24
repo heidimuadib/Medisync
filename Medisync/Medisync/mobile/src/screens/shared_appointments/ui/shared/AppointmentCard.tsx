@@ -265,6 +265,7 @@ const AppointmentCard: React.FC<AppointmentCardProps> = ({
           actions.push({ key: 'approve', label: 'Approve', type: 'primary' });
           actions.push({ key: 'reject', label: 'Reject', type: 'secondary' });
         } else if ([AppointmentStatus.APPROVED, AppointmentStatus.SCHEDULED, AppointmentStatus.RESCHEDULED].includes(appointment.status)) {
+          actions.push({ key: 'reschedule', label: 'Reschedule', type: 'primary' });
           actions.push({ key: 'cancel', label: 'Cancel', type: 'secondary' });
         }
         actions.push({ key: 'details', label: 'Details', type: 'ghost' });

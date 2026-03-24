@@ -61,10 +61,10 @@ const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = ({
       case 'APPROVED':
         return [
           {
-            label: 'Mark Complete',
-            icon: 'check-circle',
+            label: 'Reschedule',
+            icon: 'schedule',
             variant: 'primary',
-            onPress: () => onStatusUpdate(appointment.id, 'COMPLETED'),
+            onPress: () => onStatusUpdate(appointment.id, 'RESCHEDULED'),
             isLoading,
           },
           {

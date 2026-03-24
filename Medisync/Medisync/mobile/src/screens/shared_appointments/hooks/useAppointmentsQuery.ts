@@ -407,6 +407,9 @@ export function useAppointmentsQuery(
     return [...optimisticOnly, ...updatedServerAppointments].filter(matchesFilters);
   }, [serverAppointments, contextAppointments, filters]);
 
+  // Ref to hold the last valid stable stats to prevent flicker during filter transitions
+  const lastStableStatsRef = useRef<AppointmentStats | null>(null);
+
   // Get stats from latest page or cache
   const stats = useMemo(() => {
     // Determine source of truth for raw counts
@@ -416,6 +419,10 @@ export function useAppointmentsQuery(
     } else if (cachedData?.stats) {
       baseStats = { ...cachedData.stats };
     } else {
+      // No data yet - return last known stable stats if they exist (prevents flicker to 0)
+      if (lastStableStatsRef.current) {
+        return lastStableStatsRef.current;
+      }
       baseStats = {
         total: 0, scheduled: 0, completed: 0, cancelled: 0, noShow: 0,
         inProgress: 0, pending: 0, approved: 0, rejected: 0, todayCount: 0,
@@ -433,7 +440,17 @@ export function useAppointmentsQuery(
       return aptDate >= filters.dateFrom && aptDate <= filters.dateTo;
     };
 
+    // Only process RECENT context appointments (max 30 seconds old) to prevent
+    // stale socket events from corrupting stats counts
+    const now = Date.now();
+    const MAX_CONTEXT_AGE_MS = 30000; // 30 seconds
+
     contextAppointments.forEach(contextApt => {
+      // Skip stale context entries - they'll be cleared on next refresh
+      if (contextApt._timestamp && (now - contextApt._timestamp) > MAX_CONTEXT_AGE_MS) {
+        return;
+      }
+
       const serverApt = serverMap.get(contextApt.id);
 
       // If we have an override on an existing server appointment, adjust counts
@@ -463,6 +480,12 @@ export function useAppointmentsQuery(
         }
       }
     });
+
+    // Only update the stable ref if we have meaningful data (total > 0 or we got real server data)
+    const hasRealData = (query.data?.pages && query.data.pages.length > 0) || (cachedData?.stats);
+    if (hasRealData && baseStats.total >= 0) {
+      lastStableStatsRef.current = baseStats;
+    }
 
     return baseStats;
   }, [query.data, cachedData, contextAppointments, serverAppointments, filters]);

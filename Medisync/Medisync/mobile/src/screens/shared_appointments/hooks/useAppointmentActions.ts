@@ -433,6 +433,7 @@ export const useAppointmentManagement = (userRole: UserRole) => {
           case AppointmentStatus.SCHEDULED:
           case AppointmentStatus.APPROVED:
             availableActions.push(
+              { key: 'reschedule', label: 'Reschedule', action: () => {/* Implement reschedule modal */} },
               { key: 'cancel', label: 'Cancel', action: () => cancelWithReason(appointment) },
               { key: 'notes', label: 'Add Notes', action: () => addNotesWithInput(appointment) }
             );

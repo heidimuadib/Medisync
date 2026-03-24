@@ -134,7 +134,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 export default function SecurityScreen() {
-  const navigation = useNavigation();
+  const navigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
   const { user } = useAuth();
   
   // State
@@ -255,7 +255,7 @@ export default function SecurityScreen() {
         style={styles.headerGradient}
       >
         <View style={styles.headerBar}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => navigation ? navigation.goBack() : window.history.back()}>
             <Ionicons name="arrow-back" size={22} color="#fff" />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>

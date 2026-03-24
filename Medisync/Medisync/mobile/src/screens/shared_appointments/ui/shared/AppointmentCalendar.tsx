@@ -9,6 +9,7 @@ interface AppointmentCalendarProps {
   loading?: boolean;
   currentMonth?: number;
   currentYear?: number;
+  noContainer?: boolean;
 }
 
 interface CalendarDay {
@@ -25,6 +26,7 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
   loading = false,
   currentMonth = new Date().getMonth(),
   currentYear = new Date().getFullYear(),
+  noContainer = false,
 }) => {
   const { width: screenWidth } = useWindowDimensions();
   const isLargeScreen = screenWidth >= 1024;
@@ -165,7 +167,7 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, noContainer && styles.noContainer]}>
       {/* Day Names Header */}
       <View style={styles.dayNamesRow}>
         {dayNames.map((dayName) => (
@@ -282,6 +284,15 @@ const styles = StyleSheet.create({
     elevation: 8,
     borderWidth: 1,
     borderColor: '#F1F5F9',
+  },
+  noContainer: {
+    marginHorizontal: 0,
+    marginVertical: 0,
+    borderRadius: 0,
+    borderWidth: 0,
+    shadowOpacity: 0,
+    elevation: 0,
+    backgroundColor: 'transparent',
   },
   loadingContainer: {
     flex: 1,

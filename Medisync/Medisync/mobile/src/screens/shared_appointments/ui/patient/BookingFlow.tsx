@@ -302,6 +302,8 @@ export const BookingFlow: React.FC<Props> = ({
   ];
 
   const handleConfirmBooking = async () => {
+    // Prevent double-submission (guard against rapid taps before React re-renders)
+    if (submitting) return;
     try {
       await submit(); // Or your actual async booking
     } catch (err) {

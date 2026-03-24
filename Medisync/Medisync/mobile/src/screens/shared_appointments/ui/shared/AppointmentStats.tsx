@@ -14,6 +14,30 @@ import {
   Activity
 } from 'lucide-react-native';
 
+// Safe gradient wrapper
+let LinearGradientComponent: React.ComponentType<any> | null = null;
+try {
+  LinearGradientComponent = require('expo-linear-gradient').LinearGradient;
+} catch (e) {
+  LinearGradientComponent = null;
+}
+
+const SafeGradient = ({ colors, style, children, start, end, ...props }: any) => {
+  if (Platform.OS === 'web' && LinearGradientComponent) {
+    return (
+      <LinearGradientComponent colors={colors} start={start} end={end} style={style} {...props}>
+        {children}
+      </LinearGradientComponent>
+    );
+  }
+  // Fallback to solid color on native if gradient fails
+  return (
+    <View style={[style, { backgroundColor: colors[0] || '#1e40af' }]}>
+      {children}
+    </View>
+  );
+};
+
 interface AppointmentStatsProps {
   stats: AppointmentStatsType;
   loading?: boolean;
@@ -275,65 +299,44 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
               return (
                 <TouchableOpacity
                   key={index}
-                  activeOpacity={0.8}
+                  activeOpacity={0.85}
                   onPress={() => onStatPress && onStatPress(item.key)}
-                  style={[
-                    styles.staffStatItemCompact,
-                    { width: '24%' }
-                  ]}
+                  style={[{ width: '23.5%' }]}
                 >
-                  <View style={[
-                    styles.staffStatCardCompact,
-                    {
-                      backgroundColor: '#f8fafc',
-                      borderRadius: 12,
-                      paddingVertical: 6,
-                      paddingHorizontal: 2,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderWidth: 1.5,
-                      borderColor: isActive ? item.color : '#eef2f6',
-                      minHeight: 68,
-                      // Subtle lift for active tab
-                      shadowColor: isActive ? item.color : 'transparent',
-                      shadowOpacity: isActive ? 0.1 : 0,
-                      shadowRadius: 6,
-                      elevation: isActive ? 2 : 0,
-                    }
-                  ]}>
-                    <View style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 7,
-                      backgroundColor: item.bgColor,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginBottom: 2,
-                    }}>
-                      <IconComponent size={13} color={item.color} strokeWidth={2.5} />
+                  <SafeGradient
+                    colors={isActive ? [item.color, item.color + 'E6'] : ['#ffffff', '#f8fafc']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={[
+                      styles.patientModernCard,
+                      {
+                        borderColor: isActive ? 'transparent' : '#f1f5f9',
+                        borderWidth: isActive ? 0 : 1.5,
+                        shadowColor: isActive ? item.color : '#94a3b8',
+                        shadowOpacity: isActive ? 0.35 : 0.08,
+                        elevation: isActive ? 8 : 2,
+                      }
+                    ]}
+                  >
+                    <View style={[
+                      styles.patientModernIconWrap,
+                      { backgroundColor: isActive ? 'rgba(255,255,255,0.25)' : item.bgColor }
+                    ]}>
+                      <IconComponent size={16} color={isActive ? '#ffffff' : item.color} strokeWidth={isActive ? 2.5 : 2} />
                     </View>
-                    <Text style={{
-                      color: isActive ? item.color : '#0f172a',
-                      fontSize: 15,
-                      fontWeight: '900',
-                      letterSpacing: -0.2,
-                      lineHeight: 18,
-                      marginBottom: 1,
-                    }}>
+                    <Text style={[
+                      styles.patientModernValue,
+                      { color: isActive ? '#ffffff' : '#0f172a' }
+                    ]}>
                       {item.value}
                     </Text>
-                    <Text style={{
-                      fontSize: 8,
-                      fontWeight: '800',
-                      color: isActive ? item.color : '#94a3b8',
-                      textTransform: 'uppercase',
-                      letterSpacing: 0,
-                      textAlign: 'center',
-                      lineHeight: 9,
-                    }}>
+                    <Text style={[
+                      styles.patientModernLabel,
+                      { color: isActive ? 'rgba(255,255,255,0.9)' : '#64748b' }
+                    ]}>
                       {item.label}
                     </Text>
-                  </View>
+                  </SafeGradient>
                 </TouchableOpacity>
               )
             })}
@@ -852,29 +855,35 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 0,
   },
-  patientPremiumCard: {
-    // This is now redundant as we use staff-inspired inline styles for precision
-    flex: 1,
+  patientModernCard: {
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
+    minHeight: 88,
   },
-  patientPremiumIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+  patientModernIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
   },
-  patientPremiumValue: {
-    fontSize: 18,
+  patientModernValue: {
+    fontSize: 16,
     fontWeight: '900',
-    marginBottom: 0,
     letterSpacing: -0.5,
+    marginBottom: 2,
   },
-  patientPremiumLabel: {
-    fontSize: 10,
-    fontWeight: '700',
+  patientModernLabel: {
+    fontSize: 9,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0,
+    letterSpacing: 0.5,
     textAlign: 'center',
   },
   // Unified Modal styles
