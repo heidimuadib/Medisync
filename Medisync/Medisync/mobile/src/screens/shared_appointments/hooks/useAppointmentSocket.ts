@@ -96,9 +96,14 @@ export const useAppointmentSocket = (onRefresh?: () => void) => {
 
   const handleStaffAppointmentCreated = useCallback((data: any) => {
     console.log('🔥 Staff created appointment:', data);
+    const apt = data.appointment || data;
+    if (apt?.id) {
+      const normalized = getNormalizedApt(apt) || apt;
+      updateAppointment(normalized.id, normalized);
+    }
     contextRefreshAppointments();
     setTimeout(() => onRefresh?.(), 300);
-  }, [contextRefreshAppointments, onRefresh]);
+  }, [contextRefreshAppointments, updateAppointment, onRefresh, getNormalizedApt]);
 
   useEffect(() => {
     if (!socket || !isConnected) return;
