@@ -29,6 +29,7 @@ const allMenuItems: MenuItem[] = [
   { id: 'home', label: 'Home', icon: Home, component: PatientDashboard },
   { id: 'queue', label: 'Queue', icon: Ticket, component: QueueScreen },
   { id: 'appointments', label: 'Appointments', icon: Calendar, component: AppointmentsScreenBaseWeb },
+  { id: 'messages', label: 'Messages', icon: MessageCircle, component: MessagesScreen },
   { id: 'profile', label: 'Profile', icon: User, component: ProfileScreen },
 ];
 
@@ -79,15 +80,15 @@ function NavigatorInner() {
 
   return (
     <div className="navigator-container">
-      {/* Top Navigation Bar - Now shown on mobile too, but simplified */}
-      <div className={`top-nav ${isMobile ? 'mobile-top-nav' : ''}`}>
-        <div className="top-nav-inner">
-          <div className="top-nav-header">
-            <div className="app-title">MediSync</div>
-            {!isMobile && <div className="app-subtitle">Patient Portal</div>}
-          </div>
+      {/* Top Navigation Bar - Now hidden on mobile to save space and meet user request */}
+      {!isMobile && (
+        <div className="top-nav">
+          <div className="top-nav-inner">
+            <div className="top-nav-header">
+              <div className="app-title">MediSync</div>
+              <div className="app-subtitle">Patient Portal</div>
+            </div>
 
-          {!isMobile && (
             <div className="top-nav-menu">
               {allMenuItems.map((item) => {
                 const Icon = item.icon;
@@ -105,29 +106,27 @@ function NavigatorInner() {
                 );
               })}
             </div>
-          )}
 
-          <div className="top-nav-actions" style={{ gap: isMobile ? '8px' : '12px' }}>
-            <div style={{ position: 'relative' }}>
-              <button
-                className="top-nav-action-btn"
-                onClick={() => setShowMessagesDropdown(!showMessagesDropdown)}
-              >
-                <span className="top-nav-action-inner">
-                  <MessageCircle size={isMobile ? 18 : 20} {...({ color: '#050505' } as any)} />
-                  {totalUnreadCountVal > 0 && (
-                    <span className="top-nav-badge">
-                      {totalUnreadCountVal > 99 ? '99+' : totalUnreadCountVal}
-                    </span>
-                  )}
-                </span>
-              </button>
-              {showMessagesDropdown && (
-                <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
-              )}
-            </div>
-            
-            {!isMobile && (
+            <div className="top-nav-actions" style={{ gap: '12px' }}>
+              <div style={{ position: 'relative' }}>
+                <button
+                  className="top-nav-action-btn"
+                  onClick={() => setShowMessagesDropdown(!showMessagesDropdown)}
+                >
+                  <span className="top-nav-action-inner">
+                    <MessageCircle size={20} {...({ color: '#050505' } as any)} />
+                    {totalUnreadCountVal > 0 && (
+                      <span className="top-nav-badge">
+                        {totalUnreadCountVal > 99 ? '99+' : totalUnreadCountVal}
+                      </span>
+                    )}
+                  </span>
+                </button>
+                {showMessagesDropdown && (
+                  <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
+                )}
+              </div>
+              
               <button
                 className="top-nav-action-btn"
                 onClick={() => {
@@ -138,30 +137,27 @@ function NavigatorInner() {
                   <Bell size={20} {...({ color: '#050505' } as any)} />
                 </span>
               </button>
-            )}
 
-            <button
-              className="top-nav-profile"
-              style={isMobile ? { padding: '4px' } : {}}
-              onClick={() => setActiveScreen('profile' as any)}
-            >
-              <div className="top-nav-avatar" style={isMobile ? { width: '28px', height: '28px' } : {}}>
-                {profilePictureUrl ? (
-                  <img src={profilePictureUrl} alt={displayName} />
-                ) : (
-                  <span className="top-nav-avatar-initial" style={isMobile ? { fontSize: '12px' } : {}}>{profileInitial}</span>
-                )}
-              </div>
-              {!isMobile && (
+              <button
+                className="top-nav-profile"
+                onClick={() => setActiveScreen('profile' as any)}
+              >
+                <div className="top-nav-avatar">
+                  {profilePictureUrl ? (
+                    <img src={profilePictureUrl} alt={displayName} />
+                  ) : (
+                    <span className="top-nav-avatar-initial">{profileInitial}</span>
+                  )}
+                </div>
                 <div className="top-nav-profile-texts">
                   <span className="top-nav-profile-label">Profile</span>
                   <span className="top-nav-profile-name">{displayName}</span>
                 </div>
-              )}
-            </button>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Main Content */}
       <div className={`main ${isMobile ? `mobile-main ${activeScreen === 'chat' ? 'chat-mode' : ''}` : 'desktop-main'}`}>
@@ -181,7 +177,7 @@ function NavigatorInner() {
               >
                 <span className="bottom-nav-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
                   <Icon size={20} {...({ color: activeScreen === item.id ? '#3b82f6' : '#64748b' } as any)} />
-                  {item.id === 'home' && totalUnreadCountVal > 0 && (
+                  {(item.id === 'home' || item.id === 'messages') && totalUnreadCountVal > 0 && (
                     <span className="bottom-nav-badge">
                       {totalUnreadCountVal > 99 ? '99+' : totalUnreadCountVal}
                     </span>
