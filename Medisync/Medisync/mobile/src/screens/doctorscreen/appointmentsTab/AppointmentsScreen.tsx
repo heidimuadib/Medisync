@@ -229,16 +229,8 @@ export default function AppointmentsScreen() {
       )}
       <View style={Platform.OS === 'web' ? styles.webOuter : styles.nativeOuter}>
         <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
-          {/* ── Header & Stats Wrapper ── */}
+          {/* ── Stats Wrapper ── */}
           <View style={styles.headerStatsContainer}>
-            {/* ── Header ── */}
-            <View style={styles.pageHeader}>
-              <View>
-                <Text style={styles.pageTitle}>Appointments</Text>
-                <Text style={styles.pageSubtitle}>View and manage your patient schedule</Text>
-              </View>
-            </View>
-
             {/* Stats Overview */}
             <AppointmentStats
               stats={stats}
@@ -418,6 +410,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     paddingHorizontal: 0,
     paddingBottom: 2,
+    marginHorizontal: 14,
     zIndex: 10,
   },
   scrollableContent: {
