@@ -83,7 +83,6 @@ export const getStockoutsReport = async (req: Request, res: Response) => {
       LEFT JOIN inventory_stock_items si ON p.id = si.product_id
       LEFT JOIN inventory_suppliers s ON p.supplier_id = s.id
       WHERE p.is_active = true
-        AND COALESCE(SUM(si.quantity_on_hand), 0) <= p.reorder_point
     `;
 
     const params: any[] = [];
@@ -101,7 +100,9 @@ export const getStockoutsReport = async (req: Request, res: Response) => {
       paramIndex++;
     }
 
-    query += ` GROUP BY p.id, p.brand_name, p.category, p.reorder_point, s.name ORDER BY current_stock ASC`;
+    query += ` GROUP BY p.id, p.brand_name, p.category, p.reorder_point, s.name 
+               HAVING COALESCE(SUM(si.quantity_on_hand), 0) <= p.reorder_point 
+               ORDER BY current_stock ASC`;
 
     const { rows } = await pool.query(query, params);
 
@@ -133,7 +134,7 @@ export const getExpiryReport = async (req: Request, res: Response) => {
         si.next_expiry as expiry_date,
         si.quantity_on_hand as current_stock,
         s.name as supplier,
-        EXTRACT(DAY FROM (si.next_expiry - CURRENT_DATE)) as days_to_expiry,
+        (si.next_expiry - CURRENT_DATE) as days_to_expiry,
         CASE 
           WHEN si.next_expiry < CURRENT_DATE THEN 'Expired'
           WHEN si.next_expiry < CURRENT_DATE + INTERVAL '30 days' THEN 'High'
