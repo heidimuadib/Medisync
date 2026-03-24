@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity, RefreshControl, Alert, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal, TouchableOpacity, RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, AlertCircle } from 'lucide-react-native';
@@ -645,18 +645,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   };
 
   const handleLeave = () => {
-    if (Platform.OS === 'web') { 
-      setShowLeaveConfirmModal(true); 
-    } else {
-      Alert.alert(
-        isStaffMode ? 'Remove Patient' : 'Leave Queue', 
-        isStaffMode ? 'Are you sure you want to remove this patient from the queue?' : 'Are you sure you want to leave the queue? You will lose your position.', 
-        [
-          { text: 'Cancel', style: 'cancel' }, 
-          { text: isStaffMode ? 'Remove' : 'Leave', style: 'destructive', onPress: () => executeLeaveQueue() }
-        ]
-      );
-    }
+    setShowLeaveConfirmModal(true); 
   };
 
   const handleConfirmLeave = () => {
@@ -734,12 +723,14 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                       key={`serving-${selectedDoctor?.id || 'unknown'}`}
                       nowServing={effectiveStatus?.nowServing || publicServing || undefined}
                       consultationStartTime={effectiveStatus?.nowServingConsultationStartTime}
+                      containerStyle={{ marginHorizontal: 16 }}
                     />
 
                     <NextAndUpcomingPublicCard
                       key={`public-queue-${selectedDoctor?.id || 'unknown'}`}
                       doctorId={String((selectedDoctor as any)?.userid || (selectedDoctor as any)?.userId || (selectedDoctor as any)?.doctorId || selectedDoctor?.id)}
                       lastUpdate={lastUpdate}
+                      containerStyle={{ marginHorizontal: 16 }}
                     />
 
                     <MyQueueCard
@@ -757,6 +748,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                       otherDoctorName={otherDoctorName}
                       isStaffMode={isStaffMode}
                       isLoading={(!!pendingAction) || actionLoading}
+                      containerStyle={{ marginHorizontal: 16 }}
                     />
                   </>
                 )}
@@ -811,7 +803,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         onCompleteProfile={navigateToProfileCompletion}
       />
 
-      {/* Leave Queue Confirmation Modal (Web) */}
+      {/* Leave Queue Confirmation Modal (Premium UI for all platforms) */}
       <Modal
         visible={showLeaveConfirmModal}
         transparent={true}
@@ -819,32 +811,40 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         onRequestClose={() => setShowLeaveConfirmModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>🚪 Leave Queue</Text>
-            </View>
-            <View style={styles.modalBody}>
-              <Text style={styles.modalMessage}>
-                Are you sure you want to leave the queue? You will lose your position and need to join again.
+          <View style={styles.premiumModalContainer}>
+            <View style={styles.premiumModalHeader}>
+              <View style={[styles.premiumModalIconContainer, { backgroundColor: '#fef2f2' }]}>
+                <AlertCircle size={28} {...({ color: "#ef4444" } as any)} />
+              </View>
+              <Text style={styles.premiumModalTitle}>
+                {isStaffMode ? 'Remove Patient' : 'Leave Queue'}
+              </Text>
+              <Text style={styles.premiumModalSubtitle}>
+                {isStaffMode 
+                  ? 'Are you sure you want to remove this patient from the queue?' 
+                  : 'Are you sure you want to leave? You will lose your current position in line.'}
               </Text>
             </View>
-            <View style={styles.modalFooterRow}>
-              <TouchableOpacity
-                style={styles.modalButtonCancel}
+
+            <View style={styles.premiumModalActions}>
+              <TouchableOpacity 
+                style={[styles.premiumModalButton, styles.premiumCancelButton]} 
                 onPress={() => setShowLeaveConfirmModal(false)}
                 disabled={pendingAction === 'leave'}
               >
-                <Text style={styles.modalButtonCancelText}>Cancel</Text>
+                <Text style={styles.premiumCancelButtonText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButtonDestructive, pendingAction === 'leave' && { opacity: 0.7 }]}
+              <TouchableOpacity 
+                style={[styles.premiumModalButton, styles.premiumConfirmButton, { backgroundColor: '#ef4444' }, pendingAction === 'leave' && { opacity: 0.7 }]} 
                 onPress={handleConfirmLeave}
                 disabled={pendingAction === 'leave'}
               >
                 {pendingAction === 'leave' ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (
-                  <Text style={styles.modalButtonText}>Leave Queue</Text>
+                  <Text style={styles.premiumConfirmButtonText}>
+                    {isStaffMode ? 'Remove' : 'Leave Queue'}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -1058,7 +1058,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 16,
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 440,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
@@ -1164,5 +1164,80 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 12,
     fontWeight: '600',
+  },
+  // Premium Modal Styles
+  premiumModalContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 24,
+    width: '90%',
+    maxWidth: 440,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 20,
+  },
+  premiumModalHeader: {
+    paddingTop: 32,
+    paddingHorizontal: 24,
+    paddingBottom: 24,
+    alignItems: 'center',
+  },
+  premiumModalIconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+  },
+  premiumModalTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0f172a',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  premiumModalSubtitle: {
+    fontSize: 14,
+    color: '#64748b',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  premiumModalActions: {
+    flexDirection: 'row',
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+    gap: 12,
+  },
+  premiumModalButton: {
+    flex: 1,
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  premiumCancelButton: {
+    backgroundColor: '#f1f5f9',
+  },
+  premiumConfirmButton: {
+    backgroundColor: '#3b82f6',
+    shadowColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  premiumCancelButtonText: {
+    color: '#64748b',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  premiumConfirmButtonText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

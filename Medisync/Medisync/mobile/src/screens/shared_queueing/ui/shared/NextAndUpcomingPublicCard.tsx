@@ -56,6 +56,7 @@ interface Props {
   highContrast?: boolean;
   onQueueItemPress?: (queueNumber: string | number) => void;
   lastUpdate?: Date | number;
+  containerStyle?: any;
 }
 
 // Error Boundary Component
@@ -171,7 +172,8 @@ const NextAndUpcomingCardComponent = React.memo(({
   retryCount = 0,
   highContrast = false,
   onQueueItemPress,
-  lastUpdate
+  lastUpdate,
+  containerStyle
 }: Props) => {
   // Try to get cached data immediately (synchronous, no flicker)
   const cachedData = useMemo(() => getCachedData(doctorId), [doctorId]);
@@ -351,7 +353,7 @@ const NextAndUpcomingCardComponent = React.memo(({
 
   return (
     <View
-      style={[styles.container, highContrast && { borderColor: themeColors.border, borderWidth: 2 }]}
+      style={[styles.container, highContrast && { borderColor: themeColors.border, borderWidth: 2 }, containerStyle]}
       accessible={true}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="text"

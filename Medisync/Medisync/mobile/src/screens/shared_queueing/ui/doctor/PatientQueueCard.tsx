@@ -75,113 +75,111 @@ export default function PatientQueueCard({ patient, onPress }: PatientQueueCardP
         isCalling ? styles.callingCard : styles.arrivedCard
       ]} 
       onPress={() => onPress(patient)}
-      activeOpacity={0.7}
+      activeOpacity={0.8}
     >
-      {/* Header with Queue Number and Status */}
-      <View style={styles.cardHeader}>
-        <View style={styles.queueNumberContainer}>
-          <Text style={styles.queueNumberLabel}>Queue</Text>
-          <Text style={styles.queueNumber}>MS-{patient.queueNumber || patient.queue_number}</Text>
-        </View>
-        <View style={isCalling ? styles.calledStatusBadge : styles.statusBadge}>
-          <View style={[styles.statusDot, isCalling ? styles.calledStatusDot : styles.arrivedStatusDot]} />
-          <Text style={isCalling ? styles.calledStatusText : styles.statusText}>
-            {isCalling ? 'CALLING' : (isServing ? 'SERVING' : 'ARRIVED')}
-          </Text>
-        </View>
-      </View>
-      
-      {/* Patient Name */}
-      <View style={styles.patientHeaderRow}>
-        <ProfileImage 
-          user={patientData} 
-          size={40} 
-          backgroundColor={isCalling ? '#F97316' : '#059669'}
-          textColor="#FFFFFF"
-          showBorder={true}
-          borderColor={isCalling ? '#FDBA74' : '#34D399'}
-        />
-        <View style={styles.patientHeaderText}>
-          <View style={styles.patientNameRow}>
-            <Text style={styles.patientName} numberOfLines={1}>
-              {patientName}
-            </Text>
-            <View style={[styles.patientTypeBadge, isPrimary ? styles.primaryPatientBadge : styles.dependentPatientBadge]}>
-              <Text style={[styles.patientTypeBadgeText, isPrimary ? styles.primaryPatientBadgeText : styles.dependentPatientBadgeText]}>
-                {isPrimary ? 'Primary' : 'Dependent'}
-              </Text>
+      <View style={styles.contentContainer}>
+        {/* Header with Queue Number and Status */}
+        <View style={styles.cardHeader}>
+          <View style={styles.queueNumberWrapper}>
+            <View style={styles.queueBadge}>
+              <Text style={styles.queueNumberLabel}>Queue No.</Text>
             </View>
+            <Text style={styles.queueNumber}>MS-{patient.queueNumber || patient.queue_number}</Text>
           </View>
-          {!isPrimary && relationship && (
-            <View style={styles.patientMetaRow}>
-              <MaterialIcons name="family-restroom" size={12} color="#8B5CF6" style={styles.metaIcon} />
-              <Text style={styles.patientMetaText} numberOfLines={1}>
-                {getRelationshipLabel(relationship)}
-                {primaryFirstName && primaryLastName ? ` of ${primaryFirstName} ${primaryLastName}` : ''}
+          
+          <View style={isCalling ? styles.calledStatusBadge : styles.statusBadge}>
+            <View style={[styles.statusDot, isCalling ? styles.calledStatusDot : styles.arrivedStatusDot]} />
+            <Text style={isCalling ? styles.calledStatusText : styles.statusText}>
+              {isCalling ? 'CALLING' : (isServing ? 'SERVING' : 'ARRIVED')}
+            </Text>
+          </View>
+        </View>
+        
+        {/* Divider */}
+        <View style={styles.divider} />
+
+        {/* Patient Name & Details */}
+        <View style={styles.patientHeaderRow}>
+          <ProfileImage 
+            user={patientData} 
+            size={48} 
+            backgroundColor={isCalling ? '#FFEDD5' : '#D1FAE5'}
+            textColor={isCalling ? '#C2410C' : '#047857'}
+            showBorder={true}
+            borderColor={isCalling ? '#FDBA74' : '#34D399'}
+          />
+          <View style={styles.patientHeaderText}>
+            <View style={styles.patientNameRow}>
+              <Text style={styles.patientName} numberOfLines={1}>
+                {patientName}
               </Text>
+              <View style={[styles.patientTypeBadge, isPrimary ? styles.primaryPatientBadge : styles.dependentPatientBadge]}>
+                <Text style={[styles.patientTypeBadgeText, isPrimary ? styles.primaryPatientBadgeText : styles.dependentPatientBadgeText]}>
+                  {isPrimary ? 'Primary' : 'Dependent'}
+                </Text>
+              </View>
             </View>
-          )}
-          {(age !== null || !!gender) && (
-            <View style={styles.patientMetaRow}>
+
+            <View style={styles.metaContainer}>
+              {!isPrimary && relationship && (
+                <View style={styles.patientMetaItem}>
+                  <MaterialIcons name="family-restroom" size={14} color="#8B5CF6" style={styles.metaIcon} />
+                  <Text style={styles.patientMetaText} numberOfLines={1}>
+                    {getRelationshipLabel(relationship)}
+                  </Text>
+                </View>
+              )}
               {age !== null && (
                 <View style={styles.patientMetaItem}>
-                  <MaterialIcons name="cake" size={12} color="#F97316" style={styles.metaIcon} />
-                  <Text style={styles.patientMetaText}>
-                    {age} yrs
-                  </Text>
+                  <MaterialIcons name="cake" size={14} color="#F97316" style={styles.metaIcon} />
+                  <Text style={styles.patientMetaText}>{age} yrs</Text>
                 </View>
               )}
               {gender && (
                 <View style={styles.patientMetaItem}>
-                  <MaterialIcons name="wc" size={12} color="#0EA5E9" style={styles.metaIcon} />
+                  <MaterialIcons name="wc" size={14} color="#0EA5E9" style={styles.metaIcon} />
                   <Text style={styles.patientMetaText}>
                     {gender.charAt(0).toUpperCase() + gender.slice(1).toLowerCase()}
                   </Text>
                 </View>
               )}
             </View>
-          )}
-        </View>
-      </View>
-      
-      {/* Patient Type and Reason */}
-      <View style={styles.detailsRow}>
-        <View style={styles.typeBadge}>
-          <MaterialIcons 
-            name={isWalkIn ? "directions-walk" : "event"} 
-            size={14} 
-            color="#64748b" 
-          />
-          <Text style={styles.typeText}>
-            {isWalkIn ? 'Walk-in' : 'Scheduled'}
-          </Text>
+          </View>
         </View>
         
+        {/* Bottom Details (Type, Reason, Time) */}
+        <View style={styles.detailsRow}>
+          <View style={styles.typeBadge}>
+            <MaterialIcons 
+              name={isWalkIn ? "directions-walk" : "event"} 
+              size={14} 
+              color="#475569" 
+            />
+            <Text style={styles.typeText}>
+              {isWalkIn ? 'Walk-in' : 'Scheduled'}
+            </Text>
+          </View>
+
+          <View style={styles.timeBadge}>
+             <MaterialIcons 
+              name={isCalling ? "phone-in-talk" : "access-time"} 
+              size={14} 
+              color={isCalling ? '#C2410C' : '#475569'} 
+            />
+            <Text style={isCalling ? styles.calledTime : styles.arrivedTime}>
+              {timeDisplay}
+            </Text>
+          </View>
+        </View>
+
         {reason && (
           <View style={styles.reasonContainer}>
-            <MaterialIcons name="description" size={14} color="#64748b" style={styles.reasonIcon} />
-            <Text style={styles.reasonText} numberOfLines={1}>
+            <MaterialIcons name="notes" size={16} color="#64748b" style={styles.reasonIcon} />
+            <Text style={styles.reasonText} numberOfLines={2}>
               {reason}
             </Text>
           </View>
         )}
-      </View>
-      
-      {/* Time Info */}
-      <View style={styles.timeRow}>
-        <MaterialIcons 
-          name={isCalling ? "phone" : "schedule"} 
-          size={14} 
-          color={isCalling ? '#92400e' : '#64748b'} 
-        />
-        <Text style={isCalling ? styles.calledTime : styles.arrivedTime}>
-          {isCalling ? 'Called' : (isServing ? 'Serving' : 'Arrived')}: {timeDisplay}
-        </Text>
-      </View>
-      
-      {/* Action Hint */}
-      <View style={styles.actionHint}>
-        <Text style={styles.actionHintText}>Tap to view details →</Text>
       </View>
     </TouchableOpacity>
   );
@@ -190,104 +188,105 @@ export default function PatientQueueCard({ patient, onPress }: PatientQueueCardP
 const styles = StyleSheet.create({
   patientCard: {
     borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    marginBottom: 16,
     backgroundColor: '#ffffff',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    shadowColor: '#64748b',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+    flexDirection: 'row',
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  contentContainer: {
+    flex: 1,
+    padding: 16,
   },
   arrivedCard: {
-    backgroundColor: '#ffffff',
     borderColor: '#e2e8f0',
   },
   callingCard: {
-    backgroundColor: '#fffbeb',
-    borderColor: '#fed7aa',
+    backgroundColor: '#FFFAF0',
+    borderColor: '#FDBA74',
+    shadowColor: '#F97316',
+    shadowOpacity: 0.1,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
   },
-  queueNumberContainer: {
-    flex: 1,
+  queueNumberWrapper: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  queueBadge: {
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
   queueNumberLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
     color: '#64748b',
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 4,
+    textTransform: 'uppercase',
   },
   queueNumber: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '900',
     color: '#0f172a',
     letterSpacing: -0.5,
+    marginTop: -4,
   },
   statusBadge: {
     backgroundColor: '#ecfdf5',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#34d399',
     gap: 6,
   },
   statusText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#166534',
-    letterSpacing: 0.3,
+    fontWeight: '800',
+    color: '#059669',
+    letterSpacing: 0.5,
   },
   calledStatusBadge: {
-    backgroundColor: '#fef3c7',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+    backgroundColor: '#fff7ed',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#fdba74',
     gap: 6,
   },
   calledStatusText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#92400e',
-    letterSpacing: 0.3,
+    fontWeight: '800',
+    color: '#ea580c',
+    letterSpacing: 0.5,
   },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  arrivedStatusDot: {
-    backgroundColor: '#166534',
-  },
-  calledStatusDot: {
-    backgroundColor: '#92400e',
-  },
-  patientNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  icon: {
-    marginRight: 8,
-  },
-  patientName: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#1e293b',
-    flex: 1,
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  arrivedStatusDot: { backgroundColor: '#059669' },
+  calledStatusDot: { backgroundColor: '#ea580c' },
+  divider: {
+    height: 1,
+    backgroundColor: '#f1f5f9',
+    marginVertical: 12,
+    width: '100%',
   },
   patientHeaderRow: {
     flexDirection: 'row',
@@ -296,129 +295,84 @@ const styles = StyleSheet.create({
   },
   patientHeaderText: {
     flex: 1,
-    marginLeft: 10,
+    marginLeft: 14,
   },
-  patientMetaRow: {
+  patientNameRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    marginTop: 2,
+    marginBottom: 6,
+    flexWrap: 'wrap',
     gap: 8,
   },
-  patientMetaItem: {
+  patientName: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0f172a',
+    letterSpacing: -0.3,
+  },
+  metaContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 8,
+    flexWrap: 'wrap',
+    columnGap: 12,
+    rowGap: 6,
   },
-  metaIcon: {
-    marginRight: 4,
-  },
-  patientMetaText: {
-    fontSize: 12,
-    color: '#64748b',
-    fontWeight: '500',
-  },
+  patientMetaItem: { flex: 0, flexDirection: 'row', alignItems: 'center' },
+  metaIcon: { marginRight: 4 },
+  patientMetaText: { fontSize: 13, color: '#64748b', fontWeight: '500' },
   patientTypeBadge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 999,
+    borderRadius: 6,
     borderWidth: 1,
-    marginLeft: 8,
-    alignItems: 'center',
     justifyContent: 'center',
   },
-  primaryPatientBadge: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#3b82f6',
-  },
-  dependentPatientBadge: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#f59e0b',
-  },
-  patientTypeBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  primaryPatientBadgeText: {
-    color: '#1d4ed8',
-  },
-  dependentPatientBadgeText: {
-    color: '#92400e',
-  },
+  primaryPatientBadge: { backgroundColor: '#EFF6FF', borderColor: '#bfdbfe' },
+  dependentPatientBadge: { backgroundColor: '#FEF3C7', borderColor: '#fde68a' },
+  patientTypeBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
+  primaryPatientBadgeText: { color: '#2563eb' },
+  dependentPatientBadgeText: { color: '#d97706' },
   detailsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 4,
-    marginBottom: 10,
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 4,
   },
   typeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f9fafb',
+    backgroundColor: '#f8fafc',
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    gap: 6,
+    paddingVertical: 6,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: '#e2e8f0',
+    gap: 6,
   },
-  typeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
+  typeText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  timeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 6,
   },
+  arrivedTime: { fontSize: 12, color: '#475569', fontWeight: '700' },
+  calledTime: { fontSize: 12, color: '#ea580c', fontWeight: '700' },
   reasonContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    minWidth: 140,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: '#f9fafb',
+    alignItems: 'flex-start',
+    backgroundColor: '#f8fafc',
+    padding: 10,
+    borderRadius: 8,
+    marginTop: 10,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    borderColor: '#e2e8f0',
+    borderLeftColor: '#cbd5e1',
   },
-  reasonIcon: {
-    marginRight: 6,
-  },
-  reasonText: {
-    fontSize: 13,
-    color: '#64748b',
-    fontWeight: '500',
-    flex: 1,
-  },
-  timeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 2,
-    marginBottom: 8,
-    gap: 6,
-  },
-  arrivedTime: {
-    fontSize: 12,
-    color: '#64748b',
-    fontWeight: '600',
-  },
-  calledTime: {
-    fontSize: 12,
-    color: '#92400e',
-    fontWeight: '600',
-  },
-  actionHint: {
-    marginTop: 4,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  actionHintText: {
-    fontSize: 11,
-    color: '#94a3b8',
-    fontWeight: '500',
-    letterSpacing: 0.2,
-  },
+  reasonIcon: { marginRight: 8, marginTop: 2 },
+  reasonText: { fontSize: 13, color: '#475569', fontWeight: '500', flex: 1, lineHeight: 18 },
 });

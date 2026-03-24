@@ -27,6 +27,7 @@ interface MyQueueCardProps {
   isQueuedWithOtherDoctor?: boolean;
   otherDoctorName?: string;
   isLoading?: boolean;
+  containerStyle?: any;
 }
 
 const MyQueueCard: React.FC<MyQueueCardProps> = ({
@@ -44,6 +45,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   isQueuedWithOtherDoctor = false,
   otherDoctorName,
   isLoading = false,
+  containerStyle,
 }) => {
   // Normalize status to a safe object to avoid crashes when status is null/undefined/enum
   const safeStatus = (() => {
@@ -231,7 +233,7 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   return (
     <View style={[styles.mainContainer, {
       borderColor: statusInfo.borderColor,
-    }]}>
+    }, containerStyle]}>
       {/* Header Section */}
       <View style={styles.header}>
         <View style={[styles.iconContainer, { backgroundColor: statusInfo.color }]}>

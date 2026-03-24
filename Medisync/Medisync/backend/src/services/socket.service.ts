@@ -233,19 +233,48 @@ class SocketService {
         ts: Date.now(),
       };
 
-      // Notify all staff dashboards
+      // 1. Notify all staff dashboards (global broadcast)
       this.io.emit('appointment:created', payload);
 
-      // Notify the specific doctor room if doctorId is present
-      const doctorId = String(appointment?.doctorId || appointment?.doctor_id || '');
-      if (doctorId) {
+      // 2. Identify Target IDs (handles both flat and nested formats)
+      const apt = appointment.appointment || appointment;
+      
+      const doctorId = String(
+        apt.doctor?.id || 
+        apt.doctorId || 
+        apt.doctor_id || 
+        ''
+      );
+      
+      const doctorUserId = String(
+        apt.doctor?.userId || 
+        apt.doctor_user_id || 
+        ''
+      );
+
+      const patientUserId = String(
+        apt.patient?.userId || 
+        apt.patientUserId || 
+        apt.patient_user_id || 
+        apt.userId || 
+        apt.user_id || 
+        ''
+      );
+
+      // 3. Notify the specific doctor room if doctorId is present
+      // We emit to BOTH 'doctor:ID' and 'user:doctorUserId' to be safe
+      if (doctorId && doctorId !== 'null' && doctorId !== 'undefined') {
         this.io.to(`doctor:${doctorId}`).emit('appointment:created', payload);
       }
+      if (doctorUserId && doctorUserId !== 'null' && doctorUserId !== 'undefined') {
+        this.io.to(`user:${doctorUserId}`).emit('appointment:created', payload);
+      }
 
-      // Notify patient user room if available
-      const patientUserId = String(appointment?.patientUserId || appointment?.patient_user_id || '');
-      if (patientUserId) {
+      // 4. Notify patient user room if available
+      if (patientUserId && patientUserId !== 'null' && patientUserId !== 'undefined') {
         this.io.to(`user:${patientUserId}`).emit('appointment:created', payload);
+        // Also emit to the specialized appointment room
+        this.io.to(`appointment:patient:${patientUserId}`).emit('appointment:created', payload);
       }
 
     } catch (error) {
@@ -266,16 +295,44 @@ class SocketService {
         ts: Date.now(),
       };
 
+      // Global broadcast
       this.io.emit('appointment:updated', payload);
 
-      const doctorId = String(update?.doctorId || update?.doctor_id || '');
-      if (doctorId) {
+      // Identify Target IDs
+      const apt = update.appointment || update;
+      
+      const doctorId = String(
+        apt.doctor?.id || 
+        apt.doctorId || 
+        apt.doctor_id || 
+        ''
+      );
+      
+      const doctorUserId = String(
+        apt.doctor?.userId || 
+        apt.doctor_user_id || 
+        ''
+      );
+
+      const patientUserId = String(
+        apt.patient?.userId || 
+        apt.patientUserId || 
+        apt.patient_user_id || 
+        apt.userId || 
+        apt.user_id || 
+        ''
+      );
+
+      if (doctorId && doctorId !== 'null' && doctorId !== 'undefined') {
         this.io.to(`doctor:${doctorId}`).emit('appointment:updated', payload);
       }
+      if (doctorUserId && doctorUserId !== 'null' && doctorUserId !== 'undefined') {
+        this.io.to(`user:${doctorUserId}`).emit('appointment:updated', payload);
+      }
 
-      const patientUserId = String(update?.patientUserId || update?.patient_user_id || '');
-      if (patientUserId) {
+      if (patientUserId && patientUserId !== 'null' && patientUserId !== 'undefined') {
         this.io.to(`user:${patientUserId}`).emit('appointment:updated', payload);
+        this.io.to(`appointment:patient:${patientUserId}`).emit('appointment:updated', payload);
       }
 
     } catch (error) {
@@ -373,28 +430,41 @@ class SocketService {
         ts: Date.now(),
       };
 
-      // Broadcast to all staff dashboards
-      this.io.emit('queue:status_update', payload);
+      // Identify Target IDs
+      const qUpdate = queueUpdate as any;
+      const doctorId = String(qUpdate.doctorId || qUpdate.doctor_id || '');
+      const patientUserId = String(
+        qUpdate.patientUserId || 
+        qUpdate.patient_user_id || 
+        qUpdate.patientId || 
+        qUpdate.userId || 
+        qUpdate.user_id || 
+        ''
+      );
 
-      // Broadcast to specific doctor room
-      const doctorUserId = String(queueUpdate.doctorId);
-      if (doctorUserId) {
-        this.io.to(`queue:doctor:${doctorUserId}`).emit('queue:status_update', payload);
+      // 1. Notify specific staff room
+      this.io.to('staff:all').emit('queue:status_update', payload);
+
+      // 2. Broadcast to specific doctor room
+      if (doctorId && doctorId !== 'null' && doctorId !== 'undefined') {
+        this.io.to(`doctor:${doctorId}`).emit('queue:status_update', payload);
+        this.io.to(`queue:doctor:${doctorId}`).emit('queue:status_update', payload);
 
         // Also emit the full queue update for real-time UI refresh
         try {
           const doctorServiceModule = await import('../api/modules/doctor/doctor.service.js');
-          const fullQueue = await doctorServiceModule.getDoctorQueue(doctorUserId);
-          this.io.to(`queue:doctor:${doctorUserId}`).emit('queue:updated', fullQueue);
+          const fullQueue = await doctorServiceModule.getDoctorQueue(doctorId);
+          this.io.to(`queue:doctor:${doctorId}`).emit('queue:updated', fullQueue);
         } catch (error) {
           console.error('Error getting full queue for doctor:', error);
         }
       }
 
-      // Broadcast to patient room if available
-      const patientUserId = String(queueUpdate.patientId);
-      if (patientUserId) {
+      // 3. Broadcast to patient room if available
+      if (patientUserId && patientUserId !== 'null' && patientUserId !== 'undefined') {
         this.io.to(`user:${patientUserId}`).emit('queue:status_update', payload);
+        this.io.to(`patient:${patientUserId}`).emit('queue:status_update', payload);
+        this.io.to(`queue:patient:${patientUserId}`).emit('queue:status_update', payload);
       }
 
     } catch (error) {

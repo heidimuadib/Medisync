@@ -214,7 +214,7 @@ export default function DoctorQueueContainer() {
                       showMockup={false}
                       onPress={nowServing ? () => handleFinishConsultationClick(nowServing) : undefined}
                       consultationStartTime={nowServing?.consultation_start_time || nowServing?.consultationStartTime || nowServing?.started_at || nowServing?.startedAt}
-                      containerStyle={{ marginHorizontal: 4, marginTop: 8 }}
+                      containerStyle={{ marginHorizontal: 14, marginTop: 4, width: undefined }}
                       compact={true}
                     />
                   </View>
@@ -231,19 +231,10 @@ export default function DoctorQueueContainer() {
                     <View style={styles.filtersRowNoWrap}>
                       <View style={styles.filterGroupHalf}>
                         <Text style={styles.filterLabel}>Type</Text>
-                        <TouchableOpacity style={styles.dropdownSelected} onPress={() => setShowTypeDropdown(prev => !prev)}>
+                        <TouchableOpacity style={styles.dropdownSelected} onPress={() => setShowTypeDropdown(true)}>
                           <Text style={styles.dropdownSelectedText}>{selectedType ? getQueueTypeLabel(selectedType) : 'All'}</Text>
                           <Text style={styles.dropdownChevron}>▾</Text>
                         </TouchableOpacity>
-                        {showTypeDropdown && (
-                          <View style={styles.dropdownOptions}>
-                            {[undefined, QueueType.WALK_IN, QueueType.SCHEDULED].map((opt) => (
-                              <TouchableOpacity key={String(opt ?? 'all')} style={styles.dropdownOption} onPress={() => { setSelectedType(opt as any); setShowTypeDropdown(false); }}>
-                                <Text style={styles.dropdownOptionText}>{opt ? getQueueTypeLabel(opt) : 'All'}</Text>
-                              </TouchableOpacity>
-                            ))}
-                          </View>
-                        )}
                       </View>
                       <View style={styles.filterGroupHalf}>
                         <Text style={styles.filterLabel}>Status</Text>
@@ -259,13 +250,19 @@ export default function DoctorQueueContainer() {
 
               {/* Scrollable patient list only */}
               <ScrollView
-                contentContainerStyle={{ paddingTop: 8, paddingBottom: 20, paddingHorizontal: 16, marginTop: 8 }}
+                contentContainerStyle={{ paddingTop: 2, paddingBottom: 20, paddingHorizontal: 14, marginTop: 2 }}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
               >
                 <View style={styles.patientsMainContainer}>
                   {displayPatients.length === 0 ? (
-                    <View style={styles.emptyState}><Text style={styles.emptyStateIcon}>👥</Text><Text style={styles.emptyStateText}>No patients yet</Text></View>
+                    <View style={styles.emptyState}>
+                      <View style={styles.emptyStateIconWrapper}>
+                        <MaterialIcons name="groups" size={48} color="#94a3b8" />
+                      </View>
+                      <Text style={styles.emptyStateText}>No patients in queue</Text>
+                      <Text style={styles.emptyStateSubtext}>When patients join, they will appear here.</Text>
+                    </View>
                   ) : (
                     displayPatients.map((patient: any) => <PatientQueueCard key={patient.id} patient={patient} onPress={handlePatientPress} />)
                   )}
@@ -277,6 +274,22 @@ export default function DoctorQueueContainer() {
       </View>
 
       <PatientDetailsModal visible={modalVisible} patient={selectedPatient} onClose={handleCloseModal} onStartConsultation={handleStartConsultation} onMarkCompleted={handleFinishConsultationClick} onMarkArrived={() => { }} />
+
+      <Modal visible={showTypeDropdown} transparent animationType="fade" onRequestClose={() => setShowTypeDropdown(false)}>
+        <TouchableOpacity style={styles.statusModalOverlay} activeOpacity={1} onPress={() => setShowTypeDropdown(false)}>
+          <View style={styles.statusModalCard}>
+            <Text style={styles.statusModalTitle}>Select Type</Text>
+            {[undefined, QueueType.WALK_IN, QueueType.SCHEDULED].map((opt) => (
+              <TouchableOpacity key={String(opt ?? 'all')} style={styles.statusModalOption} onPress={() => {
+                setSelectedType(opt as any);
+                setShowTypeDropdown(false);
+              }}>
+               <Text style={styles.statusModalOptionText}>{opt ? getQueueTypeLabel(opt) : 'All'}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       <Modal visible={showStatusDropdown} transparent animationType="fade" onRequestClose={() => setShowStatusDropdown(false)}>
         <TouchableOpacity style={styles.statusModalOverlay} activeOpacity={1} onPress={() => setShowStatusDropdown(false)}>
@@ -400,47 +413,108 @@ const styles = StyleSheet.create({
   headerTextContainer: { marginLeft: 12 },
   pageTitle: { fontSize: 18, fontWeight: '800', color: '#0f172a' },
   pageSubtitle: { fontSize: 12, color: '#64748b' },
-  topSection: { padding: 8 },
-  topSectionWrapper: { paddingHorizontal: 4, paddingBottom: 4 },
-  filtersCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16, margin: 8, borderWidth: 1, borderColor: '#e2e8f0' },
-  filtersRow: { marginBottom: 12 },
-  filtersRowNoWrap: { flexDirection: 'row', gap: 12 },
+  topSection: { paddingBottom: 4 },
+  topSectionWrapper: { paddingHorizontal: 0, paddingBottom: 2 },
+  filtersCard: { 
+    backgroundColor: '#ffffff', 
+    borderRadius: 16, 
+    padding: 12, 
+    marginHorizontal: 14, 
+    marginTop: 4,
+    marginBottom: 2,
+    shadowColor: '#64748b',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1, 
+    borderColor: '#f1f5f9' 
+  },
+  filtersRow: { marginBottom: 16 },
+  filtersRowNoWrap: { flexDirection: 'row', gap: 16 },
   searchWrap: { width: '100%' },
-  searchInputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8fafc', paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0' },
-  searchIcon: { marginRight: 8 },
-  searchInput: { flex: 1, height: 44, fontSize: 14 },
+  searchInputContainer: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    backgroundColor: '#f8fafc', 
+    paddingHorizontal: 16, 
+    borderRadius: 14, 
+    borderWidth: 1, 
+    borderColor: '#e2e8f0',
+    height: 48
+  },
+  searchIcon: { marginRight: 10 },
+  searchInput: { flex: 1, height: '100%', fontSize: 15, color: '#334155' },
   filterGroupHalf: { flex: 1 },
-  filterLabel: { fontSize: 12, fontWeight: '700', color: '#64748b', marginBottom: 4 },
-  dropdownSelected: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0' },
-  dropdownSelectedText: { fontSize: 13, color: '#0f172a' },
-  dropdownChevron: { fontSize: 10, color: '#64748b' },
-  dropdownOptions: { position: 'absolute', top: '100%', left: 0, right: 0, backgroundColor: '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0', zIndex: 10, marginTop: 4 },
-  dropdownOption: { padding: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
-  dropdownOptionText: { fontSize: 13 },
-  patientsMainContainer: { paddingHorizontal: 16 },
-  emptyState: { alignItems: 'center', padding: 40 },
-  emptyStateIcon: { fontSize: 40, marginBottom: 12 },
-  emptyStateText: { fontSize: 16, fontWeight: '600', color: '#64748b' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  modalContainer: { backgroundColor: '#fff', borderRadius: 16, width: '90%', maxWidth: 400 },
-  modalHeader: { padding: 16, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
-  modalTitle: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
-  modalContent: { padding: 20 },
-  modalMessage: { fontSize: 14, color: '#64748b', textAlign: 'center', marginBottom: 12 },
-  patientInfo: { backgroundColor: '#f8fafc', padding: 12, borderRadius: 8 },
-  patientName: { fontWeight: '600' },
-  queueInfo: { color: '#64748b', fontSize: 12 },
-  modalActions: { flexDirection: 'row', gap: 12, padding: 16 },
-  modalButton: { flex: 1, height: 44, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  filterLabel: { fontSize: 13, fontWeight: '700', color: '#475569', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
+  dropdownSelected: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    backgroundColor: '#f8fafc', 
+    paddingHorizontal: 16, 
+    paddingVertical: 12,
+    borderRadius: 12, 
+    borderWidth: 1, 
+    borderColor: '#e2e8f0',
+    height: 48
+  },
+  dropdownSelectedText: { fontSize: 14, color: '#0f172a', fontWeight: '500' },
+  dropdownChevron: { fontSize: 12, color: '#64748b', fontWeight: '800' },
+  dropdownOptions: { 
+    position: 'absolute', 
+    top: '100%', 
+    left: 0, 
+    right: 0, 
+    backgroundColor: '#ffffff', 
+    borderRadius: 12, 
+    borderWidth: 1, 
+    borderColor: '#e2e8f0', 
+    zIndex: 10, 
+    marginTop: 6,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4
+  },
+  dropdownOption: { padding: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
+  dropdownOptionText: { fontSize: 14, color: '#334155', fontWeight: '500' },
+  patientsMainContainer: { paddingHorizontal: 0, paddingBottom: 24, minHeight: 400 },
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 80, paddingHorizontal: 20 },
+  emptyStateIconWrapper: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  emptyStateText: { fontSize: 18, fontWeight: '800', color: '#334155', letterSpacing: -0.3, marginBottom: 8 },
+  emptyStateSubtext: { fontSize: 14, color: '#64748b', textAlign: 'center' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.6)', justifyContent: 'center', alignItems: 'center' },
+  modalContainer: { backgroundColor: '#fff', borderRadius: 20, width: '90%', maxWidth: 400 },
+  modalHeader: { padding: 20, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
+  modalTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center', color: '#0f172a' },
+  modalContent: { padding: 24 },
+  modalMessage: { fontSize: 15, color: '#475569', textAlign: 'center', marginBottom: 16, lineHeight: 22 },
+  patientInfo: { backgroundColor: '#f8fafc', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0' },
+  patientName: { fontWeight: '700', fontSize: 16, color: '#0f172a', marginBottom: 4 },
+  queueInfo: { color: '#64748b', fontSize: 13, fontWeight: '500' },
+  modalActions: { flexDirection: 'row', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
+  modalButton: { flex: 1, height: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   cancelButton: { backgroundColor: '#f1f5f9' },
   confirmButton: { backgroundColor: '#ef4444' },
-  cancelButtonText: { color: '#64748b', fontWeight: '600' },
-  confirmButtonText: { color: '#fff', fontWeight: '600' },
-  statusModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', alignItems: 'center' },
-  statusModalCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16, width: 260 },
-  statusModalTitle: { fontSize: 16, fontWeight: '700', marginBottom: 12, textAlign: 'center' },
-  statusModalOption: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
-  statusModalOptionText: { textAlign: 'center', fontSize: 14 },
+  cancelButtonText: { color: '#475569', fontWeight: '700', fontSize: 15 },
+  confirmButtonText: { color: '#ffffff', fontWeight: '700', fontSize: 15 },
+  statusModalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.4)', justifyContent: 'center', alignItems: 'center' },
+  statusModalCard: { backgroundColor: '#ffffff', borderRadius: 20, padding: 20, width: 280, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 10 },
+  statusModalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 16, textAlign: 'center', color: '#0f172a' },
+  statusModalOption: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
+  statusModalOptionText: { textAlign: 'center', fontSize: 15, fontWeight: '500', color: '#334155' },
 
   // Premium Modal Styles
   premiumModalContainer: {

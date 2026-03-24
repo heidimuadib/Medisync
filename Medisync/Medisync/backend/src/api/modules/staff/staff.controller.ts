@@ -1151,7 +1151,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
     } else {
       // No user exists - check if there's already a patient record with this email
       const existingPatientRes = await pool.query(
-        `SELECT id FROM patients WHERE email = $1 LIMIT 1`,
+        `SELECT id FROM patients WHERE email ILIKE $1 LIMIT 1`,
         [patientEmail]
       );
       

@@ -236,7 +236,12 @@ const NowServingCardComponent = React.memo(function NowServingCard({
 
   const CardContent = useCallback(() => (
     <View
-      style={[styles.container, highContrast && { borderColor: themeColors.accent, borderWidth: 2 }, containerStyle]}
+      style={[
+        styles.container, 
+        highContrast && { borderColor: themeColors.accent, borderWidth: 2 }, 
+        compact && styles.containerCompact,
+        containerStyle
+      ]}
       accessible={true}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole={displayData && onPress ? 'button' : 'text'}
@@ -270,7 +275,7 @@ const NowServingCardComponent = React.memo(function NowServingCard({
       )}
 
       {/* Header - Compact & Modern */}
-      <View style={styles.header}>
+      <View style={[styles.header, compact && styles.headerCompact]}>
         <View style={styles.titleRow}>
           <View style={styles.titleWithIcon}>
             <View style={[styles.iconContainer, {
@@ -301,10 +306,10 @@ const NowServingCardComponent = React.memo(function NowServingCard({
       <View style={styles.content}>
         {cardState === 'active' && displayData ? (
           <View style={styles.servingInfo}>
-            <View style={styles.queueNumberSection}>
-              <Text style={styles.queueNumberLabel}>Queue Number</Text>
+            <View style={[styles.queueNumberSection, compact && styles.queueNumberSectionCompact]}>
+              <Text style={[styles.queueNumberLabel, compact && styles.queueNumberLabelCompact]}>Queue Number</Text>
               <View style={styles.queueNumberContainer}>
-                <Text style={styles.queueNumber}>MS-{displayData}</Text>
+                <Text style={[styles.queueNumber, compact && styles.queueNumberCompact]}>MS-{displayData}</Text>
               </View>
             </View>
 
@@ -397,19 +402,26 @@ export default NowServingCardWithBoundary;
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 16,
-    marginHorizontal: 16, // Added margin to decrease width
+    borderRadius: 24,
+    padding: 24,
     marginBottom: 12,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
+    marginTop: 4,
+    shadowColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
     elevation: 4,
     overflow: 'hidden',
     position: 'relative',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#e0e7ff',
+  },
+  containerCompact: {
+    padding: 12,
+    borderRadius: 16,
+    marginBottom: 4,
+    marginTop: 2,
+    paddingVertical: 10,
   },
   touchableContainer: {
     borderRadius: 16,
@@ -422,6 +434,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     position: 'relative',
     zIndex: 1,
+  },
+  headerCompact: {
+    marginBottom: 6,
   },
   titleRow: {
     flexDirection: 'row',
@@ -458,9 +473,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   liveDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: '#16a34a',
   },
   statusBadgeText: {
@@ -469,7 +484,6 @@ const styles = StyleSheet.create({
     color: '#16a34a',
     letterSpacing: 0.3,
   },
-  // Loading and Error States
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
@@ -542,17 +556,27 @@ const styles = StyleSheet.create({
   queueNumberSection: {
     alignItems: 'center',
     backgroundColor: '#f8fafc',
-    borderRadius: 12,
-    paddingVertical: 12,
+    borderRadius: 16,
+    paddingVertical: 16,
     paddingHorizontal: 16,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+  },
+  queueNumberSectionCompact: {
+    paddingVertical: 8,
+    borderRadius: 12,
   },
   queueNumberLabel: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#64748b',
-    fontWeight: '700',
-    marginBottom: 6,
+    fontWeight: '800',
+    marginBottom: 4,
     textTransform: 'uppercase',
+    letterSpacing: 1.5,
+  },
+  queueNumberLabelCompact: {
+    fontSize: 9,
+    marginBottom: 2,
     letterSpacing: 1,
   },
   queueNumberContainer: {
@@ -562,17 +586,22 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   queueNumber: {
-    fontSize: 32,
+    fontSize: 48,
     fontWeight: '900',
     color: '#0f172a',
+    letterSpacing: -1.5,
+    lineHeight: 52,
+  },
+  queueNumberCompact: {
+    fontSize: 36,
+    lineHeight: 40,
     letterSpacing: -1,
-    lineHeight: 36,
   },
   statusSection: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
   },
   statusIndicator: {
     flex: 1,
@@ -580,16 +609,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#eff6ff',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#dbeafe',
+    borderColor: '#bfdbfe',
   },
   statusText: {
-    fontSize: 12,
-    color: '#3b82f6',
-    fontWeight: '700',
+    fontSize: 13,
+    color: '#2563eb',
+    fontWeight: '800',
   },
   timeInfo: {
     flex: 1,
@@ -597,9 +626,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#fef3c7',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#fde68a',
   },
