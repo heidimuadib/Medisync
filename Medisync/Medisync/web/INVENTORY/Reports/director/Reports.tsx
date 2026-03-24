@@ -418,37 +418,40 @@ export default function Reports() {
                       </tr>
                     </thead>
                     <tbody>
-                      {[
-                        { name: 'Aspirin', category: 'Pain Relief', stock: 16, lowStock: true },
-                        { name: 'Cough Syrup', category: 'Respiratory', stock: 15, lowStock: true },
-                        { name: 'Vitamin C', category: 'Vitamins', stock: 14, lowStock: true },
-                        { name: 'Ibuprofen', category: 'Gastro', stock: 2, outOfStock: true }
-                      ].map((item, index) => (
-                        <tr key={index} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                          <td style={{ padding: '12px 8px', color: '#374151' }}>{item.name}</td>
-                          <td style={{ padding: '12px 8px', color: '#6b7280' }}>{item.category}</td>
-                          <td style={{ padding: '12px 8px', color: '#374151', fontWeight: 600 }}>{item.stock}</td>
-                          <td style={{ padding: '12px 8px' }}>
-                            {item.outOfStock ? (
-                              <Box sx={{
-                                width: 20,
-                                height: 20,
-                                bgcolor: '#ef4444',
-                                borderRadius: '50%',
-                                display: 'inline-block'
-                              }} />
-                            ) : (
-                              <Box sx={{
-                                width: 20,
-                                height: 20,
-                                bgcolor: '#f59e0b',
-                                borderRadius: '50%',
-                                display: 'inline-block'
-                              }} />
-                            )}
+                      {data && data.length > 0 ? (
+                        data.slice(0, 10).map((item, index) => (
+                          <tr key={index} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                            <td style={{ padding: '12px 8px', color: '#374151' }}>{item.product || item.name}</td>
+                            <td style={{ padding: '12px 8px', color: '#6b7280' }}>{item.category}</td>
+                            <td style={{ padding: '12px 8px', color: '#374151', fontWeight: 600 }}>{item.current_stock || item.stock}</td>
+                            <td style={{ padding: '12px 8px' }}>
+                              {(item.current_stock || item.stock) === 0 ? (
+                                <Box sx={{
+                                  width: 20,
+                                  height: 20,
+                                  bgcolor: '#ef4444',
+                                  borderRadius: '50%',
+                                  display: 'inline-block'
+                                }} />
+                              ) : (
+                                <Box sx={{
+                                  width: 20,
+                                  height: 20,
+                                  bgcolor: '#f59e0b',
+                                  borderRadius: '50%',
+                                  display: 'inline-block'
+                                }} />
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={4} style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>
+                            No relevant items found
                           </td>
                         </tr>
-                      ))}
+                      )}
                     </tbody>
                   </table>
                 </Box>
@@ -474,31 +477,54 @@ export default function Reports() {
                       </tr>
                     </thead>
                     <tbody>
-                      {[
-                        { name: 'Vitamin C 1000mg', days: 15, risk: 'High' },
-                        { name: 'Antibiotic Cream', days: 33, risk: 'Medium' },
-                        { name: 'Pain Relief Gel', days: 72, risk: 'Low' },
-                        { name: 'Multivitamin Tabs', days: 25, risk: 'Medium' }
-                      ].map((item, index) => (
-                        <tr key={index} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                          <td style={{ padding: '12px 8px', color: '#374151' }}>{item.name}</td>
-                          <td style={{ padding: '12px 8px', color: '#374151', fontWeight: 600 }}>{item.days} days</td>
-                          <td style={{ padding: '12px 8px' }}>
-                            <Box sx={{
-                              px: 1.5,
-                              py: 0.5,
-                              borderRadius: 1,
-                              display: 'inline-block',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              bgcolor: item.risk === 'High' ? '#fee2e2' : item.risk === 'Medium' ? '#fef3c7' : '#dcfce7',
-                              color: item.risk === 'High' ? '#ef4444' : item.risk === 'Medium' ? '#f59e0b' : '#10b981'
-                            }}>
-                              {item.risk} Risk
-                            </Box>
-                          </td>
-                        </tr>
-                      ))}
+                      {data && data.length > 0 && reportType === 'expiry' ? (
+                        data.slice(0, 10).map((item, index) => (
+                          <tr key={index} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                            <td style={{ padding: '12px 8px', color: '#374151' }}>{item.product}</td>
+                            <td style={{ padding: '12px 8px', color: '#374151', fontWeight: 600 }}>{item.days_to_expiry} days</td>
+                            <td style={{ padding: '12px 8px' }}>
+                              <Box sx={{
+                                px: 1.5,
+                                py: 0.5,
+                                borderRadius: 1,
+                                display: 'inline-block',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                bgcolor: item.risk === 'High' ? '#fee2e2' : item.risk === 'Medium' ? '#fef3c7' : '#dcfce7',
+                                color: item.risk === 'High' ? '#ef4444' : item.risk === 'Medium' ? '#f59e0b' : '#10b981'
+                              }}>
+                                {item.risk} Risk
+                              </Box>
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        [
+                          { name: 'Vitamin C 1000mg', days: 15, risk: 'High' },
+                          { name: 'Antibiotic Cream', days: 33, risk: 'Medium' },
+                          { name: 'Pain Relief Gel', days: 72, risk: 'Low' },
+                          { name: 'Multivitamin Tabs', days: 25, risk: 'Medium' }
+                        ].map((item, index) => (
+                          <tr key={index} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                            <td style={{ padding: '12px 8px', color: '#374151' }}>{item.name}</td>
+                            <td style={{ padding: '12px 8px', color: '#374151', fontWeight: 600 }}>{item.days} days</td>
+                            <td style={{ padding: '12px 8px' }}>
+                              <Box sx={{
+                                px: 1.5,
+                                py: 0.5,
+                                borderRadius: 1,
+                                display: 'inline-block',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                bgcolor: item.risk === 'High' ? '#fee2e2' : item.risk === 'Medium' ? '#fef3c7' : '#dcfce7',
+                                color: item.risk === 'High' ? '#ef4444' : item.risk === 'Medium' ? '#f59e0b' : '#10b981'
+                              }}>
+                                {item.risk} Risk
+                              </Box>
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </Box>

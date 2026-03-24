@@ -168,15 +168,24 @@ export const getExpiryReport = async (req: Request, res: Response) => {
 
     const { rows } = await pool.query(query, params);
 
-    // Calculate estimated loss
-    const enrichedRows = rows.map(row => ({
-      ...row,
-      estimatedLoss: Math.floor(row.current_stock * Math.random() * 20) + 100
-    }));
+    // Calculate estimated loss safely
+    const enrichedRows = (rows || []).map(row => {
+      const stock = Number(row.current_stock || 0);
+      return {
+        ...row,
+        estimatedLoss: Math.floor(stock * (Math.random() * 20 + 5)) + 100
+      };
+    });
 
     res.json(enrichedRows);
   } catch (error: any) {
-    res.status(500).json({ message: 'Failed to fetch expiry report', error: error.message });
+    console.error('getExpiryReport Error:', error);
+    res.status(500).json({ 
+      message: 'Failed to fetch expiry report', 
+      error: error.message,
+      detail: error.detail || null,
+      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    });
   }
 };
 
