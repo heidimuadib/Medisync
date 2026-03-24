@@ -5,16 +5,14 @@ import DesktopGreetingBlock from '../sharedUI/dashboard/desktopUI/DesktopGreetin
 import DesktopTodayScheduleBlock from '../sharedUI/dashboard/desktopUI/DesktopTodayScheduleBlock';
 import DesktopQueueOverviewBlock from '../sharedUI/dashboard/desktopUI/DesktopQueueOverviewBlock';
 import DesktopAppointmentsCalendarBlock from '../sharedUI/dashboard/desktopUI/DesktopAppointmentsCalendarBlock';
-import DesktopPatientStatsBlock from '../sharedUI/dashboard/desktopUI/DesktopPatientStatsBlock';
-import DesktopQuickActionsBlock from '../sharedUI/dashboard/desktopUI/DesktopQuickActionsBlock';
+import DesktopQuickStatsBlock from '../sharedUI/dashboard/desktopUI/DesktopQuickStatsBlock';
 import MobileHeaderBlock from '../sharedUI/dashboard/mobileUI/HeaderBlock';
 import { useDoctorWebNav } from '../../../navigation/web/DoctorWebNavContext';
 import MobileGreetingBlock from '../sharedUI/dashboard/mobileUI/GreetingBlock';
 import MobileTodayScheduleBlock from '../sharedUI/dashboard/mobileUI/TodayScheduleBlock';
 import MobileQueueOverviewBlock from '../sharedUI/dashboard/mobileUI/QueueOverviewBlock';
 import MobileAppointmentsCalendarBlock from '../sharedUI/dashboard/mobileUI/AppointmentsCalendarBlock';
-import MobilePatientStatsBlock from '../sharedUI/dashboard/mobileUI/PatientStatsBlock';
-import MobileQuickActionsBlock from '../sharedUI/dashboard/mobileUI/QuickActionsBlock';
+import MobileQuickStatsBlock from '../sharedUI/dashboard/mobileUI/QuickStatsBlock';
 import ProfileScreen from '../../sharedprofile/ProfileScreen';
 import { useDoctorDashboardData } from '../../../hooks/useDoctorDashboardData';
 
@@ -65,8 +63,8 @@ export default function DoctorDashboard() {
     queueLength,
     nextPatientName,
     nextConsultation,
-    activePatients,
-    recentActivity
+    approvedAppointments,
+    completedAppointments,
   } = stats;
 
   const content = useMemo(() => {
@@ -91,48 +89,38 @@ export default function DoctorDashboard() {
                 notificationsCount={0}
                 userName={name}
               />
+              <MobileQuickStatsBlock
+                queueLength={queueLength}
+                approvedAppointments={approvedAppointments}
+                completedAppointments={completedAppointments}
+              />
               <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
               <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
               <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
-              <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
-              <MobileQuickActionsBlock
-                onNextPatient={() => navigate('/queue')}
-                onAddPrescription={() => navigate('/appointments')}
-                onViewHistory={() => navigate('/patients')}
-                onStartConsultation={() => {
-                  if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new Event('openMessagesDropdown'));
-                  }
-                }}
-              />
             </>
           ) : (
             <>
               <DesktopGreetingBlock name={name || 'Doctor'} specialty={user?.specialization} />
+              <View style={{ paddingHorizontal: 24, marginBottom: 16 }}>
+                <DesktopQuickStatsBlock
+                  queueLength={queueLength}
+                  approvedAppointments={approvedAppointments}
+                  completedAppointments={completedAppointments}
+                />
+              </View>
               <View style={styles.row}>
                 <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
                 <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
               </View>
-              <View style={styles.row}>
+              <View style={{ paddingHorizontal: 24, marginBottom: 16 }}>
                 <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigate('/appointments')} />
-                <DesktopPatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
               </View>
-              <DesktopQuickActionsBlock
-                onNextPatient={() => navigate('/queue')}
-                onAddPrescription={() => navigate('/appointments')}
-                onViewHistory={() => navigate('/patients')}
-                onStartConsultation={() => {
-                  if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new Event('openMessagesDropdown'));
-                  }
-                }}
-              />
             </>
           )}
         </View>
       </ScrollView>
     );
-  }, [showProfile, isMobile, refreshing, onRefresh, name, totalAppointments, filled, available, queueLength, nextPatientName, nextConsultation, activePatients, recentActivity, navigate, user]);
+  }, [showProfile, isMobile, refreshing, onRefresh, name, totalAppointments, filled, available, queueLength, nextPatientName, nextConsultation, approvedAppointments, completedAppointments, navigate, user]);
 
   return (
     <View

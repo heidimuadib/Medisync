@@ -15,6 +15,7 @@ export default function ProductList() {
   const [toggleDialogOpen, setToggleDialogOpen] = useState(false);
   const [pendingToggle, setPendingToggle] = useState<Product | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const handleAdd = useCallback(() => setShowAdd(true), []);
   const handleEdit = useCallback((p: Product) => setEditing(p), []);
   const handleReceive = useCallback((p: Product) => setReceiveFor(p), []);
@@ -62,16 +63,30 @@ export default function ProductList() {
   }, []);
 
   const onSubmitAdd = useCallback(async (payload: any) => {
-    await addProduct(sanitize(payload));
-    setShowAdd(false);
-    setToast('Product added');
+    setIsSubmitting(true);
+    try {
+      await addProduct(sanitize(payload));
+      setShowAdd(false);
+      setToast('Product added');
+    } catch (err: any) {
+      console.error('Add product error:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   }, [addProduct, sanitize]);
   
   const onSubmitEdit = useCallback(async (payload: any) => {
     if (!editing) return;
-    await updateProduct(editing.id, sanitize(payload));
-    setEditing(null);
-    setToast('Product updated');
+    setIsSubmitting(true);
+    try {
+      await updateProduct(editing.id, sanitize(payload));
+      setEditing(null);
+      setToast('Product updated');
+    } catch (err: any) {
+      console.error('Update product error:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   }, [editing, updateProduct, sanitize]);
   
   const onSubmitReceive = useCallback(async (payload: any) => {
@@ -120,6 +135,7 @@ export default function ProductList() {
         onClose={() => setShowAdd(false)} 
         onSubmit={onSubmitAdd} 
         categories={categories.map(c => ({ id: c, name: c }))} 
+        submitting={isSubmitting}
       />
       <AddEditProductModal 
         open={!!editing} 
@@ -128,6 +144,7 @@ export default function ProductList() {
         product={editing || undefined} 
         categories={categories.map(c => ({ id: c, name: c }))} 
         onDeleteImage={deleteProductImage} 
+        submitting={isSubmitting}
       />
       <ReceiveStockModal 
         open={!!receiveFor} 

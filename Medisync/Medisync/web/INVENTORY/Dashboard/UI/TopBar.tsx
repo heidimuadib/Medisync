@@ -1,23 +1,23 @@
 import React from 'react';
-import { Box, IconButton, TextField, InputAdornment, Typography, Switch, Badge } from '@mui/material';
+import { Box, IconButton, TextField, InputAdornment, Typography, Switch, Badge, Select, MenuItem } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 
 interface TopBarProps {
-  onSearch?: (q: string) => void;
-  darkMode: boolean;
-  onToggleDarkMode: () => void;
-  notifications?: number;
+  month: number;
+  year: number;
+  onMonthChange: (m: number) => void;
+  onYearChange: (y: number) => void;
 }
 
-export default function TopBar({ onSearch, darkMode, onToggleDarkMode, notifications = 0 }: TopBarProps) {
-  const [q, setQ] = React.useState('');
-
-  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = e.target.value;
-    setQ(v);
-    onSearch && onSearch(v);
-  };
+export default function TopBar({ month, year, onMonthChange, onYearChange }: TopBarProps) {
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
 
   return (
     <Box sx={{
@@ -38,35 +38,42 @@ export default function TopBar({ onSearch, darkMode, onToggleDarkMode, notificat
       <Typography sx={{ fontWeight: 800, letterSpacing: '-0.02em', color: '#0f172a' }}>
         Inventory Dashboard
       </Typography>
-      <TextField
-        placeholder="Search products, suppliers..."
-        value={q}
-        onChange={handleSearch}
-        size="small"
-        sx={{
-          minWidth: 360,
-          '& .MuiOutlinedInput-root': {
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Select
+          value={month}
+          onChange={(e) => onMonthChange(Number(e.target.value))}
+          size="small"
+          sx={{
+            minWidth: 150,
             borderRadius: 3,
             bgcolor: 'rgba(255,255,255,0.5)',
-          }
-        }}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon sx={{ color: '#64748b' }} />
-            </InputAdornment>
-          )
-        }}
-      />
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography sx={{ color: '#64748b', mr: 0.5 }}>Dark</Typography>
-        <Switch checked={darkMode} onChange={onToggleDarkMode} />
-        <IconButton>
-          <Badge color="primary" variant={notifications ? 'standard' : 'dot'} badgeContent={notifications || undefined}>
-            <NotificationsIcon />
-          </Badge>
-        </IconButton>
+            fontWeight: 600,
+            '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(0,0,0,0.1)' }
+          }}
+        >
+          {months.map((m, idx) => (
+            <MenuItem key={m} value={idx + 1}>{m}</MenuItem>
+          ))}
+        </Select>
+
+        <Select
+          value={year}
+          onChange={(e) => onYearChange(Number(e.target.value))}
+          size="small"
+          sx={{
+            minWidth: 120,
+            borderRadius: 3,
+            bgcolor: 'rgba(255,255,255,0.5)',
+            fontWeight: 600,
+            '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(0,0,0,0.1)' }
+          }}
+        >
+          {years.map(y => (
+            <MenuItem key={y} value={y}>{y}</MenuItem>
+          ))}
+        </Select>
       </Box>
+      {/* Removed Dark Mode and Notifications */}
     </Box>
   );
 }

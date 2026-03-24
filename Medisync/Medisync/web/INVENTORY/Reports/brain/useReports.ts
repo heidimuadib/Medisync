@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { reportsService } from '../services/reports.service';
 
 export type ReportType =
@@ -19,6 +19,9 @@ export function useReports() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kpiData, setKpiData] = useState<any>(null);
+
+  const hasFetchedKpis = useRef(false);
+  const lastReportFetch = useRef<string>('');
 
   // Categories and suppliers - will be populated from backend data
   const [categories, setCategories] = useState<string[]>([
@@ -423,7 +426,14 @@ export function useReports() {
     }
   }, []);
 
-  const fetchReport = useCallback(async () => {
+  const fetchReport = useCallback(async (force = false) => {
+    const fetchKey = JSON.stringify({ reportType, dateFrom, dateTo, selectedCategory, selectedSupplier });
+    
+    // Prevent fetching if filters haven't changed and data exists
+    if (!force && lastReportFetch.current === fetchKey && data.length > 0) {
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -461,6 +471,7 @@ export function useReports() {
       }
 
       setData(reportData);
+      lastReportFetch.current = fetchKey;
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to fetch report data. Please try again.');
       console.error('Report fetch error:', err);
@@ -471,11 +482,16 @@ export function useReports() {
 
   // Fetch KPI data
   const fetchKPIs = useCallback(async () => {
+    if (hasFetchedKpis.current) return;
+    hasFetchedKpis.current = true;
+
     try {
       const kpis = await reportsService.getDashboardKPIs();
       setKpiData(kpis);
     } catch (err) {
       console.error('Failed to fetch KPIs:', err);
+      // Reset so it can try again later if it failed
+      hasFetchedKpis.current = false;
     }
   }, []);
 

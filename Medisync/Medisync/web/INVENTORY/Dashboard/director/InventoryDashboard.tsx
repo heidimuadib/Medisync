@@ -16,9 +16,11 @@ import { useAuth } from '../../../src/context/AuthContext';
 export default function InventoryDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { lowStock, expiringSoon, totalValue, stockoutCount, totalUnits, categoryBreakdown, loading, error, refetch } = useInventoryDashboard();
-  const [darkMode, setDarkMode] = React.useState(false);
-  const [search, setSearch] = React.useState('');
+  const now = new Date();
+  const [month, setMonth] = React.useState(now.getMonth() + 1);
+  const [year, setYear] = React.useState(now.getFullYear());
+  const { lowStock, expiringSoon, totalValue, stockoutCount, totalUnits, categoryBreakdown, loading, error, refetch } = useInventoryDashboard(month, year);
+  
   const [categoryFilter, setCategoryFilter] = React.useState<string | null>(null);
 
   const showTotalValue = user?.role === 'SUPERADMIN';
@@ -102,23 +104,20 @@ export default function InventoryDashboard() {
         `}
       </style>
 
-      {/* Sticky Header */}
-      <Box sx={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 1000,
-        bgcolor: 'rgba(255, 255, 255, 0.8)',
-        backdropFilter: 'blur(12px)',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-        p: 3,
-        pb: 2,
-        boxShadow: '0 4px 30px rgba(0, 0, 0, 0.03)'
-      }}>
-        <TopBar darkMode={darkMode} onToggleDarkMode={() => setDarkMode(v => !v)} onSearch={setSearch} notifications={3} />
+      {/* Removed separate sticky header container */}
+
+      {/* Steady Integrated Header */}
+      <Box sx={{ p: 3, pb: 0, position: 'relative', zIndex: 20 }}>
+        <TopBar 
+          month={month} 
+          year={year} 
+          onMonthChange={setMonth} 
+          onYearChange={setYear} 
+        />
       </Box>
 
-      {/* Main Content */}
-      <Box sx={{ p: 3, pt: 2, position: 'relative', zIndex: 10, flex: 1, overflow: 'auto' }}>
+      {/* Main Content (Scrolling Area) */}
+      <Box sx={{ p: 3, pt: 1.5, position: 'relative', zIndex: 10, flex: 1, overflow: 'auto' }}>
         {error && (
           <Box sx={{
             mb: 2,

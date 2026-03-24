@@ -17,9 +17,9 @@ export function useSupplierList() {
   const [error, setError] = useState<string | null>(null);
   const hasFetched = useRef(false);
 
-  const fetchSuppliers = useCallback(async () => {
-    // Prevent duplicate fetches
-    if (hasFetched.current) return;
+  const fetchSuppliers = useCallback(async (force = false) => {
+    // Prevent duplicate fetches if we already have data
+    if (!force && hasFetched.current && suppliers.length > 0) return;
     hasFetched.current = true;
 
     setLoading(true);
@@ -43,7 +43,7 @@ export function useSupplierList() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [suppliers.length]);
 
   useEffect(() => {
     fetchSuppliers();
@@ -131,8 +131,7 @@ export function useSupplierList() {
   }, []);
 
   const refetch = useCallback(() => {
-    hasFetched.current = false;
-    fetchSuppliers();
+    fetchSuppliers(true);
   }, [fetchSuppliers]);
 
   return { suppliers, loading, error, toggleActive, addSupplier, updateSupplier, refetch };

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Grid, TextField, MenuItem, Box, Typography, IconButton } from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Grid, TextField, MenuItem, Box, Typography, IconButton, CircularProgress } from '@mui/material';
 import { Product } from '../brain/useProductList';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DeleteIcon from '@mui/icons-material/Delete';
 
-export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories, onDeleteImage }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; onDeleteImage?: (id: string) => void; }) => {
+export const AddEditProductModal = ({ open, onClose, onSubmit, product, categories, onDeleteImage, submitting }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; product?: Product | null; categories?: { id: string; name: string }[]; onDeleteImage?: (id: string) => void; submitting?: boolean; }) => {
   const [form, setForm] = useState<any>({ brand_name: '', generic_name: '', category: '', subcategory: '', supplier_id: '', sell_price: '', cost_price: '0', reorder_point: '0', image_url: '' });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
@@ -502,6 +502,7 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
       >
         <Button
           onClick={onClose}
+          disabled={submitting}
           sx={{
             borderRadius: 2.5,
             fontWeight: 600,
@@ -522,6 +523,8 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
         <Button
           variant="contained"
           onClick={handleSubmit}
+          disabled={submitting}
+          startIcon={submitting ? <CircularProgress size={20} color="inherit" /> : null}
           sx={{
             borderRadius: 2.5,
             fontWeight: 600,
@@ -537,9 +540,13 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
               transform: 'translateY(-1px)',
             },
             transition: 'all 0.2s ease',
+            '&.Mui-disabled': {
+              bgcolor: 'rgba(59, 130, 246, 0.5)',
+              color: 'rgba(255, 255, 255, 0.8)',
+            }
           }}
         >
-          {product ? 'Save Changes' : 'Add Product'}
+          {submitting ? (product ? 'Saving...' : 'Adding...') : (product ? 'Save Changes' : 'Add Product')}
         </Button>
       </DialogActions>
     </Dialog>
@@ -547,24 +554,120 @@ export const AddEditProductModal = ({ open, onClose, onSubmit, product, categori
 };
 
 export const ReceiveStockModal = ({ open, onClose, onSubmit }: { open: boolean; onClose: () => void; onSubmit: (payload: any) => void; }) => {
-  const [form, setForm] = useState<any>({ quantity: '', batch_number: '', expiry_date: '', cost_price: '' });
+  const [form, setForm] = useState<any>({ quantity: '', batch_number: '', expiry_month: '', expiry_year: '', cost_price: '' });
+  
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 10 }, (_, i) => currentYear + i);
+
   const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
-  const handleSubmit = () => onSubmit({ quantity: Number(form.quantity), batch_number: form.batch_number, expiry_date: form.expiry_date, cost_price: Number(form.cost_price) });
-  useEffect(() => { if (!open) setForm({ quantity: '', batch_number: '', expiry_date: '', cost_price: '' }); }, [open]);
+  
+  const handleSubmit = () => {
+    // Construct expiry date string (YYYY-MM-DD), defaulting to last day of month or 28th for safety
+    const expiryDate = form.expiry_year && form.expiry_month 
+      ? `${form.expiry_year}-${String(form.expiry_month).padStart(2, '0')}-01`
+      : '';
+      
+    onSubmit({ 
+      quantity: Number(form.quantity), 
+      batch_number: form.batch_number, 
+      expiry_date: expiryDate, 
+      cost_price: Number(form.cost_price) 
+    });
+  };
+
+  useEffect(() => { 
+    if (!open) setForm({ quantity: '', batch_number: '', expiry_month: '', expiry_year: '', cost_price: '' }); 
+  }, [open]);
+
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Receive Stock</DialogTitle>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>Receive Stock</DialogTitle>
       <DialogContent>
-        <Grid container spacing={2} sx={{ mt: 0 }}>
-          <Grid item xs={12}><TextField fullWidth label="Quantity" type="number" value={form.quantity} onChange={e => set('quantity', e.target.value)} required /></Grid>
-          <Grid item xs={12}><TextField fullWidth label="Cost Price" type="number" value={form.cost_price} onChange={e => set('cost_price', e.target.value)} required /></Grid>
-          <Grid item xs={12}><TextField fullWidth label="Batch Number" value={form.batch_number} onChange={e => set('batch_number', e.target.value)} required /></Grid>
-          <Grid item xs={12}><TextField fullWidth label="Expiry Date" type="date" value={form.expiry_date} onChange={e => set('expiry_date', e.target.value)} InputLabelProps={{ shrink: true }} required /></Grid>
+        <Grid container spacing={3} sx={{ mt: 0.5 }}>
+          <Grid item xs={12} sm={6}>
+            <TextField 
+              fullWidth 
+              label="Quantity" 
+              type="number" 
+              value={form.quantity} 
+              onChange={e => set('quantity', e.target.value)} 
+              required 
+              InputProps={{ sx: { fontSize: '1.1rem', fontWeight: 600 } }}
+            />
+          </Grid>
+          <Grid item xs={12} sm={6}>
+            <TextField 
+              fullWidth 
+              label="Cost Price" 
+              type="number" 
+              value={form.cost_price} 
+              onChange={e => set('cost_price', e.target.value)} 
+              required 
+              InputProps={{ 
+                sx: { fontSize: '1.1rem', fontWeight: 600 },
+                startAdornment: <Typography sx={{ mr: 0.5, fontWeight: 700, color: '#64748b' }}>₱</Typography>
+              }}
+            />
+          </Grid>
+          <Grid item xs={12}>
+            <TextField 
+              fullWidth 
+              label="Batch Number" 
+              value={form.batch_number} 
+              onChange={e => set('batch_number', e.target.value)} 
+              required 
+              placeholder="e.g. BATCH-2024-001"
+            />
+          </Grid>
+          <Grid item xs={12}>
+            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600, color: '#64748b' }}>Expiry Date</Typography>
+            <Grid container spacing={2}>
+              <Grid item xs={6}>
+                <TextField
+                  select
+                  fullWidth
+                  label="Month"
+                  value={form.expiry_month}
+                  onChange={e => set('expiry_month', e.target.value)}
+                  required
+                >
+                  {months.map((m, i) => (
+                    <MenuItem key={m} value={i + 1}>{m}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+              <Grid item xs={6}>
+                <TextField
+                  select
+                  fullWidth
+                  label="Year"
+                  value={form.expiry_year}
+                  onChange={e => set('expiry_year', e.target.value)}
+                  required
+                >
+                  {years.map(y => (
+                    <MenuItem key={y} value={y}>{y}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            </Grid>
+          </Grid>
         </Grid>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={handleSubmit}>Add to Stock</Button>
+      <DialogActions sx={{ p: 3, pt: 1 }}>
+        <Button onClick={onClose} sx={{ fontWeight: 600, color: '#64748b' }}>Cancel</Button>
+        <Button 
+          variant="contained" 
+          onClick={handleSubmit}
+          sx={{ 
+            fontWeight: 700,
+            background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+            px: 3
+          }}
+        >
+          Add to Stock
+        </Button>
       </DialogActions>
     </Dialog>
   );

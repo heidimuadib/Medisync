@@ -12,7 +12,7 @@ export default function DesktopAppointmentsCalendarBlock({ nextConsultation, onO
         <Text style={styles.title}>Appointments</Text>
       </View>
       
-      <View style={styles.content}>
+      <View style={styles.contentRow}>
         <View style={styles.nextContainer}>
           <Text style={styles.nextLabel}>Next Consultation</Text>
           <View style={styles.nextValueRow}>
@@ -62,11 +62,18 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   content: {
-    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  contentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
   },
   nextContainer: {
-    marginBottom: 20,
+    flex: 1,
+    marginRight: 16,
   },
   nextLabel: {
     fontSize: 12,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import api from '../../../src/services/api';
 
 export interface LowStockItem {
@@ -35,7 +35,7 @@ export interface CategoryBreakdown {
   value: number;
 }
 
-export function useInventoryDashboard() {
+export function useInventoryDashboard(month?: number, year?: number) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lowStock, setLowStock] = useState<LowStockItem[]>([]);
@@ -45,20 +45,29 @@ export function useInventoryDashboard() {
   const [stockoutCount, setStockoutCount] = useState<number>(0);
   const [totalUnits, setTotalUnits] = useState<number>(0);
   const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryBreakdown[]>([]);
-  const [lastFetchTime, setLastFetchTime] = useState<number>(0);
+  const lastFetchTime = useRef<number>(0);
+  const lastParams = useRef<string>('');
 
-  const fetchDashboardData = async (forceRefresh = false) => {
+  const fetchDashboardData = useCallback(async (forceRefresh = false) => {
     // Implement simple caching - refresh only if data is older than 5 minutes or forced
     const now = Date.now();
     const fiveMinutes = 5 * 60 * 1000;
     
-    if (!forceRefresh && (now - lastFetchTime) < fiveMinutes && !loading) {
+    const currentParams = JSON.stringify({ month, year });
+    const isSameParams = lastParams.current === currentParams;
+
+    // Cache logic: avoid fetching if not forced, within 5 mins, same params, and we have data
+    if (!forceRefresh && isSameParams && (now - lastFetchTime.current) < fiveMinutes && (lowStock.length > 0 || expiringSoon.length > 0)) {
+      setLoading(false);
       return;
     }
 
     setLoading(true);
     try {
-      const response = await api.get('/inventory/dashboard');
+      const params: any = {};
+      if (month) params.month = month;
+      if (year) params.year = year;
+      const response = await api.get('/inventory/dashboard', { params });
       const data = response.data;
       
       setLowStock(data.lowStock || []);
@@ -69,17 +78,20 @@ export function useInventoryDashboard() {
       setTotalUnits(data.totalUnits || 0);
       setCategoryBreakdown(data.categoryBreakdown || []);
       setError(null);
-      setLastFetchTime(now);
+      lastFetchTime.current = now;
+      lastParams.current = currentParams;
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Failed to load inventory dashboard');
     } finally {
       setLoading(false);
     }
-  };
+  }, [month, year, lowStock.length, expiringSoon.length]);
 
   useEffect(() => { 
-    fetchDashboardData(); 
-  }, []);
+    // We don't force refresh here just because the component mounted,
+    // the caching logic inside fetchDashboardData will decide if a fetch is needed.
+    fetchDashboardData(false); 
+  }, [fetchDashboardData]);
 
   return { 
     loading, 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../../../src/services/api';
 
 export interface Product {
@@ -25,23 +25,35 @@ export function useProductList() {
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('');
 
-  const fetchProducts = async () => {
+  const lastParams = useRef<string>('');
+
+  const fetchProducts = useCallback(async (force = false) => {
+    const currentParams = JSON.stringify({ category: selectedCategory, subcategory: selectedSubcategory });
+    
+    // Prevent redundant fetches if params haven't changed and not forcing
+    if (!force && lastParams.current === currentParams && products.length > 0) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
       const params: any = {};
       if (selectedCategory) params.category = selectedCategory;
       if (selectedSubcategory) params.subcategory = selectedSubcategory;
+      
       const { data } = await api.get('/inventory/products', { params });
       setProducts(data || []);
       setError(null);
+      lastParams.current = currentParams;
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Failed to load products');
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedCategory, selectedSubcategory, products.length]);
 
-  const addProduct = async (payload: any) => {
+  const addProduct = useCallback(async (payload: any) => {
     const formData = new FormData();
     
     // Add all form fields to FormData
@@ -58,11 +70,11 @@ export function useProductList() {
         'Content-Type': 'multipart/form-data',
       },
     });
-    await fetchProducts();
+    await fetchProducts(true);
     return data;
-  };
+  }, [fetchProducts]);
 
-  const updateProduct = async (id: string, payload: any) => {
+  const updateProduct = useCallback(async (id: string, payload: any) => {
     const formData = new FormData();
     
     // Add all form fields to FormData
@@ -79,45 +91,53 @@ export function useProductList() {
         'Content-Type': 'multipart/form-data',
       },
     });
-    await fetchProducts();
-  };
+    await fetchProducts(true);
+  }, [fetchProducts]);
 
-  const receiveStock = async (id: string, payload: { quantity: number; batch_number: string; expiry_date: string; }) => {
+  const receiveStock = useCallback(async (id: string, payload: { quantity: number; batch_number: string; expiry_date: string; }) => {
     await api.post(`/inventory/product/${id}/receive`, payload);
-    await fetchProducts();
-  };
+    await fetchProducts(true);
+  }, [fetchProducts]);
 
-  const adjustStock = async (id: string, payload: { new_quantity: number; reason?: string; }) => {
+  const adjustStock = useCallback(async (id: string, payload: { new_quantity: number; reason?: string; }) => {
     await api.post(`/inventory/product/${id}/adjust`, payload);
-    await fetchProducts();
-  };
+    await fetchProducts(true);
+  }, [fetchProducts]);
 
-  const deleteProductImage = async (id: string) => {
+  const deleteProductImage = useCallback(async (id: string) => {
     await api.delete(`/inventory/product/${id}/image`);
-    await fetchProducts();
-  };
+    await fetchProducts(true);
+  }, [fetchProducts]);
 
-  const toggleProductActive = async (id: string, isActive: boolean) => {
+  const toggleProductActive = useCallback(async (id: string, isActive: boolean) => {
     await api.patch(`/inventory/product/${id}/toggle-active`, { is_active: isActive });
-    await fetchProducts();
-  };
+    await fetchProducts(true);
+  }, [fetchProducts]);
 
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     try {
       const { data } = await api.get('/inventory/categories');
       setCategories(data?.map((c: any) => c.name) || []);
     } catch {}
-  };
-  const fetchSubcategories = async (category?: string) => {
+  }, []);
+
+  const fetchSubcategories = useCallback(async (category?: string) => {
     try {
       const { data } = await api.get('/inventory/subcategories', { params: category ? { category } : undefined });
       setSubcategories(data?.map((s: any) => s.name) || []);
     } catch {}
-  };
+  }, []);
 
-  useEffect(() => { fetchCategories(); }, []);
-  useEffect(() => { fetchSubcategories(selectedCategory); setSelectedSubcategory(''); }, [selectedCategory]);
-  useEffect(() => { fetchProducts(); }, [selectedCategory, selectedSubcategory]);
+  useEffect(() => { fetchCategories(); }, [fetchCategories]);
+  
+  useEffect(() => { 
+    fetchSubcategories(selectedCategory); 
+    setSelectedSubcategory(''); 
+  }, [selectedCategory, fetchSubcategories]);
+  
+  useEffect(() => { 
+    fetchProducts(); 
+  }, [fetchProducts]);
 
   return { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, refetch: fetchProducts, addProduct, updateProduct, receiveStock, adjustStock, deleteProductImage, toggleProductActive };
 }

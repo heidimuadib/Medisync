@@ -55,7 +55,15 @@ export default function SupplierModal({ open, onClose, onSubmit, supplier }: Sup
   }, [supplier, open]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    if (name === 'phone_number') {
+      const numeric = value.replace(/\D/g, '');
+      if (numeric.length <= 11) {
+        setFormData({ ...formData, [name]: numeric });
+      }
+      return;
+    }
+    setFormData({ ...formData, [name]: value });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -112,6 +120,8 @@ export default function SupplierModal({ open, onClose, onSubmit, supplier }: Sup
                 value={formData.phone_number}
                 onChange={handleChange}
                 disabled={loading}
+                inputProps={{ maxLength: 11 }}
+                helperText={`${formData.phone_number.length}/11 digits`}
               />
             </Grid>
             <Grid item xs={12}>

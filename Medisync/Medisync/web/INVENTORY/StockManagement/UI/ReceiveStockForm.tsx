@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, TextField, Button, Grid, Typography, IconButton, Divider, Autocomplete } from '@mui/material';
+import { Box, TextField, Button, Grid, Typography, IconButton, Divider, Autocomplete, Popover, MenuItem } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { ReceiveItemDraft } from '../brain/useReceiveStock';
@@ -39,6 +39,22 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
   totalCost, loading, error, successMessage,
   onSubmit
 }) => {
+  const [expiryAnchorEl, setExpiryAnchorEl] = React.useState<HTMLButtonElement | null>(null);
+  const [activeExpiryIdx, setActiveExpiryIdx] = React.useState<number | null>(null);
+
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 15 }, (_, i) => currentYear + i);
+
+  const handleExpiryClick = (event: React.MouseEvent<HTMLButtonElement>, index: number) => {
+    setExpiryAnchorEl(event.currentTarget);
+    setActiveExpiryIdx(index);
+  };
+
+  const handleExpiryClose = () => {
+    setExpiryAnchorEl(null);
+    setActiveExpiryIdx(null);
+  };
   // Calculate subtotal for each item
   const calculateSubtotal = (qty: number, cost: number) => {
     return (Number(qty) || 0) * (Number(cost) || 0);
@@ -129,14 +145,13 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
 
         {/* Table Header for Items */}
         {items.length > 0 && (
-          <Box sx={{ mb: 2, display: { xs: 'none', md: 'grid' }, gridTemplateColumns: 'minmax(200px, 3fr) 1.5fr 1.5fr 1fr 1fr 1.5fr auto', gap: 2, px: 2, py: 1.5, bgcolor: '#f8fafc', borderRadius: 2 }}>
+          <Box sx={{ mb: 2, display: { xs: 'none', md: 'grid' }, gridTemplateColumns: 'minmax(200px, 3fr) 2fr 2fr 1.5fr 1.5fr 2fr', gap: 2, px: 2, py: 1.5, bgcolor: '#f8fafc', borderRadius: 2 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.7rem' }}>Product</Typography>
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.7rem' }}>Batch No.</Typography>
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.7rem' }}>Expiry Date</Typography>
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.7rem', textAlign: 'right' }}>Qty</Typography>
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.7rem', textAlign: 'right' }}>Cost</Typography>
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: '0.7rem', textAlign: 'right' }}>Subtotal</Typography>
-            <Box /> {/* Spacer for delete button */}
           </Box>
         )}
 
@@ -182,30 +197,40 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                       fullWidth
                     />
                   </Grid>
-                  <Grid item xs={6} md={1.5}>
+                  <Grid item xs={6} md={2}>
                     <TextField
                       label="Batch No."
                       value={it.batch_no || ''}
                       onChange={e => updateItem(idx, { batch_no: e.target.value })}
                       fullWidth
                       size="small"
-                      placeholder="Auto-generated if empty"
-                      helperText="Leave empty to auto-generate"
-                      FormHelperTextProps={{ sx: { fontSize: '0.7rem', mt: 0.5 } }}
+                      placeholder="Auto"
+                      FormHelperTextProps={{ sx: { fontSize: '0.7rem' } }}
                     />
+                  </Grid>
+                  <Grid item xs={12} md={2}>
+                    <Button
+                      variant="outlined"
+                      fullWidth
+                      onClick={(e) => handleExpiryClick(e, idx)}
+                      sx={{
+                        height: 40,
+                        textTransform: 'none',
+                        color: it.expiry_date ? '#1e293b' : '#64748b',
+                        borderColor: 'rgba(0,0,0,0.23)',
+                        fontWeight: it.expiry_date ? 700 : 400,
+                        justifyContent: 'flex-start',
+                        '&:hover': { borderColor: '#3b82f6' }
+                      }}
+                    >
+                      {it.expiry_date ? (
+                        <>
+                          {new Date(it.expiry_date).getDate()} {months[new Date(it.expiry_date).getMonth()]} {new Date(it.expiry_date).getFullYear()}
+                        </>
+                      ) : 'Set Expiry'}
+                    </Button>
                   </Grid>
                   <Grid item xs={6} md={1.5}>
-                    <TextField
-                      label="Expiry Date"
-                      type="date"
-                      value={it.expiry_date || ''}
-                      onChange={e => updateItem(idx, { expiry_date: e.target.value })}
-                      InputLabelProps={{ shrink: true }}
-                      fullWidth
-                      size="small"
-                    />
-                  </Grid>
-                  <Grid item xs={6} md={1}>
                     <TextField
                       label="Qty"
                       type="number"
@@ -216,10 +241,10 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                       }}
                       fullWidth
                       size="small"
-                      inputProps={{ min: 0, step: 1 }}
+                      inputProps={{ min: 0, step: 1, style: { fontWeight: 700 } }}
                     />
                   </Grid>
-                  <Grid item xs={6} md={1}>
+                  <Grid item xs={6} md={1.5}>
                     <TextField
                       label="Cost"
                       type="number"
@@ -230,39 +255,40 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
                       }}
                       fullWidth
                       size="small"
-                      inputProps={{ min: 0, step: 0.01 }}
+                      inputProps={{ min: 0, step: 0.01, style: { fontWeight: 700 } }}
                     />
                   </Grid>
-                  <Grid item xs={12} md={1.5}>
-                    <Box sx={{
-                      p: 1.5,
-                      borderRadius: 2,
-                      bgcolor: '#f0f9ff',
-                      border: '1px solid #bae6fd',
-                      textAlign: 'right'
-                    }}>
-                      <Typography variant="caption" sx={{ color: '#0369a1', fontWeight: 600, display: 'block', mb: 0.5 }}>
-                        Subtotal
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 700, color: '#0c4a6e' }}>
-                        ₱{subtotal.toFixed(2)}
-                      </Typography>
+                  <Grid item xs={12} md={2}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Box sx={{
+                        p: 1.5,
+                        borderRadius: 2,
+                        bgcolor: '#f0f9ff',
+                        border: '1px solid #bae6fd',
+                        textAlign: 'right',
+                        flex: 1
+                      }}>
+                        <Typography variant="caption" sx={{ color: '#0369a1', fontWeight: 600, display: 'block', mb: 0.5 }}>
+                          Subtotal
+                        </Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 700, color: '#0c4a6e' }}>
+                          ₱{subtotal.toFixed(2)}
+                        </Typography>
+                      </Box>
+                      <IconButton
+                        aria-label="remove"
+                        color="error"
+                        onClick={() => removeItem(idx)}
+                        disabled={loading || items.length === 1}
+                        sx={{
+                          '&:hover': {
+                            bgcolor: '#fee2e2',
+                          }
+                        }}
+                      >
+                        <DeleteIcon />
+                      </IconButton>
                     </Box>
-                  </Grid>
-                  <Grid item xs={12} md={'auto' as any}>
-                    <IconButton
-                      aria-label="remove"
-                      color="error"
-                      onClick={() => removeItem(idx)}
-                      disabled={loading || items.length === 1}
-                      sx={{
-                        '&:hover': {
-                          bgcolor: '#fee2e2',
-                        }
-                      }}
-                    >
-                      <DeleteIcon />
-                    </IconButton>
                   </Grid>
                 </Grid>
               </Box>
@@ -304,6 +330,83 @@ const ReceiveStockForm: React.FC<ReceiveStockFormProps> = ({
             </Typography>
           </Box>
         )}
+        {/* Expiry Date Popover */}
+        <Popover
+          open={Boolean(expiryAnchorEl)}
+          anchorEl={expiryAnchorEl}
+          onClose={handleExpiryClose}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+          PaperProps={{ sx: { p: 2, width: 200, boxShadow: '0 4px 20px rgba(0,0,0,0.1)' } }}
+        >
+          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>Choose Expiry</Typography>
+          <Box sx={{ display: 'grid', gap: 2 }}>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <TextField
+                select
+                label="Day"
+                value={activeExpiryIdx !== null && items[activeExpiryIdx].expiry_date ? new Date(items[activeExpiryIdx].expiry_date).getDate() : 1}
+                onChange={e => {
+                  if (activeExpiryIdx === null) return;
+                  const d = e.target.value;
+                  const date = items[activeExpiryIdx].expiry_date ? new Date(items[activeExpiryIdx].expiry_date) : new Date();
+                  const m = date.getMonth() + 1;
+                  const y = date.getFullYear();
+                  updateItem(activeExpiryIdx, { expiry_date: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` });
+                }}
+                fullWidth
+                size="small"
+                SelectProps={{ native: true }}
+              >
+                {Array.from({ length: 31 }, (_, i) => i + 1).map(d => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </TextField>
+              <TextField
+                select
+                label="Month"
+                value={activeExpiryIdx !== null && items[activeExpiryIdx].expiry_date ? new Date(items[activeExpiryIdx].expiry_date).getMonth() + 1 : ''}
+                onChange={e => {
+                  if (activeExpiryIdx === null) return;
+                  const m = e.target.value;
+                  const date = items[activeExpiryIdx].expiry_date ? new Date(items[activeExpiryIdx].expiry_date) : new Date();
+                  const d = date.getDate();
+                  const y = date.getFullYear();
+                  updateItem(activeExpiryIdx, { expiry_date: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` });
+                }}
+                fullWidth
+                size="small"
+                SelectProps={{ native: true }}
+              >
+                <option value=""></option>
+                {months.map((m, i) => (
+                  <option key={m} value={i + 1}>{m}</option>
+                ))}
+              </TextField>
+            </Box>
+            <TextField
+              select
+              label="Year"
+              value={activeExpiryIdx !== null && items[activeExpiryIdx].expiry_date ? new Date(items[activeExpiryIdx].expiry_date).getFullYear() : ''}
+              onChange={e => {
+                if (activeExpiryIdx === null) return;
+                const y = e.target.value;
+                const date = items[activeExpiryIdx].expiry_date ? new Date(items[activeExpiryIdx].expiry_date) : new Date();
+                const d = date.getDate();
+                const m = date.getMonth() + 1;
+                updateItem(activeExpiryIdx, { expiry_date: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` });
+              }}
+              fullWidth
+              size="small"
+              SelectProps={{ native: true }}
+            >
+              <option value=""></option>
+              {years.map(y => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </TextField>
+            <Button fullWidth variant="contained" size="small" onClick={handleExpiryClose}>Done</Button>
+          </Box>
+        </Popover>
       </Box>
     </Box>
   );

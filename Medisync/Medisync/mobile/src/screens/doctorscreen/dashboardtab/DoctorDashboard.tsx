@@ -8,16 +8,14 @@ import DesktopHeaderBlock from '../sharedUI/dashboard/desktopUI/DesktopHeaderBlo
 import DesktopTodayScheduleBlock from '../sharedUI/dashboard/desktopUI/DesktopTodayScheduleBlock';
 import DesktopQueueOverviewBlock from '../sharedUI/dashboard/desktopUI/DesktopQueueOverviewBlock';
 import DesktopAppointmentsCalendarBlock from '../sharedUI/dashboard/desktopUI/DesktopAppointmentsCalendarBlock';
-import DesktopPatientStatsBlock from '../sharedUI/dashboard/desktopUI/DesktopPatientStatsBlock';
-import DesktopQuickActionsBlock from '../sharedUI/dashboard/desktopUI/DesktopQuickActionsBlock';
+import DesktopQuickStatsBlock from '../sharedUI/dashboard/desktopUI/DesktopQuickStatsBlock';
 
 // Mobile blocks
 import MobileHeaderBlock from '../sharedUI/dashboard/mobileUI/HeaderBlock';
 import MobileTodayScheduleBlock from '../sharedUI/dashboard/mobileUI/TodayScheduleBlock';
 import MobileQueueOverviewBlock from '../sharedUI/dashboard/mobileUI/QueueOverviewBlock';
 import MobileAppointmentsCalendarBlock from '../sharedUI/dashboard/mobileUI/AppointmentsCalendarBlock';
-import MobilePatientStatsBlock from '../sharedUI/dashboard/mobileUI/PatientStatsBlock';
-import MobileQuickActionsBlock from '../sharedUI/dashboard/mobileUI/QuickActionsBlock';
+import MobileQuickStatsBlock from '../sharedUI/dashboard/mobileUI/QuickStatsBlock';
 
 import ProfileScreen from '../../sharedprofile/ProfileScreen';
 
@@ -61,8 +59,8 @@ export default function DoctorDashboard() {
     queueLength,
     nextPatientName,
     nextConsultation,
-    activePatients,
-    recentActivity
+    approvedAppointments,
+    completedAppointments,
   } = stats;
 
   if (isTablet) {
@@ -82,25 +80,20 @@ export default function DoctorDashboard() {
               <ProfileScreen onClose={() => setShowProfile(false)} />
             ) : (
               <>
+                <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
+                  <DesktopQuickStatsBlock
+                    queueLength={queueLength}
+                    approvedAppointments={approvedAppointments}
+                    completedAppointments={completedAppointments}
+                  />
+                </View>
                 <View style={styles.row}>
                   <DesktopTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
                   <DesktopQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
                 </View>
-                <View style={styles.row}>
+                <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
                   <DesktopAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
-                  <DesktopPatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
                 </View>
-                <DesktopQuickActionsBlock
-                  onNextPatient={() => navigation.navigate('Queue')}
-                  onAddPrescription={() => navigation.navigate('Appointments')}
-                  onViewHistory={() => navigation.navigate('Patients')}
-                  onStartConsultation={() => {
-                    // Trigger custom event to open dropdown
-                    if (typeof window !== 'undefined') {
-                      window.dispatchEvent(new Event('openMessagesDropdown'));
-                    }
-                  }}
-                />
               </>
             )}
           </View>
@@ -131,20 +124,14 @@ export default function DoctorDashboard() {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
         >
+          <MobileQuickStatsBlock
+            queueLength={queueLength}
+            approvedAppointments={approvedAppointments}
+            completedAppointments={completedAppointments}
+          />
           <MobileTodayScheduleBlock total={totalAppointments} filled={filled} available={available} />
           <MobileQueueOverviewBlock length={queueLength} nextPatientName={nextPatientName} />
           <MobileAppointmentsCalendarBlock nextConsultation={nextConsultation} onOpenCalendar={() => navigation.navigate('Appointments')} />
-          <MobilePatientStatsBlock activePatients={activePatients} recentActivity={recentActivity} />
-          <MobileQuickActionsBlock
-            onNextPatient={() => navigation.navigate('Queue')}
-            onAddPrescription={() => navigation.navigate('Appointments')}
-            onViewHistory={() => navigation.navigate('Patients')}
-            onStartConsultation={() => {
-              if (typeof window !== 'undefined') {
-                window.dispatchEvent(new Event('openMessagesDropdown'));
-              }
-            }}
-          />
         </ScrollView>
       )}
     </View>

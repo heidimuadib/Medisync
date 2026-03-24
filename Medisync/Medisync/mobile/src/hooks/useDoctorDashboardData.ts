@@ -13,6 +13,9 @@ export interface DashboardStats {
   nextConsultation: string;
   activePatients: number;
   recentActivity: string[];
+  approvedAppointments: number;
+  pendingAppointments: number;
+  completedAppointments: number;
 }
 
 export const useDoctorDashboardData = () => {
@@ -36,6 +39,9 @@ export const useDoctorDashboardData = () => {
     nextConsultation: '',
     activePatients: 0,
     recentActivity: [],
+    approvedAppointments: 0,
+    pendingAppointments: 0,
+    completedAppointments: 0,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +91,10 @@ export const useDoctorDashboardData = () => {
       // Filled = how many of today's appointments are already completed
       const completedToday = todayAppointments.filter((appt: any) => appt.status === 'COMPLETED').length;
 
+      // Count approved and pending appointments (all time, not just today)
+      const approvedCount = appointmentItems.filter((appt: any) => appt.status === 'APPROVED').length;
+      const pendingCount = appointmentItems.filter((appt: any) => appt.status === 'PENDING').length;
+
       // Remaining = scheduled but not yet completed (never count cancelled-only days as "remaining")
       const remainingToday = Math.max(scheduledToday - completedToday, 0);
 
@@ -127,6 +137,9 @@ export const useDoctorDashboardData = () => {
         nextConsultation,
         activePatients: queueItems.length + totalToday,
         recentActivity: [],
+        approvedAppointments: approvedCount,
+        pendingAppointments: pendingCount,
+        completedAppointments: completedToday,
       });
     } catch (err: any) {
       console.error('Error loading dashboard data:', err);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
@@ -54,6 +54,8 @@ export function useReceiveStock() {
     dateTo: '',
   });
   
+  const lastFilters = useRef<string>('');
+  
   // Form state
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +105,14 @@ export function useReceiveStock() {
   }, []);
 
   // Load receive stock list
-  const loadReceives = async () => {
+  const loadReceives = useCallback(async (force = false) => {
+    const currentFilters = JSON.stringify(filters);
+    
+    // Prevent fetching if filters haven't changed and data exists
+    if (!force && lastFilters.current === currentFilters && receives.length > 0) {
+      return;
+    }
+
     setListLoading(true);
     try {
       const token = localStorage.getItem('access_token');
@@ -126,6 +135,7 @@ export function useReceiveStock() {
       if (res.ok) {
         const data = await res.json();
         setReceives(Array.isArray(data) ? data : []);
+        lastFilters.current = currentFilters;
       }
     } catch (e) {
       console.error('Failed to load receives:', e);
@@ -133,12 +143,11 @@ export function useReceiveStock() {
     } finally {
       setListLoading(false);
     }
-  };
+  }, [filters, receives.length]);
 
   useEffect(() => {
     loadReceives();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters]);
+  }, [loadReceives]);
 
   const updateItem = (index: number, patch: Partial<ReceiveItemDraft>) => {
     setItems(prev => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)));
@@ -217,8 +226,8 @@ export function useReceiveStock() {
       setSuccessMessage('Receiving saved successfully');
       resetForm();
       // Reload list after successful save
-    setTimeout(() => {
-        loadReceives();
+      setTimeout(() => {
+        loadReceives(true);
         setModalOpen(false);
       }, 1500);
     } catch (e: any) {
@@ -290,7 +299,7 @@ export function useReceiveStock() {
       resetForm();
       setBatchMismatchWarnings([]);
       setTimeout(() => {
-        loadReceives();
+        loadReceives(true);
         setModalOpen(false);
       }, 1500);
     } catch (e: any) {
