@@ -712,19 +712,42 @@ export const createUser = async (req: Request, res: Response) => {
 export const updateUser = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { email, first_name, last_name, role, assigned_doctor_id } = req.body;
+    const { 
+      email, 
+      first_name, 
+      last_name, 
+      middle_name,
+      phone,
+      gender,
+      date_of_birth,
+      address,
+      role, 
+      specialization,
+      license_number,
+      clinic,
+      fee,
+      bio,
+      education,
+      employee_id,
+      department,
+      job_title,
+      hire_date,
+      salary,
+      assigned_doctor_id 
+    } = req.body;
 
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
 
+      // 1. Update core user table (only fields that exist in users table)
       const userQuery = `
         UPDATE users 
-        SET email = $1, role = $2, first_name = COALESCE($3, first_name), last_name = COALESCE($4, last_name), updated_at = NOW()
-        WHERE id = $5
-        RETURNING id, email, role, first_name, last_name, created_at, updated_at
+        SET email = $1, role = $2, updated_at = NOW()
+        WHERE id = $3
+        RETURNING id, email, role, created_at, updated_at
       `;
-      const userResult = await client.query(userQuery, [email, role, first_name || null, last_name || null, id]);
+      const userResult = await client.query(userQuery, [email, role, id]);
 
       if (userResult.rows.length === 0) {
         await client.query('ROLLBACK');
@@ -733,22 +756,88 @@ export const updateUser = async (req: Request, res: Response) => {
 
       const user = userResult.rows[0];
 
+      // 2. Update profile-specific tables
       if (role === 'DOCTOR') {
-        await client.query(
-          'UPDATE doctors SET first_name = $1, last_name = $2 WHERE user_id = $3',
-          [first_name, last_name, id],
-        );
+        const sets: string[] = [];
+        const values: any[] = [];
+        let i = 1;
+        const add = (col: string, val: any) => {
+          if (val !== undefined) {
+            sets.push(`${col} = $${i++}`);
+            values.push(val === '' ? null : val);
+          }
+        };
+
+        add('first_name', first_name);
+        add('middle_name', middle_name);
+        add('last_name', last_name);
+        add('phone_number', phone);
+        add('gender', gender);
+        add('date_of_birth', date_of_birth);
+        add('address', address);
+        add('specialization', specialization);
+        add('license_number', license_number);
+        add('clinic', clinic);
+        add('consultation_fee', fee);
+        add('bio', bio);
+        add('education', education);
+
+        if (sets.length > 0) {
+          const sql = `UPDATE doctors SET ${sets.join(', ')} WHERE user_id = $${i}`;
+          await client.query(sql, [...values, id]);
+        }
       } else if (role === 'PATIENT') {
-        await client.query(
-          'UPDATE patients SET first_name = COALESCE(first_name, $1), last_name = COALESCE(last_name, $2) WHERE user_id = $3',
-          [first_name, last_name, id],
-        );
+        const sets: string[] = [];
+        const values: any[] = [];
+        let i = 1;
+        const add = (col: string, val: any) => {
+          if (val !== undefined) {
+            sets.push(`${col} = $${i++}`);
+            values.push(val === '' ? null : val);
+          }
+        };
+
+        add('first_name', first_name);
+        add('middle_name', middle_name);
+        add('last_name', last_name);
+        add('phone_number', phone);
+        add('gender', gender);
+        add('date_of_birth', date_of_birth);
+        add('address', address);
+
+        if (sets.length > 0) {
+          const sql = `UPDATE patients SET ${sets.join(', ')} WHERE user_id = $${i} AND relationship_to_user = 'SELF'`;
+          await client.query(sql, [...values, id]);
+        }
       } else if (role === 'STAFF') {
-        // Staff table doesn't carry name fields; only update assignment
-        await client.query(
-          'UPDATE staff SET assigned_doctor_id = $1 WHERE user_id = $2',
-          [assigned_doctor_id || null, id],
-        );
+        const sets: string[] = [];
+        const values: any[] = [];
+        let i = 1;
+        const add = (col: string, val: any) => {
+          if (val !== undefined) {
+            sets.push(`${col} = $${i++}`);
+            values.push(val === '' ? null : val);
+          }
+        };
+
+        add('first_name', first_name);
+        add('middle_name', middle_name);
+        add('last_name', last_name);
+        add('phone_number', phone);
+        add('department', department);
+        add('job_title', job_title);
+        add('salary', salary);
+        add('assigned_doctor_id', assigned_doctor_id);
+        add('employee_id', employee_id);
+        add('hire_date', hire_date);
+        add('gender', gender);
+        add('date_of_birth', date_of_birth);
+        add('address', address);
+
+        if (sets.length > 0) {
+          const sql = `UPDATE staff SET ${sets.join(', ')} WHERE user_id = $${i}`;
+          await client.query(sql, [...values, id]);
+        }
       }
 
       await client.query('COMMIT');
@@ -775,6 +864,7 @@ export const updateUser = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Failed to update user' });
   }
 };
+
 
 export const deleteUser = async (req: Request, res: Response) => {
   try {
