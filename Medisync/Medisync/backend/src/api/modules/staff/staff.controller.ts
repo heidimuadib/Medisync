@@ -1423,6 +1423,38 @@ export const addPatientToQueue = async (req: Request, res: Response) => {
 
     const { patientId, doctorId, queueType, reasonForVisit } = req.body;
 
+    // Check staff authorization for this doctor (only for STAFF role)
+    if (user.role === 'STAFF') {
+      // Resolve the doctor's user_id
+      const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [doctorId]);
+      const targetDoctorUserId = docRes.rows[0]?.user_id;
+
+      if (targetDoctorUserId) {
+        // Check if staff is assigned to a specific doctor
+        const staffResult = await pool.query(
+          'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+          [user.id]
+        );
+        const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+        if (staffAssignedDoctorUserId) {
+          // Staff is assigned to a specific doctor - can only add patients to that doctor's queue
+          if (staffAssignedDoctorUserId !== targetDoctorUserId) {
+            return res.status(403).json({ message: 'You are not authorized to add patients to this doctor\'s queue' });
+          }
+        } else {
+          // General staff - can only add patients for doctors with NO assigned staff
+          const hasAssignedStaff = await pool.query(
+            'SELECT 1 FROM staff WHERE assigned_doctor_id = $1 LIMIT 1',
+            [targetDoctorUserId]
+          );
+          if (hasAssignedStaff.rowCount && hasAssignedStaff.rowCount > 0) {
+            return res.status(403).json({ message: 'This doctor has assigned staff. You cannot add patients to their queue.' });
+          }
+        }
+      }
+    }
+
     // Get next queue number for this doctor
     const queueNumberResult = await pool.query(
       'SELECT COALESCE(MAX(queue_number), 0) + 1 as next_number FROM queue WHERE doctor_id = $1',
@@ -1454,12 +1486,47 @@ export const markPatientAsArrived = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
-    // 1. Get current queue entry to determine queue_type
-    const entryResult = await pool.query('SELECT queue_type, doctor_id FROM queue WHERE id = $1', [queueEntryId]);
+    // 1. Get current queue entry to determine queue_type and doctor
+    const entryResult = await pool.query(`
+      SELECT q.queue_type, q.doctor_id, d.user_id as doctor_user_id 
+      FROM queue q 
+      JOIN doctors d ON q.doctor_id = d.id 
+      WHERE q.id = $1
+    `, [queueEntryId]);
+    
     if (entryResult.rowCount === 0) {
       return res.status(404).json({ message: 'Queue entry not found' });
     }
     const currentEntry = entryResult.rows[0];
+
+    // Check staff authorization for this doctor (only for STAFF role)
+    if (user.role === 'STAFF') {
+      const targetDoctorUserId = currentEntry.doctor_user_id;
+
+      // Check if staff is assigned to a specific doctor
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [user.id]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        // Staff is assigned to a specific doctor - can only manage that doctor's queue
+        if (staffAssignedDoctorUserId !== targetDoctorUserId) {
+          return res.status(403).json({ message: 'You are not authorized to manage this doctor\'s queue' });
+        }
+      } else {
+        // General staff - can only manage doctors with NO assigned staff
+        const hasAssignedStaff = await pool.query(
+          'SELECT 1 FROM staff WHERE assigned_doctor_id = $1 LIMIT 1',
+          [targetDoctorUserId]
+        );
+        if (hasAssignedStaff.rowCount && hasAssignedStaff.rowCount > 0) {
+          return res.status(403).json({ message: 'This doctor has assigned staff. You cannot manage their queue.' });
+        }
+      }
+    }
+
 
     // 2. Update status using the CORRECT queue_type for appointment sync
     const { updateQueueStatus } = await import('../queue/queue.model.js');
@@ -1554,14 +1621,45 @@ export const callPatient = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
     // Fetch queue entry status first
-    const currentQueueResult = await pool.query(
-      'SELECT * FROM queue WHERE id = $1',
-      [queueEntryId]
-    );
+    const currentQueueResult = await pool.query(`
+      SELECT q.*, d.user_id as doctor_user_id 
+      FROM queue q 
+      JOIN doctors d ON q.doctor_id = d.id 
+      WHERE q.id = $1
+    `, [queueEntryId]);
+    
     if (currentQueueResult.rowCount === 0) {
       return res.status(404).json({ message: 'Queue entry not found' });
     }
     const currentQueueEntry = currentQueueResult.rows[0];
+
+    // Check staff authorization for this doctor (only for STAFF role)
+    if (user.role === 'STAFF') {
+      const targetDoctorUserId = currentQueueEntry.doctor_user_id;
+
+      // Check if staff is assigned to a specific doctor
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [user.id]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        // Staff is assigned to a specific doctor - can only manage that doctor's queue
+        if (staffAssignedDoctorUserId !== targetDoctorUserId) {
+          return res.status(403).json({ message: 'You are not authorized to manage this doctor\'s queue' });
+        }
+      } else {
+        // General staff - can only manage doctors with NO assigned staff
+        const hasAssignedStaff = await pool.query(
+          'SELECT 1 FROM staff WHERE assigned_doctor_id = $1 LIMIT 1',
+          [targetDoctorUserId]
+        );
+        if (hasAssignedStaff.rowCount && hasAssignedStaff.rowCount > 0) {
+          return res.status(403).json({ message: 'This doctor has assigned staff. You cannot manage their queue.' });
+        }
+      }
+    }
     if (currentQueueEntry.status === 'CALLING') {
       // Already being called, so perform recall logic
       let patientUserId: string | null = null;
@@ -1718,16 +1816,46 @@ export const recallPatient = async (req: Request, res: Response) => {
     }
 
     // Get current queue entry
-    const result = await pool.query(
-      'SELECT * FROM queue WHERE id = $1',
-      [queueEntryId]
-    );
+    const result = await pool.query(`
+      SELECT q.*, d.user_id as doctor_user_id 
+      FROM queue q 
+      JOIN doctors d ON q.doctor_id = d.id 
+      WHERE q.id = $1
+    `, [queueEntryId]);
 
     if (result.rowCount === 0) {
       return res.status(404).json({ message: 'Queue entry not found' });
     }
 
     const queueEntry = result.rows[0];
+
+    // Check staff authorization for this doctor (only for STAFF role)
+    if (user.role === 'STAFF') {
+      const targetDoctorUserId = queueEntry.doctor_user_id;
+
+      // Check if staff is assigned to a specific doctor
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [user.id]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        // Staff is assigned to a specific doctor - can only manage that doctor's queue
+        if (staffAssignedDoctorUserId !== targetDoctorUserId) {
+          return res.status(403).json({ message: 'You are not authorized to manage this doctor\'s queue' });
+        }
+      } else {
+        // General staff - can only manage doctors with NO assigned staff
+        const hasAssignedStaff = await pool.query(
+          'SELECT 1 FROM staff WHERE assigned_doctor_id = $1 LIMIT 1',
+          [targetDoctorUserId]
+        );
+        if (hasAssignedStaff.rowCount && hasAssignedStaff.rowCount > 0) {
+          return res.status(403).json({ message: 'This doctor has assigned staff. You cannot manage their queue.' });
+        }
+      }
+    }
     
     // Verify patient is in CALLING status
     if (queueEntry.status !== 'CALLING') {
@@ -1813,12 +1941,47 @@ export const markPatientAsNoShow = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
-    // 1. Get current queue entry to determine queue_type
-    const entryResult = await pool.query('SELECT queue_type, doctor_id FROM queue WHERE id = $1', [queueEntryId]);
+    // 1. Get current queue entry to determine queue_type and doctor
+    const entryResult = await pool.query(`
+      SELECT q.queue_type, q.doctor_id, d.user_id as doctor_user_id 
+      FROM queue q 
+      JOIN doctors d ON q.doctor_id = d.id 
+      WHERE q.id = $1
+    `, [queueEntryId]);
+    
     if (entryResult.rowCount === 0) {
       return res.status(404).json({ message: 'Queue entry not found' });
     }
     const currentEntry = entryResult.rows[0];
+
+    // Check staff authorization for this doctor (only for STAFF role)
+    if (user.role === 'STAFF') {
+      const targetDoctorUserId = currentEntry.doctor_user_id;
+
+      // Check if staff is assigned to a specific doctor
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [user.id]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        // Staff is assigned to a specific doctor - can only manage that doctor's queue
+        if (staffAssignedDoctorUserId !== targetDoctorUserId) {
+          return res.status(403).json({ message: 'You are not authorized to manage this doctor\'s queue' });
+        }
+      } else {
+        // General staff - can only manage doctors with NO assigned staff
+        const hasAssignedStaff = await pool.query(
+          'SELECT 1 FROM staff WHERE assigned_doctor_id = $1 LIMIT 1',
+          [targetDoctorUserId]
+        );
+        if (hasAssignedStaff.rowCount && hasAssignedStaff.rowCount > 0) {
+          return res.status(403).json({ message: 'This doctor has assigned staff. You cannot manage their queue.' });
+        }
+      }
+    }
+
 
     // 2. Update queue status to CANCELLED using proper function (handles appointment sync)
     const { updateQueueStatus } = await import('../queue/queue.model.js');

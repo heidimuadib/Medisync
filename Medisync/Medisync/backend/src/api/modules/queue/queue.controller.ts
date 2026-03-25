@@ -1440,8 +1440,29 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     const queryParams: any[] = [];
     let paramCount = 1;
 
-    // Temporarily disable staff assignment filtering - all staff see all queues
-    // ADMIN sees all queues - no staff assignment filtering
+    // Apply staff assignment filtering (only for STAFF role, not ADMIN/SUPERADMIN)
+    if (userRole === 'STAFF') {
+      // Look up this staff member's assigned doctor
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [userId]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        // Staff is assigned to a specific doctor - only show that doctor's queue entries
+        query += ` AND d.user_id = $${paramCount}`;
+        queryParams.push(staffAssignedDoctorUserId);
+        paramCount++;
+      } else {
+        // General staff (unassigned) - show entries for doctors with NO assigned staff
+        query += ` AND NOT EXISTS (
+          SELECT 1 FROM staff s
+          WHERE s.assigned_doctor_id = d.user_id
+          AND s.assigned_doctor_id IS NOT NULL
+        )`;
+      }
+    }
 
     // Add filters
     if (status) {
@@ -1532,8 +1553,27 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     const countParams: any[] = [];
     let countParamCount = 1;
 
-    // Apply same assigned-doctor restriction for count
-    // ADMIN sees all queues - skip this filtering
+    // Apply same staff assignment filtering for count (only for STAFF)
+    if (userRole === 'STAFF') {
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [userId]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        countQuery += ` AND qe.doctor_id IN (SELECT id FROM doctors WHERE user_id = $${countParamCount})`;
+        countParams.push(staffAssignedDoctorUserId);
+        countParamCount++;
+      } else {
+        countQuery += ` AND NOT EXISTS (
+          SELECT 1 FROM staff s
+          JOIN doctors d ON s.assigned_doctor_id = d.user_id
+          WHERE d.id = qe.doctor_id
+          AND s.assigned_doctor_id IS NOT NULL
+        )`;
+      }
+    }
 
     // Apply same filters for count
     if (status) {
@@ -1626,20 +1666,27 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     const statsParams: any[] = [];
     let statsParamCount = 1;
 
-    // Apply same assigned-doctor restriction for stats
-    // ADMIN sees all queues - skip this filtering
-    // if (!isAdmin) {
-    //   if (staffAssignedDoctorUserId) {
-    //     statsQuery += ` AND qe.doctor_id IN (SELECT id FROM doctors WHERE user_id = $${statsParamCount})`;
-    //     statsParams.push(staffAssignedDoctorUserId);
-    //     statsParamCount++;
-    //   } else if (hasAssignedStaff) {
-    //     statsQuery += ` AND NOT EXISTS (
-    //       SELECT 1 FROM staff s
-    //       WHERE s.assigned_doctor_id = du.id
-    //     )`;
-    //   }
-    // }
+    // Apply same staff assignment filtering for stats (only for STAFF)
+    if (userRole === 'STAFF') {
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [userId]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        statsQuery += ` AND qe.doctor_id IN (SELECT id FROM doctors WHERE user_id = $${statsParamCount})`;
+        statsParams.push(staffAssignedDoctorUserId);
+        statsParamCount++;
+      } else {
+        statsQuery += ` AND NOT EXISTS (
+          SELECT 1 FROM staff s
+          JOIN doctors d ON s.assigned_doctor_id = d.user_id
+          WHERE d.id = qe.doctor_id
+          AND s.assigned_doctor_id IS NOT NULL
+        )`;
+      }
+    }
 
     // Apply same filters for stats
     if (dateFrom) {
