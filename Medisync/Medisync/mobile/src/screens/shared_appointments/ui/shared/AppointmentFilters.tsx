@@ -402,38 +402,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
           </View>
         </View>
         <View style={styles.secondRow}>
-          <View style={styles.dropdownContainerFlex}>
-            <TouchableOpacity
-              style={[
-                styles.dropdownButton,
-                selectedStatus !== '' && { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' }
-              ]}
-              onPress={() => setShowStatusDropdown(!showStatusDropdown)}
-              disabled={loading}
-            >
-              <Text style={[styles.dropdownButtonText, selectedStatus !== '' && { color: '#F59E0B', fontWeight: 'bold' }]}>
-                {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'All Status'}
-              </Text>
-              <Text style={[styles.dropdownIcon, selectedStatus !== '' && { color: '#F59E0B' }]}>▼</Text>
-            </TouchableOpacity>
-            {showStatusDropdown && (
-              <Modal transparent={true} visible={showStatusDropdown} onRequestClose={() => setShowStatusDropdown(false)}>
-                <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowStatusDropdown(false)}>
-                  <View style={styles.modalContent}>
-                    {statusOptions.map((option) => (
-                      <TouchableOpacity
-                        key={option.value}
-                        style={[styles.modalOption, selectedStatus === option.value && { backgroundColor: '#3b82f6' }]}
-                        onPress={() => handleStatusSelect(option.value)}
-                      >
-                        <Text style={[styles.modalOptionText, selectedStatus === option.value && { color: '#ffffff', fontWeight: 'bold' }]}>{option.label}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </TouchableOpacity>
-              </Modal>
-            )}
-          </View>
+
           <View style={styles.dropdownContainerFlex}>
             <TouchableOpacity style={styles.dropdownButton} onPress={() => setShowViewModeDropdown(!showViewModeDropdown)}>
               <Text style={styles.dropdownButtonText}>{viewMode === 'card' ? 'Card View' : 'Calendar View'}</Text>
@@ -709,47 +678,50 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
 
       {/* Second Row: Status + View Mode + Add Button */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {/* Status Dropdown */}
-        <View style={{ flex: 1.5 }}>
-          <TouchableOpacity
-            style={[
-              styles.modernFilterButton as any,
-              selectedStatus !== '' && { backgroundColor: '#fef3c7', borderColor: '#f59e0b' }
-            ]}
-            onPress={() => setShowStatusDropdown(!showStatusDropdown)}
-            disabled={loading}
-          >
-            <Activity size={14} {...({ color: selectedStatus !== '' ? '#d97706' : '#475569' } as any)} style={{ marginRight: 8 }} />
-            <Text style={[
-              styles.modernFilterButtonText as any,
-              selectedStatus !== '' && { color: '#d97706', fontWeight: 'bold' }
-            ]}>
-              {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'All Status'}
-            </Text>
-          </TouchableOpacity>
-          {showStatusDropdown && (
-            <Modal transparent={true} visible={showStatusDropdown} animationType="fade" onRequestClose={() => setShowStatusDropdown(false)}>
-              <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowStatusDropdown(false)}>
-                <View style={[styles.modalContent, { maxHeight: 400 }]}>
-                  <Text style={styles.modalHeaderTitle as any}>Select Status</Text>
-                  <FlatList
-                    data={statusOptions}
-                    keyExtractor={(item) => item.value}
-                    renderItem={({ item: option }) => (
-                      <TouchableOpacity
-                        key={option.value}
-                        style={[styles.modalOption, selectedStatus === option.value && { backgroundColor: '#3b82f6' }]}
-                        onPress={() => handleStatusSelect(option.value)}
-                      >
-                        <Text style={[styles.modalOptionText, selectedStatus === option.value && { color: '#ffffff', fontWeight: 'bold' }]}>{option.label}</Text>
-                      </TouchableOpacity>
-                    )}
-                  />
-                </View>
-              </TouchableOpacity>
-            </Modal>
-          )}
-        </View>
+        {/* Status Dropdown - Hidden for STAFF */}
+        {!isStaffRole && (
+          <View style={{ flex: 1.5 }}>
+            <TouchableOpacity
+              style={[
+                styles.modernFilterButton as any,
+                selectedStatus !== '' && { backgroundColor: '#fef3c7', borderColor: '#f59e0b' }
+              ]}
+              onPress={() => setShowStatusDropdown(!showStatusDropdown)}
+              disabled={loading}
+            >
+              <Activity size={14} {...({ color: selectedStatus !== '' ? '#d97706' : '#475569' } as any)} style={{ marginRight: 8 }} />
+              <Text style={[
+                styles.modernFilterButtonText as any,
+                selectedStatus !== '' && { color: '#d97706', fontWeight: 'bold' }
+              ]}>
+                {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'All Status'}
+              </Text>
+            </TouchableOpacity>
+            {showStatusDropdown && (
+              <Modal transparent={true} visible={showStatusDropdown} animationType="fade" onRequestClose={() => setShowStatusDropdown(false)}>
+                <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowStatusDropdown(false)}>
+                  <View style={[styles.modalContent, { maxHeight: 400 }]}>
+                    <Text style={styles.modalHeaderTitle as any}>Select Status</Text>
+                    <FlatList
+                      data={statusOptions}
+                      keyExtractor={(item) => item.value}
+                      renderItem={({ item: option }) => (
+                        <TouchableOpacity
+                          key={option.value}
+                          style={[styles.modalOption, selectedStatus === option.value && { backgroundColor: '#3b82f6' }]}
+                          onPress={() => handleStatusSelect(option.value)}
+                        >
+                          <Text style={[styles.modalOptionText, selectedStatus === option.value && { color: '#ffffff', fontWeight: 'bold' }]}>{option.label}</Text>
+                        </TouchableOpacity>
+                      )}
+                    />
+                  </View>
+                </TouchableOpacity>
+              </Modal>
+            )}
+          </View>
+        )}
+
 
         {/* View Mode Toggle */}
         {onViewModeChange && (
