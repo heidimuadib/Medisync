@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import { useLocation } from 'react-router-dom';
 import {
   PatientAppointment,
   BaseAppointment,
@@ -38,8 +39,15 @@ export default function AppointmentsScreenBaseWeb() {
   const [modalVisible, setModalVisible] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
 
-   const { width } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const isMobile = width < 768;
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location?.state?.screen === 'PatientBooking') {
+      setShowBooking(true);
+    }
+  }, [location]);
 
   // Use shared logic hook 
   const {

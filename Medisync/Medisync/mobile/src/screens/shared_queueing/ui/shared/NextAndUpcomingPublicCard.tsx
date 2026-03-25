@@ -353,12 +353,12 @@ const NextAndUpcomingCardComponent = React.memo(({
   // Calculate how many cards can fit in a single row without being cut off
   const maxCards = useMemo(() => {
     if (!containerWidth) {
-      // Conservative estimate before layout: (screenWidth - outerMargins - innerPadding) / itemWidthPlusGap
-      // 58px = 52px card + 6px gap
-      return Math.floor((screenWidth - 56) / 58);
+      // Conservative estimate before layout: (screenWidth - outerMargins - innerPadding - gridInnerPadding) / itemWidthPlusGap
+      // 54px = 48px card + 6px gap
+      return Math.floor((screenWidth - 80) / 54);
     }
     // Using actual container width from onLayout
-    return Math.floor(containerWidth / 58);
+    return Math.floor(containerWidth / 54);
   }, [containerWidth, screenWidth]);
 
   const hasUpcoming = useMemo(() => upcoming && upcoming.length > 0, [upcoming]);
@@ -771,7 +771,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'nowrap',
     overflow: 'hidden',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     gap: 6,
     marginTop: 4,
     width: '100%',
@@ -781,7 +781,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
     alignItems: 'center',
-    width: 52,
+    width: 48,
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,

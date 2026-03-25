@@ -28,9 +28,10 @@ interface StaffSelectorProps {
   onStaffSelect: (staff: Staff | null) => void;
   disabled?: boolean;
   compact?: boolean;
+  unreadCounts?: Record<string, number>;
 }
 
-export default function StaffSelector({ selectedStaff, onStaffSelect, disabled = false, compact = false }: StaffSelectorProps) {
+export default function StaffSelector({ selectedStaff, onStaffSelect, disabled = false, compact = false, unreadCounts = {} }: StaffSelectorProps) {
   const [modalVisible, setModalVisible] = useState(false);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(false);
@@ -103,6 +104,11 @@ export default function StaffSelector({ selectedStaff, onStaffSelect, disabled =
                   <Text style={[styles.avatarText, compact && styles.compactAvatarText, isMobileWeb && styles.mobileWebAvatarText]}>
                     {getInitials(selectedStaff.first_name, selectedStaff.last_name)}
                   </Text>
+                  {unreadCounts[selectedStaff.id] > 0 && (
+                    <View style={styles.buttonBadge}>
+                      <Text style={styles.badgeText}>{unreadCounts[selectedStaff.id] > 99 ? '99+' : unreadCounts[selectedStaff.id]}</Text>
+                    </View>
+                  )}
                 </View>
                 {!compact && (
                   <View style={styles.staffDetails}>
@@ -157,7 +163,7 @@ export default function StaffSelector({ selectedStaff, onStaffSelect, disabled =
             </View>
 
             {loading ? (
-              <View style={styles.loadingContainer}>
+              <View style={loadingContainerStyle()}>
                 <ActivityIndicator size="large" color="#0084ff" />
                 <Text style={styles.loadingText}>Loading staff...</Text>
               </View>
@@ -177,6 +183,11 @@ export default function StaffSelector({ selectedStaff, onStaffSelect, disabled =
                       <Text style={styles.staffItemAvatarText}>
                         {getInitials(item.first_name, item.last_name)}
                       </Text>
+                      {unreadCounts[item.id] > 0 && (
+                        <View style={styles.itemBadge}>
+                          <Text style={styles.badgeText}>{unreadCounts[item.id] > 99 ? '99+' : unreadCounts[item.id]}</Text>
+                        </View>
+                      )}
                     </View>
                     <View style={styles.staffItemDetails}>
                       <Text style={styles.staffItemName}>
@@ -202,6 +213,11 @@ export default function StaffSelector({ selectedStaff, onStaffSelect, disabled =
       </Modal>
     </View>
   );
+}
+
+// Helper to avoid style name conflict with loading state prop
+function loadingContainerStyle() {
+  return styles.loadingContainer;
 }
 
 const styles = StyleSheet.create({
@@ -265,6 +281,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
+    position: 'relative',
   },
   mobileWebAvatar: {
     width: 28,
@@ -402,6 +419,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
+    position: 'relative',
   },
   staffItemAvatarText: {
     color: '#ffffff',
@@ -425,5 +443,38 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#9ca3af',
     marginTop: 2,
+  },
+  buttonBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#ef4444',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: '#ffffff',
+  },
+  itemBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    backgroundColor: '#ef4444',
+    borderRadius: 9,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: '#ffffff',
+  },
+  badgeText: {
+    color: '#ffffff',
+    fontSize: 9,
+    fontWeight: '700',
   },
 });

@@ -386,7 +386,7 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
             }
 
             if (!isWeb) {
-                Alert.alert('Success', 'Profile completed successfully! Welcome to MediSync!');
+                Alert.alert('Success', 'Profile completed successfully! Welcome to GSY Pharma!');
             }
         
         } catch (error: any) {

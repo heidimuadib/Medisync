@@ -39,7 +39,7 @@ export default function AccountExistsModal({
               {/* Content */}
               <View style={styles.content}>
                 <Text style={styles.message}>
-                  This Google account is already registered with MediSync.
+                  This Google account is already registered with GSY Pharma.
                 </Text>
                 {userEmail && (
                   <Text style={styles.email}>

@@ -32,7 +32,7 @@ export default function MessagesScreen() {
     getInitials,
     formatLastMessageTime,
   } = useContacts({ 
-    includeDoctors: true, 
+    includeDoctors: false, 
     includeStaff: true,
     activeChatId: fixedContact?.id ? String(fixedContact.id) : undefined
   });

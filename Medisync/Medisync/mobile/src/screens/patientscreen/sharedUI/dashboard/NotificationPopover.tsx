@@ -567,7 +567,7 @@ export default function App() {
   return (
     <View style={{ flex: 1, backgroundColor: '#f3f4f6' }}>
       <View style={{ backgroundColor: '#1f2937', padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={{ color: 'white', fontSize: 18, fontWeight: 'bold' }}>Medisync</Text>
+        <Text style={{ color: 'white', fontSize: 18, fontWeight: 'bold' }}>GSY Pharma</Text>
         <NotificationPopover />
       </View>
       <View style={{ padding: 32 }}>

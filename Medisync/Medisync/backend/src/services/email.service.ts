@@ -88,7 +88,7 @@ export const sendVerificationEmail = async (email: string, token: string, firstN
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Verify Your Email - MediSync</title>
+      <title>Verify Your Email - GSY Pharma</title>
       <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
         .container { max-width: 600px; margin: 0 auto; padding: 20px; }
@@ -102,12 +102,12 @@ export const sendVerificationEmail = async (email: string, token: string, firstN
     <body>
       <div class="container">
         <div class="header">
-          <h1>🏥 MediSync</h1>
+          <h1>🏥 GSY Pharma</h1>
           <h2>Email Verification</h2>
         </div>
         <div class="content">
           <p>Hello ${firstName},</p>
-          <p>Thank you for signing up with MediSync! Please verify your email address to complete your registration.</p>
+          <p>Thank you for signing up with GSY Pharma! Please verify your email address to complete your registration.</p>
           
           <p><strong>Your verification code is:</strong></p>
           <div class="code">${token}</div>
@@ -117,9 +117,9 @@ export const sendVerificationEmail = async (email: string, token: string, firstN
           
           <p><strong>This code will expire in 15 minutes.</strong></p>
           
-          <p>If you didn't create an account with MediSync, please ignore this email.</p>
+          <p>If you didn't create an account with GSY Pharma, please ignore this email.</p>
           
-          <p>Best regards,<br>The MediSync Team</p>
+          <p>Best regards,<br>The GSY Pharma Team</p>
         </div>
         <div class="footer">
           <p>This is an automated message, please do not reply to this email.</p>
@@ -131,7 +131,7 @@ export const sendVerificationEmail = async (email: string, token: string, firstN
 
   return sendEmail({
     to: email,
-    subject: 'Verify Your Email Address - MediSync',
+    subject: 'Verify Your Email Address - GSY Pharma',
     html,
   });
 };
@@ -146,7 +146,7 @@ export const sendPasswordResetEmail = async (email: string, token: string, first
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Reset Your Password - MediSync</title>
+      <title>Reset Your Password - GSY Pharma</title>
       <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
         .container { max-width: 600px; margin: 0 auto; padding: 20px; }
@@ -161,12 +161,12 @@ export const sendPasswordResetEmail = async (email: string, token: string, first
     <body>
       <div class="container">
         <div class="header">
-          <h1>🏥 MediSync</h1>
+          <h1>🏥 GSY Pharma</h1>
           <h2>Password Reset Request</h2>
         </div>
         <div class="content">
           <p>Hello ${firstName},</p>
-          <p>We received a request to reset your password for your MediSync account.</p>
+          <p>We received a request to reset your password for your GSY Pharma account.</p>
           
           <p><strong>Your password reset code is:</strong></p>
           <div class="code">${token}</div>
@@ -185,7 +185,7 @@ export const sendPasswordResetEmail = async (email: string, token: string, first
           
           <p>For your security, please don't share this code with anyone.</p>
           
-          <p>Best regards,<br>The MediSync Team</p>
+          <p>Best regards,<br>The GSY Pharma Team</p>
         </div>
         <div class="footer">
           <p>This is an automated message, please do not reply to this email.</p>
@@ -197,7 +197,7 @@ export const sendPasswordResetEmail = async (email: string, token: string, first
 
   return sendEmail({
     to: email,
-    subject: 'Reset Your Password - MediSync',
+    subject: 'Reset Your Password - GSY Pharma',
     html,
   });
 };
@@ -239,7 +239,7 @@ export const sendAppointmentApprovalEmail = async (
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Appointment Approved - MediSync</title>
+      <title>Appointment Approved - GSY Pharma</title>
       <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
         .container { max-width: 600px; margin: 0 auto; padding: 20px; }
@@ -258,7 +258,7 @@ export const sendAppointmentApprovalEmail = async (
     <body>
       <div class="container">
         <div class="header">
-          <h1>🏥 MediSync</h1>
+          <h1>🏥 GSY Pharma</h1>
           <h2>Appointment Approved!</h2>
         </div>
         <div class="content">
@@ -298,7 +298,7 @@ export const sendAppointmentApprovalEmail = async (
           
           <p>If you have any questions or need to make changes to your appointment, please don't hesitate to contact us.</p>
           
-          <p>Best regards,<br>The MediSync Team</p>
+          <p>Best regards,<br>The GSY Pharma Team</p>
         </div>
         <div class="footer">
           <p>This is an automated message, please do not reply to this email.</p>
@@ -311,7 +311,7 @@ export const sendAppointmentApprovalEmail = async (
 
   return sendEmail({
     to: email,
-    subject: `Appointment Approved - ${formattedDate}${timeDisplay} - MediSync`,
+    subject: `Appointment Approved - ${formattedDate}${timeDisplay} - GSY Pharma`,
     html,
   });
 };

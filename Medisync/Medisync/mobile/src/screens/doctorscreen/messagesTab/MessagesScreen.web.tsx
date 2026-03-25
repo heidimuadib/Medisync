@@ -136,6 +136,20 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
       }));
     }
   }, [user?.role, selectedStaff, contactsForList, allContacts]);
+
+  const staffUnreadCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    if (user?.role === 'DOCTOR') {
+      allConversations.forEach((conv: any) => {
+        const staffId = conv.sentViaStaffId;
+        if (staffId && conv.unreadCount > 0) {
+          counts[staffId] = (counts[staffId] || 0) + Number(conv.unreadCount);
+        }
+      });
+    }
+    return counts;
+  }, [allConversations, user?.role]);
+
   const {
     messages,
     newMessage,
@@ -226,6 +240,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
                 selectedStaff={selectedStaff}
                 onStaffSelect={handleStaffSelect}
                 compact={true}
+                unreadCounts={staffUnreadCounts}
               />
             ) : undefined}
           />
@@ -288,6 +303,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
             <StaffSelector
               selectedStaff={selectedStaff}
               onStaffSelect={handleStaffSelect}
+              unreadCounts={staffUnreadCounts}
             />
           }
         />

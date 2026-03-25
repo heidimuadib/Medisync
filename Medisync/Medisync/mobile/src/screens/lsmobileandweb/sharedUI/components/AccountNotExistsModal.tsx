@@ -37,7 +37,7 @@ export default function AccountNotExistsModal({
 
           <View style={styles.content}>
             <Text style={styles.message}>
-              It looks like you don't have a MediSync account yet. Would you like to create one?
+              It looks like you don't have a GSY Pharma account yet. Would you like to create one?
             </Text>
           </View>
 

@@ -40,7 +40,7 @@ export default function TermsAndConditionsModal({
                 
                 <Text style={styles.sectionTitle}>1. Introduction and Acceptance of Terms</Text>
                 <Text style={styles.text}>
-                  Welcome to MediSync ("we," "us," or "our"). By creating an account, accessing, or using our mobile application, website, and related services (collectively, the "Service"), you ("User," "you," or "your") agree to comply with and be legally bound by these Terms and Conditions ("Terms").
+                  Welcome to GSY Pharma ("we," "us," or "our"). By creating an account, accessing, or using our mobile application, website, and related services (collectively, the "Service"), you ("User," "you," or "your") agree to comply with and be legally bound by these Terms and Conditions ("Terms").
                 </Text>
                 <Text style={styles.text}>
                   PLEASE READ THESE TERMS CAREFULLY. IF YOU DO NOT AGREE TO THESE TERMS, YOU MAY NOT ACCESS OR USE THE SERVICE.
@@ -55,7 +55,7 @@ export default function TermsAndConditionsModal({
 
                 <Text style={styles.sectionTitle}>3. Medical Disclaimer - IMPORTANT</Text>
                 <Text style={styles.text}>
-                  MediSync is a technology platform that facilitates the scheduling of appointments and management of health records. <Text style={styles.bold}>WE DO NOT PROVIDE MEDICAL ADVICE, DIAGNOSIS, OR TREATMENT.</Text>
+                  GSY Pharma is a technology platform that facilitates the scheduling of appointments and management of health records. <Text style={styles.bold}>WE DO NOT PROVIDE MEDICAL ADVICE, DIAGNOSIS, OR TREATMENT.</Text>
                 </Text>
                 <Text style={styles.text}>
                   The content available through the Service is for informational purposes only and is not intended to be a substitute for professional medical advice, diagnosis, or treatment. Always seek the advice of your physician or other qualified health provider with any questions you may have regarding a medical condition.
@@ -83,7 +83,7 @@ export default function TermsAndConditionsModal({
                   5.2. <Text style={styles.bold}>Cancellations:</Text> You agree to adhere to the cancellation policies of the specific Healthcare Provider with whom you book. Failure to attend a scheduled appointment or late cancellations may result in fees or restrictions on your ability to book future appointments, subject to the Provider's policies.
                 </Text>
                 <Text style={styles.text}>
-                  5.3. <Text style={styles.bold}>Provider Actions:</Text> Healthcare Providers reserve the right to reschedule or cancel appointments. MediSync is not liable for any such changes or for any specialized care that the Provider may fail to deliver.
+                  5.3. <Text style={styles.bold}>Provider Actions:</Text> Healthcare Providers reserve the right to reschedule or cancel appointments. GSY Pharma is not liable for any such changes or for any specialized care that the Provider may fail to deliver.
                 </Text>
 
                 <Text style={styles.sectionTitle}>6. Privacy and Data Protection</Text>
@@ -105,7 +105,7 @@ export default function TermsAndConditionsModal({
 
                 <Text style={styles.sectionTitle}>8. Intellectual Property Rights</Text>
                 <Text style={styles.text}>
-                  The Service and its original content (excluding Content provided by users), features, and functionality are and will remain the exclusive property of MediSync and its licensors. The Service is protected by copyright, trademark, and other laws. Our trademarks and trade dress may not be used in connection with any product or service without the prior written consent of MediSync.
+                  The Service and its original content (excluding Content provided by users), features, and functionality are and will remain the exclusive property of GSY Pharma and its licensors. The Service is protected by copyright, trademark, and other laws. Our trademarks and trade dress may not be used in connection with any product or service without the prior written consent of GSY Pharma.
                 </Text>
 
                 <Text style={styles.sectionTitle}>9. Termination</Text>
@@ -115,7 +115,7 @@ export default function TermsAndConditionsModal({
 
                 <Text style={styles.sectionTitle}>10. Limitation of Liability</Text>
                 <Text style={styles.text}>
-                  IN NO EVENT SHALL MEDISYNC, ITS DIRECTORS, EMPLOYEES, PARTNERS, AGENTS, SUPPLIERS, OR AFFILIATES, BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, INCLUDING WITHOUT LIMITATION, LOSS OF PROFITS, DATA, USE, GOODWILL, OR OTHER INTANGIBLE LOSSES, RESULTING FROM (I) YOUR ACCESS TO OR USE OF OR INABILITY TO ACCESS OR USE THE SERVICE; (II) ANY CONDUCT OR CONTENT OF ANY THIRD PARTY ON THE SERVICE; (III) ANY CONTENT OBTAINED FROM THE SERVICE; AND (IV) UNAUTHORIZED ACCESS, USE OR ALTERATION OF YOUR TRANSMISSIONS OR CONTENT, WHETHER BASED ON WARRANTY, CONTRACT, TORT (INCLUDING NEGLIGENCE) OR ANY OTHER LEGAL THEORY, WHETHER OR NOT WE HAVE BEEN INFORMED OF THE POSSIBILITY OF SUCH DAMAGE.
+                  IN NO EVENT SHALL GSY PHARMA, ITS DIRECTORS, EMPLOYEES, PARTNERS, AGENTS, SUPPLIERS, OR AFFILIATES, BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, INCLUDING WITHOUT LIMITATION, LOSS OF PROFITS, DATA, USE, GOODWILL, OR OTHER INTANGIBLE LOSSES, RESULTING FROM (I) YOUR ACCESS TO OR USE OF OR INABILITY TO ACCESS OR USE THE SERVICE; (II) ANY CONDUCT OR CONTENT OF ANY THIRD PARTY ON THE SERVICE; (III) ANY CONTENT OBTAINED FROM THE SERVICE; AND (IV) UNAUTHORIZED ACCESS, USE OR ALTERATION OF YOUR TRANSMISSIONS OR CONTENT, WHETHER BASED ON WARRANTY, CONTRACT, TORT (INCLUDING NEGLIGENCE) OR ANY OTHER LEGAL THEORY, WHETHER OR NOT WE HAVE BEEN INFORMED OF THE POSSIBILITY OF SUCH DAMAGE.
                 </Text>
 
                 <Text style={styles.sectionTitle}>11. Disclaimer of Warranties</Text>
@@ -125,7 +125,7 @@ export default function TermsAndConditionsModal({
 
                 <Text style={styles.sectionTitle}>12. Governing Law</Text>
                 <Text style={styles.text}>
-                  These Terms shall be governed and construed in accordance with the laws of the jurisdiction in which MediSync operates, without regard to its conflict of law provisions. Our failure to enforce any right or provision of these Terms will not be considered a waiver of those rights.
+                  These Terms shall be governed and construed in accordance with the laws of the jurisdiction in which GSY Pharma operates, without regard to its conflict of law provisions. Our failure to enforce any right or provision of these Terms will not be considered a waiver of those rights.
                 </Text>
 
                 <Text style={styles.sectionTitle}>13. Changes to Terms</Text>
@@ -138,8 +138,8 @@ export default function TermsAndConditionsModal({
                   If you have any questions about these Terms, please contact us at:
                 </Text>
                 <Text style={styles.text}>
-                  <Text style={styles.bold}>Email:</Text> legal@medisync.com{'\n'}
-                  <Text style={styles.bold}>Address:</Text> 123 Health Tech Blvd, Innovation City, 12345
+                  <Text style={styles.bold}>Email:</Text> legal@gsypharma.online{'\n'}
+                  <Text style={styles.bold}>Address:</Text> GSY Pharma Building, Cebu City, Philippines
                 </Text>
                 
                 <View style={styles.spacer} />

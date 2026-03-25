@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert, Platform } from 'react-native';
-import { useWindowDimensions } from 'react-native';
-import { Home, Ticket, Calendar, Users, MessageCircle, Bell } from 'lucide-react-native';
+import { useWindowDimensions, View, Text, TouchableOpacity, StyleSheet, Alert, Platform } from 'react-native';
+import { Home, Ticket, Calendar, Users, MessageCircle, Bell, LogOut } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
 import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
@@ -33,12 +32,19 @@ const allMenuItems: MenuItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: Home, component: DoctorDashboard },
   { id: 'queue', label: 'Queue', icon: Ticket, component: DoctorQueueScreen },
   { id: 'appointments', label: 'Appointments', icon: Calendar, component: DoctorScheduleScreen },
-  { id: 'patients', label: 'Patients', icon: Users, component: PatientListScreen },
   { id: 'messages', label: 'Messages', icon: MessageCircle, component: MessagesScreen },
+  { id: 'profile', label: 'Profile', icon: Users, component: ProfileScreen },
 ];
 
-// Bottom nav items (Profile is now only accessible via dashboard avatar)
+// Bottom nav items for mobile
 const bottomNavItems: MenuItem[] = allMenuItems;
+
+const topNavMenuItems: MenuItem[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: Home, component: DoctorDashboard },
+  { id: 'queue', label: 'Queue', icon: Ticket, component: DoctorQueueScreen },
+  { id: 'appointments', label: 'Appointments', icon: Calendar, component: DoctorScheduleScreen },
+  { id: 'patients', label: 'Patients', icon: Users, component: PatientListScreen },
+];
 
 function NavigatorInner() {
   const { width } = useWindowDimensions();
@@ -119,108 +125,119 @@ function NavigatorInner() {
       // @ts-ignore
       className="doctor-navigator-container"
       style={styles.container}>
-      {/* Top Navigation Bar - Only show on desktop */}
-      <View 
-        // @ts-ignore
-        className="top-nav"
-        style={styles.topNav}>
-        <View style={styles.topNavInner}>
-          <View 
-            // @ts-ignore
-            className="top-nav-header"
-            style={styles.topNavHeader}>
-            <Text style={styles.appTitle}>GSY Pharma</Text>
-          </View>
+      
+      {!isMobile && (
+        <View 
+          // @ts-ignore
+          className="top-nav"
+          style={styles.topNav}>
+          <View style={styles.topNavInner}>
+            <View 
+              // @ts-ignore
+              className="top-nav-header"
+              style={styles.topNavHeader}>
+              <Text style={styles.appTitle}>GSY Pharma</Text>
+            </View>
 
-          <View style={styles.topNavMenu}>
-            {allMenuItems.filter(item => isMobile || item.id !== 'messages').map((item) => {
-              const Icon = item.icon;
-              return (
+            <View style={styles.topNavMenu}>
+              {topNavMenuItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.topNavItem,
+                      activeScreen === item.id && styles.activeTopNavItem
+                    ]}
+                    onPress={() => setActiveScreen(item.id as any)}
+                  >
+                    <View style={{ position: 'relative', flexDirection: 'row', alignItems: 'center' }}>
+                      <Icon
+                        size={14}
+                        {...({ color: activeScreen === item.id ? '#ffffff' : '#94a3b8' } as any)}
+                        style={styles.topNavIcon}
+                      />
+                      {item.id === 'appointments' && approvedCount > 0 && (
+                        <View style={[styles.badge, { top: -8, right: -8, minWidth: 16, height: 16 }]}>
+                          <Text style={[styles.badgeText, { fontSize: 8 }]}>{approvedCount > 99 ? '99+' : approvedCount}</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={[
+                      styles.topNavLabel,
+                      activeScreen === item.id && styles.activeTopNavLabel
+                    ]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Actions: Messages, Bell and Profile */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ position: 'relative' }}>
                 <TouchableOpacity
-                  key={item.id}
-                  style={[
-                    styles.topNavItem,
-                    activeScreen === item.id && styles.activeTopNavItem
-                  ]}
-                  onPress={() => setActiveScreen(item.id as any)}
+                  style={styles.topNavActionBtn}
+                  onPress={() => {
+                    setShowMessagesDropdown(!showMessagesDropdown);
+                  }}
                 >
-                  <View style={{ position: 'relative', flexDirection: 'row', alignItems: 'center' }}>
-                    <Icon
-                      size={14}
-                      {...({ color: activeScreen === item.id ? '#ffffff' : '#94a3b8' } as any)}
-                      style={styles.topNavIcon}
-                    />
-                    {item.id === 'appointments' && approvedCount > 0 && (
-                      <View style={[styles.badge, { top: -8, right: -8, minWidth: 16, height: 16 }]}>
-                        <Text style={[styles.badgeText, { fontSize: 8 }]}>{approvedCount > 99 ? '99+' : approvedCount}</Text>
+                  <View style={styles.topNavActionInner}>
+                    <MessageCircle size={20} {...({ color: '#050505', fill: showMessagesDropdown ? '#e7f3ff' : 'transparent' } as any)} />
+                    {totalUnreadCount > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
                       </View>
                     )}
                   </View>
-                  <Text style={[
-                    styles.topNavLabel,
-                    activeScreen === item.id && styles.activeTopNavLabel
-                  ]}>
-                    {item.label}
-                  </Text>
                 </TouchableOpacity>
-              );
-            })}
-          </View>
+                {showMessagesDropdown && (
+                  <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
+                )}
+              </View>
 
-          {/* Actions: Messages, Bell and Profile */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <View style={{ position: 'relative' }}>
               <TouchableOpacity
                 style={styles.topNavActionBtn}
                 onPress={() => {
-                  setShowMessagesDropdown(!showMessagesDropdown);
+                  console.log('Notifications clicked');
                 }}
               >
                 <View style={styles.topNavActionInner}>
-                  <MessageCircle size={20} {...({ color: '#050505', fill: showMessagesDropdown ? '#e7f3ff' : 'transparent' } as any)} />
-                  {totalUnreadCount > 0 && (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
-                    </View>
-                  )}
+                  <Bell size={20} {...({ color: '#050505' } as any)} />
                 </View>
               </TouchableOpacity>
-              {showMessagesDropdown && (
-                <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
-              )}
+
+              <TouchableOpacity
+                style={styles.topNavProfile}
+                onPress={() => setActiveScreen('profile' as any)}
+              >
+                <View style={styles.topNavAvatar}>
+                  {profilePictureUrl ? (
+                    // @ts-ignore
+                    <img src={profilePictureUrl} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <Text style={styles.topNavAvatarInitial}>{profileInitial}</Text>
+                  )}
+                </View>
+                <View style={styles.topNavProfileTexts}>
+                  <Text style={styles.topNavProfileLabel}>Profile</Text>
+                  <Text style={styles.topNavProfileName}>{displayName}</Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.topNavLogout}
+                onPress={handleLogout}
+              >
+                <View style={styles.topNavLogoutInner}>
+                  <LogOut size={18} {...({ color: '#ef4444' } as any)} />
+                </View>
+              </TouchableOpacity>
             </View>
-
-            <TouchableOpacity
-              style={styles.topNavActionBtn}
-              onPress={() => {
-                console.log('Notifications clicked');
-              }}
-            >
-              <View style={styles.topNavActionInner}>
-                <Bell size={20} {...({ color: '#050505' } as any)} />
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.topNavProfile}
-              onPress={() => setActiveScreen('profile' as any)}
-            >
-              <View style={styles.topNavAvatar}>
-                {profilePictureUrl ? (
-                  // @ts-ignore
-                  <img src={profilePictureUrl} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                  <Text style={styles.topNavAvatarInitial}>{profileInitial}</Text>
-                )}
-              </View>
-              <View style={styles.topNavProfileTexts}>
-                <Text style={styles.topNavProfileLabel}>Profile</Text>
-                <Text style={styles.topNavProfileName}>{displayName}</Text>
-              </View>
-            </TouchableOpacity>
-          </div>
+          </View>
         </View>
-      </View>
+      )}
 
       {/* Main Content */}
       <View
@@ -553,7 +570,22 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
+  topNavLogout: {
+    padding: 0,
+    cursor: 'pointer',
+  },
+  topNavLogoutInner: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#fff1f2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#ef4444',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    borderWidth: 1,
+    borderColor: '#fecaca',
+  },
 });
-
-
-

@@ -601,7 +601,7 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
 
               {/* Footer */}
               <View style={styles.footer}>
-                <Text style={styles.footerText}>MediSync Healthcare v1.0.0</Text>
+                <Text style={styles.footerText}>GSY Pharma Healthcare v1.0.0</Text>
                 <Text style={styles.footerSubtext}>Made with care for your health</Text>
               </View>
             </Animated.ScrollView>

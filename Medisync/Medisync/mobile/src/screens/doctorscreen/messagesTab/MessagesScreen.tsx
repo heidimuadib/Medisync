@@ -158,6 +158,19 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
     }
   }, [user?.role, selectedStaff, contactsForList, allContacts]);
 
+  const staffUnreadCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    if (user?.role === 'DOCTOR') {
+      allConversations.forEach((conv: any) => {
+        const staffId = conv.sentViaStaffId;
+        if (staffId && conv.unreadCount > 0) {
+          counts[staffId] = (counts[staffId] || 0) + Number(conv.unreadCount);
+        }
+      });
+    }
+    return counts;
+  }, [allConversations, user?.role]);
+
   const handleSelect = (contact: any) => {
     // Navigate to DoctorChatScreen with contact and staff data
     if (!isFocused) return; // Don't navigate when not focused
@@ -224,6 +237,7 @@ export default function MessagesScreen({ onChatModeChange }: Props) {
             selectedStaff={selectedStaff}
             onStaffSelect={handleStaffSelect}
             compact={true}
+            unreadCounts={staffUnreadCounts}
           />
         ) : undefined}
       />

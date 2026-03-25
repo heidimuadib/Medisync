@@ -21,6 +21,7 @@ import { secureStorage } from '../../../utils/secureStorage';
 import { queueService } from '../../shared_queueing/services/queue.service';
 import { appointmentService } from '../../shared_appointments/services/appointment.service';
 import { useQueueContext } from '../../shared_queueing/context/QueueContext';
+import { useWebNav } from '../../../navigation/web/WebNavContext';
 
 type ActionType = 'queue' | 'booking';
 type PendingAction = () => void | Promise<void>;
@@ -42,23 +43,46 @@ async function fetchProfileCompletionStatus() {
 
 export function usePatientDashboard() {
   // Platform-aware navigation
-  const nativeNavigation = Platform.OS !== 'web' ? useNavigation() : null;
+  const nativeNavigation = Platform.OS !== 'web' ? (useNavigation() as any) : null;
   const webNavigate = Platform.OS === 'web' && useNavigate ? useNavigate() : null;
+  const { setActiveScreen } = useWebNav();
   
   const navigate = useCallback((screen: string, params?: any) => {
-    if (Platform.OS === 'web' && webNavigate) {
-      // Web routes are lowercase with dashes
-      const webRoutes: Record<string, string> = {
-        'Queue': '/queue',
-        'Appointments': '/appointments',
-        'PatientProfileSettingsScreen': '/profile',
-        'PatientManagementScreen': '/patient-management',
+    if (Platform.OS === 'web') {
+      const webRoutes: Record<string, any> = {
+        'Queue': 'queue',
+        'Appointments': 'appointments',
+        'Profile': 'profile',
+        'PatientProfileSettingsScreen': 'profile',
+        'PatientManagementScreen': 'home', // Or whatever screen handles this on web
       };
-      webNavigate(webRoutes[screen] || `/${screen.toLowerCase()}`, { state: params });
+      
+      const targetScreen = webRoutes[screen] || screen.toLowerCase();
+      setActiveScreen(targetScreen);
+      
+      // If react-router-dom is present, also update the URL for consistency
+      if (webNavigate) {
+        const urlRoutes: Record<string, string> = {
+          'Queue': '/queue',
+          'Appointments': '/appointments',
+          'Profile': '/profile',
+        };
+        webNavigate(urlRoutes[screen] || `/${screen.toLowerCase()}`, { state: params });
+      }
     } else if (nativeNavigation) {
-      (nativeNavigation as any).navigate(screen, params);
+      if (screen === 'Queue') {
+        (nativeNavigation as any).navigate('Queue');
+      } else if (screen === 'Appointments') {
+        if (params?.screen) {
+          (nativeNavigation as any).navigate('Appointments', { screen: params.screen, params: params.params });
+        } else {
+          (nativeNavigation as any).navigate('Appointments');
+        }
+      } else {
+        (nativeNavigation as any).navigate(screen, params);
+      }
     }
-  }, [nativeNavigation, webNavigate]);
+  }, [nativeNavigation, webNavigate, setActiveScreen]);
 
   const { user } = useAuth();
   const { socket, isConnected } = useSocket();
@@ -75,7 +99,8 @@ export function usePatientDashboard() {
 
   const multiplePatients = hasMultiplePatients();
 
-  const { status: queueStatus, loading: queueLoading, refreshQueue: globalRefreshQueue } = useQueueContext();
+  const { patientData, loading: queueLoading, refreshQueue: globalRefreshQueue } = useQueueContext();
+  const queueStatus = patientData.status;
   const [appointments, setAppointments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -283,11 +308,23 @@ export function usePatientDashboard() {
     handleActionWithPatientSelection('queue', action);
   }, [handleActionWithPatientSelection, navigate]);
 
+  const handleProfilePress = useCallback(() => {
+    navigate('Profile');
+  }, [navigate]);
+
   const handleReschedule = useCallback(() => {
     handleActionWithPatientSelection('booking', () => {
-      navigate('Appointments');
+      // On native, we should go specifically to the booking flow if possible, 
+      // but 'Appointments' tab with the list is a safe landing.
+      // If we are "Booking Appointment" because there are no appointments,
+      // we might want to go to the booking screen directly.
+      if (!nextAppointment) {
+        navigate('Appointments', { screen: 'PatientBooking' });
+      } else {
+        navigate('Appointments');
+      }
     });
-  }, [handleActionWithPatientSelection, navigate]);
+  }, [handleActionWithPatientSelection, navigate, nextAppointment]);
 
   const handleViewAppointment = useCallback(async () => {
     const isComplete = await ensurePatientProfileIsComplete('booking');
@@ -338,6 +375,7 @@ export function usePatientDashboard() {
     handleViewQueue,
     handleReschedule,
     handleViewAppointment,
+    handleProfilePress,
     handleCompleteProfile,
     handleLogMedicine,
     navigateToPatientManagement,

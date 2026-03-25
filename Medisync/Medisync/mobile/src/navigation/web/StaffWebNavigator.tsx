@@ -110,112 +110,115 @@ function NavigatorInner() {
       // @ts-ignore
       className="staff-navigator-container"
       style={styles.container}>
-      <View 
-        // @ts-ignore
-        className="top-nav"
-        style={styles.topNav}>
-        <View style={styles.topNavInner}>
-          <View 
-            // @ts-ignore
-            className="top-nav-header"
-            style={styles.topNavHeader}>
-            <Text style={styles.appTitle}>GSY Pharma</Text>
-          </View>
+      
+      {!isMobile && (
+        <View 
+          // @ts-ignore
+          className="top-nav"
+          style={styles.topNav}>
+          <View style={styles.topNavInner}>
+            <View 
+              // @ts-ignore
+              className="top-nav-header"
+              style={styles.topNavHeader}>
+              <Text style={styles.appTitle}>GSY Pharma</Text>
+            </View>
 
-          <View style={styles.topNavMenu}>
-            {allMenuItems.filter(item => isMobile || item.id !== 'messages').map((item) => {
-              const Icon = item.icon;
-              const showBadge = item.id === 'appointments' && pendingCount > 0;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[
-                    styles.topNavItem,
-                    activeScreen === item.id && styles.activeTopNavItem
-                  ]}
-                  onPress={() => setActiveScreen(item.id as any)}
-                >
-                  <View style={{ position: 'relative', marginRight: 6 }}>
-                    <Icon
-                      size={14}
-                      {...({ color: activeScreen === item.id ? '#2563eb' : '#64748b' } as any)}
-                      style={styles.topNavIcon}
-                    />
-                    {showBadge && (
-                      <View
-                        style={{
-                          position: 'absolute',
-                          top: -6,
-                          right: -8,
-                          minWidth: 14,
-                          height: 14,
-                          borderRadius: 7,
-                          backgroundColor: '#EF4444',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          paddingHorizontal: 2,
-                        }}
-                      >
-                        <Text
+            <View style={styles.topNavMenu}>
+              {allMenuItems.filter(item => isMobile || item.id !== 'messages').map((item) => {
+                const Icon = item.icon;
+                const showBadge = item.id === 'appointments' && pendingCount > 0;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.topNavItem,
+                      activeScreen === item.id && styles.activeTopNavItem
+                    ]}
+                    onPress={() => setActiveScreen(item.id as any)}
+                  >
+                    <View style={{ position: 'relative', marginRight: 6 }}>
+                      <Icon
+                        size={14}
+                        {...({ color: activeScreen === item.id ? '#2563eb' : '#64748b' } as any)}
+                        style={styles.topNavIcon}
+                      />
+                      {showBadge && (
+                        <View
                           style={{
-                            color: '#FFFFFF',
-                            fontSize: 9,
-                            fontWeight: '700',
+                            position: 'absolute',
+                            top: -6,
+                            right: -8,
+                            minWidth: 14,
+                            height: 14,
+                            borderRadius: 7,
+                            backgroundColor: '#EF4444',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingHorizontal: 2,
                           }}
-                          numberOfLines={1}
                         >
-                          {pendingCount > 99 ? '99+' : String(pendingCount)}
-                        </Text>
+                          <Text
+                            style={{
+                              color: '#FFFFFF',
+                              fontSize: 9,
+                              fontWeight: '700',
+                            }}
+                            numberOfLines={1}
+                          >
+                            {pendingCount > 99 ? '99+' : String(pendingCount)}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={[
+                      styles.topNavLabel,
+                      activeScreen === item.id && styles.activeTopNavLabel
+                    ]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ position: 'relative' }}>
+                <TouchableOpacity
+                  style={styles.topNavActionBtn}
+                  onPress={() => setShowMessagesDropdown(!showMessagesDropdown)}
+                >
+                  <View style={styles.topNavActionInner}>
+                    <MessageCircle size={20} {...({ color: '#050505' } as any)} />
+                    {totalUnreadCount > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
                       </View>
                     )}
                   </View>
-                  <Text style={[
-                    styles.topNavLabel,
-                    activeScreen === item.id && styles.activeTopNavLabel
-                  ]}>
-                    {item.label}
-                  </Text>
                 </TouchableOpacity>
-              );
-            })}
-          </View>
+                {showMessagesDropdown && (
+                  <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
+                )}
+              </View>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <View style={{ position: 'relative' }}>
-              <TouchableOpacity
-                style={styles.topNavActionBtn}
-                onPress={() => setShowMessagesDropdown(!showMessagesDropdown)}
-              >
+              <TouchableOpacity style={styles.topNavActionBtn} onPress={() => console.log('Bell clicked')}>
                 <View style={styles.topNavActionInner}>
-                  <MessageCircle size={20} {...({ color: '#050505' } as any)} />
-                  {totalUnreadCount > 0 && (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</Text>
-                    </View>
-                  )}
+                  <Bell size={20} {...({ color: '#050505' } as any)} />
                 </View>
               </TouchableOpacity>
-              {showMessagesDropdown && (
-                <MessagesDropdown onClose={() => setShowMessagesDropdown(false)} />
-              )}
+
+              <TouchableOpacity
+                style={styles.logoutButton}
+                onPress={handleLogout}
+              >
+                <LogOut size={14} {...({ color: '#ef4444' } as any)} style={styles.logoutIcon} />
+                <Text style={styles.logoutText}>Logout</Text>
+              </TouchableOpacity>
             </View>
-
-            <TouchableOpacity style={styles.topNavActionBtn} onPress={() => console.log('Bell clicked')}>
-              <View style={styles.topNavActionInner}>
-                <Bell size={20} {...({ color: '#050505' } as any)} />
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.logoutButton}
-              onPress={handleLogout}
-            >
-              <LogOut size={14} {...({ color: '#ef4444' } as any)} style={styles.logoutIcon} />
-              <Text style={styles.logoutText}>Logout</Text>
-            </TouchableOpacity>
-          </div>
+          </View>
         </View>
-      </View>
+      )}
 
       {/* Main Content */}
       <View
@@ -321,13 +324,13 @@ function NavigatorInner() {
               );
             })}
           </View>
-          <LogoutModal 
+        </View>
+      )}
+      <LogoutModal 
         visible={showLogoutModal} 
         onClose={() => setShowLogoutModal(false)} 
         onConfirm={confirmLogout} 
       />
-    </View>
-      )}
     </View>
   );
 }

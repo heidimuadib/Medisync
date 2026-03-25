@@ -57,7 +57,7 @@ const faqData = [
   {
     id: 4,
     question: 'Is my health data secure?',
-    answer: 'Yes! MediSync uses industry-standard encryption and complies with healthcare data protection regulations. Your data is never shared without your consent.',
+    answer: 'Yes! GSY Pharma uses industry-standard encryption and complies with healthcare data protection regulations. Your data is never shared without your consent.',
   },
   {
     id: 5,
@@ -74,9 +74,9 @@ const faqData = [
 // Contact Options
 const contactOptions = [
   { id: 'chat', icon: 'chatbubbles', label: 'Live Chat', subtitle: 'Chat with support', color: '#3b82f6', available: true },
-  { id: 'email', icon: 'mail', label: 'Email Us', subtitle: 'support@medisync.ph', color: '#059669', available: true },
+  { id: 'email', icon: 'mail', label: 'Email Us', subtitle: 'support@gsypharma.online', color: '#059669', available: true },
   { id: 'phone', icon: 'call', label: 'Call Us', subtitle: '+63 32 123 4567', color: '#f59e0b', available: true },
-  { id: 'messenger', icon: 'logo-facebook', label: 'Messenger', subtitle: '@MediSyncPH', color: '#1877f2', available: true },
+  { id: 'messenger', icon: 'logo-facebook', label: 'Messenger', subtitle: '@GSYPharma', color: '#1877f2', available: true },
 ];
 
 // Setting Row Component
@@ -155,13 +155,13 @@ export default function SupportScreen() {
   const handleContact = (type: string) => {
     switch (type) {
       case 'email':
-        Linking.openURL('mailto:support@medisync.ph');
+        Linking.openURL('mailto:support@gsypharma.online');
         break;
       case 'phone':
         Linking.openURL('tel:+63321234567');
         break;
       case 'messenger':
-        Linking.openURL('https://m.me/MediSyncPH');
+        Linking.openURL('https://m.me/GSYPharma');
         break;
       case 'chat':
         // In-app chat would go here
@@ -221,14 +221,14 @@ export default function SupportScreen() {
             <Text style={styles.quickActionLabel}>Contact Us</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.quickActionItem} onPress={() => Linking.openURL('mailto:feedback@medisync.ph')}>
+          <TouchableOpacity style={styles.quickActionItem} onPress={() => Linking.openURL('mailto:feedback@gsypharma.online')}>
             <View style={[styles.quickActionIcon, { backgroundColor: '#D1FAE5' }]}>
               <Ionicons name="star" size={22} color="#059669" />
             </View>
             <Text style={styles.quickActionLabel}>Feedback</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.quickActionItem} onPress={() => Linking.openURL('https://medisync.ph/report')}>
+          <TouchableOpacity style={styles.quickActionItem} onPress={() => Linking.openURL('https://gsypharma.online/report')}>
             <View style={[styles.quickActionIcon, { backgroundColor: '#FEE2E2' }]}>
               <Ionicons name="bug" size={22} color="#dc2626" />
             </View>
@@ -262,8 +262,8 @@ export default function SupportScreen() {
             iconBgColor="#E0E7FF"
             iconColor="#6366f1"
             title="User Guide"
-            subtitle="Learn how to use MediSync"
-            onPress={() => Linking.openURL('https://medisync.ph/guide')}
+            subtitle="Learn how to use GSY Pharma"
+            onPress={() => Linking.openURL('https://gsypharma.online/guide')}
           />
           <SettingRow
             icon="videocam-outline"
@@ -271,7 +271,7 @@ export default function SupportScreen() {
             iconColor="#db2777"
             title="Video Tutorials"
             subtitle="Watch step-by-step guides"
-            onPress={() => Linking.openURL('https://medisync.ph/tutorials')}
+            onPress={() => Linking.openURL('https://gsypharma.online/tutorials')}
           />
           <SettingRow
             icon="newspaper-outline"
@@ -279,7 +279,7 @@ export default function SupportScreen() {
             iconColor="#f59e0b"
             title="Blog & Updates"
             subtitle="Latest news and health tips"
-            onPress={() => Linking.openURL('https://medisync.ph/blog')}
+            onPress={() => Linking.openURL('https://gsypharma.online/blog')}
           />
         </Section>
 
@@ -291,7 +291,7 @@ export default function SupportScreen() {
             iconColor="#6B7280"
             title="Terms of Service"
             subtitle="Read our terms"
-            onPress={() => Linking.openURL('https://medisync.ph/terms')}
+            onPress={() => Linking.openURL('https://gsypharma.online/terms')}
           />
           <SettingRow
             icon="shield-outline"
@@ -299,7 +299,7 @@ export default function SupportScreen() {
             iconColor="#059669"
             title="Privacy Policy"
             subtitle="How we protect your data"
-            onPress={() => Linking.openURL('https://medisync.ph/privacy')}
+            onPress={() => Linking.openURL('https://gsypharma.online/privacy')}
           />
           <SettingRow
             icon="medical-outline"
@@ -307,7 +307,7 @@ export default function SupportScreen() {
             iconColor="#dc2626"
             title="Medical Disclaimer"
             subtitle="Important health information"
-            onPress={() => Linking.openURL('https://medisync.ph/disclaimer')}
+            onPress={() => Linking.openURL('https://gsypharma.online/disclaimer')}
           />
         </Section>
 
@@ -366,7 +366,7 @@ export default function SupportScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>About MediSync</Text>
+              <Text style={styles.modalTitle}>About GSY Pharma</Text>
               <TouchableOpacity onPress={() => setAboutModalVisible(false)}>
                 <Ionicons name="close" size={24} color="#64748b" />
               </TouchableOpacity>
@@ -380,7 +380,7 @@ export default function SupportScreen() {
                 </View>
               </View>
               
-              <Text style={styles.aboutAppName}>MediSync</Text>
+              <Text style={styles.aboutAppName}>GSY Pharma</Text>
               <Text style={styles.aboutVersion}>Version 1.0.0</Text>
               
               <Text style={styles.aboutDescription}>
@@ -407,21 +407,21 @@ export default function SupportScreen() {
 
               {/* Social Links */}
               <View style={styles.socialLinks}>
-                <TouchableOpacity style={styles.socialBtn} onPress={() => Linking.openURL('https://facebook.com/MediSyncPH')}>
+                <TouchableOpacity style={styles.socialBtn} onPress={() => Linking.openURL('https://facebook.com/GSYPharma')}>
                   <Ionicons name="logo-facebook" size={22} color="#1877f2" />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.socialBtn} onPress={() => Linking.openURL('https://twitter.com/MediSyncPH')}>
+                <TouchableOpacity style={styles.socialBtn} onPress={() => Linking.openURL('https://twitter.com/GSYPharma')}>
                   <Ionicons name="logo-twitter" size={22} color="#1da1f2" />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.socialBtn} onPress={() => Linking.openURL('https://instagram.com/MediSyncPH')}>
+                <TouchableOpacity style={styles.socialBtn} onPress={() => Linking.openURL('https://instagram.com/GSYPharma')}>
                   <Ionicons name="logo-instagram" size={22} color="#e4405f" />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.socialBtn} onPress={() => Linking.openURL('https://medisync.ph')}>
+                <TouchableOpacity style={styles.socialBtn} onPress={() => Linking.openURL('https://gsypharma.online')}>
                   <Ionicons name="globe-outline" size={22} color="#3b82f6" />
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.aboutCopyright}>© 2024 MediSync Healthcare Inc.</Text>
+              <Text style={styles.aboutCopyright}>© 2024 GSY Pharma Healthcare Inc.</Text>
               <Text style={styles.aboutLocation}>Cebu City, Philippines</Text>
             </View>
           </View>
