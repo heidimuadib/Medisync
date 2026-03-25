@@ -15,6 +15,7 @@ import { usePendingAppointments } from '../../screens/shared_appointments/hooks/
 import MessagesDropdown from './components/MessagesDropdown';
 import FloatingChatOverlay from './components/FloatingChatOverlay';
 import { useChatContext } from '../../context/ChatContext';
+import LogoutModal from '../../components/LogoutModal';
 
 interface MenuItem {
   id: string;
@@ -34,9 +35,10 @@ const allMenuItems: MenuItem[] = [
 function NavigatorInner() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
-  const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
+   const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
   const { user, logout } = useAuth();
   const [showMessagesDropdown, setShowMessagesDropdown] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
   const { totalUnreadCount } = useChatContext();
 
   const { appointments: pendingAppointments } = usePendingAppointments();
@@ -90,8 +92,10 @@ function NavigatorInner() {
   }, []);
 
   const handleLogout = async () => {
-    const confirmed = window.confirm('Are you sure you want to logout?');
-    if (!confirmed) return;
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = async () => {
     try {
       await logout();
     } catch (error) {
@@ -99,6 +103,7 @@ function NavigatorInner() {
       alert('Logout failed. Please try again.');
     }
   };
+
 
   return (
     <View
@@ -118,7 +123,7 @@ function NavigatorInner() {
           </View>
 
           <View style={styles.topNavMenu}>
-            {allMenuItems.map((item) => {
+            {allMenuItems.filter(item => isMobile || item.id !== 'messages').map((item) => {
               const Icon = item.icon;
               const showBadge = item.id === 'appointments' && pendingCount > 0;
               return (
@@ -316,7 +321,12 @@ function NavigatorInner() {
               );
             })}
           </View>
-        </View>
+          <LogoutModal 
+        visible={showLogoutModal} 
+        onClose={() => setShowLogoutModal(false)} 
+        onConfirm={confirmLogout} 
+      />
+    </View>
       )}
     </View>
   );

@@ -12,8 +12,10 @@ import { useAppointmentsQuery } from '../../shared_appointments/hooks/useAppoint
 import {
   AppointmentList,
   AppointmentStatsComponent as PatientAppointmentStats,
+  AppointmentCalendar,
   AppointmentTabs
 } from '../../shared_appointments';
+import { useWindowDimensions } from 'react-native';
 import { FloatingAppointmentAction } from '../../shared_appointments';
 import { BookingFlow, DoctorDetails } from '../../shared_appointments';
 import AppointmentDetailsModal from '../../shared_appointments/ui/patient/AppointmentDetailsModal';
@@ -36,7 +38,10 @@ export default function AppointmentsScreenBaseWeb() {
   const [modalVisible, setModalVisible] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<string | null>(null);
 
-  // Use shared logic hook
+   const { width } = useWindowDimensions();
+  const isMobile = width < 768;
+
+  // Use shared logic hook 
   const {
     filters,
     refreshing,
@@ -69,6 +74,13 @@ export default function AppointmentsScreenBaseWeb() {
     isRefreshing
   } = useAppointmentsQuery(filters);
 
+  // Modern unified state for filters and views
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth());
+  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
+  const [activeStat, setActiveStat] = useState<string>('pending');
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -83,6 +95,32 @@ export default function AppointmentsScreenBaseWeb() {
       loadMoreAppointments();
     }
   }, [hasMore, loading, loadMoreAppointments]);
+
+   const handleStatPress = useCallback((key: any) => {
+    setActiveStat(key);
+    // Map stats keys back to tab IDs used in useAppointmentScreenLogic
+    if (key === 'pending') handleTabChange('pending');
+    else if (key === 'approved') handleTabChange('approved');
+    else if (key === 'completed') handleTabChange('past');
+    else if (key === 'cancelled') handleTabChange('past');
+    else if (key === 'today') handleTabChange('today');
+  }, [handleTabChange]);
+
+  const handleMonthYearChange = useCallback((month: number, year: number) => {
+    setSelectedMonth(month);
+    setSelectedYear(year);
+    
+    // Update filters to match the selected month/year
+    const monthStr = String(month + 1).padStart(2, '0');
+    const firstDay = `${year}-${monthStr}-01`;
+    const lastDay = new Date(year, month + 1, 0).toISOString().split('T')[0];
+    
+    handleFiltersChange({
+      ...filters,
+      dateFrom: firstDay,
+      dateTo: lastDay
+    });
+  }, [filters, handleFiltersChange]);
 
   const handleBookNewAppointment = useCallback(() => {
     setShowBooking(true);
@@ -192,32 +230,76 @@ export default function AppointmentsScreenBaseWeb() {
       <>
         <View style={styles.headerArea}>
           <Text style={styles.sectionTitle}>Appointments</Text>
-          <PatientAppointmentStats
+           <PatientAppointmentStats
             stats={stats}
             loading={loading}
             variant="compact"
             userRole={UserRole.PATIENT}
+            onStatPress={handleStatPress}
+            month={selectedMonth}
+            year={selectedYear}
+            onMonthYearChange={handleMonthYearChange}
+            activeTab={activeStat}
           />
         </View>
-        <AppointmentTabs
-          tabs={tabsData}
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          onAdd={handleBookNewAppointment}
-        />
-        <AppointmentList
-          appointments={filteredAppointments}
-          loading={loading}
-          onAppointmentPress={handleAppointmentModalPress}
-          onAppointmentAction={handleAppointmentAction}
-          showFilters={false}
-          filters={filters as any}
-          onFiltersChange={handleFiltersChange}
-          variant="list"
-          refreshing={refreshing}
-          onRefresh={handleRefresh}
-          onEndReached={handleLoadMore}
-        />
+
+        {/* Filter and View Toggle Container */}
+        <View style={styles.filterContainer}>
+          <View style={styles.viewHeaderRow}>
+            <View style={styles.viewToggleTrack}>
+              <TouchableOpacity 
+                style={[styles.viewToggleButton, viewMode === 'card' && styles.viewToggleActive]} 
+                onPress={() => setViewMode('card')}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.viewToggleText, viewMode === 'card' && styles.viewToggleTextActive]}>Card View</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.viewToggleButton, viewMode === 'calendar' && styles.viewToggleActive]} 
+                onPress={() => setViewMode('calendar')}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.viewToggleText, viewMode === 'calendar' && styles.viewToggleTextActive]}>Calendar View</Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              style={styles.addButtonInline}
+              onPress={handleBookNewAppointment}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.addButtonInlineText}>+</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.contentArea}>
+          {viewMode === 'card' ? (
+            <AppointmentList
+              appointments={filteredAppointments}
+              loading={loading}
+              onAppointmentPress={handleAppointmentModalPress}
+              onAppointmentAction={handleAppointmentAction}
+              showFilters={false}
+              filters={filters as any}
+              onFiltersChange={handleFiltersChange}
+              variant="list"
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              onEndReached={handleLoadMore}
+            />
+          ) : (
+            <View style={styles.calendarWrapper}>
+               <AppointmentCalendar
+                  appointments={appointments || []}
+                  onAppointmentPress={(apt: any) => handleAppointmentModalPress(apt as PatientAppointment)}
+                  userRole={UserRole.PATIENT}
+                  loading={loading}
+                  currentMonth={selectedMonth}
+                  currentYear={selectedYear}
+                />
+            </View>
+          )}
+        </View>
         <AppointmentDetailsModal
           appointment={selectedAppointment}
           visible={modalVisible}
@@ -280,11 +362,88 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 8,
   },
-  sectionTitle: {
+   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: '#1F2937',
     marginBottom: 8,
+  },
+  filterContainer: {
+    backgroundColor: '#FAFBFC',
+    borderRadius: 16,
+    marginHorizontal: 16,
+    marginBottom: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  viewHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  viewToggleTrack: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: '#EFF1F3',
+    borderRadius: 10,
+    padding: 3,
+    marginRight: 10,
+  },
+  viewToggleButton: {
+    flex: 1,
+    paddingVertical: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  viewToggleActive: {
+    backgroundColor: '#ffffff',
+    shadowColor: '#64748b',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  viewToggleText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  viewToggleTextActive: {
+    color: '#3b82f6',
+    fontWeight: '800',
+  },
+  addButtonInline: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#3b82f6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  addButtonInlineText: {
+    fontSize: 20,
+    color: '#ffffff',
+    fontWeight: '600',
+    marginTop: -2,
+  },
+  contentArea: {
+    flex: 1,
+  },
+  calendarWrapper: {
+    flex: 1,
+    paddingHorizontal: 16,
   },
   errorContainer: {
     flex: 1,

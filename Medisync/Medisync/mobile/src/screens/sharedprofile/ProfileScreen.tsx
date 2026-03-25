@@ -14,6 +14,7 @@ import ProfileAvatar from '../../components/ProfileAvatar';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import LogoutModal from '../../components/LogoutModal';
 
 // Safe gradient wrapper - falls back to solid color on native if LinearGradient fails
 let LinearGradientComponent: React.ComponentType<any> | null = null;
@@ -239,7 +240,8 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
     manageDoctorFinancials,
   } = useProfileLogic();
 
-  const scrollY = useRef(new Animated.Value(0)).current;
+   const scrollY = useRef(new Animated.Value(0)).current;
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   // Calculate profile completion
   const calculateCompletion = () => {
@@ -591,7 +593,7 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
 
               {/* Logout Section */}
               <View style={styles.logoutSection}>
-                <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
+                <TouchableOpacity style={styles.logoutButton} onPress={() => setShowLogoutModal(true)} activeOpacity={0.8}>
                   <Ionicons name="log-out-outline" size={20} color="#dc2626" />
                   <Text style={styles.logoutButtonText}>Sign Out</Text>
                 </TouchableOpacity>
@@ -606,6 +608,11 @@ export default function ProfileScreen({ onClose }: ProfileScreenProps) {
           </View>
         </View>
       </View>
+      <LogoutModal 
+        visible={showLogoutModal} 
+        onClose={() => setShowLogoutModal(false)} 
+        onConfirm={handleLogout} 
+      />
     </RootView>
   );
 }

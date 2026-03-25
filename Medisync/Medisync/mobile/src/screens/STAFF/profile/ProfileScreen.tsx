@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/AuthContext';
 import { StaffTheme, LoadingState } from '../shared';
 import ProfileAvatar from '../../../components/ProfileAvatar';
+import LogoutModal from '../../../components/LogoutModal';
 
 // Safe gradient wrapper
 let LinearGradientComponent: React.ComponentType<any> | null = null;
@@ -108,9 +109,10 @@ const ProfileSection = ({
 );
 
 export default function StaffProfileScreen({ navigation }: any) {
-  const { user, logout } = useAuth();
+   const { user, logout } = useAuth();
   const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const safeNavigate = useCallback((routeName: string) => {
     if (navigation && typeof navigation.navigate === 'function') {
@@ -133,28 +135,20 @@ export default function StaffProfileScreen({ navigation }: any) {
     return formattedEmail || 'Staff Member';
   };
 
-  const handleLogout = useCallback(async () => {
-    Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign Out',
-          style: 'destructive',
-          onPress: async () => {
-            setLoading(true);
-            try {
-              await logout();
-            } catch (error) {
-              console.error('Logout error:', error);
-            } finally {
-              setLoading(false);
-            }
-          }
-        }
-      ]
-    );
+   const handleLogout = useCallback(() => {
+    setShowLogoutModal(true);
+  }, []);
+
+  const confirmLogout = useCallback(async () => {
+    setLoading(true);
+    try {
+      await logout();
+    } catch (error) {
+      console.error('Logout error:', error);
+      alert('Logout failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   }, [logout]);
 
   if (!user) {
@@ -289,6 +283,11 @@ export default function StaffProfileScreen({ navigation }: any) {
           </ScrollView>
         </View>
       </View>
+      <LogoutModal 
+        visible={showLogoutModal} 
+        onClose={() => setShowLogoutModal(false)} 
+        onConfirm={confirmLogout} 
+      />
     </SafeAreaView>
   );
 }

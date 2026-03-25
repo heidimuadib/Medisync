@@ -9,6 +9,7 @@ import { getProfilePictureUrl } from '../../services/userService';
 import MessagesDropdown from './components/MessagesDropdown';
 import FloatingChatOverlay from './components/FloatingChatOverlay';
 import { useChatContext } from '../../context/ChatContext';
+import LogoutModal from '../../components/LogoutModal';
 import { useAppointmentBadge } from '../../screens/shared_appointments/hooks/useAppointmentBadge';
 
 // Import screens
@@ -45,6 +46,7 @@ function NavigatorInner() {
   const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
   const { user, logout } = useAuth();
   const [showMessagesDropdown, setShowMessagesDropdown] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
   const { totalUnreadCount } = useChatContext();
   const approvedCount = useAppointmentBadge();
 
@@ -99,28 +101,16 @@ function NavigatorInner() {
     };
   }, []);
 
-  const handleLogout = async () => {
-    // Use web-compatible confirmation dialog
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm('Are you sure you want to logout?');
-      if (confirmed) {
-        try {
-          await logout();
-        } catch (error) {
-          console.error('Logout error:', error);
-          // Still show a message to user even if logout fails
-          alert('Logout failed. Please try again.');
-        }
-      }
-    } else {
-      Alert.alert(
-        'Logout',
-        'Are you sure you want to logout?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Logout', style: 'destructive', onPress: logout }
-        ]
-      );
+   const handleLogout = async () => {
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = async () => {
+    try {
+      await logout();
+    } catch (error) {
+      console.error('Logout error:', error);
+      alert('Logout failed. Please try again.');
     }
   };
 
@@ -143,7 +133,7 @@ function NavigatorInner() {
           </View>
 
           <View style={styles.topNavMenu}>
-            {allMenuItems.map((item) => {
+            {allMenuItems.filter(item => isMobile || item.id !== 'messages').map((item) => {
               const Icon = item.icon;
               return (
                 <TouchableOpacity
@@ -312,6 +302,11 @@ function NavigatorInner() {
         `
       }} />
       <FloatingChatOverlay />
+      <LogoutModal 
+        visible={showLogoutModal} 
+        onClose={() => setShowLogoutModal(false)} 
+        onConfirm={confirmLogout} 
+      />
     </View>
   );
 }

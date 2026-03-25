@@ -142,10 +142,10 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
   const getStatItems = () => {
     if (userRole === UserRole.PATIENT) {
       return [
-        { key: 'pending' as const, label: 'Pend.', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
-        { key: 'approved' as const, label: 'Appr.', value: scheduled + approved, color: '#3B82F6', bgColor: '#EFF6FF', icon: Calendar },
-        { key: 'completed' as const, label: 'Done', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
-        { key: 'cancelled' as const, label: 'Misc.', value: cancelled + rejected + noShow, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
+        { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
+        { key: 'approved' as const, label: 'Approved', value: scheduled + approved, color: '#3B82F6', bgColor: '#EFF6FF', icon: Calendar },
+        { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
+        { key: 'cancelled' as const, label: 'Cancelled', value: cancelled + rejected + noShow, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
       ];
     } else if (userRole === UserRole.STAFF) {
       return [
@@ -330,10 +330,14 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     ]}>
                       {item.value}
                     </Text>
-                    <Text style={[
-                      styles.patientModernLabel,
-                      { color: isActive ? 'rgba(255,255,255,0.9)' : '#64748b' }
-                    ]}>
+                    <Text 
+                      style={[
+                        styles.patientModernLabel,
+                        { color: isActive ? 'rgba(255,255,255,0.9)' : '#64748b' }
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
                       {item.label}
                     </Text>
                   </SafeGradient>
@@ -881,8 +885,7 @@ const styles = StyleSheet.create({
   patientModernLabel: {
     fontSize: 9,
     fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.1,
     textAlign: 'center',
   },
   // Unified Modal styles

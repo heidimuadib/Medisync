@@ -1,6 +1,6 @@
 import React from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { Home, Ticket, MessageCircle, Calendar, User, Bell } from 'lucide-react-native';
+import { Home, Ticket, MessageCircle, Calendar, User, Bell, LogOut } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
 import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
@@ -8,6 +8,7 @@ import { getProfilePictureUrl } from '../../services/userService';
 import MessagesDropdown from './components/MessagesDropdown';
 import FloatingChatOverlay from './components/FloatingChatOverlay';
 import { useChatContext } from '../../context/ChatContext';
+import LogoutModal from '../../components/LogoutModal';
 
 // Import screens
 import PatientDashboard from '../../screens/patientscreen/dashboardtab/PatientDashboard';
@@ -39,8 +40,9 @@ function NavigatorInner() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const { activeScreen, setActiveScreen, callParams, setCallParams } = useWebNav();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [showMessagesDropdown, setShowMessagesDropdown] = React.useState(false);
+  const [showLogoutModal, setShowLogoutModal] = React.useState(false);
 
   const chatContext = useChatContext();
   const totalUnreadCountVal = chatContext?.totalUnreadCount || 0;
@@ -78,6 +80,19 @@ function NavigatorInner() {
   const profileInitial = ((user?.first_name || user?.email || 'P')[0] || 'P').toUpperCase();
   const profilePictureUrl = getProfilePictureUrl(user?.profile_picture_url);
 
+  const handleLogout = () => {
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = async () => {
+    try {
+      await logout();
+    } catch (error) {
+      console.error('Logout error:', error);
+      alert('Logout failed. Please try again.');
+    }
+  };
+
   return (
     <div className="navigator-container">
       {/* Top Navigation Bar - Now hidden on mobile to save space and meet user request */}
@@ -88,7 +103,7 @@ function NavigatorInner() {
           </div>
 
           <div className="top-nav-menu">
-            {allMenuItems.map((item) => {
+            {allMenuItems.filter(item => isMobile || item.id !== 'messages').map((item) => {
               const Icon = item.icon;
               return (
                 <button
@@ -151,6 +166,14 @@ function NavigatorInner() {
                 <span className="top-nav-profile-label">Profile</span>
                 <span className="top-nav-profile-name">{displayName}</span>
               </div>
+            </button>
+
+            <button
+              className="top-nav-action-btn"
+              onClick={handleLogout}
+              style={{ padding: '8px', borderRadius: '50%', backgroundColor: '#f1f5f9', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+               <LogOut size={18} {...({ color: '#64748b' } as any)} />
             </button>
           </div>
         </div>
@@ -302,6 +325,11 @@ function NavigatorInner() {
         `
       }} />
       <FloatingChatOverlay />
+      <LogoutModal 
+        visible={showLogoutModal} 
+        onClose={() => setShowLogoutModal(false)} 
+        onConfirm={confirmLogout} 
+      />
     </div>
   );
 }

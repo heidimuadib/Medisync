@@ -119,26 +119,9 @@ export default function useProfileLogic(): UseProfileLogicResult {
   const profilePictureUrl = user?.profile_picture_url;
 
   const handleLogout = async () => {
-    if (isWeb) {
-      // Simple confirm dialog on web to avoid RN Alert limitations
-      const confirmed = typeof window !== 'undefined' ? window.confirm('Are you sure you want to logout?') : true;
-      if (confirmed) {
-        await logout();
-      }
-      return;
-    }
-
-    return new Promise<void>((resolve) => {
-      Alert.alert(
-        'Confirm Logout',
-        'Are you sure you want to logout?',
-        [
-          { text: 'Cancel', style: 'cancel', onPress: () => resolve() },
-          { text: 'Logout', style: 'destructive', onPress: async () => { await logout(); resolve(); } },
-        ]
-      );
-    });
+    await logout();
   };
+
 
   const showFeatureComingSoon = (feature: string) => {
     if (isWeb && typeof window !== 'undefined') {
