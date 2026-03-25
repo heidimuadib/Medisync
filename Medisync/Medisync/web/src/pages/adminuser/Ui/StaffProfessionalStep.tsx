@@ -15,18 +15,20 @@ const StaffProfessionalStep: React.FC<Props> = ({ formData, onChange, setFormDat
       <Typography variant="subtitle1" sx={{ 
         fontWeight: 700, 
         color: '#0f172a',
-        mb: 2.5,
+        mb: 0.5,
         fontSize: '1rem'
       }}>
         Staff Information
       </Typography>
+      <Typography variant="body2" sx={{ color: '#94a3b8', mb: 2, fontSize: '0.8rem' }}>
+        All fields are optional
+      </Typography>
       <Grid container spacing={2}>
         <Grid item xs={12} md={6}>
           <TextField
-            label="Employee ID"
+            label="Employee ID (Optional)"
             value={formData.employee_id}
             onChange={onChange('employee_id')}
-            required
             fullWidth
             sx={{
               '& .MuiOutlinedInput-root': {
@@ -49,11 +51,10 @@ const StaffProfessionalStep: React.FC<Props> = ({ formData, onChange, setFormDat
         </Grid>
         <Grid item xs={12} md={6}>
           <TextField
-            label="Hire Date"
+            label="Hire Date (Optional)"
             type="date"
             value={formData.hire_date}
             onChange={onChange('hire_date')}
-            required
             fullWidth
             InputLabelProps={{ shrink: true }}
             sx={{
@@ -77,7 +78,7 @@ const StaffProfessionalStep: React.FC<Props> = ({ formData, onChange, setFormDat
         </Grid>
         <Grid item xs={12} md={6}>
           <TextField
-            label="Department"
+            label="Department (Optional)"
             value={formData.department}
             onChange={onChange('department')}
             fullWidth
@@ -102,7 +103,7 @@ const StaffProfessionalStep: React.FC<Props> = ({ formData, onChange, setFormDat
         </Grid>
         <Grid item xs={12} md={6}>
           <TextField
-            label="Job Title"
+            label="Job Title (Optional)"
             value={formData.job_title}
             onChange={onChange('job_title')}
             fullWidth
@@ -143,10 +144,10 @@ const StaffProfessionalStep: React.FC<Props> = ({ formData, onChange, setFormDat
               }
             }
           }}>
-            <InputLabel sx={{ fontWeight: 600 }}>Assigned Doctor</InputLabel>
+            <InputLabel sx={{ fontWeight: 600 }}>Assigned Doctor (Optional)</InputLabel>
             <Select
               value={formData.assigned_doctor_id || ''}
-              label="Assigned Doctor"
+              label="Assigned Doctor (Optional)"
               onChange={onChange('assigned_doctor_id')}
             >
               <MenuItem value="">None / Not assigned</MenuItem>
@@ -160,7 +161,7 @@ const StaffProfessionalStep: React.FC<Props> = ({ formData, onChange, setFormDat
         </Grid>
         <Grid item xs={12} md={6}>
           <TextField
-            label="Salary"
+            label="Salary (Optional)"
             type="number"
             value={formData.salary}
             onChange={onChange('salary')}

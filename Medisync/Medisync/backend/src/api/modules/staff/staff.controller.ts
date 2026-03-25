@@ -63,22 +63,29 @@ export const getAllAppointments = async (req: Request, res: Response) => {
     const queryParams: any[] = [];
     let paramCount = 0;
 
-    // Temporarily disable staff assignment filtering - all staff see all appointments
-    // Apply staff assignment filtering (only for STAFF role, not ADMIN)
-    // if (user.role === 'STAFF') {
-    //   if (staffAssignedDoctorUserId) {
-    //     // Staff is assigned to a specific doctor - only show that doctor's appointments
-    //     paramCount++;
-    //     query += ` AND d.user_id = $${paramCount}`;
-    //     queryParams.push(staffAssignedDoctorUserId);
-    //   } else {
-    //     // General staff (unassigned) - only show appointments for doctors with NO assigned staff
-    //     query += ` AND NOT EXISTS (
-    //       SELECT 1 FROM staff s
-    //       WHERE s.assigned_doctor_id = d.user_id
-    //     )`;
-    //   }
-    // }
+    // Apply staff assignment filtering (only for STAFF role, not ADMIN/SUPERADMIN)
+    if (user.role === 'STAFF') {
+      // Look up this staff member's assigned doctor
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [user.id]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        // Staff is assigned to a specific doctor - only show that doctor's appointments
+        paramCount++;
+        query += ` AND d.user_id = $${paramCount}`;
+        queryParams.push(staffAssignedDoctorUserId);
+      } else {
+        // General staff (unassigned) - show appointments for doctors with NO assigned staff
+        query += ` AND NOT EXISTS (
+          SELECT 1 FROM staff s
+          WHERE s.assigned_doctor_id = d.user_id
+          AND s.assigned_doctor_id IS NOT NULL
+        )`;
+      }
+    }
 
     if (status) {
       paramCount++;
@@ -690,12 +697,12 @@ export const getPatientVitalsHistoryForStaff = async (req: Request, res: Respons
 export const getAllQueueData = async (req: Request, res: Response) => {
   try {
     const { user } = req as any;
-    // Allow both STAFF and ADMIN roles to update appointment status
+    // Allow both STAFF and ADMIN roles to access queue data
     if (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
       return res.status(403).json({ message: 'Access denied. Staff or Admin role required.' });
     }
 
-    const query = `
+    let query = `
       SELECT 
         q.id,
         q.queue_type,
@@ -721,19 +728,49 @@ export const getAllQueueData = async (req: Request, res: Response) => {
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
         d.specialization as doctor_specialization
-        FROM queue q
+      FROM queue q
       LEFT JOIN patients p ON q.patient_id = p.id
       LEFT JOIN doctors d ON q.doctor_id = d.id
-      ORDER BY q.created_at DESC
+      WHERE 1=1
     `;
 
-    const result = await pool.query(query);
+    const queryParams: any[] = [];
+    let paramCount = 0;
+
+    // Apply staff assignment filtering (only for STAFF role, not ADMIN/SUPERADMIN)
+    if (user.role === 'STAFF') {
+      // Look up this staff member's assigned doctor
+      const staffResult = await pool.query(
+        'SELECT assigned_doctor_id FROM staff WHERE user_id = $1',
+        [user.id]
+      );
+      const staffAssignedDoctorUserId = staffResult.rows[0]?.assigned_doctor_id || null;
+
+      if (staffAssignedDoctorUserId) {
+        // Staff is assigned to a specific doctor - only show that doctor's queue entries
+        paramCount++;
+        query += ` AND d.user_id = $${paramCount}`;
+        queryParams.push(staffAssignedDoctorUserId);
+      } else {
+        // General staff (unassigned) - show queue entries for doctors with NO assigned staff
+        query += ` AND NOT EXISTS (
+          SELECT 1 FROM staff s
+          WHERE s.assigned_doctor_id = d.user_id
+          AND s.assigned_doctor_id IS NOT NULL
+        )`;
+      }
+    }
+
+    query += ` ORDER BY q.created_at DESC`;
+
+    const result = await pool.query(query, queryParams);
     res.json(result.rows);
   } catch (error: any) {
     console.error('Error fetching queue data:', error);
     res.status(500).json({ message: 'Failed to fetch queue data', error: error.message });
   }
 };
+
 
 export const updateAppointmentStatus = async (req: Request, res: Response) => {
   try {

@@ -5,6 +5,7 @@ import { AdminUser, CreateUserData, UpdateUserData } from '../logic/useAdminUser
 import PhilippineAddressSelector, { AddressValue } from './PhilippineAddressSelector';
 import UserBasicInfoStep from './UserBasicInfoStep';
 import DoctorProfessionalStep from './DoctorProfessionalStep';
+import StaffProfessionalStep from './StaffProfessionalStep';
 import BirthDatePickerModal from './BirthDatePickerModal';
 
 export default function UserForm({ 
@@ -387,7 +388,7 @@ export default function UserForm({
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // Only submit if we're on the final step or not a doctor/staff
-    if (formData.role === 'DOCTOR') {
+    if (formData.role === 'DOCTOR' || formData.role === 'STAFF') {
       if (activeStep === 1) {
         handleSubmit(e);
       }
@@ -437,6 +438,11 @@ export default function UserForm({
                   <StepLabel>Doctor Details</StepLabel>
                 </Step>
               )}
+              {formData.role === 'STAFF' && (
+                <Step>
+                  <StepLabel>Staff Details</StepLabel>
+                </Step>
+              )}
             </Stepper>
             {errors.length > 0 && (
               <Alert severity="error">
@@ -475,6 +481,20 @@ export default function UserForm({
             </Box>
 
             {/* Step 2 - Staff Details (kept mounted) */}
+            <Box sx={{ display: activeStep === 1 && formData.role === 'STAFF' ? 'block' : 'none' }}>
+              <Box sx={{ 
+                p: 2.5, 
+                bgcolor: '#f8fafc', 
+                borderRadius: 2, 
+                border: '1px solid #e5e7eb' 
+              }}>
+                <StaffProfessionalStep
+                  formData={formData}
+                  onChange={handleChange}
+                  setFormData={setFormData}
+                />
+              </Box>
+            </Box>
 
             {/* Step 2 - Finish for non-doctor/non-staff (kept mounted) */}
             <Box sx={{ display: activeStep === 1 && formData.role !== 'DOCTOR' && formData.role !== 'STAFF' ? 'block' : 'none' }}>
@@ -525,7 +545,7 @@ export default function UserForm({
           >
             Cancel
           </Button>
-          {formData.role === 'DOCTOR' && activeStep === 0 ? (
+          {(formData.role === 'DOCTOR' || formData.role === 'STAFF') && activeStep === 0 ? (
             <Button 
               type="button" 
               onClick={(e) => handleNext(e)} 
