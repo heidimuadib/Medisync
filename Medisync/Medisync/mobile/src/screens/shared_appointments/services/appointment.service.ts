@@ -837,10 +837,10 @@ class AppointmentService {
     } as any;
 
     return {
-      id: raw.id,
+      id: String(raw.id),
       doctor,
       appointmentDate,
-      status: (raw.status || raw.appointment_status || AppointmentStatus.SCHEDULED) as AppointmentStatus,
+      status: ((raw.status || raw.appointment_status || AppointmentStatus.SCHEDULED) as string).toUpperCase() as AppointmentStatus,
       reasonForVisit: raw.reasonForVisit || raw.reason_for_visit || raw.reason,
       notes: raw.notes,
       createdAt: raw.createdAt || raw.updatedAt || raw.created_at || raw.updated_at || new Date().toISOString(),
@@ -888,11 +888,11 @@ class AppointmentService {
     } as any;
 
     return {
-      id: raw.id,
+      id: String(raw.id),
       patient,
       doctor,
       appointmentDate,
-      status: (raw.status || raw.appointment_status || AppointmentStatus.SCHEDULED) as AppointmentStatus,
+      status: ((raw.status || raw.appointment_status || AppointmentStatus.SCHEDULED) as string).toUpperCase() as AppointmentStatus,
       reasonForVisit: raw.reasonForVisit || raw.reason_for_visit || raw.reason,
       notes: raw.notes,
       createdAt: raw.createdAt || raw.created_at || new Date().toISOString(),

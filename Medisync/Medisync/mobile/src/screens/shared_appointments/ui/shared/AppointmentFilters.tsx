@@ -403,6 +403,38 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         </View>
         <View style={styles.secondRow}>
           <View style={styles.dropdownContainerFlex}>
+            <TouchableOpacity
+              style={[
+                styles.dropdownButton,
+                selectedStatus !== '' && { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' }
+              ]}
+              onPress={() => setShowStatusDropdown(!showStatusDropdown)}
+              disabled={loading}
+            >
+              <Text style={[styles.dropdownButtonText, selectedStatus !== '' && { color: '#F59E0B', fontWeight: 'bold' }]}>
+                {selectedStatus ? statusOptions.find(s => s.value === selectedStatus)?.label : 'All Status'}
+              </Text>
+              <Text style={[styles.dropdownIcon, selectedStatus !== '' && { color: '#F59E0B' }]}>▼</Text>
+            </TouchableOpacity>
+            {showStatusDropdown && (
+              <Modal transparent={true} visible={showStatusDropdown} onRequestClose={() => setShowStatusDropdown(false)}>
+                <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowStatusDropdown(false)}>
+                  <View style={styles.modalContent}>
+                    {statusOptions.map((option) => (
+                      <TouchableOpacity
+                        key={option.value}
+                        style={[styles.modalOption, selectedStatus === option.value && { backgroundColor: '#3b82f6' }]}
+                        onPress={() => handleStatusSelect(option.value)}
+                      >
+                        <Text style={[styles.modalOptionText, selectedStatus === option.value && { color: '#ffffff', fontWeight: 'bold' }]}>{option.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </TouchableOpacity>
+              </Modal>
+            )}
+          </View>
+          <View style={styles.dropdownContainerFlex}>
             <TouchableOpacity style={styles.dropdownButton} onPress={() => setShowViewModeDropdown(!showViewModeDropdown)}>
               <Text style={styles.dropdownButtonText}>{viewMode === 'card' ? 'Card View' : 'Calendar View'}</Text>
               <Text style={styles.dropdownIcon}>▼</Text>

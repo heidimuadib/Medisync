@@ -539,7 +539,7 @@ export const useDoctorAppointments = (
     const serverMap = new Map(appointments.map(a => [a.id, a]));
     
     contextAppointments.forEach(contextApt => {
-      const serverApt = serverMap.get(contextApt.id);
+      const serverApt = serverMap.get(String(contextApt.id));
       if (serverApt && contextApt.status !== serverApt.status) {
         const oldKey = serverApt.status.toLowerCase() as keyof AppointmentStats;
         const newKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
@@ -896,10 +896,10 @@ export const useStaffAppointments = (
   // Memoized appointments with optimistic merge
   const allAppointments = useMemo(() => {
     const contextMap = new Map(contextAppointments.map(apt => [apt.id, apt]));
-    const serverIds = new Set(appointments.map(apt => apt.id));
+    const serverIds = new Set(appointments.map(apt => String(apt.id)));
     
     const optimisticOnly = contextAppointments
-      .filter(apt => !serverIds.has(apt.id))
+      .filter(apt => !serverIds.has(String(apt.id)))
       .map(apt => apt as unknown as StaffAppointment);
 
     const merged = appointments.map(apt => {
@@ -934,9 +934,13 @@ export const useStaffAppointments = (
     
     // Apply client-side filter for status if REJECTED,CANCELLED is selected
     if (filters.status === 'REJECTED,CANCELLED') {
-      filtered = filtered.filter(a => a.status === 'REJECTED' || a.status === 'CANCELLED');
+      filtered = filtered.filter(a => {
+        const s = String(a.status).toUpperCase();
+        return s === 'REJECTED' || s === 'CANCELLED';
+      });
     } else if (filters.status) {
-      filtered = filtered.filter(a => a.status === filters.status);
+      const targetStatus = String(filters.status).toUpperCase();
+      filtered = filtered.filter(a => String(a.status).toUpperCase() === targetStatus);
     }
 
     return filtered;
@@ -945,7 +949,7 @@ export const useStaffAppointments = (
   // Adjust stats based on optimistic updates
   const adjustedStats = useMemo(() => {
     const baseStats = { ...stats };
-    const serverMap = new Map(appointments.map(a => [a.id, a]));
+    const serverMap = new Map(appointments.map(a => [String(a.id), a]));
     
     // Helper to check if a new appointment falls within the current master scope
     const isWithinScope = (aptDate: string) => {
@@ -954,7 +958,7 @@ export const useStaffAppointments = (
     };
 
     contextAppointments.forEach(contextApt => {
-      const serverApt = serverMap.get(contextApt.id);
+      const serverApt = serverMap.get(String(contextApt.id));
       
       if (serverApt) {
         if (contextApt.status !== serverApt.status) {
