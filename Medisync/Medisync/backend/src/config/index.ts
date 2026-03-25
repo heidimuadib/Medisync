@@ -14,6 +14,7 @@ export const config = {
   port: Number(process.env.PORT || 3001),
   jwtSecret: process.env.JWT_SECRET || 'dev-secret',
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  googleClientIdWeb: process.env.GOOGLE_CLIENT_ID_WEB || '',
   db: {
     host: process.env.DB_HOST || 'localhost',
     port: Number(process.env.DB_PORT) || 5432,

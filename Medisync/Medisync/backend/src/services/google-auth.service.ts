@@ -44,6 +44,19 @@ export const verifyGoogleToken = async (idToken: string): Promise<GoogleUserInfo
       throw new Error('Invalid or unverified Google token');
     }
 
+    // 🔥 SECURITY: Verify that the audience (aud) matches one of our client IDs
+    // This prevents tokens from other apps being used to log in to our backend.
+    const validAudiences = [config.googleClientId, config.googleClientIdWeb].filter(id => !!id);
+    
+    if (validAudiences.length > 0 && !validAudiences.includes(tokenInfo.aud)) {
+      console.error('🔍 Google OAuth Audience mismatch:', {
+        tokenAudience: tokenInfo.aud,
+        expectedWeb: config.googleClientIdWeb,
+        expectedNative: config.googleClientId
+      });
+      throw new Error('Token was not issued for this application');
+    }
+
     return {
       id: tokenInfo.sub,
       email: tokenInfo.email,
@@ -51,11 +64,11 @@ export const verifyGoogleToken = async (idToken: string): Promise<GoogleUserInfo
       given_name: tokenInfo.given_name,
       family_name: tokenInfo.family_name,
       picture: tokenInfo.picture,
-      verified_email: tokenInfo.email_verified === 'true',
+      verified_email: tokenInfo.email_verified === 'true' || tokenInfo.email_verified === true,
     };
-  } catch (error) {
-    console.error('Google token verification error:', error);
-    throw new Error('Invalid Google token');
+  } catch (error: any) {
+    console.error('Google token verification error:', error.message);
+    throw new Error(error.message || 'Invalid Google token');
   }
 };
 
