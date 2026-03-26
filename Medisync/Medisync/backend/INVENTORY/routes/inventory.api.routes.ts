@@ -705,9 +705,9 @@ router.get('/dashboard', protect, async (req, res) => {
       ),
       monthly_activity AS (
         SELECT 
-          (SELECT COALESCE(SUM(quantity), 0) FROM inventory_receive_stock_items WHERE EXTRACT(MONTH FROM created_at) = $1 AND EXTRACT(YEAR FROM created_at) = $2) as units_received,
-          (SELECT COALESCE(SUM(quantity), 0) FROM pos_sales_items WHERE EXTRACT(MONTH FROM created_at) = $1 AND EXTRACT(YEAR FROM created_at) = $2) as units_sold,
-          (SELECT COUNT(DISTINCT product_id) FROM pos_sales_items WHERE EXTRACT(MONTH FROM created_at) = $1 AND EXTRACT(YEAR FROM created_at) = $2) as active_products
+          (SELECT COALESCE(SUM(rsi.quantity), 0) FROM inventory_receive_stock_items rsi JOIN inventory_receive_stocks rs ON rsi.receive_stock_id = rs.id WHERE EXTRACT(MONTH FROM rs.receive_date) = $1 AND EXTRACT(YEAR FROM rs.receive_date) = $2) as units_received,
+          (SELECT COALESCE(SUM(psi.quantity), 0) FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE EXTRACT(MONTH FROM ps.sale_date) = $1 AND EXTRACT(YEAR FROM ps.sale_date) = $2) as units_sold,
+          (SELECT COUNT(DISTINCT psi.product_id) FROM pos_sales_items psi JOIN pos_sales ps ON psi.sale_id = ps.id WHERE EXTRACT(MONTH FROM ps.sale_date) = $1 AND EXTRACT(YEAR FROM ps.sale_date) = $2) as active_products
       ),
       low_stock_items AS (
         SELECT 
@@ -774,9 +774,10 @@ router.get('/dashboard', protect, async (req, res) => {
           p.brand_name as name,
           CAST(COALESCE(SUM(m.quantity), 0) AS INTEGER) as qty
         FROM pos_sales_items m
+        JOIN pos_sales s ON m.sale_id = s.id
         JOIN inventory_products p ON m.product_id = p.id
-        WHERE EXTRACT(MONTH FROM m.created_at) = $1 
-          AND EXTRACT(YEAR FROM m.created_at) = $2
+        WHERE EXTRACT(MONTH FROM s.sale_date) = $1 
+          AND EXTRACT(YEAR FROM s.sale_date) = $2
         GROUP BY p.id, p.brand_name
         ORDER BY qty DESC
         LIMIT 5
@@ -788,11 +789,12 @@ router.get('/dashboard', protect, async (req, res) => {
         FROM inventory_products p
         JOIN inventory_stock_items si ON p.id = si.product_id
         LEFT JOIN pos_sales_items m ON p.id = m.product_id 
-          AND EXTRACT(MONTH FROM m.created_at) = $1 
-          AND EXTRACT(YEAR FROM m.created_at) = $2
+        LEFT JOIN pos_sales s ON m.sale_id = s.id
+          AND EXTRACT(MONTH FROM s.sale_date) = $1 
+          AND EXTRACT(YEAR FROM s.sale_date) = $2
         WHERE p.is_active = true
         GROUP BY p.id, p.brand_name
-        HAVING COUNT(m.id) = 0
+        HAVING COUNT(s.id) = 0
         ORDER BY qty DESC
         LIMIT 5
       )
