@@ -686,22 +686,28 @@ router.get('/dashboard', protect, async (req, res) => {
     const dashboardQuery = `
       WITH current_stats AS (
         SELECT 
-          COUNT(*) as total_products,
-          COALESCE(SUM(p.cost_price * COALESCE(si.quantity_on_hand, 0)), 0) as current_total_value,
+          (SELECT COUNT(*) FROM inventory_products WHERE is_active = true) as total_products,
+          COALESCE(SUM(p.cost_price * si.quantity_on_hand), 0) as current_total_value,
           COALESCE(SUM(si.quantity_on_hand), 0) as current_total_units,
-          COUNT(CASE WHEN COALESCE(si.quantity_on_hand, 0) <= p.reorder_point THEN 1 END) as low_stock_count,
-          COUNT(CASE WHEN COALESCE(si.quantity_on_hand, 0) = 0 THEN 1 END) as stockout_count
+          (
+            SELECT COUNT(*) FROM inventory_products p2
+            LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si2 ON p2.id = si2.product_id
+            WHERE p2.is_active = true AND COALESCE(si2.q, 0) <= p2.reorder_point
+          ) as low_stock_count,
+          (
+            SELECT COUNT(*) FROM inventory_products p3
+            LEFT JOIN (SELECT product_id, SUM(quantity_on_hand) as q FROM inventory_stock_items GROUP BY product_id) si3 ON p3.id = si3.product_id
+            WHERE p3.is_active = true AND COALESCE(si3.q, 0) = 0
+          ) as stockout_count
         FROM inventory_products p
-        LEFT JOIN inventory_stock_items si ON si.product_id = p.id
+        LEFT JOIN inventory_stock_items si ON p.id = si.product_id
         WHERE p.is_active = true
       ),
       monthly_activity AS (
         SELECT 
-          COALESCE(SUM(CASE WHEN m.movement_type = 'RECEIVE' THEN m.quantity ELSE 0 END), 0) as units_received,
-          COALESCE(SUM(CASE WHEN m.movement_type = 'SALE' THEN m.quantity ELSE 0 END), 0) as units_sold,
-          COUNT(DISTINCT CASE WHEN m.movement_type = 'SALE' THEN m.product_id END) as active_products
-        FROM inventory_stock_movements m
-        WHERE EXTRACT(MONTH FROM m.created_at) = $1 AND EXTRACT(YEAR FROM m.created_at) = $2
+          (SELECT COALESCE(SUM(quantity), 0) FROM inventory_receive_stock_items WHERE EXTRACT(MONTH FROM created_at) = $1 AND EXTRACT(YEAR FROM created_at) = $2) as units_received,
+          (SELECT COALESCE(SUM(quantity), 0) FROM pos_sales_items WHERE EXTRACT(MONTH FROM created_at) = $1 AND EXTRACT(YEAR FROM created_at) = $2) as units_sold,
+          (SELECT COUNT(DISTINCT product_id) FROM pos_sales_items WHERE EXTRACT(MONTH FROM created_at) = $1 AND EXTRACT(YEAR FROM created_at) = $2) as active_products
       ),
       low_stock_items AS (
         SELECT 
@@ -710,12 +716,14 @@ router.get('/dashboard', protect, async (req, res) => {
           p.generic_name,
           p.category,
           p.subcategory,
-          COALESCE(si.quantity_on_hand, 0) as qty_on_hand,
+          COALESCE(SUM(si.quantity_on_hand), 0) as qty_on_hand,
           p.reorder_point
         FROM inventory_products p
         LEFT JOIN inventory_stock_items si ON si.product_id = p.id
-        WHERE p.is_active = true AND COALESCE(si.quantity_on_hand, 0) <= p.reorder_point
-        ORDER BY COALESCE(si.quantity_on_hand, 0) ASC
+        WHERE p.is_active = true
+        GROUP BY p.id, p.brand_name, p.generic_name, p.category, p.subcategory, p.reorder_point
+        HAVING COALESCE(SUM(si.quantity_on_hand), 0) <= p.reorder_point
+        ORDER BY qty_on_hand ASC
         LIMIT 10
       ),
       expiring_items AS (
@@ -764,11 +772,10 @@ router.get('/dashboard', protect, async (req, res) => {
       fast_moving AS (
         SELECT 
           p.brand_name as name,
-          SUM(m.quantity) as qty
-        FROM inventory_stock_movements m
+          CAST(COALESCE(SUM(m.quantity), 0) AS INTEGER) as qty
+        FROM pos_sales_items m
         JOIN inventory_products p ON m.product_id = p.id
-        WHERE m.movement_type = 'SALE'
-          AND EXTRACT(MONTH FROM m.created_at) = $1 
+        WHERE EXTRACT(MONTH FROM m.created_at) = $1 
           AND EXTRACT(YEAR FROM m.created_at) = $2
         GROUP BY p.id, p.brand_name
         ORDER BY qty DESC
@@ -777,16 +784,15 @@ router.get('/dashboard', protect, async (req, res) => {
       slow_moving AS (
         SELECT 
           p.brand_name as name,
-          COALESCE(SUM(si.quantity_on_hand), 0) as qty
+          CAST(COALESCE(SUM(si.quantity_on_hand), 0) AS INTEGER) as qty
         FROM inventory_products p
-        LEFT JOIN inventory_stock_items si ON p.id = si.product_id
-        LEFT JOIN inventory_stock_movements m ON p.id = m.product_id 
-          AND m.movement_type = 'SALE'
+        JOIN inventory_stock_items si ON p.id = si.product_id
+        LEFT JOIN pos_sales_items m ON p.id = m.product_id 
           AND EXTRACT(MONTH FROM m.created_at) = $1 
           AND EXTRACT(YEAR FROM m.created_at) = $2
         WHERE p.is_active = true
         GROUP BY p.id, p.brand_name
-        HAVING SUM(CASE WHEN m.id IS NULL THEN 0 ELSE 1 END) = 0
+        HAVING COUNT(m.id) = 0
         ORDER BY qty DESC
         LIMIT 5
       )
