@@ -258,6 +258,19 @@ export const addPatientToWalkInQueue = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'Doctor not found or is currently deactivated' });
     }
     const doctorId = doctorResult.rows[0].id;
+
+    // Block walk-ins if doctor is marked as closed today
+    const closedCheck = await pool.query(
+      'SELECT is_closed, reason FROM doctor_exceptions WHERE doctor_id = $1 AND exception_date = CURRENT_DATE',
+      [doctorId]
+    );
+    if (closedCheck.rowCount && closedCheck.rowCount > 0 && closedCheck.rows[0].is_closed) {
+      return res.status(400).json({ 
+        message: `The doctor is marked as CLOSED today${closedCheck.rows[0].reason ? ': ' + closedCheck.rows[0].reason : ''}. Join queue is disabled to avoid inconvenience.`,
+        code: 'DOCTOR_CLOSED'
+      });
+    }
+
     try { const existingQueue = await queueService.getPatientQueueStatus(patientUserId); if (existingQueue) { return res.status(400).json({ message: 'Patient is already in a queue', currentQueue: existingQueue }); } } catch { }
     let queueEntry;
     try {
@@ -718,6 +731,14 @@ export const getDoctorQueueForPatients = async (req: Request, res: Response) => 
       return res.status(404).json({ message: 'Doctor not found' });
     }
 
+    // Check if doctor is closed today
+    const closedCheck = await pool.query(
+      'SELECT is_closed, reason FROM doctor_exceptions WHERE doctor_id = $1 AND exception_date = CURRENT_DATE',
+      [actualDoctorId]
+    );
+    const isClosed = closedCheck.rowCount > 0 && closedCheck.rows[0].is_closed;
+    const closedReason = isClosed ? closedCheck.rows[0].reason : null;
+
     // Get the full queue for this doctor (today)
     const queueResult = await pool.query(
       `SELECT 
@@ -777,7 +798,9 @@ export const getDoctorQueueForPatients = async (req: Request, res: Response) => 
       nowServing,
       nowServingConsultationStartTime,
       next: nextCandidate ? { queueNumber: nextCandidate.queueNumber, patientUserId: nextCandidate.patientUserId } : null,
-      upcoming
+      upcoming,
+      isDoctorClosed: isClosed,
+      doctorClosedReason: closedReason
     });
   } catch (error: any) {
     console.error('Error getting doctor queue for patients:', error);
@@ -1213,6 +1236,19 @@ export const createStaffQueue = async (req: Request, res: Response) => {
     }
     const actualDoctorId = doctorRes.rows[0].id;
     const doctorName = `${doctorRes.rows[0].first_name} ${doctorRes.rows[0].last_name}`.trim();
+
+    // Block staff join if doctor is marked as closed today
+    const exceptionCheck = await pool.query(
+      'SELECT is_closed, reason FROM doctor_exceptions WHERE doctor_id = $1 AND exception_date = CURRENT_DATE',
+      [actualDoctorId]
+    );
+    if (exceptionCheck.rowCount && exceptionCheck.rowCount > 0 && exceptionCheck.rows[0].is_closed) {
+      return res.status(400).json({ 
+        message: `The doctor is marked as CLOSED today${exceptionCheck.rows[0].reason ? ': ' + exceptionCheck.rows[0].reason : ''}. Join queue is disabled to avoid inconvenience.`,
+        code: 'DOCTOR_CLOSED'
+      });
+    }
+
     if (!actualDoctorId) {
       return res.status(400).json({ message: 'Doctor ID not found' });
     }

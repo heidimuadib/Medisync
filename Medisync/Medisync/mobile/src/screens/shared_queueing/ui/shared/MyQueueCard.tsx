@@ -27,6 +27,8 @@ interface MyQueueCardProps {
   isQueuedWithOtherDoctor?: boolean;
   otherDoctorName?: string;
   isLoading?: boolean;
+  isDoctorClosed?: boolean;
+  doctorClosedReason?: string | null;
   containerStyle?: any;
 }
 
@@ -45,6 +47,8 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
   isQueuedWithOtherDoctor = false,
   otherDoctorName,
   isLoading = false,
+  isDoctorClosed = false,
+  doctorClosedReason = null,
   containerStyle,
 }) => {
   // Normalize status to a safe object to avoid crashes when status is null/undefined/enum
@@ -208,7 +212,18 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
       };
     }
 
-    // PRIORITY 4: Not in queue - Professional blue for ready state
+    // PRIORITY 4: If DOCTOR IS CLOSED, show closed status
+    if (isDoctorClosed) {
+      return {
+        icon: AlertCircle,
+        title: 'Clinic Closed',
+        subtitle: doctorClosedReason || 'The doctor is not accepting patients at this time',
+        color: GSYPharmaColors.status.error,
+        borderColor: `${GSYPharmaColors.status.error}33`, // 20% opacity
+      };
+    }
+
+    // PRIORITY 5: Not in queue - Professional blue for ready state
     return {
       icon: Plus,
       title: 'Ready to Join',
@@ -360,6 +375,16 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
             </TouchableOpacity>
           );
         }
+
+        // If doctor is closed, show a disabled "Closed" button
+        if (isDoctorClosed) {
+          return (
+            <View style={styles.disabledButtonContainer}>
+              <Text style={styles.disabledButtonText}>Clinic Currently Closed</Text>
+            </View>
+          );
+        }
+
         return (
           <TouchableOpacity 
             style={[styles.joinButton, isLoading && styles.joinButtonDisabled]} 

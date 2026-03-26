@@ -463,9 +463,9 @@ const styles: Record<string, CSSProperties> = {
     justifyContent: 'center',
     position: 'relative',
     overflow: 'hidden',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     padding: '80px 20px 40px 20px',
-    transition: 'all 0.4s ease',
+    transition: 'background-color 0.6s ease',
   },
   bgEffects: {
     position: 'absolute',
@@ -517,12 +517,12 @@ const styles: Record<string, CSSProperties> = {
   },
   card: {
     width: '100%',
-    maxWidth: '440px',
-    borderRadius: '24px',
-    padding: '48px 40px',
+    maxWidth: '480px',
+    borderRadius: '32px',
+    padding: '56px 48px',
     position: 'relative',
     zIndex: 10,
-    transition: 'all 0.4s ease',
+    transition: 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)',
     marginTop: '0',
     marginBottom: '0',
   },
@@ -551,9 +551,12 @@ const styles: Record<string, CSSProperties> = {
   },
   title: {
     margin: '0 0 8px 0',
-    fontSize: '36px',
-    fontWeight: '700',
-    letterSpacing: '-0.5px',
+    fontSize: '42px',
+    fontWeight: '800',
+    letterSpacing: '-1.5px',
+    background: 'linear-gradient(to right, #10b981, #3b82f6)',
+    WebkitBackgroundClip: 'text',
+    WebkitTextFillColor: 'transparent',
   },
   subtitle: {
     margin: '0 0 12px 0',
@@ -602,12 +605,12 @@ const styles: Record<string, CSSProperties> = {
   },
   input: {
     width: '100%',
-    padding: '13px 48px',
-    fontSize: '15px',
-    border: '2px solid',
-    borderRadius: '12px',
+    padding: '16px 52px',
+    fontSize: '16px',
+    border: '2px solid transparent',
+    borderRadius: '16px',
     outline: 'none',
-    transition: 'all 0.3s ease',
+    transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
     boxSizing: 'border-box' as const,
     fontFamily: 'inherit',
   },
@@ -661,17 +664,18 @@ const styles: Record<string, CSSProperties> = {
   },
   button: {
     width: '100%',
-    padding: '14px 24px',
+    padding: '16px 32px',
     fontSize: '16px',
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: '0.5px',
     border: 'none',
-    borderRadius: '12px',
+    borderRadius: '16px',
     cursor: 'pointer',
-    transition: 'all 0.3s ease',
+    transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '8px',
+    gap: '12px',
     marginBottom: '24px',
   },
   infoBox: {
@@ -786,14 +790,15 @@ const styles: Record<string, CSSProperties> = {
 // Dark Theme
 const darkTheme: Record<string, CSSProperties | string> = {
   container: {
-    background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)',
-    color: '#f1f5f9',
+    background: '#020617', // Deep minimalist slate
+    color: '#f8fafc',
   },
   card: {
-    background: 'rgba(15, 23, 42, 0.8)',
-    backdropFilter: 'blur(20px)',
-    border: '1px solid rgba(148, 163, 184, 0.1)',
-    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.3)',
+    background: 'rgba(15, 23, 42, 0.5)',
+    backdropFilter: 'blur(40px)',
+    WebkitBackdropFilter: 'blur(40px)',
+    border: '1px solid rgba(255, 255, 255, 0.08)',
+    boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
   },
   orb1: {
     background: 'radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, transparent 70%)',
@@ -847,9 +852,10 @@ const darkTheme: Record<string, CSSProperties | string> = {
     color: '#64748b',
   },
   input: {
-    background: 'rgba(30, 41, 59, 0.5)',
-    borderColor: 'rgba(71, 85, 105, 0.5)',
-    color: '#f1f5f9',
+    background: 'rgba(15, 23, 42, 0.6)',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    color: '#f8fafc',
+    boxShadow: 'inset 0 2px 4px rgba(0, 0, 0, 0.2)',
   },
   eyeButton: {
     color: '#64748b',
@@ -895,14 +901,15 @@ const darkTheme: Record<string, CSSProperties | string> = {
 // Light Theme
 const lightTheme: Record<string, CSSProperties | string> = {
   container: {
-    background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 50%, #cbd5e1 100%)',
+    background: '#f8fafc',
     color: '#0f172a',
   },
   card: {
-    background: 'rgba(255, 255, 255, 0.9)',
-    backdropFilter: 'blur(20px)',
-    border: '1px solid rgba(148, 163, 184, 0.2)',
-    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.1)',
+    background: 'rgba(255, 255, 255, 0.7)',
+    backdropFilter: 'blur(40px)',
+    WebkitBackdropFilter: 'blur(40px)',
+    border: '1px solid rgba(255, 255, 255, 0.4)',
+    boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.1)',
   },
   orb1: {
     background: 'radial-gradient(circle, rgba(59, 130, 246, 0.08) 0%, transparent 70%)',
@@ -957,9 +964,10 @@ const lightTheme: Record<string, CSSProperties | string> = {
     color: '#64748b',
   },
   input: {
-    background: '#ffffff',
-    borderColor: '#cbd5e1',
+    background: 'rgba(255, 255, 255, 0.8)',
+    borderColor: 'rgba(0, 0, 0, 0.1)',
     color: '#0f172a',
+    boxShadow: 'inset 0 2px 4px rgba(0, 0, 0, 0.05)',
   },
   eyeButton: {
     color: '#64748b',

@@ -111,6 +111,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 console.log(`🛡️ [ChatContext] Ignoring duplicate message ${messageId}`);
                 return;
             }
+
+            // 🛡️ Strict Ownership Check: If I am a PATIENT, I should ONLY process 
+            // messages where I am explicitly the sender or receiver.
+            if (role === 'PATIENT') {
+                if (senderId !== currentUserId && receiverId !== currentUserId) {
+                    console.warn(`🚨 [ChatContext] Unauthorized message drop: I am Patient ${currentUserId}, message is between ${senderId} and ${receiverId}`);
+                    return;
+                }
+            }
             if (messageId) {
                 processedMessagesRef.current.add(messageId);
                 // Cleanup set occasionally or keep last 100 for safety

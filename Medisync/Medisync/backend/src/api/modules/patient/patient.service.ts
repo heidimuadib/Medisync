@@ -229,6 +229,16 @@ export const bookPatientAppointment = async (
     console.log('No doctor identifier provided');
     throw new Error('Doctor identifier is required'); 
   }
+
+  // Block booking if doctor is marked as closed on this date
+  const closedResult = await pool.query(
+    'SELECT is_closed, reason FROM doctor_exceptions WHERE doctor_id = $1 AND exception_date = $2',
+    [doctorIdDb, appointmentDate]
+  );
+  if (closedResult.rowCount && closedResult.rowCount > 0 && closedResult.rows[0].is_closed) {
+    throw new Error(`The doctor is marked as CLOSED on ${appointmentDate}${closedResult.rows[0].reason ? ': ' + closedResult.rows[0].reason : ''}. Please choose another date or contact the clinic.`);
+  }
+
   // For date-only bookings, check if patient already has an appointment on this date
   console.log('Checking for existing appointment on date:', { patientIdDb, appointmentDate });
   const conflictPatient = await pool.query(

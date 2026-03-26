@@ -27,6 +27,8 @@ export interface DoctorProfileProps {
   onBook: () => void;
   onClose?: () => void;
   bookButtonText?: string;
+  isClosed?: boolean;
+  closedReason?: string | null;
 }
 
 function formatTime24to12(time: string): string {
@@ -88,7 +90,7 @@ function groupSchedules(blocks: Array<{weekday: string, start_time: string, end_
 
 const AVATAR_SIZE = screenWidth * 0.14;
 
-const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, scheduleBlocks, bookButtonText }) => {
+const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, scheduleBlocks, bookButtonText, isClosed, closedReason }) => {
   const insets = useSafeAreaInsets();
   const scheduleRows = useMemo(() => groupSchedules(scheduleBlocks || []), [scheduleBlocks]);
 
@@ -240,15 +242,22 @@ const DoctorProfile: React.FC<DoctorProfileProps> = ({ doctor, onBook, onClose, 
 
       {/* Sticky Book Button */}
       <View style={styles.bookBtnWrap}>
-        <TouchableOpacity style={styles.bookBtn} onPress={onBook} activeOpacity={0.85}>
+        <TouchableOpacity 
+          style={[styles.bookBtn, (isClosed) && { opacity: 0.6 }]} 
+          onPress={isClosed ? undefined : onBook} 
+          activeOpacity={isClosed ? 1 : 0.85}
+          disabled={isClosed}
+        >
           <LinearGradient
-            colors={['#2563EB', '#3B82F6']}
+            colors={isClosed ? ['#64748B', '#94A3B8'] : ['#2563EB', '#3B82F6']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.bookBtnGradient}
           >
-            <Text style={styles.bookBtnText}>{bookButtonText || 'Book Appointment'}</Text>
-            <ChevronRight size={20} {...({ color: '#FFFFFF', strokeWidth: 2.5 } as any)} />
+            <Text style={styles.bookBtnText}>
+              {isClosed ? (closedReason || 'Doctor Currently Unavailable') : (bookButtonText || 'Book Appointment')}
+            </Text>
+            {!isClosed && <ChevronRight size={20} {...({ color: '#FFFFFF', strokeWidth: 2.5 } as any)} />}
           </LinearGradient>
         </TouchableOpacity>
       </View>

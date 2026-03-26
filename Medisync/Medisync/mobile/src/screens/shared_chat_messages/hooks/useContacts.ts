@@ -203,6 +203,20 @@ export function useContacts(options: ContactsFetchOptions) {
 				console.log(`🛡️ [useContacts] Ignoring duplicate message ${messageId}`);
 				return;
 			}
+
+			const senderId = String(msg.senderId);
+			const receiverId = String(msg.receiverId);
+			const currentUserId = String(user.id);
+			const role = String(user.role).toUpperCase();
+
+			// 🛡️ Strict Ownership Check: If I am a PATIENT, I should ONLY process 
+			// messages where I am explicitly the sender or receiver.
+			if (role === 'PATIENT') {
+				if (senderId !== currentUserId && receiverId !== currentUserId) {
+					console.warn(`🚨 [useContacts] Unauthorized message drop: I am Patient ${currentUserId}, message is between ${senderId} and ${receiverId}`);
+					return;
+				}
+			}
 			if (messageId) {
 				processedMessagesRef.current.add(messageId);
 				// Cleanup set occasionally or keep last 100 for safety
@@ -212,14 +226,10 @@ export function useContacts(options: ContactsFetchOptions) {
 				}
 			}
 
-			const senderId = String(msg.senderId);
-			const receiverId = String(msg.receiverId);
-			const currentUserId = String(user.id);
 			const messageTime = msg.sent_at || msg.timestamp || new Date().toISOString();
 			const viaStaffId = String(msg.sentViaStaffId || msg.sent_via_staff_id || '');
 			const senderRole = String(msg.senderRole || msg.sender_role || '').toUpperCase();
 			const receiverRole = String(msg.receiverRole || msg.receiver_role || '').toUpperCase();
-			const role = String(user.role).toUpperCase();
 			const selectedStaffId = options?.selectedStaffId ? String(options.selectedStaffId) : '';
 
 			const originalId = senderId === currentUserId ? receiverId : senderId;

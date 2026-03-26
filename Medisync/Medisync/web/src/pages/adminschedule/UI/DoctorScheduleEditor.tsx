@@ -67,7 +67,12 @@ const DoctorScheduleEditor: React.FC<Props> = ({
   }, [scheduleBlocks]);
 
   React.useEffect(() => {
-    setLocalExceptionBlocks(exceptionBlocks);
+    // Only update if data actually changed to prevent flicker from query refetches
+    setLocalExceptionBlocks(prev => {
+      const prevKey = JSON.stringify(prev.map(e => ({ d: e.exception_date, c: e.is_closed, r: e.reason })).sort((a, b) => a.d.localeCompare(b.d)));
+      const nextKey = JSON.stringify(exceptionBlocks.map(e => ({ d: e.exception_date, c: e.is_closed, r: e.reason })).sort((a, b) => a.d.localeCompare(b.d)));
+      return prevKey === nextKey ? prev : exceptionBlocks;
+    });
   }, [exceptionBlocks]);
 
   const WEEKDAY_OPTIONS = [

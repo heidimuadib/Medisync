@@ -223,6 +223,16 @@ export const autoJoinQueueIfToday = async (appointmentId: string) => {
   }
   const a = rows[0];
   
+  // Skip auto-join if doctor is marked as closed for today
+  const closedCheck = await pool.query(
+    'SELECT is_closed FROM doctor_exceptions WHERE doctor_id = $1 AND exception_date = CURRENT_DATE',
+    [a.doctor_id]
+  );
+  if (closedCheck.rowCount && closedCheck.rowCount > 0 && closedCheck.rows[0].is_closed) {
+    console.log(`[Queue] Auto-join skipped for appointment ${appointmentId}: Doctor is marked as CLOSED today.`);
+    return;
+  }
+  
     // Get today's date string for queue_date
     const todayResult = await pool.query('SELECT CURRENT_DATE as today');
     const todayStr = todayResult.rows[0].today;

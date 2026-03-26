@@ -298,7 +298,9 @@ class QueueService {
   async getDoctorQueueForPatients(doctorId: string): Promise<{
     queue: Array<{ id: string; queueNumber: number; status: string; patientUserId?: string }>,
     next?: { queueNumber: number | string; patientUserId?: string } | null,
-    upcoming?: Array<{ queueNumber: number | string }>
+    upcoming?: Array<{ queueNumber: number | string }>,
+    isDoctorClosed?: boolean,
+    doctorClosedReason?: string | null
   }> {
     try {
       const headers = await getAuthHeaders();

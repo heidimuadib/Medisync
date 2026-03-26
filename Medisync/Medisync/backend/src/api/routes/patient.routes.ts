@@ -51,7 +51,13 @@ router.get('/doctors', protect, async (req, res) => {
         d.bio,
         d.consultation_fee as "consultationFee",
         d.clinic,
-        COALESCE(qc.waiting_count, 0)::int as "waitingCount"
+        COALESCE(qc.waiting_count, 0)::int as "waitingCount",
+        EXISTS (
+          SELECT 1 FROM doctor_exceptions 
+          WHERE doctor_id = d.id 
+            AND exception_date = CURRENT_DATE 
+            AND is_closed = true
+        ) as "isClosedToday"
       FROM doctors d
       JOIN users u ON d.user_id = u.id
       LEFT JOIN (
@@ -79,9 +85,9 @@ router.get('/doctors', protect, async (req, res) => {
       consultationFee: row.consultationFee || 0,
       clinic: row.clinic || null,
       roomNumber: '204', // Default room number (not in database schema)
-      isAvailable: true, // Default availability
+      isAvailable: row.isClosedToday ? false : true,
       waitingCount: row.waitingCount || 0,
-      status: row.waitingCount >= 10 ? 'Busy' : row.waitingCount >= 5 ? 'Limited Slots' : 'Accepting'
+      status: row.isClosedToday ? 'Busy' : (row.waitingCount >= 10 ? 'Busy' : (row.waitingCount >= 5 ? 'Limited Slots' : 'Accepting'))
     }));
     
     res.json({ doctors: normalizedDoctors });

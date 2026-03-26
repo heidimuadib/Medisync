@@ -130,6 +130,8 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
   const [localQueueStatus, setLocalQueueStatus] = useState<any>(null);
   const [hasLeftQueue, setHasLeftQueue] = useState(false);
   const [viewingDoctor, setViewingDoctor] = useState<any>(null);
+  const [isDoctorClosed, setIsDoctorClosed] = useState(false);
+  const [doctorClosedReason, setDoctorClosedReason] = useState<string | null>(null);
 
   // Doctor details for viewing doctor profile (reuses appointment module's hook)
   const { doctor: viewingDocDetail, loading: viewingDocLoading, scheduleBlocks: viewingDocSchedule } = useDoctorDetails(
@@ -273,6 +275,8 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         setPublicServing(serving ? serving.queueNumber : null);
         setPublicNext(resp.next ? { queueNumber: Number(resp.next.queueNumber) } : null);
         setPublicUpcoming(resp.upcoming ? resp.upcoming.map(u => ({ queueNumber: Number(u.queueNumber) })) : []);
+        setIsDoctorClosed(!!resp.isDoctorClosed);
+        setDoctorClosedReason(resp.doctorClosedReason || null);
       }
     } catch (error) { }
   }, [selectedDoctor]);
@@ -748,6 +752,8 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
                       otherDoctorName={otherDoctorName}
                       isStaffMode={isStaffMode}
                       isLoading={(!!pendingAction) || actionLoading}
+                      isDoctorClosed={isDoctorClosed}
+                      doctorClosedReason={doctorClosedReason}
                       containerStyle={{ marginHorizontal: 16 }}
                     />
                   </>
@@ -769,6 +775,8 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
             bookButtonText="Join Queue"
             onBook={() => { const selected = viewingDocDetail ?? viewingDoctor; setViewingDoctor(null); handleDoctorSelected(selected); }}
             onClose={() => setViewingDoctor(null)}
+            isClosed={isDoctorClosed}
+            closedReason={doctorClosedReason}
           />
         )}
       </Modal>
