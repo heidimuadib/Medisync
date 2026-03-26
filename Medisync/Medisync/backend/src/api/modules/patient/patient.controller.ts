@@ -382,15 +382,17 @@ export const getDoctorAvailability = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Doctor ID is required' });
     }
     
-    // Since we don't have doctor_availability table and we're doing date-only appointments,
-    // return that the doctor is available for the requested date
+    // Check doctor availability via service which considers exceptions
     const requestedDate = date || new Date().toISOString().split('T')[0];
+    const availability = await patientService.getDoctorAvailabilityForDate(doctorId, requestedDate);
     
     res.status(200).json({
       doctorId,
       date: requestedDate,
-      isAvailable: true,
-      message: 'Doctor is available for date-only appointments'
+      ...availability,
+      message: availability.isAvailable 
+        ? 'Doctor is available for date-only appointments' 
+        : `Doctor is unavailable: ${availability.reason || 'Closed'}`
     });
   } catch (error: any) {
     console.error('Error fetching doctor availability:', error);

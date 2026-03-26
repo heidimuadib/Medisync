@@ -189,6 +189,7 @@ export interface StaffAppointmentStats extends AppointmentStats {
 export interface DoctorAvailability {
   date: string; // YYYY-MM-DD
   isAvailable: boolean;
+  reason?: string;
   exceptions?: string[]; // dates when doctor is not available
 }
 

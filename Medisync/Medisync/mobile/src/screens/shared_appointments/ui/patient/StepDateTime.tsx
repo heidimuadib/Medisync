@@ -146,7 +146,7 @@ const StepDateTime: React.FC<StepDateTimeProps> = ({
         </View>
       )}
 
-      {onContinue && canContinue && (
+      {onContinue && canContinue && !error && !loading && (
         <TouchableOpacity
           style={styles.continueButton}
           onPress={onContinue}

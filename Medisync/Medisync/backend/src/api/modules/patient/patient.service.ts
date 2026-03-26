@@ -340,7 +340,7 @@ export const getDoctorAvailabilityForDate = async (
   
   // For date-only bookings, check if doctor has any exceptions for this date
   const result = await pool.query(
-    `SELECT is_available, reason
+    `SELECT is_available, is_closed, reason
      FROM doctor_exceptions
      WHERE doctor_id = $1 AND exception_date = $2`,
     [actualDoctorId, date]
@@ -350,7 +350,8 @@ export const getDoctorAvailabilityForDate = async (
   if (result.rows.length > 0) {
     return {
       date,
-      isAvailable: result.rows[0].is_available
+      isAvailable: result.rows[0].is_available && !result.rows[0].is_closed,
+      reason: result.rows[0].reason
     };
   }
   

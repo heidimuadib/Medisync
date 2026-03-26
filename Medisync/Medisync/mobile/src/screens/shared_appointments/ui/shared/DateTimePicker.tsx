@@ -399,8 +399,18 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         <View style={styles.calendarContent}>
           {renderDateSelectors()}
           
-          {/* Loading State removed to avoid flicker during availability checks */}
-          {/* Previously showed spinner and 'Checking availability...' */}
+          {error && (
+            <View style={styles.errorContainer}>
+              <Text style={styles.errorText}>❌ {error}</Text>
+            </View>
+          )}
+
+          {loading && (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="small" color={appointmentTheme.colors.primary} />
+              <Text style={styles.loadingText}>Checking doctor availability...</Text>
+            </View>
+          )}
         </View>
 
         {/* Action Buttons - Inside Calendar Container */}
@@ -418,20 +428,20 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           )}
           <TouchableOpacity
             onPress={onContinue}
-            disabled={!canContinue}
+            disabled={!canContinue || loading || !!error}
             style={[
               styles.continueButton,
               {
-                backgroundColor: !canContinue ? appointmentTheme.colors.background.secondary : appointmentTheme.colors.primary,
-                opacity: !canContinue ? 0.5 : 1,
+                backgroundColor: (!canContinue || loading || !!error) ? appointmentTheme.colors.background.secondary : appointmentTheme.colors.primary,
+                opacity: (!canContinue || loading || !!error) ? 0.5 : 1,
               }
             ]}
           >
             <Text style={[
               styles.continueButtonText,
-              { color: !canContinue ? appointmentTheme.colors.text.secondary : appointmentTheme.colors.white }
+              { color: (!canContinue || loading || !!error) ? appointmentTheme.colors.text.secondary : appointmentTheme.colors.white }
             ]}>
-              Continue
+              {loading ? 'Checking...' : 'Continue'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -609,6 +619,21 @@ const styles = StyleSheet.create({
     marginTop: appointmentTheme.spacing.xs,
     fontSize: 12,
     color: appointmentTheme.colors.text.secondary,
+  },
+  errorContainer: {
+    backgroundColor: '#FEF2F2',
+    padding: 12,
+    borderRadius: 12,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    marginHorizontal: 8,
+  },
+  errorText: {
+    fontSize: 14,
+    color: '#B91C1C',
+    textAlign: 'center',
+    fontWeight: '600',
   },
   actionButtonsContainer: {
     marginTop: appointmentTheme.spacing.sm,

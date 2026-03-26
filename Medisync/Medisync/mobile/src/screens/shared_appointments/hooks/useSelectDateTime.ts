@@ -19,10 +19,17 @@ export const useSelectDateTime = (): UseSelectDateTimeReturn => {
       setLoading(true);
       setError(undefined);
       const data = await appointmentService.getDoctorAvailabilityForDate(doctorId, selectedDate);
-      return data.isAvailable;
+      
+      if (!data.isAvailable) {
+        setError(data.reason || 'This date is currently unavailable for appointments.');
+        return false;
+      }
+      
+      return true;
     } catch (err: any) {
-      // For date-only bookings, assume doctor is available every day including weekends
-      setError(undefined);
+      // If it fails, assume available but don't set error unless we want to be strict
+      // For now we keep it lenient but log it
+      console.log('Availability check failed:', err);
       return true;
     } finally {
       setLoading(false);
