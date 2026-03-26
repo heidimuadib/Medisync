@@ -212,6 +212,7 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [showDatePicker, setShowDatePicker] = useState(false);
+    const [showSuccess, setShowSuccess] = useState(false);
     const [profileData, setProfileData] = useState<ProfileData>({
         first_name: '',
         middle_name: '',
@@ -385,9 +386,12 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
                 console.log('✅ Marked profile completion as seen for user:', user.id);
             }
 
-            if (!isWeb) {
-                Alert.alert('Success', 'Profile completed successfully! Welcome to GSY Pharma!');
-            }
+            setShowSuccess(true);
+            
+            // Delay state update to allow success modal to show
+            setTimeout(() => {
+                setUserState(updatedUser);
+            }, 2500);
         
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || 'Failed to update profile';
@@ -426,34 +430,45 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerContainer}>
-          <Typography variant="h2" align="center" style={styles.headerTitle}>
-            Complete Your Profile
+          <View style={styles.headerIconContainer}>
+            <Text style={styles.headerIcon}>✨</Text>
+          </View>
+          <Typography variant="h1" align="center" style={styles.headerTitle}>
+            Complete Profile
           </Typography>
           <Typography variant="body" align="center" style={styles.headerSubtitle}>
-            Help us personalize your experience
+            Please provide your details so we can personalize your GSY Pharma experience.
           </Typography>
         </View>
         
         <View style={styles.formContainer}>
           {/* Full Name */}
           <View style={styles.inputGroup}>
-            <Typography variant="caption" style={styles.label}>Full Name *</Typography>
-            <View style={{ gap: 10 }}>
-              <Input
-                placeholder="First Name"
-                value={profileData.first_name}
-                onChangeText={(value: string) => updateField('first_name', value)}
-              />
-              <Input
-                placeholder="Middle Name"
-                value={profileData.middle_name}
-                onChangeText={(value: string) => updateField('middle_name', value)}
-              />
-              <Input
-                placeholder="Last Name"
-                value={profileData.last_name}
-                onChangeText={(value: string) => updateField('last_name', value)}
-              />
+            <View style={{ gap: 14 }}>
+              <View>
+                <Typography variant="caption" style={styles.subLabel}>First Name *</Typography>
+                <Input
+                  placeholder="e.g. Juan"
+                  value={profileData.first_name}
+                  onChangeText={(value: string) => updateField('first_name', value)}
+                />
+              </View>
+              <View>
+                <Typography variant="caption" style={styles.subLabel}>Middle Name <Text style={{fontWeight: '400', color: '#94A3B8'}}>(Optional)</Text></Typography>
+                <Input
+                  placeholder="e.g. Dela Cruz"
+                  value={profileData.middle_name}
+                  onChangeText={(value: string) => updateField('middle_name', value)}
+                />
+              </View>
+              <View>
+                <Typography variant="caption" style={styles.subLabel}>Last Name *</Typography>
+                <Input
+                  placeholder="e.g. Santos"
+                  value={profileData.last_name}
+                  onChangeText={(value: string) => updateField('last_name', value)}
+                />
+              </View>
             </View>
           </View>
 
@@ -518,21 +533,40 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
           </View>
 
           {/* Submit Button */}
-          <Button
-            title={loading ? 'Saving...' : 'Complete Profile'}
-            variant="primary"
-            onPress={handleSubmit}
+          <TouchableOpacity 
+            style={[styles.submitButton, loading && styles.submitButtonDisabled]} 
+            onPress={handleSubmit} 
             disabled={loading}
-          />
+            activeOpacity={0.8}
+          >
+            <Text style={styles.submitButtonText}>
+              {loading ? 'Saving...' : 'Complete Profile'}
+            </Text>
+          </TouchableOpacity>
 
         </View>
 
-        {error && (
+        {error ? (
           <View style={styles.errorText}>
-            <Typography variant="caption" color="secondary" align="center">{error}</Typography>
+            <Typography variant="caption" color="secondary" align="center" style={{ color: '#EF4444' }}>{error}</Typography>
           </View>
-        )}
+        ) : null}
       </ScrollView>
+
+      {/* Success Modal */}
+      <Modal visible={showSuccess} transparent animationType="fade">
+        <View style={styles.successModalContainer}>
+          <View style={styles.successModalContent}>
+            <View style={styles.successIconWrapper}>
+              <Text style={styles.successEmoji}>🎉</Text>
+            </View>
+            <Typography variant="h2" style={styles.successTitle}>Welcome to GSY Pharma!</Typography>
+            <Typography variant="body" style={styles.successMessage}>
+              Your profile has been completed successfully. We are preparing your personalized dashboard...
+            </Typography>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -540,72 +574,95 @@ export default function ProfileCompletionScreen({ initialPrompt = false }: Profi
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F0F7FF',
+    backgroundColor: '#F8FAFC',
   },
   scrollViewContent: {
     flexGrow: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     paddingBottom: 40,
   },
   headerContainer: {
-    paddingTop: 30,
-    marginBottom: 20,
+    paddingTop: 60,
+    paddingBottom: 24,
+    alignItems: 'center',
+  },
+  headerIconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#E0F2FE',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  headerIcon: {
+    fontSize: 28,
   },
   headerTitle: {
-    marginBottom: 8,
-    color: '#004AAD',
+    marginBottom: 12,
+    color: '#0F172A',
+    fontWeight: '800',
+    fontSize: 28,
   },
   headerSubtitle: {
-    marginBottom: 10,
-    color: '#5A6A8A',
+    color: '#64748B',
+    lineHeight: 22,
+    maxWidth: '90%',
   },
   formContainer: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 18,
-    shadowColor: '#C2D9FF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
-    elevation: 5,
+    borderRadius: 24,
+    padding: 24,
+    paddingTop: 30,
+    shadowColor: '#94A3B8',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 8,
   },
   inputGroup: {
-    marginBottom: 18,
+    marginBottom: 20,
   },
   label: {
     marginBottom: 8,
-    color: '#004AAD',
-    fontWeight: '600',
+    color: '#334155',
+    fontWeight: '700',
     fontSize: 14,
+  },
+  subLabel: {
+    marginBottom: 6,
+    color: '#475569',
+    fontWeight: '600',
+    fontSize: 13,
   },
   pickerTouchable: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#D6E8FF',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#F9FBFF',
-    minHeight: 50,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#F8FAFC',
+    minHeight: 54,
   },
   modalBackdrop: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(10, 30, 80, 0.6)',
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
   },
   pickerModalContent: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 10,
-    width: '80%',
-    maxWidth: 300,
+    borderRadius: 20,
+    padding: 12,
+    width: '85%',
+    maxWidth: 340,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 10,
   },
   pickerOption: {
     paddingVertical: 14,
@@ -613,57 +670,131 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#F0F7FF',
   },
-  errorText: {
+  submitButton: {
+    backgroundColor: '#2563EB',
+    borderRadius: 16,
+    paddingVertical: 18,
+    alignItems: 'center',
     marginTop: 16,
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  submitButtonDisabled: {
+    backgroundColor: '#94A3B8',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  submitButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 16,
+    letterSpacing: 0.5,
+  },
+  errorText: {
+    marginTop: 20,
     paddingHorizontal: 20,
+    backgroundColor: '#FEF2F2',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  // Success Modal Styles
+  successModalContainer: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  successModalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
+    padding: 32,
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 20 },
+    shadowOpacity: 0.2,
+    shadowRadius: 32,
+    elevation: 10,
+  },
+  successIconWrapper: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#F0FDF4',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  successEmoji: {
+    fontSize: 40,
+  },
+  successTitle: {
+    color: '#0F172A',
+    fontWeight: '800',
+    fontSize: 24,
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  successMessage: {
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 24,
+    fontSize: 16,
   },
   // Date Picker Styles
   datePickerModal: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
   },
   datePickerContent: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 24,
     width: '90%',
     maxWidth: 400,
     maxHeight: '80%',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 10,
   },
   datePickerHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
+    padding: 24,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: '#F1F5F9',
   },
   datePickerTitle: {
-    color: '#004AAD',
-    fontWeight: '600',
+    color: '#0F172A',
+    fontWeight: '700',
   },
   datePickerClose: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#F3F4F6',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
   },
   datePickerCloseText: {
     fontSize: 16,
-    color: '#6B7280',
+    color: '#64748B',
   },
   datePickerBody: {
     flexDirection: 'row',
-    padding: 20,
-    maxHeight: 300,
+    padding: 24,
+    maxHeight: 320,
   },
   datePickerColumn: {
     flex: 1,
@@ -671,46 +802,46 @@ const styles = StyleSheet.create({
   },
   datePickerLabel: {
     textAlign: 'center',
-    marginBottom: 10,
-    color: '#004AAD',
+    marginBottom: 12,
+    color: '#475569',
     fontWeight: '600',
   },
   datePickerScroll: {
-    maxHeight: 200,
+    maxHeight: 220,
   },
   datePickerOption: {
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 16,
-    borderRadius: 8,
+    borderRadius: 12,
     marginVertical: 2,
     alignItems: 'center',
   },
   datePickerOptionSelected: {
-    backgroundColor: '#E0F2FE',
+    backgroundColor: '#EFF6FF',
   },
   datePickerFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: 20,
+    padding: 24,
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
+    borderTopColor: '#F1F5F9',
   },
   datePickerCancel: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 20,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     marginRight: 10,
   },
   datePickerConfirm: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 20,
-    borderRadius: 8,
-    backgroundColor: '#004AAD',
+    borderRadius: 12,
+    backgroundColor: '#2563EB',
     alignItems: 'center',
     marginLeft: 10,
   },
