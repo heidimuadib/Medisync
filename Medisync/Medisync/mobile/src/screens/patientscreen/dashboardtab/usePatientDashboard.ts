@@ -319,7 +319,7 @@ export function usePatientDashboard() {
       // If we are "Booking Appointment" because there are no appointments,
       // we might want to go to the booking screen directly.
       if (!nextAppointment) {
-        navigate('Appointments', { screen: 'PatientBooking' });
+        navigate('Appointments', { screen: 'PatientBooking', params: { fromDashboard: true } });
       } else {
         navigate('Appointments');
       }

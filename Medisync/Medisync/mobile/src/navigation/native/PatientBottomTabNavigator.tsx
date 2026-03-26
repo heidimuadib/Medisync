@@ -27,6 +27,7 @@ type PatientBookingScreenProps = {
       onBookingSuccess?: () => void;
       selectedPatient?: any;
       initialDoctor?: Doctor;
+      fromDashboard?: boolean;
     };
   };
 };
@@ -38,6 +39,7 @@ const PatientBookingScreen = ({ route }: PatientBookingScreenProps) => {
   const onBookingSuccess = route?.params?.onBookingSuccess;
   const selectedPatient = route?.params?.selectedPatient;
   const initialDoctor = route?.params?.initialDoctor;
+  const fromDashboard = route?.params?.fromDashboard;
 
   const [viewingDoctor, setViewingDoctor] = useState<any>(null);
 
@@ -48,6 +50,8 @@ const PatientBookingScreen = ({ route }: PatientBookingScreenProps) => {
   }
   const stepRef = useRef<StepRef>({ getCurrentStep: () => 'doctor', goBackStep: () => { } });
   useEffect(() => {
+    let preventBack = true;
+
     const unsubscribe = navigation.addListener('beforeRemove', (e: any) => {
       // If we started with initialDoctor, our first step is 'datetime', so we should allow back on 'datetime'
       // if we want to go back to the previous screen.
@@ -58,17 +62,39 @@ const PatientBookingScreen = ({ route }: PatientBookingScreenProps) => {
       if (currentStep !== 'doctor' && (!initialDoctor || currentStep !== 'datetime')) {
         e.preventDefault();
         stepRef.current.goBackStep();
+      } else if (fromDashboard && preventBack && e.data.action.type === 'GO_BACK') {
+        e.preventDefault();
+        preventBack = false;
+        // Instantly switch tab to Dashboard
+        navigation.navigate('Dashboard' as never);
+        // Dispatch the pop silently in the background after tab switch
+        setTimeout(() => {
+          navigation.dispatch(e.data.action);
+        }, 100);
       }
     });
     return unsubscribe;
-  }, [navigation, initialDoctor]);
+  }, [navigation, initialDoctor, fromDashboard]);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F9FAFB' }}>
       <BookingFlow
         setNativeBackHelper={(api) => { stepRef.current = api; }}
         onViewDoctor={setViewingDoctor}
-        onBack={() => navigation.goBack()} // ONLY called for first step
+        onBack={() => {
+          if (fromDashboard) {
+            // Instantly switch to Dashboard
+            navigation.navigate('Dashboard' as never);
+            // Silently pop in background so the stack is clean
+            setTimeout(() => {
+              if (navigation.canGoBack()) {
+                 navigation.goBack();
+              }
+            }, 100);
+          } else {
+            navigation.goBack();
+          }
+        }} // ONLY called for first step
         onSuccess={() => {
           if (typeof onBookingSuccess === 'function') {
             onBookingSuccess();
