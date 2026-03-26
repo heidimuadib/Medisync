@@ -1,26 +1,20 @@
 import React from 'react';
 import { Box, Typography, Select, MenuItem, Stack, IconButton, Tooltip } from '@mui/material';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
-import EventIcon from '@mui/icons-material/Event';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import DashboardCustomizeIcon from '@mui/icons-material/DashboardCustomize';
 
 interface TopBarProps {
-  month: number;
-  year: number;
-  onMonthChange: (m: number) => void;
-  onYearChange: (y: number) => void;
   onRefresh?: () => void;
 }
 
-export default function TopBar({ month, year, onMonthChange, onYearChange, onRefresh }: TopBarProps) {
-  const months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
-  ];
-  
-  const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
+export default function TopBar({ onRefresh }: TopBarProps) {
+  const now = new Date();
+  const formattedDate = now.toLocaleDateString('en-US', { 
+    month: 'long', 
+    day: 'numeric', 
+    year: 'numeric' 
+  });
 
   return (
     <Box sx={{
@@ -62,56 +56,35 @@ export default function TopBar({ month, year, onMonthChange, onYearChange, onRef
       </Stack>
 
       <Stack direction="row" spacing={2} alignItems="center">
-        <Stack direction="row" spacing={1} sx={{ 
+        <Box sx={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: 1.5,
           bgcolor: 'rgba(241, 245, 249, 0.8)', 
-          p: 0.75, 
+          px: 2,
+          py: 1,
           borderRadius: '16px',
           border: '1px solid #e2e8f0'
         }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, gap: 1 }}>
-            <CalendarMonthIcon sx={{ color: '#64748b', fontSize: 20 }} />
-            <Select
-              value={month}
-              onChange={(e) => onMonthChange(Number(e.target.value))}
-              variant="standard"
-              disableUnderline
-              sx={{
-                fontWeight: 700,
-                color: '#334155',
-                fontSize: '0.875rem',
-                minWidth: 100,
-                '& .MuiSelect-select': { py: 0.5 }
-              }}
-            >
-              {months.map((m, idx) => (
-                <MenuItem key={m} value={idx + 1}>{m}</MenuItem>
-              ))}
-            </Select>
+          <CalendarMonthIcon sx={{ color: '#64748b', fontSize: 20 }} />
+          <Typography variant="body2" sx={{ fontWeight: 700, color: '#334155' }}>
+            {formattedDate}
+          </Typography>
+          <Box sx={{ 
+            px: 1, 
+            py: 0.25, 
+            bgcolor: 'rgba(34, 197, 94, 0.1)', 
+            color: '#16a34a', 
+            borderRadius: '6px',
+            fontSize: '0.65rem',
+            fontWeight: 800,
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+            ml: 1
+          }}>
+            Live
           </Box>
-
-          <Box sx={{ width: 1, height: 24, bgcolor: '#cbd5e1', my: 'auto' }} />
-
-          <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, gap: 1 }}>
-            <EventIcon sx={{ color: '#64748b', fontSize: 20 }} />
-            <Select
-              value={year}
-              onChange={(e) => onYearChange(Number(e.target.value))}
-              variant="standard"
-              disableUnderline
-              sx={{
-                fontWeight: 700,
-                color: '#334155',
-                fontSize: '0.875rem',
-                minWidth: 70,
-                '& .MuiSelect-select': { py: 0.5 }
-              }}
-            >
-              {years.map(y => (
-                <MenuItem key={y} value={y}>{y}</MenuItem>
-              ))}
-            </Select>
-          </Box>
-        </Stack>
+        </Box>
         
         {onRefresh && (
           <Tooltip title="Refresh Data">

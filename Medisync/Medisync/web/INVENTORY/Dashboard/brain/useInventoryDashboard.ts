@@ -1,114 +1,87 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import api from '../../../src/services/api';
 
-export interface LowStockItem {
-  product_id: string;
-  brand_name: string;
-  generic_name: string;
-  category: string;
-  subcategory: string;
-  qty_on_hand: number;
-  reorder_point: number;
+export interface ActionItem {
+  name: string;
+  issue: string;
+  detail: string;
+  priority: number;
 }
 
-export interface ExpiringBatch {
-  product_id: string;
-  brand_name: string;
-  generic_name: string;
-  category: string;
-  subcategory: string;
-  batch_number: string;
-  expiry_date: string;
-  quantity: number;
+export interface RecentOrder {
+  id: string;
+  supplier_name: string;
+  reference_no: string;
+  receive_date: string;
+  total_cost: number;
+  items_count: number;
 }
 
-export interface StockoutItem {
-  product_id: string;
-  brand_name: string;
-  generic_name: string;
-  category: string;
-  subcategory: string;
-}
-
-export interface CategoryBreakdown {
-  category: string;
-  value: number;
-}
-
-export function useInventoryDashboard(month?: number, year?: number) {
+export function useInventoryDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lowStock, setLowStock] = useState<LowStockItem[]>([]);
-  const [expiringSoon, setExpiringSoon] = useState<ExpiringBatch[]>([]);
-  const [stockout, setStockout] = useState<StockoutItem[]>([]);
+  
+  const [actionItems, setActionItems] = useState<ActionItem[]>([]);
+  const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
   const [totalValue, setTotalValue] = useState<number | undefined>(undefined);
-  const [stockoutCount, setStockoutCount] = useState<number>(0);
   const [totalUnits, setTotalUnits] = useState<number>(0);
-  const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryBreakdown[]>([]);
-  const [fastMoving, setFastMoving] = useState<any[]>([]);
-  const [slowMoving, setSlowMoving] = useState<any[]>([]);
-  const lastFetchTime = useRef<number>(0);
-  const lastParams = useRef<string>('');
+  const [stockoutCount, setStockoutCount] = useState<number>(0);
+  const [expiredCount, setExpiredCount] = useState<number>(0);
+  const [criticalStockCount, setCriticalStockCount] = useState<number>(0);
+  const [lowStockCount, setLowStockCount] = useState<number>(0);
+  const [totalProducts, setTotalProducts] = useState<number>(0);
+  const [monthly, setMonthly] = useState<any>(null);
 
-  const fetchDashboardData = useCallback(async (forceRefresh = false) => {
-    // Implement simple caching - refresh only if data is older than 5 minutes or forced
-    const now = Date.now();
-    const fiveMinutes = 5 * 60 * 1000;
-    
-    const currentParams = JSON.stringify({ month, year });
-    const isSameParams = lastParams.current === currentParams;
-
-    // Cache logic: avoid fetching if not forced, within 5 mins, same params, and we have data
-    if (!forceRefresh && isSameParams && (now - lastFetchTime.current) < fiveMinutes && (lowStock.length > 0 || expiringSoon.length > 0)) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
+  const fetchDashboardData = useCallback(async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
     try {
-      const params: any = {};
-      if (month) params.month = month;
-      if (year) params.year = year;
-      const response = await api.get('/inventory/dashboard', { params });
+      const response = await api.get('/inventory/dashboard');
       const data = response.data;
       
-      setLowStock(data.lowStock || []);
-      setExpiringSoon(data.expiringSoon || []);
-      setStockout(data.stockout || []);
+      setActionItems(data.actionItems || []);
+      setRecentOrders(data.recentOrders || []);
       setTotalValue(data.totalValue);
-      setStockoutCount(data.stockoutCount || 0);
       setTotalUnits(data.totalUnits || 0);
-      setCategoryBreakdown(data.categoryBreakdown || []);
-      setFastMoving(data.fastMoving || []);
-      setSlowMoving(data.slowMoving || []);
+      setStockoutCount(data.stockoutCount || 0);
+      setExpiredCount(data.expiredCount || 0);
+      setCriticalStockCount(data.criticalStockCount || 0);
+      setLowStockCount(data.lowStockCount || 0);
+      setTotalProducts(data.totalProducts || 0);
+      setMonthly(data.monthly);
+      
       setError(null);
-      lastFetchTime.current = now;
-      lastParams.current = currentParams;
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Failed to load inventory dashboard');
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
-  }, [month, year, lowStock.length, expiringSoon.length]);
+  }, []);
 
+  // Initial fetch and periodic refresh
   useEffect(() => { 
-    // We don't force refresh here just because the component mounted,
-    // the caching logic inside fetchDashboardData will decide if a fetch is needed.
-    fetchDashboardData(false); 
+    fetchDashboardData(false);
+    
+    // Auto-refresh every 15 seconds to keep it dynamic
+    const timer = setInterval(() => {
+      fetchDashboardData(true);
+    }, 15000);
+    
+    return () => clearInterval(timer);
   }, [fetchDashboardData]);
 
   return { 
     loading, 
     error, 
-    lowStock, 
-    expiringSoon, 
-    stockout,
+    actionItems,
+    recentOrders,
     totalValue, 
-    stockoutCount, 
     totalUnits, 
-    categoryBreakdown, 
-    fastMoving,
-    slowMoving,
+    stockoutCount,
+    expiredCount,
+    criticalStockCount,
+    lowStockCount,
+    totalProducts,
+    monthly,
     refetch: () => fetchDashboardData(true) 
   };
 }
