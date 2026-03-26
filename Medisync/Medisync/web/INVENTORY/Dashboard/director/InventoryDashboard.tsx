@@ -19,7 +19,19 @@ export default function InventoryDashboard() {
   const now = new Date();
   const [month, setMonth] = React.useState(now.getMonth() + 1);
   const [year, setYear] = React.useState(now.getFullYear());
-  const { lowStock, expiringSoon, totalValue, stockoutCount, totalUnits, categoryBreakdown, loading, error, refetch } = useInventoryDashboard(month, year);
+  const { 
+    lowStock, 
+    expiringSoon, 
+    totalValue, 
+    stockoutCount, 
+    totalUnits, 
+    categoryBreakdown, 
+    fastMoving,
+    slowMoving,
+    loading, 
+    error, 
+    refetch 
+  } = useInventoryDashboard(month, year);
   
   const [categoryFilter, setCategoryFilter] = React.useState<string | null>(null);
 
@@ -113,6 +125,7 @@ export default function InventoryDashboard() {
           year={year} 
           onMonthChange={setMonth} 
           onYearChange={setYear} 
+          onRefresh={refetch}
         />
       </Box>
 
@@ -463,8 +476,8 @@ export default function InventoryDashboard() {
             alignItems: 'stretch',
           }}
         >
-          <FastMovingPanel items={[]} defaultRange="30d" />
-          <SlowMovingPanel items={[]} defaultRange="30d" />
+          <FastMovingPanel items={fastMoving} defaultRange="month" />
+          <SlowMovingPanel items={slowMoving} defaultRange="month" />
         </Box>
 
         <Divider sx={{ my: 3, borderColor: 'rgba(226, 232, 240, 0.8)' }} />

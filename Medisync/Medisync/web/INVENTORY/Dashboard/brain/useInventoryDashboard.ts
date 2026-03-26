@@ -45,6 +45,8 @@ export function useInventoryDashboard(month?: number, year?: number) {
   const [stockoutCount, setStockoutCount] = useState<number>(0);
   const [totalUnits, setTotalUnits] = useState<number>(0);
   const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryBreakdown[]>([]);
+  const [fastMoving, setFastMoving] = useState<any[]>([]);
+  const [slowMoving, setSlowMoving] = useState<any[]>([]);
   const lastFetchTime = useRef<number>(0);
   const lastParams = useRef<string>('');
 
@@ -77,6 +79,8 @@ export function useInventoryDashboard(month?: number, year?: number) {
       setStockoutCount(data.stockoutCount || 0);
       setTotalUnits(data.totalUnits || 0);
       setCategoryBreakdown(data.categoryBreakdown || []);
+      setFastMoving(data.fastMoving || []);
+      setSlowMoving(data.slowMoving || []);
       setError(null);
       lastFetchTime.current = now;
       lastParams.current = currentParams;
@@ -103,6 +107,8 @@ export function useInventoryDashboard(month?: number, year?: number) {
     stockoutCount, 
     totalUnits, 
     categoryBreakdown, 
+    fastMoving,
+    slowMoving,
     refetch: () => fetchDashboardData(true) 
   };
 }

@@ -670,24 +670,38 @@ router.get('/suppliers', protect, async (_req, res) => {
   }
 });
 
-// GET /api/inventory/products/stats
-// Optimized single endpoint for dashboard data
+// GET /api/inventory/dashboard
+// Optimized single endpoint for dashboard data with month/year filtering
 router.get('/dashboard', protect, async (req, res) => {
   const role = (req as any).user?.role;
   const isSuperadmin = role === 'SUPERADMIN';
+  
+  // Extract month and year from query params, fallback to current
+  const now = new Date();
+  const month = req.query.month ? parseInt(req.query.month as string) : now.getMonth() + 1;
+  const year = req.query.year ? parseInt(req.query.year as string) : now.getFullYear();
+
   try {
     // Single optimized query to get all dashboard data at once
     const dashboardQuery = `
-      WITH       inventory_stats AS (
+      WITH current_stats AS (
         SELECT 
           COUNT(*) as total_products,
-          COALESCE(SUM(p.cost_price * COALESCE(si.quantity_on_hand, 0)), 0) as total_value,
-          COALESCE(SUM(si.quantity_on_hand), 0) as total_units,
+          COALESCE(SUM(p.cost_price * COALESCE(si.quantity_on_hand, 0)), 0) as current_total_value,
+          COALESCE(SUM(si.quantity_on_hand), 0) as current_total_units,
           COUNT(CASE WHEN COALESCE(si.quantity_on_hand, 0) <= p.reorder_point THEN 1 END) as low_stock_count,
           COUNT(CASE WHEN COALESCE(si.quantity_on_hand, 0) = 0 THEN 1 END) as stockout_count
         FROM inventory_products p
         LEFT JOIN inventory_stock_items si ON si.product_id = p.id
         WHERE p.is_active = true
+      ),
+      monthly_activity AS (
+        SELECT 
+          COALESCE(SUM(CASE WHEN m.movement_type = 'RECEIVE' THEN m.quantity ELSE 0 END), 0) as units_received,
+          COALESCE(SUM(CASE WHEN m.movement_type = 'SALE' THEN m.quantity ELSE 0 END), 0) as units_sold,
+          COUNT(DISTINCT CASE WHEN m.movement_type = 'SALE' THEN m.product_id END) as active_products
+        FROM inventory_stock_movements m
+        WHERE EXTRACT(MONTH FROM m.created_at) = $1 AND EXTRACT(YEAR FROM m.created_at) = $2
       ),
       low_stock_items AS (
         SELECT 
@@ -716,7 +730,7 @@ router.get('/dashboard', protect, async (req, res) => {
           i.quantity
         FROM inventory_receive_stock_items i
         JOIN inventory_products p ON i.product_id = p.id
-        WHERE i.expiry_date BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '60 days')
+        WHERE EXTRACT(MONTH FROM i.expiry_date) = $1 AND EXTRACT(YEAR FROM i.expiry_date) = $2
         AND p.is_active = true
         ORDER BY i.expiry_date ASC
         LIMIT 10
@@ -729,8 +743,12 @@ router.get('/dashboard', protect, async (req, res) => {
           p.category, 
           p.subcategory
         FROM inventory_products p
-        LEFT JOIN inventory_stock_items si ON si.product_id = p.id
-        WHERE p.is_active = true AND COALESCE(si.quantity_on_hand, 0) = 0
+        LEFT JOIN (
+          SELECT product_id, SUM(quantity_on_hand) as total_qty 
+          FROM inventory_stock_items 
+          GROUP BY product_id
+        ) si ON p.id = si.product_id
+        WHERE p.is_active = true AND COALESCE(si.total_qty, 0) = 0
         LIMIT 10
       ),
       category_breakdown AS (
@@ -742,16 +760,48 @@ router.get('/dashboard', protect, async (req, res) => {
         WHERE p.is_active = true
         GROUP BY p.category
         ORDER BY value DESC
+      ),
+      fast_moving AS (
+        SELECT 
+          p.brand_name as name,
+          SUM(m.quantity) as qty
+        FROM inventory_stock_movements m
+        JOIN inventory_products p ON m.product_id = p.id
+        WHERE m.movement_type = 'SALE'
+          AND EXTRACT(MONTH FROM m.created_at) = $1 
+          AND EXTRACT(YEAR FROM m.created_at) = $2
+        GROUP BY p.id, p.brand_name
+        ORDER BY qty DESC
+        LIMIT 5
+      ),
+      slow_moving AS (
+        SELECT 
+          p.brand_name as name,
+          COALESCE(SUM(si.quantity_on_hand), 0) as qty
+        FROM inventory_products p
+        LEFT JOIN inventory_stock_items si ON p.id = si.product_id
+        LEFT JOIN inventory_stock_movements m ON p.id = m.product_id 
+          AND m.movement_type = 'SALE'
+          AND EXTRACT(MONTH FROM m.created_at) = $1 
+          AND EXTRACT(YEAR FROM m.created_at) = $2
+        WHERE p.is_active = true
+        GROUP BY p.id, p.brand_name
+        HAVING SUM(CASE WHEN m.id IS NULL THEN 0 ELSE 1 END) = 0
+        ORDER BY qty DESC
+        LIMIT 5
       )
       SELECT 
         (SELECT json_agg(row_to_json(low_stock_items)) FROM low_stock_items) as low_stock,
         (SELECT json_agg(row_to_json(expiring_items)) FROM expiring_items) as expiring_soon,
         (SELECT json_agg(row_to_json(stockout_items)) FROM stockout_items) as stockout,
         (SELECT json_agg(row_to_json(category_breakdown)) FROM category_breakdown) as category_breakdown,
-        (SELECT row_to_json(inventory_stats) FROM inventory_stats) as stats
+        (SELECT json_agg(row_to_json(fast_moving)) FROM fast_moving) as fast_moving,
+        (SELECT json_agg(row_to_json(slow_moving)) FROM slow_moving) as slow_moving,
+        (SELECT row_to_json(current_stats) FROM current_stats) as stats,
+        (SELECT row_to_json(monthly_activity) FROM monthly_activity) as monthly
     `;
     
-    const { rows } = await pool.query(dashboardQuery);
+    const { rows } = await pool.query(dashboardQuery, [month, year]);
     const result = rows[0];
     
     res.json({
@@ -759,13 +809,17 @@ router.get('/dashboard', protect, async (req, res) => {
       expiringSoon: result.expiring_soon || [],
       stockout: result.stockout || [],
       categoryBreakdown: result.category_breakdown || [],
-      totalValue: isSuperadmin ? result.stats?.total_value || 0 : undefined,
-      totalUnits: result.stats?.total_units || 0,
+      fastMoving: result.fast_moving || [],
+      slowMoving: result.slow_moving || [],
+      totalValue: isSuperadmin ? (result.stats?.current_total_value || 0) : undefined,
+      totalUnits: result.stats?.current_total_units || 0,
       stockoutCount: result.stats?.stockout_count || 0,
       lowStockCount: result.stats?.low_stock_count || 0,
-      totalProducts: result.stats?.total_products || 0
+      totalProducts: result.stats?.total_products || 0,
+      monthly: result.monthly
     });
   } catch (error: any) {
+    console.error('Dashboard API Error:', error);
     res.status(500).json({ message: 'Failed to fetch dashboard data', error: error.message });
   }
 });
