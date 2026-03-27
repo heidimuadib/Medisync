@@ -48,13 +48,17 @@ export async function searchICD(query: string, limit: number = 8, offset: number
   try {
     const token = await getAccessToken();
 
+    // Fetch a large pool from WHO globally, then apply our ranking once
+    // This ensures relevant matches like exact/starts-with appear on Page 1 
+    // regardless of where WHO ranked them globally.
     const response = await axios.get(SEARCH_ENDPOINT, {
       params: { 
         q: query,
         useContext: 'true',
         showDepths: 'true',
         includeInterpreted: 'true',
-        subword: 'true' // Improve prefix matching like "bron"
+        subword: 'true',
+        limit: 100, // Top 100 pool
       },
       headers: {
         'Authorization': `Bearer ${token}`,
