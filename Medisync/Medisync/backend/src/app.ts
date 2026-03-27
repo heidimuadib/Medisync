@@ -13,6 +13,12 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
+// Global request logger for debugging
+app.use((req, res, next) => {
+  console.log(`[REQ] ${req.method} ${req.url}`);
+  next();
+});
+
 // Trust the first proxy (Render/Heroku/etc)
 app.set('trust proxy', 1);
 

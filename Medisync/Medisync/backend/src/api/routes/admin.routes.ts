@@ -28,5 +28,9 @@ router.delete('/medical-records/patients/:patientId/records/:recordId', protect,
 router.get('/doctor-availability/:doctorId', protect, getDoctorAvailability);
 router.post('/doctor-availability/:doctorId/toggle', protect, toggleDoctorAvailability);
 router.post('/doctor-availability/:doctorId/batch', protect, batchUpdateDoctorAvailability);
+router.get('/icd/search', protect, (req, res, next) => {
+  // Use the controller from doctor module
+  import('../modules/doctor/doctor.controller.js').then(m => m.searchICDCodes(req, res)).catch(next);
+});
 
 export default router;

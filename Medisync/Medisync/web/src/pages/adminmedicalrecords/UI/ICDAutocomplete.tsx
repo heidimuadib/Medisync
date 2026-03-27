@@ -25,11 +25,14 @@ export default function ICDAutocomplete({ value, onChange, label = "Diagnosis", 
   const fetchICD = useMemo(() => debounce(async (query: string) => {
     if (!query || query.length < 2) return;
     setLoading(true);
+    console.log(`[FRONTEND] Fetching ICD for: "${query}" at /admin/icd/search`);
     try {
-      const { data } = await api.get(`/doctor/icd/search?q=${encodeURIComponent(query)}&limit=15`);
+      // Use Admin path since this is used in the admin panel
+      const { data } = await api.get(`/admin/icd/search?q=${encodeURIComponent(query)}&limit=15`);
+      console.log(`[FRONTEND] Found ${data.length} results`);
       setOptions(data);
-    } catch (err) {
-      console.error('ICD Search error:', err);
+    } catch (err: any) {
+      console.error('ICD Search error:', err.response?.data || err.message);
     } finally {
       setLoading(false);
     }
