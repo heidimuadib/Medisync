@@ -38,9 +38,9 @@ export default function ICDAutocomplete({ value, onChange, label = "Diagnosis", 
 
   useEffect(() => {
     const trimmed = inputValue.trim();
-    if (trimmed.length >= 2) {
+    if (trimmed.length >= 4) {
       fetchICD(trimmed);
-    } else if (trimmed.length === 0) {
+    } else {
       setOptions([]);
     }
   }, [inputValue, fetchICD]);
@@ -66,6 +66,17 @@ export default function ICDAutocomplete({ value, onChange, label = "Diagnosis", 
       onClose={() => setOpen(false)}
       options={combinedOptions}
       loading={loading}
+      loadingText={
+        <Box sx={{ display: 'flex', alignItems: 'center', p: 1 }}>
+          <CircularProgress size={20} sx={{ mr: 1.5 }} />
+          <Typography variant="body2" color="text.secondary">Searching...</Typography>
+        </Box>
+      }
+      noOptionsText={
+        inputValue.trim().length > 0 && inputValue.trim().length < 4 
+          ? "Please type at least 4 letters to search..." 
+          : "No matches found"
+      }
       getOptionLabel={(option) => `${option.description} (${option.code})`}
       isOptionEqualToValue={(option, val) => option.id === val.id}
       value={value}

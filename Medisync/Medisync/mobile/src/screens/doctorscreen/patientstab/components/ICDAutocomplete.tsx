@@ -83,16 +83,13 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
     setQuery(text);
     setOffset(0);
     
-    if (trimmedText.length >= 2) {
+    if (trimmedText.length >= 4) {
       setShowResults(true);
       debouncedSearch(text, 0);
     } else {
-      // Only clear if search is too short, keeping suggestions visible if user is backspacing but still above 2 chars
-      if (trimmedText.length < 2) {
-        setResults([]);
-        setShowResults(false);
-        setHasMore(false);
-      }
+      setResults([]);
+      setHasMore(false);
+      setShowResults(trimmedText.length > 0);
     }
   };
 
@@ -126,58 +123,69 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
           value={query}
           onChangeText={handleSearch}
           placeholderTextColor="#94a3b8"
-          onFocus={() => query.length >= 2 && setShowResults(true)}
+          onFocus={() => query.length >= 4 && setShowResults(true)}
         />
         {loading && <ActivityIndicator size="small" color="#3b82f6" style={styles.loader} />}
       </View>
 
-      {/* Results Dropdown */}
-      {showResults && results.length > 0 && (
+      {/* Results Dropdown / Feedback */}
+      {showResults && (
         <View style={styles.resultsContainer}>
-          <Text style={styles.suggestionTitle}>Suggestions (Top Results)</Text>
-          <ScrollView 
-            style={styles.resultsScroll} 
-            keyboardShouldPersistTaps="handled"
-            nestedScrollEnabled={true}
-          >
-            {results.map((item) => (
-              <TouchableOpacity
-                key={`${item.code}-${Math.random()}`}
-                style={styles.resultItem}
-                onPress={() => handleSelect(item)}
+          {query.trim().length > 0 && query.trim().length < 4 ? (
+            <View style={styles.feedbackContainer}>
+               <Text style={styles.feedbackText}>Type at least 4 letters to search...</Text>
+            </View>
+          ) : loading && results.length === 0 ? (
+            <View style={styles.feedbackContainer}>
+               <ActivityIndicator size="small" color="#3b82f6" />
+               <Text style={[styles.feedbackText, { marginLeft: 8 }]}>Searching...</Text>
+            </View>
+          ) : results.length > 0 ? (
+            <>
+              <Text style={styles.suggestionTitle}>Suggestions (Top Results)</Text>
+              <ScrollView 
+                style={styles.resultsScroll} 
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled={true}
               >
-                <View style={styles.resultContent}>
-                  <Text style={styles.resultDesc} numberOfLines={2}>
-                    {item.description}
-                  </Text>
-                  <Text style={styles.resultCode}>{item.code}</Text>
-                </View>
-              </TouchableOpacity>
-            ))}
-            
-            {hasMore && (
-              <TouchableOpacity 
-                style={styles.showMoreButton} 
-                onPress={loadMore}
-                disabled={loadingMore}
-              >
-                {loadingMore ? (
-                  <ActivityIndicator size="small" color="#3b82f6" />
-                ) : (
-                  <View style={styles.showMoreContent}>
-                    <Text style={styles.showMoreText}>Show more </Text>
-                    <MaterialIcons name="keyboard-arrow-down" size={18} color="#3b82f6" />
-                  </View>
+                {results.map((item) => (
+                  <TouchableOpacity
+                    key={`${item.code}-${Math.random()}`}
+                    style={styles.resultItem}
+                    onPress={() => handleSelect(item)}
+                  >
+                    <View style={styles.resultContent}>
+                      <Text style={styles.resultDesc} numberOfLines={2}>
+                        {item.description}
+                      </Text>
+                      <Text style={styles.resultCode}>{item.code}</Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+                
+                {hasMore && (
+                  <TouchableOpacity 
+                    style={styles.showMoreButton} 
+                    onPress={loadMore}
+                    disabled={loadingMore}
+                  >
+                    {loadingMore ? (
+                      <ActivityIndicator size="small" color="#3b82f6" />
+                    ) : (
+                      <View style={styles.showMoreContent}>
+                        <Text style={styles.showMoreText}>Show more </Text>
+                        <MaterialIcons name="keyboard-arrow-down" size={18} color="#3b82f6" />
+                      </View>
+                    )}
+                  </TouchableOpacity>
                 )}
-              </TouchableOpacity>
-            )}
-          </ScrollView>
-        </View>
-      )}
-
-      {showResults && !loading && query.length >= 2 && results.length === 0 && (
-        <View style={styles.noResults}>
-          <Text style={styles.noResultsText}>No matches found</Text>
+              </ScrollView>
+            </>
+          ) : !loading && query.trim().length >= 4 && (
+            <View style={styles.feedbackContainer}>
+               <Text style={styles.feedbackText}>No matches found</Text>
+            </View>
+          )}
         </View>
       )}
 
@@ -380,5 +388,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#64748b',
     fontWeight: '500',
+  },
+  feedbackContainer: {
+    padding: 20,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  feedbackText: {
+    fontSize: 14,
+    color: '#64748b',
+    fontWeight: '500',
+    fontStyle: 'italic',
   },
 });
