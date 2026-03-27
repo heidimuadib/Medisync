@@ -26,5 +26,9 @@ export const config = {
     origin_web: process.env.CORS_ORIGIN_WEB || '*',
     origin_mobile: process.env.CORS_ORIGIN_MOBILE || '*'
   },
-  redisUrl: process.env.REDIS_URL || null, // Optional, enables Phase 2 scaling if present
+  redisUrl: process.env.REDIS_URL || null,
+  icd: {
+    clientId: process.env.ICD_CLIENT_ID || '',
+    clientSecret: process.env.ICD_CLIENT_SECRET || ''
+  }
 };

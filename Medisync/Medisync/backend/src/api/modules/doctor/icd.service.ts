@@ -1,10 +1,8 @@
 import axios from 'axios';
-import dotenv from 'dotenv';
+import { config } from '../../../config/index.js';
 
-dotenv.config();
-
-const CLIENT_ID = process.env.ICD_CLIENT_ID;
-const CLIENT_SECRET = process.env.ICD_CLIENT_SECRET;
+const CLIENT_ID = config.icd.clientId;
+const CLIENT_SECRET = config.icd.clientSecret;
 const TOKEN_ENDPOINT = 'https://icdaccessmanagement.who.int/connect/token';
 const SEARCH_ENDPOINT = 'https://id.who.int/icd/release/11/2024-01/mms/search';
 
@@ -48,7 +46,10 @@ export async function searchICD(query: string, limit: number = 8, offset: number
   if (!query || query.length < 2) return [];
 
   try {
+    console.log(`[ICD] Searching for: "${query}" (limit: ${limit}, offset: ${offset})`);
     const token = await getAccessToken();
+    console.log(`[ICD] Token obtained: ${!!token}`);
+
     const response = await axios.get(SEARCH_ENDPOINT, {
       params: { 
         q: query,
@@ -63,7 +64,10 @@ export async function searchICD(query: string, limit: number = 8, offset: number
       }
     });
 
+    console.log(`[ICD] API Response status: ${response.status}`);
+
     if (!response.data || !response.data.destinationEntities) {
+      console.log(`[ICD] No destinationEntities found in response`);
       return [];
     }
 
@@ -74,34 +78,32 @@ export async function searchICD(query: string, limit: number = 8, offset: number
       id: entity.id
     }));
 
+    console.log(`[ICD] Found ${rawResults.length} raw results`);
+
     // Perform Custom Ranking
-    // 1. Exact Match (case insensitive)
-    // 2. Starts With
-    // 3. API Score
     const rankedResults = rawResults.sort((a: any, b: any) => {
       const aLower = a.description.toLowerCase();
       const bLower = b.description.toLowerCase();
       const queryLower = query.toLowerCase();
 
-      // Exact match check
       const aExact = aLower === queryLower;
       const bExact = bLower === queryLower;
       if (aExact && !bExact) return -1;
       if (!aExact && bExact) return 1;
 
-      // Starts with check
       const aStarts = aLower.startsWith(queryLower);
       const bStarts = bLower.startsWith(queryLower);
       if (aStarts && !bStarts) return -1;
       if (!aStarts && bStarts) return 1;
 
-      // Fallback to API score
       return b.score - a.score;
     });
 
-    return rankedResults.slice(offset, offset + limit);
+    const paginated = rankedResults.slice(offset, offset + limit);
+    console.log(`[ICD] Returning ${paginated.length} results`);
+    return paginated;
   } catch (error: any) {
-    console.error('Error searching ICD codes:', error.response?.data || error.message);
+    console.error('[ICD] Search Error:', error.response?.data || error.message);
     return [];
   }
 }
