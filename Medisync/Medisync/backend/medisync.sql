@@ -802,6 +802,8 @@ CREATE TABLE patient_vitals (
     heart_rate_bpm INT CHECK (heart_rate_bpm >= 0 AND heart_rate_bpm <= 300),
     respiratory_rate_bpm INT CHECK (respiratory_rate_bpm >= 0 AND respiratory_rate_bpm <= 100),
     oxygen_saturation_pct NUMERIC(5,2) CHECK (oxygen_saturation_pct >= 0 AND oxygen_saturation_pct <= 100),
+    pain_scale NUMERIC(4,2) CHECK (pain_scale >= 0 AND pain_scale <= 10),
+    blood_glucose NUMERIC(6,2),
     notes TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -831,6 +833,8 @@ SELECT DISTINCT ON (pv.patient_id)
     pv.heart_rate_bpm,
     pv.respiratory_rate_bpm,
     pv.oxygen_saturation_pct,
+    pv.pain_scale,
+    pv.blood_glucose,
     pv.notes,
     pv.recorded_by_user_id
 FROM patient_vitals pv

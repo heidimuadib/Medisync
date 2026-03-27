@@ -1043,13 +1043,15 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
       const vitalsResult = await client.query(
         `INSERT INTO patient_vitals (
           patient_id, recorded_by_user_id, weight_kg, height_cm, systolic_bp, diastolic_bp, 
-          temperature_c, heart_rate_bpm, respiratory_rate_bpm, oxygen_saturation_pct, notes
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+          temperature_c, heart_rate_bpm, respiratory_rate_bpm, oxygen_saturation_pct, 
+          pain_scale, blood_glucose, notes
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
         [
           patientId, doctorUserId, parsedVitals.weight_kg || null, parsedVitals.height_cm || null, 
           parsedVitals.systolic_bp || null, parsedVitals.diastolic_bp || null, parsedVitals.temperature_c || null, 
           parsedVitals.heart_rate_bpm || null, parsedVitals.respiratory_rate_bpm || null, 
-          parsedVitals.oxygen_saturation_pct || null, parsedVitals.notes || null
+          parsedVitals.oxygen_saturation_pct || null, parsedVitals.pain_scale || null, 
+          parsedVitals.blood_glucose || null, parsedVitals.notes || null
         ]
       );
       vitalsId = vitalsResult.rows[0].id;

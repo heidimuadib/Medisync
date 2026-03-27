@@ -93,28 +93,6 @@ export default function MedicalRecordDetailsModal({
               <Text style={styles.sectionContent}>{record.chief_complaint || 'No complaint recorded.'}</Text>
             </View>
 
-            {/* Vitals Summary */}
-            {(record as any).vitals && (
-              <View style={styles.sectionCard}>
-                <View style={styles.sectionHeader}>
-                  <MaterialIcons name="speed" size={20} color="#10b981" />
-                  <Text style={styles.sectionTitle}>Vitals</Text>
-                </View>
-                <View style={styles.vitalsGrid}>
-                  {Object.entries((record as any).vitals).map(([key, value]) => {
-                    if (!value) return null;
-                    const label = key.replace(/_/g, ' ').toUpperCase();
-                    return (
-                      <View key={key} style={styles.vitalsItem}>
-                        <Text style={styles.vitalsValue}>{value as string}</Text>
-                        <Text style={styles.vitalsLabel}>{label}</Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
             {/* SOAP Sections */}
             <View style={styles.sectionCard}>
               <View style={styles.soapSection}>

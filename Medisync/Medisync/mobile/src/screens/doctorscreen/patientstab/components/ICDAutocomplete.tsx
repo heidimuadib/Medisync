@@ -267,10 +267,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   resultsContainer: {
-    position: 'absolute',
-    top: 80,
-    left: 0,
-    right: 0,
+    marginTop: 8,
     backgroundColor: '#ffffff',
     borderRadius: 12,
     borderWidth: 1,

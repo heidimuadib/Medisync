@@ -26,6 +26,8 @@ interface Vitals {
   heart_rate_bpm?: string;
   respiratory_rate_bpm?: string;
   oxygen_saturation_pct?: string;
+  pain_scale?: string;
+  blood_glucose?: string;
   notes?: string;
 }
 
@@ -62,6 +64,7 @@ export default function MedicalRecordModal({
   submitting,
   initialData,
 }: MedicalRecordModalProps) {
+  const [showOptionalVitals, setShowOptionalVitals] = useState(false);
   const [recordData, setRecordData] = useState<MedicalRecordData>({
     doctor_id: initialData?.doctor_id || '',
     appointment_id: initialData?.appointment_id || '',
@@ -256,7 +259,7 @@ export default function MedicalRecordModal({
 
               <View style={styles.grid}>
                 <View style={styles.gridItem}>
-                  <Text style={styles.gridLabel}>BP (sys/dia)</Text>
+                  <Text style={styles.gridLabel}>BP (mmHg)</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <TextInput
                       style={[styles.gridInput, { flex: 1 }]}
@@ -276,6 +279,27 @@ export default function MedicalRecordModal({
                   </View>
                 </View>
                 <View style={styles.gridItem}>
+                  <Text style={styles.gridLabel}>HR (bpm)</Text>
+                  <TextInput
+                    style={styles.gridInput}
+                    keyboardType="numeric"
+                    value={recordData.vitals.heart_rate_bpm}
+                    onChangeText={val => updateVitals('heart_rate_bpm', val)}
+                  />
+                </View>
+                <View style={styles.gridItem}>
+                  <Text style={styles.gridLabel}>RR (b/min)</Text>
+                  <TextInput
+                    style={styles.gridInput}
+                    keyboardType="numeric"
+                    value={recordData.vitals.respiratory_rate_bpm}
+                    onChangeText={val => updateVitals('respiratory_rate_bpm', val)}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.grid}>
+                <View style={styles.gridItem}>
                   <Text style={styles.gridLabel}>Temp (°C)</Text>
                   <TextInput
                     style={styles.gridInput}
@@ -293,7 +317,44 @@ export default function MedicalRecordModal({
                     onChangeText={val => updateVitals('oxygen_saturation_pct', val)}
                   />
                 </View>
+                <View style={styles.gridItem} />
               </View>
+
+              <TouchableOpacity 
+                style={styles.optionalToggle}
+                onPress={() => setShowOptionalVitals(!showOptionalVitals)}
+              >
+                <MaterialIcons name={showOptionalVitals ? "remove" : "add"} size={18} color="#3b82f6" />
+                <Text style={styles.optionalToggleText}>
+                  {showOptionalVitals ? "Hide" : "Add"} Optional Clinical Inputs
+                </Text>
+              </TouchableOpacity>
+
+              {showOptionalVitals && (
+                <View style={[styles.grid, { marginTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 12 }]}>
+                  <View style={styles.gridItem}>
+                    <Text style={styles.gridLabel}>Pain Scale (0-10)</Text>
+                    <TextInput
+                      style={styles.gridInput}
+                      keyboardType="numeric"
+                      value={recordData.vitals.pain_scale}
+                      onChangeText={val => updateVitals('pain_scale', val)}
+                      placeholder="0-10"
+                    />
+                  </View>
+                  <View style={styles.gridItem}>
+                    <Text style={styles.gridLabel}>Blood Glucose</Text>
+                    <TextInput
+                      style={styles.gridInput}
+                      keyboardType="numeric"
+                      value={recordData.vitals.blood_glucose}
+                      onChangeText={val => updateVitals('blood_glucose', val)}
+                      placeholder="mg/dL"
+                    />
+                  </View>
+                  <View style={styles.gridItem} />
+                </View>
+              )}
             </View>
 
             {/* SOAP Section */}
@@ -322,7 +383,7 @@ export default function MedicalRecordModal({
                 />
               </View>
 
-              <View style={styles.section}>
+              <View style={styles.nestedSection}>
                 <Text style={styles.sectionTitle}>A: Assessment</Text>
                 
                 <ICDAutocomplete 
@@ -338,7 +399,7 @@ export default function MedicalRecordModal({
                 />
 
                 <View style={styles.soapGroup}>
-                  <Text style={styles.label}>Assessment Notes</Text>
+                  <Text style={[styles.label, { marginTop: 16 }]}>Assessment Notes</Text>
                   <TextInput
                     style={[styles.input, styles.textArea]}
                     multiline
@@ -472,6 +533,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
   },
+  nestedSection: {
+    padding: 16,
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginVertical: 10,
+  },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
@@ -596,6 +665,17 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: '#475569',
+  },
+  optionalToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    gap: 4,
+  },
+  optionalToggleText: {
+    color: '#3b82f6',
+    fontWeight: '600',
+    fontSize: 13,
   },
 });
 
