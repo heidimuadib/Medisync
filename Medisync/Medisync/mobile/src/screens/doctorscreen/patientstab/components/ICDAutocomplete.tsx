@@ -41,10 +41,13 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
   // Debounced search function
   const debouncedSearch = useCallback(
     debounce(async (text: string, currentOffset: number = 0) => {
-      if (text.length < 2) {
-        setResults([]);
+      const trimmedText = text.trim();
+      if (trimmedText.length < 2) {
+        if (trimmedText.length === 0) {
+          setResults([]);
+          setHasMore(false);
+        }
         setLoading(false);
-        setHasMore(false);
         return;
       }
 
@@ -56,7 +59,7 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
         }
 
         const limit = currentOffset === 0 ? INITIAL_LIMIT : MORE_LIMIT;
-        const data = await searchICDCodes(text, limit, currentOffset);
+        const data = await searchICDCodes(trimmedText, limit, currentOffset);
         
         if (currentOffset === 0) {
           setResults(data || []);
@@ -71,20 +74,25 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
         setLoading(false);
         setLoadingMore(false);
       }
-    }, 500),
+    }, 300),
     []
   );
 
   const handleSearch = (text: string) => {
+    const trimmedText = text.trim();
     setQuery(text);
     setOffset(0);
-    if (text.length >= 2) {
+    
+    if (trimmedText.length >= 2) {
       setShowResults(true);
       debouncedSearch(text, 0);
     } else {
-      setResults([]);
-      setShowResults(false);
-      setHasMore(false);
+      // Only clear if search is too short, keeping suggestions visible if user is backspacing but still above 2 chars
+      if (trimmedText.length < 2) {
+        setResults([]);
+        setShowResults(false);
+        setHasMore(false);
+      }
     }
   };
 

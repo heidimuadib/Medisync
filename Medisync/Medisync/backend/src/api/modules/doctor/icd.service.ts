@@ -46,15 +46,15 @@ export async function searchICD(query: string, limit: number = 8, offset: number
   if (!query || query.length < 2) return [];
 
   try {
-    console.log(`[ICD] Searching for: "${query}" (limit: ${limit}, offset: ${offset})`);
     const token = await getAccessToken();
-    console.log(`[ICD] Token obtained: ${!!token}`);
 
     const response = await axios.get(SEARCH_ENDPOINT, {
       params: { 
         q: query,
         useContext: 'true',
-        showDepths: 'true'
+        showDepths: 'true',
+        includeInterpreted: 'true',
+        subword: 'true' // Improve prefix matching like "bron"
       },
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -64,10 +64,7 @@ export async function searchICD(query: string, limit: number = 8, offset: number
       }
     });
 
-    console.log(`[ICD] API Response status: ${response.status}`);
-
     if (!response.data || !response.data.destinationEntities) {
-      console.log(`[ICD] No destinationEntities found in response`);
       return [];
     }
 
@@ -77,8 +74,6 @@ export async function searchICD(query: string, limit: number = 8, offset: number
       score: entity.score || 0,
       id: entity.id
     }));
-
-    console.log(`[ICD] Found ${rawResults.length} raw results`);
 
     // Perform Custom Ranking
     const rankedResults = rawResults.sort((a: any, b: any) => {
@@ -99,9 +94,7 @@ export async function searchICD(query: string, limit: number = 8, offset: number
       return b.score - a.score;
     });
 
-    const paginated = rankedResults.slice(offset, offset + limit);
-    console.log(`[ICD] Returning ${paginated.length} results`);
-    return paginated;
+    return rankedResults.slice(offset, offset + limit);
   } catch (error: any) {
     console.error('[ICD] Search Error:', error.response?.data || error.message);
     return [];

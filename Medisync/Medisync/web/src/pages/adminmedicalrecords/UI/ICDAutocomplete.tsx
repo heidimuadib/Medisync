@@ -23,25 +23,24 @@ export default function ICDAutocomplete({ value, onChange, label = "Diagnosis", 
   const [inputValue, setInputValue] = useState('');
 
   const fetchICD = useMemo(() => debounce(async (query: string) => {
-    if (!query || query.length < 2) return;
+    const trimmed = query.trim();
+    if (!trimmed || trimmed.length < 2) return;
     setLoading(true);
-    console.log(`[FRONTEND] Fetching ICD for: "${query}" at /admin/icd/search`);
     try {
-      // Use Admin path since this is used in the admin panel
-      const { data } = await api.get(`/admin/icd/search?q=${encodeURIComponent(query)}&limit=15`);
-      console.log(`[FRONTEND] Found ${data.length} results`);
+      const { data } = await api.get(`/admin/icd/search?q=${encodeURIComponent(trimmed)}&limit=15`);
       setOptions(data);
     } catch (err: any) {
       console.error('ICD Search error:', err.response?.data || err.message);
     } finally {
       setLoading(false);
     }
-  }, 500), []);
+  }, 300), []);
 
   useEffect(() => {
-    if (inputValue.length >= 2) {
-      fetchICD(inputValue);
-    } else {
+    const trimmed = inputValue.trim();
+    if (trimmed.length >= 2) {
+      fetchICD(trimmed);
+    } else if (trimmed.length === 0) {
       setOptions([]);
     }
   }, [inputValue, fetchICD]);
