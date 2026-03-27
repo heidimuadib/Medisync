@@ -38,43 +38,50 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
   const INITIAL_LIMIT = 8;
   const MORE_LIMIT = 15;
 
-  // Debounced search function
+  // Standalone search executor (no debounce)
+  // Shared by both initial search (debounced) and load-more (instant)
+  const executeSearch = async (text: string, currentOffset: number = 0) => {
+    const trimmedText = text.trim();
+    if (trimmedText.length < 4) {
+      if (trimmedText.length === 0) {
+        setResults([]);
+        setHasMore(false);
+      }
+      setLoading(false);
+      setLoadingMore(false);
+      return;
+    }
+
+    try {
+      if (currentOffset === 0) {
+        setLoading(true);
+      } else {
+        setLoadingMore(true);
+      }
+
+      const limit = currentOffset === 0 ? INITIAL_LIMIT : MORE_LIMIT;
+      console.log(`[MOBILE] Fetching ${trimmedText} at offset ${currentOffset}`);
+      const data = await searchICDCodes(trimmedText, limit, currentOffset);
+      
+      if (currentOffset === 0) {
+        setResults(data || []);
+        // Check if there are likely more results available from the source
+        setHasMore(data && data.length >= INITIAL_LIMIT);
+      } else {
+        setResults(prev => [...prev, ...(data || [])]);
+        setHasMore(data && data.length >= MORE_LIMIT);
+      }
+    } catch (error) {
+      console.error('Error searching ICD codes:', error);
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  };
+
+  // Debounced wrapper ONLY for initial typing search
   const debouncedSearch = useCallback(
-    debounce(async (text: string, currentOffset: number = 0) => {
-      const trimmedText = text.trim();
-      if (trimmedText.length < 2) {
-        if (trimmedText.length === 0) {
-          setResults([]);
-          setHasMore(false);
-        }
-        setLoading(false);
-        return;
-      }
-
-      try {
-        if (currentOffset === 0) {
-          setLoading(true);
-        } else {
-          setLoadingMore(true);
-        }
-
-        const limit = currentOffset === 0 ? INITIAL_LIMIT : MORE_LIMIT;
-        const data = await searchICDCodes(trimmedText, limit, currentOffset);
-        
-        if (currentOffset === 0) {
-          setResults(data || []);
-          setHasMore(data && data.length >= INITIAL_LIMIT);
-        } else {
-          setResults(prev => [...prev, ...(data || [])]);
-          setHasMore(data && data.length >= MORE_LIMIT);
-        }
-      } catch (error) {
-        console.error('Error searching ICD codes:', error);
-      } finally {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    }, 300),
+    debounce((text: string) => executeSearch(text, 0), 300),
     []
   );
 
@@ -85,7 +92,7 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
     
     if (trimmedText.length >= 4) {
       setShowResults(true);
-      debouncedSearch(text, 0);
+      debouncedSearch(text);
     } else {
       setResults([]);
       setHasMore(false);
@@ -94,10 +101,10 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
   };
 
   const loadMore = () => {
-    if (loadingMore || !hasMore) return;
+    if (loadingMore || !hasMore || loading) return;
     const newOffset = results.length;
-    setOffset(newOffset);
-    debouncedSearch(query, newOffset);
+    // Call executeSearch directly for instant response on button click
+    executeSearch(query, newOffset);
   };
 
   const handleSelect = (item: ICDCode) => {

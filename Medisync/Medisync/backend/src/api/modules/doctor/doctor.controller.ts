@@ -1563,6 +1563,7 @@ export const getAllPatients = async (req: Request, res: Response) => {
 export const searchICDCodes = async (req: Request, res: Response) => {
   try {
     const { q, limit, offset } = req.query;
+    console.log(`[DEBUG] ICD SEARCH: q="${q}", limit=${limit}, offset=${offset}`);
     if (!q || typeof q !== 'string') {
       return res.status(400).json({ message: 'Search query is required' });
     }
