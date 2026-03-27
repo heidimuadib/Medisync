@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useWindowDimensions, View, Text, TouchableOpacity, StyleSheet, Alert, Platform } from 'react-native';
-import { Home, Ticket, Calendar, Users, MessageCircle, Bell, LogOut } from 'lucide-react-native';
+import { Home, Ticket, Calendar, Users, User, MessageCircle, Bell, LogOut } from 'lucide-react-native';
 import { LucideIcon } from 'lucide-react-native';
 import { WebNavProvider, useWebNav } from './WebNavContext';
 import { useAuth } from '../../context/AuthContext.web';
@@ -32,12 +32,13 @@ const allMenuItems: MenuItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: Home, component: DoctorDashboard },
   { id: 'queue', label: 'Queue', icon: Ticket, component: DoctorQueueScreen },
   { id: 'appointments', label: 'Appointments', icon: Calendar, component: DoctorScheduleScreen },
+  { id: 'patients', label: 'Patients', icon: Users, component: PatientListScreen },
   { id: 'messages', label: 'Messages', icon: MessageCircle, component: MessagesScreen },
-  { id: 'profile', label: 'Profile', icon: Users, component: ProfileScreen },
+  { id: 'profile', label: 'Profile', icon: User, component: ProfileScreen },
 ];
 
-// Bottom nav items for mobile
-const bottomNavItems: MenuItem[] = allMenuItems;
+// Bottom nav items for mobile: replace Profile with Patients
+const bottomNavItems: MenuItem[] = allMenuItems.filter(item => item.id !== 'profile');
 
 const topNavMenuItems: MenuItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: Home, component: DoctorDashboard },

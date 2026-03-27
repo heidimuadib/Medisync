@@ -35,18 +35,45 @@ export interface MedicalRecord {
   patient_id: string;
   doctor_id: string;
   appointment_id?: string;
+  vitals_id?: string;
   visit_date: string;
   chief_complaint?: string;
+  // SOAP
+  subjective?: string;
+  objective?: string;
+  assessment?: string;
+  // Plan
+  plan_diagnostics?: string;
+  plan_medications?: string;
+  plan_instructions?: string;
+  plan_notes?: string;
+  // Others
   diagnosis?: string;
+  diagnosis_icd_codes?: string[]; 
   treatment_prescription?: string;
   lab_requests?: string;
   notes?: string;
-  document_url?: string;
+  attachment_urls?: string[];
+  follow_up_date?: string;
+  follow_up_appointment_id?: string;
   created_at: string;
   updated_at: string;
+  // Joined fields
   doctor_first_name?: string;
   doctor_middle_name?: string;
   doctor_last_name?: string;
+}
+
+export interface MedicalVitals {
+  weight_kg?: number;
+  height_cm?: number;
+  systolic_bp?: number;
+  diastolic_bp?: number;
+  temperature_c?: number;
+  heart_rate_bpm?: number;
+  respiratory_rate_bpm?: number;
+  oxygen_saturation_pct?: number;
+  notes?: string;
 }
 
 export interface CreateRecordData {
@@ -54,19 +81,25 @@ export interface CreateRecordData {
   appointment_id?: string;
   visit_date?: string;
   chief_complaint?: string;
+  subjective?: string;
+  objective?: string;
+  assessment?: string;
+  plan_diagnostics?: string;
+  plan_medications?: string;
+  plan_instructions?: string;
+  plan_notes?: string;
   diagnosis?: string;
+  diagnosis_icd_codes?: string[];
   treatment_prescription?: string;
   lab_requests?: string;
   notes?: string;
+  vitals?: MedicalVitals;
+  follow_up_date?: string;
+  attachments?: File[];
 }
 
-export interface UpdateRecordData {
-  chief_complaint?: string;
-  diagnosis?: string;
-  treatment_prescription?: string;
-  lab_requests?: string;
-  notes?: string;
-}
+export interface UpdateRecordData extends Partial<CreateRecordData> {}
+
 
 export type SortOrder = 'asc' | 'desc';
 
@@ -145,7 +178,20 @@ export function useAdminMedicalRecords() {
   // Mutations
   const createRecordMutation = useMutation({
     mutationFn: async (payload: { patientId: string; data: CreateRecordData }) => {
-      const { data } = await api.post(`/admin/medical-records/patients/${payload.patientId}/records`, payload.data);
+      const formData = new FormData();
+      Object.entries(payload.data).forEach(([key, value]) => {
+        if (key === 'attachments' && Array.isArray(value)) {
+          value.forEach((file: File) => formData.append('attachments', file));
+        } else if (key === 'vitals' || key === 'diagnosis_icd_codes') {
+          formData.append(key, JSON.stringify(value));
+        } else if (value !== undefined && value !== null) {
+          formData.append(key, String(value));
+        }
+      });
+      
+      const { data } = await api.post(`/admin/medical-records/patients/${payload.patientId}/records`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
       return data as MedicalRecord;
     },
     onSuccess: () => {
@@ -157,7 +203,20 @@ export function useAdminMedicalRecords() {
 
   const updateRecordMutation = useMutation({
     mutationFn: async (payload: { patientId: string; recordId: string; data: UpdateRecordData }) => {
-      const { data } = await api.put(`/admin/medical-records/patients/${payload.patientId}/records/${payload.recordId}`, payload.data);
+      const formData = new FormData();
+      Object.entries(payload.data).forEach(([key, value]) => {
+        if (key === 'attachments' && Array.isArray(value)) {
+          value.forEach((file: File) => formData.append('attachments', file));
+        } else if (key === 'vitals' || key === 'diagnosis_icd_codes') {
+          formData.append(key, JSON.stringify(value));
+        } else if (value !== undefined && value !== null) {
+          formData.append(key, String(value));
+        }
+      });
+
+      const { data } = await api.put(`/admin/medical-records/patients/${payload.patientId}/records/${payload.recordId}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
       return data as MedicalRecord;
     },
     onSuccess: () => {

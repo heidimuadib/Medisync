@@ -3,6 +3,7 @@ import * as doctorService from '../doctor/doctor.service.js';
 import { pool } from '../../../config/database.js';
 import path from 'path';
 import { checkAndExpireAppointments } from '../patient/patient.service.js';
+import { searchICD } from './icd.service.js';
 
 export const getDoctorAppointments = async (req: Request, res: Response) => {
   try {
@@ -984,114 +985,271 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
 };
 
 export const addPatientMedicalRecord = async (req: Request, res: Response) => {
+  const client = await pool.connect();
   try {
     const { patientId } = req.params;
+    const doctorUserId = (req as any).user.id;
     const { 
-      doctor_id, 
       appointment_id, 
       visit_date, 
       chief_complaint, 
-      diagnosis, 
-      treatment_prescription, 
-      lab_requests, 
-      notes 
+      // SOAP
+      subjective,
+      objective,
+      assessment,
+      // Plan
+      plan_diagnostics,
+      plan_medications,
+      plan_instructions,
+      plan_notes,
+      // Diagnosis
+      diagnosis, // Legacy
+      diagnosis_icd_codes, // Array of strings or JSON
+      // Legacy
+      treatment_prescription,
+      lab_requests,
+      notes,
+      // Vitals
+      vitals,
+      // Follow-up
+      follow_up_date,
     } = req.body;
-    if (!patientId || !doctor_id) { return res.status(400).json({ message: 'patientId and doctor_id are required' }); }
-    const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctor_id]);
-    if (doctorResult.rowCount === 0) { return res.status(400).json({ message: 'Doctor not found for the given user ID' }); }
+
+    if (!patientId || !doctorUserId) { 
+      return res.status(400).json({ message: 'patientId and doctorUserId are required' }); 
+    }
+
+    const doctorResult = await client.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
+    if (doctorResult.rowCount === 0) { 
+      return res.status(400).json({ message: 'Doctor not found for the given user ID' }); 
+    }
     const actualDoctorId = doctorResult.rows[0].id;
-    let documentUrl = null;
-    if (req.file) { documentUrl = path.join('uploads', 'medical-records', req.file.filename).replace(/\\/g, '/'); }
-    const result = await pool.query(
+
+    await client.query('BEGIN');
+
+    // 1. Handle Vitals if provided
+    let vitalsId = null;
+    let parsedVitals = vitals;
+    if (typeof vitals === 'string') {
+      try { parsedVitals = JSON.parse(vitals); } catch (e) { parsedVitals = null; }
+    }
+    
+    let parsedIcdCodes = diagnosis_icd_codes;
+    if (typeof diagnosis_icd_codes === 'string') {
+      try { parsedIcdCodes = JSON.parse(diagnosis_icd_codes); } catch (e) { parsedIcdCodes = []; }
+    }
+
+    if (parsedVitals && Object.keys(parsedVitals).length > 0) {
+      const vitalsResult = await client.query(
+        `INSERT INTO patient_vitals (
+          patient_id, recorded_by_user_id, weight_kg, height_cm, systolic_bp, diastolic_bp, 
+          temperature_c, heart_rate_bpm, respiratory_rate_bpm, oxygen_saturation_pct, notes
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+        [
+          patientId, doctorUserId, parsedVitals.weight_kg || null, parsedVitals.height_cm || null, 
+          parsedVitals.systolic_bp || null, parsedVitals.diastolic_bp || null, parsedVitals.temperature_c || null, 
+          parsedVitals.heart_rate_bpm || null, parsedVitals.respiratory_rate_bpm || null, 
+          parsedVitals.oxygen_saturation_pct || null, parsedVitals.notes || null
+        ]
+      );
+      vitalsId = vitalsResult.rows[0].id;
+    }
+
+    // 2. Handle Attachments
+    const attachmentUrls: string[] = [];
+    if (req.files && Array.isArray(req.files)) {
+      (req.files as any[]).forEach(file => {
+        attachmentUrls.push(path.join('uploads', 'medical-records', file.filename).replace(/\\/g, '/'));
+      });
+    } else if (req.file) {
+      attachmentUrls.push(path.join('uploads', 'medical-records', req.file.filename).replace(/\\/g, '/'));
+    }
+
+    // 3. Create Medical Record
+    const recordResult = await client.query(
       `INSERT INTO medical_records (
-        patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, treatment_prescription, lab_requests, notes, document_url
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) 
-      RETURNING record_id, patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, treatment_prescription, lab_requests, notes, document_url, created_at, updated_at`,
-      [ patientId, actualDoctorId, appointment_id || null, visit_date || new Date(), chief_complaint || '', diagnosis || '', treatment_prescription || '', lab_requests || '', notes || '', documentUrl ]
+        patient_id, doctor_id, appointment_id, vitals_id, visit_date, chief_complaint,
+        subjective, objective, assessment,
+        plan_diagnostics, plan_medications, plan_instructions, plan_notes,
+        diagnosis, diagnosis_icd_codes, treatment_prescription, lab_requests, notes,
+        attachment_urls, follow_up_date
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) 
+      RETURNING *`,
+      [
+        patientId, actualDoctorId, appointment_id || null, vitalsId, visit_date || new Date(), chief_complaint || '',
+        subjective || '', objective || '', assessment || '',
+        plan_diagnostics || '', plan_medications || '', plan_instructions || '', plan_notes || '',
+        diagnosis || '', JSON.stringify(parsedIcdCodes || []), 
+        treatment_prescription || '', lab_requests || '', notes || '',
+        attachmentUrls, follow_up_date || null
+      ]
     );
-    res.status(201).json(result.rows[0]);
+
+    const record = recordResult.rows[0];
+
+    // 4. Handle Follow-up auto-appointment
+    if (follow_up_date) {
+      const followUpRes = await client.query(
+        `INSERT INTO appointments (
+          patient_id, doctor_id, appointment_date, status, was_approved, reason_for_visit, notes
+        ) VALUES ($1, $2, $3, 'APPROVED', TRUE, $4, $5) RETURNING id`,
+        [
+          patientId, actualDoctorId, follow_up_date, 
+          'Follow-up check-up', 
+          `Auto-created from medical record ${record.record_id}`
+        ]
+      );
+      
+      const followUpAppointmentId = followUpRes.rows[0].id;
+      await client.query(
+        'UPDATE medical_records SET follow_up_appointment_id = $1 WHERE record_id = $2',
+        [followUpAppointmentId, record.record_id]
+      );
+      record.follow_up_appointment_id = followUpAppointmentId;
+    }
+
+    await client.query('COMMIT');
+    res.status(201).json(record);
   } catch (error: any) {
+    await client.query('ROLLBACK');
     console.error('Error in addPatientMedicalRecord:', error);
     res.status(500).json({ message: 'Failed to add medical record', error: error.message });
+  } finally {
+    client.release();
   }
 };
 
 export const updatePatientMedicalRecord = async (req: Request, res: Response) => {
+  const client = await pool.connect();
   try {
     const { patientId, recordId } = req.params;
     const doctorUserId = (req as any).user.id;
-    const { chief_complaint, diagnosis, treatment_prescription, lab_requests, notes } = req.body;
+    const { 
+      chief_complaint, 
+      subjective, objective, assessment,
+      plan_diagnostics, plan_medications, plan_instructions, plan_notes,
+      diagnosis, diagnosis_icd_codes,
+      treatment_prescription, lab_requests, notes,
+      follow_up_date
+    } = req.body;
     
     if (!patientId || !recordId) { 
       return res.status(400).json({ message: 'patientId and recordId are required' }); 
     }
     
-    // Get the doctor's ID from the user ID
-    const doctorResult = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
+    const doctorResult = await client.query('SELECT id FROM doctors WHERE user_id = $1', [doctorUserId]);
     if (doctorResult.rowCount === 0) {
       return res.status(403).json({ message: 'Access denied. Only doctors can update medical records.' });
     }
-    const doctorId = doctorResult.rows[0].id;
-    
-    let documentUrl = null;
-    if (req.file) { 
-      documentUrl = path.join('uploads', 'medical-records', req.file.filename).replace(/\\/g, '/'); 
+    const actualDoctorId = doctorResult.rows[0].id;
+
+    let parsedIcdCodes = diagnosis_icd_codes;
+    if (typeof diagnosis_icd_codes === 'string') {
+      try { parsedIcdCodes = JSON.parse(diagnosis_icd_codes); } catch (e) { parsedIcdCodes = null; }
     }
     
+    await client.query('BEGIN');
+
+    // 1. Handle New Attachments (Append if provided)
+    const newAttachmentUrls: string[] = [];
+    if (req.files && Array.isArray(req.files)) {
+      (req.files as any[]).forEach(file => {
+        newAttachmentUrls.push(path.join('uploads', 'medical-records', file.filename).replace(/\\/g, '/'));
+      });
+    }
+
     const updateFields = [] as string[]; 
     const updateValues = [] as any[]; 
     let paramCount = 1;
     
-    if (chief_complaint !== undefined) { 
-      updateFields.push(`chief_complaint = $${paramCount++}`); 
-      updateValues.push(chief_complaint); 
+    const fields = {
+      chief_complaint, subjective, objective, assessment,
+      plan_diagnostics, plan_medications, plan_instructions, plan_notes,
+      diagnosis, treatment_prescription, lab_requests, notes,
+      follow_up_date
+    };
+
+    Object.entries(fields).forEach(([key, value]) => {
+      if (value !== undefined) {
+        updateFields.push(`${key} = $${paramCount++}`);
+        updateValues.push(value);
+      }
+    });
+
+    if (parsedIcdCodes !== undefined && parsedIcdCodes !== null) {
+      updateFields.push(`diagnosis_icd_codes = $${paramCount++}`);
+      updateValues.push(JSON.stringify(parsedIcdCodes));
     }
-    if (diagnosis !== undefined) { 
-      updateFields.push(`diagnosis = $${paramCount++}`); 
-      updateValues.push(diagnosis); 
+
+    if (newAttachmentUrls.length > 0) {
+      // Append new attachments to existing ones
+      updateFields.push(`attachment_urls = attachment_urls || $${paramCount++}`);
+      updateValues.push(newAttachmentUrls);
     }
-    if (treatment_prescription !== undefined) { 
-      updateFields.push(`treatment_prescription = $${paramCount++}`); 
-      updateValues.push(treatment_prescription); 
-    }
-    if (lab_requests !== undefined) { 
-      updateFields.push(`lab_requests = $${paramCount++}`); 
-      updateValues.push(lab_requests); 
-    }
-    if (notes !== undefined) { 
-      updateFields.push(`notes = $${paramCount++}`); 
-      updateValues.push(notes); 
-    }
-    if (documentUrl !== null) { 
-      updateFields.push(`document_url = $${paramCount++}`); 
-      updateValues.push(documentUrl); 
-    }
-    
+
     if (updateFields.length === 0) { 
+      await client.query('ROLLBACK');
       return res.status(400).json({ message: 'No fields to update' }); 
     }
     
     updateFields.push(`updated_at = NOW()`);
-    updateValues.push(patientId, recordId, doctorId);
     
-    const result = await pool.query(
+    // Add WHERE clause parameters
+    updateValues.push(patientId, recordId, actualDoctorId);
+    const whereParams = [
+      `patient_id = $${paramCount++}`,
+      `record_id = $${paramCount++}`,
+      `doctor_id = $${paramCount++}`
+    ];
+    
+    const result = await client.query(
       `UPDATE medical_records 
        SET ${updateFields.join(', ')} 
-       WHERE patient_id = $${paramCount++} AND record_id = $${paramCount++} AND doctor_id = $${paramCount++}
-       RETURNING record_id, patient_id, doctor_id, appointment_id, visit_date, chief_complaint, diagnosis, treatment_prescription, lab_requests, notes, document_url, created_at, updated_at`,
+       WHERE ${whereParams.join(' AND ')}
+       RETURNING *`,
       updateValues
     );
-    
-    if (result.rows.length === 0) { 
-      return res.status(404).json({ message: 'Medical record not found or access denied' }); 
+
+    if (result.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Medical record not found or unauthorized' });
     }
-    
-    res.status(200).json(result.rows[0]);
+
+    const updatedRecord = result.rows[0];
+
+    // 2. Handle Follow-up appointment if date was updated
+    if (follow_up_date && updatedRecord.follow_up_date === follow_up_date && !updatedRecord.follow_up_appointment_id) {
+       // Logic to create if not exists (same as add)
+       const followUpRes = await client.query(
+        `INSERT INTO appointments (
+          patient_id, doctor_id, appointment_date, status, was_approved, reason_for_visit, notes
+        ) VALUES ($1, $2, $3, 'APPROVED', TRUE, $4, $5) RETURNING id`,
+        [
+          patientId, actualDoctorId, follow_up_date, 
+          'Follow-up check-up', 
+          `Auto-created from update of medical record ${recordId}`
+        ]
+      );
+      
+      const followUpAppointmentId = followUpRes.rows[0].id;
+      await client.query(
+        'UPDATE medical_records SET follow_up_appointment_id = $1 WHERE record_id = $2',
+        [followUpAppointmentId, recordId]
+      );
+      updatedRecord.follow_up_appointment_id = followUpAppointmentId;
+    }
+
+    await client.query('COMMIT');
+    res.status(200).json(updatedRecord);
   } catch (error: any) {
+    await client.query('ROLLBACK');
     console.error('Error in updatePatientMedicalRecord:', error);
     res.status(500).json({ message: 'Failed to update medical record', error: error.message });
+  } finally {
+    client.release();
   }
 };
+
 
 // Get all patients for doctor (system-wide access) - includes primary and dependents
 export const getAllPatients = async (req: Request, res: Response) => {
@@ -1398,3 +1556,20 @@ export const getAllPatients = async (req: Request, res: Response) => {
 };
 
 
+
+/**
+ * Search for ICD codes using WHO API
+ */
+export const searchICDCodes = async (req: Request, res: Response) => {
+  try {
+    const { q } = req.query;
+    if (!q || typeof q !== 'string') {
+      return res.status(400).json({ message: 'Search query is required' });
+    }
+    const results = await searchICD(q);
+    res.json(results);
+  } catch (error: any) {
+    console.error('Error in searchICDCodes:', error);
+    res.status(500).json({ message: 'Failed to search ICD codes', error: error.message });
+  }
+};

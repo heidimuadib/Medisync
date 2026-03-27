@@ -88,73 +88,98 @@ export const fetchPatientMedicalRecords = async (patientId: string, page: number
   return response.data;
 };
 
-export const addPatientMedicalRecord = async (patientId: string, data: { 
-  doctor_id: string;
-  appointment_id?: string;
-  visit_date?: string;
-  chief_complaint?: string;
-  diagnosis?: string;
-  treatment_prescription?: string;
-  lab_requests?: string;
-  notes?: string;
-  document?: any;
-}) => {
+export const addPatientMedicalRecord = async (patientId: string, data: any) => {
   const headers = await getAuthHeaders();
-  if (data.document) {
-    const formData = new FormData();
-    formData.append('doctor_id', data.doctor_id);
-    if (data.appointment_id) formData.append('appointment_id', data.appointment_id);
-    if (data.visit_date) formData.append('visit_date', data.visit_date);
-    if (data.chief_complaint) formData.append('chief_complaint', data.chief_complaint);
-    if (data.diagnosis) formData.append('diagnosis', data.diagnosis);
-    if (data.treatment_prescription) formData.append('treatment_prescription', data.treatment_prescription);
-    if (data.lab_requests) formData.append('lab_requests', data.lab_requests);
-    if (data.notes) formData.append('notes', data.notes);
-    formData.append('document', data.document);
-    const response = await axios.post(getApiUrl(`/doctor/patients/${patientId}/medical-records`), formData, { ...headers, headers: { ...headers.headers, 'Content-Type': 'multipart/form-data' } });
-    return response.data;
-  } else {
-    const response = await axios.post(getApiUrl(`/doctor/patients/${patientId}/medical-records`), {
-      doctor_id: data.doctor_id,
-      appointment_id: data.appointment_id,
-      visit_date: data.visit_date,
-      chief_complaint: data.chief_complaint || '',
-      diagnosis: data.diagnosis || '',
-      treatment_prescription: data.treatment_prescription || '',
-      lab_requests: data.lab_requests || '',
-      notes: data.notes || ''
-    }, headers);
-    return response.data;
+  const formData = new FormData();
+  
+  // Append all top-level string/number fields
+  Object.keys(data).forEach(key => {
+    if (key === 'attachments' || key === 'vitals' || key === 'diagnosis_icd_codes') {
+      // Handled separately below
+    } else if (data[key] !== undefined && data[key] !== null) {
+      formData.append(key, data[key].toString());
+    }
+  });
+
+  // Handle JSON fields
+  if (data.vitals) formData.append('vitals', JSON.stringify(data.vitals));
+  if (data.diagnosis_icd_codes) formData.append('diagnosis_icd_codes', JSON.stringify(data.diagnosis_icd_codes));
+
+  // Handle Multiple Attachments
+  if (data.attachments && Array.isArray(data.attachments)) {
+    data.attachments.forEach((file: any) => {
+      // In React Native/Web, we need to handle different file formats
+      if (Platform.OS === 'web') {
+        formData.append('attachments', file);
+      } else {
+        // Native mobile implementation needs uri, type, and name
+        formData.append('attachments', {
+          uri: file.uri,
+          type: file.mimeType || 'application/octet-stream',
+          name: file.name
+        } as any);
+      }
+    });
+  } else if (data.document) {
+    // Backward compatibility for single document field
+    formData.append('attachments', data.document);
   }
+
+  const response = await axios.post(
+    getApiUrl(`/doctor/patients/${patientId}/medical-records`), 
+    formData, 
+    { 
+      ...headers, 
+      headers: { 
+        ...headers.headers, 
+        'Content-Type': 'multipart/form-data' 
+      } 
+    }
+  );
+  return response.data;
 };
 
-export const updatePatientMedicalRecord = async (patientId: string, recordId: string, data: {
-  chief_complaint?: string;
-  diagnosis?: string;
-  treatment_prescription?: string;
-  lab_requests?: string;
-  notes?: string;
-  document?: any;
-}) => {
+export const updatePatientMedicalRecord = async (patientId: string, recordId: string, data: any) => {
   const headers = await getAuthHeaders();
-  if (data.document) {
-    const formData = new FormData();
-    if (data.chief_complaint) formData.append('chief_complaint', data.chief_complaint);
-    if (data.diagnosis) formData.append('diagnosis', data.diagnosis);
-    if (data.treatment_prescription) formData.append('treatment_prescription', data.treatment_prescription);
-    if (data.lab_requests) formData.append('lab_requests', data.lab_requests);
-    if (data.notes) formData.append('notes', data.notes);
-    formData.append('document', data.document);
-    const response = await axios.put(getApiUrl(`/doctor/patients/${patientId}/medical-records/${recordId}`), formData, { ...headers, headers: { ...headers.headers, 'Content-Type': 'multipart/form-data' } });
-    return response.data;
-  } else {
-    const response = await axios.put(getApiUrl(`/doctor/patients/${patientId}/medical-records/${recordId}`), {
-      chief_complaint: data.chief_complaint,
-      diagnosis: data.diagnosis,
-      treatment_prescription: data.treatment_prescription,
-      lab_requests: data.lab_requests,
-      notes: data.notes
-    }, headers);
-    return response.data;
+  const formData = new FormData();
+
+  Object.keys(data).forEach(key => {
+    if (key === 'attachments' || key === 'diagnosis_icd_codes') {
+      // Handled separately
+    } else if (data[key] !== undefined && data[key] !== null) {
+      formData.append(key, data[key].toString());
+    }
+  });
+
+  if (data.diagnosis_icd_codes) formData.append('diagnosis_icd_codes', JSON.stringify(data.diagnosis_icd_codes));
+
+  if (data.attachments && Array.isArray(data.attachments)) {
+    data.attachments.forEach((file: any) => {
+      if (Platform.OS === 'web') {
+        formData.append('attachments', file);
+      } else {
+        formData.append('attachments', {
+          uri: file.uri,
+          type: file.mimeType || 'application/octet-stream',
+          name: file.name
+        } as any);
+      }
+    });
   }
+
+  const response = await axios.put(
+    getApiUrl(`/doctor/patients/${patientId}/medical-records/${recordId}`), 
+    formData, 
+    { 
+      ...headers, 
+      headers: { ...headers.headers, 'Content-Type': 'multipart/form-data' } 
+    }
+  );
+  return response.data;
+};
+
+export const searchICDCodes = async (query: string) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.get(getApiUrl(`/doctor/icd/search?q=${encodeURIComponent(query)}`), headers);
+  return response.data;
 };

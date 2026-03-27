@@ -42,17 +42,7 @@ export default function MedicalRecordCard({ record, patient, onPress, onDocument
       iconBg: string;
     }[] = [];
 
-    if (record.diagnosis) {
-      sections.push({
-        key: 'diagnosis',
-        label: 'Diagnosis',
-        value: record.diagnosis,
-        icon: 'healing',
-        iconColor: '#2563eb',
-        iconBg: 'rgba(37, 99, 235, 0.12)',
-      });
-    }
-
+    // Chief Complaint (Always priority)
     if (record.chief_complaint) {
       sections.push({
         key: 'complaint',
@@ -64,36 +54,42 @@ export default function MedicalRecordCard({ record, patient, onPress, onDocument
       });
     }
 
-    if (record.treatment_prescription) {
+    // Assessment / Diagnosis
+    const diagnosisText = record.assessment || record.diagnosis;
+    if (diagnosisText) {
       sections.push({
-        key: 'treatment',
-        label: 'Treatment',
-        value: record.treatment_prescription,
-        icon: 'medication',
-        iconColor: '#0ea5e9',
-        iconBg: 'rgba(14, 165, 233, 0.16)',
+        key: 'diagnosis',
+        label: 'Assessment',
+        value: diagnosisText,
+        icon: 'healing',
+        iconColor: '#2563eb',
+        iconBg: 'rgba(37, 99, 235, 0.12)',
       });
     }
 
-    if (record.lab_requests) {
+    // Subjective / Notes
+    const notesText = record.subjective || record.notes;
+    if (notesText) {
       sections.push({
-        key: 'labs',
-        label: 'Lab Requests',
-        value: record.lab_requests,
-        icon: 'science',
-        iconColor: '#f97316',
-        iconBg: 'rgba(249, 115, 22, 0.16)',
-      });
-    }
-
-    if (record.notes) {
-      sections.push({
-        key: 'notes',
-        label: 'Notes',
-        value: record.notes,
+        key: 'subjective',
+        label: 'Subjective',
+        value: notesText,
         icon: 'notes',
         iconColor: '#10b981',
         iconBg: 'rgba(16, 185, 129, 0.16)',
+      });
+    }
+
+    // Medications
+    const medsText = record.plan_medications || record.treatment_prescription;
+    if (medsText) {
+      sections.push({
+        key: 'treatment',
+        label: 'Medications',
+        value: medsText,
+        icon: 'medication',
+        iconColor: '#0ea5e9',
+        iconBg: 'rgba(14, 165, 233, 0.16)',
       });
     }
 
@@ -143,14 +139,14 @@ export default function MedicalRecordCard({ record, patient, onPress, onDocument
       </View>
 
       <View style={styles.footerRow}>
-        {record.document_url ? (
+        {record.attachment_urls && record.attachment_urls.length > 0 ? (
           <TouchableOpacity
             style={styles.documentChip}
-            onPress={onDocumentPress ? () => onDocumentPress(record.document_url as string) : undefined}
+            onPress={onDocumentPress ? () => onDocumentPress(record.attachment_urls![0]) : undefined}
             activeOpacity={0.8}
           >
             <MaterialIcons name="attach-file" size={16} color="#1d4ed8" />
-            <Text style={styles.documentChipText}>View Attachment</Text>
+            <Text style={styles.documentChipText}>{record.attachment_urls.length} Attachments</Text>
           </TouchableOpacity>
         ) : null}
 

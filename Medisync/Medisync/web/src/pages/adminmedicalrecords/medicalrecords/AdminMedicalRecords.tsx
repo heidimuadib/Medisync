@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Box, Container } from '@mui/material';
-import { useAdminMedicalRecords, CreateRecordData } from '../logic/useAdminMedicalRecords';
+import { useAdminMedicalRecords, CreateRecordData, MedicalRecord } from '../logic/useAdminMedicalRecords';
 import PatientsList from '../UI/PatientsList';
 import RecordsList from '../UI/RecordsList';
 import RecordForm from '../UI/RecordForm';
+import ConsultationPrintTemplate from '../UI/ConsultationPrintTemplate';
 
 export default function AdminMedicalRecords() {
   const {
@@ -31,6 +32,15 @@ export default function AdminMedicalRecords() {
     handleOpenEdit,
     handleCloseForm,
   } = useAdminMedicalRecords();
+
+  const [printableRecord, setPrintableRecord] = useState<MedicalRecord | null>(null);
+
+  const handlePrint = (record: MedicalRecord) => {
+    setPrintableRecord(record);
+    setTimeout(() => {
+      window.print();
+    }, 500);
+  };
 
   return (
     <Container
@@ -141,6 +151,7 @@ export default function AdminMedicalRecords() {
             onCreate={handleOpenCreate}
             onEdit={handleOpenEdit}
             onDelete={(r) => deleteRecordMutation.mutate({ patientId: r.patient_id, recordId: r.record_id })}
+            onPrint={handlePrint}
             onSearch={handleRecordSearch}
             searchTerm={recordSearchTerm}
             sortOrder={recordSortOrder}
@@ -163,6 +174,14 @@ export default function AdminMedicalRecords() {
           }
         }}
       />
+
+      {printableRecord && (
+        <ConsultationPrintTemplate 
+          record={printableRecord}
+          patientName={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : undefined}
+          doctorName={printableRecord.doctor_first_name ? `${printableRecord.doctor_first_name} ${printableRecord.doctor_last_name}` : undefined}
+        />
+      )}
     </Container>
   );
 }

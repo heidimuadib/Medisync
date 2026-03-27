@@ -155,13 +155,13 @@ export function useMedicalRecords(patientId?: string) {
     setRefreshing(false);
   }, [fetchRecords]);
 
-  const addRecord = useCallback(async (id: string, doctorId: string, recordData: any, file: any) => {
+  const addRecord = useCallback(async (id: string, doctorId: string, recordData: any, files: any[]) => {
     try {
       setSubmitting(true);
       const dataWithDoctor = {
         ...recordData,
         doctor_id: doctorId,
-        document: file,
+        attachments: files, // Support multiple files
       };
       await addPatientMedicalRecord(id, dataWithDoctor);
       // Refresh records after adding

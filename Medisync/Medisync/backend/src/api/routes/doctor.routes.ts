@@ -20,7 +20,8 @@ import {
   updatePatientMedicalRecord,
   getAllPatients,
   startServingPatient,
-  markPatientAsDone
+  markPatientAsDone,
+  searchICDCodes
 } from '../modules/doctor/doctor.controller.js';
 import { protect } from '../middleware/auth.middleware.js';
 import { medicalRecordUpload } from '../middleware/upload.middleware.js';
@@ -52,10 +53,11 @@ router.post('/availability/toggle', protect, toggleDoctorAvailability);
 // Patient management routes (doctor access)
 router.get('/patients', protect, getAllPatients);
 router.get('/patients/:patientId/medical-records', protect, getPatientMedicalRecords);
-router.post('/patients/:patientId/medical-records', protect, medicalRecordUpload.single('document'), addPatientMedicalRecord);
-router.put('/patients/:patientId/medical-records/:recordId', protect, medicalRecordUpload.single('document'), updatePatientMedicalRecord);
+router.post('/patients/:patientId/medical-records', protect, medicalRecordUpload.array('attachments', 10), addPatientMedicalRecord);
+router.put('/patients/:patientId/medical-records/:recordId', protect, medicalRecordUpload.array('attachments', 10), updatePatientMedicalRecord);
 
-// Legacy route for backward compatibility
+// ICD Search
+router.get('/icd/search', protect, searchICDCodes);
 router.get('/appointments/legacy', protect, getDoctorAppointments);
 
 export default router;

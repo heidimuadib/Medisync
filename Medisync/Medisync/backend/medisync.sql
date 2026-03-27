@@ -752,16 +752,34 @@ CREATE TABLE medical_records (
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
     appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL, -- optional if tied to appointment
+    vitals_id UUID REFERENCES patient_vitals(id) ON DELETE SET NULL, -- link to stored vitals for this encounter
     visit_date TIMESTAMPTZ DEFAULT NOW(),
     chief_complaint TEXT,
-    diagnosis TEXT,
-    treatment_prescription TEXT, -- text or JSON if structured
-    lab_requests TEXT,
-    notes TEXT,
-    document_url TEXT, -- URL to a stored document (e.g., in S3)
+    -- SOAP Structured Data
+    subjective TEXT, -- Patient's reported symptoms and history
+    objective TEXT,   -- Clinical findings and physical examination
+    assessment TEXT,  -- Clinical judgment and diagnosis summary
+    -- Structured Plan Sections
+    plan_diagnostics TEXT,  -- Tests or procedures ordered
+    plan_medications TEXT,  -- Prescribed medications
+    plan_instructions TEXT, -- Patient instructions
+    plan_notes TEXT,        -- General follow-up and management notes
+    -- Diagnosis & Coding
+    diagnosis TEXT, -- Legacy free-text diagnosis
+    diagnosis_icd_codes JSONB DEFAULT '[]', -- Array of {code, description, category}
+    -- Legacy / Support fields
+    treatment_prescription TEXT, -- For backward compatibility
+    lab_requests TEXT,           -- For backward compatibility
+    notes TEXT,                  -- For backward compatibility
+    document_url TEXT,           -- Primary document (legacy)
+    attachment_urls TEXT[] DEFAULT '{}', -- Multiple file attachments support
+    -- Follow-up Management
+    follow_up_date DATE,
+    follow_up_appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
 -- Indexes for fetching medical records
 CREATE INDEX idx_medical_records_patient_id ON medical_records(patient_id);
 CREATE INDEX idx_medical_records_doctor_id ON medical_records(doctor_id);

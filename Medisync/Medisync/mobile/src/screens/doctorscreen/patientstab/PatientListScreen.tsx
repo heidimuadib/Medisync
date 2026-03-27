@@ -113,12 +113,12 @@ export default function PatientListScreen() {
     setSearchQuery(text);
   };
 
-  const handleAddRecord = async (recordData: any, file: any) => {
+  const handleAddRecord = async (recordData: any, files: any[]) => {
     if (!selectedPatient) {
       Alert.alert('Error', 'No patient selected');
       return;
     }
-    const success = await addRecord(selectedPatient.id, user?.id || '', recordData, file);
+    const success = await addRecord(selectedPatient.id, user?.id || '', recordData, files);
     if (success) {
       setShowAddModal(false);
       Alert.alert('Success', 'Medical record added successfully');

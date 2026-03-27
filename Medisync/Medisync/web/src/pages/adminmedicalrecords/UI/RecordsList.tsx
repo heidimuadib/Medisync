@@ -12,6 +12,7 @@ import {
   Button,
   TextField,
   InputAdornment,
+  Grid,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
@@ -38,6 +39,7 @@ type RecordsListProps = {
   searchTerm: string;
   sortOrder: SortOrder;
   onSortChange: (order: SortOrder) => void;
+  onPrint?: (r: MedicalRecord) => void;
   loading?: boolean;
 };
 
@@ -54,11 +56,16 @@ function RecordListItem({
   record,
   onEdit,
   onDelete,
+  onPrint,
 }: {
   record: MedicalRecord;
   onEdit: (r: MedicalRecord) => void;
   onDelete: (r: MedicalRecord) => void;
+  onPrint: (r: MedicalRecord) => void;
 }) {
+  const hasSoap = record.subjective || record.objective || record.assessment;
+  const hasPlan = record.plan_diagnostics || record.plan_medications || record.plan_instructions || record.plan_notes;
+
   return (
     <Box
       sx={{
@@ -117,57 +124,94 @@ function RecordListItem({
             </Tooltip>
           </Stack>
 
-          {record.diagnosis || record.treatment_prescription || record.lab_requests || record.notes ? (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-              {record.diagnosis && (
-                <Box sx={{ p: 2, borderRadius: '16px', bgcolor: 'rgba(255, 255, 255, 0.5)', border: '1px solid rgba(226, 232, 240, 0.8)' }}>
-                  <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', mb: 0.5 }}>
-                    Diagnosis
-                  </Typography>
-                  <Typography variant="body1" sx={{ color: '#1e293b', fontWeight: 500 }}>
-                    {record.diagnosis}
-                  </Typography>
-                </Box>
-              )}
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+            {/* SOAP Section */}
+            {hasSoap && (
+              <Box sx={{ p: 2, borderRadius: '16px', bgcolor: 'rgba(59, 130, 246, 0.03)', border: '1px solid rgba(59, 130, 246, 0.1)' }}>
+                <Typography variant="caption" sx={{ color: '#3b82f6', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', mb: 1 }}>
+                  Clinical Analysis (SOAP)
+                </Typography>
+                <Grid container spacing={2}>
+                   {record.subjective && (
+                     <Grid item xs={12}>
+                        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>SUBJECTIVE: </Typography>
+                        <Typography variant="body2" component="span" sx={{ color: '#1e293b' }}>{record.subjective}</Typography>
+                     </Grid>
+                   )}
+                   {record.objective && (
+                     <Grid item xs={12}>
+                        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>OBJECTIVE: </Typography>
+                        <Typography variant="body2" component="span" sx={{ color: '#1e293b' }}>{record.objective}</Typography>
+                     </Grid>
+                   )}
+                   {record.assessment && (
+                     <Grid item xs={12}>
+                        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700 }}>ASSESSMENT: </Typography>
+                        <Typography variant="body2" component="span" sx={{ color: '#1e293b', fontWeight: 600 }}>{record.assessment}</Typography>
+                     </Grid>
+                   )}
+                </Grid>
+              </Box>
+            )}
 
-              {(record.treatment_prescription || record.lab_requests) && (
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                  {record.treatment_prescription && (
-                    <Box sx={{ flex: 1, p: 2, borderRadius: '16px', bgcolor: 'rgba(240, 253, 244, 0.4)', border: '1px solid rgba(220, 252, 231, 0.6)' }}>
-                      <Typography variant="caption" sx={{ color: '#16a34a', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', mb: 0.5 }}>
-                        Treatment
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: '#1e293b', lineHeight: 1.6 }}>
-                        {record.treatment_prescription}
-                      </Typography>
-                    </Box>
-                  )}
-                  {record.lab_requests && (
-                    <Box sx={{ flex: 1, p: 2, borderRadius: '16px', bgcolor: 'rgba(255, 251, 235, 0.4)', border: '1px solid rgba(254, 243, 199, 0.6)' }}>
-                      <Typography variant="caption" sx={{ color: '#d97706', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', mb: 0.5 }}>
-                        Lab Requests
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: '#1e293b', lineHeight: 1.6 }}>
-                        {record.lab_requests}
-                      </Typography>
-                    </Box>
-                  )}
+            {/* ICD Codes & Legacy Diagnosis */}
+            {(record.diagnosis || (record.diagnosis_icd_codes && record.diagnosis_icd_codes.length > 0)) && (
+              <Box sx={{ p: 2, borderRadius: '16px', bgcolor: 'rgba(255, 255, 255, 0.5)', border: '1px solid rgba(226, 232, 240, 0.8)' }}>
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', mb: 1 }}>
+                  Final Diagnosis
+                </Typography>
+                {record.diagnosis && <Typography variant="body1" sx={{ color: '#1e293b', fontWeight: 600, mb: 1 }}>{record.diagnosis}</Typography>}
+                <Stack direction="row" spacing={1} flexWrap="wrap" gap={0.5}>
+                  {record.diagnosis_icd_codes?.map((code, i) => (
+                    <Chip key={i} label={code} size="small" sx={{ bgcolor: '#f1f5f9', fontWeight: 600, fontSize: '0.7rem' }} />
+                  ))}
                 </Stack>
-              )}
+              </Box>
+            )}
 
-              {record.notes && (
-                <Box sx={{ pl: 2, borderLeft: '3px solid #e2e8f0' }}>
-                  <Typography variant="body2" sx={{ color: '#64748b', fontStyle: 'italic' }}>
-                    {record.notes}
-                  </Typography>
-                </Box>
-              )}
-            </Box>
-          ) : (
-            <Typography variant="body2" sx={{ color: '#94a3b8', fontStyle: 'italic', py: 1 }}>
-              No medical details recorded
-            </Typography>
-          )}
+            {/* Plan Section */}
+            {hasPlan && (
+              <Box sx={{ p: 2, borderRadius: '16px', bgcolor: 'rgba(16, 185, 129, 0.03)', border: '1px solid rgba(16, 185, 129, 0.1)' }}>
+                <Typography variant="caption" sx={{ color: '#10b981', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', mb: 1 }}>
+                  Treatment Plan
+                </Typography>
+                <Grid container spacing={2}>
+                  {record.plan_medications && (
+                    <Grid item xs={12} sm={6}>
+                      <Typography variant="caption" sx={{ color: '#059669', fontWeight: 700, display: 'block' }}>MEDICATIONS</Typography>
+                      <Typography variant="body2" sx={{ color: '#1e293b' }}>{record.plan_medications}</Typography>
+                    </Grid>
+                  )}
+                  {record.plan_diagnostics && (
+                    <Grid item xs={12} sm={6}>
+                      <Typography variant="caption" sx={{ color: '#059669', fontWeight: 700, display: 'block' }}>DIAGNOSTICS</Typography>
+                      <Typography variant="body2" sx={{ color: '#1e293b' }}>{record.plan_diagnostics}</Typography>
+                    </Grid>
+                  )}
+                </Grid>
+              </Box>
+            )}
+
+            {record.attachment_urls && record.attachment_urls.length > 0 && (
+              <Box sx={{ mt: 1 }}>
+                 <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700, display: 'block', mb: 0.5 }}>ATTACHMENTS</Typography>
+                 <Stack direction="row" spacing={1}>
+                    {record.attachment_urls.map((url, i) => (
+                      <Button 
+                        key={i} 
+                        variant="outlined" 
+                        size="small" 
+                        href={url} 
+                        target="_blank"
+                        sx={{ fontSize: '0.7rem', textTransform: 'none', bgcolor: '#f1f5f9' }}
+                      >
+                        View Attachment {i+1}
+                      </Button>
+                    ))}
+                 </Stack>
+              </Box>
+            )}
+          </Box>
         </Stack>
 
         <Stack
@@ -195,6 +239,22 @@ function RecordListItem({
               <EditIcon fontSize="small" />
             </IconButton>
           </Tooltip>
+          <Tooltip title="Print Consultation">
+            <IconButton
+              size="small"
+              onClick={() => onPrint(record)}
+              sx={{
+                bgcolor: 'white',
+                border: '1px solid #e2e8f0',
+                borderRadius: '10px',
+                color: '#64748b',
+                boxShadow: '0 2px 5px rgba(0,0,0,0.05)',
+                '&:hover': { bgcolor: '#1e293b', borderColor: '#1e293b', color: 'white' }
+              }}
+            >
+              <HistoryToggleOffIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
           <Tooltip title="Delete">
             <IconButton
               size="small"
@@ -213,6 +273,7 @@ function RecordListItem({
           </Tooltip>
         </Stack>
       </Stack>
+
 
       <Divider sx={{ borderColor: 'rgba(0, 0, 0, 0.04)' }} />
 
@@ -239,6 +300,7 @@ export default function RecordsList({
   searchTerm,
   sortOrder,
   onSortChange,
+  onPrint,
   loading = false,
 }: RecordsListProps) {
   const showEmptyState = !loading && records.length === 0 && Boolean(selectedPatientName);
@@ -486,7 +548,7 @@ export default function RecordsList({
         }}>
           <List sx={{ pt: 0, display: 'flex', flexDirection: 'column', gap: 2.5, pb: 2 }}>
             {records.map((record) => (
-              <RecordListItem key={record.record_id} record={record} onEdit={onEdit} onDelete={onDelete} />
+              <RecordListItem key={record.record_id} record={record} onEdit={onEdit} onDelete={onDelete} onPrint={onPrint || (() => {})} />
             ))}
           </List>
         </Box>
