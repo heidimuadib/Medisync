@@ -246,45 +246,55 @@ export default function RecordForm({
             <Divider />
 
             {/* Section: SOAP */}
-            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#3b82f6' }}>
-              SOAP ANALYSIS
+            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#3b82f6', textTransform: 'uppercase', letterSpacing: 1 }}>
+              SOAP Analysis
             </Typography>
-            <Grid container spacing={2}>
-              <Grid item xs={12}>
+            <Grid container spacing={3}>
+              <Grid item xs={12} md={6}>
                 <TextField
-                  label="Subjective (History and Symptoms)"
-                  multiline rows={2}
+                  label="S: Subjective"
+                  multiline rows={3}
                   value={form.subjective}
                   onChange={(e) => setForm(prev => ({ ...prev, subjective: e.target.value }))}
                   fullWidth
-                  placeholder="Patient stated symptoms, history of present illness..."
+                  placeholder="History, symptoms reported by patient..."
                 />
               </Grid>
-              <Grid item xs={12}>
+              <Grid item xs={12} md={6}>
                 <TextField
-                  label="Objective (Observation and Physical Exam)"
-                  multiline rows={2}
+                  label="O: Objective"
+                  multiline rows={3}
                   value={form.objective}
                   onChange={(e) => setForm(prev => ({ ...prev, objective: e.target.value }))}
                   fullWidth
+                  placeholder="Physical findings, observations..."
                 />
               </Grid>
+
+              {/* Assessment Group */}
               <Grid item xs={12}>
-                <TextField
-                  label="Assessment (Clinical Impression)"
-                  multiline rows={2}
-                  value={form.assessment}
-                  onChange={(e) => setForm(prev => ({ ...prev, assessment: e.target.value }))}
-                  fullWidth
-                />
+                <Box sx={{ border: '1px solid #e2e8f0', p: 2, borderRadius: '16px', bgcolor: '#f8fafc' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 2, color: '#334155' }}>
+                    A: ASSESSMENT & DIAGNOSIS
+                  </Typography>
+                  <Stack spacing={2.5}>
+                    <ICDAutocomplete 
+                      value={form.diagnosis_icd_codes || []}
+                      onChange={(codes) => setForm(prev => ({ ...prev, diagnosis_icd_codes: codes }))}
+                    />
+                    <TextField
+                      label="Assessment Notes"
+                      multiline rows={3}
+                      value={form.assessment}
+                      onChange={(e) => setForm(prev => ({ ...prev, assessment: e.target.value }))}
+                      fullWidth
+                      placeholder="Clinical judgment, Reasoning, and Impression..."
+                      sx={{ bgcolor: '#ffffff', borderRadius: '12px' }}
+                    />
+                  </Stack>
+                </Box>
               </Grid>
             </Grid>
-
-            {/* Section: ICD-11 */}
-            <ICDAutocomplete 
-              value={form.diagnosis_icd_codes || []}
-              onChange={(codes) => setForm(prev => ({ ...prev, diagnosis_icd_codes: codes }))}
-            />
 
             <Divider />
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   Platform,
+  ScrollView,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { searchICDCodes } from '../../../../services/doctorService';
@@ -16,6 +17,7 @@ import { debounce } from 'lodash';
 interface ICDCode {
   code: string;
   description: string;
+  isCommon?: boolean;
 }
 
 interface ICDAutocompleteProps {
@@ -28,25 +30,46 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ICDCode[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [showResults, setShowResults] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [offset, setOffset] = useState(0);
+
+  const INITIAL_LIMIT = 8;
+  const MORE_LIMIT = 15;
 
   // Debounced search function
   const debouncedSearch = useCallback(
-    debounce(async (text: string) => {
+    debounce(async (text: string, currentOffset: number = 0) => {
       if (text.length < 2) {
         setResults([]);
         setLoading(false);
+        setHasMore(false);
         return;
       }
 
       try {
-        setLoading(true);
-        const data = await searchICDCodes(text);
-        setResults(data || []);
+        if (currentOffset === 0) {
+          setLoading(true);
+        } else {
+          setLoadingMore(true);
+        }
+
+        const limit = currentOffset === 0 ? INITIAL_LIMIT : MORE_LIMIT;
+        const data = await searchICDCodes(text, limit, currentOffset);
+        
+        if (currentOffset === 0) {
+          setResults(data || []);
+          setHasMore(data && data.length >= INITIAL_LIMIT);
+        } else {
+          setResults(prev => [...prev, ...(data || [])]);
+          setHasMore(data && data.length >= MORE_LIMIT);
+        }
       } catch (error) {
         console.error('Error searching ICD codes:', error);
       } finally {
         setLoading(false);
+        setLoadingMore(false);
       }
     }, 500),
     []
@@ -54,13 +77,22 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
 
   const handleSearch = (text: string) => {
     setQuery(text);
+    setOffset(0);
     if (text.length >= 2) {
       setShowResults(true);
-      debouncedSearch(text);
+      debouncedSearch(text, 0);
     } else {
       setResults([]);
       setShowResults(false);
+      setHasMore(false);
     }
+  };
+
+  const loadMore = () => {
+    if (loadingMore || !hasMore) return;
+    const newOffset = results.length;
+    setOffset(newOffset);
+    debouncedSearch(query, newOffset);
   };
 
   const handleSelect = (item: ICDCode) => {
@@ -71,33 +103,18 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
     setQuery('');
     setResults([]);
     setShowResults(false);
+    setHasMore(false);
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>Diagnosis (ICD-11 Search)</Text>
+      <Text style={styles.label}>Diagnosis</Text>
       
-      {/* Selected Codes Chips */}
-      {selectedCodes.length > 0 && (
-        <View style={styles.chipsContainer}>
-          {selectedCodes.map((item) => (
-            <View key={item.code} style={styles.chip}>
-              <Text style={styles.chipText}>
-                <Text style={styles.chipCode}>{item.code}:</Text> {item.description}
-              </Text>
-              <TouchableOpacity onPress={() => onRemove(item.code)} style={styles.removeChip}>
-                <MaterialIcons name="close" size={16} color="#ffffff" />
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
-      )}
-
       <View style={styles.inputWrapper}>
-        <MaterialIcons name="search" size={20} color="#94a3b8" style={styles.searchIcon} />
+        <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
         <TextInput
           style={styles.input}
-          placeholder="Search for ICD-11 codes (e.g. Hypertension)"
+          placeholder="Search disease or condition... "
           value={query}
           onChangeText={handleSearch}
           placeholderTextColor="#94a3b8"
@@ -109,46 +126,101 @@ export default function ICDAutocomplete({ onSelect, selectedCodes, onRemove }: I
       {/* Results Dropdown */}
       {showResults && results.length > 0 && (
         <View style={styles.resultsContainer}>
-          <FlatList
-            data={results}
-            keyExtractor={(item) => item.code}
-            renderItem={({ item }) => (
+          <Text style={styles.suggestionTitle}>Suggestions (Top Results)</Text>
+          <ScrollView 
+            style={styles.resultsScroll} 
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled={true}
+          >
+            {results.map((item) => (
               <TouchableOpacity
+                key={`${item.code}-${Math.random()}`}
                 style={styles.resultItem}
                 onPress={() => handleSelect(item)}
               >
-                <Text style={styles.resultCode}>{item.code}</Text>
-                <Text style={styles.resultDesc} numberOfLines={2}>
-                  {item.description}
-                </Text>
+                <View style={styles.resultContent}>
+                  <Text style={styles.resultDesc} numberOfLines={2}>
+                    {item.description}
+                  </Text>
+                  <Text style={styles.resultCode}>{item.code}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+            
+            {hasMore && (
+              <TouchableOpacity 
+                style={styles.showMoreButton} 
+                onPress={loadMore}
+                disabled={loadingMore}
+              >
+                {loadingMore ? (
+                  <ActivityIndicator size="small" color="#3b82f6" />
+                ) : (
+                  <View style={styles.showMoreContent}>
+                    <Text style={styles.showMoreText}>Show more </Text>
+                    <MaterialIcons name="keyboard-arrow-down" size={18} color="#3b82f6" />
+                  </View>
+                )}
               </TouchableOpacity>
             )}
-            style={styles.resultsList}
-            keyboardShouldPersistTaps="handled"
-            nestedScrollEnabled={true}
-          />
+          </ScrollView>
         </View>
       )}
 
       {showResults && !loading && query.length >= 2 && results.length === 0 && (
         <View style={styles.noResults}>
-          <Text style={styles.noResultsText}>No codes found matching "{query}"</Text>
+          <Text style={styles.noResultsText}>No matches found</Text>
         </View>
       )}
+
+      {/* Selected Codes List */}
+      <View style={styles.selectedSection}>
+        <Text style={styles.selectedLabel}>Selected Diagnoses</Text>
+        {selectedCodes.length > 0 ? (
+          <View style={styles.chipsContainer}>
+            {selectedCodes.map((item) => (
+              <View key={item.code} style={styles.chip}>
+                <Text style={styles.chipText} numberOfLines={1}>
+                  {item.description} — <Text style={styles.chipCodeText}>{item.code}</Text>
+                </Text>
+                <TouchableOpacity onPress={() => onRemove(item.code)} style={styles.removeChip}>
+                  <MaterialIcons name="close" size={14} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.noneText}>None selected</Text>
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 24,
+    marginBottom: 16,
     zIndex: 100,
   },
   label: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
-    color: '#1e293b',
-    marginBottom: 8,
+    color: '#64748b',
+    marginBottom: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  suggestionTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#94a3b8',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+    backgroundColor: '#f8fafc',
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -171,42 +243,17 @@ const styles = StyleSheet.create({
   loader: {
     marginLeft: 8,
   },
-  chipsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#3b82f6',
-    borderRadius: 8,
-    paddingLeft: 10,
-    paddingRight: 6,
-    paddingVertical: 6,
-    maxWidth: '100%',
-  },
-  chipText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '500',
-    flexShrink: 1,
-  },
-  chipCode: {
-    fontWeight: '700',
-  },
-  removeChip: {
-    marginLeft: 6,
-    padding: 2,
-  },
   resultsContainer: {
-    marginTop: 4,
+    position: 'absolute',
+    top: 80,
+    left: 0,
+    right: 0,
     backgroundColor: '#ffffff',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    maxHeight: 250,
+    maxHeight: 300,
+    zIndex: 1000,
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -222,43 +269,108 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  resultsList: {
-    padding: 4,
+  resultsScroll: {
+    padding: 0,
   },
   resultItem: {
-    flexDirection: 'row',
     padding: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
-    gap: 12,
   },
-  resultCode: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#3b82f6',
-    backgroundColor: '#eff6ff',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    alignSelf: 'flex-start',
+  resultContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
   },
   resultDesc: {
     flex: 1,
     fontSize: 14,
-    color: '#475569',
+    color: '#334155',
     lineHeight: 20,
+    fontWeight: '500',
+  },
+  resultCode: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748b',
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  showMoreButton: {
+    padding: 12,
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  showMoreContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  showMoreText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#3b82f6',
+  },
+  selectedSection: {
+    marginTop: 16,
+  },
+  selectedLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748b',
+    marginBottom: 8,
+  },
+  noneText: {
+    fontSize: 13,
+    color: '#94a3b8',
+    fontStyle: 'italic',
+  },
+  chipsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+    borderRadius: 8,
+    paddingLeft: 10,
+    paddingRight: 6,
+    paddingVertical: 6,
+    maxWidth: '100%',
+  },
+  chipText: {
+    color: '#1e40af',
+    fontSize: 13,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
+  chipCodeText: {
+    fontWeight: '700',
+  },
+  removeChip: {
+    marginLeft: 6,
+    padding: 2,
   },
   noResults: {
     marginTop: 4,
     padding: 12,
     backgroundColor: '#f8fafc',
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
+    alignItems: 'center',
   },
   noResultsText: {
     fontSize: 14,
     color: '#64748b',
-    textAlign: 'center',
+    fontWeight: '500',
   },
 });

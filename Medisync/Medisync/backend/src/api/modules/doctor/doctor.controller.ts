@@ -1562,11 +1562,15 @@ export const getAllPatients = async (req: Request, res: Response) => {
  */
 export const searchICDCodes = async (req: Request, res: Response) => {
   try {
-    const { q } = req.query;
+    const { q, limit, offset } = req.query;
     if (!q || typeof q !== 'string') {
       return res.status(400).json({ message: 'Search query is required' });
     }
-    const results = await searchICD(q);
+    const results = await searchICD(
+      q, 
+      limit ? parseInt(String(limit)) : 8, 
+      offset ? parseInt(String(offset)) : 0
+    );
     res.json(results);
   } catch (error: any) {
     console.error('Error in searchICDCodes:', error);

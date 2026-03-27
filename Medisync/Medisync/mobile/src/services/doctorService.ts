@@ -178,8 +178,11 @@ export const updatePatientMedicalRecord = async (patientId: string, recordId: st
   return response.data;
 };
 
-export const searchICDCodes = async (query: string) => {
+export const searchICDCodes = async (query: string, limit?: number, offset?: number) => {
   const headers = await getAuthHeaders();
-  const response = await axios.get(getApiUrl(`/doctor/icd/search?q=${encodeURIComponent(query)}`), headers);
+  let url = `/doctor/icd/search?q=${encodeURIComponent(query)}`;
+  if (limit) url += `&limit=${limit}`;
+  if (offset) url += `&offset=${offset}`;
+  const response = await axios.get(getApiUrl(url), headers);
   return response.data;
 };

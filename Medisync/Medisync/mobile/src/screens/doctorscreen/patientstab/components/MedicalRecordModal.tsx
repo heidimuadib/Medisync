@@ -322,28 +322,32 @@ export default function MedicalRecordModal({
                 />
               </View>
 
-              <View style={styles.soapGroup}>
-                <Text style={styles.soapLabel}>A: Assessment</Text>
-                <TextInput
-                  style={[styles.input, styles.textAreaSm]}
-                  multiline
-                  placeholder="Clinical assessment or summary diagnosis..."
-                  value={recordData.assessment}
-                  onChangeText={txt => setRecordData({ ...recordData, assessment: txt })}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>A: Assessment</Text>
+                
+                <ICDAutocomplete 
+                  selectedCodes={recordData.diagnosis_icd_codes}
+                  onSelect={(code) => setRecordData(prev => ({ 
+                    ...prev, 
+                    diagnosis_icd_codes: [...prev.diagnosis_icd_codes, code] 
+                  }))}
+                  onRemove={(code) => setRecordData(prev => ({
+                    ...prev,
+                    diagnosis_icd_codes: prev.diagnosis_icd_codes.filter(c => c.code !== code)
+                  }))}
                 />
-              </View>
 
-              <ICDAutocomplete 
-                selectedCodes={recordData.diagnosis_icd_codes}
-                onSelect={(code) => setRecordData(prev => ({ 
-                  ...prev, 
-                  diagnosis_icd_codes: [...prev.diagnosis_icd_codes, code] 
-                }))}
-                onRemove={(code) => setRecordData(prev => ({
-                  ...prev,
-                  diagnosis_icd_codes: prev.diagnosis_icd_codes.filter(c => c.code !== code)
-                }))}
-              />
+                <View style={styles.soapGroup}>
+                  <Text style={styles.label}>Assessment Notes</Text>
+                  <TextInput
+                    style={[styles.input, styles.textArea]}
+                    multiline
+                    placeholder="Clinical judgment, diagnostic summary, and reasoning..."
+                    value={recordData.assessment}
+                    onChangeText={txt => setRecordData({ ...recordData, assessment: txt })}
+                  />
+                </View>
+              </View>
             </View>
 
             {/* Plan Section */}

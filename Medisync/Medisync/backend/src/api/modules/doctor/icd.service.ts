@@ -32,7 +32,6 @@ async function getAccessToken(): Promise<string> {
     });
 
     accessToken = response.data.access_token;
-    // Buffer of 60 seconds before actual expiry
     tokenExpiry = now + (response.data.expires_in - 60) * 1000;
     
     return accessToken!;
@@ -43,9 +42,9 @@ async function getAccessToken(): Promise<string> {
 }
 
 /**
- * Searches for ICD-11 codes based on a query string
+ * Searches for ICD-11 codes via WHO API with custom ranking
  */
-export async function searchICD(query: string) {
+export async function searchICD(query: string, limit: number = 8, offset: number = 0) {
   if (!query || query.length < 2) return [];
 
   try {
@@ -64,21 +63,45 @@ export async function searchICD(query: string) {
       }
     });
 
-    // Process WHO ICD-11 search results
-    // The response has a 'destinationEntities' property with matches
-    if (response.data && response.data.destinationEntities) {
-      return response.data.destinationEntities.map((entity: any) => ({
-        code: entity.theCode || entity.id.split('/').pop(),
-        description: entity.title.replace(/<[^>]*>?/gm, ''), // Remove HTML tags like <b> from title
-        score: entity.score,
-        id: entity.id
-      }));
+    if (!response.data || !response.data.destinationEntities) {
+      return [];
     }
 
-    return [];
+    const rawResults = response.data.destinationEntities.map((entity: any) => ({
+      code: entity.theCode || entity.id.split('/').pop(),
+      description: entity.title.replace(/<[^>]*>?/gm, ''), // Remove HTML tags
+      score: entity.score || 0,
+      id: entity.id
+    }));
+
+    // Perform Custom Ranking
+    // 1. Exact Match (case insensitive)
+    // 2. Starts With
+    // 3. API Score
+    const rankedResults = rawResults.sort((a: any, b: any) => {
+      const aLower = a.description.toLowerCase();
+      const bLower = b.description.toLowerCase();
+      const queryLower = query.toLowerCase();
+
+      // Exact match check
+      const aExact = aLower === queryLower;
+      const bExact = bLower === queryLower;
+      if (aExact && !bExact) return -1;
+      if (!aExact && bExact) return 1;
+
+      // Starts with check
+      const aStarts = aLower.startsWith(queryLower);
+      const bStarts = bLower.startsWith(queryLower);
+      if (aStarts && !bStarts) return -1;
+      if (!aStarts && bStarts) return 1;
+
+      // Fallback to API score
+      return b.score - a.score;
+    });
+
+    return rankedResults.slice(offset, offset + limit);
   } catch (error: any) {
     console.error('Error searching ICD codes:', error.response?.data || error.message);
-    // Return empty array instead of throwing to prevent crashing the UI
     return [];
   }
 }
