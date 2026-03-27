@@ -1,7 +1,7 @@
 import { Router, Request } from 'express';
 import { pool } from '../../src/config/database.js';
 import { protect } from '../../src/api/middleware/auth.middleware.js';
-
+import { socketService } from '../../src/services/socket.service.js';
 const router = Router();
 
 router.get('/low-stock', protect, async (_req, res) => {
@@ -303,6 +303,11 @@ router.post('/receive', protect, async (req, res) => {
     );
 
     await client.query('COMMIT');
+    try {
+      socketService.emitGlobal('inventory:updated', { ts: Date.now() });
+    } catch (socketError) {
+      console.error('Socket emission failed', socketError);
+    }
     res.status(201).json({ receive: updatedHeader.rows[0], items: createdItems });
   } catch (error: any) {
     await client.query('ROLLBACK');

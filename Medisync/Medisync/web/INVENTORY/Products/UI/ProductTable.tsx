@@ -14,18 +14,18 @@ interface ProductTableProps {
 }
 
 const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onReceive, onAdjust, onToggleActive }) => (
-  <TableContainer component={Paper} sx={{ mb: 3, borderRadius: 4, boxShadow: '0 8px 32px rgba(59,130,246,0.10)', background: 'rgba(255,255,255,0.85)', border: '1px solid #e0e7ef' }}>
-    <Table size="small" sx={{ minWidth: 900 }}>
+  <TableContainer component={Paper} sx={{ mb: 3, flex: 1, height: '100%', overflow: 'auto', borderRadius: 4, boxShadow: '0 8px 32px rgba(59,130,246,0.10)', background: 'rgba(255,255,255,0.85)', border: '1px solid #e0e7ef' }}>
+    <Table stickyHeader size="small" sx={{ minWidth: 900 }}>
       <TableHead>
-        <TableRow sx={{ background: 'linear-gradient(90deg, #f0f4ff 0%, #e0e7ef 100%)' }}>
-          <TableCell sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Brand Name</TableCell>
-          <TableCell sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Generic Name</TableCell>
-          <TableCell sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Category</TableCell>
-          <TableCell sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Subcategory</TableCell>
-          <TableCell sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Supplier</TableCell>
-          <TableCell align="right" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Sell Price</TableCell>
-          <TableCell align="center" sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Status</TableCell>
-          <TableCell align="center" width={220} sx={{ fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '1rem', borderBottom: '2px solid #3b82f6' }}>Actions</TableCell>
+        <TableRow>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: 'linear-gradient(90deg, #f0f4ff 0%, #e8f0fe 100%)', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Brand Name</TableCell>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: 'linear-gradient(90deg, #e8f0fe 0%, #e0e7ef 100%)', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Generic Name</TableCell>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Category</TableCell>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Subcategory</TableCell>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Supplier</TableCell>
+          <TableCell align="right" sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Sell Price</TableCell>
+          <TableCell align="center" sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Status</TableCell>
+          <TableCell align="center" width={160} sx={{ position: 'sticky', top: 0, zIndex: 10, background: 'linear-gradient(90deg, #e0e7ef 0%, #dbeafe 100%)', fontWeight: 800, color: '#0f172a', letterSpacing: 1, fontSize: '0.95rem', borderBottom: '2px solid #3b82f6' }}>Actions</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>

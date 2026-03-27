@@ -29,26 +29,29 @@ export default function ActionItemsPanel({ items }: { items: ActionItem[] }) {
 
   return (
     <Paper sx={{ 
-      p: 3, 
+      p: 2.5, 
       borderRadius: '24px', 
       height: '100%', 
+      maxHeight: 450,
+      display: 'flex',
+      flexDirection: 'column',
       boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
       border: '1px solid rgba(226, 232, 240, 0.8)',
       background: 'rgba(255, 255, 255, 0.8)',
       backdropFilter: 'blur(20px)',
     }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
         <Box sx={{ 
-          p: 1.2, 
+          p: 1, 
           borderRadius: 2, 
           bgcolor: 'rgba(239, 68, 68, 0.1)', 
-          mr: 2,
+          mr: 1.5,
           display: 'flex'
         }}>
-          <ErrorOutlineIcon sx={{ color: '#ef4444' }} />
+          <ErrorOutlineIcon sx={{ color: '#ef4444', fontSize: 20 }} />
         </Box>
         <Box>
-          <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e293b' }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>
             Needs Action
           </Typography>
           <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
@@ -63,72 +66,78 @@ export default function ActionItemsPanel({ items }: { items: ActionItem[] }) {
           flexDirection: 'column', 
           alignItems: 'center', 
           justifyContent: 'center',
-          py: 6,
+          py: 4,
+          flex: 1,
           opacity: 0.6
         }}>
-          <Typography variant="body1" sx={{ fontWeight: 600, color: '#475569' }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, color: '#475569' }}>
             All clear! ✨
           </Typography>
-          <Typography variant="body2" sx={{ color: '#64748b' }}>
+          <Typography variant="caption" sx={{ color: '#64748b' }}>
             No critical action items found.
           </Typography>
         </Box>
       ) : (
-        <Stack spacing={2}>
-          {items.map((item, idx) => {
-            const style = getIssueStyle(item.issue);
-            return (
-              <Grow in timeout={500 + (idx * 100)} key={idx}>
-                <Box sx={{ 
-                  p: 2, 
-                  borderRadius: 3, 
-                  bgcolor: '#ffffff',
-                  border: '1px solid #f1f5f9',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  transition: 'all 0.2s',
-                  '&:hover': {
-                    transform: 'translateX(4px)',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-                  }
-                }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Box sx={{ 
-                      width: 40, height: 40, 
-                      borderRadius: '50%', 
-                      bgcolor: style.bg, 
-                      color: style.color,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center'
-                    }}>
-                      {style.icon}
+        <Box sx={{ overflowY: 'auto', flex: 1, pr: 0.5 }}>
+          <Stack spacing={1}>
+            {items.map((item, idx) => {
+              const style = getIssueStyle(item.issue);
+              return (
+                <Grow in timeout={300 + (idx * 50)} key={idx}>
+                  <Box sx={{ 
+                    px: 1.5,
+                    py: 1, 
+                    borderRadius: 2, 
+                    bgcolor: '#ffffff',
+                    border: '1px solid #f1f5f9',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    transition: 'all 0.2s',
+                    '&:hover': {
+                      transform: 'translateX(4px)',
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
+                    }
+                  }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, overflow: 'hidden' }}>
+                      <Box sx={{ 
+                        minWidth: 32, width: 32, height: 32, 
+                        borderRadius: '50%', 
+                        bgcolor: style.bg, 
+                        color: style.color,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center'
+                      }}>
+                        {style.icon}
+                      </Box>
+                      <Box sx={{ overflow: 'hidden' }}>
+                        <Typography noWrap sx={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b', lineHeight: 1.2 }}>
+                          {item.name}
+                        </Typography>
+                        <Typography noWrap variant="caption" sx={{ color: '#64748b', fontWeight: 500, fontSize: '0.7rem' }}>
+                          {item.detail}
+                        </Typography>
+                      </Box>
                     </Box>
-                    <Box>
-                      <Typography sx={{ fontWeight: 700, color: '#1e293b', lineHeight: 1.2 }}>
-                        {item.name}
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
-                        {item.detail}
-                      </Typography>
-                    </Box>
+                    <Chip 
+                      label={item.issue} 
+                      size="small" 
+                      sx={{ 
+                        fontWeight: 800, 
+                        fontSize: '0.65rem',
+                        height: 20,
+                        ml: 1,
+                        bgcolor: style.bg,
+                        color: style.color,
+                        border: `1px solid ${style.color}40`
+                      }} 
+                    />
                   </Box>
-                  <Chip 
-                    label={item.issue} 
-                    size="small" 
-                    sx={{ 
-                      fontWeight: 700, 
-                      fontSize: '0.7rem',
-                      bgcolor: style.bg,
-                      color: style.color,
-                      border: `1px solid ${style.color}40`
-                    }} 
-                  />
-                </Box>
-              </Grow>
-            );
-          })}
-        </Stack>
+                </Grow>
+              );
+            })}
+          </Stack>
+        </Box>
       )}
     </Paper>
   );

@@ -92,30 +92,100 @@ export default function Reports() {
   }, [fetchReport]);
 
   return (
-    <Box sx={{ p: 3, bgcolor: '#f8fafc', minHeight: '100vh' }}>
-      {/* Header */}
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700, color: '#1e293b', mb: 2 }}>
-          Inventory Reports
-        </Typography>
-      </Box>
+    <Box sx={{ bgcolor: '#f0f4f8', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      {/* Sticky Modern Header Container */}
+      <Box sx={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 20,
+        px: 3,
+        pt: 3,
+        pb: 1,
+        background: 'rgba(240, 244, 248, 0.8)',
+        backdropFilter: 'blur(12px)',
+      }}>
+        <Box sx={{
+          px: 3,
+          py: 2,
+          borderRadius: '24px',
+          background: 'rgba(255, 255, 255, 0.7)',
+          backdropFilter: 'blur(20px) saturate(180%)',
+          border: '1px solid rgba(255, 255, 255, 0.5)',
+          boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2
+        }}>
+          {/* Top Row: Title & Export Buttons */}
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Box
+                sx={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 3,
+                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 4px 14px rgba(59, 130, 246, 0.25)',
+                }}
+              >
+                <Analytics sx={{ color: '#fff', fontSize: 24 }} />
+              </Box>
+              <Box>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', lineHeight: 1.2, letterSpacing: '-0.02em' }}>
+                  Inventory Reports
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
+                  Analyze trends and inventory health
+                </Typography>
+              </Box>
+            </Box>
 
-      {/* Report Controls */}
-      <Card sx={{ mb: 4, borderRadius: 3, boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
-        <CardContent sx={{ p: 3 }}>
-          <Grid container spacing={3} alignItems="center">
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <Tooltip title="Export PDF">
+                <IconButton
+                  onClick={() => handleExport('pdf')}
+                  sx={{
+                    bgcolor: 'rgba(239,68,68,0.1)',
+                    borderRadius: 2,
+                    '&:hover': { bgcolor: 'rgba(239,68,68,0.2)' }
+                  }}
+                >
+                  <Download sx={{ color: '#ef4444' }} />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Export Excel">
+                <IconButton
+                  onClick={() => handleExport('excel')}
+                  sx={{
+                    bgcolor: 'rgba(16,185,129,0.1)',
+                    borderRadius: 2,
+                    '&:hover': { bgcolor: 'rgba(16,185,129,0.2)' }
+                  }}
+                >
+                  <Download sx={{ color: '#10b981' }} />
+                </IconButton>
+              </Tooltip>
+            </Box>
+          </Box>
+
+          {/* Bottom Row: Report Controls */}
+          <Grid container spacing={2} alignItems="center">
             <Grid item xs={12} md={3}>
               <TextField
                 label="From Date"
                 type="date"
                 fullWidth
+                size="small"
                 value={dateFrom}
                 onChange={e => setDateFrom(e.target.value)}
                 InputLabelProps={{ shrink: true }}
                 sx={{
                   '& .MuiOutlinedInput-root': {
                     borderRadius: 2,
-                    bgcolor: '#f8fafc'
+                    bgcolor: 'rgba(255, 255, 255, 0.9)'
                   }
                 }}
               />
@@ -125,18 +195,19 @@ export default function Reports() {
                 label="To Date"
                 fullWidth
                 type="date"
+                size="small"
                 value={dateTo}
                 onChange={e => setDateTo(e.target.value)}
                 InputLabelProps={{ shrink: true }}
                 sx={{
                   '& .MuiOutlinedInput-root': {
                     borderRadius: 2,
-                    bgcolor: '#f8fafc'
+                    bgcolor: 'rgba(255, 255, 255, 0.9)'
                   }
                 }}
               />
             </Grid>
-            <Grid item xs={12} md={4}>
+            <Grid item xs={12} md={6}>
               <Button
                 variant="contained"
                 fullWidth
@@ -146,49 +217,25 @@ export default function Reports() {
                   fontWeight: 700,
                   borderRadius: 2,
                   bgcolor: '#3b82f6',
-                  px: 3,
-                  py: 1.5,
-                  boxShadow: '0 4px 20px rgba(59,130,246,0.3)',
+                  py: 1,
+                  boxShadow: '0 4px 14px rgba(59,130,246,0.25)',
                   '&:hover': {
                     bgcolor: '#2563eb',
-                    boxShadow: '0 6px 25px rgba(59,130,246,0.4)'
-                  }
+                    boxShadow: '0 6px 20px rgba(59,130,246,0.35)',
+                    transform: 'translateY(-1px)'
+                  },
+                  transition: 'all 0.2s ease',
                 }}
               >
-                FETCH REPORT
+                GENERATE REPORT
               </Button>
             </Grid>
-            <Grid item xs={12} md={2}>
-              <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
-                <Tooltip title="Export PDF">
-                  <IconButton
-                    onClick={() => handleExport('pdf')}
-                    sx={{
-                      bgcolor: 'rgba(239,68,68,0.1)',
-                      borderRadius: 2,
-                      '&:hover': { bgcolor: 'rgba(239,68,68,0.2)' }
-                    }}
-                  >
-                    <Download sx={{ color: '#ef4444' }} />
-                  </IconButton>
-                </Tooltip>
-                <Tooltip title="Export Excel">
-                  <IconButton
-                    onClick={() => handleExport('excel')}
-                    sx={{
-                      bgcolor: 'rgba(16,185,129,0.1)',
-                      borderRadius: 2,
-                      '&:hover': { bgcolor: 'rgba(16,185,129,0.2)' }
-                    }}
-                  >
-                    <Download sx={{ color: '#10b981' }} />
-                  </IconButton>
-                </Tooltip>
-              </Box>
-            </Grid>
           </Grid>
-        </CardContent>
-      </Card>
+        </Box>
+      </Box>
+
+      {/* Main Scrollable Content */}
+      <Box sx={{ px: 3, pb: 4, pt: 2, flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto', overflowX: 'hidden' }}>
 
       {/* Loading State */}
       {loading && (
@@ -534,49 +581,7 @@ export default function Reports() {
         </Grid>
       )}
 
-      {/* Export Buttons */}
-      {!loading && !error && (
-        <Box sx={{ mt: 4, display: 'flex', gap: 2, justifyContent: 'center' }}>
-          <Button
-            variant="outlined"
-            onClick={() => handleExport('pdf')}
-            startIcon={<Download />}
-            sx={{
-              fontWeight: 700,
-              borderRadius: 2,
-              borderColor: '#3b82f6',
-              color: '#3b82f6',
-              px: 4,
-              py: 1.5,
-              '&:hover': {
-                borderColor: '#2563eb',
-                bgcolor: 'rgba(59,130,246,0.1)'
-              }
-            }}
-          >
-            EXPORT TO PDF
-          </Button>
-          <Button
-            variant="outlined"
-            onClick={() => handleExport('excel')}
-            startIcon={<Download />}
-            sx={{
-              fontWeight: 700,
-              borderRadius: 2,
-              borderColor: '#10b981',
-              color: '#10b981',
-              px: 4,
-              py: 1.5,
-              '&:hover': {
-                borderColor: '#059669',
-                bgcolor: 'rgba(16,185,129,0.1)'
-              }
-            }}
-          >
-            EXPORT TO EXCEL
-          </Button>
-        </Box>
-      )}
+      </Box>
     </Box>
   );
 }

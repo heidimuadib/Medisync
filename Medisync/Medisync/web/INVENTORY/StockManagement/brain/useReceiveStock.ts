@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { useSocket } from '../../../src/context/SocketContext';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
@@ -148,6 +149,17 @@ export function useReceiveStock() {
   useEffect(() => {
     loadReceives();
   }, [loadReceives]);
+
+  const { socket } = useSocket();
+  useEffect(() => {
+    if (!socket) return;
+    socket.on('inventory:updated', () => {
+      loadReceives(true);
+    });
+    return () => {
+      socket.off('inventory:updated');
+    };
+  }, [socket, loadReceives]);
 
   const updateItem = (index: number, patch: Partial<ReceiveItemDraft>) => {
     setItems(prev => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)));

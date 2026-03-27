@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../../../src/services/api';
+import { useSocket } from '../../../src/context/SocketContext';
 
 export interface Product {
   id: string;
@@ -138,6 +139,18 @@ export function useProductList() {
   useEffect(() => { 
     fetchProducts(); 
   }, [fetchProducts]);
+
+  const { socket } = useSocket();
+  useEffect(() => {
+    if (!socket) return;
+    const handleRefresh = () => fetchProducts(true);
+    socket.on('inventory:updated', handleRefresh);
+    socket.on('pos:updated', handleRefresh);
+    return () => {
+      socket.off('inventory:updated', handleRefresh);
+      socket.off('pos:updated', handleRefresh);
+    };
+  }, [socket, fetchProducts]);
 
   return { products, loading, error, categories, subcategories, selectedCategory, setSelectedCategory, selectedSubcategory, setSelectedSubcategory, refetch: fetchProducts, addProduct, updateProduct, receiveStock, adjustStock, deleteProductImage, toggleProductActive };
 }

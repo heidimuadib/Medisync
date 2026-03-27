@@ -38,67 +38,97 @@ export default function ReceiveStock() {
   };
 
   return (
-    <Box sx={{ p: 3, bgcolor: '#f8fafc', minHeight: '100vh' }}>
-      {/* Header */}
-      <Box sx={{ mb: 3 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-          <Box
-            sx={{
-              width: 56,
-              height: 56,
-              borderRadius: 3,
-              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 14px rgba(59, 130, 246, 0.25)',
-            }}
-          >
-            <ReceiptIcon sx={{ color: '#fff', fontSize: 28 }} />
+    <Box sx={{ bgcolor: '#f0f4f8', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      {/* Sticky Modern Header Container */}
+      <Box sx={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 20,
+        px: 3,
+        pt: 3,
+        pb: 1,
+        background: 'rgba(240, 244, 248, 0.8)',
+        backdropFilter: 'blur(12px)',
+      }}>
+        <Box sx={{
+          px: 3,
+          py: 2,
+          borderRadius: '24px',
+          background: 'rgba(255, 255, 255, 0.7)',
+          backdropFilter: 'blur(20px) saturate(180%)',
+          border: '1px solid rgba(255, 255, 255, 0.5)',
+          boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2
+        }}>
+          {/* Top Row: Title & Action Button */}
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Box
+                sx={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 3,
+                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 4px 14px rgba(59, 130, 246, 0.25)',
+                }}
+              >
+                <ReceiptIcon sx={{ color: '#fff', fontSize: 24 }} />
+              </Box>
+              <Box>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', lineHeight: 1.2, letterSpacing: '-0.02em' }}>
+                  Receive Stock
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
+                  Manage stock receiving transactions
+                </Typography>
+              </Box>
+            </Box>
+
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={openModal}
+              sx={{
+                fontWeight: 700,
+                borderRadius: 2,
+                px: 3,
+                py: 1.2,
+                whiteSpace: 'nowrap',
+                background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                boxShadow: '0 4px 14px rgba(59, 130, 246, 0.25)',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #2563eb 0%, #1e40af 100%)',
+                  boxShadow: '0 6px 20px rgba(59, 130, 246, 0.35)',
+                  transform: 'translateY(-1px)',
+                },
+                transition: 'all 0.2s ease',
+              }}
+            >
+              Add New Receiving
+            </Button>
           </Box>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>
-        Receive Stock
-      </Typography>
-            <Typography variant="body2" sx={{ color: '#64748b', mt: 0.5 }}>
-              Manage stock receiving transactions
-            </Typography>
-          </Box>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={openModal}
-            sx={{
-              fontWeight: 700,
-              borderRadius: 2,
-              px: 3,
-              py: 1.5,
-              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-              boxShadow: '0 4px 14px rgba(59, 130, 246, 0.25)',
-              '&:hover': {
-                background: 'linear-gradient(135deg, #2563eb 0%, #1e40af 100%)',
-                boxShadow: '0 6px 20px rgba(59, 130, 246, 0.35)',
-              },
-            }}
-          >
-            Add New Receiving
-          </Button>
+
+          {/* Bottom Row: Filters */}
+          <ReceiveStockFilters
+            filters={filters}
+            onFiltersChange={setFilters}
+            suppliers={suppliers}
+          />
         </Box>
       </Box>
 
-      {/* Filters */}
-      <ReceiveStockFilters
-        filters={filters}
-        onFiltersChange={setFilters}
-        suppliers={suppliers}
-      />
-
-      {/* List */}
-      <ReceiveStockList
-        items={receives}
-        onViewDetails={handleViewDetails}
-        loading={listLoading}
-      />
+      {/* Main Content Area (Scrollable flex) */}
+      <Box sx={{ px: 3, pb: 0, pt: 1, flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <ReceiveStockList
+          items={receives}
+          onViewDetails={handleViewDetails}
+          loading={listLoading}
+        />
 
       {/* Modal */}
       <ReceiveStockModal
@@ -143,6 +173,7 @@ export default function ReceiveStock() {
           setSelectedReceiveId(null);
         }}
       />
+      </Box>
     </Box>
   );
 }

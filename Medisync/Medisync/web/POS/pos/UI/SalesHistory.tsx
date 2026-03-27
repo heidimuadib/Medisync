@@ -31,6 +31,7 @@ import {
   History as HistoryIcon,
 } from '@mui/icons-material';
 import api from '../../../src/services/api';
+import { useSocket } from '../../../src/context/SocketContext';
 import SaleDetailsModal from './SaleDetailsModal';
 
 type Sale = {
@@ -57,6 +58,7 @@ export default function SalesHistory() {
   const [selectedSale, setSelectedSale] = useState<string | null>(null);
   const [filterAnchor, setFilterAnchor] = useState<null | HTMLElement>(null);
   const [exportAnchor, setExportAnchor] = useState<null | HTMLElement>(null);
+  const { socket } = useSocket();
 
   const fetchSales = async () => {
     setLoading(true);
@@ -84,6 +86,21 @@ export default function SalesHistory() {
   useEffect(() => {
     fetchSales();
   }, [page, rowsPerPage]);
+
+  // Real-time: auto-refresh sales list when a new POS transaction completes
+  useEffect(() => {
+    if (!socket) return;
+    const handleRefresh = () => {
+      console.log('Real-time sales history refresh triggered');
+      fetchSales();
+    };
+    socket.on('pos:updated', handleRefresh);
+    socket.on('inventory:updated', handleRefresh);
+    return () => {
+      socket.off('pos:updated', handleRefresh);
+      socket.off('inventory:updated', handleRefresh);
+    };
+  }, [socket, page, rowsPerPage, searchTerm, startDate, endDate]);
 
   const handleSearch = () => {
     setPage(0);

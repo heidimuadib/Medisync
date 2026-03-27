@@ -16,7 +16,7 @@ interface ProductListToolbarProps {
 }
 
 const ProductListToolbar: React.FC<ProductListToolbarProps> = ({ search, setSearch, onAdd, onSearch, categories, selectedCategoryId, setSelectedCategoryId, subcategories, selectedSubcategoryId, setSelectedSubcategoryId }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, gap: 2 }}>
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
     <TextField
       size="small"
       variant="outlined"
@@ -24,7 +24,7 @@ const ProductListToolbar: React.FC<ProductListToolbarProps> = ({ search, setSear
       value={search}
       onChange={e => setSearch(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter') onSearch(); }}
-      sx={{ flex: 1 }}
+      sx={{ flex: 1, minWidth: 200 }}
     />
     <TextField
       select
@@ -32,7 +32,7 @@ const ProductListToolbar: React.FC<ProductListToolbarProps> = ({ search, setSear
       label="Category"
       value={selectedCategoryId}
       onChange={e => setSelectedCategoryId(e.target.value)}
-      sx={{ minWidth: 200 }}
+      sx={{ minWidth: 150 }}
     >
       <MenuItem value="">All</MenuItem>
       {categories.map(c => (
@@ -45,7 +45,7 @@ const ProductListToolbar: React.FC<ProductListToolbarProps> = ({ search, setSear
       label="Subcategory"
       value={selectedSubcategoryId}
       onChange={e => setSelectedSubcategoryId(e.target.value)}
-      sx={{ minWidth: 220 }}
+      sx={{ minWidth: 150 }}
       disabled={!selectedCategoryId}
     >
       <MenuItem value="">All</MenuItem>
@@ -58,9 +58,9 @@ const ProductListToolbar: React.FC<ProductListToolbarProps> = ({ search, setSear
       color="primary"
       startIcon={<AddIcon />}
       onClick={onAdd}
-      sx={{ fontWeight: 700, borderRadius: 2 }}
+      sx={{ fontWeight: 700, borderRadius: 2, whiteSpace: 'nowrap' }}
     >
-      + Add New Item
+      + Add Item
     </Button>
   </Box>
 );

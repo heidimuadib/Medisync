@@ -104,31 +104,68 @@ export default function ProductList() {
   }, [adjustFor, adjustStock]);
 
   return (
-    <Box sx={{ p: 3, bgcolor: '#f8fafc', minHeight: '100vh' }}>
-      <Typography variant="h4" sx={{ fontWeight: 700, color: '#1e293b', mb: 3 }}>
-        Inventory List
-      </Typography>
-      <ProductListToolbar
-        search={search}
-        setSearch={setSearch}
-        onAdd={handleAdd}
-        onSearch={handleSearch}
-        categories={categories.map(c => ({ id: c, name: c }))}
-        selectedCategoryId={selectedCategory}
-        setSelectedCategoryId={setSelectedCategory}
-        subcategories={subcategories.map(s => ({ id: s, name: s }))}
-        selectedSubcategoryId={selectedSubcategory}
-        setSelectedSubcategoryId={setSelectedSubcategory}
-      />
-      <ProductTable
-        products={products}
-        onEdit={handleEdit}
-        onReceive={handleReceive}
-        onAdjust={handleAdjust}
-        onToggleActive={handleToggleActive}
-      />
-      {loading && <Typography variant="body2">Loading...</Typography>}
-      {error && <Typography color="error" variant="body2">{error}</Typography>}
+    <Box sx={{ bgcolor: '#f0f4f8', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      {/* Sticky Modern Header Container */}
+      <Box sx={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 20,
+        px: 3,
+        pt: 3,
+        pb: 1,
+        background: 'rgba(240, 244, 248, 0.8)',
+        backdropFilter: 'blur(12px)',
+      }}>
+        <Box sx={{
+          px: 3,
+          py: 1.5,
+          borderRadius: '24px',
+          background: 'rgba(255, 255, 255, 0.7)',
+          backdropFilter: 'blur(20px) saturate(180%)',
+          border: '1px solid rgba(255, 255, 255, 0.5)',
+          boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 2
+        }}>
+          <Typography variant="h5" sx={{ 
+            fontWeight: 800, 
+            color: '#1e293b', 
+            letterSpacing: '-0.02em',
+            ml: 1
+          }}>
+            Inventory Products
+          </Typography>
+          <Box sx={{ flex: 1, display: 'flex', justifyContent: 'flex-end' }}>
+            <ProductListToolbar
+              search={search}
+              setSearch={setSearch}
+              onAdd={handleAdd}
+              onSearch={handleSearch}
+              categories={categories.map(c => ({ id: c, name: c }))}
+              selectedCategoryId={selectedCategory}
+              setSelectedCategoryId={setSelectedCategory}
+              subcategories={subcategories.map(s => ({ id: s, name: s }))}
+              selectedSubcategoryId={selectedSubcategory}
+              setSelectedSubcategoryId={setSelectedSubcategory}
+            />
+          </Box>
+        </Box>
+      </Box>
+
+      {/* Scrollable Products Table Area */}
+      <Box sx={{ px: 3, pb: 0, pt: 1, flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <ProductTable
+          products={products}
+          onEdit={handleEdit}
+          onReceive={handleReceive}
+          onAdjust={handleAdjust}
+          onToggleActive={handleToggleActive}
+        />
+        {loading && <Typography variant="body2" sx={{ mt: 2 }}>Loading...</Typography>}
+        {error && <Typography color="error" variant="body2" sx={{ mt: 2 }}>{error}</Typography>}
+      </Box>
 
       <AddEditProductModal 
         open={showAdd} 

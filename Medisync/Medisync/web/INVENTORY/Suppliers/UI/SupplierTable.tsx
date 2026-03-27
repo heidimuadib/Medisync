@@ -30,35 +30,26 @@ const SupplierTable: React.FC<SupplierTableProps> = ({ suppliers, onEdit, onTogg
     component={Paper}
     sx={{
       borderRadius: 4,
+      flex: 1,
+      height: '100%',
+      overflow: 'auto',
+      mb: 3,
       boxShadow: '0 8px 32px rgba(59,130,246,0.10)',
-      background: 'rgba(255,255,255,0.95)',
+      background: 'rgba(255,255,255,0.85)',
       backdropFilter: 'blur(20px)',
-      border: '1px solid rgba(59,130,246,0.10)',
-      overflow: 'hidden',
+      border: '1px solid #e0e7ef',
     }}
   >
-    <Table size="medium">
+    <Table stickyHeader size="small">
       <TableHead>
-        <TableRow
-          sx={{
-            background: 'linear-gradient(90deg, #f0f4ff 0%, #e0e7ef 100%)',
-            '& .MuiTableCell-head': {
-              fontWeight: 800,
-              color: '#0f172a',
-              letterSpacing: 0.5,
-              fontSize: '0.875rem',
-              borderBottom: '2px solid #3b82f6',
-              py: 2,
-            },
-          }}
-        >
-          <TableCell>Supplier Name</TableCell>
-          <TableCell>Contact Person</TableCell>
-          <TableCell>Phone Number</TableCell>
-          <TableCell>Email</TableCell>
-          <TableCell>Address</TableCell>
-          <TableCell align="center">Status</TableCell>
-          <TableCell align="center">Actions</TableCell>
+        <TableRow>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: 'linear-gradient(90deg, #f0f4ff 0%, #e8f0fe 100%)', fontWeight: 800, color: '#0f172a', letterSpacing: 0.5, fontSize: '0.875rem', borderBottom: '2px solid #3b82f6', py: 1.5 }}>Supplier Name</TableCell>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: 'linear-gradient(90deg, #e8f0fe 0%, #e0e7ef 100%)', fontWeight: 800, color: '#0f172a', letterSpacing: 0.5, fontSize: '0.875rem', borderBottom: '2px solid #3b82f6', py: 1.5 }}>Contact Person</TableCell>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 0.5, fontSize: '0.875rem', borderBottom: '2px solid #3b82f6', py: 1.5 }}>Phone Number</TableCell>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 0.5, fontSize: '0.875rem', borderBottom: '2px solid #3b82f6', py: 1.5 }}>Email</TableCell>
+          <TableCell sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 0.5, fontSize: '0.875rem', borderBottom: '2px solid #3b82f6', py: 1.5 }}>Address</TableCell>
+          <TableCell align="center" sx={{ position: 'sticky', top: 0, zIndex: 10, background: '#e0e7ef', fontWeight: 800, color: '#0f172a', letterSpacing: 0.5, fontSize: '0.875rem', borderBottom: '2px solid #3b82f6', py: 1.5 }}>Status</TableCell>
+          <TableCell align="center" sx={{ position: 'sticky', top: 0, zIndex: 10, background: 'linear-gradient(90deg, #e0e7ef 0%, #dbeafe 100%)', fontWeight: 800, color: '#0f172a', letterSpacing: 0.5, fontSize: '0.875rem', borderBottom: '2px solid #3b82f6', py: 1.5 }}>Actions</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>

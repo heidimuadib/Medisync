@@ -1,4 +1,5 @@
 import { pool } from '../../src/config/database.js';
+import { socketService } from '../../src/services/socket.service.js';
 
 // Service functions for POS business logic
 export function searchProductsService(query: string) {
@@ -261,6 +262,12 @@ export async function processPaymentService(transaction: any) {
     }
     
     await client.query('COMMIT');
+    try {
+      socketService.emitGlobal('inventory:updated', { ts: Date.now() });
+      socketService.emitGlobal('pos:updated', { ts: Date.now() });
+    } catch (socketError) {
+      console.error('Socket emission failed', socketError);
+    }
     return { success: true, saleId };
   } catch (err) {
     await client.query('ROLLBACK');

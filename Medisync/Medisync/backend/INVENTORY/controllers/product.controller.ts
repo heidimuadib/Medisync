@@ -36,6 +36,7 @@ export const createProduct = async (req: Request, res: Response) => {
         // Emit socket event for real-time product updates
         if (io) {
           io.emit('product:created', product);
+          io.emit('inventory:updated', { type: 'product', action: 'create', data: product });
         }
 
         res.status(201).json(product);
@@ -107,6 +108,7 @@ export const updateProduct = async (req: Request, res: Response) => {
         // Emit socket event for real-time product updates
         if (io) {
           io.emit('product:updated', updated);
+          io.emit('inventory:updated', { type: 'product', action: 'update', data: updated });
         }
 
         res.json(updated);
@@ -122,6 +124,9 @@ export const updateProduct = async (req: Request, res: Response) => {
 export const deleteProduct = async (req: Request, res: Response) => {
   try {
     await ProductModel.deleteProduct(req.params.id);
+    if (io) {
+      io.emit('inventory:updated', { type: 'product', action: 'delete', id: req.params.id });
+    }
     res.status(204).send();
   } catch (error: any) {
     res.status(500).json({ message: 'Failed to delete product', error: error.message });

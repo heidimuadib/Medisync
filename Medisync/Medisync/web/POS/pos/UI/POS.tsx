@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import {
   Box,
   Grid,
@@ -55,6 +55,29 @@ export default function POS() {
   const { user, logout } = useAuth();
   const { socket } = useSocket();
 
+  // Fetch suppliers from Inventory API for dynamic dropdown
+  const [apiSuppliers, setApiSuppliers] = useState<Array<{ id: string; name: string }>>([]);
+  const fetchSuppliers = useCallback(async () => {
+    try {
+      const res = await api.get('/inventory/suppliers');
+      setApiSuppliers(Array.isArray(res.data) ? res.data : []);
+    } catch (e) {
+      console.error('Failed to load suppliers for POS:', e);
+    }
+  }, []);
+  useEffect(() => { fetchSuppliers(); }, [fetchSuppliers]);
+  // Real-time: refresh suppliers when inventory changes
+  useEffect(() => {
+    if (!socket) return;
+    const handleRefresh = () => fetchSuppliers();
+    socket.on('inventory:updated', handleRefresh);
+    socket.on('pos:updated', handleRefresh);
+    return () => {
+      socket.off('inventory:updated', handleRefresh);
+      socket.off('pos:updated', handleRefresh);
+    };
+  }, [socket, fetchSuppliers]);
+
   // Navigation tabs
   const navigationTabs = [
     { id: 'pos', label: 'POS', icon: <POSIcon /> },
@@ -67,37 +90,30 @@ export default function POS() {
   const dynamicCategories = uniq(products.map((p) => p.category).filter(Boolean)).map((cat: string) => ({ id: cat, name: cat }));
   const allCategories = [{ id: 'all', name: 'All Products' }, ...dynamicCategories];
 
-  // Dynamically generate suppliers from products table
-  const dynamicSuppliers = uniq(products.map((p) => p.supplier).filter(Boolean)).filter((supplier): supplier is string => Boolean(supplier)).map((supplier) => ({ id: supplier, name: supplier }));
-
 
   // Listen for real-time product updates via Socket.IO
   useEffect(() => {
     if (!socket) return;
 
-    const handleProductCreated = (product: Product) => {
-      refetch(); // Refresh the product list
+    const handleRefresh = () => {
+      console.log('Real-time inventory update received in POS');
+      refetch(true);
     };
 
-    const handleProductUpdated = (product: Product) => {
-      refetch(); // Refresh the product list
-    };
-
-    const handleStockUpdated = (data: { productId: string }) => {
-      // Refresh product list when stock is updated after payment
-      refetch();
-    };
-
-    // Listen for product events
-    socket.on('product:created', handleProductCreated);
-    socket.on('product:updated', handleProductUpdated);
-    socket.on('product:stock_updated', handleStockUpdated);
+    // Listen for events that should trigger a product list refresh
+    socket.on('product:created', handleRefresh);
+    socket.on('product:updated', handleRefresh);
+    socket.on('product:stock_updated', handleRefresh);
+    socket.on('inventory:updated', handleRefresh);
+    socket.on('pos:updated', handleRefresh);
 
     // Cleanup listeners on unmount
     return () => {
-      socket.off('product:created', handleProductCreated);
-      socket.off('product:updated', handleProductUpdated);
-      socket.off('product:stock_updated', handleStockUpdated);
+      socket.off('product:created', handleRefresh);
+      socket.off('product:updated', handleRefresh);
+      socket.off('product:stock_updated', handleRefresh);
+      socket.off('inventory:updated', handleRefresh);
+      socket.off('pos:updated', handleRefresh);
     };
   }, [socket, refetch]);
 
@@ -182,6 +198,7 @@ export default function POS() {
     const realTimeStock = getRealTimeStock(product);
     const stockMatch = stockFilter === 'all' ||
       (stockFilter === 'in-stock' && realTimeStock > product.reorder_point) ||
+      (stockFilter === 'low-stock' && realTimeStock > 0 && realTimeStock <= product.reorder_point) ||
       (stockFilter === 'out-of-stock' && realTimeStock <= 0);
 
     // Supplier filter
@@ -265,7 +282,7 @@ export default function POS() {
         items: getCartItems()
       };
       await api.post('/pos/transactions/pay', payload);
-      await refetch(); // Ensure product list is refreshed with new stock
+      await refetch(true); // Force refresh product list with updated stock counts
       setCart({});
       setShowPayment(false);
       // Optionally show a receipt/confirmation here
@@ -555,8 +572,8 @@ export default function POS() {
                       }}
                     >
                       <MenuItem value="all" sx={{ color: '#1e293b' }}>All Suppliers</MenuItem>
-                      {dynamicSuppliers.map((supplier) => (
-                        <MenuItem key={supplier.id} value={supplier.id} sx={{ color: '#1e293b' }}>
+                      {apiSuppliers.map((supplier) => (
+                        <MenuItem key={supplier.id} value={supplier.name} sx={{ color: '#1e293b' }}>
                           {supplier.name}
                         </MenuItem>
                       ))}
@@ -582,8 +599,9 @@ export default function POS() {
                       }}
                     >
                       <MenuItem value="all" sx={{ color: '#1e293b' }}>All Stock</MenuItem>
-                      <MenuItem value="in-stock" sx={{ color: '#1e293b' }}>In Stock</MenuItem>
-                      <MenuItem value="out-of-stock" sx={{ color: '#1e293b' }}>Out of Stock</MenuItem>
+                      <MenuItem value="in-stock" sx={{ color: '#10b981' }}>In Stock</MenuItem>
+                      <MenuItem value="low-stock" sx={{ color: '#f59e0b' }}>Low Stock</MenuItem>
+                      <MenuItem value="out-of-stock" sx={{ color: '#ef4444' }}>Out of Stock</MenuItem>
                     </Select>
                   </FormControl>
                 </Box>

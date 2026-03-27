@@ -1,5 +1,6 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import api from '../../../src/services/api';
+import { useSocket } from '../../../src/context/SocketContext';
 
 export interface ActionItem {
   name: string;
@@ -18,6 +19,7 @@ export interface RecentOrder {
 }
 
 export function useInventoryDashboard() {
+  const { socket } = useSocket();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -57,17 +59,28 @@ export function useInventoryDashboard() {
     }
   }, []);
 
-  // Initial fetch and periodic refresh
+  // Initial fetch and real-time listeners
   useEffect(() => { 
     fetchDashboardData(false);
     
-    // Auto-refresh every 15 seconds to keep it dynamic
+    // Listen for real-time updates
+    if (socket) {
+      socket.on('inventory:updated', () => {
+        console.log('Real-time dashboard update triggered');
+        fetchDashboardData(true);
+      });
+    }
+
+    // Auto-refresh every 15 seconds (fallback)
     const timer = setInterval(() => {
       fetchDashboardData(true);
     }, 15000);
     
-    return () => clearInterval(timer);
-  }, [fetchDashboardData]);
+    return () => {
+      if (socket) socket.off('inventory:updated');
+      clearInterval(timer);
+    };
+  }, [fetchDashboardData, socket]);
 
   return { 
     loading, 
