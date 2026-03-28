@@ -1168,7 +1168,7 @@ export default function MedicalRecordModal({
             </View>
 
             {/* Read-Only History Section */}
-            {recordHistory && recordHistory.length > 0 && (
+            {(recordHistory && recordHistory.length > 0) ? (
               <View style={[styles.section, { backgroundColor: '#f8fafc', borderTopWidth: 4, borderTopColor: '#e2e8f0', paddingBottom: 30 }]}>
                 <View style={styles.row}>
                   <MaterialIcons name="history" size={20} color="#64748b" style={{ marginRight: 8, marginTop: -2 }} />
@@ -1213,7 +1213,7 @@ export default function MedicalRecordModal({
                       </View>
                     ) : null}
 
-                     {historyRecord.plan_medications || historyRecord.plan_instructions ? (
+                     {(historyRecord.plan_medications || historyRecord.plan_instructions) ? (
                       <View style={{ marginBottom: 10 }}>
                         <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '800', marginBottom: 2 }}>PLAN & MANAGEMENT</Text>
                         <Text style={{ fontSize: 14, color: '#475569', lineHeight: 20 }}>
@@ -1224,7 +1224,7 @@ export default function MedicalRecordModal({
                   </View>
                 ))}
               </View>
-            )}
+            ) : null}
 
             <View style={{ height: 100 }} />
           </ScrollView>

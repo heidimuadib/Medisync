@@ -1092,7 +1092,7 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
       const caseTitle = chief_complaint || diagnosis || 'Initial Clinical Consultation';
       const caseResult = await client.query(
         `INSERT INTO medical_cases (patient_id, created_by, title) VALUES ($1, $2, $3) RETURNING case_id`,
-        [patientId, actualDoctorId, caseTitle]
+        [patientId, doctorUserId, caseTitle]
       );
       currentCaseId = caseResult.rows[0].case_id;
     }
