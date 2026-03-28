@@ -25,6 +25,7 @@ import { useMedicalRecords } from './hooks/useMedicalRecords';
 import PatientCard from './components/PatientCard';
 import MedicalRecordCard from './components/MedicalRecordCard';
 import MedicalRecordModal from './components/MedicalRecordModal';
+import MedicalRecordDetailsModal from './components/MedicalRecordDetailsModal';
 import PatientDetailsModal from './components/PatientDetailsModal';
 import { formatDate } from './utils/date.utils';
 import type { Patient } from './types/patient.types';
@@ -40,6 +41,7 @@ export default function PatientListScreen() {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedPatientForDetails, setSelectedPatientForDetails] = useState<Patient | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<MedicalRecord | null>(null);
+  const [showRecordDetailsModal, setShowRecordDetailsModal] = useState(false);
 
   const accountRole = user?.role === 'STAFF' ? 'staff' : 'doctor';
   const {
@@ -100,16 +102,6 @@ export default function PatientListScreen() {
     }
   }, [navigation, user]);
 
-  const handlePatientSelect = useCallback((patient: Patient) => {
-    if (user?.role === 'DOCTOR') {
-      // Direct synchronous state update for instant UI response
-      setSelectedPatient(patient);
-      setSearchQuery('');
-    } else {
-      (navigation as any).navigate('StaffPatientVitals', { patient });
-    }
-  }, [navigation, user]);
-
   const handleSearchChange = (text: string) => {
     setSearchQuery(text);
   };
@@ -139,15 +131,22 @@ export default function PatientListScreen() {
     setShowDetailsModal(true);
   };
 
-  const handleMedicalRecordsPress = (patient: Patient) => {
-    // Navigate to medical records for this patient
-    handlePatientSelect(patient);
-  };
+  const handlePatientSelect = useCallback((patient: Patient) => {
+    // Only doctors navigate to the history list
+    if (user?.role === 'DOCTOR') {
+      setSelectedPatient(patient);
+      setSearchQuery('');
+    }
+  }, [user?.role]);
 
   const handleRecordPress = useCallback((record: MedicalRecord) => {
-    setSelectedRecord(null);
-    setShowAddModal(true);
-  }, []);
+    setSelectedRecord(record);
+    if (user?.role === 'DOCTOR') {
+      setShowAddModal(true);
+    } else {
+      setShowRecordDetailsModal(true);
+    }
+  }, [user?.role]);
 
 
   const renderPatientCard = useCallback(({ item }: { item: Patient }) => (
@@ -155,10 +154,10 @@ export default function PatientListScreen() {
       patient={item}
       onPress={handlePatientSelect}
       onDetailsPress={handleDetailsPress}
-      onMedicalRecordsPress={user?.role === 'DOCTOR' ? handleMedicalRecordsPress : undefined}
+      onMedicalRecordsPress={user?.role === 'DOCTOR' ? handlePatientSelect : undefined}
       onVitalsPress={user?.role === 'STAFF' ? handleVitalsPress : undefined}
     />
-  ), [handlePatientSelect, handleDetailsPress, handleMedicalRecordsPress, handleVitalsPress, user]);
+  ), [handlePatientSelect, handleDetailsPress, handleVitalsPress, user]);
 
   const listContentPadding = accountRole === 'staff'
     ? { paddingTop: 4, paddingBottom: 6 }
@@ -199,7 +198,9 @@ export default function PatientListScreen() {
                 </View>
                 <View style={styles.headerContent}>
                   <Text style={styles.headerTitle}>Patients</Text>
-                  <Text style={styles.headerSubtitle}>Select a patient to view their medical records</Text>
+                  <Text style={styles.headerSubtitle}>
+                    {user?.role === 'DOCTOR' ? 'Select a patient to view their medical records' : 'Select a patient to view their vitals'}
+                  </Text>
                 </View>
               </View>
             </View>
@@ -264,8 +265,8 @@ export default function PatientListScreen() {
             )}
           </View>
 
-          {/* Medical Records View (Doctor only) - Keep mounted but hidden when viewing patients */}
-          {user?.role === 'DOCTOR' && (
+          {/* Medical Records View (Doctor & Staff) - Keep mounted but hidden when viewing patients */}
+          {(user?.role === 'DOCTOR' || user?.role === 'STAFF') && (
             <View style={[
               styles.viewContainer,
               !selectedPatient && { opacity: 0, pointerEvents: 'none' as const, position: 'absolute' as const, zIndex: -1 }
@@ -290,14 +291,19 @@ export default function PatientListScreen() {
                     <Text style={styles.headerSubtitle}>Medical Records</Text>
                   </View>
                 </View>
-                <TouchableOpacity
-                  style={styles.addButton}
-                  onPress={() => setShowAddModal(true)}
-                  activeOpacity={0.8}
-                >
-                  <MaterialIcons name="add" size={18} color="#ffffff" />
-                  <Text style={styles.addButtonText}>Add</Text>
-                </TouchableOpacity>
+                {user?.role === 'DOCTOR' && (
+                  <TouchableOpacity
+                    style={styles.addButton}
+                    onPress={() => {
+                      setSelectedRecord(null);
+                      setShowAddModal(true);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <MaterialIcons name="add" size={18} color="#ffffff" />
+                    <Text style={styles.addButtonText}>Add</Text>
+                  </TouchableOpacity>
+                )}
               </View>
 
               <View style={styles.searchContainer}>
@@ -357,10 +363,13 @@ export default function PatientListScreen() {
                         <Text style={styles.emptyStateText}>
                           {searchQuery ? 'No records match your search.' : 'No medical records found for this patient.'}
                         </Text>
-                        {!searchQuery && (
+                        {!searchQuery && user?.role === 'DOCTOR' && (
                           <TouchableOpacity
                             style={styles.emptyStateButton}
-                            onPress={() => setShowAddModal(true)}
+                            onPress={() => {
+                              setSelectedRecord(null);
+                              setShowAddModal(true);
+                            }}
                           >
                             <Text style={styles.emptyStateButtonText}>Add First Record</Text>
                           </TouchableOpacity>
@@ -386,17 +395,36 @@ export default function PatientListScreen() {
                   }
                 />
               )}
-              <MedicalRecordModal
-                visible={showAddModal}
-                onClose={() => {
-                  setShowAddModal(false);
-                  setSelectedRecord(null);
-                }}
-                onSubmit={handleAddRecord}
-                submitting={submitting}
-                patient={selectedPatient}
-                initialData={selectedRecord || undefined}
-              />
+              {user?.role === 'DOCTOR' && (
+                <MedicalRecordModal
+                  visible={showAddModal}
+                  onClose={() => {
+                    setShowAddModal(false);
+                    setSelectedRecord(null);
+                  }}
+                  onSubmit={handleAddRecord}
+                  submitting={submitting}
+                  patient={selectedPatient}
+                  initialData={selectedRecord || undefined}
+                />
+              )}
+              {user?.role === 'DOCTOR' && (
+                <MedicalRecordDetailsModal
+                  visible={showRecordDetailsModal}
+                  record={selectedRecord}
+                  patient={selectedPatient ? {
+                    firstName: selectedPatient.firstName || '',
+                    lastName: selectedPatient.lastName || '',
+                    dateOfBirth: selectedPatient.dateOfBirth || '',
+                    address: selectedPatient.address || '',
+                  } : undefined}
+                  onClose={() => {
+                    setShowRecordDetailsModal(false);
+                    setSelectedRecord(null);
+                  }}
+                  onDocumentPress={openDocument}
+                />
+              )}
             </View>
           )}
 

@@ -73,7 +73,7 @@ interface MedicalRecordModalProps {
   onSubmit: (recordData: any, files: any[]) => Promise<void>;
   submitting: boolean;
   patient?: any;
-  initialData?: Partial<MedicalRecordData>;
+  initialData?: Partial<MedicalRecordData> & { record_id?: string; attachment_urls?: string[]; document_url?: string };
 }
 
 export default function MedicalRecordModal({
@@ -164,6 +164,36 @@ export default function MedicalRecordModal({
     };
   }, [socket, visible, patient?.id]);
 
+  // Initialize form with defaults (Always empty for clinical fields as per rule)
+  useEffect(() => {
+    if (visible) {
+      // Form always starts empty for clinical fields.
+      // We only maintain the doctor_id and default visit info.
+      const isEditing = !!initialData?.record_id;
+      setEditingRecordId(initialData?.record_id || null);
+      
+      setRecordData(prev => ({
+        ...prev,
+        record_id: initialData?.record_id || '', // Maintain the ID for threading
+        doctor_id: user?.id || '',
+        visit_date: dayjs().format('YYYY-MM-DD'),
+        visit_time: dayjs().format('hh:mm A'),
+        chief_complaint: '',
+        subjective: '',
+        objective: '',
+        assessment: '',
+        plan_diagnostics: '',
+        plan_medications: '',
+        plan_instructions: '',
+        plan_notes: '',
+        diagnosis_icd_codes: [],
+        vitals: prev.vitals, // Keep vitals from staff entry
+        follow_up_date: '',
+        attachments: [],
+      }));
+    }
+  }, [visible, user?.id, initialData]);
+
   const doctorFullName = user?.first_name ? `DR. ${user.first_name.toUpperCase()} ${user.last_name ? user.last_name.toUpperCase() : ''}`.trim() : 'DR. JONAH CHRISTI MIÑOZA-ANCOG';
   const doctorSpecialization = user?.specialization || 'Diplomate , Family and Community Medicine';
 
@@ -174,7 +204,7 @@ export default function MedicalRecordModal({
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (visible && patient?.id && !initialData) {
+    if (visible && patient?.id) {
       const loadHistory = async () => {
         setLoadingHistory(true);
         try {

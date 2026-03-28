@@ -156,7 +156,10 @@ export default function MedicalRecordDetailsModal({
                     <TouchableOpacity 
                       key={idx} 
                       style={styles.attachmentItem}
-                      onPress={() => Linking.openURL(url)}
+                      onPress={() => {
+                        if (onDocumentPress) onDocumentPress(url);
+                        else Linking.openURL(url);
+                      }}
                     >
                       <MaterialIcons name="description" size={20} color="#3b82f6" />
                       <Text style={styles.attachmentLink} numberOfLines={1}>
@@ -173,7 +176,11 @@ export default function MedicalRecordDetailsModal({
             {!(record.attachment_urls && record.attachment_urls.length > 0) && (record as any).document_url && (
               <TouchableOpacity 
                 style={styles.legacyDocBtn}
-                onPress={() => Linking.openURL((record as any).document_url)}
+                onPress={() => {
+                  const url = (record as any).document_url;
+                  if (onDocumentPress) onDocumentPress(url);
+                  else Linking.openURL(url);
+                }}
               >
                 <MaterialIcons name="description" size={20} color="#3b82f6" />
                 <Text style={styles.legacyDocText}>View Attached Document</Text>

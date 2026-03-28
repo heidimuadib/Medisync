@@ -184,15 +184,13 @@ export function useMedicalRecords(patientId?: string) {
     }
   }, [fetchRecords]);
 
-  // Instant state clear when patientId becomes null (useLayoutEffect runs synchronously before paint)
+  // Instant state clear when patientId changes
   useLayoutEffect(() => {
-    if (!patientId) {
-      // Clear records immediately before paint for instant UI response
-      setMedicalRecords([]);
-      setCurrentPage(1);
-      setHasMore(true);
-      setInitialFetchComplete(false);
-    }
+    // Clear records immediately whenever patientId changes (including to null)
+    setMedicalRecords([]);
+    setCurrentPage(1);
+    setHasMore(true);
+    setInitialFetchComplete(false);
   }, [patientId]);
 
   // Auto-fetch when patientId changes (only when patient is selected)

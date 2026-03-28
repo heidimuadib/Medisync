@@ -1145,6 +1145,7 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
       plan_diagnostics, plan_medications, plan_instructions, plan_notes,
       diagnosis, diagnosis_icd_codes,
       treatment_prescription, lab_requests, notes,
+      vitals,
       follow_up_date
     } = req.body;
     
@@ -1175,9 +1176,38 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
       newAttachmentUrls.push(req.file.path);
     }
 
+    let vitalsId = null;
+    let parsedVitals = vitals;
+    if (typeof vitals === 'string') {
+      try { parsedVitals = JSON.parse(vitals); } catch (e) { parsedVitals = null; }
+    }
+    
+    if (parsedVitals && Object.keys(parsedVitals).length > 0) {
+      const vitalsResult = await client.query(
+        `INSERT INTO patient_vitals (
+          patient_id, recorded_by_user_id, weight_kg, height_cm, systolic_bp, diastolic_bp, 
+          temperature_c, heart_rate_bpm, respiratory_rate_bpm, oxygen_saturation_pct, 
+          pain_scale, blood_glucose, notes
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+        [
+          patientId, doctorUserId, parsedVitals.weight_kg || null, parsedVitals.height_cm || null, 
+          parsedVitals.systolic_bp || null, parsedVitals.diastolic_bp || null, parsedVitals.temperature_c || null, 
+          parsedVitals.heart_rate_bpm || null, parsedVitals.respiratory_rate_bpm || null, 
+          parsedVitals.oxygen_saturation_pct || null, parsedVitals.pain_scale || null, 
+          parsedVitals.blood_glucose || null, parsedVitals.notes || null
+        ]
+      );
+      vitalsId = vitalsResult.rows[0].id;
+    }
+
     const updateFields = [] as string[]; 
     const updateValues = [] as any[]; 
     let paramCount = 1;
+
+    if (vitalsId) {
+      updateFields.push(`vitals_id = $${paramCount++}`);
+      updateValues.push(vitalsId);
+    }
 
     const fields = {
       chief_complaint, subjective, objective, assessment,
@@ -1186,10 +1216,25 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
       follow_up_date
     };
 
+    const clinicalFields = [
+      'chief_complaint', 'subjective', 'objective', 'assessment',
+      'plan_diagnostics', 'plan_medications', 'plan_instructions', 'plan_notes'
+    ];
+
     Object.entries(fields).forEach(([key, value]) => {
-      if (value !== undefined) {
-        updateFields.push(`${key} = $${paramCount++}`);
-        updateValues.push(value);
+      if (value !== undefined && value !== null && value !== '') {
+        if (clinicalFields.includes(key)) {
+          // Append with timestamp for threading logic
+          const timestamp = new Date().toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+          updateFields.push(`${key} = CASE 
+            WHEN ${key} IS NULL OR ${key} = '' THEN $${paramCount++}
+            ELSE ${key} || E'\\n\\n' || '[' || '${timestamp}' || ']\\n' || $${paramCount++}
+          END`);
+          updateValues.push(value, value);
+        } else {
+          updateFields.push(`${key} = $${paramCount++}`);
+          updateValues.push(value);
+        }
       }
     });
 
