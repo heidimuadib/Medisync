@@ -55,6 +55,7 @@ export interface MedicalRecord {
   vitals_id?: string;
   follow_up_date?: string;
   follow_up_appointment_id?: string;
+  parent_record_id?: string;
   created_at: string;
   updated_at: string;
 }
@@ -78,5 +79,6 @@ export interface MedicalRecordData {
   notes?: string;
   vitals?: any;
   follow_up_date?: string;
+  parent_record_id?: string;
 }
 

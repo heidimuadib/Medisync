@@ -68,33 +68,6 @@ export default function PatientListScreen() {
   } = useMedicalRecords(selectedPatient?.id);
 
   const filteredPatients = useMemo(() => getFilteredPatients(searchQuery), [patients, searchQuery, getFilteredPatients]);
-  const filteredRecords = useMemo(() => {
-    if (!searchQuery.trim()) return medicalRecords;
-    const query = searchQuery.toLowerCase();
-    return medicalRecords.filter(record => {
-      // Search in text fields
-      const matchesText =
-        (record.chief_complaint || '').toLowerCase().includes(query) ||
-        (record.diagnosis || '').toLowerCase().includes(query) ||
-        (record.treatment_prescription || '').toLowerCase().includes(query) ||
-        (record.notes || '').toLowerCase().includes(query);
-
-      // Search in date - format the date and check if query matches
-      if (record.visit_date) {
-        try {
-          const formattedDate = formatDate(record.visit_date).toLowerCase();
-          const rawDate = record.visit_date.toLowerCase();
-          const dateMatches = formattedDate.includes(query) || rawDate.includes(query);
-          return matchesText || dateMatches;
-        } catch (error) {
-          // If date parsing fails, just check text fields
-          return matchesText;
-        }
-      }
-
-      return matchesText;
-    });
-  }, [medicalRecords, searchQuery]);
 
   const handleVitalsPress = useCallback((patient: Patient) => {
     if (user?.role === 'STAFF') {
@@ -111,9 +84,17 @@ export default function PatientListScreen() {
       Alert.alert('Error', 'No patient selected');
       return;
     }
-    const success = await saveRecord(selectedPatient.id, user?.id || '', recordData, files);
+
+    // Threading logic: If continuing a case, link new record to root parent
+    const submissionData = {
+      ...recordData,
+      parent_record_id: selectedRecord ? (selectedRecord.parent_record_id || selectedRecord.record_id) : null
+    };
+
+    const success = await saveRecord(selectedPatient.id, user?.id || '', submissionData, files);
     if (success) {
       setShowAddModal(false);
+      setSelectedRecord(null);
       Alert.alert('Success', 'Medical record added successfully');
     }
   };
@@ -138,6 +119,49 @@ export default function PatientListScreen() {
       setSearchQuery('');
     }
   }, [user?.role]);
+
+  const filteredRecords = useMemo(() => {
+    if (!searchQuery.trim()) return medicalRecords;
+    const query = searchQuery.toLowerCase();
+    return medicalRecords.filter(record => {
+      const matchesText =
+        (record.chief_complaint || '').toLowerCase().includes(query) ||
+        (record.diagnosis || '').toLowerCase().includes(query) ||
+        (record.treatment_prescription || '').toLowerCase().includes(query) ||
+        (record.notes || '').toLowerCase().includes(query);
+
+      if (record.visit_date) {
+        try {
+          const formattedDate = formatDate(record.visit_date).toLowerCase();
+          const rawDate = record.visit_date.toLowerCase();
+          return matchesText || formattedDate.includes(query) || rawDate.includes(query);
+        } catch (error) {
+          return matchesText;
+        }
+      }
+      return matchesText;
+    });
+  }, [medicalRecords, searchQuery]);
+
+  // Group records by Case (Threading)
+  const groupedRecords = useMemo(() => {
+    const groups: Record<string, MedicalRecord[]> = {};
+    
+    // Process filtered records to preserve search functionality
+    filteredRecords.forEach(record => {
+      // Find the 'Root' ID of the case
+      const caseId = record.parent_record_id || record.record_id;
+      if (!groups[caseId]) groups[caseId] = [];
+      groups[caseId].push(record);
+    });
+    
+    // Sort groups by the date of the LATEST entry in each group
+    return Object.values(groups).sort((a,b) => {
+      const dateA = new Date(a[0].visit_date).getTime();
+      const dateB = new Date(b[0].visit_date).getTime();
+      return dateB - dateA;
+    });
+  }, [filteredRecords]);
 
   const handleRecordPress = useCallback((record: MedicalRecord) => {
     setSelectedRecord(record);

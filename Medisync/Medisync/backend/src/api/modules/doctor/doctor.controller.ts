@@ -1026,6 +1026,8 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
       vitals,
       // Follow-up
       follow_up_date,
+      // Threading
+      parent_record_id,
     } = req.body;
 
     if (!patientId || !doctorUserId) { 
@@ -1087,8 +1089,8 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
         subjective, objective, assessment,
         plan_diagnostics, plan_medications, plan_instructions, plan_notes,
         diagnosis, diagnosis_icd_codes, treatment_prescription, lab_requests, notes,
-        attachment_urls, follow_up_date
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) 
+        attachment_urls, follow_up_date, parent_record_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) 
       RETURNING *`,
       [
         patientId, actualDoctorId, appointment_id || null, vitalsId, visit_date || new Date(), chief_complaint || '',
@@ -1096,7 +1098,7 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
         plan_diagnostics || '', plan_medications || '', plan_instructions || '', plan_notes || '',
         diagnosis || '', JSON.stringify(parsedIcdCodes || []), 
         treatment_prescription || '', lab_requests || '', notes || '',
-        attachmentUrls, follow_up_date || null
+        attachmentUrls || [], follow_up_date || null, parent_record_id || null
       ]
     );
 
@@ -1223,20 +1225,9 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     ];
 
     Object.entries(fields).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        if (clinicalFields.includes(key)) {
-          const timestamp = new Date().toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-          const firstParam = paramCount++;
-          const secondParam = paramCount++;
-          updateFields.push(`${key} = CASE 
-            WHEN ${key} IS NULL OR ${key} = '' THEN $${firstParam} 
-            ELSE ${key} || E'\\n\\n' || '[' || '${timestamp}' || ']\\n' || $${secondParam} 
-          END`);
-          updateValues.push(value, value);
-        } else {
-          updateFields.push(`${key} = $${paramCount++}`);
-          updateValues.push(value);
-        }
+      if (value !== undefined) {
+        updateFields.push(`${key} = $${paramCount++}`);
+        updateValues.push(value);
       }
     });
 

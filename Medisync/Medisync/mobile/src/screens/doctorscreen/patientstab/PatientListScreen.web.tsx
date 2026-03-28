@@ -73,33 +73,50 @@ export default function PatientListScreen() {
   } = useMedicalRecords(selectedPatient?.id);
 
   const filteredPatients = useMemo(() => getFilteredPatients(searchQuery), [patients, searchQuery, getFilteredPatients]);
+  
   const filteredRecords = useMemo(() => {
     if (!searchQuery.trim()) return medicalRecords;
     const query = searchQuery.toLowerCase();
     return medicalRecords.filter(record => {
-      // Search in text fields
       const matchesText =
         (record.chief_complaint || '').toLowerCase().includes(query) ||
         (record.diagnosis || '').toLowerCase().includes(query) ||
         (record.treatment_prescription || '').toLowerCase().includes(query) ||
         (record.notes || '').toLowerCase().includes(query);
 
-      // Search in date - format the date and check if query matches
       if (record.visit_date) {
         try {
           const formattedDate = formatDate(record.visit_date).toLowerCase();
           const rawDate = record.visit_date.toLowerCase();
-          const dateMatches = formattedDate.includes(query) || rawDate.includes(query);
-          return matchesText || dateMatches;
+          return matchesText || formattedDate.includes(query) || rawDate.includes(query);
         } catch (error) {
-          // If date parsing fails, just check text fields
           return matchesText;
         }
       }
-
       return matchesText;
     });
   }, [medicalRecords, searchQuery]);
+
+  // Group records by Case (Threading)
+  // This collapses multiple visit entries into a single visual Card
+  const groupedRecords = useMemo(() => {
+    const groups: Record<string, MedicalRecord[]> = {};
+    
+    // Process filtered records to preserve search functionality
+    filteredRecords.forEach(record => {
+      // The Root ID is the first record in the thread
+      const caseId = record.parent_record_id || record.record_id;
+      if (!groups[caseId]) groups[caseId] = [];
+      groups[caseId].push(record);
+    });
+    
+    // Sort groups by the date of the LATEST entry in each group
+    return Object.values(groups).sort((a,b) => {
+      const dateA = new Date(a[0].visit_date).getTime();
+      const dateB = new Date(b[0].visit_date).getTime();
+      return dateB - dateA;
+    });
+  }, [filteredRecords]);
 
   const openStaffVitals = useCallback((patient: Patient) => {
     setStaffVitalsView({ visible: true, patient });
@@ -119,7 +136,6 @@ export default function PatientListScreen() {
   }, [openStaffVitals, user]);
 
   const handlePatientSelect = useCallback((patient: Patient) => {
-    // History-first navigation only for DOCTORS
     if (user?.role === 'DOCTOR') {
       setSelectedPatient(patient);
       setSearchQuery('');
@@ -135,7 +151,14 @@ export default function PatientListScreen() {
       Alert.alert('Error', 'No patient selected');
       return;
     }
-    const success = await saveRecord(selectedPatient.id, user?.id || '', recordData, file);
+
+    // Threading logic: If we're continuing a card, link this new record to it
+    const submissionData = {
+      ...recordData,
+      parent_record_id: selectedRecord ? (selectedRecord.parent_record_id || selectedRecord.record_id) : null
+    };
+
+    const success = await saveRecord(selectedPatient.id, user?.id || '', submissionData, file);
     if (success) {
       setShowAddModal(false);
       setSelectedRecord(null);
@@ -346,21 +369,25 @@ export default function PatientListScreen() {
                   </View>
                 ) : (
                   <FlatList
-                    data={filteredRecords}
-                    renderItem={({ item: record }: { item: any }) => (
-                      <MedicalRecordCard
-                        record={record}
-                        patient={selectedPatient ? {
-                          firstName: selectedPatient.firstName || '',
-                          lastName: selectedPatient.lastName || '',
-                          dateOfBirth: selectedPatient.dateOfBirth || '',
-                          address: selectedPatient.address || '',
-                        } : undefined}
-                        onPress={() => handleRecordPress(record)}
-                        onDocumentPress={openDocument}
-                      />
-                    )}
-                    keyExtractor={(item: any) => item.record_id}
+                    data={groupedRecords}
+                    renderItem={({ item: group }: { item: MedicalRecord[] }) => {
+                      // We represent the group using the LATEST visit
+                      const latest = group[0];
+                      return (
+                        <MedicalRecordCard
+                          record={latest}
+                          patient={selectedPatient ? {
+                            firstName: selectedPatient.firstName || '',
+                            lastName: selectedPatient.lastName || '',
+                            dateOfBirth: selectedPatient.dateOfBirth || '',
+                            address: selectedPatient.address || '',
+                          } : undefined}
+                          onPress={() => handleRecordPress(latest)}
+                          onDocumentPress={openDocument}
+                        />
+                      );
+                    }}
+                    keyExtractor={(group: MedicalRecord[]) => group[0].record_id}
                     style={styles.recordsList}
                     contentContainerStyle={styles.recordsListContent}
                     showsVerticalScrollIndicator={false}
