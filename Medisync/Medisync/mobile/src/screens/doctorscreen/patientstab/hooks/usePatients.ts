@@ -64,6 +64,8 @@ export function usePatients(config?: { mode?: UsePatientsMode }) {
       relationshipToUser: patient.relationship_to_user || patient.relationshipToUser || undefined,
       userId: patient.patient_user_id || patient.user_id || patient.userId || undefined,
       primaryPatient,
+      latestDiagnosis: patient.latestDiagnosis || patient.latest_diagnosis || undefined,
+      latestIcdCodes: patient.latestIcdCodes || patient.latest_icd_codes || undefined,
     };
 
     return normalized;
@@ -173,13 +175,22 @@ export function usePatients(config?: { mode?: UsePatientsMode }) {
   const getFilteredPatients = useCallback((searchQuery: string) => {
     if (!searchQuery.trim()) return patients;
     const query = searchQuery.toLowerCase();
-    return patients.filter(patient =>
-      patient.firstName.toLowerCase().includes(query) ||
-      patient.lastName.toLowerCase().includes(query) ||
-      `${patient.firstName.toLowerCase()} ${patient.lastName.toLowerCase()}`.includes(query) ||
-      patient.email.toLowerCase().includes(query) ||
-      patient.phoneNumber.includes(query)
-    );
+    return patients.filter(patient => {
+      const icdMatches = patient.latestIcdCodes?.some(icd => 
+        (icd.code || '').toLowerCase().includes(query) || 
+        (icd.description || '').toLowerCase().includes(query)
+      );
+
+      return (
+        patient.firstName.toLowerCase().includes(query) ||
+        patient.lastName.toLowerCase().includes(query) ||
+        `${patient.firstName.toLowerCase()} ${patient.lastName.toLowerCase()}`.includes(query) ||
+        patient.email.toLowerCase().includes(query) ||
+        patient.phoneNumber.includes(query) ||
+        (patient.latestDiagnosis || '').toLowerCase().includes(query) ||
+        icdMatches
+      );
+    });
   }, [patients]);
 
   useEffect(() => {

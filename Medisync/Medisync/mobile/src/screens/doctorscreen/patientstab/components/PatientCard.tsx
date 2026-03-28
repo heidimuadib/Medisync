@@ -12,9 +12,17 @@ interface PatientCardProps {
   onDetailsPress?: (patient: Patient) => void;
   onMedicalRecordsPress?: (patient: Patient) => void;
   onVitalsPress?: (patient: Patient) => void;
+  showDiagnosis?: boolean;
 }
 
-export default function PatientCard({ patient, onPress, onDetailsPress, onMedicalRecordsPress, onVitalsPress }: PatientCardProps) {
+export default function PatientCard({ 
+  patient, 
+  onPress, 
+  onDetailsPress, 
+  onMedicalRecordsPress, 
+  onVitalsPress,
+  showDiagnosis = false
+}: PatientCardProps) {
   // Prefetch vitals in background as soon as card renders
   // This makes the details modal "instant" as data is ready before you click.
   React.useEffect(() => {
@@ -94,6 +102,18 @@ export default function PatientCard({ patient, onPress, onDetailsPress, onMedica
               <View style={styles.patientDetailRow}>
                 <MaterialIcons name="location-on" size={16} color="#ef4444" style={styles.detailIcon} />
                 <Text style={styles.patientAddress} numberOfLines={1}>{patient.address}</Text>
+              </View>
+            )}
+
+            {showDiagnosis && (patient.latestDiagnosis || (patient.latestIcdCodes && patient.latestIcdCodes.length > 0)) && (
+              <View style={styles.diagnosisContainer}>
+                <View style={styles.diagnosisHeader}>
+                  <MaterialIcons name="medical-information" size={14} color="#6366f1" style={styles.detailIcon} />
+                  <Text style={styles.diagnosisLabel}>LATEST DIAGNOSIS</Text>
+                </View>
+                <Text style={styles.diagnosisText} numberOfLines={2}>
+                  {patient.latestDiagnosis || patient.latestIcdCodes?.map(icd => icd.description).join(', ')}
+                </Text>
               </View>
             )}
 
@@ -286,6 +306,33 @@ const styles = StyleSheet.create({
     color: '#64748b',
     fontWeight: '500',
     flex: 1,
+  },
+  diagnosisContainer: {
+    marginTop: 8,
+    marginBottom: 4,
+    padding: 10,
+    backgroundColor: '#F5F3FF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+  },
+  diagnosisHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+    gap: 6,
+  },
+  diagnosisLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#7C3AED',
+    letterSpacing: 0.5,
+  },
+  diagnosisText: {
+    fontSize: 13,
+    color: '#4C1D95',
+    fontWeight: '600',
+    lineHeight: 18,
   },
   primaryPatientInfo: {
     marginTop: 12,

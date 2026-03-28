@@ -196,6 +196,7 @@ export default function PatientListScreen() {
       onDetailsPress={handleDetailsPress}
       onMedicalRecordsPress={user?.role === 'DOCTOR' ? handleMedicalRecordsPress : undefined}
       onVitalsPress={user?.role === 'STAFF' ? handleVitalsPress : undefined}
+      showDiagnosis={user?.role === 'DOCTOR'}
     />
   ), [handlePatientSelect, handleDetailsPress, handleMedicalRecordsPress, handleVitalsPress, user]);
 
@@ -249,7 +250,7 @@ export default function PatientListScreen() {
                   <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
                   <TextInput
                     style={styles.searchInput}
-                    placeholder="Search patients by name, email, or phone..."
+                    placeholder={user?.role === 'DOCTOR' ? "Search by name, email, phone, or diagnosis..." : "Search patients by name, email, or phone..."}
                     value={searchQuery}
                     onChangeText={handleSearchChange}
                     placeholderTextColor="#94a3b8"
