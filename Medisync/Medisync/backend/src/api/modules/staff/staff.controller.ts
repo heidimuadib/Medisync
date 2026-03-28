@@ -496,6 +496,8 @@ export const createPatientVitalsByStaff = async (req: Request, res: Response) =>
       heart_rate_bpm,
       respiratory_rate_bpm,
       oxygen_saturation_pct,
+      pain_scale,
+      blood_glucose,
       notes,
     } = req.body || {};
 
@@ -509,6 +511,8 @@ export const createPatientVitalsByStaff = async (req: Request, res: Response) =>
       heart_rate_bpm,
       respiratory_rate_bpm,
       oxygen_saturation_pct,
+      pain_scale,
+      blood_glucose,
       notes,
     ].some(v => v !== undefined && v !== null && `${v}`.toString().trim() !== '');
 
@@ -536,6 +540,8 @@ export const createPatientVitalsByStaff = async (req: Request, res: Response) =>
          heart_rate_bpm,
          respiratory_rate_bpm,
          oxygen_saturation_pct,
+         pain_scale,
+         blood_glucose,
          notes,
          recorded_at,
          created_at,
@@ -543,7 +549,7 @@ export const createPatientVitalsByStaff = async (req: Request, res: Response) =>
        ) VALUES (
          $1, $2,
          $3, $4, $5, $6, $7, $8, $9, $10,
-         $11,
+         $11, $12, $13,
          NOW(), NOW(), NOW()
        ) RETURNING *`,
       [
@@ -557,11 +563,25 @@ export const createPatientVitalsByStaff = async (req: Request, res: Response) =>
         toNullableNumber(heart_rate_bpm),
         toNullableNumber(respiratory_rate_bpm),
         toNullableNumber(oxygen_saturation_pct),
+        toNullableNumber(pain_scale),
+        toNullableNumber(blood_glucose),
         typeof notes === 'string' && notes.trim() !== '' ? notes.trim() : null,
       ]
     );
 
     const row = result.rows[0];
+
+    // Broadcast update via Socket.IO
+    try {
+      const { socketService } = await import('../../../services/socket.service.js');
+      socketService.broadcastVitalsRecorded(patientId, {
+        ...row,
+        ts: Date.now()
+      });
+    } catch (error) {
+      console.error('[Socket] Failed to broadcast vitals recorded:', error);
+    }
+
     return res.status(201).json({
       success: true,
       vitals: row,
@@ -672,6 +692,8 @@ export const getPatientVitalsHistoryForStaff = async (req: Request, res: Respons
          pv.heart_rate_bpm,
          pv.respiratory_rate_bpm,
          pv.oxygen_saturation_pct,
+         pv.pain_scale,
+         pv.blood_glucose,
          pv.notes,
          pv.recorded_at,
          pv.created_at,

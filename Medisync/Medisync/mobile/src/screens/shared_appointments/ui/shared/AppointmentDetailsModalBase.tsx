@@ -15,6 +15,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { BaseAppointment, Patient, Doctor } from '../../types/appointment.types';
 import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import { appointmentTheme } from '../../theme';
+import { useAuth } from '../../../../context/AuthContext';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -69,7 +70,6 @@ export interface AppointmentDetailsModalBaseProps {
   actions?: AppointmentAction[];
   // Custom sections
   customSections?: ReactNode;
-  // Header
   title?: string;
   subtitle?: string;
   // Vitals
@@ -145,6 +145,7 @@ const AppointmentDetailsModalBase: React.FC<AppointmentDetailsModalBaseProps> = 
   showLatestVitals = false,
   fetchLatestVitals,
 }) => {
+  const { user } = useAuth();
   const formatDate = useMemo(() => (date: string) => {
     const [year, month, day] = date.split('-');
     const appointmentDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
@@ -155,6 +156,32 @@ const AppointmentDetailsModalBase: React.FC<AppointmentDetailsModalBaseProps> = 
       day: 'numeric'
     });
   }, []);
+
+  const [latestVitals, setLatestVitals] = useState<any | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    // Don't fetch vitals for doctors on this modal (per user request)
+    if (user?.role === 'DOCTOR') {
+      if (!cancelled) setLatestVitals(null);
+      return;
+    }
+    
+    const loadVitals = async () => {
+      if (!visible || !showLatestVitals || !patient?.id || !fetchLatestVitals) {
+        if (!cancelled) setLatestVitals(null);
+        return;
+      }
+      try {
+        const v = await fetchLatestVitals(patient.id);
+        if (!cancelled) setLatestVitals(v || null);
+      } catch {
+        if (!cancelled) setLatestVitals(null);
+      }
+    };
+    loadVitals();
+    return () => { cancelled = true; };
+  }, [visible, showLatestVitals, patient?.id, fetchLatestVitals, user?.role]);
 
   if (!appointment) {
     console.warn('⚠️ AppointmentDetailsModalBase: No appointment provided');
@@ -211,25 +238,6 @@ const AppointmentDetailsModalBase: React.FC<AppointmentDetailsModalBaseProps> = 
   const statusColor = getStatusColor(appointment.status);
   const statusText = getStatusText(appointment.status);
 
-  const [latestVitals, setLatestVitals] = useState<any | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const loadVitals = async () => {
-      if (!visible || !showLatestVitals || !patient?.id || !fetchLatestVitals) {
-        if (!cancelled) setLatestVitals(null);
-        return;
-      }
-      try {
-        const v = await fetchLatestVitals(patient.id);
-        if (!cancelled) setLatestVitals(v || null);
-      } catch {
-        if (!cancelled) setLatestVitals(null);
-      }
-    };
-    loadVitals();
-    return () => { cancelled = true; };
-  }, [visible, showLatestVitals, patient?.id, fetchLatestVitals]);
 
   const getActionButtonStyle = (variant: AppointmentAction['variant']) => {
     switch (variant) {
@@ -409,8 +417,7 @@ const AppointmentDetailsModalBase: React.FC<AppointmentDetailsModalBaseProps> = 
                     </View>
                   )}
                 </View>
-
-                {showLatestVitals && (
+                {user?.role !== 'DOCTOR' && showLatestVitals && (
                   <View style={styles.detailsCard}>
                     <View style={styles.cardHeader}>
                       <Text style={styles.cardTitle}>Latest Vitals</Text>
@@ -436,6 +443,19 @@ const AppointmentDetailsModalBase: React.FC<AppointmentDetailsModalBaseProps> = 
                             <View style={styles.detailContent}>
                               <Text style={styles.detailLabel}>Height</Text>
                               <Text style={styles.detailValue}>{String(latestVitals.height_cm)} cm</Text>
+                            </View>
+                          </View>
+                        )}
+                        {(latestVitals.weight_kg != null && latestVitals.height_cm != null) && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, { backgroundColor: '#EDE9FE' }]}>
+                              <IconWrapper name="speed" size={16} color="#8B5CF6" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>BMI</Text>
+                              <Text style={styles.detailValue}>
+                                {(latestVitals.weight_kg / Math.pow(latestVitals.height_cm / 100, 2)).toFixed(2)}
+                              </Text>
                             </View>
                           </View>
                         )}
@@ -493,6 +513,28 @@ const AppointmentDetailsModalBase: React.FC<AppointmentDetailsModalBaseProps> = 
                             <View style={styles.detailContent}>
                               <Text style={styles.detailLabel}>Oxygen Saturation</Text>
                               <Text style={styles.detailValue}>{String(latestVitals.oxygen_saturation_pct)} %</Text>
+                            </View>
+                          </View>
+                        )}
+                        {latestVitals.pain_scale != null && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, { backgroundColor: '#FEE2E2' }]}>
+                              <IconWrapper name="report-problem" size={16} color="#EF4444" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Pain Scale</Text>
+                              <Text style={styles.detailValue}>{String(latestVitals.pain_scale)} / 10</Text>
+                            </View>
+                          </View>
+                        )}
+                        {latestVitals.blood_glucose != null && (
+                          <View style={styles.detailRow}>
+                            <View style={[styles.detailIcon, { backgroundColor: '#D1FAE5' }]}>
+                              <IconWrapper name="bloodtype" size={16} color="#10B981" />
+                            </View>
+                            <View style={styles.detailContent}>
+                              <Text style={styles.detailLabel}>Blood Glucose</Text>
+                              <Text style={styles.detailValue}>{String(latestVitals.blood_glucose)} mg/dL</Text>
                             </View>
                           </View>
                         )}

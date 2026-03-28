@@ -35,6 +35,18 @@ export default function AdminMedicalRecords() {
 
   const [printableRecord, setPrintableRecord] = useState<MedicalRecord | null>(null);
 
+  const calculateAge = (dob?: string) => {
+    if (!dob) return undefined;
+    const birthDate = new Date(dob);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age;
+  };
+
   const handlePrint = (record: MedicalRecord) => {
     setPrintableRecord(record);
     setTimeout(() => {
@@ -164,6 +176,9 @@ export default function AdminMedicalRecords() {
       <RecordForm
         open={isFormOpen}
         record={editingRecord}
+        patientName={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : undefined}
+        patientDob={selectedPatient?.dateOfBirth}
+        pastRecords={rawRecords}
         onClose={handleCloseForm}
         onSubmit={async (data) => {
           if (!selectedPatientId) return;
@@ -179,6 +194,7 @@ export default function AdminMedicalRecords() {
         <ConsultationPrintTemplate 
           record={printableRecord}
           patientName={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : undefined}
+          patientAge={selectedPatient?.dateOfBirth ? calculateAge(selectedPatient.dateOfBirth) : undefined}
           doctorName={printableRecord.doctor_first_name ? `${printableRecord.doctor_first_name} ${printableRecord.doctor_last_name}` : undefined}
         />
       )}

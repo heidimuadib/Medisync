@@ -22,7 +22,6 @@ import { useMedicalRecords } from './hooks/useMedicalRecords';
 import PatientCard from './components/PatientCard';
 import MedicalRecordCard from './components/MedicalRecordCard';
 import MedicalRecordModal from './components/MedicalRecordModal';
-import MedicalRecordDetailsModal from './components/MedicalRecordDetailsModal';
 import PatientDetailsModal from './components/PatientDetailsModal';
 import { formatDate } from './utils/date.utils';
 import type { Patient } from './types/patient.types';
@@ -37,7 +36,6 @@ export default function PatientListScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedPatientForDetails, setSelectedPatientForDetails] = useState<Patient | null>(null);
-  const [showRecordDetailsModal, setShowRecordDetailsModal] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<MedicalRecord | null>(null);
 
   const accountRole = user?.role === 'STAFF' ? 'staff' : 'doctor';
@@ -61,7 +59,7 @@ export default function PatientListScreen() {
     fetchRecords,
     loadMore: loadMoreRecords,
     onRefresh,
-    addRecord,
+    saveRecord,
   } = useMedicalRecords(selectedPatient?.id);
 
   const filteredPatients = useMemo(() => getFilteredPatients(searchQuery), [patients, searchQuery, getFilteredPatients]);
@@ -103,6 +101,7 @@ export default function PatientListScreen() {
     if (user?.role === 'DOCTOR') {
       // Direct synchronous state update for instant UI response
       setSelectedPatient(patient);
+      setShowAddModal(true); // Open add record directly
       setSearchQuery('');
     } else {
       (navigation as any).navigate('StaffPatientVitals', { patient });
@@ -118,7 +117,7 @@ export default function PatientListScreen() {
       Alert.alert('Error', 'No patient selected');
       return;
     }
-    const success = await addRecord(selectedPatient.id, user?.id || '', recordData, files);
+    const success = await saveRecord(selectedPatient.id, user?.id || '', recordData, files);
     if (success) {
       setShowAddModal(false);
       Alert.alert('Success', 'Medical record added successfully');
@@ -141,13 +140,9 @@ export default function PatientListScreen() {
 
   const handleRecordPress = useCallback((record: MedicalRecord) => {
     setSelectedRecord(record);
-    setShowRecordDetailsModal(true);
+    setShowAddModal(true);
   }, []);
 
-  const handleCloseRecordDetails = useCallback(() => {
-    setShowRecordDetailsModal(false);
-    setSelectedRecord(null);
-  }, []);
 
   const renderPatientCard = useCallback(({ item }: { item: Patient }) => (
     <PatientCard
@@ -387,9 +382,14 @@ export default function PatientListScreen() {
               )}
               <MedicalRecordModal
                 visible={showAddModal}
-                onClose={() => setShowAddModal(false)}
+                onClose={() => {
+                  setShowAddModal(false);
+                  setSelectedRecord(null);
+                }}
                 onSubmit={handleAddRecord}
                 submitting={submitting}
+                patient={selectedPatient}
+                initialData={selectedRecord || undefined}
               />
             </View>
           )}
@@ -403,18 +403,6 @@ export default function PatientListScreen() {
             }}
           />
 
-          <MedicalRecordDetailsModal
-            visible={showRecordDetailsModal}
-            record={selectedRecord}
-            patient={selectedPatient ? {
-              firstName: selectedPatient.firstName || '',
-              lastName: selectedPatient.lastName || '',
-              dateOfBirth: selectedPatient.dateOfBirth || '',
-              address: selectedPatient.address || '',
-            } : undefined}
-            onClose={handleCloseRecordDetails}
-            onDocumentPress={openDocument}
-          />
 
         </View>
       </View>

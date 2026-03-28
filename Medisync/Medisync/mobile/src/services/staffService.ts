@@ -20,6 +20,8 @@ export type VitalsPayload = {
   heart_rate_bpm?: number | null;
   respiratory_rate_bpm?: number | null;
   oxygen_saturation_pct?: number | null;
+  pain_scale?: number | null;
+  blood_glucose?: number | null;
   notes?: string | null;
 };
 

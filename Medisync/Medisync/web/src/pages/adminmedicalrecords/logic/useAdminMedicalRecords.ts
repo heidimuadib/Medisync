@@ -37,6 +37,7 @@ export interface MedicalRecord {
   appointment_id?: string;
   vitals_id?: string;
   visit_date: string;
+  visit_time?: string;
   chief_complaint?: string;
   // SOAP
   subjective?: string;
@@ -80,6 +81,7 @@ export interface CreateRecordData {
   doctor_id?: string;
   appointment_id?: string;
   visit_date?: string;
+  visit_time?: string;
   chief_complaint?: string;
   subjective?: string;
   objective?: string;
@@ -98,7 +100,9 @@ export interface CreateRecordData {
   attachments?: File[];
 }
 
-export interface UpdateRecordData extends Partial<CreateRecordData> {}
+export interface UpdateRecordData extends Partial<CreateRecordData> {
+  record_id?: string;
+}
 
 
 export type SortOrder = 'asc' | 'desc';

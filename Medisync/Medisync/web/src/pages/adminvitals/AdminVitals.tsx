@@ -12,6 +12,7 @@ import {
   IconButton,
   TextField,
   Typography,
+  Chip,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 
@@ -49,8 +50,11 @@ function RecordVitalsDialog({
     heart_rate_bpm: '',
     respiratory_rate_bpm: '',
     oxygen_saturation_pct: '',
+    pain_scale: '',
+    blood_glucose: '',
     notes: '',
   });
+  const [showOptional, setShowOptional] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,8 +68,11 @@ function RecordVitalsDialog({
         heart_rate_bpm: '',
         respiratory_rate_bpm: '',
         oxygen_saturation_pct: '',
+        pain_scale: '',
+        blood_glucose: '',
         notes: '',
       });
+      setShowOptional(false);
       setError(null);
     }
   }, [open]);
@@ -91,6 +98,8 @@ function RecordVitalsDialog({
       heart_rate_bpm: parseNumber(form.heart_rate_bpm),
       respiratory_rate_bpm: parseNumber(form.respiratory_rate_bpm),
       oxygen_saturation_pct: parseNumber(form.oxygen_saturation_pct),
+      pain_scale: parseNumber(form.pain_scale),
+      blood_glucose: parseNumber(form.blood_glucose),
       notes: form.notes.trim() ? form.notes.trim() : null,
     };
 
@@ -124,10 +133,30 @@ function RecordVitalsDialog({
       heart_rate_bpm: payload.heart_rate_bpm === Number.NaN ? null : payload.heart_rate_bpm,
       respiratory_rate_bpm: payload.respiratory_rate_bpm === Number.NaN ? null : payload.respiratory_rate_bpm,
       oxygen_saturation_pct: payload.oxygen_saturation_pct === Number.NaN ? null : payload.oxygen_saturation_pct,
+      pain_scale: payload.pain_scale === Number.NaN ? null : payload.pain_scale,
+      blood_glucose: payload.blood_glucose === Number.NaN ? null : payload.blood_glucose,
       notes: payload.notes ?? null,
     };
 
     await onSubmit(normalizedPayload);
+  };
+
+  const calculateBMI = () => {
+    const w = parseFloat(form.weight_kg);
+    const h = parseFloat(form.height_cm);
+    if (w > 0 && h > 0) {
+      const bmi = w / Math.pow(h / 100, 2);
+      return bmi.toFixed(2);
+    }
+    return null;
+  };
+
+  const bmiValue = calculateBMI();
+  const getBMICategory = (bmi: number) => {
+    if (bmi < 18.5) return { label: 'Underweight', color: '#3b82f6' };
+    if (bmi < 25) return { label: 'Normal', color: '#10b981' };
+    if (bmi < 30) return { label: 'Overweight', color: '#f59e0b' };
+    return { label: 'Obese', color: '#ef4444' };
   };
 
   const handleChange = (field: keyof AdminVitalsPayload) => (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -207,43 +236,79 @@ function RecordVitalsDialog({
               }}
             />
           </Grid>
-          <Grid item xs={6}>
-            <TextField
-              label="Systolic BP"
-              value={form.systolic_bp}
-              onChange={handleChange('systolic_bp')}
-              type="number"
-              fullWidth
-              inputProps={{ min: 0 }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: '12px',
-                  bgcolor: '#fff1f2',
-                  '& fieldset': { borderColor: '#ffe4e6' },
-                  '&:hover fieldset': { borderColor: '#fecdd3' },
-                  '&.Mui-focused fieldset': { borderColor: '#f43f5e' },
-                }
-              }}
-            />
+          <Grid item xs={12}>
+            <Box sx={{ 
+              p: 2, 
+              borderRadius: '16px', 
+              bgcolor: bmiValue ? 'rgba(59, 130, 246, 0.05)' : '#f8fafc', 
+              border: bmiValue ? '1px solid rgba(59, 130, 246, 0.1)' : '1px solid #e2e8f0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              transition: 'all 0.3s ease'
+            }}>
+              <Box>
+                <Typography variant="caption" sx={{ color: bmiValue ? '#3b82f6' : '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
+                  Calculated BMI
+                </Typography>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: bmiValue ? '#1e293b' : '#9ca3af', fontStyle: bmiValue ? 'normal' : 'italic' }}>
+                  {bmiValue || 'Enter weight & height to calculate'}
+                </Typography>
+              </Box>
+              {bmiValue && (
+                <Chip 
+                  label={getBMICategory(parseFloat(bmiValue || '0')).label}
+                  size="small"
+                  sx={{ 
+                    bgcolor: getBMICategory(parseFloat(bmiValue || '0')).color, 
+                    color: 'white', 
+                    fontWeight: 700 
+                  }}
+                />
+              )}
+            </Box>
           </Grid>
-          <Grid item xs={6}>
-            <TextField
-              label="Diastolic BP"
-              value={form.diastolic_bp}
-              onChange={handleChange('diastolic_bp')}
-              type="number"
-              fullWidth
-              inputProps={{ min: 0 }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: '12px',
-                  bgcolor: '#fff1f2',
-                  '& fieldset': { borderColor: '#ffe4e6' },
-                  '&:hover fieldset': { borderColor: '#fecdd3' },
-                  '&.Mui-focused fieldset': { borderColor: '#f43f5e' },
-                }
-              }}
-            />
+          <Grid item xs={12}>
+            <Typography variant="caption" sx={{ color: '#f43f5e', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', mb: 1, display: 'block' }}>
+              Blood Pressure (mmHg)
+            </Typography>
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+              <TextField
+                label="Systolic"
+                value={form.systolic_bp}
+                onChange={handleChange('systolic_bp')}
+                type="number"
+                fullWidth
+                inputProps={{ min: 0 }}
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    borderRadius: '12px',
+                    bgcolor: '#fff1f2',
+                    '& fieldset': { borderColor: '#ffe4e6' },
+                    '&:hover fieldset': { borderColor: '#fecdd3' },
+                    '&.Mui-focused fieldset': { borderColor: '#f43f5e' },
+                  }
+                }}
+              />
+              <Typography sx={{ color: '#f43f5e', fontWeight: 800 }}>/</Typography>
+              <TextField
+                label="Diastolic"
+                value={form.diastolic_bp}
+                onChange={handleChange('diastolic_bp')}
+                type="number"
+                fullWidth
+                inputProps={{ min: 0 }}
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    borderRadius: '12px',
+                    bgcolor: '#fff1f2',
+                    '& fieldset': { borderColor: '#ffe4e6' },
+                    '&:hover fieldset': { borderColor: '#fecdd3' },
+                    '&.Mui-focused fieldset': { borderColor: '#f43f5e' },
+                  }
+                }}
+              />
+            </Box>
           </Grid>
           <Grid item xs={6}>
             <TextField
@@ -319,6 +384,68 @@ function RecordVitalsDialog({
               }}
             />
           </Grid>
+          
+          <Grid item xs={12}>
+            <Button 
+              onClick={() => setShowOptional(!showOptional)}
+              size="small"
+              sx={{ 
+                textTransform: 'none', 
+                color: showOptional ? '#dc2626' : '#3b82f6', 
+                fontWeight: 600,
+                bgcolor: showOptional ? 'rgba(220, 38, 38, 0.05)' : 'rgba(59, 130, 246, 0.05)',
+                px: 2,
+                borderRadius: '10px',
+                '&:hover': { bgcolor: showOptional ? 'rgba(220, 38, 38, 0.1)' : 'rgba(59, 130, 246, 0.1)' }
+              }}
+            >
+              {showOptional ? '- Hide Optional Clinical Inputs' : '+ Add Optional Clinical Inputs (Pain Scale, Glucose)'}
+            </Button>
+          </Grid>
+          
+          {showOptional && (
+            <>
+              <Grid item xs={6}>
+                <TextField
+                  label="Pain Scale (0-10)"
+                  value={form.pain_scale}
+                  onChange={handleChange('pain_scale')}
+                  type="number"
+                  fullWidth
+                  inputProps={{ min: 0, max: 10, step: '1' }}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: '12px',
+                      bgcolor: '#fef3f2',
+                      '& fieldset': { borderColor: '#fee2e2' },
+                      '&:hover fieldset': { borderColor: '#fecaca' },
+                      '&.Mui-focused fieldset': { borderColor: '#ef4444' },
+                    }
+                  }}
+                />
+              </Grid>
+              <Grid item xs={6}>
+                <TextField
+                  label="Blood Glucose (mg/dL)"
+                  value={form.blood_glucose}
+                  onChange={handleChange('blood_glucose')}
+                  type="number"
+                  fullWidth
+                  inputProps={{ min: 0, step: '0.1' }}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: '12px',
+                      bgcolor: '#f0fdf4',
+                      '& fieldset': { borderColor: '#dcfce7' },
+                      '&:hover fieldset': { borderColor: '#bbf7d0' },
+                      '&.Mui-focused fieldset': { borderColor: '#16a34a' },
+                    }
+                  }}
+                />
+              </Grid>
+            </>
+          )}
+
           <Grid item xs={12}>
             <TextField
               label="Notes"

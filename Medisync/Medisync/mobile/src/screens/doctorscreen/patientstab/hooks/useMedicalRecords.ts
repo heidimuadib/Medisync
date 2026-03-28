@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useLayoutEffect } from 'react';
 import { Alert, InteractionManager } from 'react-native';
-import { fetchPatientMedicalRecords, addPatientMedicalRecord } from '../../../../services/doctorService';
+import { fetchPatientMedicalRecords, addPatientMedicalRecord, updatePatientMedicalRecord } from '../../../../services/doctorService';
 import type { MedicalRecord } from '../types/patient.types';
 import { normalizeMedicalRecord } from '../utils/medicalRecords.utils';
 
@@ -155,7 +155,7 @@ export function useMedicalRecords(patientId?: string) {
     setRefreshing(false);
   }, [fetchRecords]);
 
-  const addRecord = useCallback(async (id: string, doctorId: string, recordData: any, files: any[]) => {
+  const saveRecord = useCallback(async (id: string, doctorId: string, recordData: any, files: any[]) => {
     try {
       setSubmitting(true);
       const dataWithDoctor = {
@@ -163,13 +163,21 @@ export function useMedicalRecords(patientId?: string) {
         doctor_id: doctorId,
         attachments: files, // Support multiple files
       };
-      await addPatientMedicalRecord(id, dataWithDoctor);
-      // Refresh records after adding
+
+      if (recordData.record_id) {
+        // UPDATE existing record
+        await updatePatientMedicalRecord(id, recordData.record_id, dataWithDoctor);
+      } else {
+        // CREATE new record
+        await addPatientMedicalRecord(id, dataWithDoctor);
+      }
+
+      // Refresh records after operation
       await fetchRecords(id, 1, true);
       return true;
     } catch (error) {
-      console.error('Error adding medical record:', error);
-      Alert.alert('Error', 'Failed to add medical record');
+      console.error('Error saving medical record:', error);
+      Alert.alert('Error', 'Failed to save medical record');
       return false;
     } finally {
       setSubmitting(false);
@@ -207,7 +215,7 @@ export function useMedicalRecords(patientId?: string) {
     fetchRecords,
     loadMore,
     onRefresh,
-    addRecord,
+    saveRecord,
   };
 }
 

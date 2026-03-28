@@ -6,6 +6,9 @@ import DeviceThermostatIcon from '@mui/icons-material/DeviceThermostat';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import AirIcon from '@mui/icons-material/Air';
 import WaterDropIcon from '@mui/icons-material/WaterDrop';
+import ReportProblemIcon from '@mui/icons-material/ReportProblem';
+import BloodtypeIcon from '@mui/icons-material/Bloodtype';
+import AccessibilityIcon from '@mui/icons-material/Accessibility';
 
 import { AdminPatientVital } from '../../services/adminVitals.service';
 
@@ -37,6 +40,17 @@ export interface VitalsMetricRow {
 }
 
 export function vitalsMetricRows(vital: AdminPatientVital): VitalsMetricRow[] {
+  let bmiValue: string | null = null;
+  let bmiCategory: string | null = null;
+  if (vital.weight_kg && vital.height_cm) {
+    const bmi = vital.weight_kg / Math.pow(vital.height_cm / 100, 2);
+    bmiValue = bmi.toFixed(2);
+    if (bmi < 18.5) bmiCategory = 'Underweight';
+    else if (bmi < 25) bmiCategory = 'Normal';
+    else if (bmi < 30) bmiCategory = 'Overweight';
+    else bmiCategory = 'Obese';
+  }
+
   return [
     {
       label: 'Weight',
@@ -49,6 +63,11 @@ export function vitalsMetricRows(vital: AdminPatientVital): VitalsMetricRow[] {
       value: vital.height_cm,
       unit: vital.height_cm != null ? 'cm' : undefined,
       icon: React.createElement(StraightenIcon, { fontSize: 'small', color: 'warning' }),
+    },
+    {
+      label: 'BMI',
+      value: bmiValue ? `${bmiValue} ${bmiCategory ? `(${bmiCategory})` : ''}` : null,
+      icon: React.createElement(AccessibilityIcon, { fontSize: 'small', color: 'info' }),
     },
     {
       label: 'Blood Pressure',
@@ -79,6 +98,18 @@ export function vitalsMetricRows(vital: AdminPatientVital): VitalsMetricRow[] {
       value: vital.oxygen_saturation_pct,
       unit: vital.oxygen_saturation_pct != null ? '%' : undefined,
       icon: React.createElement(WaterDropIcon, { fontSize: 'small', color: 'success' }),
+    },
+    {
+      label: 'Pain Scale',
+      value: vital.pain_scale,
+      unit: vital.pain_scale != null ? '/10' : undefined,
+      icon: React.createElement(ReportProblemIcon, { fontSize: 'small', color: 'error' }),
+    },
+    {
+      label: 'Blood Glucose',
+      value: vital.blood_glucose,
+      unit: vital.blood_glucose != null ? 'mg/dL' : undefined,
+      icon: React.createElement(BloodtypeIcon, { fontSize: 'small', color: 'error' }),
     },
   ].filter((metric) => metric.value !== null && metric.value !== undefined && metric.value !== '');
 }

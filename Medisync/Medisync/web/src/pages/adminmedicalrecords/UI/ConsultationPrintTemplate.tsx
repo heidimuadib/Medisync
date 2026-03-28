@@ -8,114 +8,111 @@ interface Props {
   vitals?: MedicalVitals;
   patientName?: string;
   doctorName?: string;
+  patientAge?: string | number;
 }
 
-export default function ConsultationPrintTemplate({ record, vitals, patientName, doctorName }: Props) {
+export default function ConsultationPrintTemplate({ record, vitals, patientName, doctorName, patientAge }: Props) {
+  const displayDoctor = doctorName || `${record.doctor_first_name} ${record.doctor_last_name}` || 'DR. JONAH CHRISTI MIÑOZA-ANCOG';
+  
   return (
-    <Box sx={{ p: 4, bgcolor: 'white', color: 'black', minHeight: '100vh', display: 'none', '@media print': { display: 'block' } }}>
-      {/* Header */}
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 4, borderBottom: '2px solid black', pb: 2 }}>
-        <Box>
-           <Typography variant="h5" sx={{ fontWeight: 800 }}>GSY PHARMA</Typography>
-           <Typography variant="body2">Medical Consultation Record</Typography>
-        </Box>
-        <Box sx={{ textAlign: 'right' }}>
-           <Typography variant="body2">Date: {format(new Date(record.visit_date || record.created_at), 'MMM dd, yyyy')}</Typography>
-           <Typography variant="body2">Record ID: #{record.record_id.slice(0, 8)}</Typography>
-        </Box>
-      </Stack>
-
-      {/* Patient Info */}
-      <Box sx={{ mb: 4, p: 2, border: '1px solid #eee', borderRadius: '8px' }}>
-         <Grid container spacing={2}>
-            <Grid item xs={6}>
-               <Typography variant="caption" sx={{ fontWeight: 700 }}>PATIENT NAME</Typography>
-               <Typography variant="body1">{patientName || 'N/A'}</Typography>
-            </Grid>
-            <Grid item xs={6}>
-               <Typography variant="caption" sx={{ fontWeight: 700 }}>ATTENDING DOCTOR</Typography>
-               <Typography variant="body1">{doctorName || `${record.doctor_first_name} ${record.doctor_last_name}`}</Typography>
-            </Grid>
-         </Grid>
+    <Box sx={{ 
+      p: 6, 
+      bgcolor: 'white', 
+      color: 'black', 
+      minHeight: '100vh', 
+      display: 'none', 
+      fontFamily: '"Times New Roman", Times, serif',
+      '@media print': { display: 'block' } 
+    }}>
+      {/* Header Section */}
+      <Box sx={{ textAlign: 'center', mb: 4 }}>
+        <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase' }}>
+          {displayDoctor.toUpperCase()}
+        </Typography>
+        <Typography variant="body2" sx={{ fontStyle: 'italic', mb: 1 }}>
+          Diplomate , Family and Community Medicine
+        </Typography>
+        <Divider sx={{ borderBottomWidth: 2, borderColor: 'black', mb: 3 }} />
       </Box>
 
-      {/* Vitals */}
-      {vitals && (
-        <Box sx={{ mb: 4 }}>
-           <Typography variant="subtitle2" sx={{ fontWeight: 800, borderBottom: '1px solid black', mb: 1.5 }}>VITALS</Typography>
-           <Grid container spacing={2}>
-              <Grid item xs={2}>
-                <Typography variant="caption">WT: {vitals.weight_kg}kg</Typography>
-              </Grid>
-              <Grid item xs={2}>
-                <Typography variant="caption">HT: {vitals.height_cm}cm</Typography>
-              </Grid>
-              <Grid item xs={3}>
-                <Typography variant="caption">BP: {vitals.systolic_bp}/{vitals.diastolic_bp} mmHg</Typography>
-              </Grid>
-              <Grid item xs={2}>
-                <Typography variant="caption">TEMP: {vitals.temperature_c}°C</Typography>
-              </Grid>
-              <Grid item xs={3}>
-                <Typography variant="caption">HR: {vitals.heart_rate_bpm} bpm</Typography>
-              </Grid>
-           </Grid>
-        </Box>
-      )}
+      {/* Patient Info Section */}
+      <Grid container spacing={1} sx={{ mb: 4 }}>
+        <Grid item xs={7}>
+          <Box sx={{ display: 'flex', borderBottom: '1px solid black', pb: 0.5 }}>
+            <Typography variant="body1" sx={{ fontWeight: 600, mr: 1 }}>Name:</Typography>
+            <Typography variant="body1" sx={{ flex: 1 }}>{patientName || '__________________________'}</Typography>
+          </Box>
+        </Grid>
+        <Grid item xs={2.5}>
+          <Box sx={{ display: 'flex', borderBottom: '1px solid black', pb: 0.5, ml: 1 }}>
+            <Typography variant="body1" sx={{ fontWeight: 600, mr: 1 }}>Age:</Typography>
+            <Typography variant="body1" sx={{ flex: 1 }}>{patientAge || '_____'}</Typography>
+          </Box>
+        </Grid>
+        <Grid item xs={2.5}>
+          <Box sx={{ display: 'flex', borderBottom: '1px solid black', pb: 0.5, ml: 1 }}>
+            <Typography variant="body1" sx={{ fontWeight: 600, mr: 1 }}>Sex:</Typography>
+            <Typography variant="body1" sx={{ flex: 1 }}>{'_____'}</Typography>
+          </Box>
+        </Grid>
 
-      {/* SOAP Section */}
-      <Box sx={{ mb: 4 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 800, borderBottom: '1px solid black', mb: 1.5 }}>CLINICAL ASSESSMENT (SOAP)</Typography>
-          <Stack spacing={2}>
-             <Box>
-                <Typography variant="caption" sx={{ fontWeight: 700 }}>SUBJECTIVE:</Typography>
-                <Typography variant="body2">{record.subjective || record.chief_complaint || 'N/A'}</Typography>
-             </Box>
-             <Box>
-                <Typography variant="caption" sx={{ fontWeight: 700 }}>OBJECTIVE:</Typography>
-                <Typography variant="body2">{record.objective || 'N/A'}</Typography>
-             </Box>
-             <Box>
-                <Typography variant="caption" sx={{ fontWeight: 700 }}>ASSESSMENT / DIAGNOSIS:</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>{record.assessment || record.diagnosis || 'N/A'}</Typography>
-                {record.diagnosis_icd_codes && record.diagnosis_icd_codes.length > 0 && (
-                  <Typography variant="caption" sx={{ fontStyle: 'italic', color: '#666' }}>
-                    ICD Codes: {record.diagnosis_icd_codes.join(', ')}
-                  </Typography>
-                )}
-             </Box>
-          </Stack>
+        <Grid item xs={7}>
+          <Box sx={{ display: 'flex', borderBottom: '1px solid black', pb: 0.5, mt: 1 }}>
+            <Typography variant="body1" sx={{ fontWeight: 600, mr: 1 }}>Address:</Typography>
+            <Typography variant="body1" sx={{ flex: 1 }}>{'_______________________'}</Typography>
+          </Box>
+        </Grid>
+        <Grid item xs={5}>
+          <Box sx={{ display: 'flex', borderBottom: '1px solid black', pb: 0.5, mt: 1, ml: 1 }}>
+            <Typography variant="body1" sx={{ fontWeight: 600, mr: 1 }}>Date:</Typography>
+            <Typography variant="body1" sx={{ flex: 1 }}>{format(new Date(record.visit_date || record.created_at), 'MMM dd, yyyy')}</Typography>
+          </Box>
+        </Grid>
+      </Grid>
+
+      {/* Prescription Content Section */}
+      <Box sx={{ minHeight: '500px', position: 'relative', pt: 2 }}>
+        <Typography variant="h3" sx={{ position: 'absolute', left: 0, top: 0, fontWeight: 500, fontFamily: 'serif' }}>
+          ℞
+        </Typography>
+        
+        <Box sx={{ ml: 8, mt: 4 }}>
+          {record.plan_diagnostics && (
+            <Box sx={{ mb: 4 }}>
+              <Typography variant="body1" sx={{ fontWeight: 700, mb: 1, textTransform: 'uppercase' }}>DIAGNOSTICS:</Typography>
+              <Typography variant="body1" sx={{ whiteSpace: 'pre-line', ml: 2 }}>{record.plan_diagnostics}</Typography>
+            </Box>
+          )}
+
+          {record.plan_medications && (
+            <Box>
+              <Typography variant="body1" sx={{ fontWeight: 700, mb: 1, textTransform: 'uppercase' }}>MEDICATION:</Typography>
+              <Typography variant="body1" sx={{ whiteSpace: 'pre-line', ml: 2 }}>{record.plan_medications}</Typography>
+            </Box>
+          )}
+        </Box>
       </Box>
 
-      {/* Plan Section */}
-      <Box sx={{ mb: 4 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 800, borderBottom: '1px solid black', mb: 1.5 }}>TREATMENT PLAN</Typography>
-          <Grid container spacing={3}>
-             <Grid item xs={12}>
-                <Typography variant="caption" sx={{ fontWeight: 700 }}>MEDICATIONS / PRESCRIPTION:</Typography>
-                <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{record.plan_medications || record.treatment_prescription || 'N/A'}</Typography>
-             </Grid>
-             <Grid item xs={12}>
-                <Typography variant="caption" sx={{ fontWeight: 700 }}>LABORATORY / DIAGNOSTICS:</Typography>
-                <Typography variant="body2">{record.plan_diagnostics || record.lab_requests || 'N/A'}</Typography>
-             </Grid>
-             <Grid item xs={12}>
-                <Typography variant="caption" sx={{ fontWeight: 700 }}>INSTRUCTIONS:</Typography>
-                <Typography variant="body2">{record.plan_instructions || record.plan_notes || record.notes || 'N/A'}</Typography>
-             </Grid>
+      {/* Footer Section */}
+      <Box sx={{ mt: 'auto', pt: 4 }}>
+        <Grid container justifyContent="space-between" alignItems="flex-end">
+          <Grid item xs={5}>
+             <Box sx={{ mb: 2 }}>
+                <Typography variant="body1" sx={{ fontWeight: 600 }}>Next Follow Up:</Typography>
+                <Box sx={{ borderBottom: '1px dashed black', minWidth: '150px', mt: 1, pb: 0.5 }}>
+                  {record.follow_up_date ? format(new Date(record.follow_up_date), 'MMM dd, yyyy') : '________________'}
+                </Box>
+             </Box>
           </Grid>
-      </Box>
-
-      {/* Footer / Signature */}
-      <Box sx={{ mt: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-         <Box>
-            <Typography variant="caption">Follow-up: {record.follow_up_date ? format(new Date(record.follow_up_date), 'MMM dd, yyyy') : 'As needed'}</Typography>
-         </Box>
-         <Box sx={{ textAlign: 'center', width: 250 }}>
-            <Box sx={{ borderBottom: '1px solid black', mb: 0.5 }} />
-            <Typography variant="caption" sx={{ fontWeight: 700 }}>DOCTOR'S SIGNATURE</Typography>
-            <Typography variant="caption" sx={{ display: 'block' }}>PRC License No: ___________</Typography>
-         </Box>
+          
+          <Grid item xs={5} sx={{ textAlign: 'right' }}>
+            <Typography variant="body1" sx={{ fontWeight: 700, borderBottom: '1px solid black', display: 'inline-block', minWidth: '250px', mb: 0.5 }}>
+              {displayDoctor.toUpperCase()}
+            </Typography>
+            <Typography variant="body2" sx={{ display: 'block' }}>Licence No. 0154574</Typography>
+            <Typography variant="body2" sx={{ display: 'block' }}>PTR No. 1787609</Typography>
+          </Grid>
+        </Grid>
       </Box>
     </Box>
   );

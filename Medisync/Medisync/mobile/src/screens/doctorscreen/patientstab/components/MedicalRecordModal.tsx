@@ -11,11 +11,24 @@ import {
   ActivityIndicator,
   Platform,
   KeyboardAvoidingView,
+  Image,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { fetchLatestPatientVitals } from '../../../../services/staffService';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import * as Print from 'expo-print';
+import dayjs from 'dayjs';
+import { Calendar } from 'react-native-calendars';
+import Svg, { Circle, Path } from 'react-native-svg';
 import ICDAutocomplete from './ICDAutocomplete';
+import { useAuth } from '../../../../context/AuthContext';
+import { useSocket } from '../../../../context/SocketContext';
+import { fetchPatientMedicalRecords } from '../../../../services/doctorService';
+import { Asset } from 'expo-asset';
+
+const clinicLogoBase64 = "data:image/png;base64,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";
+const clinicLogoPng = require('../../../../../assets/clinic_logo.png');
 
 interface Vitals {
   weight_kg?: string;
@@ -35,6 +48,7 @@ interface MedicalRecordData {
   doctor_id: string;
   appointment_id?: string;
   visit_date: string;
+  visit_time?: string;
   chief_complaint: string;
   subjective: string;
   objective: string;
@@ -54,6 +68,7 @@ interface MedicalRecordModalProps {
   onClose: () => void;
   onSubmit: (recordData: any, files: any[]) => Promise<void>;
   submitting: boolean;
+  patient?: any;
   initialData?: Partial<MedicalRecordData>;
 }
 
@@ -62,13 +77,188 @@ export default function MedicalRecordModal({
   onClose,
   onSubmit,
   submitting,
+  patient,
   initialData,
 }: MedicalRecordModalProps) {
+  const { user } = useAuth();
+  const { socket } = useSocket();
+
+  useEffect(() => {
+    if (visible && patient?.id) {
+      console.log('[MedicalRecordModal] Modal opened for patient:', patient.id);
+      const loadInitialVitals = async () => {
+        try {
+          const data = await fetchLatestPatientVitals(patient.id);
+          console.log('[MedicalRecordModal] Initial vitals fetch result for patient', patient.id, ':', data);
+          if (data && data.vitals) {
+            const v = data.vitals;
+            setRecordData(prev => ({
+              ...prev,
+              vitals: {
+                ...prev.vitals,
+                weight_kg: v.weight_kg != null ? String(v.weight_kg) : '',
+                height_cm: v.height_cm != null ? String(v.height_cm) : '',
+                systolic_bp: v.systolic_bp != null ? String(v.systolic_bp) : '',
+                diastolic_bp: v.diastolic_bp != null ? String(v.diastolic_bp) : '',
+                temperature_c: v.temperature_c != null ? String(v.temperature_c) : '',
+                heart_rate_bpm: v.heart_rate_bpm != null ? String(v.heart_rate_bpm) : '',
+                respiratory_rate_bpm: v.respiratory_rate_bpm != null ? String(v.respiratory_rate_bpm) : '',
+                oxygen_saturation_pct: v.oxygen_saturation_pct != null ? String(v.oxygen_saturation_pct) : '',
+                pain_scale: v.pain_scale != null ? String(v.pain_scale) : '',
+                blood_glucose: v.blood_glucose != null ? String(v.blood_glucose) : '',
+              }
+            }));
+            if (v.pain_scale != null || v.blood_glucose != null) {
+              setShowOptionalVitals(true);
+            }
+          } else {
+            console.log('[MedicalRecordModal] No vitals found in initial fetch');
+          }
+        } catch (error) {
+          console.error('[MedicalRecordModal] Error fetching initial vitals:', error);
+        }
+      };
+      loadInitialVitals();
+    }
+  }, [visible, patient?.id]);
+
+  useEffect(() => {
+    if (!socket || !visible || !patient?.id) return;
+
+    const handleVitalsUpdate = (payload: any) => {
+      if (String(payload.patientId) === String(patient.id)) {
+        console.log('[MedicalRecordModal] Real-time vitals update received:', payload.vitals);
+        const v = payload.vitals;
+        
+        setRecordData(prev => ({
+          ...prev,
+          vitals: {
+            ...prev.vitals,
+            weight_kg: v.weight_kg != null ? String(v.weight_kg) : '',
+            height_cm: v.height_cm != null ? String(v.height_cm) : '',
+            systolic_bp: v.systolic_bp != null ? String(v.systolic_bp) : '',
+            diastolic_bp: v.diastolic_bp != null ? String(v.diastolic_bp) : '',
+            temperature_c: v.temperature_c != null ? String(v.temperature_c) : '',
+            heart_rate_bpm: v.heart_rate_bpm != null ? String(v.heart_rate_bpm) : '',
+            respiratory_rate_bpm: v.respiratory_rate_bpm != null ? String(v.respiratory_rate_bpm) : '',
+            oxygen_saturation_pct: v.oxygen_saturation_pct != null ? String(v.oxygen_saturation_pct) : '',
+            pain_scale: v.pain_scale != null ? String(v.pain_scale) : '',
+            blood_glucose: v.blood_glucose != null ? String(v.blood_glucose) : '',
+            notes: v.notes != null ? v.notes : '',
+          }
+        }));
+
+        if (v.pain_scale != null || v.blood_glucose != null) {
+          setShowOptionalVitals(true);
+        }
+      }
+    };
+
+    socket.on('patient:vitals_recorded', handleVitalsUpdate);
+    return () => {
+      socket.off('patient:vitals_recorded', handleVitalsUpdate);
+    };
+  }, [socket, visible, patient?.id]);
+
+  const doctorFullName = user?.first_name ? `DR. ${user.first_name.toUpperCase()} ${user.last_name ? user.last_name.toUpperCase() : ''}`.trim() : 'DR. JONAH CHRISTI MIÑOZA-ANCOG';
+  const doctorSpecialization = user?.specialization || 'Diplomate , Family and Community Medicine';
+
   const [showOptionalVitals, setShowOptionalVitals] = useState(false);
+  const [history, setHistory] = useState<any[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (visible && patient?.id && !initialData) {
+      const loadHistory = async () => {
+        setLoadingHistory(true);
+        try {
+          const data = await fetchPatientMedicalRecords(patient.id, 1, 50);
+          const records = data.records || [];
+          setHistory(records);
+
+          // Persistence Logic: If there is a record today by the current doctor, prepopulate the form
+          const today = dayjs().format('YYYY-MM-DD');
+          const todayRecord = records.find((r: any) => 
+            dayjs(r.visit_date).format('YYYY-MM-DD') === today && 
+            String(r.doctor_id) === String(user?.id)
+          );
+
+          if (todayRecord) {
+            console.log('[MedicalRecordModal] Found existing record for today, resuming session:', todayRecord.record_id);
+            setEditingRecordId(todayRecord.record_id);
+            setRecordData(prev => ({
+              ...prev,
+              visit_date: todayRecord.visit_date || today,
+              visit_time: todayRecord.visit_time || prev.visit_time,
+              chief_complaint: todayRecord.chief_complaint || '',
+              subjective: todayRecord.subjective || '',
+              objective: todayRecord.objective || '',
+              assessment: todayRecord.assessment || '',
+              plan_diagnostics: todayRecord.plan_diagnostics || '',
+              plan_medications: todayRecord.plan_medications || '',
+              plan_instructions: todayRecord.plan_instructions || '',
+              plan_notes: todayRecord.plan_notes || '',
+              diagnosis_icd_codes: todayRecord.diagnosis_icd_codes || [],
+              follow_up_date: todayRecord.follow_up_date || '',
+            }));
+          } else {
+            setEditingRecordId(null);
+          }
+        } catch (error) {
+          console.error('[MedicalRecordModal] Error loading history:', error);
+        } finally {
+          setLoadingHistory(false);
+        }
+      };
+      loadHistory();
+    }
+  }, [visible, patient?.id, user?.id, initialData]);
+
+  // Handle explicit initialData (for editing specific old record)
+  useEffect(() => {
+    if (visible && initialData) {
+      console.log('[MedicalRecordModal] Initializing with explicit data:', (initialData as any).record_id);
+      setEditingRecordId((initialData as any).record_id);
+      setRecordData({
+        doctor_id: initialData.doctor_id || user?.id || '',
+        appointment_id: initialData.appointment_id || '',
+        visit_date: initialData.visit_date ? dayjs(initialData.visit_date).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD'),
+        visit_time: (initialData as any).visit_time || dayjs().format('h:mm A'),
+        chief_complaint: initialData.chief_complaint || '',
+        subjective: initialData.subjective || '',
+        objective: initialData.objective || '',
+        assessment: initialData.assessment || '',
+        plan_diagnostics: initialData.plan_diagnostics || '',
+        plan_medications: initialData.plan_medications || '',
+        plan_instructions: initialData.plan_instructions || '',
+        plan_notes: initialData.plan_notes || '',
+        diagnosis_icd_codes: initialData.diagnosis_icd_codes || [],
+        vitals: {
+          weight_kg: '',
+          height_cm: '',
+          systolic_bp: '',
+          diastolic_bp: '',
+          temperature_c: '',
+          heart_rate_bpm: '',
+          respiratory_rate_bpm: '',
+          oxygen_saturation_pct: '',
+          pain_scale: '',
+          blood_glucose: '',
+          ...(initialData.vitals || {})
+        },
+        follow_up_date: initialData.follow_up_date || '',
+        attachments: [],
+      });
+    }
+  }, [visible, initialData, user?.id]);
+
   const [recordData, setRecordData] = useState<MedicalRecordData>({
     doctor_id: initialData?.doctor_id || '',
     appointment_id: initialData?.appointment_id || '',
     visit_date: initialData?.visit_date || new Date().toISOString().split('T')[0],
+    visit_time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
     chief_complaint: '',
     subjective: '',
     objective: '',
@@ -78,7 +268,18 @@ export default function MedicalRecordModal({
     plan_instructions: '',
     plan_notes: '',
     diagnosis_icd_codes: [],
-    vitals: {},
+    vitals: {
+      weight_kg: '',
+      height_cm: '',
+      systolic_bp: '',
+      diastolic_bp: '',
+      temperature_c: '',
+      heart_rate_bpm: '',
+      respiratory_rate_bpm: '',
+      oxygen_saturation_pct: '',
+      pain_scale: '',
+      blood_glucose: '',
+    },
     follow_up_date: '',
     attachments: [],
   });
@@ -108,7 +309,10 @@ export default function MedicalRecordModal({
     }
     
     // Prepare data for submission
-    const submissionData = { ...recordData };
+    const submissionData = { 
+      ...recordData,
+      record_id: editingRecordId 
+    };
     const files = recordData.attachments;
     delete (submissionData as any).attachments;
 
@@ -158,6 +362,122 @@ export default function MedicalRecordModal({
     }));
   };
 
+  const [selectedPreviewUri, setSelectedPreviewUri] = useState<string | null>(null);
+  const [prescriptionMode, setPrescriptionMode] = useState<'LABS' | 'RX' | null>(null);
+  const [isPrescriptionModalOpen, setIsPrescriptionModalOpen] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  const calculateAge = (dob?: string) => {
+    if (!dob) return '____';
+    const birthDate = new Date(dob);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age.toString();
+  };
+
+  const handlePrintPrescription = async (modeOverride?: 'LABS' | 'RX') => {
+    const mode = modeOverride || prescriptionMode || 'RX';
+    const html = `
+      <html>
+        <head>
+          <style>
+            @page { size: A5 portrait; margin: 10mm; }
+            body { font-family: 'serif'; padding: 20px; color: black; }
+            .header { text-align: center; margin-bottom: 20px; }
+            .doctor-name { font-size: 20px; font-weight: bold; text-transform: uppercase; margin: 0; }
+            .qualification { font-size: 12px; font-style: italic; margin-top: 5px; }
+            .divider { border-bottom: 2px solid black; margin: 10px 0 20px 0; }
+            .grid { display: flex; flex-wrap: wrap; margin-bottom: 20px; font-size: 14px; }
+            .grid-item { border-bottom: 1px solid black; padding-bottom: 2px; margin-bottom: 10px; }
+            .content { min-height: 350px; position: relative; margin-top: 20px; }
+            .rx { font-size: 40px; position: absolute; left: 0; top: 0; }
+            .notes { margin-left: 50px; margin-top: 30px; }
+            .section-label { font-weight: bold; text-transform: uppercase; margin-top: 20px; }
+            .footer { margin-top: 40px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 12px; }
+            .signature { text-align: right; border-top: 1px solid black; min-width: 150px; padding-top: 5px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div style="display: flex; flex-direction: row; align-items: center; justify-content: flex-start; margin-bottom: 8px;">
+                <img src="${clinicLogoBase64}" style="width: 65px; height: 65px; object-fit: contain; margin-right: 15px; flex-shrink: 0;" />
+               <div style="text-align: left; flex: 1;">
+                 <h1 class="doctor-name">${doctorFullName}</h1>
+                 <div class="qualification">${doctorSpecialization}</div>
+               </div>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <div class="grid">
+            <div style="width: 60%" class="grid-item">Name: ${patient?.fullName || '____________________'}</div>
+            <div style="width: 20%; margin-left: 20px" class="grid-item">Age: ${calculateAge(patient?.dateOfBirth)}</div>
+            <div style="width: 10%; margin-left: 10px" class="grid-item">Sex: ____</div>
+            <div style="width: 60%" class="grid-item">Address: ____________________</div>
+            <div style="width: 30%; margin-left: 20px" class="grid-item">Date: ${dayjs().format('MMM DD, YYYY')}</div>
+          </div>
+          <div class="content">
+            <div class="rx">℞</div>
+            <div class="notes">
+              ${mode === 'LABS' && recordData.plan_diagnostics ? `<div class="section-label">DIAGNOSTICS:</div><div style="margin-left: 10px">${recordData.plan_diagnostics.replace(/\n/g, '<br>')}</div>` : ''}
+              ${mode === 'RX' && recordData.plan_medications ? `<div class="section-label">MEDICATION:</div><div style="margin-left: 10px">${recordData.plan_medications.replace(/\n/g, '<br>')}</div>` : ''}
+              ${mode === 'RX' && recordData.plan_instructions ? `<div class="section-label">INSTRUCTIONS:</div><div style="margin-left: 10px">${recordData.plan_instructions.replace(/\n/g, '<br>')}</div>` : ''}
+            </div>
+          </div>
+          <div class="footer">
+            <div style="margin-bottom: 15px">Next Follow Up: ${recordData.follow_up_date ? dayjs(recordData.follow_up_date).format('MMM DD, YYYY') : '___________'}</div>
+            <div class="signature">
+              <b>${doctorFullName}</b><br>
+              Licence No. 0154574<br>
+              PTR No. 1787609
+            </div>
+          </div>
+        </body>
+      </html>
+    `;
+    await Print.printAsync({ html });
+  };
+
+  const handleScan = () => {
+    Alert.alert('Scanner Integration', 'Scanner integration coming soon. Please upload the file instead.');
+  };
+
+  const takePhoto = async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Denied', 'Camera permission is required to capture laboratory results.');
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled) {
+        const photo = result.assets[0];
+        const fileObj = {
+          uri: photo.uri,
+          name: `lab_result_${Date.now()}.jpg`,
+          mimeType: 'image/jpeg',
+          size: photo.fileSize || 0
+        };
+        
+        setRecordData(prev => ({
+          ...prev,
+          attachments: [...prev.attachments, fileObj]
+        }));
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to capture photo');
+    }
+  };
+
   const updateVitals = (field: keyof Vitals, value: string) => {
     setRecordData(prev => ({
       ...prev,
@@ -172,47 +492,228 @@ export default function MedicalRecordModal({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.container}>
-          <View style={styles.header}>
-            <TouchableOpacity onPress={onClose} style={styles.headerBtn}>
-              <MaterialIcons name="close" size={24} color="#64748b" />
-            </TouchableOpacity>
-            <Text style={styles.title}>Consultation Record</Text>
-            <TouchableOpacity 
-              onPress={handleSubmit} 
-              style={[styles.saveBtn, (!recordData.chief_complaint.trim() || submitting) && styles.saveBtnDisabled]}
-              disabled={submitting || !recordData.chief_complaint.trim()}
-            >
-              {submitting ? (
-                <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <Text style={styles.saveBtnText}>Save</Text>
-              )}
-            </TouchableOpacity>
+          <View style={styles.modalHeader}>
+            <View style={styles.headerLeft}>
+              <TouchableOpacity onPress={onClose} style={styles.headerIconBtn}>
+                <MaterialIcons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitle} numberOfLines={1}>Consultation Record</Text>
+            </View>
+            
+            <View style={styles.headerRight}>
+              <TouchableOpacity 
+                onPress={handleSubmit} 
+                style={[styles.modalSaveBtn, (!recordData.chief_complaint.trim() || submitting) && styles.saveBtnDisabled]}
+                disabled={submitting || !recordData.chief_complaint.trim()}
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Text style={styles.modalSaveBtnText}>Save</Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
 
           <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
+            {/* Historical Records Section */}
+            {history.length > 0 && (
+              <View style={styles.historyContainer}>
+                <TouchableOpacity 
+                  style={styles.historyHeader} 
+                  onPress={() => setShowHistory(!showHistory)}
+                >
+                  <View style={styles.historyHeaderLeft}>
+                    <MaterialIcons name="history" size={20} color="#64748b" />
+                    <Text style={styles.historyTitle}>Previous Records ({history.length})</Text>
+                  </View>
+                  <MaterialIcons 
+                    name={showHistory ? "expand-less" : "expand-more"} 
+                    size={24} 
+                    color="#64748b" 
+                  />
+                </TouchableOpacity>
+
+                {showHistory && (
+                  <View style={styles.historyContent}>
+                    {history.map((rec, index) => {
+                      const isLastVisit = index === 0;
+                      return (
+                        <View key={rec.record_id} style={styles.historyCard}>
+                          <View style={[styles.historyCardHeader, { borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 12, marginBottom: 12 }]}>
+                            <View style={styles.historyCardTimeRow}>
+                              <Text style={[styles.historyCardDate, { fontSize: 16 }]}>
+                                {dayjs(rec.visit_date).format('MMMM DD, YYYY')}
+                                {rec.visit_time ? ` @ ${rec.visit_time}` : ''}
+                              </Text>
+                              {isLastVisit && (
+                                <View style={styles.lastVisitBadge}>
+                                  <Text style={styles.lastVisitText}>LAST VISIT</Text>
+                                </View>
+                              )}
+                            </View>
+                            <Text style={styles.historyCardDoctor}>
+                              Dr. {rec.doctor_last_name || 'MD'}
+                            </Text>
+                          </View>
+
+                          {/* Chief Complaint */}
+                          <View style={styles.inputGroup}>
+                            <Text style={styles.label}>Chief Complaint</Text>
+                            <TextInput
+                              style={[styles.input, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              value={rec.chief_complaint || 'N/A'}
+                              editable={false}
+                              multiline
+                            />
+                          </View>
+
+                          {/* Vitals Section */}
+                          <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Vitals & Measurements</Text>
+                          <View style={styles.grid}>
+                            <View style={styles.gridItem}>
+                               <Text style={styles.gridLabel}>Weight (kg)</Text>
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.weight_kg?.toString() || '--'} editable={false} />
+                            </View>
+                            <View style={styles.gridItem}>
+                               <Text style={styles.gridLabel}>Height (cm)</Text>
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.height_cm?.toString() || '--'} editable={false} />
+                            </View>
+                            <View style={styles.gridItem}>
+                               <Text style={styles.gridLabel}>BP (mmHg)</Text>
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.systolic_bp && rec.vitals?.diastolic_bp ? `${rec.vitals.systolic_bp}/${rec.vitals.diastolic_bp}` : '--'} editable={false} />
+                            </View>
+                            <View style={styles.gridItem}>
+                               <Text style={styles.gridLabel}>HR (bpm)</Text>
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
+                            </View>
+                            <View style={styles.gridItem}>
+                               <Text style={styles.gridLabel}>RR (b/min)</Text>
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
+                            </View>
+                            <View style={styles.gridItem}>
+                               <Text style={styles.gridLabel}>Temp (°C)</Text>
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.temperature_c?.toString() || '--'} editable={false} />
+                            </View>
+                          </View>
+
+                          {/* SOAP Section */}
+                          <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Clinical (SOAP)</Text>
+                          
+                          <View style={styles.soapGroup}>
+                            <Text style={styles.soapLabel}>S: Subjective</Text>
+                            <TextInput
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              value={rec.subjective || 'None recorded.'}
+                              editable={false}
+                              multiline
+                            />
+                          </View>
+
+                          <View style={styles.soapGroup}>
+                            <Text style={styles.soapLabel}>O: Objective</Text>
+                            <TextInput
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              value={rec.objective || 'None recorded.'}
+                              editable={false}
+                              multiline
+                            />
+                          </View>
+
+                          <View style={styles.nestedSection}>
+                            <Text style={styles.sectionTitle}>A: Assessment</Text>
+                            {rec.diagnosis_icd_codes?.map((icd: any, idx: number) => (
+                              <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, padding: 8, backgroundColor: '#eef2ff', borderRadius: 8 }}>
+                                 <MaterialIcons name="local-hospital" size={16} color="#3b82f6" style={{ marginRight: 8 }} />
+                                 <Text style={{ fontWeight: '600', color: '#1e293b' }}>[{icd.code}] {icd.description}</Text>
+                              </View>
+                            ))}
+                            <View style={[styles.soapGroup, { marginBottom: 0, marginTop: rec.diagnosis_icd_codes?.length ? 12 : 0 }]}>
+                              <Text style={styles.label}>Assessment Notes</Text>
+                              <TextInput
+                                style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                                value={rec.assessment || 'None recorded.'}
+                                editable={false}
+                                multiline
+                              />
+                            </View>
+                          </View>
+
+                          {/* Plan Section */}
+                          <View style={styles.row}>
+                            <Text style={styles.rxSymbol}>℞</Text>
+                            <Text style={[styles.sectionTitle, { marginTop: 10 }]}>Plan & Management</Text>
+                          </View>
+                          
+                          <View style={styles.inputGroup}>
+                            <Text style={styles.planLabel}>DIAGNOSTICS</Text>
+                            <TextInput
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              value={rec.plan_diagnostics || 'None recorded.'}
+                              editable={false}
+                              multiline
+                            />
+                          </View>
+
+                          <View style={styles.inputGroup}>
+                            <Text style={styles.planLabel}>MEDICATION</Text>
+                            <TextInput
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              value={rec.plan_medications || 'None recorded.'}
+                              editable={false}
+                              multiline
+                            />
+                          </View>
+
+                          <View style={styles.inputGroup}>
+                            <Text style={styles.label}>Special Instructions</Text>
+                            <TextInput
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              value={rec.plan_instructions || 'None recorded.'}
+                              editable={false}
+                              multiline
+                            />
+                          </View>
+                          
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            )}
+
             {/* Quick Info */}
             <View style={styles.section}>
-              <View style={styles.row}>
-                <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.label}>Visit Date</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={recordData.visit_date}
-                    onChangeText={txt => setRecordData({ ...recordData, visit_date: txt })}
-                    placeholder="YYYY-MM-DD"
-                  />
-                </View>
-                <View style={[styles.inputGroup, { flex: 1, marginLeft: 12 }]}>
-                  <Text style={styles.label}>Follow-up Date</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={recordData.follow_up_date}
-                    onChangeText={txt => setRecordData({ ...recordData, follow_up_date: txt })}
-                    placeholder="Optional (YYYY-MM-DD)"
-                  />
-                </View>
-              </View>
+               {editingRecordId && (
+                 <View style={styles.editingBanner}>
+                   <MaterialIcons name="edit" size={16} color="#059669" />
+                   <Text style={styles.editingBannerText}>Resuming session from today</Text>
+                 </View>
+               )}
+               <View style={styles.grid}>
+                 <View style={styles.gridItem}>
+                    <Text style={styles.label}>Visit Date</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={recordData.visit_date}
+                      onChangeText={txt => setRecordData({ ...recordData, visit_date: txt })}
+                      placeholder="YYYY-MM-DD"
+                    />
+                 </View>
+                 <View style={styles.gridItem}>
+                    <Text style={styles.label}>Visit Time</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={recordData.visit_time || ''}
+                      onChangeText={txt => setRecordData({ ...recordData, visit_time: txt })}
+                      placeholder="HH:MM AM/PM"
+                    />
+                 </View>
+               </View>
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Chief Complaint *</Text>
@@ -237,6 +738,7 @@ export default function MedicalRecordModal({
                     keyboardType="numeric"
                     value={recordData.vitals.weight_kg}
                     onChangeText={val => updateVitals('weight_kg', val)}
+                    editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
                 <View style={styles.gridItem}>
@@ -246,6 +748,7 @@ export default function MedicalRecordModal({
                     keyboardType="numeric"
                     value={recordData.vitals.height_cm}
                     onChangeText={val => updateVitals('height_cm', val)}
+                    editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
                 <View style={styles.gridItem}>
@@ -267,6 +770,7 @@ export default function MedicalRecordModal({
                       placeholder="Sys"
                       value={recordData.vitals.systolic_bp}
                       onChangeText={val => updateVitals('systolic_bp', val)}
+                      editable={user?.role !== 'DOCTOR'}
                     />
                     <Text style={{ marginHorizontal: 4, color: '#94a3b8' }}>/</Text>
                     <TextInput
@@ -275,6 +779,7 @@ export default function MedicalRecordModal({
                       placeholder="Dia"
                       value={recordData.vitals.diastolic_bp}
                       onChangeText={val => updateVitals('diastolic_bp', val)}
+                      editable={user?.role !== 'DOCTOR'}
                     />
                   </View>
                 </View>
@@ -285,6 +790,7 @@ export default function MedicalRecordModal({
                     keyboardType="numeric"
                     value={recordData.vitals.heart_rate_bpm}
                     onChangeText={val => updateVitals('heart_rate_bpm', val)}
+                    editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
                 <View style={styles.gridItem}>
@@ -294,6 +800,7 @@ export default function MedicalRecordModal({
                     keyboardType="numeric"
                     value={recordData.vitals.respiratory_rate_bpm}
                     onChangeText={val => updateVitals('respiratory_rate_bpm', val)}
+                    editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
               </View>
@@ -306,6 +813,7 @@ export default function MedicalRecordModal({
                     keyboardType="numeric"
                     value={recordData.vitals.temperature_c}
                     onChangeText={val => updateVitals('temperature_c', val)}
+                    editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
                 <View style={styles.gridItem}>
@@ -315,14 +823,16 @@ export default function MedicalRecordModal({
                     keyboardType="numeric"
                     value={recordData.vitals.oxygen_saturation_pct}
                     onChangeText={val => updateVitals('oxygen_saturation_pct', val)}
+                    editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
                 <View style={styles.gridItem} />
               </View>
 
               <TouchableOpacity 
-                style={styles.optionalToggle}
-                onPress={() => setShowOptionalVitals(!showOptionalVitals)}
+                style={[styles.optionalToggle, user?.role === 'DOCTOR' && { opacity: 0.5 }]}
+                onPress={() => user?.role !== 'DOCTOR' && setShowOptionalVitals(!showOptionalVitals)}
+                disabled={user?.role === 'DOCTOR'}
               >
                 <MaterialIcons name={showOptionalVitals ? "remove" : "add"} size={18} color="#3b82f6" />
                 <Text style={styles.optionalToggleText}>
@@ -340,6 +850,7 @@ export default function MedicalRecordModal({
                       value={recordData.vitals.pain_scale}
                       onChangeText={val => updateVitals('pain_scale', val)}
                       placeholder="0-10"
+                      editable={user?.role !== 'DOCTOR'}
                     />
                   </View>
                   <View style={styles.gridItem}>
@@ -350,6 +861,7 @@ export default function MedicalRecordModal({
                       value={recordData.vitals.blood_glucose}
                       onChangeText={val => updateVitals('blood_glucose', val)}
                       placeholder="mg/dL"
+                      editable={user?.role !== 'DOCTOR'}
                     />
                   </View>
                   <View style={styles.gridItem} />
@@ -413,27 +925,48 @@ export default function MedicalRecordModal({
 
             {/* Plan Section */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>P: Plan & Management</Text>
+              <View style={styles.rowBetween}>
+                <View style={styles.row}>
+                  <Text style={styles.rxSymbol}>℞</Text>
+                  <Text style={styles.sectionTitle}>Plan & Management</Text>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity 
+                    style={styles.previewBtn} 
+                    onPress={() => { setPrescriptionMode('LABS'); setIsPrescriptionModalOpen(true); }}
+                  >
+                    <MaterialIcons name="science" size={16} color="#3b82f6" />
+                    <Text style={styles.previewBtnText}>A5 Labs</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={styles.previewBtn} 
+                    onPress={() => { setPrescriptionMode('RX'); setIsPrescriptionModalOpen(true); }}
+                  >
+                    <MaterialIcons name="medication" size={16} color="#3b82f6" />
+                    <Text style={styles.previewBtnText}>A5 Rx</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
               
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Medications (Rx)</Text>
-                <TextInput
-                  style={[styles.input, styles.textAreaSm]}
-                  multiline
-                  placeholder="Prescribed drugs, dosage, frequency"
-                  value={recordData.plan_medications}
-                  onChangeText={txt => setRecordData({ ...recordData, plan_medications: txt })}
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Diagnostics/Labs</Text>
+                <Text style={styles.planLabel}>DIAGNOSTICS</Text>
                 <TextInput
                   style={[styles.input, styles.textAreaSm]}
                   multiline
                   placeholder="Requested tests (CBC, X-Ray, etc.)"
                   value={recordData.plan_diagnostics}
                   onChangeText={txt => setRecordData({ ...recordData, plan_diagnostics: txt })}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.planLabel}>MEDICATION</Text>
+                <TextInput
+                  style={[styles.input, styles.textAreaSm]}
+                  multiline
+                  placeholder="Prescribed drugs, dosage, frequency"
+                  value={recordData.plan_medications}
+                  onChangeText={txt => setRecordData({ ...recordData, plan_medications: txt })}
                 />
               </View>
 
@@ -449,34 +982,240 @@ export default function MedicalRecordModal({
               </View>
             </View>
 
-            {/* Attachments Section */}
+            {/* Laboratory Results Section */}
             <View style={styles.section}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.sectionTitle}>Attachments</Text>
-                <TouchableOpacity style={styles.addAttachBtn} onPress={pickFiles}>
-                  <MaterialIcons name="attach-file" size={20} color="#3b82f6" />
-                  <Text style={styles.addAttachText}>Add Files</Text>
+              <Text style={styles.sectionTitle}>Laboratory Results</Text>
+              
+              <View style={styles.labControls}>
+                <TouchableOpacity style={styles.labBtnSm} onPress={handleScan}>
+                  <MaterialIcons name="document-scanner" size={18} color="#64748b" />
+                  <Text style={styles.labBtnTextSm}>Scan Result</Text>
                 </TouchableOpacity>
+
+                <View style={styles.row}>
+                  <TouchableOpacity style={[styles.labBtnSm, { flex: 1, marginRight: 8 }]} onPress={takePhoto}>
+                    <MaterialIcons name="camera-alt" size={18} color="#3b82f6" />
+                    <Text style={styles.labBtnTextSm}>Capture</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity style={[styles.labBtnSm, { flex: 1 }]} onPress={pickFiles}>
+                    <MaterialIcons name="upload-file" size={18} color="#3b82f6" />
+                    <Text style={styles.labBtnTextSm}>Upload</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               {recordData.attachments.length > 0 && (
-                <View style={styles.attachmentList}>
-                  {recordData.attachments.map((file, idx) => (
-                    <View key={idx} style={styles.attachmentItem}>
-                      <MaterialIcons name={file.mimeType?.includes('image') ? 'image' : 'description'} size={24} color="#64748b" />
-                      <Text style={styles.attachmentName} numberOfLines={1}>{file.name}</Text>
-                      <TouchableOpacity onPress={() => removeAttachment(idx)}>
-                        <MaterialIcons name="cancel" size={20} color="#ef4444" />
-                      </TouchableOpacity>
-                    </View>
-                  ))}
+                <View style={[styles.resultsPreviewContainer, { marginTop: 16 }]}>
+                  <Text style={styles.uploadedTitle}>Uploaded Results:</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.previewsScroll}>
+                    {recordData.attachments.map((file, idx) => (
+                      <View key={idx} style={styles.previewItem}>
+                        <TouchableOpacity 
+                          style={styles.previewThumbnail}
+                          onPress={() => file.mimeType?.includes('image') ? setSelectedPreviewUri(file.uri) : null}
+                          activeOpacity={0.8}
+                        >
+                          {file.mimeType?.includes('image') ? (
+                            <Image source={{ uri: file.uri }} style={styles.thumbnailImg} />
+                          ) : (
+                            <View style={styles.fileIconPlaceholder}>
+                              <MaterialIcons name="description" size={32} color="#94a3b8" />
+                              <Text style={styles.fileExtension}>PDF</Text>
+                            </View>
+                          )}
+                          <TouchableOpacity 
+                            style={styles.removePreviewBtn} 
+                            onPress={() => removeAttachment(idx)}
+                          >
+                            <MaterialIcons name="cancel" size={18} color="#ef4444" />
+                          </TouchableOpacity>
+                        </TouchableOpacity>
+                        <Text style={styles.previewLabel} numberOfLines={1}>{file.name}</Text>
+                      </View>
+                    ))}
+                  </ScrollView>
                 </View>
               )}
+              <View style={[styles.inputGroup, { marginTop: 24 }]}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.label}>Scheduled Follow-up</Text>
+                  {recordData.follow_up_date ? (
+                    <TouchableOpacity 
+                      onPress={() => setRecordData({ ...recordData, follow_up_date: '' })}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                    >
+                      <MaterialIcons name="close" size={16} color="#ef4444" />
+                      <Text style={{ color: '#ef4444', fontWeight: '700', fontSize: 13 }}>Clear</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+
+                <View style={styles.calendarContainer}>
+                   <Calendar
+                     current={recordData.follow_up_date || new Date().toISOString()}
+                     onDayPress={(day) => {
+                       setRecordData({ ...recordData, follow_up_date: day.dateString });
+                     }}
+                     markedDates={{
+                       [recordData.follow_up_date || '']: { 
+                         selected: true, 
+                         disableTouchEvent: true, 
+                         selectedColor: '#3b82f6' 
+                       }
+                     }}
+                     theme={{
+                       backgroundColor: '#ffffff',
+                       calendarBackground: '#ffffff',
+                       textSectionTitleColor: '#64748b',
+                       selectedDayBackgroundColor: '#3b82f6',
+                       selectedDayTextColor: '#ffffff',
+                       todayTextColor: '#3b82f6',
+                       dayTextColor: '#0f172a',
+                       textDisabledColor: '#cbd5e1',
+                       arrowColor: '#3b82f6',
+                       monthTextColor: '#0f172a',
+                       textDayFontWeight: '600',
+                       textMonthFontWeight: '800',
+                       textDayHeaderFontWeight: '700',
+                       textDayFontSize: 13,
+                       textMonthFontSize: 15,
+                       textDayHeaderFontSize: 11,
+                     }}
+                   />
+                </View>
+                
+                {recordData.follow_up_date && (
+                  <View style={styles.dateBanner}>
+                     <MaterialIcons name="event-available" size={18} color="#3b82f6" />
+                     <Text style={styles.dateBannerText}>
+                        Confirmed for <Text style={{ fontWeight: '900' }}>{dayjs(recordData.follow_up_date).format('MMMM DD, YYYY')}</Text>
+                     </Text>
+                  </View>
+                )}
+              </View>
             </View>
 
             <View style={{ height: 100 }} />
           </ScrollView>
         </View>
+
+        {/* Prescription Preview Modal */}
+        <Modal 
+          visible={isPrescriptionModalOpen} 
+          animationType="fade" 
+          transparent
+          onRequestClose={() => setIsPrescriptionModalOpen(false)}
+        >
+          <View style={styles.previewOverlay}>
+            <View style={styles.previewContainer}>
+              <View style={styles.previewHeader}>
+                 <Text style={styles.previewHeaderTitle}>
+                    {prescriptionMode === 'LABS' ? 'Labs Preview (A5)' : 'Medication Preview (A5)'}
+                 </Text>
+                 <TouchableOpacity style={styles.previewCloseBtn} onPress={() => setIsPrescriptionModalOpen(false)}>
+                    <MaterialIcons name="close" size={20} color="#64748b" />
+                 </TouchableOpacity>
+              </View>
+              
+              <ScrollView 
+                style={{ flex: 1, backgroundColor: '#f1f5f9' }} 
+                contentContainerStyle={{ padding: 12 }}
+              >
+                 <View style={styles.prescriptionPad}>
+                    <View style={styles.padHeader}>
+                        <View style={styles.padHeaderContent}>
+                          <View style={{ marginRight: 12 }}>
+                            <Image 
+                              source={clinicLogoPng} 
+                              style={{ width: 48, height: 48, resizeMode: 'contain' }} 
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                             <Text style={[styles.padDoctorName, { textAlign: 'left' }]}>{doctorFullName}</Text>
+                             <Text style={[styles.padQualification, { textAlign: 'left' }]}>{doctorSpecialization}</Text>
+                          </View>
+                        </View>
+                        <View style={styles.padDivider} />
+                    </View>
+
+                    <View style={styles.padGrid}>
+                       <View style={styles.padRow}>
+                          <Text numberOfLines={1} style={[styles.padText, { flex: 1 }]}><Text style={{ fontWeight: '700' }}>Name:</Text> {patient?.fullName || '________________'}</Text>
+                       </View>
+                       <View style={[styles.padRow, { marginTop: 4 }]}>
+                          <Text style={[styles.padText, { flex: 0.4 }]}><Text style={{ fontWeight: '700' }}>Age:</Text> {calculateAge(patient?.dateOfBirth)}</Text>
+                          <Text style={[styles.padText, { flex: 0.2, marginLeft: 8 }]}><Text style={{ fontWeight: '700' }}>Sex:</Text> ___</Text>
+                          <Text style={[styles.padText, { flex: 0.4, marginLeft: 8 }]} numberOfLines={1}><Text style={{ fontWeight: '700' }}>Date:</Text> {dayjs().format('MMM DD, YYYY')}</Text>
+                       </View>
+                    </View>
+
+                    <View style={styles.padContent}>
+                       <Text style={styles.padRx}>℞</Text>
+                       <View style={{ marginLeft: 35, marginTop: 10 }}>
+                          {prescriptionMode === 'LABS' && recordData.plan_diagnostics ? (
+                            <View style={{ marginBottom: 12 }}>
+                               <Text style={styles.padLabel}>DIAGNOSTICS:</Text>
+                               <Text style={styles.padBody} numberOfLines={5}>{recordData.plan_diagnostics}</Text>
+                            </View>
+                          ) : null}
+                          {prescriptionMode === 'RX' && recordData.plan_medications ? (
+                            <View>
+                               <Text style={styles.padLabel}>MEDICATION:</Text>
+                               <Text style={styles.padBody} numberOfLines={10}>{recordData.plan_medications}</Text>
+                            </View>
+                          ) : null}
+                       </View>
+                    </View>
+
+                    <View style={styles.padFooter}>
+                       <View>
+                          <Text style={[styles.padText, { borderBottomWidth: 1, borderColor: '#000', paddingBottom: 2, fontSize: 10 }]}>
+                             Next Follow Up: {recordData.follow_up_date ? dayjs(recordData.follow_up_date).format('MMM DD, YYYY') : '___________'}
+                          </Text>
+                       </View>
+                       <View style={{ alignItems: 'flex-end', marginTop: 15 }}>
+                          <Text style={[styles.padDoctorName, { fontSize: 11, borderTopWidth: 1, borderColor: '#000', paddingTop: 2 }]}>
+                             DR. JONAH CHRISTI MIÑOZA-ANCOG
+                          </Text>
+                          <Text style={styles.padFooterInfo}>Licence No. 0154574 | PTR No. 1787609</Text>
+                       </View>
+                    </View>
+                 </View>
+              </ScrollView>
+
+              <View style={styles.previewFooterAction}>
+                 <TouchableOpacity 
+                   style={styles.printActionBtn} 
+                   onPress={() => handlePrintPrescription()}
+                 >
+                    <MaterialIcons name="print" size={20} color="#fff" />
+                    <Text style={styles.printActionBtnText}>
+                       Print {prescriptionMode === 'LABS' ? 'Labs' : 'Medications'} (A5)
+                    </Text>
+                 </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Full-screen Image Preview Viewer */}
+        <Modal visible={!!selectedPreviewUri} transparent animationType="fade">
+          <View style={styles.viewerOverlay}>
+            <TouchableOpacity 
+              style={styles.viewerCloseBtn} 
+              onPress={() => setSelectedPreviewUri(null)}
+            >
+              <MaterialIcons name="close" size={30} color="#ffffff" />
+            </TouchableOpacity>
+            {selectedPreviewUri && (
+              <Image 
+                source={{ uri: selectedPreviewUri || '' }} 
+                style={styles.viewerImg} 
+              />
+            )}
+          </View>
+        </Modal>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -487,43 +1226,63 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#ffffff',
   },
-  header: {
+  modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
     backgroundColor: '#ffffff',
+    width: '100%',
+    zIndex: 1000,
     ...Platform.select({
-      ios: { paddingTop: 44 + 8 }, // Status bar padding
+      ios: { paddingTop: 44 + 8 },
       android: { paddingTop: 8 },
+      web: { paddingTop: 12 },
     }),
   },
-  headerBtn: {
-    padding: 8,
+  headerLeft: {
+    width: 60,
+    alignItems: 'flex-start',
   },
-  title: {
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerRight: {
+    width: 80,
+    alignItems: 'flex-end',
+  },
+  headerIconBtn: {
+    padding: 8,
+    flexShrink: 0,
+  },
+  headerTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: '#0f172a',
+    textAlign: 'center',
   },
-  saveBtn: {
+  modalSaveBtn: {
     backgroundColor: '#3b82f6',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
     minWidth: 70,
     alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   saveBtnDisabled: {
     backgroundColor: '#94a3b8',
   },
-  saveBtnText: {
+  modalSaveBtnText: {
     color: '#ffffff',
-    fontWeight: '600',
+    fontWeight: '700',
     fontSize: 14,
+    textAlign: 'center',
   },
   content: {
     flex: 1,
@@ -587,6 +1346,7 @@ const styles = StyleSheet.create({
   },
   grid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
     marginBottom: 12,
   },
@@ -638,6 +1398,21 @@ const styles = StyleSheet.create({
     color: '#3b82f6',
     marginBottom: 6,
   },
+  rxSymbol: {
+    fontSize: 28,
+    fontWeight: '500',
+    color: '#0f172a',
+    marginRight: 10,
+    marginTop: -4,
+  },
+  planLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#1e293b',
+    textTransform: 'uppercase',
+    marginBottom: 6,
+    letterSpacing: 0.5,
+  },
   addAttachBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -666,16 +1441,438 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#475569',
   },
+  labControls: {
+    gap: 10,
+  },
+  labBtnSm: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  labBtnTextSm: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  resultsPreviewContainer: {
+    marginVertical: 4,
+  },
+  previewsScroll: {
+    flexDirection: 'row',
+  },
+  previewItem: {
+    width: 100,
+    marginRight: 12,
+  },
+  calendarContainer: {
+    marginTop: 8,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+  },
+  dateBanner: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#eff6ff',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#3b82f6',
+    gap: 8,
+  },
+  dateBannerText: {
+    color: '#1e40af',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  presetBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#fff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  presetBtnActive: {
+    borderColor: '#3b82f6',
+    backgroundColor: '#eff6ff',
+  },
+  presetBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  presetBtnTextActive: {
+    color: '#3b82f6',
+  },
+  followUpEcho: {
+    marginTop: 10,
+    fontSize: 12,
+    color: '#475569',
+    backgroundColor: '#f8fafc',
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    overflow: 'hidden',
+  },
+  previewThumbnail: {
+    width: 100,
+    height: 100,
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    overflow: 'hidden',
+    position: 'relative',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  thumbnailImg: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  fileIconPlaceholder: {
+    alignItems: 'center',
+  },
+  fileExtension: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#94a3b8',
+    marginTop: 2,
+  },
+  removePreviewBtn: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
+  },
+  previewLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  uploadedTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#94a3b8',
+    textTransform: 'uppercase',
+    marginBottom: 8,
+    letterSpacing: 0.5,
+  },
+  viewerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  viewerCloseBtn: {
+    position: 'absolute',
+    top: 50,
+    right: 20,
+    zIndex: 10,
+    padding: 10,
+  },
+  viewerImg: {
+    width: '100%',
+    height: '80%',
+    resizeMode: 'contain',
+  },
+  previewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 6,
+  },
+  previewBtnText: {
+    color: '#3b82f6',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  prescriptionPad: {
+    backgroundColor: '#fff',
+    width: '100%',
+    minHeight: 400,
+    padding: 12,
+    borderRadius: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    fontFamily: Platform.OS === 'ios' ? 'Times New Roman' : 'serif',
+  },
+  padHeaderContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    marginBottom: 8,
+  },
+  padHeader: {
+    marginBottom: 12,
+  },
+  padDoctorName: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#000',
+    letterSpacing: 0.5,
+  },
+  padQualification: {
+    fontSize: 9,
+    fontStyle: 'italic',
+    color: '#000',
+    marginTop: 2,
+  },
+  padDivider: {
+    width: '100%',
+    height: 2,
+    backgroundColor: '#000',
+    marginTop: 10,
+  },
+  padGrid: {
+    marginBottom: 12,
+  },
+  padRow: {
+    flexDirection: 'row',
+  },
+  padText: {
+    fontSize: 10,
+    color: '#000',
+    flexShrink: 1,
+  },
+  padContent: {
+    minHeight: 200,
+  },
+  padRx: {
+    fontSize: 28,
+    color: '#000',
+    position: 'absolute',
+    left: 0,
+    top: 0,
+  },
+  padLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#000',
+    marginBottom: 4,
+  },
+  padBody: {
+    fontSize: 11,
+    color: '#000',
+    lineHeight: 14,
+  },
+  padFooter: {
+    marginTop: 20,
+  },
+  padFooterInfo: {
+    fontSize: 9,
+    color: '#000',
+  },
+  modalFooter: {
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+    backgroundColor: '#fff',
+  },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 12,
+    gap: 10,
+  },
+  actionBtnText: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: 16,
+  },
+  optionalToggleText: {
+    color: '#3b82f6',
+    fontWeight: '600',
+    fontSize: 13,
+  },
   optionalToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 8,
     gap: 4,
   },
-  optionalToggleText: {
-    color: '#3b82f6',
+  previewOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  previewContainer: {
+    width: '82%',
+    maxHeight: '88%',
+    backgroundColor: '#fff',
+    borderRadius: 24,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 15,
+    elevation: 20,
+  },
+  previewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+    backgroundColor: '#fff',
+  },
+  previewHeaderTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  previewCloseBtn: {
+    padding: 6,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+  },
+  previewFooterAction: {
+    padding: 16,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  printActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3b82f6',
+    paddingVertical: 14,
+    borderRadius: 14,
+    gap: 8,
+  },
+  printActionBtnText: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: 15,
+  },
+  historyContainer: {
+    margin: 16,
+    marginBottom: 0,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    overflow: 'hidden',
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    backgroundColor: '#f8fafc',
+  },
+  historyHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  historyTitle: {
+    fontSize: 14,
     fontWeight: '600',
+    color: '#475569',
+  },
+  historyContent: {
+    padding: 12,
+    gap: 12,
+    backgroundColor: '#fff',
+  },
+  historyCard: {
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  historyCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  historyCardTimeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  historyCardDate: {
     fontSize: 13,
+    fontWeight: '700',
+    color: '#1e293b',
+  },
+  historyCardDoctor: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  historyCardBody: {
+    gap: 2,
+  },
+  historyCardLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748b',
+    textTransform: 'uppercase',
+  },
+  historyCardValue: {
+    fontSize: 13,
+    color: '#334155',
+    lineHeight: 18,
+  },
+  lastVisitBadge: {
+    backgroundColor: '#3b82f6',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  lastVisitText: {
+    color: '#fff',
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  editingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ecfdf5',
+    padding: 8,
+    borderRadius: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#10b981',
+  },
+  editingBannerText: {
+    fontSize: 12,
+    color: '#059669',
+    fontWeight: '600',
   },
 });
 

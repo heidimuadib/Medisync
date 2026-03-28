@@ -15,6 +15,7 @@ import { QueueStatus, QueueType, Patient, Doctor } from '../../types/queue.types
 import { ProfileImage } from '../../../sharedprofile/component/sharedcomponents/ProfileImage';
 import { GSYPharmaColors } from '../../theme';
 import type { ReactNode } from 'react';
+import { useAuth } from '../../../../context/AuthContext';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -130,6 +131,7 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
   showLatestVitals = false,
   fetchLatestVitals,
 }) => {
+  const { user } = useAuth();
   if (!visible) return null;
 
   const relationship = patient?.relationshipToUser || '';
@@ -451,7 +453,7 @@ const QueueDetailsModalBase: React.FC<QueueDetailsModalBaseProps> = ({
             )}
 
             {/* Latest Vitals */}
-            {showLatestVitals && (
+            {user?.role !== 'DOCTOR' && showLatestVitals && (
               <View style={styles.detailsCard}>
                 <View style={styles.cardHeader}>
                   <Text style={styles.cardTitle}>Latest Vitals</Text>

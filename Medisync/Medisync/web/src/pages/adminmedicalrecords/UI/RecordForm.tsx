@@ -7,21 +7,34 @@ import {
 import { CreateRecordData, MedicalRecord, UpdateRecordData, MedicalVitals } from '../logic/useAdminMedicalRecords';
 import ICDAutocomplete from './ICDAutocomplete';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
+import ScannerIcon from '@mui/icons-material/Scanner';
+import PreviewIcon from '@mui/icons-material/Preview';
 import CloseIcon from '@mui/icons-material/Close';
+import PrescriptionModal from './PrescriptionModal';
+import { useAuth } from '../../../context/AuthContext';
 
 export default function RecordForm({
   open,
   onClose,
   onSubmit,
-  record
+  record,
+  patientName,
+  patientDob,
+  pastRecords = []
 }: {
   open: boolean;
   onClose: () => void;
   onSubmit: (data: CreateRecordData | UpdateRecordData) => Promise<void>;
   record: MedicalRecord | null;
+  patientName?: string;
+  patientDob?: string;
+  pastRecords?: MedicalRecord[];
 }) {
+  const { user } = useAuth();
   const [form, setForm] = useState<CreateRecordData>({
     visit_date: new Date().toISOString().split('T')[0],
+    visit_time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
     chief_complaint: '',
     subjective: '',
     objective: '',
@@ -45,11 +58,64 @@ export default function RecordForm({
 
   const [bpValue, setBpValue] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [previews, setPreviews] = useState<{name: string, url: string, type: string}[]>([]);
+  const [selectedPreviewUrl, setSelectedPreviewUrl] = useState<string | null>(null);
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [resumingRecord, setResumingRecord] = useState<MedicalRecord | null>(null);
+
+  const calculateAge = (dob?: string) => {
+    if (!dob) return undefined;
+    const birthDate = new Date(dob);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age;
+  };
+
+  useEffect(() => {
+    const checkDevice = () => {
+      setIsMobile(window.innerWidth < 900);
+    };
+    checkDevice();
+    window.addEventListener('resize', checkDevice);
+    return () => window.removeEventListener('resize', checkDevice);
+  }, []);
+
+  useEffect(() => {
+    if (form.attachments && form.attachments.length > 0) {
+      const newPreviews = form.attachments.map(file => {
+        if (file.type.startsWith('image/')) {
+          return { name: file.name, url: URL.createObjectURL(file), type: file.type };
+        }
+        return { name: file.name, url: '', type: file.type };
+      });
+      setPreviews(newPreviews);
+      
+      return () => {
+        newPreviews.forEach(p => {
+          if (p.url) URL.revokeObjectURL(p.url);
+        });
+      };
+    } else {
+      setPreviews([]);
+    }
+  }, [form.attachments]);
+
+  const handleScanPlaceholder = () => {
+    alert("Scanner integration coming soon. Please upload the file instead.");
+  };
 
   useEffect(() => {
     if (record) {
+      setResumingRecord(null);
       setForm({
         visit_date: record.visit_date?.split('T')[0] || new Date().toISOString().split('T')[0],
+        visit_time: record.visit_time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
         chief_complaint: record.chief_complaint || '',
         subjective: record.subjective || '',
         objective: record.objective || '',
@@ -65,25 +131,54 @@ export default function RecordForm({
         notes: record.notes || '',
         follow_up_date: record.follow_up_date?.split('T')[0] || ''
       });
-      // Vitals handled separately if linkage is made later
     } else {
-      setForm(prev => ({
-        ...prev,
-        visit_date: new Date().toISOString().split('T')[0],
-        chief_complaint: '',
-        subjective: '',
-        objective: '',
-        assessment: '',
-        plan_diagnostics: '',
-        plan_medications: '',
-        plan_instructions: '',
-        plan_notes: '',
-        diagnosis_icd_codes: [],
-        vitals: { weight_kg: 0, height_cm: 0 },
-        follow_up_date: ''
-      }));
+      // Persistence: Check pastRecords for today's record by current doctor
+      const today = new Date().toISOString().split('T')[0];
+      const todayRec = pastRecords?.find((r: MedicalRecord) => 
+        r.visit_date?.split('T')[0] === today && 
+        String(r.doctor_id) === String(user?.id)
+      );
+
+      if (todayRec) {
+        setResumingRecord(todayRec);
+        setForm({
+          visit_date: todayRec.visit_date?.split('T')[0] || today,
+          visit_time: todayRec.visit_time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
+          chief_complaint: todayRec.chief_complaint || '',
+          subjective: todayRec.subjective || '',
+          objective: todayRec.objective || '',
+          assessment: todayRec.assessment || '',
+          plan_diagnostics: todayRec.plan_diagnostics || '',
+          plan_medications: todayRec.plan_medications || '',
+          plan_instructions: todayRec.plan_instructions || '',
+          plan_notes: todayRec.plan_notes || '',
+          diagnosis: todayRec.diagnosis || '',
+          diagnosis_icd_codes: todayRec.diagnosis_icd_codes || [],
+          treatment_prescription: todayRec.treatment_prescription || '',
+          lab_requests: todayRec.lab_requests || '',
+          notes: todayRec.notes || '',
+          follow_up_date: todayRec.follow_up_date?.split('T')[0] || ''
+        });
+      } else {
+        setResumingRecord(null);
+        setForm({
+          visit_date: new Date().toISOString().split('T')[0],
+          visit_time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
+          chief_complaint: '',
+          subjective: '',
+          objective: '',
+          assessment: '',
+          plan_diagnostics: '',
+          plan_medications: '',
+          plan_instructions: '',
+          plan_notes: '',
+          diagnosis_icd_codes: [],
+          vitals: { weight_kg: 0, height_cm: 0 },
+          follow_up_date: ''
+        });
+      }
     }
-  }, [record]);
+  }, [record, pastRecords, user?.id]);
 
   const bmiValue = useMemo(() => {
     const w = form.vitals?.weight_kg;
@@ -107,7 +202,7 @@ export default function RecordForm({
         if (!isNaN(dia)) finalVitals.diastolic_bp = dia;
       }
 
-      await onSubmit({ ...form, vitals: finalVitals });
+      await onSubmit({ ...form, vitals: finalVitals, record_id: resumingRecord?.record_id });
       onClose();
     } finally {
       setLoading(false);
@@ -155,6 +250,81 @@ export default function RecordForm({
         <DialogContent sx={{ p: 3 }}>
           <Stack spacing={3.5}>
             
+            {/* Historical Records Section */}
+            {pastRecords && pastRecords.length > 0 && (
+              <Box sx={{ mb: 1 }}>
+                <Button 
+                  fullWidth 
+                  onClick={() => setShowHistory(!showHistory)}
+                  startIcon={<PreviewIcon />}
+                  sx={{ 
+                    justifyContent: 'space-between', 
+                    bgcolor: '#f8fafc', 
+                    color: '#475569',
+                    borderRadius: '12px',
+                    py: 1.5, px: 2,
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    '&:hover': { bgcolor: '#f1f5f9' }
+                  }}
+                >
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                    Previous Records ({pastRecords.length})
+                  </Typography>
+                  {showHistory ? <CloseIcon /> : <CloudUploadIcon sx={{ transform: 'rotate(180deg)' }} />}
+                </Button>
+
+                {showHistory && (
+                  <Stack spacing={1.5} sx={{ mt: 2, maxHeight: '300px', overflowY: 'auto', p: 1 }}>
+                    {pastRecords.map((rec: MedicalRecord, idx: number) => (
+                      <Paper key={rec.record_id} elevation={0} sx={{ p: 2, bgcolor: '#f8fafc', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                          <Stack direction="row" spacing={1} alignItems="center">
+                            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#1e293b' }}>
+                              {rec.visit_date ? new Date(rec.visit_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}
+                              {rec.visit_time && ` @ ${rec.visit_time}`}
+                            </Typography>
+                            {idx === 0 && (
+                              <Box sx={{ bgcolor: '#3b82f6', px: 1, py: 0.2, borderRadius: '4px' }}>
+                                <Typography variant="caption" sx={{ color: '#fff', fontWeight: 900, fontSize: '0.65rem' }}>LAST VISIT</Typography>
+                              </Box>
+                            )}
+                          </Stack>
+                          <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                            Dr. {rec.doctor_last_name}
+                          </Typography>
+                        </Box>
+                        <Divider sx={{ my: 1, opacity: 0.5 }} />
+                        <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', display: 'block', mb: 0.5 }}>COMPLAINT:</Typography>
+                        <Typography variant="body2" sx={{ color: '#334155', mb: 1 }}>{rec.chief_complaint}</Typography>
+                        
+                        {(rec.assessment || rec.diagnosis) && (
+                          <>
+                            <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', display: 'block', mb: 0.5 }}>DIAGNOSIS:</Typography>
+                            <Typography variant="body2" sx={{ color: '#334155' }}>{rec.diagnosis || rec.assessment}</Typography>
+                          </>
+                        )}
+                      </Paper>
+                    ))}
+                  </Stack>
+                )}
+                <Divider sx={{ mt: 3 }} />
+              </Box>
+            )}
+
+            {resumingRecord && (
+              <Box sx={{ bgcolor: '#ecfdf5', p: 1.5, borderRadius: '12px', border: '1px solid #10b981', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <CloudUploadIcon sx={{ color: '#10b981' }} />
+                <Typography variant="body2" sx={{ color: '#065f46', fontWeight: 700 }}>
+                  Resuming your consultation session from today. Changes will update the existing record.
+                </Typography>
+              </Box>
+            )}
+
+            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#3b82f6', textTransform: 'uppercase', letterSpacing: 1 }}>
+              {resumingRecord || record ? 'Modify Consultation' : 'New Consultation'}
+            </Typography>
+
             {/* Section: Visit Info */}
             <Grid container spacing={2}>
               <Grid item xs={12} md={6}>
@@ -165,6 +335,15 @@ export default function RecordForm({
                   onChange={(e) => setForm(prev => ({ ...prev, visit_date: e.target.value }))}
                   fullWidth
                   InputLabelProps={{ shrink: true }}
+                />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                 <TextField
+                  label="Visit Time"
+                  value={form.visit_time || ''}
+                  onChange={(e) => setForm(prev => ({ ...prev, visit_time: e.target.value }))}
+                  fullWidth
+                  placeholder="HH:MM AM/PM"
                 />
               </Grid>
               <Grid item xs={12}>
@@ -192,6 +371,7 @@ export default function RecordForm({
                     value={form.vitals?.weight_kg || ''}
                     onChange={(e) => setForm(prev => ({ ...prev, vitals: { ...prev.vitals, weight_kg: parseFloat(e.target.value) } }))}
                     fullWidth size="small"
+                    InputProps={{ readOnly: user?.role === 'DOCTOR' }}
                   />
                 </Grid>
                 <Grid item xs={6} sm={3}>
@@ -201,6 +381,7 @@ export default function RecordForm({
                     value={form.vitals?.height_cm || ''}
                     onChange={(e) => setForm(prev => ({ ...prev, vitals: { ...prev.vitals, height_cm: parseFloat(e.target.value) } }))}
                     fullWidth size="small"
+                    InputProps={{ readOnly: user?.role === 'DOCTOR' }}
                   />
                 </Grid>
                 <Grid item xs={6} sm={3}>
@@ -220,6 +401,7 @@ export default function RecordForm({
                     onChange={(e) => setBpValue(e.target.value)}
                     placeholder="120/80"
                     fullWidth size="small"
+                    InputProps={{ readOnly: user?.role === 'DOCTOR' }}
                   />
                 </Grid>
                 <Grid item xs={6} sm={3}>
@@ -229,6 +411,7 @@ export default function RecordForm({
                     value={form.vitals?.temperature_c || ''}
                     onChange={(e) => setForm(prev => ({ ...prev, vitals: { ...prev.vitals, temperature_c: parseFloat(e.target.value) } }))}
                     fullWidth size="small"
+                    InputProps={{ readOnly: user?.role === 'DOCTOR' }}
                   />
                 </Grid>
                 <Grid item xs={6} sm={3}>
@@ -238,6 +421,7 @@ export default function RecordForm({
                     value={form.vitals?.heart_rate_bpm || ''}
                     onChange={(e) => setForm(prev => ({ ...prev, vitals: { ...prev.vitals, heart_rate_bpm: parseInt(e.target.value) } }))}
                     fullWidth size="small"
+                    InputProps={{ readOnly: user?.role === 'DOCTOR' }}
                   />
                 </Grid>
               </Grid>
@@ -296,41 +480,70 @@ export default function RecordForm({
               </Grid>
             </Grid>
 
-            <Divider />
-
-            {/* Section: Plan */}
-            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#10b981' }}>
-              PLAN / TREATMENT
-            </Typography>
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={6}>
-                 <TextField
-                  label="Medications / Rx"
-                  multiline rows={3}
-                  value={form.plan_medications || form.treatment_prescription}
-                  onChange={(e) => setForm(prev => ({ ...prev, plan_medications: e.target.value, treatment_prescription: e.target.value }))}
-                  fullWidth
-                />
+            {/* Section: Plan & Management */}
+            <Box>
+              <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Typography variant="h4" sx={{ fontWeight: 500, fontFamily: 'serif', color: '#0f172a' }}>℞</Typography>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#10b981' }}>Plan & Management</Typography>
+                </Stack>
+                <Button 
+                  variant="outlined" 
+                  size="small" 
+                  startIcon={<PreviewIcon />}
+                  onClick={() => setIsPreviewModalOpen(true)}
+                  sx={{ borderRadius: '8px', textTransform: 'none' }}
+                >
+                  Preview & Print (A5)
+                </Button>
+              </Stack>
+              
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={6}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="caption" sx={{ fontWeight: 900, color: '#334155', display: 'block', mb: 0.5, letterSpacing: 1 }}>
+                      DIAGNOSTICS
+                    </Typography>
+                    <TextField
+                      fullWidth
+                      multiline
+                      rows={3}
+                      placeholder="Laboratory requests, imaging, etc."
+                      value={form.plan_diagnostics || form.lab_requests}
+                      onChange={(e) => setForm(prev => ({ ...prev, plan_diagnostics: e.target.value, lab_requests: e.target.value }))}
+                      sx={{ bgcolor: '#ffffff' }}
+                    />
+                  </Box>
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="caption" sx={{ fontWeight: 900, color: '#334155', display: 'block', mb: 0.5, letterSpacing: 1 }}>
+                      MEDICATION
+                    </Typography>
+                    <TextField
+                      fullWidth
+                      multiline
+                      rows={3}
+                      placeholder="Prescriptions, dosage, and frequency"
+                      value={form.plan_medications || form.treatment_prescription}
+                      onChange={(e) => setForm(prev => ({ ...prev, plan_medications: e.target.value, treatment_prescription: e.target.value }))}
+                      sx={{ bgcolor: '#ffffff' }}
+                    />
+                  </Box>
+                </Grid>
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    label="Instructions / Notes"
+                    multiline
+                    rows={2}
+                    placeholder="Patient instructions, diet, follow-up notes..."
+                    value={form.plan_instructions || form.notes}
+                    onChange={(e) => setForm(prev => ({ ...prev, plan_instructions: e.target.value, notes: e.target.value }))}
+                  />
+                </Grid>
               </Grid>
-              <Grid item xs={12} md={6}>
-                 <TextField
-                  label="Diagnostics / Lab Requests"
-                  multiline rows={3}
-                  value={form.plan_diagnostics || form.lab_requests}
-                  onChange={(e) => setForm(prev => ({ ...prev, plan_diagnostics: e.target.value, lab_requests: e.target.value }))}
-                  fullWidth
-                />
-              </Grid>
-              <Grid item xs={12}>
-                 <TextField
-                  label="Instructions / Notes"
-                  multiline rows={2}
-                  value={form.plan_instructions || form.notes}
-                  onChange={(e) => setForm(prev => ({ ...prev, plan_instructions: e.target.value, notes: e.target.value }))}
-                  fullWidth
-                />
-              </Grid>
-            </Grid>
+            </Box>
 
             <Grid container spacing={2}>
               <Grid item xs={12} md={6}>
@@ -346,46 +559,184 @@ export default function RecordForm({
               </Grid>
             </Grid>
 
-            {/* Section: Attachments */}
+            {/* Section: Prescription Preview & Printing */}
             <Box>
-               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                ATTACHMENTS (PDF, Images, Lab results)
+               <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5, color: '#475569', textTransform: 'uppercase', fontSize: '0.75rem' }}>
+                Prescription & Lab Printing
               </Typography>
-              <input
-                accept="image/*,application/pdf"
-                id="attachment-upload"
-                type="file"
-                multiple
-                style={{ display: 'none' }}
-                onChange={handleFileChange}
-              />
-              <label htmlFor="attachment-upload">
-                <Button
-                  component="span"
-                  variant="outlined"
-                  startIcon={<CloudUploadIcon />}
-                  sx={{ borderRadius: '12px', textTransform: 'none' }}
-                >
-                  Upload Documents
-                </Button>
-              </label>
+              <Button 
+                variant="outlined" 
+                fullWidth 
+                startIcon={<PreviewIcon />}
+                onClick={() => setIsPreviewModalOpen(true)}
+                sx={{ 
+                  py: 1.5, 
+                  borderRadius: '12px', 
+                  textTransform: 'none', 
+                  fontWeight: 700,
+                  borderWidth: '2px',
+                  '&:hover': { borderWidth: '2px' }
+                }}
+              >
+                Preview Prescription (A5)
+              </Button>
+            </Box>
 
-              {form.attachments && form.attachments.length > 0 && (
-                <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: 'wrap', gap: 1 }}>
-                   {form.attachments.map((file, idx) => (
-                     <Chip
-                       key={idx}
-                       label={file.name}
-                       onDelete={() => removeFile(idx)}
-                       sx={{ bgcolor: '#eff6ff' }}
-                     />
-                   ))}
-                </Stack>
+            {/* Section: Laboratory Results */}
+            <Box>
+               <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1.5, color: '#475569', textTransform: 'uppercase', fontSize: '0.75rem' }}>
+                Laboratory Results
+              </Typography>
+              
+              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<ScannerIcon />}
+                  onClick={handleScanPlaceholder}
+                  sx={{ 
+                    borderRadius: '8px', 
+                    textTransform: 'none',
+                    borderColor: '#cbd5e1',
+                    color: '#64748b',
+                    py: 0.5
+                  }}
+                >
+                  Scan
+                </Button>
+
+                {isMobile && (
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<PhotoCameraIcon />}
+                    component="label"
+                    sx={{ borderRadius: '8px', textTransform: 'none', py: 0.5 }}
+                  >
+                    Capture
+                    <input
+                      accept="image/*"
+                      type="file"
+                      capture="environment"
+                      hidden
+                      onChange={handleFileChange}
+                    />
+                  </Button>
+                )}
+
+                <Button
+                  variant="outlined"
+                  size="small"
+                  component="label"
+                  startIcon={<CloudUploadIcon />}
+                  sx={{ 
+                    borderRadius: '8px', 
+                    textTransform: 'none', 
+                    py: 0.5
+                  }}
+                >
+                  Upload File
+                  <input
+                    accept="image/*,application/pdf"
+                    type="file"
+                    multiple
+                    hidden
+                    onChange={handleFileChange}
+                  />
+                </Button>
+              </Stack>
+
+              {previews.length > 0 && (
+                <Box sx={{ mt: 2, p: 2, bgcolor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#94a3b8', mb: 1.5, display: 'block', textTransform: 'uppercase' }}>
+                    Uploaded Results ({previews.length}):
+                  </Typography>
+                  <Stack direction="row" spacing={2} sx={{ overflowX: 'auto', pb: 1 }}>                    {previews.map((preview, idx) => (
+                      <Box key={idx} sx={{ position: 'relative', minWidth: 80, maxWidth: 80 }}>
+                        <Box 
+                          onClick={() => preview.url ? setSelectedPreviewUrl(preview.url) : null}
+                          sx={{ 
+                            width: 80, height: 80, borderRadius: '8px', overflow: 'hidden', 
+                            border: '1px solid #cbd5e1', bgcolor: '#ffffff',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            cursor: preview.url ? 'pointer' : 'default',
+                            transition: 'transform 0.2s',
+                            '&:hover': { transform: preview.url ? 'scale(1.05)' : 'none' }
+                          }}
+                        >
+                          {preview.url ? (
+                            <img src={preview.url} alt="preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <Stack alignItems="center">
+                              <CloudUploadIcon sx={{ color: '#94a3b8' }} />
+                              <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700 }}>PDF</Typography>
+                            </Stack>
+                          )}
+                        </Box>
+                        <Typography variant="caption" noWrap sx={{ display: 'block', mt: 0.5, fontSize: '0.65rem', textAlign: 'center', color: '#64748b' }}>
+                          {preview.name}
+                        </Typography>
+                        <IconButton 
+                          size="small" 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeFile(idx);
+                          }}
+                          sx={{ 
+                            position: 'absolute', top: -8, right: -8, 
+                            bgcolor: '#ffffff', boxShadow: 1,
+                            '&:hover': { bgcolor: '#fee2e2' },
+                            zIndex: 2
+                          }}
+                        >
+                          <CloseIcon sx={{ fontSize: 14, color: '#ef4444' }} />
+                        </IconButton>
+                      </Box>
+                    ))}
+                  </Stack>
+                </Box>
               )}
             </Box>
 
+            {/* Image Viewer Dialog */}
+            <Dialog 
+              open={!!selectedPreviewUrl} 
+              onClose={() => setSelectedPreviewUrl(null)}
+              maxWidth="lg"
+              fullWidth
+              PaperProps={{
+                sx: { bgcolor: 'rgba(0,0,0,0.9)', boxShadow: 'none', borderRadius: '16px', overflow: 'hidden' }
+              }}
+            >
+              <Box sx={{ position: 'relative', p: 1, minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <IconButton 
+                  onClick={() => setSelectedPreviewUrl(null)}
+                  sx={{ position: 'absolute', top: 16, right: 16, color: '#ffffff', bgcolor: 'rgba(255,255,255,0.1)' }}
+                >
+                  <CloseIcon />
+                </IconButton>
+                {selectedPreviewUrl && (
+                  <img src={selectedPreviewUrl} alt="expanded" style={{ maxWidth: '100%', maxHeight: '85vh', objectFit: 'contain' }} />
+                )}
+              </Box>
+            </Dialog>
           </Stack>
         </DialogContent>
+        <PrescriptionModal 
+          open={isPreviewModalOpen}
+          onClose={() => setIsPreviewModalOpen(false)}
+          data={{
+            patientName: patientName || (record ? `${record.doctor_first_name} ${record.doctor_last_name}` : undefined), 
+            patientAge: calculateAge(patientDob),
+            doctorName: record ? `DR. ${record.doctor_first_name} ${record.doctor_last_name}` : (user?.first_name ? `DR. ${user.first_name} ${user.last_name || ''}`.trim() : 'DR. JONAH CHRISTI MIÑOZA-ANCOG'),
+            doctorSpecialization: user?.specialization || 'Diplomate , Family and Community Medicine',
+            diagnostics: form.plan_diagnostics || form.lab_requests,
+            medications: form.plan_medications || form.treatment_prescription,
+            followUp: form.follow_up_date,
+            date: form.visit_date,
+            time: form.visit_time
+          }}
+        />
         <DialogActions sx={{ px: 3, pb: 2, borderTop: '1px solid rgba(226, 232, 240, 0.8)' }}>
           <Button onClick={onClose} sx={{ textTransform: 'none', color: '#64748b' }}>Cancel</Button>
           <Button

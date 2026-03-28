@@ -484,7 +484,30 @@ class SocketService {
     try {
       this.io.emit(event, data);
     } catch (error) {
-      console.error(`❌ Error emitting ${event} globally:`, error);
+    }
+  }
+
+  // Broadcast when vitals are recorded by staff
+  broadcastVitalsRecorded(patientId: string, vitals: any) {
+    if (!this.io) {
+      return;
+    }
+
+    try {
+      const payload = {
+        patientId,
+        vitals,
+        timestamp: new Date().toISOString(),
+        ts: Date.now(),
+      };
+
+      // Broadcast to all clients
+      this.io.emit('patient:vitals_recorded', payload);
+      
+      // Also broadcast to the patient room specifically
+      this.io.to(`user:${patientId}`).emit('patient:vitals_recorded', payload);
+    } catch (error) {
+      console.error('❌ Error broadcasting vitals recorded:', error);
     }
   }
 }
