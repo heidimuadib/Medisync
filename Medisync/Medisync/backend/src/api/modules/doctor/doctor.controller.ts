@@ -1225,13 +1225,12 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     Object.entries(fields).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {
         if (clinicalFields.includes(key)) {
-          // Append with timestamp for threading logic
           const timestamp = new Date().toLocaleString('en-US', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
           const firstParam = paramCount++;
           const secondParam = paramCount++;
           updateFields.push(`${key} = CASE 
-            WHEN ${key} IS NULL OR ${key} = '' THEN $${firstParam}
-            ELSE ${key} || E'\\n\\n' || '[' || '${timestamp}' || ']\\n' || $${secondParam}
+            WHEN ${key} IS NULL OR ${key} = '' THEN $${firstParam} 
+            ELSE ${key} || E'\\n\\n' || '[' || '${timestamp}' || ']\\n' || $${secondParam} 
           END`);
           updateValues.push(value, value);
         } else {
@@ -1258,17 +1257,17 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     
     updateFields.push(`updated_at = NOW()`);
     
-    // Construction of the final WHERE clause with correct param sequencing
-    const patientParam = paramCount++;
-    const recordParam = paramCount++;
-    const doctorParam = paramCount++;
+    // Add WHERE clause parameters at the correct sequential position
+    const pIdParam = paramCount++;
+    const rIdParam = paramCount++;
+    const dIdParam = paramCount++;
 
     updateValues.push(patientId, recordId, actualDoctorId);
     
     const result = await client.query(
       `UPDATE medical_records 
        SET ${updateFields.join(', ')} 
-       WHERE patient_id = $${patientParam} AND id = $${recordParam} AND doctor_id = $${doctorParam}
+       WHERE patient_id = $${pIdParam} AND record_id = $${rIdParam} AND doctor_id = $${dIdParam}
        RETURNING *`,
       updateValues
     );
