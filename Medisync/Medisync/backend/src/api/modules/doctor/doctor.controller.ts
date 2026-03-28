@@ -1202,6 +1202,7 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
 
     const updateFields = [] as string[]; 
     const updateValues = [] as any[]; 
+    const whereParams = [] as string[];
     let paramCount = 1;
 
     if (vitalsId) {
@@ -1258,11 +1259,11 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     
     // Add WHERE clause parameters
     updateValues.push(patientId, recordId, actualDoctorId);
-    const whereParams = [
+    whereParams.push(
       `patient_id = $${paramCount++}`,
-      `record_id = $${paramCount++}`,
+      `id = $${paramCount++}`,
       `doctor_id = $${paramCount++}`
-    ];
+    );
     
     const result = await client.query(
       `UPDATE medical_records 

@@ -211,9 +211,6 @@ export default function MedicalRecordModal({
           const data = await fetchPatientMedicalRecords(patient.id, 1, 50);
           const records = data.records || [];
           setHistory(records);
-          // Form always starts empty — no pre-fill from previous records.
-          // Vitals are loaded separately via fetchLatestPatientVitals (staff-recorded).
-          setEditingRecordId(null);
         } catch (error) {
           console.error('[MedicalRecordModal] Error loading history:', error);
         } finally {
@@ -221,6 +218,15 @@ export default function MedicalRecordModal({
         }
       };
       loadHistory();
+      
+      // Handle the record ID threading:
+      // If we have initialData (clicked a card), we use its ID.
+      // Otherwise (clicked Add), it stays null for a new card.
+      if (initialData?.record_id) {
+        setEditingRecordId(initialData.record_id);
+      } else {
+        setEditingRecordId(null);
+      }
     }
   }, [visible, patient?.id, initialData]);
 
@@ -783,7 +789,7 @@ export default function MedicalRecordModal({
                 <TextInput
                   style={[styles.input, styles.textArea]}
                   value={recordData.chief_complaint}
-                  onChangeText={txt => setRecordData({ ...recordData, chief_complaint: txt })}
+                  onChangeText={txt => setRecordData(prev => ({ ...prev, chief_complaint: txt }))}
                   placeholder="What is the main reason for visit?"
                   multiline
                 />
@@ -943,7 +949,7 @@ export default function MedicalRecordModal({
                   multiline
                   placeholder="History, symptoms reported by patient..."
                   value={recordData.subjective}
-                  onChangeText={txt => setRecordData({ ...recordData, subjective: txt })}
+                  onChangeText={txt => setRecordData(prev => ({ ...prev, subjective: txt }))}
                 />
               </View>
 
@@ -954,7 +960,7 @@ export default function MedicalRecordModal({
                   multiline
                   placeholder="Physical findings, observations..."
                   value={recordData.objective}
-                  onChangeText={txt => setRecordData({ ...recordData, objective: txt })}
+                  onChangeText={txt => setRecordData(prev => ({ ...prev, objective: txt }))}
                 />
               </View>
 
@@ -980,7 +986,7 @@ export default function MedicalRecordModal({
                     multiline
                     placeholder="Clinical judgment, diagnostic summary, and reasoning..."
                     value={recordData.assessment}
-                    onChangeText={txt => setRecordData({ ...recordData, assessment: txt })}
+                    onChangeText={txt => setRecordData(prev => ({ ...prev, assessment: txt }))}
                   />
                 </View>
               </View>
@@ -1018,7 +1024,7 @@ export default function MedicalRecordModal({
                   multiline
                   placeholder="Requested tests (CBC, X-Ray, etc.)"
                   value={recordData.plan_diagnostics}
-                  onChangeText={txt => setRecordData({ ...recordData, plan_diagnostics: txt })}
+                  onChangeText={txt => setRecordData(prev => ({ ...prev, plan_diagnostics: txt }))}
                 />
               </View>
 
@@ -1029,7 +1035,7 @@ export default function MedicalRecordModal({
                   multiline
                   placeholder="Prescribed drugs, dosage, frequency"
                   value={recordData.plan_medications}
-                  onChangeText={txt => setRecordData({ ...recordData, plan_medications: txt })}
+                  onChangeText={txt => setRecordData(prev => ({ ...prev, plan_medications: txt }))}
                 />
               </View>
 
@@ -1040,7 +1046,7 @@ export default function MedicalRecordModal({
                   multiline
                   placeholder="Follow-up instructions, diet, exercise..."
                   value={recordData.plan_instructions}
-                  onChangeText={txt => setRecordData({ ...recordData, plan_instructions: txt })}
+                  onChangeText={txt => setRecordData(prev => ({ ...prev, plan_instructions: txt }))}
                 />
               </View>
             </View>
