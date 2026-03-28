@@ -89,7 +89,7 @@ export const fetchPatientMedicalRecords = async (patientId: string, page: number
 };
 
 export const addPatientMedicalRecord = async (patientId: string, data: any) => {
-  const headers = await getAuthHeaders();
+  const token = await secureStorage.getItem('access_token');
   const formData = new FormData();
   
   // Append all top-level string/number fields
@@ -107,11 +107,18 @@ export const addPatientMedicalRecord = async (patientId: string, data: any) => {
 
   // Handle Multiple Attachments
   if (data.attachments && Array.isArray(data.attachments)) {
-    data.attachments.forEach((file: any) => {
-      // In React Native/Web, we need to handle different file formats
-      if (Platform.OS === 'web') {
-        const fileToUpload = file.file || file.rawFile || file;
-        formData.append('attachments', fileToUpload);
+    for (const file of data.attachments) {
+      if (Platform.OS === 'web' && file.uri) {
+        try {
+          const response = await fetch(file.uri);
+          const blob = await response.blob();
+          formData.append('attachments', blob, file.name || 'attachment.jpg');
+        } catch (e) {
+          console.error('Error converting file to blob:', e);
+          formData.append('attachments', file.file || file.rawFile || file);
+        }
+      } else if (Platform.OS === 'web') {
+        formData.append('attachments', file.file || file.rawFile || file);
       } else {
         // Native mobile implementation needs uri, type, and name
         formData.append('attachments', {
@@ -120,28 +127,28 @@ export const addPatientMedicalRecord = async (patientId: string, data: any) => {
           name: file.name
         } as any);
       }
-    });
-  } else if (data.document) {
-    // Backward compatibility for single document field
-    formData.append('attachments', data.document);
+    }
   }
 
-  const response = await axios.post(
-    getApiUrl(`/doctor/patients/${patientId}/medical-records`), 
-    formData, 
-    { 
-      ...headers, 
-      headers: { 
-        ...headers.headers, 
-        'Content-Type': 'multipart/form-data' 
-      } 
-    }
-  );
-  return response.data;
+  const endpoint = getApiUrl(`/doctor/patients/${patientId}/medical-records`);
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Failed to add medical record: ${response.status} ${errorText}`);
+  }
+
+  return response.json();
 };
 
 export const updatePatientMedicalRecord = async (patientId: string, recordId: string, data: any) => {
-  const headers = await getAuthHeaders();
+  const token = await secureStorage.getItem('access_token');
   const formData = new FormData();
 
   Object.keys(data).forEach(key => {
@@ -155,10 +162,18 @@ export const updatePatientMedicalRecord = async (patientId: string, recordId: st
   if (data.diagnosis_icd_codes) formData.append('diagnosis_icd_codes', JSON.stringify(data.diagnosis_icd_codes));
 
   if (data.attachments && Array.isArray(data.attachments)) {
-    data.attachments.forEach((file: any) => {
-      if (Platform.OS === 'web') {
-        const fileToUpload = file.file || file.rawFile || file;
-        formData.append('attachments', fileToUpload);
+    for (const file of data.attachments) {
+      if (Platform.OS === 'web' && file.uri) {
+        try {
+          const response = await fetch(file.uri);
+          const blob = await response.blob();
+          formData.append('attachments', blob, file.name || 'attachment.jpg');
+        } catch (e) {
+          console.error('Error converting file to blob:', e);
+          formData.append('attachments', file.file || file.rawFile || file);
+        }
+      } else if (Platform.OS === 'web') {
+        formData.append('attachments', file.file || file.rawFile || file);
       } else {
         formData.append('attachments', {
           uri: file.uri,
@@ -166,18 +181,24 @@ export const updatePatientMedicalRecord = async (patientId: string, recordId: st
           name: file.name
         } as any);
       }
-    });
+    }
   }
 
-  const response = await axios.put(
-    getApiUrl(`/doctor/patients/${patientId}/medical-records/${recordId}`), 
-    formData, 
-    { 
-      ...headers, 
-      headers: { ...headers.headers, 'Content-Type': 'multipart/form-data' } 
-    }
-  );
-  return response.data;
+  const endpoint = getApiUrl(`/doctor/patients/${patientId}/medical-records/${recordId}`);
+  const response = await fetch(endpoint, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Failed to update medical record: ${response.status} ${errorText}`);
+  }
+
+  return response.json();
 };
 
 export const searchICDCodes = async (query: string, limit?: number, offset?: number) => {

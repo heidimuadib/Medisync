@@ -72,7 +72,7 @@ export const fetchPatientMedicalRecords = async (patientId: string, page: number
 };
 
 export const addPatientMedicalRecord = async (patientId: string, data: any) => {
-  const headers = await getAuthHeaders();
+  const token = localStorage.getItem('access_token');
   const formData = new FormData();
   
   Object.keys(data).forEach(key => {
@@ -87,26 +87,40 @@ export const addPatientMedicalRecord = async (patientId: string, data: any) => {
   if (data.diagnosis_icd_codes) formData.append('diagnosis_icd_codes', JSON.stringify(data.diagnosis_icd_codes));
 
   if (data.attachments && Array.isArray(data.attachments)) {
-    data.attachments.forEach((file: any) => {
-      // In expo-document-picker on web, the actual File object is in file.file or file.rawFile
-      const fileToUpload = file.file || file.rawFile || file;
-      formData.append('attachments', fileToUpload);
-    });
+    for (const file of data.attachments) {
+      if (file.uri) {
+        try {
+          const response = await fetch(file.uri);
+          const blob = await response.blob();
+          formData.append('attachments', blob, file.name || 'attachment.jpg');
+        } catch (e) {
+          console.error('Error converting file to blob:', e);
+          formData.append('attachments', file.file || file.rawFile || file);
+        }
+      } else {
+        formData.append('attachments', file.file || file.rawFile || file);
+      }
+    }
   }
 
-  const response = await axios.post(
-    getApiUrl(`/doctor/patients/${patientId}/medical-records`), 
-    formData, 
-    { 
-      ...headers, 
-      headers: { ...headers.headers, 'Content-Type': 'multipart/form-data' } 
-    }
-  );
-  return response.data;
+  const response = await fetch(getApiUrl(`/doctor/patients/${patientId}/medical-records`), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Failed to add medical record: ${response.status} ${errorText}`);
+  }
+
+  return response.json();
 };
 
 export const updatePatientMedicalRecord = async (patientId: string, recordId: string, data: any) => {
-  const headers = await getAuthHeaders();
+  const token = localStorage.getItem('access_token');
   const formData = new FormData();
 
   Object.keys(data).forEach(key => {
@@ -120,22 +134,36 @@ export const updatePatientMedicalRecord = async (patientId: string, recordId: st
   if (data.diagnosis_icd_codes) formData.append('diagnosis_icd_codes', JSON.stringify(data.diagnosis_icd_codes));
 
   if (data.attachments && Array.isArray(data.attachments)) {
-    data.attachments.forEach((file: any) => {
-      // In expo-document-picker on web, the actual File object is in file.file or file.rawFile
-      const fileToUpload = file.file || file.rawFile || file;
-      formData.append('attachments', fileToUpload);
-    });
+    for (const file of data.attachments) {
+      if (file.uri) {
+        try {
+          const response = await fetch(file.uri);
+          const blob = await response.blob();
+          formData.append('attachments', blob, file.name || 'attachment.jpg');
+        } catch (e) {
+          console.error('Error converting file to blob:', e);
+          formData.append('attachments', file.file || file.rawFile || file);
+        }
+      } else {
+        formData.append('attachments', file.file || file.rawFile || file);
+      }
+    }
   }
 
-  const response = await axios.put(
-    getApiUrl(`/doctor/patients/${patientId}/medical-records/${recordId}`), 
-    formData, 
-    { 
-      ...headers, 
-      headers: { ...headers.headers, 'Content-Type': 'multipart/form-data' } 
-    }
-  );
-  return response.data;
+  const response = await fetch(getApiUrl(`/doctor/patients/${patientId}/medical-records/${recordId}`), {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Failed to update medical record: ${response.status} ${errorText}`);
+  }
+
+  return response.json();
 };
 
 export const searchICDCodes = async (query: string, limit?: number, offset?: number) => {
