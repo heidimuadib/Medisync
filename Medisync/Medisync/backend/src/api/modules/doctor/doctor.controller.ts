@@ -945,32 +945,45 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
     // Get paginated records
     const result = await pool.query(
       `SELECT 
-        mr.record_id, 
-        mr.patient_id, 
-        mr.doctor_id, 
-        mr.appointment_id, 
-        mr.visit_date, 
-        mr.chief_complaint, 
-        mr.diagnosis, 
-        mr.treatment_prescription, 
-        mr.lab_requests, 
-        mr.notes, 
-        mr.document_url, 
-        mr.created_at, 
-        mr.updated_at,
+        mr.*,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
-        d.last_name as doctor_last_name
+        d.last_name as doctor_last_name,
+        d.specialization as doctor_specialization,
+        -- Correctly nest vitals data from patient_vitals table
+        json_build_object(
+          'id', pv.id,
+          'weight_kg', pv.weight_kg,
+          'height_cm', pv.height_cm,
+          'systolic_bp', pv.systolic_bp,
+          'diastolic_bp', pv.diastolic_bp,
+          'temperature_c', pv.temperature_c,
+          'heart_rate_bpm', pv.heart_rate_bpm,
+          'respiratory_rate_bpm', pv.respiratory_rate_bpm,
+          'oxygen_saturation_pct', pv.oxygen_saturation_pct,
+          'pain_scale', pv.pain_scale,
+          'blood_glucose', pv.blood_glucose,
+          'notes', pv.notes
+        ) as vitals
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
+      LEFT JOIN patient_vitals pv ON mr.vitals_id = pv.id
       WHERE mr.patient_id = $1 AND mr.doctor_id = $2
       ORDER BY mr.visit_date DESC, mr.created_at DESC
       LIMIT $3 OFFSET $4`,
       [patientId, doctorId, limitNum, offset]
     );
+
+    // Clean up vitals for records that don't have them
+    const records = result.rows.map(row => {
+      if (!row.vitals_id) {
+        row.vitals = null;
+      }
+      return row;
+    });
     
     res.status(200).json({
-      records: result.rows,
+      records,
       pagination: {
         page: pageNum,
         limit: limitNum,

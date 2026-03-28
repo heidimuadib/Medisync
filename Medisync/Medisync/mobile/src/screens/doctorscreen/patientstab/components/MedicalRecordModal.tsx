@@ -202,6 +202,19 @@ export default function MedicalRecordModal({
               plan_notes: todayRecord.plan_notes || '',
               diagnosis_icd_codes: todayRecord.diagnosis_icd_codes || [],
               follow_up_date: todayRecord.follow_up_date || '',
+              vitals: todayRecord.vitals ? {
+                weight_kg: todayRecord.vitals.weight_kg?.toString() || '',
+                height_cm: todayRecord.vitals.height_cm?.toString() || '',
+                systolic_bp: todayRecord.vitals.systolic_bp?.toString() || '',
+                diastolic_bp: todayRecord.vitals.diastolic_bp?.toString() || '',
+                temperature_c: todayRecord.vitals.temperature_c?.toString() || '',
+                heart_rate_bpm: todayRecord.vitals.heart_rate_bpm?.toString() || '',
+                respiratory_rate_bpm: todayRecord.vitals.respiratory_rate_bpm?.toString() || '',
+                oxygen_saturation_pct: todayRecord.vitals.oxygen_saturation_pct?.toString() || '',
+                pain_scale: todayRecord.vitals.pain_scale?.toString() || '',
+                blood_glucose: todayRecord.vitals.blood_glucose?.toString() || '',
+                notes: todayRecord.vitals.notes || '',
+              } : prev.vitals,
             }));
           } else {
             setEditingRecordId(null);
