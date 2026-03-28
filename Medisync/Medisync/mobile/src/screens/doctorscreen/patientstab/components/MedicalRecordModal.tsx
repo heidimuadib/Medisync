@@ -200,27 +200,11 @@ export default function MedicalRecordModal({
   const doctorSpecialization = user?.specialization || 'Diplomate , Family and Community Medicine';
 
   const [showOptionalVitals, setShowOptionalVitals] = useState(false);
-  const [history, setHistory] = useState<any[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible && patient?.id) {
-      const loadHistory = async () => {
-        setLoadingHistory(true);
-        try {
-          const data = await fetchPatientMedicalRecords(patient.id, 1, 50);
-          const records = data.records || [];
-          setHistory(records);
-        } catch (error) {
-          console.error('[MedicalRecordModal] Error loading history:', error);
-        } finally {
-          setLoadingHistory(false);
-        }
-      };
-      loadHistory();
-      
       // Handle the record ID threading:
       // If we have initialData (clicked a card), we use its ID.
       // Otherwise (clicked Add), it stays null for a new card.
@@ -508,30 +492,39 @@ export default function MedicalRecordModal({
             </View>
           </View>
 
-          <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
-            {/* Historical Records Section */}
-            {history.length > 0 && (
-              <View style={styles.historyContainer}>
-                <TouchableOpacity 
-                  style={styles.historyHeader} 
-                  onPress={() => setShowHistory(!showHistory)}
-                >
+          <ScrollView 
+            style={styles.content} 
+            keyboardShouldPersistTaps="handled"
+            stickyHeaderIndices={(recordHistory && recordHistory.length > 0 && showHistory) ? [0] : []}
+          >
+            {/* Historical Records Sticky Header */}
+            {recordHistory && recordHistory.length > 0 && (
+              <TouchableOpacity 
+                style={styles.historyHeaderSticky} 
+                onPress={() => setShowHistory(!showHistory)}
+                activeOpacity={0.9}
+              >
+                <View style={styles.historyHeaderInner}>
                   <View style={styles.historyHeaderLeft}>
                     <MaterialIcons name="history" size={20} color="#64748b" />
-                    <Text style={styles.historyTitle}>Previous Records ({history.length})</Text>
+                    <Text style={styles.historyTitle}>Previous Records ({recordHistory.length})</Text>
                   </View>
                   <MaterialIcons 
                     name={showHistory ? "expand-less" : "expand-more"} 
                     size={24} 
                     color="#64748b" 
                   />
-                </TouchableOpacity>
+                </View>
+              </TouchableOpacity>
+            )}
 
-                {showHistory && (
-                  <View style={styles.historyContent}>
-                    {history.map((rec, index) => {
-                      const isLastVisit = index === 0;
-                      return (
+            {/* Historical Records Content */}
+            {recordHistory && recordHistory.length > 0 && showHistory && (
+              <View style={styles.historyContentContainer}>
+                <View style={styles.historyContent}>
+                  {recordHistory.map((rec, index) => {
+                    const isLastVisit = index === 0;
+                    return (
                         <View key={rec.record_id} style={styles.historyCard}>
                           <View style={[styles.historyCardHeader, { borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 12, marginBottom: 12 }]}>
                             <View style={styles.historyCardTimeRow}>
@@ -751,9 +744,8 @@ export default function MedicalRecordModal({
                           )}
                         </View>
                       );
-                    })}
-                  </View>
-                )}
+                  })}
+                </View>
               </View>
             )}
 
@@ -1167,64 +1159,7 @@ export default function MedicalRecordModal({
               </View>
             </View>
 
-            {/* Read-Only History Section */}
-            {(recordHistory && recordHistory.length > 0) ? (
-              <View style={[styles.section, { backgroundColor: '#f8fafc', borderTopWidth: 4, borderTopColor: '#e2e8f0', paddingBottom: 30 }]}>
-                <View style={styles.row}>
-                  <MaterialIcons name="history" size={20} color="#64748b" style={{ marginRight: 8, marginTop: -2 }} />
-                  <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Previous Entries</Text>
-                  <View style={{ backgroundColor: '#e2e8f0', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>{recordHistory.length}</Text>
-                  </View>
-                </View>
-                <Text style={{ fontSize: 13, color: '#94a3b8', marginBottom: 16, marginTop: 4 }}>
-                  Historical records for this clinical case
-                </Text>
-
-                {recordHistory.map((historyRecord: any) => (
-                  <View key={historyRecord.record_id} style={{ backgroundColor: '#ffffff', borderRadius: 12, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#e2e8f0' }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 8 }}>
-                      <Text style={{ fontWeight: '700', fontSize: 15, color: '#334155' }}>
-                        {dayjs(historyRecord.visit_date).format('MMMM DD, YYYY')}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: '#64748b', backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontWeight: '700' }}>
-                        READ-ONLY
-                      </Text>
-                    </View>
-
-                    {historyRecord.chief_complaint ? (
-                      <View style={{ marginBottom: 10 }}>
-                        <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '800', marginBottom: 2 }}>CHIEF COMPLAINT</Text>
-                        <Text style={{ fontSize: 14, color: '#475569', lineHeight: 20 }}>{historyRecord.chief_complaint}</Text>
-                      </View>
-                    ) : null}
-                    
-                    {historyRecord.subjective ? (
-                      <View style={{ marginBottom: 10 }}>
-                        <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '800', marginBottom: 2 }}>SUBJECTIVE / HISTORY</Text>
-                        <Text style={{ fontSize: 14, color: '#475569', lineHeight: 20 }}>{historyRecord.subjective}</Text>
-                      </View>
-                    ) : null}
-
-                    {historyRecord.assessment ? (
-                      <View style={{ marginBottom: 10 }}>
-                        <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '800', marginBottom: 2 }}>ASSESSMENT / DIAGNOSIS</Text>
-                        <Text style={{ fontSize: 14, color: '#475569', lineHeight: 20 }}>{historyRecord.assessment}</Text>
-                      </View>
-                    ) : null}
-
-                     {(historyRecord.plan_medications || historyRecord.plan_instructions) ? (
-                      <View style={{ marginBottom: 10 }}>
-                        <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '800', marginBottom: 2 }}>PLAN & MANAGEMENT</Text>
-                        <Text style={{ fontSize: 14, color: '#475569', lineHeight: 20 }}>
-                          {[historyRecord.plan_medications, historyRecord.plan_instructions].filter(Boolean).join('\n')}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-            ) : null}
+            {/* Separator to keep bottom padding */}
 
             <View style={{ height: 100 }} />
           </ScrollView>
@@ -1935,6 +1870,38 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e2e8f0',
     overflow: 'hidden',
+  },
+  historyHeaderSticky: {
+    backgroundColor: '#fff',
+    marginTop: 16,
+    marginHorizontal: 16,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+    overflow: 'hidden',
+    zIndex: 10,
+  },
+  historyHeaderInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    backgroundColor: '#f8fafc',
+  },
+  historyContentContainer: {
+    marginHorizontal: 16,
+    backgroundColor: '#fff',
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#e2e8f0',
+    overflow: 'hidden',
+    marginBottom: 0,
   },
   historyHeader: {
     flexDirection: 'row',

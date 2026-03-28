@@ -95,7 +95,6 @@ export default function PatientListScreen() {
     if (success) {
       setShowAddModal(false);
       setSelectedRecord(null);
-      Alert.alert('Success', 'Medical record added successfully');
     }
   };
 

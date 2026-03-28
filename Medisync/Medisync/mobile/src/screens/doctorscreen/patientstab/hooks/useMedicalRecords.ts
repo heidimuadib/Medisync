@@ -1,8 +1,9 @@
 import { useState, useCallback, useEffect, useLayoutEffect } from 'react';
-import { Alert, InteractionManager } from 'react-native';
+import { InteractionManager } from 'react-native';
 import { fetchPatientMedicalRecords, addPatientMedicalRecord, updatePatientMedicalRecord } from '../../../../services/doctorService';
 import type { MedicalRecord } from '../types/patient.types';
 import { normalizeMedicalRecord } from '../utils/medicalRecords.utils';
+import { useToast } from '../../../../context/ToastContext';
 
 const INITIAL_PREFETCH_SIZE = 3; // Prefetch first 3 for instant display
 const INITIAL_PAGE_SIZE = 20; // Full initial page size
@@ -17,6 +18,7 @@ export function useMedicalRecords(patientId?: string) {
   const [hasMore, setHasMore] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [initialFetchComplete, setInitialFetchComplete] = useState(false);
+  const { showToast } = useToast();
 
   const fetchRecords = useCallback(async (id: string, page: number = 1, reset: boolean = true, limit?: number) => {
     try {
@@ -55,7 +57,7 @@ export function useMedicalRecords(patientId?: string) {
       const errorMessage = error.response?.data?.message || error.message || 'Failed to fetch medical records';
       if (page === 1 && reset) {
         setInitialFetchComplete(true); // Mark as complete even on error
-        Alert.alert('Error', `Failed to fetch medical records: ${errorMessage}`);
+        showToast(`Failed to fetch medical records: ${errorMessage}`, 'error');
       }
     } finally {
       if (page === 1 && reset) {
@@ -135,7 +137,7 @@ export function useMedicalRecords(patientId?: string) {
       console.error('Error prefetching medical records:', error);
       setLoading(false);
       setInitialFetchComplete(true); // Mark as complete even on error
-      Alert.alert('Error', 'Failed to fetch medical records');
+      showToast('Failed to fetch medical records', 'error');
     }
   }, []);
 
@@ -182,10 +184,11 @@ export function useMedicalRecords(patientId?: string) {
 
       // Refresh records after operation
       await fetchRecords(id, 1, true);
+      showToast(recordData.record_id && !recordData.parent_record_id ? 'Record updated successfully' : 'Medical record saved successfully', 'success');
       return true;
     } catch (error) {
       console.error('Error saving medical record:', error);
-      Alert.alert('Error', 'Failed to save medical record');
+      showToast('Failed to save medical record', 'error');
       return false;
     } finally {
       setSubmitting(false);

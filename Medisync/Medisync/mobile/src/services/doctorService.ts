@@ -110,7 +110,8 @@ export const addPatientMedicalRecord = async (patientId: string, data: any) => {
     data.attachments.forEach((file: any) => {
       // In React Native/Web, we need to handle different file formats
       if (Platform.OS === 'web') {
-        formData.append('attachments', file);
+        const fileToUpload = file.file || file.rawFile || file;
+        formData.append('attachments', fileToUpload);
       } else {
         // Native mobile implementation needs uri, type, and name
         formData.append('attachments', {
@@ -156,7 +157,8 @@ export const updatePatientMedicalRecord = async (patientId: string, recordId: st
   if (data.attachments && Array.isArray(data.attachments)) {
     data.attachments.forEach((file: any) => {
       if (Platform.OS === 'web') {
-        formData.append('attachments', file);
+        const fileToUpload = file.file || file.rawFile || file;
+        formData.append('attachments', fileToUpload);
       } else {
         formData.append('attachments', {
           uri: file.uri,

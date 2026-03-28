@@ -88,7 +88,9 @@ export const addPatientMedicalRecord = async (patientId: string, data: any) => {
 
   if (data.attachments && Array.isArray(data.attachments)) {
     data.attachments.forEach((file: any) => {
-      formData.append('attachments', file);
+      // In expo-document-picker on web, the actual File object is in file.file or file.rawFile
+      const fileToUpload = file.file || file.rawFile || file;
+      formData.append('attachments', fileToUpload);
     });
   }
 
@@ -119,7 +121,9 @@ export const updatePatientMedicalRecord = async (patientId: string, recordId: st
 
   if (data.attachments && Array.isArray(data.attachments)) {
     data.attachments.forEach((file: any) => {
-      formData.append('attachments', file);
+      // In expo-document-picker on web, the actual File object is in file.file or file.rawFile
+      const fileToUpload = file.file || file.rawFile || file;
+      formData.append('attachments', fileToUpload);
     });
   }
 
