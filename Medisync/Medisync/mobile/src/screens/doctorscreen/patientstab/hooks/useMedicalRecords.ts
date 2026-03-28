@@ -164,11 +164,19 @@ export function useMedicalRecords(patientId?: string) {
         attachments: files, // Support multiple files
       };
 
-      if (recordData.record_id) {
-        // UPDATE existing record
+      // Logic for Threading:
+      // If parent_record_id is present, it's a CONTINUATION visit -> Always POST (create new record)
+      // If NO parent_record_id but record_id exists -> It's an EDIT of an existing record -> PUT (update)
+      // Otherwise -> New Case -> POST (create new record)
+      
+      if (recordData.parent_record_id) {
+        // CONTINUATION -> Create new database row linked to parent
+        await addPatientMedicalRecord(id, dataWithDoctor);
+      } else if (recordData.record_id) {
+        // EDIT -> Update the specific existing row
         await updatePatientMedicalRecord(id, recordData.record_id, dataWithDoctor);
       } else {
-        // CREATE new record
+        // NEW CASE -> Create completely new database row
         await addPatientMedicalRecord(id, dataWithDoctor);
       }
 
