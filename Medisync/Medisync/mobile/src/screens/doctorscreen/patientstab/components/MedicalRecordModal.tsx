@@ -530,7 +530,7 @@ export default function MedicalRecordModal({
                             <View style={styles.historyCardTimeRow}>
                               <Text style={[styles.historyCardDate, { fontSize: 16 }]}>
                                 {dayjs(rec.visit_date).format('MMMM DD, YYYY')}
-                                {rec.visit_time ? ` @ ${rec.visit_time}` : ''}
+                                {rec.visit_time ? ` @ ${dayjs('2000-01-01T' + rec.visit_time).format('hh:mm A')}` : ''}
                               </Text>
                               {isLastVisit && (
                                 <View style={styles.lastVisitBadge}>

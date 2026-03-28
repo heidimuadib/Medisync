@@ -1007,6 +1007,7 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
     const { 
       appointment_id, 
       visit_date, 
+      visit_time,
       chief_complaint, 
       // SOAP
       subjective,
@@ -1100,14 +1101,14 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
     // Now insert the actual medical record visit entry linked to that case
     const recordResult = await client.query(
       `INSERT INTO medical_records (
-        case_id, patient_id, doctor_id, appointment_id, vitals_id, visit_date, chief_complaint,
+        case_id, patient_id, doctor_id, appointment_id, vitals_id, visit_date, visit_time, chief_complaint,
         subjective, objective, assessment,
         plan_diagnostics, plan_medications, plan_instructions, plan_notes,
         diagnosis, diagnosis_icd_codes, laboratory_results_urls, follow_up_date
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) 
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) 
       RETURNING *`,
       [
-        currentCaseId, patientId, actualDoctorId, appointment_id || null, vitalsId, visit_date || new Date(), chief_complaint || '',
+        currentCaseId, patientId, actualDoctorId, appointment_id || null, vitalsId, visit_date || new Date(), visit_time || null, chief_complaint || '',
         subjective || '', objective || '', assessment || '',
         plan_diagnostics || '', plan_medications || '', plan_instructions || '', plan_notes || '',
         diagnosis || '', JSON.stringify(parsedIcdCodes || []), attachmentUrls || [], follow_up_date || null
@@ -1154,7 +1155,7 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     const { patientId, recordId } = req.params;
     const doctorUserId = (req as any).user.id;
     const { 
-      chief_complaint, 
+      visit_date, visit_time, chief_complaint, 
       subjective, objective, assessment,
       plan_diagnostics, plan_medications, plan_instructions, plan_notes,
       diagnosis, diagnosis_icd_codes,
@@ -1225,7 +1226,7 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     }
 
     const fields = {
-      chief_complaint, subjective, objective, assessment,
+      visit_date, visit_time, chief_complaint, subjective, objective, assessment,
       plan_diagnostics, plan_medications, plan_instructions, plan_notes,
       diagnosis, follow_up_date
     };
