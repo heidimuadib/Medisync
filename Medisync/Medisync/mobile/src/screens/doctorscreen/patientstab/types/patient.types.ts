@@ -50,6 +50,7 @@ export interface MedicalRecord {
   notes?: string;
   
   // Metadata & Attachments
+  document_url?: string;
   attachment_urls?: string[];
   vitals_id?: string;
   follow_up_date?: string;

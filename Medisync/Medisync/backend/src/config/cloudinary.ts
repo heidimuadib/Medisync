@@ -76,4 +76,18 @@ export const productStorage = new CloudinaryStorage({
     },
 });
 
+// Storage for Medical Records (supports images and raw files like PDF)
+export const medicalRecordStorage = new CloudinaryStorage({
+    cloudinary: cloudinary,
+    params: async (req, file) => {
+        const isRaw = file.mimetype === 'application/pdf';
+        return {
+            folder: 'medisync/medical-records',
+            resource_type: isRaw ? 'raw' : 'image',
+            allowed_formats: ['jpg', 'png', 'jpeg', 'webp', 'pdf'],
+            public_id: `mr-${Date.now()}-${file.originalname.split('.')[0].replace(/[^a-zA-Z0-9]/g, '_')}`,
+        };
+    },
+});
+
 export default cloudinary;

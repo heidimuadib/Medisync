@@ -93,6 +93,19 @@ export default function MedicalRecordCard({ record, patient, onPress, onDocument
       });
     }
 
+    // Laboratory Results
+    const labText = record.lab_requests;
+    if (labText) {
+      sections.push({
+        key: 'laboratory',
+        label: 'Laboratory Results',
+        value: labText,
+        icon: 'science',
+        iconColor: '#0369a1',
+        iconBg: 'rgba(3, 105, 161, 0.14)',
+      });
+    }
+
     return sections;
   }, [record]);
 
@@ -139,14 +152,16 @@ export default function MedicalRecordCard({ record, patient, onPress, onDocument
       </View>
 
       <View style={styles.footerRow}>
-        {record.attachment_urls && record.attachment_urls.length > 0 ? (
+        {((record.attachment_urls && record.attachment_urls.length > 0) || record.document_url) ? (
           <TouchableOpacity
             style={styles.documentChip}
-            onPress={onDocumentPress ? () => onDocumentPress(record.attachment_urls![0]) : undefined}
+            onPress={onDocumentPress ? () => onDocumentPress((record.attachment_urls && record.attachment_urls.length > 0) ? record.attachment_urls[0] : record.document_url!) : undefined}
             activeOpacity={0.8}
           >
-            <MaterialIcons name="attach-file" size={16} color="#1d4ed8" />
-            <Text style={styles.documentChipText}>{record.attachment_urls.length} Attachments</Text>
+            <MaterialIcons name="science" size={16} color="#1d4ed8" />
+            <Text style={styles.documentChipText}>
+              {(record.attachment_urls?.length || 0) + (record.document_url ? 1 : 0)} Lab Results
+            </Text>
           </TouchableOpacity>
         ) : null}
 

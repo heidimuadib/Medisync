@@ -1074,10 +1074,10 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
     const attachmentUrls: string[] = [];
     if (req.files && Array.isArray(req.files)) {
       (req.files as any[]).forEach(file => {
-        attachmentUrls.push(path.join('uploads', 'medical-records', file.filename).replace(/\\/g, '/'));
+        attachmentUrls.push(file.path);
       });
     } else if (req.file) {
-      attachmentUrls.push(path.join('uploads', 'medical-records', req.file.filename).replace(/\\/g, '/'));
+      attachmentUrls.push(req.file.path);
     }
 
     // 3. Create Medical Record
@@ -1169,14 +1169,16 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     const newAttachmentUrls: string[] = [];
     if (req.files && Array.isArray(req.files)) {
       (req.files as any[]).forEach(file => {
-        newAttachmentUrls.push(path.join('uploads', 'medical-records', file.filename).replace(/\\/g, '/'));
+        newAttachmentUrls.push(file.path);
       });
+    } else if (req.file) {
+      newAttachmentUrls.push(req.file.path);
     }
 
     const updateFields = [] as string[]; 
     const updateValues = [] as any[]; 
     let paramCount = 1;
-    
+
     const fields = {
       chief_complaint, subjective, objective, assessment,
       plan_diagnostics, plan_medications, plan_instructions, plan_notes,

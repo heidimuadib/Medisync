@@ -12,11 +12,14 @@ import {
   RefreshControl,
   InteractionManager,
   Platform,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
+import { getBackendUrl } from '../../../utils/networkConfig';
+const API_URL = getBackendUrl();
 import { usePatients } from './hooks/usePatients';
 import { useMedicalRecords } from './hooks/useMedicalRecords';
 import PatientCard from './components/PatientCard';
@@ -101,7 +104,6 @@ export default function PatientListScreen() {
     if (user?.role === 'DOCTOR') {
       // Direct synchronous state update for instant UI response
       setSelectedPatient(patient);
-      setShowAddModal(true); // Open add record directly
       setSearchQuery('');
     } else {
       (navigation as any).navigate('StaffPatientVitals', { patient });
@@ -125,7 +127,11 @@ export default function PatientListScreen() {
   };
 
   const openDocument = (documentUrl: string) => {
-    Alert.alert('Document', `Would open: ${documentUrl}`);
+    const fullUrl = documentUrl.startsWith('http') ? documentUrl : `${API_URL}/${documentUrl}`;
+    Linking.openURL(fullUrl).catch(err => {
+      console.error('Failed to open document URL:', err);
+      Alert.alert('Error', 'Could not open the document.');
+    });
   };
 
   const handleDetailsPress = (patient: Patient) => {
@@ -139,7 +145,7 @@ export default function PatientListScreen() {
   };
 
   const handleRecordPress = useCallback((record: MedicalRecord) => {
-    setSelectedRecord(record);
+    setSelectedRecord(null);
     setShowAddModal(true);
   }, []);
 
