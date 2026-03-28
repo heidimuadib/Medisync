@@ -74,6 +74,7 @@ interface MedicalRecordModalProps {
   submitting: boolean;
   patient?: any;
   initialData?: Partial<MedicalRecordData> & { record_id?: string; attachment_urls?: string[]; document_url?: string };
+  recordHistory?: any[]; // Passed to view previous follow-ups
 }
 
 export default function MedicalRecordModal({
@@ -83,6 +84,7 @@ export default function MedicalRecordModal({
   submitting,
   patient,
   initialData,
+  recordHistory,
 }: MedicalRecordModalProps) {
   const { user } = useAuth();
   const { socket } = useSocket();
@@ -1164,6 +1166,65 @@ export default function MedicalRecordModal({
                 )}
               </View>
             </View>
+
+            {/* Read-Only History Section */}
+            {recordHistory && recordHistory.length > 0 && (
+              <View style={[styles.section, { backgroundColor: '#f8fafc', borderTopWidth: 4, borderTopColor: '#e2e8f0', paddingBottom: 30 }]}>
+                <View style={styles.row}>
+                  <MaterialIcons name="history" size={20} color="#64748b" style={{ marginRight: 8, marginTop: -2 }} />
+                  <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Previous Entries</Text>
+                  <View style={{ backgroundColor: '#e2e8f0', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 8 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>{recordHistory.length}</Text>
+                  </View>
+                </View>
+                <Text style={{ fontSize: 13, color: '#94a3b8', marginBottom: 16, marginTop: 4 }}>
+                  Historical records for this clinical case
+                </Text>
+
+                {recordHistory.map((historyRecord: any) => (
+                  <View key={historyRecord.record_id} style={{ backgroundColor: '#ffffff', borderRadius: 12, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 8 }}>
+                      <Text style={{ fontWeight: '700', fontSize: 15, color: '#334155' }}>
+                        {dayjs(historyRecord.visit_date).format('MMMM DD, YYYY')}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: '#64748b', backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontWeight: '700' }}>
+                        READ-ONLY
+                      </Text>
+                    </View>
+
+                    {historyRecord.chief_complaint ? (
+                      <View style={{ marginBottom: 10 }}>
+                        <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '800', marginBottom: 2 }}>CHIEF COMPLAINT</Text>
+                        <Text style={{ fontSize: 14, color: '#475569', lineHeight: 20 }}>{historyRecord.chief_complaint}</Text>
+                      </View>
+                    ) : null}
+                    
+                    {historyRecord.subjective ? (
+                      <View style={{ marginBottom: 10 }}>
+                        <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '800', marginBottom: 2 }}>SUBJECTIVE / HISTORY</Text>
+                        <Text style={{ fontSize: 14, color: '#475569', lineHeight: 20 }}>{historyRecord.subjective}</Text>
+                      </View>
+                    ) : null}
+
+                    {historyRecord.assessment ? (
+                      <View style={{ marginBottom: 10 }}>
+                        <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '800', marginBottom: 2 }}>ASSESSMENT / DIAGNOSIS</Text>
+                        <Text style={{ fontSize: 14, color: '#475569', lineHeight: 20 }}>{historyRecord.assessment}</Text>
+                      </View>
+                    ) : null}
+
+                     {historyRecord.plan_medications || historyRecord.plan_instructions ? (
+                      <View style={{ marginBottom: 10 }}>
+                        <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '800', marginBottom: 2 }}>PLAN & MANAGEMENT</Text>
+                        <Text style={{ fontSize: 14, color: '#475569', lineHeight: 20 }}>
+                          {[historyRecord.plan_medications, historyRecord.plan_instructions].filter(Boolean).join('\n')}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            )}
 
             <View style={{ height: 100 }} />
           </ScrollView>

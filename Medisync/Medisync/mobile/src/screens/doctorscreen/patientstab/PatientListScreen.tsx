@@ -350,21 +350,24 @@ export default function PatientListScreen() {
                 </View>
               ) : (
                 <FlatList
-                  data={filteredRecords}
-                  renderItem={({ item: record }) => (
-                    <MedicalRecordCard
-                      record={record}
-                      patient={selectedPatient ? {
-                        firstName: selectedPatient.firstName || '',
-                        lastName: selectedPatient.lastName || '',
-                        dateOfBirth: selectedPatient.dateOfBirth || '',
-                        address: selectedPatient.address || '',
-                      } : undefined}
-                      onPress={() => handleRecordPress(record)}
-                      onDocumentPress={openDocument}
-                    />
-                  )}
-                  keyExtractor={(item) => item.record_id}
+                  data={groupedRecords}
+                  renderItem={({ item: group }) => {
+                    const latestRecord = group[0];
+                    return (
+                      <MedicalRecordCard
+                        record={latestRecord}
+                        patient={selectedPatient ? {
+                          firstName: selectedPatient.firstName || '',
+                          lastName: selectedPatient.lastName || '',
+                          dateOfBirth: selectedPatient.dateOfBirth || '',
+                          address: selectedPatient.address || '',
+                        } : undefined}
+                        onPress={() => handleRecordPress(latestRecord)}
+                        onDocumentPress={openDocument}
+                      />
+                    );
+                  }}
+                  keyExtractor={(group) => group[0].record_id}
                   style={styles.recordsList}
                   contentContainerStyle={styles.recordsListContent}
                   showsVerticalScrollIndicator={false}
@@ -430,6 +433,7 @@ export default function PatientListScreen() {
                   submitting={submitting}
                   patient={selectedPatient}
                   initialData={selectedRecord || undefined}
+                  recordHistory={selectedRecord ? groupedRecords.find(g => g.some(r => r.record_id === selectedRecord.record_id)) : []}
                 />
               )}
               {user?.role === 'DOCTOR' && (

@@ -743,47 +743,61 @@ END;
 $$ LANGUAGE plpgsql;
 
 
+-- Table: medical_cases
+-- Represents a single illness thread / case card.
+DROP TABLE IF EXISTS medical_cases CASCADE;
+CREATE TABLE medical_cases (
+    case_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Table: medical_records
 -- Stores patient medical history and documents.
--- Each consultation = one record.
+-- Each consultation = one record entry under a medical_case.
 DROP TABLE IF EXISTS medical_records CASCADE;
 CREATE TABLE medical_records (
     record_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    case_id UUID NOT NULL REFERENCES medical_cases(case_id) ON DELETE CASCADE,
     patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
     doctor_id UUID NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
-    appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL, -- optional if tied to appointment
-    vitals_id UUID REFERENCES patient_vitals(id) ON DELETE SET NULL, -- link to stored vitals for this encounter
+    
     visit_date TIMESTAMPTZ DEFAULT NOW(),
+    visit_time TIME,
+    vitals_id UUID REFERENCES patient_vitals(id) ON DELETE SET NULL,
+    appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL,
+    
     chief_complaint TEXT,
-    -- SOAP Structured Data
-    subjective TEXT, -- Patient's reported symptoms and history
-    objective TEXT,   -- Clinical findings and physical examination
-    assessment TEXT,  -- Clinical judgment and diagnosis summary
-    -- Structured Plan Sections
-    plan_diagnostics TEXT,  -- Tests or procedures ordered
-    plan_medications TEXT,  -- Prescribed medications
-    plan_instructions TEXT, -- Patient instructions
-    plan_notes TEXT,        -- General follow-up and management notes
-    -- Diagnosis & Coding
-    diagnosis TEXT, -- Legacy free-text diagnosis
-    diagnosis_icd_codes JSONB DEFAULT '[]', -- Array of {code, description, category}
-    -- Legacy / Support fields
-    treatment_prescription TEXT, -- For backward compatibility
-    lab_requests TEXT,           -- For backward compatibility
-    notes TEXT,                  -- For backward compatibility
-    document_url TEXT,           -- Primary document (legacy)
-    attachment_urls TEXT[] DEFAULT '{}', -- Multiple file attachments support
-    -- Follow-up Management
+    subjective TEXT,
+    objective TEXT,
+    assessment TEXT,
+    
+    plan_diagnostics TEXT,
+    plan_medications TEXT,
+    plan_instructions TEXT,
+    plan_notes TEXT,
+    
+    diagnosis TEXT,
+    diagnosis_icd_codes JSONB DEFAULT '[]',
+    
+    -- Supports UNLIMITED file/image uploads for Laboratory Results and Attachments
+    laboratory_results_urls TEXT[] DEFAULT '{}',
+    
     follow_up_date DATE,
     follow_up_appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Indexes for fetching medical records
+-- Indexes for performance
+CREATE INDEX idx_medical_cases_patient_id ON medical_cases(patient_id);
+CREATE INDEX idx_medical_records_case_id ON medical_records(case_id);
 CREATE INDEX idx_medical_records_patient_id ON medical_records(patient_id);
 CREATE INDEX idx_medical_records_doctor_id ON medical_records(doctor_id);
-CREATE INDEX idx_medical_records_appointment_id ON medical_records(appointment_id);
 CREATE INDEX idx_medical_records_visit_date ON medical_records(visit_date);
 
 -- Table: patient_vitals

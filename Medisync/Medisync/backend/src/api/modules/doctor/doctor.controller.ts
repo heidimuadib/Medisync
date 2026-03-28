@@ -946,6 +946,8 @@ export const getPatientMedicalRecords = async (req: Request, res: Response) => {
     const result = await pool.query(
       `SELECT 
         mr.*,
+        mr.case_id as parent_record_id,
+        mr.laboratory_results_urls as attachment_urls,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
@@ -1082,23 +1084,33 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
       attachmentUrls.push(req.file.path);
     }
 
-    // 3. Create Medical Record
+    // 3. Handle 2-Table Strategy: Cases and Records
+    let currentCaseId = parent_record_id;
+    
+    if (!currentCaseId) {
+      // Create a new Medical Case header if this is a brand new illness thread
+      const caseTitle = chief_complaint || diagnosis || 'Initial Clinical Consultation';
+      const caseResult = await client.query(
+        `INSERT INTO medical_cases (patient_id, created_by, title) VALUES ($1, $2, $3) RETURNING case_id`,
+        [patientId, actualDoctorId, caseTitle]
+      );
+      currentCaseId = caseResult.rows[0].case_id;
+    }
+
+    // Now insert the actual medical record visit entry linked to that case
     const recordResult = await client.query(
       `INSERT INTO medical_records (
-        patient_id, doctor_id, appointment_id, vitals_id, visit_date, chief_complaint,
+        case_id, patient_id, doctor_id, appointment_id, vitals_id, visit_date, chief_complaint,
         subjective, objective, assessment,
         plan_diagnostics, plan_medications, plan_instructions, plan_notes,
-        diagnosis, diagnosis_icd_codes, treatment_prescription, lab_requests, notes,
-        attachment_urls, follow_up_date, parent_record_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) 
+        diagnosis, diagnosis_icd_codes, laboratory_results_urls, follow_up_date
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) 
       RETURNING *`,
       [
-        patientId, actualDoctorId, appointment_id || null, vitalsId, visit_date || new Date(), chief_complaint || '',
+        currentCaseId, patientId, actualDoctorId, appointment_id || null, vitalsId, visit_date || new Date(), chief_complaint || '',
         subjective || '', objective || '', assessment || '',
         plan_diagnostics || '', plan_medications || '', plan_instructions || '', plan_notes || '',
-        diagnosis || '', JSON.stringify(parsedIcdCodes || []), 
-        treatment_prescription || '', lab_requests || '', notes || '',
-        attachmentUrls || [], follow_up_date || null, parent_record_id || null
+        diagnosis || '', JSON.stringify(parsedIcdCodes || []), attachmentUrls || [], follow_up_date || null
       ]
     );
 
@@ -1215,8 +1227,7 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     const fields = {
       chief_complaint, subjective, objective, assessment,
       plan_diagnostics, plan_medications, plan_instructions, plan_notes,
-      diagnosis, treatment_prescription, lab_requests, notes,
-      follow_up_date
+      diagnosis, follow_up_date
     };
 
     const clinicalFields = [
@@ -1237,7 +1248,7 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     }
 
     if (newAttachmentUrls.length > 0) {
-      updateFields.push(`attachment_urls = attachment_urls || $${paramCount++}`);
+      updateFields.push(`laboratory_results_urls = laboratory_results_urls || $${paramCount++}`);
       updateValues.push(newAttachmentUrls);
     }
 

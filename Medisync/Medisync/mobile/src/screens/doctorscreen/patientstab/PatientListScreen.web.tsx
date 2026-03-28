@@ -454,6 +454,7 @@ export default function PatientListScreen() {
                     submitting={submitting}
                     patient={selectedPatient}
                     initialData={selectedRecord || undefined}
+                    recordHistory={selectedRecord ? groupedRecords.find(g => g.some(r => r.record_id === selectedRecord.record_id)) : []}
                   />
                 )}
 
