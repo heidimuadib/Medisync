@@ -1335,7 +1335,6 @@ export const getAllPatients = async (req: Request, res: Response) => {
     const offset = (Number(page) - 1) * Number(limit);
 
     // Fetch ALL patients (primary and dependents) with primary patient info for dependents
-    // Join with latest medical record to get current diagnosis
     let query = `
       SELECT 
         p.id,
@@ -1362,9 +1361,7 @@ export const getAllPatients = async (req: Request, res: Response) => {
         primary_patient.phone_number as primary_phone,
         primary_patient.address as primary_address,
         primary_patient.date_of_birth as primary_date_of_birth,
-        primary_patient.gender as primary_gender,
-        latest_record.diagnosis as latest_diagnosis,
-        latest_record.diagnosis_icd_codes as latest_icd_codes
+        primary_patient.gender as primary_gender
       FROM patients p
       LEFT JOIN users pu ON p.user_id = pu.id
       LEFT JOIN patients primary_patient ON (
@@ -1375,13 +1372,6 @@ export const getAllPatients = async (req: Request, res: Response) => {
         (p.user_id IS NULL AND p.email IS NOT NULL AND primary_patient.email = p.email AND primary_patient.relationship_to_user = 'SELF')
       )
       LEFT JOIN users primary_pu ON primary_patient.user_id = primary_pu.id
-      LEFT JOIN LATERAL (
-        SELECT mr.diagnosis, mr.diagnosis_icd_codes
-        FROM medical_records mr
-        WHERE mr.patient_id = p.id
-        ORDER BY mr.visit_date DESC, mr.created_at DESC
-        LIMIT 1
-      ) latest_record ON true
       WHERE 1=1
     `;
     
@@ -1391,17 +1381,14 @@ export const getAllPatients = async (req: Request, res: Response) => {
     // Add search functionality
     if (search && typeof search === 'string' && search.trim()) {
       paramCount++;
-      const searchPattern = `%${search.trim()}%`;
       query += ` AND (
         p.first_name ILIKE $${paramCount} OR 
         p.last_name ILIKE $${paramCount} OR 
         p.middle_name ILIKE $${paramCount} OR
         COALESCE(pu.email, p.email) ILIKE $${paramCount} OR
-        p.phone_number ILIKE $${paramCount} OR
-        latest_record.diagnosis ILIKE $${paramCount} OR
-        latest_record.diagnosis_icd_codes::text ILIKE $${paramCount}
+        p.phone_number ILIKE $${paramCount}
       )`;
-      queryParams.push(searchPattern);
+      queryParams.push(`%${search.trim()}%`);
     }
 
     // Add ordering and pagination
@@ -1419,13 +1406,6 @@ export const getAllPatients = async (req: Request, res: Response) => {
       SELECT COUNT(*) as total
       FROM patients p
       LEFT JOIN users pu ON p.user_id = pu.id
-      LEFT JOIN LATERAL (
-        SELECT mr.diagnosis, mr.diagnosis_icd_codes
-        FROM medical_records mr
-        WHERE mr.patient_id = p.id
-        ORDER BY mr.visit_date DESC, mr.created_at DESC
-        LIMIT 1
-      ) latest_record ON true
       WHERE 1=1
     `;
     
@@ -1434,17 +1414,14 @@ export const getAllPatients = async (req: Request, res: Response) => {
 
     if (search && typeof search === 'string' && search.trim()) {
       countParamCount++;
-      const searchPattern = `%${search.trim()}%`;
       countQuery += ` AND (
         p.first_name ILIKE $${countParamCount} OR 
         p.last_name ILIKE $${countParamCount} OR 
         p.middle_name ILIKE $${countParamCount} OR
         COALESCE(pu.email, p.email) ILIKE $${countParamCount} OR
-        p.phone_number ILIKE $${countParamCount} OR
-        latest_record.diagnosis ILIKE $${countParamCount} OR
-        latest_record.diagnosis_icd_codes::text ILIKE $${countParamCount}
+        p.phone_number ILIKE $${countParamCount}
       )`;
-      countParams.push(searchPattern);
+      countParams.push(`%${search.trim()}%`);
     }
 
     const countResult = await pool.query(countQuery, countParams);
@@ -1624,9 +1601,7 @@ export const getAllPatients = async (req: Request, res: Response) => {
       userCreatedAt: row.user_created_at,
       isActive: row.is_active,
       profileCompleted: row.profile_completed,
-      fullName: `${row.first_name}${row.middle_name ? ' ' + row.middle_name : ''} ${row.last_name}`.trim(),
-      latestDiagnosis: row.latest_diagnosis,
-      latestIcdCodes: row.latest_icd_codes
+      fullName: `${row.first_name}${row.middle_name ? ' ' + row.middle_name : ''} ${row.last_name}`.trim()
     }));
 
     res.status(200).json({

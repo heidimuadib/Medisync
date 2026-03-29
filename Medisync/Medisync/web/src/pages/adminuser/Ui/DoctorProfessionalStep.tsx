@@ -58,6 +58,15 @@ const DoctorProfessionalStep: React.FC<Props> = ({ formData, onChange, setFormDa
             inputProps={{ min: 0 }}
           />
         </Grid>
+        <Grid item xs={12} md={3}>
+          <TextField
+            label="PTR Number"
+            value={formData.ptr}
+            onChange={onChange('ptr')}
+            fullWidth
+            placeholder="Professional Tax Receipt"
+          />
+        </Grid>
       </Grid>
       <Divider sx={{ my: 2 }} />
       <Typography variant="subtitle1">Optional</Typography>

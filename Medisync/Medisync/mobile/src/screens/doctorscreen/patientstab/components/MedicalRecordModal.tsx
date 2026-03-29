@@ -31,7 +31,7 @@ import { getBackendUrl } from '../../../../utils/networkConfig';
 
 const API_URL = getBackendUrl();
 
-const clinicLogoBase64 = "data:image/png;base64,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";
+// Logo is resolved at runtime in handlePrintPrescription via canvas (web) or Asset.downloadAsync (native)
 const clinicLogoPng = require('../../../../../assets/clinic_logo.png');
 
 interface Vitals {
@@ -169,6 +169,7 @@ export default function MedicalRecordModal({
   // Initialize form with defaults (Always empty for clinical fields as per rule)
   useEffect(() => {
     if (visible) {
+      setShowHistory(false); // Reset history accordion toggle
       // Form always starts empty for clinical fields.
       // We only maintain the doctor_id and default visit info.
       const isEditing = !!initialData?.record_id;
@@ -326,6 +327,7 @@ export default function MedicalRecordModal({
 
   const [selectedPreviewUri, setSelectedPreviewUri] = useState<string | null>(null);
   const [prescriptionMode, setPrescriptionMode] = useState<'LABS' | 'RX' | null>(null);
+  const [printFontSize, setPrintFontSize] = useState(11);
   const [isPrescriptionModalOpen, setIsPrescriptionModalOpen] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
@@ -345,50 +347,100 @@ export default function MedicalRecordModal({
     const mode = modeOverride || prescriptionMode || 'RX';
     const data = specificData || recordData;
     const printDate = specificData ? dayjs(specificData.visit_date).format('MMM DD, YYYY') : dayjs().format('MMM DD, YYYY');
-    const followUpStr = data.follow_up_date ? dayjs(data.follow_up_date).format('MMM DD, YYYY') : '___________';
+    
+    // Resolve logo as a base64 data URI for the print template
+    let logoUri = '';
+    try {
+      const asset = Asset.fromModule(clinicLogoPng);
+      if (Platform.OS === 'web') {
+        // On web, fetch the image as a blob and convert to base64 data URI
+        const imgUrl = asset.uri;
+        console.log('[Print] Resolving logo from URL:', imgUrl);
+        const response = await fetch(imgUrl);
+        const blob = await response.blob();
+        logoUri = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            console.log('[Print] Logo base64 resolved, length:', (reader.result as string)?.length);
+            resolve(reader.result as string);
+          };
+          reader.onerror = () => {
+            console.error('[Print] FileReader error');
+            resolve('');
+          };
+          reader.readAsDataURL(blob);
+        });
+      } else {
+        // On native, download the asset and use its local URI
+        if (!asset.localUri) await asset.downloadAsync();
+        logoUri = asset.localUri || asset.uri;
+      }
+    } catch (error) {
+      console.error('[MedicalRecordModal] Failed to resolve clinic logo for print:', error);
+    }
 
     const html = `
       <html>
         <head>
           <style>
-            @page { size: A5 portrait; margin: 10mm; }
-            body { font-family: 'serif'; padding: 20px; color: black; line-height: 1.4; }
-            .header { text-align: center; margin-bottom: 20px; }
-            .doctor-name { font-size: 18px; font-weight: bold; text-transform: uppercase; margin: 0; }
-            .qualification { font-size: 11px; font-style: italic; margin-top: 3px; }
-            .divider { border-bottom: 2px solid black; margin: 8px 0 15px 0; }
-            .grid { display: flex; flex-wrap: wrap; margin-bottom: 15px; font-size: 13px; }
-            .grid-item { border-bottom: 1px solid black; padding-bottom: 2px; margin-bottom: 8px; }
-            .content { min-height: 320px; position: relative; margin-top: 15px; }
-            .rx { font-size: 36px; position: absolute; left: 0; top: 0; font-family: 'serif'; }
-            .notes { margin-left: 45px; margin-top: 25px; font-size: 14px; }
-            .section-label { font-weight: bold; text-decoration: underline; margin-top: 15px; font-size: 13px; }
-            .footer { margin-top: 30px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 11px; }
-            .signature { text-align: right; border-top: 1px solid black; min-width: 160px; padding-top: 4px; }
+            @page { size: 148mm 210mm; margin: 8mm; }
+            * { box-sizing: border-box; }
+            html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+            body { font-family: 'serif'; padding: 10px; color: black; line-height: 1.25; font-size: 11px; display: flex; flex-direction: column; }
+            .header { text-align: center; margin-bottom: 6px; flex-shrink: 0; }
+            .doctor-name { font-size: 13px; font-weight: bold; text-transform: uppercase; margin: 0; }
+            .qualification { font-size: 9px; font-style: italic; margin-top: 1px; }
+            .divider { border-bottom: 2px solid black; margin: 4px 0 8px 0; flex-shrink: 0; }
+            .content { flex: 1; position: relative; margin-top: 6px; overflow: hidden; }
+            .rx { font-size: 26px; position: absolute; left: 0; top: 0; font-family: 'serif'; }
+            .notes { margin-left: 32px; margin-top: 14px; font-size: ${printFontSize}px; }
+            .section-label { font-weight: bold; text-decoration: underline; margin-top: 8px; font-size: ${printFontSize}px; }
+            .footer { margin-top: auto; font-size: 10px; flex-shrink: 0; page-break-inside: avoid; }
+            .signature-block { display: flex; justify-content: flex-end; margin-top: 10px; }
+            .signature { text-align: left; padding-top: 4px; }
+            .signature-name { font-weight: bold; white-space: nowrap; font-size: 10px; text-transform: uppercase; }
           </style>
         </head>
         <body>
-          <div class="header">
-            <div style="display: flex; flex-direction: row; align-items: center; justify-content: flex-start; margin-bottom: 6px;">
-                 <img src="${clinicLogoBase64}" style="width: 60px; height: 60px; object-fit: contain; margin-right: 12px; flex-shrink: 0;" />
-               <div style="text-align: left; flex: 1;">
-                 <h1 class="doctor-name">${doctorFullName}</h1>
-                 <div class="qualification">${doctorSpecialization}</div>
-               </div>
+          <div class="header" style="position: relative; display: flex; align-items: center; justify-content: center; min-height: 60px; margin-bottom: 6px;">
+            <img src="${logoUri}" style="position: absolute; left: 0; width: 60px; height: 60px; object-fit: contain;" />
+            <div style="text-align: center;">
+              <h1 class="doctor-name">${doctorFullName}</h1>
+              <div class="qualification">${doctorSpecialization}</div>
             </div>
           </div>
           <div class="divider"></div>
-          <div class="grid">
-            <div style="width: 65%" class="grid-item">Name: ${patient?.fullName || '____________________'}</div>
-            <div style="width: 25%; margin-left: auto" class="grid-item">Age: ${calculateAge(patient?.dateOfBirth)}</div>
-            <div style="width: 65%" class="grid-item">Address: ${patient?.address || '____________________'}</div>
-            <div style="width: 25%; margin-left: auto" class="grid-item">Date: ${printDate}</div>
+          <div style="display: flex; flex-direction: column; width: 100%; font-size: 12px; margin-bottom: 10px;">
+            <div style="display: flex; flex-direction: row; margin-bottom: 12px; width: 100%;">
+               <div style="width: 58%; display: flex; align-items: flex-end; padding-right: 12px; box-sizing: border-box;">
+                  <span style="font-weight: bold; width: 65px; flex-shrink: 0;">Name:</span>
+                  <div style="flex: 1; border-bottom: 1px solid black; padding-bottom: 1px; min-height: 16px;">${patient?.fullName || ''}</div>
+               </div>
+               <div style="width: 23%; display: flex; align-items: flex-end; padding-right: 12px; box-sizing: border-box;">
+                  <span style="font-weight: bold; margin-right: 6px;">Age:</span>
+                  <div style="flex: 1; border-bottom: 1px solid black; padding-bottom: 1px; min-height: 16px;">${calculateAge(patient?.dateOfBirth)}</div>
+               </div>
+               <div style="width: 19%; display: flex; align-items: flex-end; box-sizing: border-box;">
+                  <span style="font-weight: bold; margin-right: 6px;">Sex:</span>
+                  <div style="flex: 1; border-bottom: 1px solid black; padding-bottom: 1px; min-height: 16px;">${patient?.gender ? patient.gender.charAt(0).toUpperCase() : ''}</div>
+               </div>
+            </div>
+            <div style="display: flex; flex-direction: row; width: 100%;">
+               <div style="width: 58%; display: flex; align-items: flex-end; padding-right: 12px; box-sizing: border-box;">
+                  <span style="font-weight: bold; width: 65px; flex-shrink: 0;">Address:</span>
+                  <div style="flex: 1; border-bottom: 1px solid black; padding-bottom: 1px; min-height: 16px;">${patient?.address || ''}</div>
+               </div>
+               <div style="width: 42%; display: flex; align-items: flex-end; box-sizing: border-box;">
+                  <span style="font-weight: bold; margin-right: 6px;">Date:</span>
+                  <div style="flex: 1; border-bottom: 1px solid black; padding-bottom: 1px; min-height: 16px;">${printDate}</div>
+               </div>
+            </div>
           </div>
           <div class="content">
             <div class="rx">℞</div>
             <div class="notes">
               ${mode === 'LABS' && data.plan_diagnostics ? `
-                <div class="section-label">DIAGNOSTICS & LABORATORY:</div>
+                <div class="section-label">DIAGNOSTICS:</div>
                 <div style="margin-top: 8px; white-space: pre-wrap;">${data.plan_diagnostics}</div>
               ` : ''}
               ${mode === 'RX' && data.plan_medications ? `
@@ -402,17 +454,53 @@ export default function MedicalRecordModal({
             </div>
           </div>
           <div class="footer">
-            <div style="margin-bottom: 12px">Next Follow Up: <b>${followUpStr}</b></div>
-            <div class="signature">
-              <b>${doctorFullName}</b><br>
-              Licence No. 0154574<br>
-              PTR No. 1787609
+            <div style="margin-bottom: 8px; font-weight: bold;">Next Follow Up:</div>
+            <div style="border-bottom: 1px solid black; padding-bottom: 2px; width: 220px; margin-bottom: 12px;">
+               ${data.follow_up_date ? dayjs(data.follow_up_date).format('MMM DD, YYYY') : ' '}
+            </div>
+            <div class="signature-block">
+              <div class="signature">
+                <div class="signature-name">${doctorFullName}</div>
+                <b>Licence No. 0154574</b><br>
+                <b>PTR No. 1787609</b>
+              </div>
             </div>
           </div>
         </body>
       </html>
     `;
-    await Print.printAsync({ html });
+    if (Platform.OS === 'web') {
+      // On web, use native browser print - expo-print doesn't handle images well
+      const printWindow = window.open('', '_blank', 'width=600,height=800');
+      if (printWindow) {
+        printWindow.document.write(html);
+        printWindow.document.close();
+        // Wait for all images to load before printing
+        const imgs = printWindow.document.querySelectorAll('img');
+        const waitAndPrint = () => {
+          setTimeout(() => {
+            printWindow.focus();
+            printWindow.print();
+            printWindow.close();
+          }, 500);
+        };
+        if (imgs.length > 0) {
+          let loaded = 0;
+          const onDone = () => {
+            loaded++;
+            if (loaded >= imgs.length) waitAndPrint();
+          };
+          imgs.forEach((img: any) => {
+            if (img.complete) onDone();
+            else { img.onload = onDone; img.onerror = onDone; }
+          });
+        } else {
+          waitAndPrint();
+        }
+      }
+    } else {
+      await Print.printAsync({ html });
+    }
   };
 
   const handleScan = () => {
@@ -547,7 +635,7 @@ export default function MedicalRecordModal({
                           <View style={styles.inputGroup}>
                             <Text style={styles.label}>Chief Complaint</Text>
                             <TextInput
-                              style={[styles.input, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              style={[styles.input, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
                               value={rec.chief_complaint || 'N/A'}
                               editable={false}
                               multiline
@@ -559,27 +647,27 @@ export default function MedicalRecordModal({
                           <View style={styles.grid}>
                             <View style={styles.gridItem}>
                                <Text style={styles.gridLabel}>Weight (kg)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.weight_kg?.toString() || '--'} editable={false} />
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.weight_kg?.toString() || '--'} editable={false} />
                             </View>
                             <View style={styles.gridItem}>
                                <Text style={styles.gridLabel}>Height (cm)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.height_cm?.toString() || '--'} editable={false} />
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.height_cm?.toString() || '--'} editable={false} />
                             </View>
                             <View style={styles.gridItem}>
                                <Text style={styles.gridLabel}>BP (mmHg)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.systolic_bp && rec.vitals?.diastolic_bp ? `${rec.vitals.systolic_bp}/${rec.vitals.diastolic_bp}` : '--'} editable={false} />
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.systolic_bp && rec.vitals?.diastolic_bp ? `${rec.vitals.systolic_bp}/${rec.vitals.diastolic_bp}` : '--'} editable={false} />
                             </View>
                             <View style={styles.gridItem}>
                                <Text style={styles.gridLabel}>HR (bpm)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
                             </View>
                             <View style={styles.gridItem}>
                                <Text style={styles.gridLabel}>RR (b/min)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
                             </View>
                             <View style={styles.gridItem}>
                                <Text style={styles.gridLabel}>Temp (°C)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f1f5f9' }]} value={rec.vitals?.temperature_c?.toString() || '--'} editable={false} />
+                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.temperature_c?.toString() || '--'} editable={false} />
                             </View>
                           </View>
 
@@ -589,7 +677,7 @@ export default function MedicalRecordModal({
                           <View style={styles.soapGroup}>
                             <Text style={styles.soapLabel}>S: Subjective</Text>
                             <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
                               value={rec.subjective || 'None recorded.'}
                               editable={false}
                               multiline
@@ -599,7 +687,7 @@ export default function MedicalRecordModal({
                           <View style={styles.soapGroup}>
                             <Text style={styles.soapLabel}>O: Objective</Text>
                             <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
                               value={rec.objective || 'None recorded.'}
                               editable={false}
                               multiline
@@ -617,7 +705,7 @@ export default function MedicalRecordModal({
                             <View style={[styles.soapGroup, { marginBottom: 0, marginTop: rec.diagnosis_icd_codes?.length ? 12 : 0 }]}>
                               <Text style={styles.label}>Assessment Notes</Text>
                               <TextInput
-                                style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                                style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
                                 value={rec.assessment || 'None recorded.'}
                                 editable={false}
                                 multiline
@@ -652,7 +740,7 @@ export default function MedicalRecordModal({
                           <View style={styles.inputGroup}>
                             <Text style={styles.planLabel}>DIAGNOSTICS</Text>
                             <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
                               value={rec.plan_diagnostics || 'None recorded.'}
                               editable={false}
                               multiline
@@ -662,7 +750,7 @@ export default function MedicalRecordModal({
                           <View style={styles.inputGroup}>
                             <Text style={styles.planLabel}>MEDICATION</Text>
                             <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
                               value={rec.plan_medications || 'None recorded.'}
                               editable={false}
                               multiline
@@ -672,7 +760,7 @@ export default function MedicalRecordModal({
                           <View style={styles.inputGroup}>
                             <Text style={styles.label}>Special Instructions</Text>
                             <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f1f5f9', color: '#475569' }]}
+                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
                               value={rec.plan_instructions || 'None recorded.'}
                               editable={false}
                               multiline
@@ -1182,36 +1270,78 @@ export default function MedicalRecordModal({
                     <MaterialIcons name="close" size={20} color="#64748b" />
                  </TouchableOpacity>
               </View>
+
+               {/* Font Size Control */}
+               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 16, backgroundColor: '#f8fafc', borderBottomWidth: 1, borderColor: '#e2e8f0' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748b', marginRight: 12 }}>Print Text Size:</Text>
+                  <TouchableOpacity 
+                    onPress={() => setPrintFontSize(s => Math.max(8, s - 1))} 
+                    style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <MaterialIcons name="remove" size={18} color="#475569" />
+                  </TouchableOpacity>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#1e293b', marginHorizontal: 12, minWidth: 40, textAlign: 'center' }}>{printFontSize}px</Text>
+                  <TouchableOpacity 
+                    onPress={() => setPrintFontSize(s => Math.min(24, s + 1))} 
+                    style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <MaterialIcons name="add" size={18} color="#475569" />
+                  </TouchableOpacity>
+               </View>
               
               <ScrollView 
                 style={{ flex: 1, backgroundColor: '#f1f5f9' }} 
                 contentContainerStyle={{ padding: 12 }}
               >
                  <View style={styles.prescriptionPad}>
-                    <View style={styles.padHeader}>
-                        <View style={styles.padHeaderContent}>
-                          <View style={{ marginRight: 12 }}>
-                            <Image 
-                              source={clinicLogoPng} 
-                              style={{ width: 48, height: 48, resizeMode: 'contain' }} 
-                            />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                             <Text style={[styles.padDoctorName, { textAlign: 'left' }]}>{doctorFullName}</Text>
-                             <Text style={[styles.padQualification, { textAlign: 'left' }]}>{doctorSpecialization}</Text>
-                          </View>
+                    <View style={[styles.padHeader, { position: 'relative', height: 60, justifyContent: 'center', alignItems: 'center' }]}>
+                        <View style={{ position: 'absolute', left: 0 }}>
+                           <Image 
+                             source={clinicLogoPng} 
+                             style={{ width: 48, height: 48, resizeMode: 'contain' }} 
+                           />
+                        </View>
+                        <View style={{ alignItems: 'center' }}>
+                           <Text style={[styles.padDoctorName, { textAlign: 'center' }]}>{doctorFullName}</Text>
+                           <Text style={[styles.padQualification, { textAlign: 'center' }]}>{doctorSpecialization}</Text>
                         </View>
                         <View style={styles.padDivider} />
                     </View>
 
                     <View style={styles.padGrid}>
                        <View style={styles.padRow}>
-                          <Text numberOfLines={1} style={[styles.padText, { flex: 1 }]}><Text style={{ fontWeight: '700' }}>Name:</Text> {patient?.fullName || '________________'}</Text>
+                          <View style={{ width: '58%', flexDirection: 'row', alignItems: 'flex-end', paddingRight: 10 }}>
+                             <Text style={[styles.padText, { fontWeight: '700', paddingBottom: 2, width: 65 }]}>Name:</Text>
+                             <View style={{ flex: 1, borderBottomWidth: 1, borderColor: '#000' }}>
+                                <Text style={[styles.padText, { paddingBottom: 1 }]} numberOfLines={1}>{patient?.fullName || ''}</Text>
+                             </View>
+                          </View>
+                          <View style={{ width: '23%', flexDirection: 'row', alignItems: 'flex-end', paddingRight: 10 }}>
+                             <Text style={[styles.padText, { fontWeight: '700', paddingBottom: 2 }]}>Age: </Text>
+                             <View style={{ flex: 1, borderBottomWidth: 1, borderColor: '#000' }}>
+                                <Text style={[styles.padText, { paddingBottom: 1 }]} numberOfLines={1}>{calculateAge(patient?.dateOfBirth)}</Text>
+                             </View>
+                          </View>
+                          <View style={{ width: '19%', flexDirection: 'row', alignItems: 'flex-end' }}>
+                             <Text style={[styles.padText, { fontWeight: '700', paddingBottom: 2 }]}>Sex: </Text>
+                             <View style={{ flex: 1, borderBottomWidth: 1, borderColor: '#000' }}>
+                                <Text style={[styles.padText, { paddingBottom: 1 }]} numberOfLines={1}>{patient?.gender ? patient.gender.charAt(0).toUpperCase() : ''}</Text>
+                             </View>
+                          </View>
                        </View>
-                       <View style={[styles.padRow, { marginTop: 4 }]}>
-                          <Text style={[styles.padText, { flex: 0.4 }]}><Text style={{ fontWeight: '700' }}>Age:</Text> {calculateAge(patient?.dateOfBirth)}</Text>
-                          <Text style={[styles.padText, { flex: 0.2, marginLeft: 8 }]}><Text style={{ fontWeight: '700' }}>Sex:</Text> ___</Text>
-                          <Text style={[styles.padText, { flex: 0.4, marginLeft: 8 }]} numberOfLines={1}><Text style={{ fontWeight: '700' }}>Date:</Text> {dayjs().format('MMM DD, YYYY')}</Text>
+                       <View style={[styles.padRow, { marginTop: 12 }]}>
+                          <View style={{ width: '58%', flexDirection: 'row', alignItems: 'flex-end', paddingRight: 10 }}>
+                             <Text style={[styles.padText, { fontWeight: '700', paddingBottom: 2, width: 65 }]}>Address:</Text>
+                             <View style={{ flex: 1, borderBottomWidth: 1, borderColor: '#000' }}>
+                                <Text style={[styles.padText, { paddingBottom: 1 }]} numberOfLines={1}>{patient?.address || ''}</Text>
+                             </View>
+                          </View>
+                          <View style={{ width: '42%', flexDirection: 'row', alignItems: 'flex-end' }}>
+                             <Text style={[styles.padText, { fontWeight: '700', paddingBottom: 2 }]}>Date: </Text>
+                             <View style={{ flex: 1, borderBottomWidth: 1, borderColor: '#000' }}>
+                                <Text style={[styles.padText, { paddingBottom: 1 }]} numberOfLines={1}>{dayjs().format('MMM DD, YYYY')}</Text>
+                             </View>
+                          </View>
                        </View>
                     </View>
 
@@ -1220,30 +1350,40 @@ export default function MedicalRecordModal({
                        <View style={{ marginLeft: 35, marginTop: 10 }}>
                           {prescriptionMode === 'LABS' && recordData.plan_diagnostics ? (
                             <View style={{ marginBottom: 12 }}>
-                               <Text style={styles.padLabel}>DIAGNOSTICS:</Text>
-                               <Text style={styles.padBody} numberOfLines={5}>{recordData.plan_diagnostics}</Text>
+                               <Text style={[styles.padLabel, { fontSize: printFontSize }]}>DIAGNOSTICS:</Text>
+                               <Text style={[styles.padBody, { fontSize: printFontSize }]}>{recordData.plan_diagnostics}</Text>
                             </View>
                           ) : null}
                           {prescriptionMode === 'RX' && recordData.plan_medications ? (
                             <View>
-                               <Text style={styles.padLabel}>MEDICATION:</Text>
-                               <Text style={styles.padBody} numberOfLines={10}>{recordData.plan_medications}</Text>
+                               <Text style={[styles.padLabel, { fontSize: printFontSize }]}>MEDICATION:</Text>
+                               <Text style={[styles.padBody, { fontSize: printFontSize }]}>{recordData.plan_medications}</Text>
                             </View>
                           ) : null}
                        </View>
                     </View>
 
                     <View style={styles.padFooter}>
-                       <View>
-                          <Text style={[styles.padText, { borderBottomWidth: 1, borderColor: '#000', paddingBottom: 2, fontSize: 10 }]}>
-                             Next Follow Up: {recordData.follow_up_date ? dayjs(recordData.follow_up_date).format('MMM DD, YYYY') : '___________'}
-                          </Text>
+                       <View style={{ alignSelf: 'flex-start', minWidth: 220 }}>
+                          <Text style={[styles.padText, { fontSize: 11, fontWeight: '700' }]}>Next Follow Up: </Text>
+                          <View style={{ borderBottomWidth: 1, borderColor: '#000', marginTop: 20, paddingBottom: 2 }}>
+                             <Text style={[styles.padText, { paddingBottom: 1, fontSize: 11 }]} numberOfLines={1}>
+                                {recordData.follow_up_date ? dayjs(recordData.follow_up_date).format('MMM DD, YYYY') : ' '}
+                             </Text>
+                          </View>
                        </View>
-                       <View style={{ alignItems: 'flex-end', marginTop: 15 }}>
-                          <Text style={[styles.padDoctorName, { fontSize: 11, borderTopWidth: 1, borderColor: '#000', paddingTop: 2 }]}>
-                             DR. JONAH CHRISTI MIÑOZA-ANCOG
-                          </Text>
-                          <Text style={styles.padFooterInfo}>Licence No. 0154574 | PTR No. 1787609</Text>
+                       <View style={{ alignItems: 'flex-end', alignSelf: 'flex-end', marginTop: 80 }}>
+                          <View style={{ paddingTop: 6, alignItems: 'flex-start' }}>
+                             <Text 
+                               numberOfLines={1} 
+                               adjustsFontSizeToFit 
+                               style={[styles.padDoctorName, { fontSize: 11, textTransform: 'uppercase' }]}
+                             >
+                                {doctorFullName}
+                             </Text>
+                             <Text style={[styles.padFooterInfo, { fontSize: 10, marginTop: 2, fontWeight: '700' }]}>Licence No. 0154574</Text>
+                             <Text style={[styles.padFooterInfo, { fontSize: 10, marginTop: 1, fontWeight: '700' }]}>PTR No. 1787609</Text>
+                          </View>
                        </View>
                     </View>
                  </View>
@@ -1289,22 +1429,27 @@ export default function MedicalRecordModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#f8fafc',
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     backgroundColor: '#ffffff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
     width: '100%',
     zIndex: 1000,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 4,
     ...Platform.select({
       ios: { paddingTop: 44 + 8 },
-      android: { paddingTop: 8 },
-      web: { paddingTop: 12 },
+      android: { paddingTop: 16 },
+      web: { paddingTop: 16 },
     }),
   },
   headerLeft: {
@@ -1326,22 +1471,30 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#0f172a',
     textAlign: 'center',
+    letterSpacing: -0.3,
   },
   modalSaveBtn: {
     backgroundColor: '#3b82f6',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    minWidth: 70,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+    minWidth: 80,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    shadowColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 3,
   },
   saveBtnDisabled: {
     backgroundColor: '#94a3b8',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   modalSaveBtnText: {
     color: '#ffffff',
@@ -1353,25 +1506,33 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   section: {
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-  },
-  nestedSection: {
-    padding: 16,
-    backgroundColor: '#f8fafc',
-    borderRadius: 12,
+    padding: 24,
+    marginHorizontal: 16,
+    marginTop: 16,
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginVertical: 10,
+    shadowColor: '#64748b',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  nestedSection: {
+    padding: 20,
+    backgroundColor: '#f8fafc',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginVertical: 12,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#334155',
-    marginBottom: 16,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginBottom: 20,
+    letterSpacing: 0.2,
   },
   row: {
     flexDirection: 'row',
@@ -1387,52 +1548,58 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1e293b',
-    marginBottom: 6,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 8,
+    letterSpacing: 0.1,
   },
   input: {
     backgroundColor: '#f8fafc',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 14,
     fontSize: 15,
+    fontWeight: '500',
     color: '#0f172a',
   },
   textArea: {
-    height: 80,
+    height: 100,
     textAlignVertical: 'top',
+    paddingTop: 16,
   },
   textAreaSm: {
-    height: 60,
+    height: 80,
     textAlignVertical: 'top',
+    paddingTop: 16,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   gridItem: {
     flex: 1,
   },
   gridLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#64748b',
     textTransform: 'uppercase',
-    marginBottom: 4,
+    marginBottom: 6,
+    letterSpacing: 0.5,
   },
   gridInput: {
     backgroundColor: '#f8fafc',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#e2e8f0',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 14,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    fontWeight: '600',
     color: '#0f172a',
   },
   bmiBadge: {
@@ -1458,25 +1625,25 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   soapLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#64748b',
-    marginBottom: 8,
-    textTransform: 'uppercase',
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#475569',
+    marginBottom: 10,
+    letterSpacing: 0.2,
   },
   rxSymbol: {
-    fontSize: 28,
-    fontWeight: '500',
-    color: '#0f172a',
+    fontSize: 32,
+    fontWeight: '600',
+    color: '#3b82f6',
     marginRight: 10,
-    marginTop: -4,
+    marginTop: -6,
   },
   planLabel: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     color: '#1e293b',
     textTransform: 'uppercase',
-    marginBottom: 6,
+    marginBottom: 8,
     letterSpacing: 0.5,
   },
   addAttachBtn: {
@@ -1765,7 +1932,6 @@ const styles = StyleSheet.create({
   padBody: {
     fontSize: 11,
     color: '#000',
-    lineHeight: 14,
   },
   padFooter: {
     marginTop: 20,
@@ -1872,36 +2038,46 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   historyHeaderSticky: {
-    backgroundColor: '#fff',
+    backgroundColor: '#ffffff',
     marginTop: 16,
     marginHorizontal: 16,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
     overflow: 'hidden',
     zIndex: 10,
+    shadowColor: '#64748b',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 2,
   },
   historyHeaderInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
+    padding: 16,
     backgroundColor: '#f8fafc',
   },
   historyContentContainer: {
     marginHorizontal: 16,
-    backgroundColor: '#fff',
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
+    backgroundColor: '#ffffff',
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
     borderLeftWidth: 1,
     borderRightWidth: 1,
     borderBottomWidth: 1,
     borderColor: '#e2e8f0',
     overflow: 'hidden',
     marginBottom: 0,
+    shadowColor: '#64748b',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 2,
   },
   historyHeader: {
     flexDirection: 'row',
@@ -1921,22 +2097,30 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   historyContent: {
-    padding: 12,
-    gap: 12,
-    backgroundColor: '#fff',
+    padding: 16,
+    gap: 16,
+    backgroundColor: '#f8fafc',
   },
   historyCard: {
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: '#f1f5f9',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    padding: 20,
+    borderRadius: 16,
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#94a3b8',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
   },
   historyCardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 8,
+    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    paddingBottom: 12,
   },
   historyCardTimeRow: {
     flexDirection: 'row',

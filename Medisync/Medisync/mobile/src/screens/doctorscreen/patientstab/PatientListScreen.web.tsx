@@ -78,11 +78,18 @@ export default function PatientListScreen() {
     if (!searchQuery.trim()) return medicalRecords;
     const query = searchQuery.toLowerCase();
     return medicalRecords.filter(record => {
+      const icdMatches = record.diagnosis_icd_codes?.some(icd => 
+        (icd.code || '').toLowerCase().includes(query) || 
+        (icd.description || '').toLowerCase().includes(query)
+      );
+
       const matchesText =
         (record.chief_complaint || '').toLowerCase().includes(query) ||
         (record.diagnosis || '').toLowerCase().includes(query) ||
+        (record.assessment || '').toLowerCase().includes(query) ||
         (record.treatment_prescription || '').toLowerCase().includes(query) ||
-        (record.notes || '').toLowerCase().includes(query);
+        (record.notes || '').toLowerCase().includes(query) ||
+        icdMatches;
 
       if (record.visit_date) {
         try {
@@ -196,7 +203,6 @@ export default function PatientListScreen() {
       onDetailsPress={handleDetailsPress}
       onMedicalRecordsPress={user?.role === 'DOCTOR' ? handleMedicalRecordsPress : undefined}
       onVitalsPress={user?.role === 'STAFF' ? handleVitalsPress : undefined}
-      showDiagnosis={user?.role === 'DOCTOR'}
     />
   ), [handlePatientSelect, handleDetailsPress, handleMedicalRecordsPress, handleVitalsPress, user]);
 
@@ -250,7 +256,7 @@ export default function PatientListScreen() {
                   <MaterialIcons name="search" size={20} color="#64748b" style={styles.searchIcon} />
                   <TextInput
                     style={styles.searchInput}
-                    placeholder={user?.role === 'DOCTOR' ? "Search by name, email, phone, or diagnosis..." : "Search patients by name, email, or phone..."}
+                    placeholder="Search patients by name, email, or phone..."
                     value={searchQuery}
                     onChangeText={handleSearchChange}
                     placeholderTextColor="#94a3b8"

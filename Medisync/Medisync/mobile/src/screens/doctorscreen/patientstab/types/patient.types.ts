@@ -19,8 +19,6 @@ export interface Patient {
     dateOfBirth?: string;
     gender?: string;
   };
-  latestDiagnosis?: string;
-  latestIcdCodes?: Array<{code: string, description: string}>;
 }
 
 export interface MedicalRecord {

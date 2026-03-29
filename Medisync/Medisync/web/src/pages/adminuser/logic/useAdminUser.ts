@@ -14,6 +14,7 @@ export interface AdminUser {
   created_at: string;
   updated_at: string;
   assigned_doctor_id?: string | null;
+  ptr?: string;
 }
 
 export interface CreateUserData {
@@ -23,6 +24,7 @@ export interface CreateUserData {
   last_name: string;
   role: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF' | 'INVENTORY_ADMIN' | 'POS_ADMIN';
   assigned_doctor_id?: string;
+  ptr?: string;
 }
 
 export interface UpdateUserData {
@@ -31,6 +33,7 @@ export interface UpdateUserData {
   last_name?: string;
   role?: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'STAFF' | 'INVENTORY_ADMIN' | 'POS_ADMIN';
   assigned_doctor_id?: string;
+  ptr?: string;
 }
 
 export function useAdminUser() {

@@ -54,16 +54,33 @@ export default function MedicalRecordCard({ record, patient, onPress, onDocument
       });
     }
 
-    // Assessment / Diagnosis
-    const diagnosisText = record.assessment || record.diagnosis;
-    if (diagnosisText) {
+    // Assessment
+    if (record.assessment) {
       sections.push({
-        key: 'diagnosis',
+        key: 'assessment',
         label: 'Assessment',
-        value: diagnosisText,
+        value: record.assessment,
         icon: 'healing',
         iconColor: '#2563eb',
         iconBg: 'rgba(37, 99, 235, 0.12)',
+      });
+    }
+
+    // Diagnosis / ICD Codes
+    const icdText = record.diagnosis_icd_codes?.map(icd => 
+      `${icd.code}${icd.description ? `: ${icd.description}` : ''}`
+    ).join('\n');
+    
+    const diagnosisValue = [record.diagnosis, icdText].filter(Boolean).join('\n');
+    
+    if (diagnosisValue) {
+      sections.push({
+        key: 'diagnosis',
+        label: 'Diagnosis',
+        value: diagnosisValue,
+        icon: 'assignment',
+        iconColor: '#7c3aed',
+        iconBg: 'rgba(124, 58, 237, 0.12)',
       });
     }
 

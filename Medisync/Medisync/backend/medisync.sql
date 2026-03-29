@@ -120,6 +120,7 @@ CREATE TABLE doctors (
     phone_number VARCHAR(20) UNIQUE,
     specialization VARCHAR(100) NOT NULL, -- Combined from specializations table
     license_number VARCHAR(50) UNIQUE NOT NULL,
+    ptr VARCHAR(50), -- Professional Tax Receipt
     gender gender_type,
     date_of_birth DATE,
     bio TEXT,
@@ -303,6 +304,11 @@ BEGIN
     SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='blackout_dates'
   ) THEN
     ALTER TABLE doctors ADD COLUMN blackout_dates DATE[];
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns WHERE table_name='doctors' AND column_name='ptr'
+  ) THEN
+    ALTER TABLE doctors ADD COLUMN ptr VARCHAR(50);
   END IF;
 END $$;
 
