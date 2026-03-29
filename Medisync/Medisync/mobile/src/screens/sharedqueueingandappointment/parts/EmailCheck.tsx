@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 
-interface EmailCheckProps {
+interface PatientSearchProps {
   value: string;
   onChange: (value: string) => void;
   onCheck: () => void;
@@ -10,7 +10,7 @@ interface EmailCheckProps {
   error?: string | null;
 }
 
-const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, onSkip, loading, error }) => {
+const PatientSearch: React.FC<PatientSearchProps> = ({ value, onChange, onCheck, onSkip, loading, error }) => {
   const inputRef = useRef<TextInput>(null);
 
   // Auto-focus the input when component mounts
@@ -27,26 +27,24 @@ const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, onSki
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Patient Email</Text>
+      <Text style={styles.title}>Find Patient</Text>
       
       <View style={styles.inputContainer}>
         <TextInput
           ref={inputRef}
-          placeholder="Enter patient email address"
+          placeholder="Enter patient name or email"
           value={value}
           onChangeText={onChange}
           style={styles.input}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-          textContentType="emailAddress"
+          autoCapitalize="words"
+          autoCorrect={true}
+          keyboardType="default"
+          textContentType="none"
           editable={true}
-          returnKeyType="next"
+          returnKeyType="search"
           onSubmitEditing={onCheck}
           blurOnSubmit={false}
           selectTextOnFocus={true}
-          onPressIn={() => {}}
-          onFocus={() => {}}
         />
       </View>
       
@@ -56,7 +54,7 @@ const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, onSki
         disabled={!value || loading}
         onPress={onCheck}
       >
-        <Text style={styles.buttonText}>{loading ? 'Checking…' : 'Next'}</Text>
+        <Text style={styles.buttonText}>{loading ? 'Searching…' : 'Search'}</Text>
       </TouchableOpacity>
       
       {onSkip && (
@@ -65,7 +63,7 @@ const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, onSki
           disabled={loading}
           onPress={onSkip}
         >
-          <Text style={styles.skipButtonText}>Continue without email</Text>
+          <Text style={styles.skipButtonText}>Skip search (Register new)</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -142,5 +140,5 @@ const styles = StyleSheet.create({
   },
 });
 
-export default EmailCheck;
+export default PatientSearch;
 

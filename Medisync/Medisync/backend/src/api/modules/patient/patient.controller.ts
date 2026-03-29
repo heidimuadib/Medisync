@@ -440,102 +440,135 @@ export const getDoctorExceptionDates = async (req: Request, res: Response) => {
 };
 
 export const checkPatientEmail = async (req: Request, res: Response) => {
-  const { email } = req.query;
-  if (!email) return res.status(400).json({ error: 'Email is required' });
+  const { email: query } = req.query;
+  if (!query) return res.status(400).json({ error: 'Search query is required' });
+  
+  const searchStr = String(query).trim();
+  const isEmail = searchStr.includes('@');
+
   try {
-    // Updated: Always check for both user (real account) and partial patient (user_id = null)
-    let patient = null;
-    let userLinked = null;
-    let partial = null;
-    
-    // 1. See if a user exists for this email
-    const userRes = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [email]);
-    
-    if (userRes && userRes.rowCount && userRes.rowCount > 0) {
-      const userId = userRes.rows[0].id;
+    if (isEmail) {
+      // EXISTING EMAIL LOGIC (保持一致)
+      let patient = null;
+      let userLinked = null;
+      let partial = null;
       
-      // CRITICAL: ALWAYS get PRIMARY patient (SELF) first - this is the account owner
-      // Directly query for SELF relationship first
-      let mainRes = await pool.query(
-        'SELECT * FROM patients WHERE user_id = $1 AND relationship_to_user = $2 LIMIT 1',
-        [userId, 'SELF']
-      );
+      const userRes = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [searchStr]);
       
-      // If no SELF patient found, fallback to any patient (edge case)
-      if (!mainRes || !mainRes.rowCount || mainRes.rowCount === 0) {
-        mainRes = await pool.query(
-          'SELECT * FROM patients WHERE user_id = $1 ORDER BY created_at ASC LIMIT 1',
-          [userId]
+      if (userRes && userRes.rowCount && userRes.rowCount > 0) {
+        const userId = userRes.rows[0].id;
+        let mainRes = await pool.query(
+          'SELECT * FROM patients WHERE user_id = $1 AND relationship_to_user = $2 LIMIT 1',
+          [userId, 'SELF']
         );
-      }
-      
-      if (mainRes && mainRes.rowCount && mainRes.rowCount > 0) {
-        userLinked = mainRes.rows[0];
         
-        // FINAL SAFETY CHECK: If we still don't have SELF, explicitly search again
-        if (userLinked.relationship_to_user !== 'SELF') {
-          const selfRes = await pool.query(
-            'SELECT * FROM patients WHERE user_id = $1 AND relationship_to_user = $2 LIMIT 1',
-            [userId, 'SELF']
+        if (!mainRes || !mainRes.rowCount || mainRes.rowCount === 0) {
+          mainRes = await pool.query(
+            'SELECT * FROM patients WHERE user_id = $1 ORDER BY created_at ASC LIMIT 1',
+            [userId]
           );
-          if (selfRes && selfRes.rowCount && selfRes.rowCount > 0) {
-            userLinked = selfRes.rows[0];
+        }
+        
+        if (mainRes && mainRes.rowCount && mainRes.rowCount > 0) {
+          userLinked = mainRes.rows[0];
+          if (userLinked.relationship_to_user !== 'SELF') {
+            const selfRes = await pool.query(
+              'SELECT * FROM patients WHERE user_id = $1 AND relationship_to_user = $2 LIMIT 1',
+              [userId, 'SELF']
+            );
+            if (selfRes && selfRes.rowCount && selfRes.rowCount > 0) {
+              userLinked = selfRes.rows[0];
+            }
           }
         }
       }
-    }
-    
-    // 2. Check for a partial patient (user_id IS NULL, email match exactly)
-    const partialRes = await pool.query('SELECT * FROM patients WHERE user_id IS NULL AND LOWER(email::text) = LOWER($1) LIMIT 1', [email]);
-    
-    if (partialRes && partialRes.rowCount && partialRes.rowCount > 0) {
-      partial = partialRes.rows[0];
-    }
-    
-    // Prefer user-linked patient if any; else partial
-    patient = userLinked || partial;
-    
-    if (patient) {
-      let dependents = [];
-      if (patient.user_id) {
-        // Real user and dependents
-        const depRes = await pool.query('SELECT * FROM patients WHERE user_id = $1 AND relationship_to_user != $2', [patient.user_id, 'SELF']);
-        dependents = depRes.rows;
+      
+      const partialRes = await pool.query('SELECT * FROM patients WHERE user_id IS NULL AND LOWER(email::text) = LOWER($1) LIMIT 1', [searchStr]);
+      if (partialRes && partialRes.rowCount && partialRes.rowCount > 0) {
+        partial = partialRes.rows[0];
+      }
+      
+      patient = userLinked || partial;
+      
+      if (patient) {
+        let dependents = [];
+        if (patient.user_id) {
+          const depRes = await pool.query('SELECT * FROM patients WHERE user_id = $1 AND relationship_to_user != $2', [patient.user_id, 'SELF']);
+          dependents = depRes.rows;
+        } else {
+          const depRes = await pool.query('SELECT * FROM patients WHERE user_id IS NULL AND id != $1 AND relationship_to_user != $2 AND (email = $3 OR email IS NULL)', [patient.id, 'SELF', searchStr]);
+          dependents = depRes.rows;
+        }
+        
+        const camelPatient = {
+          ...patient,
+          firstName: patient.first_name || patient.firstName || '',
+          middleName: patient.middle_name || '',
+          lastName: patient.last_name || patient.lastName || '',
+          phone: patient.phone_number || patient.phone || '',
+          address: patient.address || '',
+        };
+        
+        let queueStatus = null;
+        try {
+          const { getPatientQueueStatus } = await import('../queue/queue.service.js');
+          queueStatus = await getPatientQueueStatus(patient.user_id, searchStr, patient.id);
+        } catch (err) {
+          console.error('Error checking patient queue status in check-email:', err);
+        }
+        
+        return res.json({ 
+          exists: true, 
+          isExactEmail: true,
+          patient: camelPatient, 
+          dependents,
+          queueStatus: queueStatus || { joined: false }
+        });
+      }
+      
+      return res.json({ exists: false, isExactEmail: true });
+    } else {
+      // NEW NAME SEARCH LOGIC
+      // Split query into words to allow searching "First Last"
+      const parts = searchStr.split(/\s+/).filter(Boolean);
+      let queryStr = '';
+      let params = [];
+
+      if (parts.length === 1) {
+        queryStr = 'WHERE first_name ILIKE $1 OR last_name ILIKE $1';
+        params = [`%${parts[0]}%`];
+      } else if (parts.length >= 2) {
+        // Search for combination of first and last name
+        queryStr = 'WHERE (first_name ILIKE $1 AND last_name ILIKE $2) OR (first_name ILIKE $2 AND last_name ILIKE $1)';
+        params = [`%${parts[0]}%`, `%${parts[1]}%`];
       } else {
-        // Partial user - list all with user_id IS NULL, is dependent, and either same email OR no email
-        const depRes = await pool.query('SELECT * FROM patients WHERE user_id IS NULL AND id != $1 AND relationship_to_user != $2 AND (email = $3 OR email IS NULL)', [patient.id, 'SELF', email]);
-        dependents = depRes.rows;
+        return res.json({ exists: false, isExactEmail: false, matches: [] });
       }
-      
-      // Remap keys to camelCase for frontend
-      const camelPatient = {
-        ...patient,
-        firstName: patient.first_name || patient.firstName || '',
-        middleName: patient.middle_name || '',
-        lastName: patient.last_name || patient.lastName || '',
-        phone: patient.phone_number || patient.phone || '',
-        address: patient.address || '',
-      };
-      
-      // NEW: Check if this patient is currently in a queue
-      let queueStatus = null;
-      try {
-        const { getPatientQueueStatus } = await import('../queue/queue.service.js');
-        queueStatus = await getPatientQueueStatus(patient.user_id, email as string, patient.id);
-      } catch (err) {
-        console.error('Error checking patient queue status in check-email:', err);
-      }
-      
+
+      const matchesRes = await pool.query(
+        `SELECT id, user_id, first_name, middle_name, last_name, phone_number, date_of_birth, gender, address, relationship_to_user, email
+         FROM patients 
+         ${queryStr}
+         ORDER BY last_name ASC, first_name ASC
+         LIMIT 20`,
+        params
+      );
+
+      const matches = matchesRes.rows.map(p => ({
+        ...p,
+        firstName: p.first_name,
+        lastName: p.last_name,
+        middleName: p.middle_name,
+        phone: p.phone_number,
+        dateOfBirth: p.date_of_birth,
+      }));
+
       return res.json({ 
-        exists: true, 
-        patient: camelPatient, 
-        dependents,
-        queueStatus: queueStatus || { joined: false }
+        exists: matches.length > 0,
+        isExactEmail: false,
+        matches: matches 
       });
     }
-    
-    // If neither found, return exists false
-    return res.json({ exists: false });
   } catch (e) {
     return res.status(500).json({ error: (e as any).message });
   }

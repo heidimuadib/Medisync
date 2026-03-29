@@ -784,7 +784,7 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         visible={showJoinModal}
         onClose={() => setShowJoinModal(false)}
         onJoin={(reason) => handleJoin(reason, selectedPatientForQueue?.id)}
-        loading={actionLoading}
+        loading={pendingAction === 'join' || actionLoading}
         userRole={UserRole.PATIENT}
         doctorName={selectedDoctor ? (() => {
           const firstName = selectedDoctor.firstName || selectedDoctor.first_name || selectedDoctor.firstname || '';

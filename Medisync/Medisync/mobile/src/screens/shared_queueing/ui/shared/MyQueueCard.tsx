@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, Platform, ActivityIndicator } from 'react-native';
 import { Bell, Clock, Users, User, Baby, AlertCircle, Plus, SkipForward, Loader } from 'lucide-react-native';
 import { QueueStatus } from '../../types/queue.types';
 import { GSYPharmaColors } from '../../theme';
@@ -391,7 +391,11 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
             onPress={onJoinQueue}
             disabled={isLoading}
           >
-            <Text style={styles.joinButtonText}>{isStaffMode ? 'Create Entry' : 'Join Queue'}</Text>
+            {isLoading ? (
+              <ActivityIndicator color={GSYPharmaColors.neutral.white} size="small" />
+            ) : (
+              <Text style={styles.joinButtonText}>{isStaffMode ? 'Create Entry' : 'Join Queue'}</Text>
+            )}
           </TouchableOpacity>
         );
       })()}

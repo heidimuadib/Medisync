@@ -6,7 +6,7 @@ import { RadioButton } from 'react-native-paper';
 import { getApiUrl } from '../../utils/networkConfig';
 import PhilippineAddressSelector from '../lsmobileandweb/sharedUI/components/PhilippineAddressSelector';
 import { appointmentTheme, roleThemes } from '../shared_appointments/theme';
-import EmailCheck from './parts/EmailCheck';
+import PatientSearch from './parts/EmailCheck';
 import RelationSelection from './parts/RelationSelection';
 import PrimaryForm from './parts/PrimaryForm';
 import DependentForm from './parts/DependentForm';
@@ -120,7 +120,7 @@ export interface PatientInfoStepperProps {
   onClose: () => void;
   onPatientInfoCollected?: (patientData: any) => void;
   onNavigateToQueue?: (doctor?: any, patientInfo?: any) => void; // For queue mode: navigate to patient queue screen after joining with selected doctor and patient info
-  initialStep?: 'email' | 'emailConfirmation' | 'patientType' | 'forms' | 'booking' | 'dependentSelection';
+  initialStep?: 'email' | 'emailConfirmation' | 'searchMatches' | 'patientType' | 'forms' | 'booking' | 'dependentSelection';
 }
 
 interface PatientInfo {
@@ -352,7 +352,7 @@ const DatePickerModal = ({
 const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, onSuccess, onClose, onPatientInfoCollected, onNavigateToQueue, initialStep }) => {
   const insets = useSafeAreaInsets();
   // Core state management
-  const [createStep, setCreateStep] = useState<'email' | 'emailConfirmation' | 'patientType' | 'forms' | 'booking' | 'dependentSelection'>(initialStep || 'email');
+  const [createStep, setCreateStep] = useState<'email' | 'emailConfirmation' | 'searchMatches' | 'patientType' | 'forms' | 'booking' | 'dependentSelection'>(initialStep || 'email');
 
   const prevVisibleRef = useRef(visible);
   useEffect(() => {
@@ -419,6 +419,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
   const [isCheckingEmail, setIsCheckingEmail] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [emailCheckError, setEmailCheckError] = useState<string | null>(null);
+  const [searchMatches, setSearchMatches] = useState<any[]>([]);
   
   const depPhoneAutoFilledRef = useRef<boolean>(false);
   
@@ -487,9 +488,9 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
   const lastFetchedPatientRef = useRef<any>(null);
   
   // Real API integration
-  const handleCheckEmailAndAdvance = async () => {
-    if (!validateEmail(patientEmail)) {
-      setEmailCheckError('Please enter a valid email address (e.g., paul@gmail.com).');
+  const handleSearchPatient = async () => {
+    if (!patientEmail.trim()) {
+      setEmailCheckError('Please enter a name or email address.');
       return;
     }
 
@@ -501,52 +502,83 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
       const resp = await fetch(url);
       
       if (!resp.ok) {
-        if (resp.status === 404) {
-          setEmailExists(false);
-          setExistingDependents([]);
-          setCreateStep('patientType');
-        } else if (resp.status === 500) {
-          throw new Error('Server error. Please try again later.');
-        } else {
-          throw new Error(`Server error (${resp.status}). Please try again.`);
-        }
+        throw new Error(`Server error (${resp.status}). Please try again.`);
       }
       
       const data = await resp.json();
       
-      if (data.exists) {
-        setEmailExists(true);
-        setPatientFirstName(data.patient?.firstName || data.patient?.first_name || '');
-        setPatientMiddleName(data.patient?.middleName || data.patient?.middle_name || '');
-        setPatientLastName(data.patient?.lastName || data.patient?.last_name || '');
-        setPatientPhone(data.patient?.phone || '');
-        setPatientAddress(data.patient?.address || '');
-        setPatientGender(data.patient?.gender || '');
-        setPatientBirthdate(data.patient?.date_of_birth || '');
-        setExistingDependents(data.dependents || []);
-        lastFetchedPatientRef.current = data.patient || {};
-        
-        // IMMEDIATE FEEDBACK: If already in queue, warn staff NOW
-        if (data.queueStatus && data.queueStatus.joined) {
-          const docName = data.queueStatus.doctorName || 'a doctor';
-          Alert.alert(
-            'Already in Queue',
-            `${data.patient?.firstName || 'This patient'} is already joined in the queue with Dr. ${docName}.`,
-            [{ text: 'OK' }]
-          );
+      if (data.isExactEmail) {
+        // Handle exact email match
+        if (data.exists) {
+          setEmailExists(true);
+          setPatientFirstName(data.patient?.firstName || data.patient?.first_name || '');
+          setPatientMiddleName(data.patient?.middleName || data.patient?.middle_name || '');
+          setPatientLastName(data.patient?.lastName || data.patient?.last_name || '');
+          setPatientPhone(data.patient?.phone || '');
+          setPatientAddress(data.patient?.address || '');
+          setPatientGender(data.patient?.gender || '');
+          setPatientBirthdate(data.patient?.date_of_birth || '');
+          setExistingDependents(data.dependents || []);
+          lastFetchedPatientRef.current = data.patient || {};
+          
+          if (data.queueStatus && data.queueStatus.joined) {
+            Alert.alert(
+              'Already in Queue',
+              `${data.patient?.firstName || 'This patient'} is already in the queue.`,
+              [{ text: 'OK' }]
+            );
+          }
+          setCreateStep('emailConfirmation');
+        } else {
+          // No such email, proceed to register
+          setEmailExists(false);
+          setExistingDependents([]);
+          setCreateStep('patientType');
         }
-        
-        setCreateStep('emailConfirmation');
       } else {
-        setEmailExists(false);
-        setExistingDependents([]);
-        setCreateStep('patientType');
+        // Name search result
+        if (data.exists && data.matches && data.matches.length > 0) {
+          setSearchMatches(data.matches);
+          setCreateStep('searchMatches');
+        } else {
+          // No matches found, go to registration and pre-fill name
+          const parts = patientEmail.trim().split(/\s+/);
+          if (parts.length > 0) {
+            setPrimaryFirstName(parts[0]);
+            if (parts.length > 1) {
+              setPrimaryLastName(parts[parts.length - 1]);
+              if (parts.length > 2) {
+                setPrimaryMiddleName(parts.slice(1, -1).join(' '));
+              }
+            }
+          }
+          setAppointmentTarget('SELF');
+          setCreateStep('forms');
+        }
       }
     } catch (err: any) {
-      Alert.alert('Email check error', err.message || 'Unable to check email. Please check your internet connection and try again.');
+      Alert.alert('Search error', err.message || 'Unable to complete search.');
     } finally {
       setIsCheckingEmail(false);
     }
+  };
+
+  const handleSelectMatchingPatient = (patient: any) => {
+    // Fill in the data for this existing patient
+    setEmailExists(true);
+    setPatientFirstName(patient.firstName || patient.first_name || '');
+    setPatientMiddleName(patient.middleName || patient.middle_name || '');
+    setPatientLastName(patient.lastName || patient.last_name || '');
+    setPatientEmail(patient.email || '');
+    setPatientPhone(patient.phone || patient.phone_number || '');
+    setPatientAddress(patient.address || '');
+    setPatientGender(patient.gender || '');
+    setPatientBirthdate(patient.date_of_birth || patient.dateOfBirth || '');
+    
+    // We treat this as a confirmed patient ready for booking
+    setAppointmentTarget('SELF');
+    lastFetchedPatientRef.current = patient;
+    setCreateStep('booking');
   };
 
   const handleClose = useCallback(() => {
@@ -584,10 +616,10 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
     switch (createStep) {
       case 'email':
         return (
-          <EmailCheck
+          <PatientSearch
             value={patientEmail}
             onChange={setPatientEmail}
-            onCheck={handleCheckEmailAndAdvance}
+            onCheck={handleSearchPatient}
             onSkip={() => {
               setPatientEmail('');
               setEmailCheckError(null);
@@ -599,6 +631,59 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
             loading={isCheckingEmail}
             error={emailCheckError}
           />
+        );
+      case 'searchMatches':
+        return (
+          <View style={styles.relationContainer}>
+            <View style={styles.relationHeader}>
+              <TouchableOpacity onPress={() => setCreateStep('email')} style={styles.backButton}>
+                <ArrowLeft size={20} {...({ color: "#64748b" } as any)} />
+              </TouchableOpacity>
+              <Text style={styles.relationTitle}>Matching Patients</Text>
+              <Text style={styles.relationSubtitle}>Found multiple patients. Select one or register new.</Text>
+            </View>
+            
+            <ScrollView style={styles.resultsScroll} contentContainerStyle={{ padding: 20 }}>
+              {searchMatches.map((p) => (
+                <TouchableOpacity 
+                  key={p.id} 
+                  style={styles.matchCard}
+                  onPress={() => handleSelectMatchingPatient(p)}
+                >
+                  <View style={styles.matchAvatar}>
+                    <Text style={styles.matchAvatarText}>{p.firstName?.[0]}{p.lastName?.[0]}</Text>
+                  </View>
+                  <View style={styles.matchInfo}>
+                    <Text style={styles.matchName}>{p.firstName} {p.lastName}</Text>
+                    <Text style={styles.matchDetails}>
+                      {p.gender ? (p.gender.charAt(0) + p.gender.slice(1).toLowerCase()) : ''}
+                      {p.dateOfBirth ? ` · Age ${calculateAge(p.dateOfBirth)}` : ''}
+                    </Text>
+                    <Text style={styles.matchAddress} numberOfLines={1}>{p.address || 'No address set'}</Text>
+                  </View>
+                  <View style={styles.matchSelect}>
+                    <Text style={styles.matchSelectText}>Select</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+              
+              <TouchableOpacity 
+                style={[styles.matchCard, styles.matchCardNew]}
+                onPress={() => {
+                  setAppointmentTarget('SELF');
+                  setCreateStep('forms');
+                }}
+              >
+                <View style={[styles.matchAvatar, { backgroundColor: '#f1f5f9' }]}>
+                  <Text style={[styles.matchAvatarText, { color: '#64748b' }]}>+</Text>
+                </View>
+                <View style={styles.matchInfo}>
+                  <Text style={[styles.matchName, { color: '#64748b' }]}>None of these</Text>
+                  <Text style={styles.matchDetails}>Register as a new patient</Text>
+                </View>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
         );
       case 'emailConfirmation':
       case 'patientType':
@@ -1651,6 +1736,81 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
     color: '#1e293b',
+    flex: 1,
+  },
+  relationSubtitle: {
+    fontSize: 13,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  resultsScroll: {
+    flex: 1,
+  },
+  matchCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  matchCardNew: {
+    borderStyle: 'dashed',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    elevation: 0,
+    shadowOpacity: 0,
+  },
+  matchAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#dbeafe',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  matchAvatarText: {
+    color: '#2563eb',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  matchInfo: {
+    flex: 1,
+  },
+  matchName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1e293b',
+    marginBottom: 2,
+  },
+  matchDetails: {
+    fontSize: 13,
+    color: '#64748b',
+    marginBottom: 2,
+  },
+  matchAddress: {
+    fontSize: 12,
+    color: '#94a3b8',
+  },
+  matchSelect: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    backgroundColor: '#f1f5f9',
+  },
+  matchSelectText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2563eb',
   },
   relationContent: {
     flex: 1,
