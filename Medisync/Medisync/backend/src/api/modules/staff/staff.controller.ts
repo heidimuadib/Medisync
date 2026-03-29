@@ -1093,7 +1093,6 @@ export const updateAppointmentStatus = async (req: Request, res: Response) => {
 
 // Create appointment by staff (auto-approve + realtime emit)
 export const createAppointmentByStaff = async (req: Request, res: Response) => {
-  try {
     const { user } = req as any;
     // Allow both STAFF and ADMIN roles to create appointments
     if (!user || (user.role !== 'STAFF' && user.role !== 'ADMIN' && user.role !== 'SUPERADMIN')) {
@@ -1101,7 +1100,7 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
     }
 
     // New multi-form support: accept both primary and dependent blocks
-    const {
+    let {
       patientEmail,
       target, // 'SELF' or 'DEPENDENT'
       // Primary info (minimum for both flows)
@@ -1129,24 +1128,23 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       existingPatientId
     } = req.body || {};
 
-    if ((!patientEmail && !existingPatientId) || !appointmentDate || (!doctorUserId && !doctorId) || !target) {
-      console.error('❌ [STAFF] Missing fields:', { 
-        hasEmail: !!patientEmail, 
-        hasExistingId: !!existingPatientId, 
-        hasDate: !!appointmentDate, 
-        hasDoctor: (!!doctorUserId || !!doctorId),
-        target
+    try {
+      console.log('📝 [STAFF] createAppointmentByStaff body:', {
+        patientEmail,
+        existingPatientId,
+        target,
+        primary_first_name,
+        primary_last_name,
+        primary_dob
       });
-      return res.status(400).json({ 
-        message: 'Missing required fields', 
-        details: {
-          patient: (!patientEmail && !existingPatientId) ? 'Email or Patient ID required' : 'ok',
-          date: !appointmentDate ? 'Date required' : 'ok',
-          doctor: (!doctorUserId && !doctorId) ? 'Doctor required' : 'ok',
-          target: !target ? 'Target required' : 'ok'
-        }
-      });
-    }
+
+      if ((!patientEmail && !existingPatientId) || !target || !appointmentDate || (!doctorUserId && !doctorId)) {
+        console.error('❌ [STAFF] Missing fields validation failed');
+        return res.status(400).json({ 
+          message: 'Missing required fields',
+          details: { patientEmail, existingPatientId, target, appointmentDate, doctorId }
+        });
+      }
 
     // Check staff authorization for this doctor (only for STAFF role)
     if (user.role === 'STAFF') {
@@ -1183,26 +1181,71 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       }
     }
 
-    // Make sure we always have a user and primary patient (SELF)
-    let patientUserId: string | null = null;
+    // 1. Resolve Primary Patient ID
     let primaryPatientId: string | null = null;
+    let patientUserId: string | null = null;
 
-    // 1. Resolve patient identity
-    if (existingPatientId) {
-      const patientRes = await pool.query(`SELECT id, user_id, email FROM patients WHERE id = $1 LIMIT 1`, [existingPatientId]);
-      if ((patientRes?.rowCount || 0) > 0) {
-        primaryPatientId = patientRes.rows[0].id;
-        patientUserId = patientRes.rows[0].user_id;
-        // If the patient record has a real user, we should use that email for notifications
-        // patientEmail = patientRes.rows[0].email || patientEmail; 
+    // A. Priority: Resolve by email if provided
+    if (patientEmail && patientEmail.includes('@')) {
+      console.log('🔍 [STAFF] Resolving by email:', patientEmail);
+      const userRes = await pool.query(
+        `SELECT u.id, p.id as patient_id 
+         FROM users u 
+         LEFT JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
+         WHERE u.email ILIKE $1 LIMIT 1`,
+        [patientEmail]
+      );
+
+      if (userRes.rowCount > 0) {
+        patientUserId = userRes.rows[0].id;
+        primaryPatientId = userRes.rows[0].patient_id;
+        console.log('✅ [STAFF] Found existing user/patient by email:', { patientUserId, primaryPatientId });
       }
     }
 
-    // fallback to email lookup if not resolved by ID
-    if (!primaryPatientId && patientEmail) {
-      const userRes = await pool.query(`SELECT id FROM users WHERE email ILIKE $1 LIMIT 1`, [patientEmail]);
-      if ((userRes?.rowCount || 0) > 0) {
-        patientUserId = userRes.rows[0].id;
+    // B. Secondary: Resolve by existingPatientId if provided (Walk-ins/Name matches)
+    if (!primaryPatientId && existingPatientId) {
+      console.log('🔍 [STAFF] Resolving by existingPatientId:', existingPatientId);
+      const existingRes = await pool.query(
+        `SELECT * FROM patients WHERE id = $1 LIMIT 1`,
+        [existingPatientId]
+      );
+      
+      if (existingRes.rowCount > 0) {
+        primaryPatientId = existingRes.rows[0].id;
+        patientUserId = existingRes.rows[0].user_id;
+        console.log('✅ [STAFF] Found existing patient by ID:', primaryPatientId);
+        
+        // If it's a SELF appointment, prime the primary fields if they weren't fully provided
+        if (target === 'SELF') {
+          primary_first_name = primary_first_name || existingRes.rows[0].first_name;
+          primary_last_name = primary_last_name || existingRes.rows[0].last_name;
+          primary_phone = primary_phone || existingRes.rows[0].phone_number;
+          primary_gender = primary_gender || existingRes.rows[0].gender;
+          primary_dob = primary_dob || existingRes.rows[0].date_of_birth;
+          primary_address = primary_address || existingRes.rows[0].address;
+        }
+      } else {
+        console.warn('⚠️ [STAFF] existingPatientId provided but not found in DB:', existingPatientId);
+      }
+    }
+
+    // C. Tertiary/Robust: De-duplication fallback (Resolve by Name + DOB)
+    if (!primaryPatientId && primary_first_name && primary_last_name && primary_dob) {
+      console.log('🔍 [STAFF] Running robust de-duplication fallback (Name+DOB):', { primary_first_name, primary_last_name, primary_dob });
+      const dedupeRes = await pool.query(
+        `SELECT id, user_id FROM patients 
+         WHERE LOWER(first_name) = LOWER($1) 
+         AND LOWER(last_name) = LOWER($2) 
+         AND date_of_birth = $3 
+         LIMIT 1`,
+        [primary_first_name.trim(), primary_last_name.trim(), primary_dob]
+      );
+      
+      if (dedupeRes.rowCount > 0) {
+        primaryPatientId = dedupeRes.rows[0].id;
+        patientUserId = dedupeRes.rows[0].user_id;
+        console.log('💎 [STAFF] Robust de-duplication matched existing record:', primaryPatientId);
       }
     }
 
@@ -1464,17 +1507,21 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         relationship: dependent_relationship,
         ts: Date.now()
       });
-      const { autoJoinQueueIfToday } = await import('../queue/queue.service.js');
+      let { autoJoinQueueIfToday } = await import('../queue/queue.service.js');
       await autoJoinQueueIfToday(apptInsert.rows[0].id);
 
       return res.status(201).json({ success: true, appointment: richAppt, patientType: 'DEPENDENT' });
     }
 
     return res.status(400).json({ message: 'Unknown appointment target.' });
-  } catch (error: any) {
-    console.error('Error creating appointment by staff:', error);
-    return res.status(500).json({ message: 'Failed to create appointment', error: error.message });
-  }
+    } catch (error: any) {
+      console.error('❌ [STAFF] Error in createAppointmentByStaff:', error);
+      return res.status(500).json({ 
+        message: 'Failed to create appointment', 
+        error: error.message,
+        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      });
+    }
 };
 
 export const addPatientToQueue = async (req: Request, res: Response) => {

@@ -1045,6 +1045,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                   address: patientAddress,
                   gender: patientGender,
                   dateOfBirth: patientBirthdate,
+                  id: lastFetchedPatientRef.current?.id,
                 };
               } else {
                 return {
@@ -1056,6 +1057,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                   address: primaryAddress,
                   gender: primaryGender,
                   dateOfBirth: primaryDOB,
+                  id: lastFetchedPatientRef.current?.id, // Use searched ID if present
                 };
               }
             } else {
@@ -1069,6 +1071,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                 gender: depGender,
                 dateOfBirth: depDOB,
                 relationship: depRelationship,
+                id: selectedDependentId, // Correctly using the tracked dependent ID
               };
             }
           };

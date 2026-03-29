@@ -145,10 +145,12 @@ export const BookingFlow: React.FC<Props> = ({
 
   // Set the selected patient ID when component mounts
   React.useEffect(() => {
-    if (selectedPatient?.id) {
+    if (selectedPatient && selectedPatient.id) {
       setSelectedPatientId(selectedPatient.id);
+    } else if (state.initialPatientInfo && (state.initialPatientInfo as any).id) {
+      setSelectedPatientId((state.initialPatientInfo as any).id);
     }
-  }, [selectedPatient, setSelectedPatientId]);
+  }, [selectedPatient, state.initialPatientInfo, setSelectedPatientId]);
   
   const { addAppointment } = useAppointmentContext();
   const { showToast } = useToast();

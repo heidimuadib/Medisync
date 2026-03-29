@@ -1110,7 +1110,28 @@ export const createStaffQueue = async (req: Request, res: Response) => {
           }
         }
 
-        // PRIORITY 4: If still no patientId, create new patient record
+        // PRIORITY 4: Robust De-duplication Fallback (Name + DOB)
+        // If no email match, check if a patient with same name and DOB already exists
+        if (!patientId && primary_first_name && primary_last_name && primary_dob) {
+          console.log('[createStaffQueue] Checking name+DOB fallback for:', primary_first_name, primary_last_name, primary_dob);
+          const robustMatchRes = await pool.query(
+            `SELECT id, user_id FROM patients 
+             WHERE LOWER(TRIM(first_name)) = LOWER(TRIM($1)) 
+             AND LOWER(TRIM(last_name)) = LOWER(TRIM($2)) 
+             AND date_of_birth = $3 
+             AND relationship_to_user = 'SELF'
+             LIMIT 1`,
+            [primary_first_name, primary_last_name, primary_dob]
+          );
+          
+          if (robustMatchRes.rowCount && robustMatchRes.rowCount > 0) {
+            patientId = robustMatchRes.rows[0].id;
+            patientUserId = robustMatchRes.rows[0].user_id;
+            console.log('[createStaffQueue] Robust match found via Name+DOB:', patientId);
+          }
+        }
+
+        // PRIORITY 5: If still no patientId, create new patient record
         if (!patientId) {
           if (!primary_first_name || !primary_last_name) {
             return res.status(400).json({ message: 'Missing required primary patient fields: first, last name.' });
