@@ -1130,7 +1130,22 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
     } = req.body || {};
 
     if ((!patientEmail && !existingPatientId) || !appointmentDate || (!doctorUserId && !doctorId) || !target) {
-      return res.status(400).json({ message: 'Missing required fields' });
+      console.error('❌ [STAFF] Missing fields:', { 
+        hasEmail: !!patientEmail, 
+        hasExistingId: !!existingPatientId, 
+        hasDate: !!appointmentDate, 
+        hasDoctor: (!!doctorUserId || !!doctorId),
+        target
+      });
+      return res.status(400).json({ 
+        message: 'Missing required fields', 
+        details: {
+          patient: (!patientEmail && !existingPatientId) ? 'Email or Patient ID required' : 'ok',
+          date: !appointmentDate ? 'Date required' : 'ok',
+          doctor: (!doctorUserId && !doctorId) ? 'Doctor required' : 'ok',
+          target: !target ? 'Target required' : 'ok'
+        }
+      });
     }
 
     // Check staff authorization for this doctor (only for STAFF role)
@@ -1218,25 +1233,42 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
         primaryPatientId = insPrimary.rows[0].id;
       }
     } else {
-      // No user exists - check if there's already a patient record with this email
-      const existingPatientRes = await pool.query(
-        `SELECT id FROM patients WHERE email = $1 LIMIT 1`,
-        [patientEmail]
-      );
-      
-      if ((existingPatientRes?.rowCount || 0) > 0) {
-        // Patient record already exists - use it
-        primaryPatientId = existingPatientRes.rows[0].id;
+      // No user exists
+      if (!primaryPatientId && patientEmail) {
+        // Only look up by email if not already resolved by ID
+        const existingPatientRes = await pool.query(
+          `SELECT id FROM patients WHERE email = $1 LIMIT 1`,
+          [patientEmail]
+        );
+        if ((existingPatientRes?.rowCount || 0) > 0) {
+          primaryPatientId = existingPatientRes.rows[0].id;
+        }
+      }
+
+      if (primaryPatientId) {
+        // Update existing record if found by either ID or email
+        await pool.query(
+          `UPDATE patients SET 
+            first_name = COALESCE(first_name, $1), 
+            middle_name = COALESCE(middle_name, $2), 
+            last_name = COALESCE(last_name, $3), 
+            phone_number = COALESCE(phone_number, $4), 
+            gender = COALESCE(gender, $5), 
+            date_of_birth = COALESCE(date_of_birth, $6), 
+            address = COALESCE(address, $7), 
+            updated_at = NOW() 
+          WHERE id = $8`,
+          [primary_first_name || null, primary_middle_name || null, primary_last_name || null, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null, primaryPatientId]
+        );
       } else {
         // No patient record exists - create partial patient record with user_id = NULL for future merging
         if (!primary_first_name || !primary_last_name) {
-          return res.status(400).json({ message: 'Primary patient first name and last name are required.' });
+          return res.status(400).json({ message: 'Primary patient first name and last name are required for new patients.' });
         }
-        
         
         const insPrimary = await pool.query(
           `INSERT INTO patients (user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, email, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'SELF', false, $9, NOW(), NOW()) RETURNING id`,
-          [null, primary_first_name, primary_middle_name || null, primary_last_name, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null, patientEmail]
+          [null, primary_first_name, primary_middle_name || null, primary_last_name, primary_phone || null, primary_gender || null, primary_dob || null, primary_address || null, patientEmail || null]
         );
         primaryPatientId = insPrimary.rows[0].id;
       }

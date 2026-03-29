@@ -98,7 +98,7 @@ class AppointmentService {
   private baseUrl: string;
 
   constructor() {
-    this.baseUrl = getApiUrl('');
+    this.baseUrl = getApiUrl('').replace(/\/+$/, '');
   }
 
   // ========================================
@@ -318,6 +318,7 @@ class AppointmentService {
   async staffCreateAppointment(payload: {
     patientEmail: string;
     target: 'SELF' | 'DEPENDENT';
+    existingPatientId?: string;
     // Primary info (for both SELF and DEPENDENT flows)
     primary_first_name?: string;
     primary_last_name?: string;

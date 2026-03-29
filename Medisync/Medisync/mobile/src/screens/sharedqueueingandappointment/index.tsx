@@ -1078,6 +1078,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
               mode="staff"
               initialPatientInfo={getPatientInfo()}
               appointmentTarget={appointmentTarget || undefined}
+              selectedPatient={lastFetchedPatientRef.current}
               primaryPatientInfo={emailExists ? {
                 firstName: primaryFirstName || patientFirstName,
                 middleName: primaryMiddleName,
