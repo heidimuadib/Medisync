@@ -360,11 +360,7 @@ export default function StaffAppointmentScreen() {
 
           {/* Appointments View Container */}
           <View style={styles.viewContainer}>
-            {/* Appointments List - Hide when in calendar view */}
-            <View style={[
-              styles.contentWrapper,
-              viewMode !== 'card' && styles.hiddenView
-            ]}>
+            {viewMode === 'card' ? (
               <AppointmentList
                 appointments={appointments}
                 loading={loading}
@@ -382,13 +378,7 @@ export default function StaffAppointmentScreen() {
                 onViewModeChange={handleViewModeChange}
                 onMonthYearChange={handleMonthYearChange}
               />
-            </View>
-
-            {/* Appointment Calendar - Hide when in list view */}
-            <View style={[
-              styles.contentWrapper,
-              viewMode !== 'calendar' && styles.hiddenView
-            ]}>
+            ) : (
               <AppointmentCalendar
                 appointments={appointments}
                 onAppointmentPress={(apt) => handleAppointmentPress(apt as StaffAppointment)}
@@ -397,7 +387,7 @@ export default function StaffAppointmentScreen() {
                 currentMonth={currentMonth}
                 currentYear={currentYear}
               />
-            </View>
+            )}
           </View>
         </View>
       </View>

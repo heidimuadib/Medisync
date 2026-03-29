@@ -1350,48 +1350,45 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       queueEntry.created_by_staff_id = userId;
     }
 
-    // Emit real-time updates
-    try {
-      await broadcastQueueUpdate(doctorId);
+    // Emit real-time updates asynchronously so it doesn't delay the API response
+    // We already have the queueEntry, so just broadcast it
+    (async () => {
+      try {
+        // Use socketService for consistent broadcasting
+        socketService.broadcastPatientJoinedQueue({
+          queueId: queueEntry.id,
+          patientId: patientUserId || '',
+          doctorId: doctorId,
+          queueNumber: queueEntry.queue_number,
+          patientName: queueEntry.patient_name || `${primary_first_name} ${primary_last_name}`,
+          doctorName: doctorName,
+          queueType: 'walk-in',
+          status: 'WAITING',
+          timestamp: new Date().toISOString()
+        });
 
-      // Use socketService for consistent broadcasting
-      await socketService.broadcastPatientJoinedQueue({
-        queueId: queueEntry.id,
-        patientId: patientUserId || '',
-        doctorId: doctorId,
-        queueNumber: queueEntry.queue_number,
-        patientName: queueEntry.patient_name,
-        doctorName: doctorName,
-        queueType: 'walk-in',
-        status: 'WAITING',
-        timestamp: new Date().toISOString()
-      });
-
-      const io = (global as any).io;
-      if (io) {
-        const updatedQueue = await queueService.getDoctorQueue(doctorId);
-
-        // Emit to doctor's queue room (for staff/doctor views)
-        io.to(`queue:doctor:${doctorId}`).emit('queue:updated', updatedQueue);
-        io.emit('queue:update', { doctorId, queue: updatedQueue });
-        io.emit('queue:patient:joined', { patientUserId, doctorId, queueEntry });
-
-        // Emit to patient's personal room if they have a user account
-        if (patientUserId) {
-          io.to(`queue:patient:${patientUserId}`).emit('queue:patient_added', {
-            queueEntry,
-            doctorId,
-            message: 'You have been added to the queue'
-          });
-          console.log(`[QUEUE] Emitted queue:patient_added to patient ${patientUserId}`);
+        const io = (global as any).io;
+        if (io) {
+          // General broadcast for all listeners
+          io.emit('queue:update', { doctorId, action: 'patient_added', queueId: queueEntry.id });
+          io.emit('queue:patient_joined', { patientUserId, doctorId, queueEntry });
+          
+          // Emit to patient's personal room if they have a user account
+          if (patientUserId) {
+            io.to(`queue:patient:${patientUserId}`).emit('queue:patient_added', {
+              queueEntry,
+              doctorId,
+              message: 'You have been added to the queue'
+            });
+          }
+          
+          // Global broadcast for admin/staff views
+          io.emit('queue:global_update', { doctorId, action: 'patient_added' });
         }
-
-        // Global broadcast for admin views
-        io.emit('queue:global_update', { doctorId, action: 'patient_added' });
+      } catch (socketError) {
+        console.error('Non-blocking socket emission failed:', socketError);
       }
-    } catch (socketError) {
-      console.error('Socket emission failed for queue creation:', socketError);
-    }
+    })();
 
     res.status(201).json({
       message: 'Patient successfully added to queue',
