@@ -28,6 +28,9 @@ type User = {
   profile_picture_url?: string;
   auth_provider?: 'email' | 'google';
   profile_completed?: boolean;
+  specialization?: string;
+  license_number?: string;
+  ptr?: string;
 } | null;
 
 type AuthContextType = {

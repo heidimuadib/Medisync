@@ -197,8 +197,12 @@ export default function MedicalRecordModal({
     }
   }, [visible, user?.id, initialData]);
 
-  const doctorFullName = user?.first_name ? `DR. ${user.first_name.toUpperCase()} ${user.last_name ? user.last_name.toUpperCase() : ''}`.trim() : 'DR. JONAH CHRISTI MIÑOZA-ANCOG';
-  const doctorSpecialization = user?.specialization || 'Diplomate , Family and Community Medicine';
+  const doctorFullName = (user?.role === 'DOCTOR' && user.first_name)
+    ? `DR. ${user.first_name.toUpperCase()} ${user.last_name ? user.last_name.toUpperCase() : ''}`.trim() 
+    : 'DR. JONAH CHRISTI MIÑOZA-ANCOG';
+  const doctorSpecialization = (user as any)?.specialization || 'Diplomate , Family and Community Medicine';
+  const doctorLicense = (user as any)?.license_number || '0154574';
+  const doctorPtr = (user as any)?.ptr || '1787609 ';
 
   const [showOptionalVitals, setShowOptionalVitals] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -461,8 +465,8 @@ export default function MedicalRecordModal({
             <div class="signature-block">
               <div class="signature">
                 <div class="signature-name">${doctorFullName}</div>
-                <b>Licence No. 0154574</b><br>
-                <b>PTR No. 1787609</b>
+                <b>Licence No. ${doctorLicense}</b><br>
+                <b>PTR No. ${doctorPtr}</b>
               </div>
             </div>
           </div>
@@ -1381,8 +1385,8 @@ export default function MedicalRecordModal({
                              >
                                 {doctorFullName}
                              </Text>
-                             <Text style={[styles.padFooterInfo, { fontSize: 10, marginTop: 2, fontWeight: '700' }]}>Licence No. 0154574</Text>
-                             <Text style={[styles.padFooterInfo, { fontSize: 10, marginTop: 1, fontWeight: '700' }]}>PTR No. 1787609</Text>
+                             <Text style={[styles.padFooterInfo, { fontSize: 10, marginTop: 2, fontWeight: '700' }]}>Licence No. {doctorLicense}</Text>
+                             <Text style={[styles.padFooterInfo, { fontSize: 10, marginTop: 1, fontWeight: '700' }]}>PTR No. {doctorPtr}</Text>
                           </View>
                        </View>
                     </View>

@@ -101,6 +101,8 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
 
     // If user is a patient, fetch patient data
     let patientData = null;
+    let doctorData = null;
+
     if (user.role === 'PATIENT') {
       const { pool } = await import('../../../config/database.js');
       const { rows } = await pool.query(
@@ -112,6 +114,15 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
         [userId]
       );
       patientData = rows[0] || null;
+    } else if (user.role === 'DOCTOR') {
+      const { pool } = await import('../../../config/database.js');
+      const { rows } = await pool.query(
+        `SELECT first_name, middle_name, last_name, specialization, license_number, ptr 
+         FROM doctors 
+         WHERE user_id = $1`,
+        [userId]
+      );
+      doctorData = rows[0] || null;
     }
 
     const responseData = {
@@ -131,6 +142,15 @@ export const getCurrentUserController = async (req: Request, res: Response) => {
         date_of_birth: patientData.date_of_birth,
         gender: patientData.gender,
         address: patientData.address,
+      }),
+      // Include doctor data if available
+      ...(doctorData && {
+        first_name: doctorData.first_name,
+        middle_name: doctorData.middle_name,
+        last_name: doctorData.last_name,
+        specialization: doctorData.specialization,
+        license_number: doctorData.license_number,
+        ptr: doctorData.ptr,
       })
     };
 
