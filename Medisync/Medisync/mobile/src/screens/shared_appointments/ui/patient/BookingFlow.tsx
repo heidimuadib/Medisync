@@ -322,6 +322,23 @@ export const BookingFlow: React.FC<Props> = ({
     if (state.currentStep !== 'doctor' && viewingDoctor) setViewingDoctor(null);
   }, [state.currentStep]);
 
+  const displayPatient = useMemo(() => {
+    if (selectedPatient) return selectedPatient;
+    if (state.initialPatientInfo) {
+      return {
+        id: state.selectedPatientId || '',
+        first_name: state.initialPatientInfo.firstName || '',
+        middle_name: state.initialPatientInfo.middleName || '',
+        last_name: state.initialPatientInfo.lastName || '',
+        relationship_to_user: appointmentTarget || 'SELF',
+        gender: state.initialPatientInfo.gender || '',
+        date_of_birth: state.initialPatientInfo.dateOfBirth || '',
+        address: state.initialPatientInfo.address || '',
+      };
+    }
+    return undefined;
+  }, [selectedPatient, state.initialPatientInfo, state.selectedPatientId, appointmentTarget]);
+
   return (
     <View style={{ flex: 1, backgroundColor: appointmentTheme.colors.background.primary }}>
       {/* BookingFlow.tsx, inside return, immediately before Stepper: */}
@@ -503,7 +520,7 @@ export const BookingFlow: React.FC<Props> = ({
             onBack={handleBack}
             loading={submitting}
             error={bookingError}
-            selectedPatient={selectedPatient}
+            selectedPatient={displayPatient as any}
             appointmentTarget={appointmentTarget}
             scheduleBlocks={selectedDoctorScheduleBlocks}
           />

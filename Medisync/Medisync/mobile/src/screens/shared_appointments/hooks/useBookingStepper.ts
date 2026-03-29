@@ -12,9 +12,12 @@ export interface BookingState {
   initialPatientInfo?: {
     email?: string;
     firstName?: string;
+    middleName?: string;
     lastName?: string;
     phone?: string;
     address?: string;
+    gender?: string;
+    dateOfBirth?: string;
   };
 }
 

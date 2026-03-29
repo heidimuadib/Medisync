@@ -80,22 +80,23 @@ export const useConfirmBooking = (
           doctorId: bookingData.doctorId,
           appointmentDate: bookingData.appointmentDate,
           reasonForVisit: bookingData.reasonForVisit,
+          existingPatientId: state.selectedPatientId,
         };
 
         // Add primary patient info
         if (appointmentTarget === 'SELF') {
           staffPayload.primary_first_name = state.initialPatientInfo.firstName;
-          staffPayload.primary_middle_name = (state.initialPatientInfo as any).middleName;
+          staffPayload.primary_middle_name = state.initialPatientInfo.middleName;
           staffPayload.primary_last_name = state.initialPatientInfo.lastName;
           staffPayload.primary_phone = state.initialPatientInfo.phone;
-          staffPayload.primary_gender = (state.initialPatientInfo as any).gender;
-          staffPayload.primary_dob = (state.initialPatientInfo as any).dateOfBirth;
+          staffPayload.primary_gender = state.initialPatientInfo.gender;
+          staffPayload.primary_dob = state.initialPatientInfo.dateOfBirth;
           staffPayload.primary_address = state.initialPatientInfo.address;
         } else if (appointmentTarget === 'DEPENDENT') {
           // Add primary patient info (guardian)
           if (primaryPatientInfo) {
             staffPayload.primary_first_name = primaryPatientInfo.firstName;
-            staffPayload.primary_middle_name = (primaryPatientInfo as any).middleName;
+            staffPayload.primary_middle_name = primaryPatientInfo.middleName;
             staffPayload.primary_last_name = primaryPatientInfo.lastName;
             staffPayload.primary_phone = primaryPatientInfo.phone;
             staffPayload.primary_gender = primaryPatientInfo.gender;
@@ -105,11 +106,11 @@ export const useConfirmBooking = (
           
           // Add dependent patient info
           staffPayload.dependent_first_name = state.initialPatientInfo.firstName;
-          staffPayload.dependent_middle_name = (state.initialPatientInfo as any).middleName;
+          staffPayload.dependent_middle_name = state.initialPatientInfo.middleName;
           staffPayload.dependent_last_name = state.initialPatientInfo.lastName;
           staffPayload.dependent_phone = state.initialPatientInfo.phone;
-          staffPayload.dependent_gender = (state.initialPatientInfo as any).gender;
-          staffPayload.dependent_dob = (state.initialPatientInfo as any).dateOfBirth;
+          staffPayload.dependent_gender = state.initialPatientInfo.gender;
+          staffPayload.dependent_dob = state.initialPatientInfo.dateOfBirth;
           staffPayload.dependent_address = state.initialPatientInfo.address;
           staffPayload.dependent_relationship = (state.initialPatientInfo as any).relationship || 'SON';
         }

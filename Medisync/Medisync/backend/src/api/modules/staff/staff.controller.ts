@@ -1125,10 +1125,11 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
       doctorUserId,
       doctorId,
       appointmentDate,
-      reasonForVisit
+      reasonForVisit,
+      existingPatientId
     } = req.body || {};
 
-    if (!patientEmail || !appointmentDate || (!doctorUserId && !doctorId) || !target) {
+    if ((!patientEmail && !existingPatientId) || !appointmentDate || (!doctorUserId && !doctorId) || !target) {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
@@ -1171,14 +1172,23 @@ export const createAppointmentByStaff = async (req: Request, res: Response) => {
     let patientUserId: string | null = null;
     let primaryPatientId: string | null = null;
 
-    // 1. Check if user exists first
-    const userRes = await pool.query(`SELECT id FROM users WHERE email ILIKE $1 LIMIT 1`, [patientEmail]);
-    if ((userRes?.rowCount || 0) > 0) {
-      patientUserId = userRes.rows[0].id;
-    } else {
-      // For partial emails, don't create user account - create patient records with user_id = NULL
-      // This allows for future merging when the user actually signs up
-      patientUserId = null;
+    // 1. Resolve patient identity
+    if (existingPatientId) {
+      const patientRes = await pool.query(`SELECT id, user_id, email FROM patients WHERE id = $1 LIMIT 1`, [existingPatientId]);
+      if ((patientRes?.rowCount || 0) > 0) {
+        primaryPatientId = patientRes.rows[0].id;
+        patientUserId = patientRes.rows[0].user_id;
+        // If the patient record has a real user, we should use that email for notifications
+        // patientEmail = patientRes.rows[0].email || patientEmail; 
+      }
+    }
+
+    // fallback to email lookup if not resolved by ID
+    if (!primaryPatientId && patientEmail) {
+      const userRes = await pool.query(`SELECT id FROM users WHERE email ILIKE $1 LIMIT 1`, [patientEmail]);
+      if ((userRes?.rowCount || 0) > 0) {
+        patientUserId = userRes.rows[0].id;
+      }
     }
 
     // 2. Check or create the primary (SELF) patient for this user

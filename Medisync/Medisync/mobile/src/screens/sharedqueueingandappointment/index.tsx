@@ -1039,11 +1039,12 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                 return {
                   email: patientEmail,
                   firstName: patientFirstName,
+                  middleName: patientMiddleName,
                   lastName: patientLastName,
                   phone: patientPhone,
                   address: patientAddress,
-                  gender: '',
-                  dateOfBirth: '',
+                  gender: patientGender,
+                  dateOfBirth: patientBirthdate,
                 };
               } else {
                 return {
