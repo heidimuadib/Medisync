@@ -28,8 +28,10 @@ export default function StaffAppointmentScreen() {
   const { updateAppointment } = useAppointmentContext();
   // Ensure socket connection
   React.useEffect(() => {
-    connectSocket();
-  }, [connectSocket]);
+    if (user?.id) {
+      connectSocket(user.id);
+    }
+  }, [connectSocket, user?.id]);
 
   const currentYearValue = new Date().getFullYear();
   const currentMonthValue = new Date().getMonth() + 1;

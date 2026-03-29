@@ -1007,24 +1007,39 @@ export const useStaffAppointments = (
       const serverApt = serverMap.get(String(contextApt.id));
       
       if (serverApt) {
-        if (contextApt.status !== serverApt.status) {
+        // Status update for an appointment already in the server list
+        if (contextApt.status && contextApt.status !== serverApt.status) {
           const oldKey = serverApt.status.toLowerCase() as keyof AppointmentStats;
           const newKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
           if (typeof baseStats[oldKey] === 'number') baseStats[oldKey] = Math.max(0, (baseStats[oldKey] as number) - 1);
           if (typeof baseStats[newKey] === 'number') baseStats[newKey] = (baseStats[newKey] as number) + 1;
         }
-      } else if (isWithinScope(contextApt.appointmentDate)) {
-        // NEW Appointment (optimistic/socket) - not in the server fetch yet
+      } else if (contextApt.appointmentDate && isWithinScope(contextApt.appointmentDate)) {
+        // NEW Appointment (optimistic/socket) - not in the server list yet
         baseStats.total = (baseStats.total || 0) + 1;
-        const statusKey = contextApt.status.toLowerCase() as keyof AppointmentStats;
+        
+        // Status counts
+        const statusKey = (contextApt.status || 'PENDING').toLowerCase() as keyof AppointmentStats;
         if (typeof baseStats[statusKey] === 'number') {
           baseStats[statusKey] = (baseStats[statusKey] as number) + 1;
+        } else if (statusKey === 'scheduled') {
+          // Map scheduled to approved/total if needed
+          baseStats.approved = (baseStats.approved || 0) + 1;
         }
         
-        // Special case for today count
+        // Today count
         const nowStr = new Date().toISOString().split('T')[0];
         if (contextApt.appointmentDate === nowStr) {
           baseStats.todayCount = (baseStats.todayCount || 0) + 1;
+        }
+
+        // This Week count
+        const today = new Date();
+        const diff = today.getDate() - today.getDay();
+        const startOfWeek = new Date(today.setDate(diff)).toISOString().split('T')[0];
+        const endOfWeek = new Date(today.setDate(diff + 6)).toISOString().split('T')[0];
+        if (contextApt.appointmentDate >= startOfWeek && contextApt.appointmentDate <= endOfWeek) {
+          baseStats.thisWeekCount = (baseStats.thisWeekCount || 0) + 1;
         }
       }
     });
