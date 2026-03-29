@@ -59,6 +59,7 @@ interface PatientQueueContainerProps {
     address?: string;
     dependentId?: string | null;
     id?: string;
+    patientId?: string;
     dependentInfo?: {
       firstName: string;
       middleName?: string;
@@ -462,6 +463,11 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         extraFields.primary_gender = patientInfo.gender || '';
         extraFields.primary_dob = patientInfo.dateOfBirth || '';
         extraFields.primary_address = patientInfo.address || '';
+        
+        // Pass existing patient ID to prevent duplicate creation
+        if (patientInfo.patientId || patientInfo.id) {
+          extraFields.existing_patient_id = patientInfo.patientId || patientInfo.id;
+        }
 
         if (target === 'DEPENDENT' && patientInfo.dependentInfo) {
           extraFields.dependent_first_name = patientInfo.dependentInfo.firstName;
@@ -506,11 +512,17 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         // IMPORTANT: Still trigger silent refresh to ensure all global data is synced
         refreshQueue(true).catch(() => {});
         setLastUpdate(new Date());
-        // If it's a new join, close after success. If already in queue, stay for a bit so they can see the status card.
         if (onClose) {
-          setTimeout(() => { 
-            if (isMounted.current) onClose(); 
-          }, isAlreadyJoined ? 3500 : 2000);
+          // If staff mode, close IMMEDIATELY to trigger parent refresh
+          // Staff don't need to wait to see the 'You have joined' card
+          if (isStaffMode) {
+            onClose();
+          } else {
+            const delay = isAlreadyJoined ? 3500 : 2000;
+            setTimeout(() => { 
+              if (isMounted.current) onClose(); 
+            }, delay);
+          }
         }
       } catch (error: any) {
         setPendingAction(null);

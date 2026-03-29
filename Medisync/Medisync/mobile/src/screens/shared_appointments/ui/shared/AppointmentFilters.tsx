@@ -36,6 +36,7 @@ interface AppointmentFiltersProps {
   onCreateAppointment?: () => void;
   onViewModeChange?: (mode: 'card' | 'calendar') => void;
   onMonthYearChange?: (month: number, year: number) => void;
+  viewMode?: 'card' | 'calendar';
 }
 
 const AppointmentFilters = memo<AppointmentFiltersProps>(({
@@ -47,6 +48,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   onCreateAppointment,
   onViewModeChange,
   onMonthYearChange,
+  viewMode,
 }) => {
   const { width: screenWidth } = useWindowDimensions();
   const isLargeScreen = screenWidth >= 1024;
@@ -62,7 +64,14 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   const [selectedYear, setSelectedYear] = useState<string>(
     filters.dateFrom ? filters.dateFrom.split('-')[0] : new Date().getFullYear().toString()
   );
-  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
+  const [localViewMode, setLocalViewMode] = useState<'card' | 'calendar'>(viewMode || 'calendar');
+
+  // Sync viewMode from props
+  useEffect(() => {
+    if (viewMode) {
+      setLocalViewMode(viewMode);
+    }
+  }, [viewMode]);
 
   // Sync local controls from external filters (prevents label desync)
   useEffect(() => {
@@ -193,7 +202,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   };
 
   const handleViewModeChange = (mode: 'card' | 'calendar') => {
-    setViewMode(mode);
+    setLocalViewMode(mode);
 
     if (onViewModeChange) {
       onViewModeChange(mode);
@@ -204,7 +213,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
     setSelectedStatus('');
     setSelectedMonth('ALL');
     setSelectedYear(new Date().getFullYear().toString());
-    setViewMode('card');
+    setLocalViewMode('card');
     onFiltersChange({
       ...filters,
       status: '' as any,
@@ -367,7 +376,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
 
           <View style={styles.dropdownContainerFlex}>
             <TouchableOpacity style={styles.dropdownButton} onPress={() => setShowViewModeDropdown(!showViewModeDropdown)}>
-              <Text style={styles.dropdownButtonText}>{viewMode === 'card' ? 'Card View' : 'Calendar View'}</Text>
+              <Text style={styles.dropdownButtonText}>{localViewMode === 'card' ? 'Card View' : 'Calendar View'}</Text>
               <Text style={styles.dropdownIcon}>▼</Text>
             </TouchableOpacity>
             {showViewModeDropdown && (
@@ -375,10 +384,10 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowViewModeDropdown(false)}>
                   <View style={styles.modalContent}>
                     <TouchableOpacity style={styles.modalOption} onPress={() => { handleViewModeChange('card'); setShowViewModeDropdown(false); }}>
-                      <Text style={[styles.modalOptionText, viewMode === 'card' && { color: '#3B82F6', fontWeight: 'bold' }]}>Card View</Text>
+                      <Text style={[styles.modalOptionText, localViewMode === 'card' && { color: '#3B82F6', fontWeight: 'bold' }]}>Card View</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.modalOption} onPress={() => { handleViewModeChange('calendar'); setShowViewModeDropdown(false); }}>
-                      <Text style={[styles.modalOptionText, viewMode === 'calendar' && { color: '#3B82F6', fontWeight: 'bold' }]}>Calendar View</Text>
+                      <Text style={[styles.modalOptionText, localViewMode === 'calendar' && { color: '#3B82F6', fontWeight: 'bold' }]}>Calendar View</Text>
                     </TouchableOpacity>
                   </View>
                 </TouchableOpacity>
@@ -503,7 +512,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
           </View>
           <View style={styles.dropdownContainerFlex}>
             <TouchableOpacity style={styles.dropdownButton} onPress={() => setShowViewModeDropdown(!showViewModeDropdown)}>
-              <Text style={styles.dropdownButtonText}>{viewMode === 'card' ? 'Card View' : 'Calendar View'}</Text>
+              <Text style={styles.dropdownButtonText}>{localViewMode === 'card' ? 'Card View' : 'Calendar View'}</Text>
               <Text style={styles.dropdownIcon}>▼</Text>
             </TouchableOpacity>
             {showViewModeDropdown && (
@@ -511,10 +520,10 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowViewModeDropdown(false)}>
                   <View style={styles.modalContent}>
                     <TouchableOpacity style={styles.modalOption} onPress={() => { handleViewModeChange('card'); setShowViewModeDropdown(false); }}>
-                      <Text style={[styles.modalOptionText, viewMode === 'card' && { color: '#3B82F6', fontWeight: 'bold' }]}>Card View</Text>
+                      <Text style={[styles.modalOptionText, localViewMode === 'card' && { color: '#3B82F6', fontWeight: 'bold' }]}>Card View</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.modalOption} onPress={() => { handleViewModeChange('calendar'); setShowViewModeDropdown(false); }}>
-                      <Text style={[styles.modalOptionText, viewMode === 'calendar' && { color: '#3B82F6', fontWeight: 'bold' }]}>Calendar View</Text>
+                      <Text style={[styles.modalOptionText, localViewMode === 'calendar' && { color: '#3B82F6', fontWeight: 'bold' }]}>Calendar View</Text>
                     </TouchableOpacity>
                   </View>
                 </TouchableOpacity>
@@ -692,19 +701,19 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
               onPress={() => handleViewModeChange('card')}
               style={[
                 styles.viewToggleSegment as any,
-                viewMode === 'card' && styles.viewToggleSegmentActive
+                localViewMode === 'card' && styles.viewToggleSegmentActive
               ]}
             >
-              <Text style={[styles.viewToggleSegmentText as any, viewMode === 'card' && styles.viewToggleSegmentTextActive]}>Card</Text>
+              <Text style={[styles.viewToggleSegmentText as any, localViewMode === 'card' && styles.viewToggleSegmentTextActive]}>Card</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleViewModeChange('calendar')}
               style={[
                 styles.viewToggleSegment as any,
-                viewMode === 'calendar' && styles.viewToggleSegmentActive
+                localViewMode === 'calendar' && styles.viewToggleSegmentActive
               ]}
             >
-              <Text style={[styles.viewToggleSegmentText as any, viewMode === 'calendar' && styles.viewToggleSegmentTextActive]}>Calendar</Text>
+              <Text style={[styles.viewToggleSegmentText as any, localViewMode === 'calendar' && styles.viewToggleSegmentTextActive]}>Calendar</Text>
             </TouchableOpacity>
           </View>
         )}

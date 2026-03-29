@@ -1027,6 +1027,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       reasonForVisit,
       doctorId,
       target, // 'SELF' or 'DEPENDENT'
+      existing_patient_id, // ID of an already-existing patient (from search/select flow)
       // Primary patient data
       primary_first_name,
       primary_middle_name,
@@ -1062,74 +1063,91 @@ export const createStaffQueue = async (req: Request, res: Response) => {
     let patientUserId: string | null = null;
     let patientId: string | null = null;
 
-    // First, check if a patient record already exists with this email (whether linked to user or not)
-    let existingPatientByEmailRes = { rowCount: 0, rows: [] as any[] };
-    if (finalEmail) {
-      existingPatientByEmailRes = await pool.query(
-        'SELECT id, user_id FROM patients WHERE LOWER(email::text) = LOWER($1) AND relationship_to_user = $2 LIMIT 1',
-        [finalEmail, 'SELF']
+    // PRIORITY 1: If an existing patient ID was provided (staff selected from search results),
+    // verify it exists and use it directly. This prevents duplicate patient creation
+    // for patients without email who are returning for another visit.
+    if (existing_patient_id) {
+      const existingByIdRes = await pool.query(
+        'SELECT id, user_id FROM patients WHERE id = $1 LIMIT 1',
+        [existing_patient_id]
       );
+      if (existingByIdRes.rowCount && existingByIdRes.rowCount > 0) {
+        patientId = existingByIdRes.rows[0].id;
+        patientUserId = existingByIdRes.rows[0].user_id;
+        console.log('[createStaffQueue] Using existing patient by ID:', patientId);
+      }
     }
 
-    if (existingPatientByEmailRes.rowCount && existingPatientByEmailRes.rowCount > 0) {
-      // Patient record already exists with this email - use it
-      patientId = existingPatientByEmailRes.rows[0].id;
-      patientUserId = existingPatientByEmailRes.rows[0].user_id;
-    } else {
-      // No patient record exists - check if user exists for this email
-      let userRes = { rowCount: 0, rows: [] as any[] };
+    // PRIORITY 2: Check if a patient record already exists with this email
+    if (!patientId) {
+      let existingPatientByEmailRes = { rowCount: 0, rows: [] as any[] };
       if (finalEmail) {
-        userRes = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [finalEmail]);
-      }
-      if (userRes.rowCount && userRes.rowCount > 0) {
-        patientUserId = userRes.rows[0].id;
-        // Get primary patient for this user
-        const patientRes = await pool.query(
-          'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2',
-          [patientUserId, 'SELF']
+        existingPatientByEmailRes = await pool.query(
+          'SELECT id, user_id FROM patients WHERE LOWER(email::text) = LOWER($1) AND relationship_to_user = $2 LIMIT 1',
+          [finalEmail, 'SELF']
         );
-        if (patientRes.rowCount && patientRes.rowCount > 0) {
-          patientId = patientRes.rows[0].id;
-        }
       }
 
-      // If still no patientId, create new patient record (user doesn't exist and patient doesn't exist)
-      if (!patientId) {
-        if (!primary_first_name || !primary_last_name) {
-          return res.status(400).json({ message: 'Missing required primary patient fields: first, last name.' });
+      if (existingPatientByEmailRes.rowCount && existingPatientByEmailRes.rowCount > 0) {
+        // Patient record already exists with this email - use it
+        patientId = existingPatientByEmailRes.rows[0].id;
+        patientUserId = existingPatientByEmailRes.rows[0].user_id;
+      } else {
+        // PRIORITY 3: No patient record exists - check if user exists for this email
+        let userRes = { rowCount: 0, rows: [] as any[] };
+        if (finalEmail) {
+          userRes = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [finalEmail]);
         }
-        
-        // Use default values for optional fields if they are missing
-        const finalMiddleName = primary_middle_name && primary_middle_name.trim() ? primary_middle_name.trim() : null;
-        const finalPhone = primary_phone && primary_phone.trim() ? primary_phone.trim() : null;
-        const finalAddress = primary_address && primary_address.trim() ? primary_address.trim() : null;
-        const finalGender = primary_gender || 'OTHER';
-        const finalDob = primary_dob || '1900-01-01'; // Default placeholder DOB if missing
-
-        try {
-          const insertPatientRes = await pool.query(
-            `INSERT INTO patients (
-            user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, email
-          ) VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, 'SELF', false, $9
-          ) RETURNING id`,
-            [patientUserId, primary_first_name, finalMiddleName, primary_last_name, finalPhone, finalGender, finalDob, finalAddress, finalEmail]
+        if (userRes.rowCount && userRes.rowCount > 0) {
+          patientUserId = userRes.rows[0].id;
+          // Get primary patient for this user
+          const patientRes = await pool.query(
+            'SELECT id FROM patients WHERE user_id = $1 AND relationship_to_user = $2',
+            [patientUserId, 'SELF']
           );
-          patientId = insertPatientRes.rows[0].id;
-        } catch (insertError: any) {
-          // If duplicate key error, try to fetch the existing patient
-            if (insertError.code === '23505' && insertError.constraint === 'patients_email_key' && finalEmail) {
-            const retryPatientRes = await pool.query(
-              'SELECT id FROM patients WHERE email = $1 AND relationship_to_user = $2 LIMIT 1',
-              [finalEmail, 'SELF']
+          if (patientRes.rowCount && patientRes.rowCount > 0) {
+            patientId = patientRes.rows[0].id;
+          }
+        }
+
+        // PRIORITY 4: If still no patientId, create new patient record
+        if (!patientId) {
+          if (!primary_first_name || !primary_last_name) {
+            return res.status(400).json({ message: 'Missing required primary patient fields: first, last name.' });
+          }
+          
+          // Use default values for optional fields if they are missing
+          const finalMiddleName = primary_middle_name && primary_middle_name.trim() ? primary_middle_name.trim() : null;
+          const finalPhone = primary_phone && primary_phone.trim() ? primary_phone.trim() : null;
+          const finalAddress = primary_address && primary_address.trim() ? primary_address.trim() : null;
+          const finalGender = primary_gender || 'OTHER';
+          const finalDob = primary_dob || '1900-01-01'; // Default placeholder DOB if missing
+
+          try {
+            const insertPatientRes = await pool.query(
+              `INSERT INTO patients (
+              user_id, first_name, middle_name, last_name, phone_number, gender, date_of_birth, address, relationship_to_user, profile_completed, email
+            ) VALUES (
+                  $1, $2, $3, $4, $5, $6, $7, $8, 'SELF', false, $9
+            ) RETURNING id`,
+              [patientUserId, primary_first_name, finalMiddleName, primary_last_name, finalPhone, finalGender, finalDob, finalAddress, finalEmail]
             );
-            if (retryPatientRes.rowCount && retryPatientRes.rowCount > 0) {
-              patientId = retryPatientRes.rows[0].id;
+            patientId = insertPatientRes.rows[0].id;
+          } catch (insertError: any) {
+            // If duplicate key error, try to fetch the existing patient
+              if (insertError.code === '23505' && insertError.constraint === 'patients_email_key' && finalEmail) {
+              const retryPatientRes = await pool.query(
+                'SELECT id FROM patients WHERE email = $1 AND relationship_to_user = $2 LIMIT 1',
+                [finalEmail, 'SELF']
+              );
+              if (retryPatientRes.rowCount && retryPatientRes.rowCount > 0) {
+                patientId = retryPatientRes.rows[0].id;
+              } else {
+                throw insertError;
+              }
             } else {
               throw insertError;
             }
-          } else {
-            throw insertError;
           }
         }
       }

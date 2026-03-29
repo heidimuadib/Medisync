@@ -850,9 +850,15 @@ export const useStaffAppointments = (
   const prevFiltersRef = useRef(filters);
 
   // Sync internal filters when caller updates them
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (initialFilters.dateFrom === filters.dateFrom && 
+        initialFilters.dateTo === filters.dateTo &&
+        initialFilters.status === filters.status &&
+        initialFilters.searchQuery === filters.searchQuery) {
+      return;
+    }
     setFilters(initialFilters);
-  }, [initialFilters]);
+  }, [initialFilters.dateFrom, initialFilters.dateTo, initialFilters.status, initialFilters.searchQuery]);
 
   // Refresh appointments
   const refreshAppointments = useCallback(async (silent = true) => {
@@ -876,6 +882,17 @@ export const useStaffAppointments = (
   const updateFilters = useCallback((newFilters: Partial<StaffAppointmentFilters>) => {
     setFilters(prev => ({ ...prev, ...newFilters }));
   }, []);
+
+  // Initial load on mount
+  useLayoutEffect(() => {
+    let mounted = true;
+    InteractionManager.runAfterInteractions(() => {
+      if (mounted) {
+        loadAppointments(1, true, true).catch(() => {});
+      }
+    });
+    return () => { mounted = false; };
+  }, [loadAppointments]);
 
   // Load appointments when filters change
   useEffect(() => {

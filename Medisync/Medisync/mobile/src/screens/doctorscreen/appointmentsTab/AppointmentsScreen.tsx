@@ -248,6 +248,7 @@ export default function AppointmentsScreen() {
               userRole={UserRole.DOCTOR}
               onViewModeChange={handleViewModeChange}
               onMonthYearChange={handleMonthYearChange}
+              viewMode={viewMode}
             />
           </View>
 

@@ -354,6 +354,7 @@ export default function StaffAppointmentScreen() {
               onViewModeChange={handleViewModeChange}
               onMonthYearChange={handleMonthYearChange}
               onCreateAppointment={handleCreateAppointment}
+              viewMode={viewMode}
             />
           </View>
 
