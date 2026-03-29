@@ -153,10 +153,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
         { key: 'pending' as const, label: 'Pending', value: pending, color: '#F59E0B', bgColor: '#FFFBEB', icon: Clock },
         { key: 'approved' as const, label: 'Approved', value: approved, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
         { key: 'completed' as const, label: 'Completed', value: completed, color: '#3B82F6', bgColor: '#EFF6FF', icon: FileText },
-        { key: 'rejected,cancelled' as const, label: 'Rejected/Cancelled', value: rejected + cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
         { key: 'noshow' as const, label: 'No Show', value: noShow, color: '#DC2626', bgColor: '#FEF2F2', icon: AlertCircle },
-        { key: 'expired' as const, label: 'Expired', value: expired, color: '#6B7280', bgColor: '#F3F4F6', icon: Clock },
-        { key: 'today' as const, label: 'Today', value: today, color: '#1D4ED8', bgColor: '#DBEAFE', icon: Calendar },
+        { key: 'rejected,cancelled' as const, label: 'Rejected/Cancelled', value: rejected + cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
       ];
     } else {
       // Doctor stats - 6 stats in 2 rows (3 per row)
@@ -164,11 +162,10 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
       // Pending is NOT a doctor-side status (it's patient/staff approval stage)
       return [
         { key: 'total' as const, label: 'Total', value: total, color: '#6B7280', bgColor: '#F3F4F6', icon: Activity },
-        { key: 'today' as const, label: 'Today', value: today, color: '#3B82F6', bgColor: '#EFF6FF', icon: Calendar },
         { key: 'upcoming' as const, label: 'Upcoming', value: upcoming, color: '#F59E0B', bgColor: '#FFFBEB', icon: TrendingUp },
         { key: 'completed' as const, label: 'Completed', value: completed, color: '#10B981', bgColor: '#ECFDF5', icon: CheckCircle2 },
-        { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
         { key: 'noshow' as const, label: 'No Show', value: noShow, color: '#F97316', bgColor: '#FFF7ED', icon: AlertCircle },
+        { key: 'cancelled' as const, label: 'Cancelled', value: cancelled, color: '#EF4444', bgColor: '#FEF2F2', icon: XCircle },
       ];
     }
   };
@@ -326,14 +323,14 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     </View>
                     <Text style={[
                       styles.patientModernValue,
-                      { color: isActive ? '#ffffff' : '#0f172a' }
+                      { color: isActive ? '#ffffff' : '#000000' }
                     ]}>
                       {item.value}
                     </Text>
                     <Text 
                       style={[
                         styles.patientModernLabel,
-                        { color: isActive ? 'rgba(255,255,255,0.9)' : '#64748b' }
+                        { color: isActive ? 'rgba(255,255,255,0.9)' : '#000000' }
                       ]}
                       numberOfLines={1}
                       adjustsFontSizeToFit
@@ -435,7 +432,7 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       styles.statItem,
                       styles.staffStatItemCompact,
                       {
-                        width: isDoctorCompact ? '32.3%' : (isLargeScreen ? '24.5%' : '24%'),
+                        width: '32.3%',
                         marginBottom: 6,
                       }
                     ]}
@@ -474,9 +471,9 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                       <IconComponent size={12} color={item.color} strokeWidth={isActive ? 3 : 2.5} />
                     </View>
                     <Text style={{
-                      color: isActive ? item.color : '#0f172a',
+                      color: isActive ? item.color : '#000000',
                       fontSize: 14,
-                      fontWeight: isActive ? '900' : '700',
+                      fontWeight: '900',
                       letterSpacing: -0.2,
                       lineHeight: 16,
                       marginBottom: 1,
@@ -485,8 +482,8 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     </Text>
                     <Text style={{
                       fontSize: 7.2,
-                      fontWeight: isActive ? '900' : '700',
-                      color: isActive ? item.color : '#64748b',
+                      fontWeight: '900',
+                      color: isActive ? item.color : '#000000',
                       textTransform: 'uppercase',
                       letterSpacing: 0,
                       textAlign: 'center',
@@ -549,35 +546,35 @@ const AppointmentStats: React.FC<AppointmentStatsProps> = ({
                     { borderBottomWidth: 3, borderBottomColor: `${item.color}80` }
                   ]}
                 >
-                  <Text style={[
-                    styles.statValue,
-                    {
-                      color: item.color,
-                      fontSize: variant === 'compact' ? 28 : variant === 'detailed' ? 56 : 48,
-                      lineHeight: variant === 'compact' ? 32 : 56,
-                      letterSpacing: -1,
-                      marginBottom: 2,
-                      fontWeight: '900',
-                      textShadowColor: `${item.color}99`,
-                      textShadowOffset: { width: 0, height: 2 },
-                      textShadowRadius: 6
-                    }
-                  ]}>
-                    {item.value}
-                  </Text>
-                  <Text style={[
-                    styles.statLabel,
-                    {
-                      color: item.color,
-                      fontSize: variant === 'compact' ? 12 : 16,
-                      textAlign: 'center',
-                      textTransform: 'uppercase',
-                      fontWeight: '900',
-                      marginTop: 2
-                    }
-                  ]}>
-                    {item.label}
-                  </Text>
+                    <Text style={[
+                      styles.statValue,
+                      {
+                        color: '#000000',
+                        fontSize: variant === 'compact' ? 28 : variant === 'detailed' ? 56 : 48,
+                        lineHeight: variant === 'compact' ? 32 : 56,
+                        letterSpacing: -1,
+                        marginBottom: 2,
+                        fontWeight: '900',
+                        textShadowColor: `${item.color}99`,
+                        textShadowOffset: { width: 0, height: 2 },
+                        textShadowRadius: 6
+                      }
+                    ]}>
+                      {item.value}
+                    </Text>
+                    <Text style={[
+                      styles.statLabel,
+                      {
+                        color: '#000000',
+                        fontSize: variant === 'compact' ? 12 : 16,
+                        textAlign: 'center',
+                        textTransform: 'uppercase',
+                        fontWeight: '900',
+                        marginTop: 2
+                      }
+                    ]}>
+                      {item.label}
+                    </Text>
                 </TouchableOpacity>
               </View>
             ))}

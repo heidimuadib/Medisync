@@ -5,11 +5,12 @@ interface EmailCheckProps {
   value: string;
   onChange: (value: string) => void;
   onCheck: () => void;
+  onSkip?: () => void;
   loading?: boolean;
   error?: string | null;
 }
 
-const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, loading, error }) => {
+const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, onSkip, loading, error }) => {
   const inputRef = useRef<TextInput>(null);
 
   // Auto-focus the input when component mounts
@@ -57,6 +58,16 @@ const EmailCheck: React.FC<EmailCheckProps> = ({ value, onChange, onCheck, loadi
       >
         <Text style={styles.buttonText}>{loading ? 'Checking…' : 'Next'}</Text>
       </TouchableOpacity>
+      
+      {onSkip && (
+        <TouchableOpacity
+          style={styles.skipButton}
+          disabled={loading}
+          onPress={onSkip}
+        >
+          <Text style={styles.skipButtonText}>Continue without email</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 };
@@ -118,6 +129,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 5,
     textAlign: 'center',
+  },
+  skipButton: {
+    marginTop: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  skipButtonText: {
+    color: '#64748b',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 

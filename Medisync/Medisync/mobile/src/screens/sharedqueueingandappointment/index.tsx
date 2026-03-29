@@ -588,6 +588,14 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
             value={patientEmail}
             onChange={setPatientEmail}
             onCheck={handleCheckEmailAndAdvance}
+            onSkip={() => {
+              setPatientEmail('');
+              setEmailCheckError(null);
+              setEmailExists(false);
+              setExistingDependents([]);
+              setAppointmentTarget('SELF');
+              setCreateStep('forms');
+            }}
             loading={isCheckingEmail}
             error={emailCheckError}
           />
@@ -663,7 +671,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                 <View style={styles.notFoundCard}>
                   <Text style={styles.notFoundIcon}>❌</Text>
                   <Text style={styles.notFoundText}>
-                    No account exists for: {patientEmail}
+                    {patientEmail ? `No account exists for: ${patientEmail}` : 'No email provided. Account will not be synced.'}
                   </Text>
                 </View>
               )}
@@ -805,6 +813,8 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
                 onPress={() => {
                   if (emailExists && appointmentTarget === 'DEPENDENT') {
                     setCreateStep('dependentSelection');
+                  } else if (!patientEmail) {
+                    setCreateStep('email');
                   } else if (emailExists) {
                     setCreateStep('emailConfirmation');
                   } else {

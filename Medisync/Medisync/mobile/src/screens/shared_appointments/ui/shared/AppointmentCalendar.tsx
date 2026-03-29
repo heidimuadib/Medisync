@@ -167,11 +167,11 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
   }
 
   return (
-    <View style={[styles.container, noContainer && styles.noContainer]}>
+    <View style={[styles.container, noContainer && styles.noContainer, isLargeScreen && { marginVertical: 0 }]}>
       {/* Day Names Header */}
-      <View style={styles.dayNamesRow}>
+      <View style={[styles.dayNamesRow, isLargeScreen && { paddingVertical: 6 }]}>
         {dayNames.map((dayName) => (
-          <Text key={dayName} style={styles.dayName}>
+          <Text key={dayName} style={[styles.dayName, isLargeScreen && { fontSize: 11 }]}>
             {dayName}
           </Text>
         ))}
@@ -185,6 +185,8 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
               key={index}
               style={[
                 styles.dayCell,
+                isLargeScreen && { aspectRatio: 2.2, maxHeight: 80 },
+                (screenWidth >= 768 && screenWidth < 1024) && { aspectRatio: 1.5, maxHeight: 100 },
                 !day.isCurrentMonth && styles.dayCellOtherMonth,
                 day.isToday && styles.dayCellToday,
               ]}
@@ -238,7 +240,7 @@ const AppointmentCalendarComponent: React.FC<AppointmentCalendarProps> = ({
       </ScrollView>
 
       {/* Legend */}
-      <View style={styles.legend}>
+      <View style={[styles.legend, isLargeScreen && { paddingVertical: 6 }]}>
         <View style={[styles.legendRow, isLargeScreen && styles.legendRowLarge]}>
           <View style={[styles.legendItem, isLargeScreen && styles.legendItemLarge]}>
             <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />

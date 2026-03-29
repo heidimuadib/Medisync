@@ -52,19 +52,19 @@ export default function AppointmentsScreenBase() {
   const [selectedPatientForBooking, setSelectedPatientForBooking] = useState<any>(null);
   
   // Modern unified state for filters and views
-  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
   const [filters, setFilters] = useState<any>({ 
-    status: AppointmentStatus.PENDING,
+    status: '',
     dateFrom: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`,
     dateTo: new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0]
   });
   const [refreshing, setRefreshing] = useState(false);
 
   // Default to pending but allow tracking of active visually
-  const [activeStat, setActiveStat] = useState<string>('pending');
+  const [activeStat, setActiveStat] = useState<string>('all');
   const { handleAppointmentPress, handleAppointmentAction } = useAppointmentHandlers();
 
   // Enable real-time socket updates

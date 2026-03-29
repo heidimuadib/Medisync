@@ -397,19 +397,38 @@ export const useDoctorAppointments = (
       const cached = cacheRef.current[statusKey as string];
 
       if (cached) {
-        // Instant switch
+        // Instant switch from local partial cache
         setAppointments(cached);
-        // Refresh silently in background
-        loadAppointments(1, true, true);
+        // Refresh silently in background only if not already loading
+        if (!loading) {
+          loadAppointments(1, true, true);
+        }
       } else {
-        // No cache, trigger non-silent or semi-silent based on data presence
+        // No cache, trigger semi-silent based on data presence
         const silent = appointments.length > 0;
+        loadAppointments(1, true, silent);
+      }
+    } else {
+      // Broad filter change (dates, search, etc.)
+      const isDateChange = prevFiltersRef.current.dateFrom !== filters.dateFrom || 
+                          prevFiltersRef.current.dateTo !== filters.dateTo;
+      
+      // OPTIMIZATION: Only trigger if the filters actually changed from the last fetch
+      // or if we have no data at all yet. This prevents flickering on mount.
+      const hasActuallyChanged = 
+        prevFiltersRef.current.dateFrom !== filters.dateFrom ||
+        prevFiltersRef.current.dateTo !== filters.dateTo ||
+        prevFiltersRef.current.status !== filters.status ||
+        prevFiltersRef.current.searchQuery !== filters.searchQuery;
+
+      if (hasActuallyChanged) {
+        const silent = appointments.length > 0 && !isDateChange;
         loadAppointments(1, true, silent);
       }
     }
 
     prevFiltersRef.current = filters;
-  }, [filters, loadAppointments]);
+  }, [filters, loadAppointments, appointments.length, loading]);
 
   // Prefetch data for inactive tab - OPTIMIZED: Prefetch both directions
   useEffect(() => {
@@ -865,22 +884,32 @@ export const useStaffAppointments = (
       prevFiltersRef.current.dateFrom === filters.dateFrom &&
       prevFiltersRef.current.dateTo === filters.dateTo &&
       prevFiltersRef.current.searchQuery === filters.searchQuery;
+    
+    // Check if anything actually changed to prevent double-firing on mount
+    const hasChanged = 
+      prevFiltersRef.current.status !== filters.status ||
+      prevFiltersRef.current.dateFrom !== filters.dateFrom ||
+      prevFiltersRef.current.dateTo !== filters.dateTo ||
+      prevFiltersRef.current.searchQuery !== filters.searchQuery;
+
+    if (!hasChanged) return;
 
     const cacheKey = filters.status || 'ALL';
     const cachedData = cacheRef.current[cacheKey as string];
 
     if (isStatusOnlyChange && cachedData) {
-      // Instant switch using cache, then silent fetch in background
       setAppointments(cachedData);
-      loadAppointments(1, true, true);
+      refreshAppointments(true); // Silent for cache hits
     } else {
-      // Determine if we should be fully silent
-      const silent = appointments.length > 0 && isStatusOnlyChange;
+      // Use silent load if we already have data to prevent flickering during filter updates
+      const isDateChange = prevFiltersRef.current.dateFrom !== filters.dateFrom || 
+                          prevFiltersRef.current.dateTo !== filters.dateTo;
+      const silent = appointments.length > 0 && !isDateChange;
       loadAppointments(1, true, silent);
     }
 
     prevFiltersRef.current = filters;
-  }, [filters, statsScope, loadAppointments]);
+  }, [filters, statsScope, loadAppointments, appointments.length]);
 
   // Auto-refresh setup
   useEffect(() => {

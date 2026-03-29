@@ -16,6 +16,7 @@ import AppointmentList from '../../shared_appointments/ui/shared/AppointmentList
 import AppointmentStats from '../../shared_appointments/ui/shared/AppointmentStats';
 import AppointmentFiltersComponent from '../../shared_appointments/ui/shared/AppointmentFilters';
 import AppointmentCalendar from '../../shared_appointments/ui/shared/AppointmentCalendar';
+import { Calendar } from 'lucide-react-native';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/doctor';
 import MultipleAppointmentsModal from '../../shared_appointments/ui/shared/MultipleAppointmentsModal';
 import { useAuth } from '../../../context/AuthContext';
@@ -31,9 +32,15 @@ export default function AppointmentsScreen() {
     const alreadyHasPrefix = /^dr\.?\s/i.test(full);
     return full ? (alreadyHasPrefix ? full : `Dr. ${full}`) : 'Doctor';
   }, [user]);
-  const [filters, setFilters] = useState<AppointmentFiltersType>({});
+  const now = new Date();
+  const initialYear = now.getFullYear();
+  const initialMonth = now.getMonth();
+  const [filters, setFilters] = useState<AppointmentFiltersType>({
+    dateFrom: `${initialYear}-${String(initialMonth + 1).padStart(2, '0')}-01`,
+    dateTo: new Date(initialYear, initialMonth + 1, 0).toISOString().split('T')[0],
+  });
   const [refreshing, setRefreshing] = useState(false);
-  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
   const [selectedAppointment, setSelectedAppointment] = useState<DoctorAppointment | null>(null);
@@ -163,31 +170,6 @@ export default function AppointmentsScreen() {
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     // Instant view mode change - no delay
     setViewMode(mode);
-
-    if (mode === 'card') {
-      // Card view: Clear date filters immediately to show all months
-      // This ensures card view always shows all months, not just current calendar month
-      setFilters(prev => {
-        const newFilters = { ...prev };
-        delete newFilters.dateFrom;
-        delete newFilters.dateTo;
-        return newFilters;
-      });
-    } else {
-      // Calendar view: Set to current month
-      InteractionManager.runAfterInteractions(() => {
-        const y = new Date().getFullYear();
-        const m = new Date().getMonth();
-        setCurrentMonth(m);
-        setCurrentYear(y);
-        // Set date filters for calendar view (but don't block UI)
-        setFilters(prev => ({
-          ...prev,
-          dateFrom: `${y}-${String(m + 1).padStart(2, '0')}-01`,
-          dateTo: new Date(y, m + 1, 0).toISOString().split('T')[0],
-        }));
-      });
-    }
   }, []);
 
   const handleMonthYearChange = useCallback((month: number, year: number) => {
@@ -211,7 +193,10 @@ export default function AppointmentsScreen() {
 
   return (
     <View
-      style={[styles.container, { paddingTop: Platform.OS !== 'web' ? Math.max(insets.top, 8) : 0 }]}
+      style={[
+        styles.container,
+        { paddingTop: Platform.OS !== 'web' ? (insets?.top ? Math.max(insets.top, 8) : 8) : 0 }
+      ]}
       {...(Platform.OS === 'web' ? { className: 'doctor-appointments-root' } as any : {})}
     >
       {Platform.OS === 'web' && (
@@ -231,6 +216,18 @@ export default function AppointmentsScreen() {
         <View style={Platform.OS === 'web' ? styles.webInner : styles.nativeInner}>
           {/* ── Stats Wrapper ── */}
           <View style={styles.headerStatsContainer}>
+            <View style={styles.headerTop}>
+              <View>
+                <Text style={styles.pageTitle}>Appointments</Text>
+                <Text style={styles.pageSubtitle}>Manage your patient consultations</Text>
+              </View>
+              <View style={styles.dateBadge}>
+                <Calendar size={12} {...({ color: '#3B82F6' } as any)} />
+                <Text style={styles.dateBadgeText}>
+                  {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                </Text>
+              </View>
+            </View>
             {/* Stats Overview */}
             <AppointmentStats
               stats={stats}
@@ -401,16 +398,38 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   pageSubtitle: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748b',
-    fontWeight: '500',
+    marginTop: 2,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 8,
+    marginTop: 6,
+  },
+  dateBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    gap: 6,
+  },
+  dateBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#3B82F6',
   },
 
   fixedFilters: {
     backgroundColor: 'transparent',
     paddingHorizontal: 0,
     paddingBottom: 2,
-    marginHorizontal: 14,
+    marginHorizontal: 17,
     zIndex: 10,
   },
   scrollableContent: {

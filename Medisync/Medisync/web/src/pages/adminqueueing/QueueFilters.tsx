@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Box, Button, FormControl, InputLabel, MenuItem, Select, Typography, CircularProgress, Paper } from "@mui/material";
 import AddCircleIcon from "@mui/icons-material/AddCircle";
 import FilterListIcon from "@mui/icons-material/FilterList";
@@ -12,6 +12,16 @@ interface QueueFiltersProps {
   loadingDoctors?: boolean;
   doctors?: { id: string; first_name: string; last_name: string }[];
 }
+
+const statusLabels: Record<string, string> = {
+  ALL: "All Statuses",
+  WAITING: "on queue",
+  ARRIVED: "Arrived",
+  CALLING: "Calling",
+  SERVING: "In Consult",
+  DONE: "Finished",
+  SKIPPED: "NAWC",
+};
 
 const statusOptions = ["ALL", "WAITING", "ARRIVED", "CALLING", "SERVING", "DONE", "SKIPPED"];
 
@@ -93,7 +103,7 @@ export default function QueueFilters({
         >
           {statusOptions.map((status) => (
             <MenuItem key={status} value={status}>
-                {status === "ALL" ? "All Statuses" : status.replace(/_/g, " ")}
+                {statusLabels[status] ?? status.replace(/_/g, " ")}
             </MenuItem>
           ))}
         </Select>

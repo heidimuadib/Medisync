@@ -62,7 +62,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   const [selectedYear, setSelectedYear] = useState<string>(
     filters.dateFrom ? filters.dateFrom.split('-')[0] : new Date().getFullYear().toString()
   );
-  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
 
   // Sync local controls from external filters (prevents label desync)
   useEffect(() => {
@@ -195,44 +195,6 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
   const handleViewModeChange = (mode: 'card' | 'calendar') => {
     setViewMode(mode);
 
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth(); // 0-based
-
-    if (mode === 'calendar') {
-      // Default filters to current month, and sync local month/year pickers
-      const monthStr = String(m + 1).padStart(2, '0');
-      const firstDay = `${y}-${monthStr}-01`;
-      const lastDay = new Date(y, m + 1, 0).toISOString().split('T')[0];
-
-      setSelectedMonth(monthStr);
-      setSelectedYear(String(y));
-
-      // Immediately update filters - create new object to avoid stale state
-      const newFilters = { ...filters };
-      newFilters.dateFrom = firstDay;
-      newFilters.dateTo = lastDay;
-      onFiltersChange(newFilters);
-
-      if (onMonthYearChange) {
-        onMonthYearChange(m, y);
-      }
-    } else {
-      // Card View -> All Months of the selected year instead of clearing everything
-      const y = selectedYear || String(new Date().getFullYear());
-      const firstDay = `${y}-01-01`;
-      const lastDay = `${y}-12-31`;
-
-      const newFilters = { ...filters };
-      newFilters.dateFrom = firstDay;
-      newFilters.dateTo = lastDay;
-      onFiltersChange(newFilters);
-
-      // Represent "All Months" in the local dropdown
-      setSelectedMonth('ALL');
-      setSelectedYear(y);
-    }
-
     if (onViewModeChange) {
       onViewModeChange(mode);
     }
@@ -260,7 +222,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         backgroundColor: '#FFFFFF',
         paddingHorizontal: isWeb ? 16 : 14,
         paddingVertical: 10,
-        marginHorizontal: isLargeScreen ? 0 : 2, // Changed from 12 to 2 to match stats
+        marginHorizontal: 0,
         marginTop: 4,
         marginBottom: 0,
         borderRadius: 16,
@@ -585,7 +547,7 @@ const AppointmentFilters = memo<AppointmentFiltersProps>(({
         borderWidth: 1.5,
         borderColor: '#f1f5f9',
         marginBottom: isPatientRole ? 24 : 12,
-        marginHorizontal: isLargeScreen ? 0 : 2, // Corrected to match stats
+        marginHorizontal: 0,
         padding: 16,
       }]}
     >
@@ -807,7 +769,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
     paddingVertical: 10,
-    marginHorizontal: 2,
+    marginHorizontal: 0,
     marginVertical: 6,
     borderRadius: 10,
     borderWidth: 1,

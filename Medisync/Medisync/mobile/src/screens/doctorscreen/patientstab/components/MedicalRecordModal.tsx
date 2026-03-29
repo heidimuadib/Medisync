@@ -200,7 +200,7 @@ export default function MedicalRecordModal({
   const doctorFullName = (user?.role === 'DOCTOR' && user.first_name)
     ? `DR. ${user.first_name.toUpperCase()} ${user.last_name ? user.last_name.toUpperCase() : ''}`.trim() 
     : 'DR. JONAH CHRISTI MIÑOZA-ANCOG';
-  const doctorSpecialization = (user as any)?.specialization || 'Diplomate , Family and Community Medicine';
+  const doctorSpecialization = 'Diplomate, Family and Community Medicine';
   const doctorLicense = (user as any)?.license_number || '0154574';
   const doctorPtr = (user as any)?.ptr || '1787609 ';
 
@@ -418,7 +418,7 @@ export default function MedicalRecordModal({
             <div style="display: flex; flex-direction: row; margin-bottom: 12px; width: 100%;">
                <div style="width: 58%; display: flex; align-items: flex-end; padding-right: 12px; box-sizing: border-box;">
                   <span style="font-weight: bold; width: 65px; flex-shrink: 0;">Name:</span>
-                  <div style="flex: 1; border-bottom: 1px solid black; padding-bottom: 1px; min-height: 16px;">${patient?.fullName || ''}</div>
+                  <div style="flex: 1; border-bottom: 1px solid black; padding-bottom: 1px; min-height: 16px;">${patient?.firstName || ''} ${patient?.lastName || ''}</div>
                </div>
                <div style="width: 23%; display: flex; align-items: flex-end; padding-right: 12px; box-sizing: border-box;">
                   <span style="font-weight: bold; margin-right: 6px;">Age:</span>
@@ -426,7 +426,7 @@ export default function MedicalRecordModal({
                </div>
                <div style="width: 19%; display: flex; align-items: flex-end; box-sizing: border-box;">
                   <span style="font-weight: bold; margin-right: 6px;">Sex:</span>
-                  <div style="flex: 1; border-bottom: 1px solid black; padding-bottom: 1px; min-height: 16px;">${patient?.gender ? patient.gender.charAt(0).toUpperCase() : ''}</div>
+                  <div style="flex: 1; border-bottom: 1px solid black; padding-bottom: 1px; min-height: 16px;">${patient?.gender ? (patient.gender.toLowerCase().startsWith('f') ? 'Female' : 'Male') : ''}</div>
                </div>
             </div>
             <div style="display: flex; flex-direction: row; width: 100%;">
@@ -1208,6 +1208,7 @@ export default function MedicalRecordModal({
 
                 <View style={styles.calendarContainer}>
                    <Calendar
+                     minDate={dayjs().format('YYYY-MM-DD')}
                      current={recordData.follow_up_date || new Date().toISOString()}
                      onDayPress={(day) => {
                        setRecordData({ ...recordData, follow_up_date: day.dateString });
@@ -1317,7 +1318,7 @@ export default function MedicalRecordModal({
                           <View style={{ width: '58%', flexDirection: 'row', alignItems: 'flex-end', paddingRight: 10 }}>
                              <Text style={[styles.padText, { fontWeight: '700', paddingBottom: 2, width: 65 }]}>Name:</Text>
                              <View style={{ flex: 1, borderBottomWidth: 1, borderColor: '#000' }}>
-                                <Text style={[styles.padText, { paddingBottom: 1 }]} numberOfLines={1}>{patient?.fullName || ''}</Text>
+                                 <Text style={[styles.padText, { paddingBottom: 1 }]} numberOfLines={1}>{patient?.firstName || ''} {patient?.lastName || ''}</Text>
                              </View>
                           </View>
                           <View style={{ width: '23%', flexDirection: 'row', alignItems: 'flex-end', paddingRight: 10 }}>
@@ -1329,7 +1330,7 @@ export default function MedicalRecordModal({
                           <View style={{ width: '19%', flexDirection: 'row', alignItems: 'flex-end' }}>
                              <Text style={[styles.padText, { fontWeight: '700', paddingBottom: 2 }]}>Sex: </Text>
                              <View style={{ flex: 1, borderBottomWidth: 1, borderColor: '#000' }}>
-                                <Text style={[styles.padText, { paddingBottom: 1 }]} numberOfLines={1}>{patient?.gender ? patient.gender.charAt(0).toUpperCase() : ''}</Text>
+                                 <Text style={[styles.padText, { paddingBottom: 1 }]} numberOfLines={1}>{patient?.gender ? (patient.gender.toLowerCase().startsWith('f') ? 'Female' : 'Male') : ''}</Text>
                              </View>
                           </View>
                        </View>
@@ -1359,23 +1360,32 @@ export default function MedicalRecordModal({
                             </View>
                           ) : null}
                           {prescriptionMode === 'RX' && recordData.plan_medications ? (
-                            <View>
-                               <Text style={[styles.padLabel, { fontSize: printFontSize }]}>MEDICATION:</Text>
-                               <Text style={[styles.padBody, { fontSize: printFontSize }]}>{recordData.plan_medications}</Text>
-                            </View>
-                          ) : null}
+                             <View style={{ marginBottom: 12 }}>
+                                <Text style={[styles.padLabel, { fontSize: printFontSize }]}>MEDICATION:</Text>
+                                <Text style={[styles.padBody, { fontSize: printFontSize }]}>{recordData.plan_medications}</Text>
+                             </View>
+                           ) : null}
+                           {prescriptionMode === 'RX' && recordData.plan_instructions ? (
+                             <View>
+                                <Text style={[styles.padLabel, { fontSize: printFontSize }]}>SPECIAL INSTRUCTIONS:</Text>
+                                <Text style={[styles.padBody, { fontSize: printFontSize }]}>{recordData.plan_instructions}</Text>
+                             </View>
+                           ) : null}
                        </View>
                     </View>
 
                     <View style={styles.padFooter}>
-                       <View style={{ alignSelf: 'flex-start', minWidth: 220 }}>
-                          <Text style={[styles.padText, { fontSize: 11, fontWeight: '700' }]}>Next Follow Up: </Text>
-                          <View style={{ borderBottomWidth: 1, borderColor: '#000', marginTop: 20, paddingBottom: 2 }}>
-                             <Text style={[styles.padText, { paddingBottom: 1, fontSize: 11 }]} numberOfLines={1}>
-                                {recordData.follow_up_date ? dayjs(recordData.follow_up_date).format('MMM DD, YYYY') : ' '}
-                             </Text>
-                          </View>
-                       </View>
+                        <TouchableOpacity 
+                           style={{ alignSelf: 'flex-start', minWidth: 220 }}
+                           onPress={() => setShowDatePicker(true)}
+                        >
+                           <Text style={[styles.padText, { fontSize: 11, fontWeight: '700' }]}>Next Follow Up: </Text>
+                           <View style={{ borderBottomWidth: 1, borderColor: '#000', marginTop: 20, paddingBottom: 2 }}>
+                              <Text style={[styles.padText, { paddingBottom: 1, fontSize: 11 }]} numberOfLines={1}>
+                                 {recordData.follow_up_date ? dayjs(recordData.follow_up_date).format('MMM DD, YYYY') : ' (Click to set) '}
+                              </Text>
+                           </View>
+                        </TouchableOpacity>
                        <View style={{ alignItems: 'flex-end', alignSelf: 'flex-end', marginTop: 80 }}>
                           <View style={{ paddingTop: 6, alignItems: 'flex-start' }}>
                              <Text 
@@ -1403,6 +1413,70 @@ export default function MedicalRecordModal({
                        Print {prescriptionMode === 'LABS' ? 'Labs' : 'Medications'} (A5)
                     </Text>
                  </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Shared Follow-up Date Picker Modal */}
+        <Modal 
+          visible={showDatePicker} 
+          transparent 
+          animationType="fade"
+          onRequestClose={() => setShowDatePicker(false)}
+        >
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+            <View style={{ backgroundColor: '#fff', borderRadius: 20, width: '100%', maxWidth: 400, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.25, shadowRadius: 15, elevation: 10 }}>
+              <View style={{ padding: 20, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff' }}>
+                <Text style={{ fontSize: 18, fontWeight: '700', color: '#1e293b' }}>Set Follow-up Date</Text>
+                <TouchableOpacity onPress={() => setShowDatePicker(false)} style={{ padding: 4 }}>
+                  <MaterialIcons name="close" size={24} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+              <View style={{ padding: 16 }}>
+                <Calendar
+                  minDate={dayjs().format('YYYY-MM-DD')}
+                  current={recordData.follow_up_date || new Date().toISOString()}
+                  onDayPress={(day) => {
+                    setRecordData({ ...recordData, follow_up_date: day.dateString });
+                    setShowDatePicker(false);
+                  }}
+                  markedDates={{
+                    [recordData.follow_up_date || '']: { 
+                      selected: true, 
+                      disableTouchEvent: true, 
+                      selectedColor: '#3b82f6' 
+                    }
+                  }}
+                  theme={{
+                    selectedDayBackgroundColor: '#3b82f6',
+                    todayTextColor: '#3b82f6',
+                    arrowColor: '#3b82f6',
+                    textMonthFontWeight: '700',
+                    textDayHeaderFontWeight: '600',
+                  }}
+                />
+                
+                <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
+                  <TouchableOpacity 
+                    style={{ flex: 1, padding: 14, backgroundColor: '#f1f5f9', borderRadius: 12, alignItems: 'center' }}
+                    onPress={() => setShowDatePicker(false)}
+                  >
+                    <Text style={{ color: '#475569', fontWeight: '600' }}>Cancel</Text>
+                  </TouchableOpacity>
+                  
+                  {recordData.follow_up_date ? (
+                    <TouchableOpacity 
+                      style={{ flex: 1, padding: 14, backgroundColor: '#fee2e2', borderRadius: 12, alignItems: 'center' }}
+                      onPress={() => {
+                         setRecordData({ ...recordData, follow_up_date: '' });
+                         setShowDatePicker(false);
+                      }}
+                    >
+                      <Text style={{ color: '#ef4444', fontWeight: '700' }}>Clear Filter</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
               </View>
             </View>
           </View>

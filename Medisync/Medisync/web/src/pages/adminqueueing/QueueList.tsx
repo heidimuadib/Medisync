@@ -36,6 +36,15 @@ const statusColors: Record<string, "default" | "primary" | "success" | "warning"
   CANCELLED: "error",
   SKIPPED: "warning",
 };
+const statusLabels: Record<string, string> = {
+  WAITING: "on queue",
+  ARRIVED: "Arrived",
+  CALLING: "Calling",
+  SERVING: "In Consult",
+  DONE: "Finished",
+  CANCELLED: "Cancelled",
+  SKIPPED: "NAWC",
+};
 
 export default function QueueList({ queue, onAction }: QueueListProps) {
   const handleAction = async (action: 'markArrived' | 'callPatient' | 'skip' | 'recall' | 'startConsultation' | 'finishConsultation' | 'markAsDone' | 'removePatient', entry: QueueEntry) => {
@@ -218,7 +227,7 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
                   </TableCell>
                   <TableCell>
                     <Chip
-                      label={entry.status.replace(/_/g, " ")}
+                      label={statusLabels[entry.status] ?? entry.status.replace(/_/g, " ")}
                       color={statusColors[entry.status] ?? "default"}
                       size="small"
                       sx={{

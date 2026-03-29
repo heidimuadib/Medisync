@@ -99,24 +99,45 @@ export default function AdminQueueing() {
 
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
-      <Box sx={{ mb: 3 }}>
-        <Typography
-          variant="h4"
-          sx={{
-            fontWeight: 800,
-            background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            mb: 0.5,
-            letterSpacing: '-0.02em',
-          }}
-        >
-          Queue Management
-        </Typography>
-        <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
-          Monitor and manage today's patient queue.
-        </Typography>
-      </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <Box>
+            <Typography
+              variant="h4"
+              sx={{
+                fontWeight: 800,
+                background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                mb: 0.5,
+                letterSpacing: '-0.02em',
+              }}
+            >
+              Queue Management
+            </Typography>
+            <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
+              Monitor and manage today's patient queue.
+            </Typography>
+          </Box>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              bgcolor: 'rgba(99, 102, 241, 0.08)',
+              color: '#4f46e5',
+              px: 2.5,
+              py: 1,
+              borderRadius: 3,
+              border: '1px solid rgba(99, 102, 241, 0.2)',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.02)'
+            }}
+          >
+            <AccessTimeIcon sx={{ fontSize: 20 }} />
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, letterSpacing: '0.01em' }}>
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+            </Typography>
+          </Box>
+        </Box>
 
       <Box sx={{ mb: 4 }}>
         <QueueFilters
@@ -177,7 +198,7 @@ export default function AdminQueueing() {
                     variant="body2"
                     sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}
                   >
-                    Total in Queue
+                    Total on queue
                   </Typography>
                   <Typography
                     variant="h4"
@@ -258,7 +279,7 @@ export default function AdminQueueing() {
                     variant="body2"
                     sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}
                   >
-                    Waiting
+                    on queue
                   </Typography>
                   <Typography
                     variant="h4"
@@ -272,7 +293,7 @@ export default function AdminQueueing() {
                     {stats.waiting}
                   </Typography>
                   <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.75rem' }}>
-                    Patients waiting
+                    Patients on queue
                   </Typography>
                 </Box>
                 <Box

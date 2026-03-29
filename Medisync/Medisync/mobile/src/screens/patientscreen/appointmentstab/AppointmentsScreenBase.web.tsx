@@ -86,8 +86,8 @@ export default function AppointmentsScreenBaseWeb() {
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth());
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
-  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
-  const [activeStat, setActiveStat] = useState<string>('pending');
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
+  const [activeStat, setActiveStat] = useState<string>('all');
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);

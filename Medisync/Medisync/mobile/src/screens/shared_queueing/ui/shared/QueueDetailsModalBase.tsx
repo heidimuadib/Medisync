@@ -88,13 +88,13 @@ const getStatusColor = (status: QueueStatus): string => {
 
 const getStatusText = (status: QueueStatus): string => {
   switch (status) {
-    case QueueStatus.WAITING: return 'Waiting';
+    case QueueStatus.WAITING: return 'on queue';
     case QueueStatus.ARRIVED: return 'Arrived';
     case QueueStatus.CALLING: return 'Calling';
     case QueueStatus.SERVING: return 'Serving';
     case QueueStatus.DONE: return 'Done';
     case QueueStatus.CANCELLED: return 'Cancelled';
-    case QueueStatus.SKIPPED: return 'Skipped';
+    case QueueStatus.SKIPPED: return 'NAWC';
     default: return 'Unknown';
   }
 };

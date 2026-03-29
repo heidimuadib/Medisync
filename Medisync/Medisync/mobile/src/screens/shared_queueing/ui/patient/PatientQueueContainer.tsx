@@ -453,7 +453,6 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
         const target = patientInfo.target || 'SELF';
         const reason = reasonForVisit || 'Walk-in consultation';
         const extraFields: Record<string, any> = {};
-        if (!patientInfo.email) throw new Error('Patient email is required');
         if (!doctorUserId) throw new Error('Doctor ID is required');
 
         extraFields.primary_first_name = patientInfo.firstName || '';

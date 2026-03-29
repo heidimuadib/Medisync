@@ -7,6 +7,7 @@ import { useAppointmentSocket } from '../../shared_appointments/hooks/useAppoint
 import { useAppointmentContext } from '../../shared_appointments/context';
 import { StaffAppointment, UserRole, AppointmentFilters, AppointmentStatus } from '../../shared_appointments/types/appointment.types';
 import { AppointmentList, AppointmentStats, AppointmentFilters as AppointmentFiltersComponent } from '../../shared_appointments/ui/shared';
+import { Calendar } from 'lucide-react-native';
 import { AppointmentDetailsModal } from '../../shared_appointments/ui/staff';
 import { StaffTheme } from '../shared';
 import { useSocket } from '../../../context/SocketContext';
@@ -51,14 +52,14 @@ export default function StaffAppointmentScreen() {
   const [rejectReason, setRejectReason] = useState('');
   const [rejectLoading, setRejectLoading] = useState(false);
 
-  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
 
   // The "Master Time Scope" (set by the Month/Year dropdown)
-  const [monthRange, setMonthRange] = useState({ 
-    dateFrom: monthStart, 
-    dateTo: monthEnd 
+  const [monthRange, setMonthRange] = useState({
+    dateFrom: monthStart,
+    dateTo: monthEnd
   });
 
   const {
@@ -72,9 +73,9 @@ export default function StaffAppointmentScreen() {
 
   // Real-time socket updates are handled by useAppointmentSocket hook (below)
 
-  const { 
-    updateStatus, 
-    approveAppointment, 
+  const {
+    updateStatus,
+    approveAppointment,
     rejectAppointment,
     cancelAppointment,
     updateStatusWithConfirmation,
@@ -128,7 +129,7 @@ export default function StaffAppointmentScreen() {
 
   const handleAppointmentAction = useCallback(async (action: string, appointment: any) => {
     const staffAppointment = appointment as StaffAppointment;
-    
+
     switch (action) {
       case 'approve':
         await approveAppointment(staffAppointment.id);
@@ -190,7 +191,7 @@ export default function StaffAppointmentScreen() {
         handleCloseModal();
       }
     } catch (error) {
-       // Error handled by hook
+      // Error handled by hook
     } finally {
       setIsUpdatingStatus(null);
     }
@@ -202,35 +203,15 @@ export default function StaffAppointmentScreen() {
 
   const handleViewModeChange = useCallback((mode: 'card' | 'calendar') => {
     setViewMode(mode);
-    if (mode === 'card') {
-      // Set date range to full currentYear when switching to card view
-      setFilters(prev => {
-        const newFilters = { ...prev };
-        newFilters.dateFrom = `${currentYear}-01-01`;
-        newFilters.dateTo = `${currentYear}-12-31`;
-        return newFilters;
-      });
-    } else {
-      // Set to current month when switching to calendar
-      const y = new Date().getFullYear();
-      const m = new Date().getMonth();
-      setCurrentMonth(m);
-      setCurrentYear(y);
-      setFilters(prev => ({
-        ...prev,
-        dateFrom: `${y}-${String(m + 1).padStart(2, '0')}-01`,
-        dateTo: new Date(y, m + 1, 0).toISOString().split('T')[0],
-      }));
-    }
   }, []);
 
   const handleMonthYearChange = useCallback((month: number, year: number) => {
     setCurrentMonth(month);
     setCurrentYear(year);
-    
+
     let dateFrom = '';
     let dateTo = '';
-    
+
     if (month === -1) {
       // All Months - Use broad historical range for overall totals
       dateFrom = '2000-01-01';
@@ -240,7 +221,7 @@ export default function StaffAppointmentScreen() {
       dateFrom = `${year}-${monthStr}-01`;
       dateTo = new Date(year, month + 1, 0).toISOString().split('T')[0];
     }
-    
+
     const newRange = { dateFrom, dateTo };
     setMonthRange(newRange);
     setFilters(prev => ({ ...prev, ...newRange }));
@@ -248,29 +229,29 @@ export default function StaffAppointmentScreen() {
 
   const handleStatPress = useCallback((key: string) => {
     setViewMode('card');
-    
+
     switch (key) {
       case 'today':
         const now = new Date();
         const y = now.getFullYear();
         const m = now.getMonth();
         const todayStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        
+
         // JUMP CONTEXT: When clicking Today, jump the "Master Scope" to the current month
         // This ensures Stats Header reflects March Totals, not January's or Today-only.
         const monthStartToday = `${y}-${String(m + 1).padStart(2, '0')}-01`;
         const monthEndToday = new Date(y, m + 1, 0).toISOString().split('T')[0];
         const todayMonthRange = { dateFrom: monthStartToday, dateTo: monthEndToday };
-        
+
         // Sync the dropdown indicators too
         setCurrentMonth(m);
         setCurrentYear(y);
         setMonthRange(todayMonthRange);
-        
-        setFilters({ 
-          status: undefined, 
-          dateFrom: todayStr, 
-          dateTo: todayStr 
+
+        setFilters({
+          status: undefined,
+          dateFrom: todayStr,
+          dateTo: todayStr
         });
         break;
       case 'pending':
@@ -327,10 +308,16 @@ export default function StaffAppointmentScreen() {
           {/* ── Header & Stats Wrapper ── */}
           <View style={styles.headerStatsContainer}>
             {/* ── Header ── */}
-            <View style={styles.pageHeader}>
+            <View style={styles.headerTop}>
               <View>
                 <Text style={styles.pageTitle}>Appointment Management</Text>
                 <Text style={styles.pageSubtitle}>Monitor and manage upcoming consultations</Text>
+              </View>
+              <View style={styles.dateBadge}>
+                <Calendar size={12} {...({ color: '#4F46E5' } as any)} />
+                <Text style={styles.dateBadgeText}>
+                  {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                </Text>
               </View>
             </View>
 
@@ -342,12 +329,12 @@ export default function StaffAppointmentScreen() {
               variant="compact"
               onStatPress={handleStatPress}
               activeTab={
-                filters.status === AppointmentStatus.PENDING ? 'pending' : 
-                filters.status === AppointmentStatus.APPROVED ? 'approved' : 
-                filters.status === 'REJECTED,CANCELLED' ? 'rejected,cancelled' :
-                (filters.status === undefined && filters.dateFrom === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}` && filters.dateTo === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`) ? 'today' :
-                (!filters.status && filters.dateFrom === monthStart && filters.dateTo === monthEnd) ? 'total' :
-                'other'
+                filters.status === AppointmentStatus.PENDING ? 'pending' :
+                  filters.status === AppointmentStatus.APPROVED ? 'approved' :
+                    filters.status === 'REJECTED,CANCELLED' ? 'rejected,cancelled' :
+                      (filters.status === undefined && filters.dateFrom === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}` && filters.dateTo === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`) ? 'today' :
+                        (!filters.status && filters.dateFrom === monthStart && filters.dateTo === monthEnd) ? 'total' :
+                          'other'
               }
             />
           </View>
@@ -529,15 +516,38 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   pageSubtitle: {
-    fontSize: 11,
-    color: StaffTheme.colors.textSecondary,
-    fontWeight: '500',
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 8,
+    marginTop: 6,
+  },
+  dateBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(79, 70, 229, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    gap: 6,
+  },
+  dateBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4F46E5',
   },
 
   fixedFilters: {
     backgroundColor: 'transparent',
     paddingHorizontal: 0,
     paddingBottom: 0,
+    marginHorizontal: 13,
     zIndex: 1000,
     elevation: 10,
   },

@@ -326,7 +326,7 @@ export const getQueueStatusColor = (status: QueueStatus): string => {
 export const getQueueStatusLabel = (status: QueueStatus): string => {
   switch (status) {
     case QueueStatus.WAITING:
-      return 'Waiting';
+      return 'on queue';
     case QueueStatus.ARRIVED:
       return 'Arrived';
     case QueueStatus.CALLING:
@@ -338,7 +338,7 @@ export const getQueueStatusLabel = (status: QueueStatus): string => {
     case QueueStatus.CANCELLED:
       return 'Cancelled';
     case QueueStatus.SKIPPED:
-      return 'Skipped';
+      return 'NAWC';
     default:
       return status;
   }

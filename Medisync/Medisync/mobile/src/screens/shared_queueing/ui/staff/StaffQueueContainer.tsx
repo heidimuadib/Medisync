@@ -26,6 +26,7 @@ import {
   ArrowRight,
   CheckCircle,
   AlertCircle,
+  Calendar,
 } from 'lucide-react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
@@ -68,11 +69,11 @@ const BRAND = {
 };
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; light: string; borderColor: string }> = {
-  WAITING: { label: 'Waiting', color: BRAND.amber, light: BRAND.amberLight, borderColor: '#fbbf24' },
+  WAITING: { label: 'on queue', color: BRAND.amber, light: BRAND.amberLight, borderColor: '#fbbf24' },
   ARRIVED: { label: 'Arrived', color: BRAND.sky, light: BRAND.skyLight, borderColor: BRAND.sky },
   CALLING: { label: 'Calling', color: BRAND.purple, light: BRAND.purpleLight, borderColor: BRAND.purple },
   SERVING: { label: 'In Consult', color: BRAND.emerald, light: BRAND.emeraldLight, borderColor: BRAND.emerald },
-  SKIPPED: { label: 'Skipped', color: BRAND.red, light: BRAND.redLight, borderColor: BRAND.red },
+  SKIPPED: { label: 'NAWC', color: BRAND.red, light: BRAND.redLight, borderColor: BRAND.red },
   DONE: { label: 'Finished', color: '#64748b', light: '#f1f5f9', borderColor: '#cbd5e1' },
   CANCELLED: { label: 'Cancelled', color: BRAND.red, light: BRAND.redLight, borderColor: BRAND.red },
 };
@@ -93,7 +94,7 @@ const getRelationshipLabel = (relationship?: string): string => {
 /* ── Stat Card Component ───────────────────────────────────────── */
 interface StatCardProps {
   icon: React.ReactNode;
-  count: number;
+  count: number | string;
   label: string;
   iconBg: string;
   iconColor: string;
@@ -102,7 +103,7 @@ interface StatCardProps {
 const StatCard = ({ icon, count, label, iconBg, iconColor, countColor }: StatCardProps) => (
   <View style={styles.statCard}>
     <View style={[styles.statIconBox, { backgroundColor: iconBg }]}>{icon}</View>
-    <Text style={[styles.statCount, { color: countColor }]}>{count}</Text>
+    <Text style={styles.statCount}>{count}</Text>
     <Text style={styles.statLabel}>{label}</Text>
   </View>
 );
@@ -291,19 +292,25 @@ export default function StaffQueueContainer() {
           {/* ── Header & Stats Wrapper ── */}
           <View style={styles.headerStatsContainer}>
             {/* ── Header ── */}
-            <View style={styles.pageHeader}>
-              <View>
-                <Text style={styles.pageTitle}>Queue Management</Text>
-                <Text style={styles.pageSubtitle}>Monitor and manage today's patient queue</Text>
+              <View style={styles.headerTop}>
+                <View>
+                  <Text style={styles.pageTitle}>Queue Management</Text>
+                  <Text style={styles.pageSubtitle}>Monitor and manage today's patient queue</Text>
+                </View>
+                <View style={styles.dateBadge}>
+                  <Calendar size={12} {...({ color: BRAND.indigo } as any)} />
+                  <Text style={styles.dateBadgeText}>
+                    {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                  </Text>
+                </View>
               </View>
-            </View>
 
             {/* ── Stat Cards ── */}
             <View style={styles.statsRow}>
               <StatCard
                 icon={<Clock size={12} strokeWidth={2.5} {...{ color: BRAND.amber } as any} />}
                 count={waiting.length}
-                label="Waiting"
+                label="on queue"
                 iconBg={BRAND.amberLight}
                 iconColor={BRAND.amber}
                 countColor={BRAND.amber}
@@ -316,18 +323,11 @@ export default function StaffQueueContainer() {
                 iconColor={BRAND.sky}
                 countColor={BRAND.sky}
               />
-              <StatCard
-                icon={<Megaphone size={12} strokeWidth={2.5} {...{ color: BRAND.purple } as any} />}
-                count={called.length}
-                label="Called"
-                iconBg={BRAND.purpleLight}
-                iconColor={BRAND.purple}
-                countColor={BRAND.purple}
-              />
+
               <StatCard
                 icon={<SkipForward size={12} strokeWidth={2.5} {...{ color: "#f97316" } as any} />}
                 count={skipped.length}
-                label="Skipped"
+                label="NAWC"
                 iconBg="#fff7ed"
                 iconColor="#f97316"
                 countColor="#f97316"
@@ -368,7 +368,7 @@ export default function StaffQueueContainer() {
               </View>
               <View style={styles.queueStatusInfo}>
                 <Text style={styles.queueStatusText}>
-                  {waiting.length} waiting • {finished.length} completed
+                  {waiting.length} on queue • {finished.length} completed
                 </Text>
               </View>
             </View>
@@ -792,14 +792,35 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: -0.2,
     lineHeight: 18,
+    color: '#000000',
   },
   statLabel: {
     fontSize: 7.5,
     fontWeight: '800',
-    color: BRAND.textMuted,
+    color: '#000000',
     textTransform: 'uppercase',
-    letterSpacing: 0.2,
-    textAlign: 'center',
+  },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 8,
+    marginTop: 6,
+  },
+  dateBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: BRAND.indigoLight,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    gap: 6,
+  },
+  dateBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: BRAND.indigo,
   },
 
   // Search and Filter Styles
@@ -879,8 +900,8 @@ const styles = StyleSheet.create({
   },
   queueStatusText: {
     fontSize: 11,
-    color: BRAND.textSecondary,
-    fontWeight: '700',
+    color: '#000000',
+    fontWeight: '800',
   },
   // Actions Container
   actionsContainer: {

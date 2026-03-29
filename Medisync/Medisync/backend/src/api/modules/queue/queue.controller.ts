@@ -1051,9 +1051,11 @@ export const createStaffQueue = async (req: Request, res: Response) => {
     const dependent_phone_normalized = dependent_phone && dependent_phone.trim() ? dependent_phone.trim() : null;
     const dependent_address_normalized = dependent_address && dependent_address.trim() ? dependent_address.trim() : null;
 
-    if (!patientEmail || !reasonForVisit || !doctorId || !target) {
+    const finalEmail = patientEmail && patientEmail.trim() ? patientEmail.trim() : null;
+
+    if (!reasonForVisit || !doctorId || !target) {
       return res.status(400).json({
-        message: 'Missing required fields: patientEmail, reasonForVisit, doctorId, target'
+        message: 'Missing required fields: reasonForVisit, doctorId, target'
       });
     }
 
@@ -1061,10 +1063,13 @@ export const createStaffQueue = async (req: Request, res: Response) => {
     let patientId: string | null = null;
 
     // First, check if a patient record already exists with this email (whether linked to user or not)
-    const existingPatientByEmailRes = await pool.query(
-      'SELECT id, user_id FROM patients WHERE LOWER(email::text) = LOWER($1) AND relationship_to_user = $2 LIMIT 1',
-      [patientEmail, 'SELF']
-    );
+    let existingPatientByEmailRes = { rowCount: 0, rows: [] as any[] };
+    if (finalEmail) {
+      existingPatientByEmailRes = await pool.query(
+        'SELECT id, user_id FROM patients WHERE LOWER(email::text) = LOWER($1) AND relationship_to_user = $2 LIMIT 1',
+        [finalEmail, 'SELF']
+      );
+    }
 
     if (existingPatientByEmailRes.rowCount && existingPatientByEmailRes.rowCount > 0) {
       // Patient record already exists with this email - use it
@@ -1072,7 +1077,10 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       patientUserId = existingPatientByEmailRes.rows[0].user_id;
     } else {
       // No patient record exists - check if user exists for this email
-      const userRes = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [patientEmail]);
+      let userRes = { rowCount: 0, rows: [] as any[] };
+      if (finalEmail) {
+        userRes = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [finalEmail]);
+      }
       if (userRes.rowCount && userRes.rowCount > 0) {
         patientUserId = userRes.rows[0].id;
         // Get primary patient for this user
@@ -1087,9 +1095,17 @@ export const createStaffQueue = async (req: Request, res: Response) => {
 
       // If still no patientId, create new patient record (user doesn't exist and patient doesn't exist)
       if (!patientId) {
-        if (!primary_first_name || !primary_last_name || !primary_middle_name || !primary_phone || !primary_gender || !primary_dob || !primary_address) {
-          return res.status(400).json({ message: 'Missing required primary patient fields: first, middle, last name, phone, gender, dob, address.' });
+        if (!primary_first_name || !primary_last_name) {
+          return res.status(400).json({ message: 'Missing required primary patient fields: first, last name.' });
         }
+        
+        // Use default values for optional fields if they are missing
+        const finalMiddleName = primary_middle_name && primary_middle_name.trim() ? primary_middle_name.trim() : null;
+        const finalPhone = primary_phone && primary_phone.trim() ? primary_phone.trim() : null;
+        const finalAddress = primary_address && primary_address.trim() ? primary_address.trim() : null;
+        const finalGender = primary_gender || 'OTHER';
+        const finalDob = primary_dob || '1900-01-01'; // Default placeholder DOB if missing
+
         try {
           const insertPatientRes = await pool.query(
             `INSERT INTO patients (
@@ -1097,15 +1113,15 @@ export const createStaffQueue = async (req: Request, res: Response) => {
           ) VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, 'SELF', false, $9
           ) RETURNING id`,
-            [patientUserId, primary_first_name, primary_middle_name, primary_last_name, primary_phone, primary_gender, primary_dob, primary_address, patientEmail]
+            [patientUserId, primary_first_name, finalMiddleName, primary_last_name, finalPhone, finalGender, finalDob, finalAddress, finalEmail]
           );
           patientId = insertPatientRes.rows[0].id;
         } catch (insertError: any) {
           // If duplicate key error, try to fetch the existing patient
-          if (insertError.code === '23505' && insertError.constraint === 'patients_email_key') {
+            if (insertError.code === '23505' && insertError.constraint === 'patients_email_key' && finalEmail) {
             const retryPatientRes = await pool.query(
               'SELECT id FROM patients WHERE email = $1 AND relationship_to_user = $2 LIMIT 1',
-              [patientEmail, 'SELF']
+              [finalEmail, 'SELF']
             );
             if (retryPatientRes.rowCount && retryPatientRes.rowCount > 0) {
               patientId = retryPatientRes.rows[0].id;
@@ -1147,11 +1163,11 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       }
 
       // If we still don't have patientId or patientUserId, we need to find/create the primary patient first
-      if (!patientId && !primaryUserForDependent) {
+      if (!patientId && !primaryUserForDependent && finalEmail) {
         // Try to find primary patient by email
         const primaryByEmailRes = await pool.query(
           'SELECT id, user_id FROM patients WHERE email = $1 AND relationship_to_user = $2 LIMIT 1',
-          [patientEmail, 'SELF']
+          [finalEmail, 'SELF']
         );
         if (primaryByEmailRes.rowCount && primaryByEmailRes.rowCount > 0) {
           patientId = primaryByEmailRes.rows[0].id;
@@ -1199,12 +1215,12 @@ export const createStaffQueue = async (req: Request, res: Response) => {
           ) VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, $9, false, $10
           ) RETURNING id`,
-            [primaryUserForDependent, dependent_first_name, dependent_middle_name_final, dependent_last_name, dependent_phone_final, dependent_gender, dependent_dob, dependent_address_final, dependent_relationship, patientEmail]
+            [primaryUserForDependent, dependent_first_name, dependent_middle_name_final, dependent_last_name, dependent_phone_final, dependent_gender, dependent_dob, dependent_address_final, dependent_relationship, finalEmail]
           );
           patientId = dependentRes.rows[0].id;
         } catch (insertError: any) {
           // If insert fails, try to find existing dependent one more time
-          if (primaryUserForDependent || patientEmail) {
+          if (primaryUserForDependent || finalEmail) {
             const retryDependentRes = await pool.query(
               `SELECT id FROM patients 
                WHERE (user_id = $1 OR email = $2)
@@ -1212,7 +1228,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
                AND last_name = $4 
                AND relationship_to_user = $5 
                LIMIT 1`,
-              [primaryUserForDependent, patientEmail, dependent_first_name, dependent_last_name, dependent_relationship]
+              [primaryUserForDependent, finalEmail, dependent_first_name, dependent_last_name, dependent_relationship]
             );
             if (retryDependentRes.rowCount && retryDependentRes.rowCount > 0) {
               patientId = retryDependentRes.rows[0].id;
@@ -1274,7 +1290,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
 
     // Check 2: by email (case-insensitive) — catches cases where patient_id differs but same person
     let existingByEmailRes: any = { rowCount: 0, rows: [] };
-    if (patientEmail && (!existingQueueRes.rowCount || existingQueueRes.rowCount === 0)) {
+    if (finalEmail && (!existingQueueRes.rowCount || existingQueueRes.rowCount === 0)) {
       existingByEmailRes = await pool.query(
         `SELECT q.* FROM queue q
          JOIN patients p ON q.patient_id = p.id
@@ -1285,7 +1301,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
            AND (LOWER(p.email::text) = LOWER($2) OR LOWER(u.email) = LOWER($2))
          ORDER BY q.created_at DESC
          LIMIT 1`,
-        [actualDoctorId, patientEmail]
+        [actualDoctorId, finalEmail]
       );
     }
 
