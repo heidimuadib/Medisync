@@ -826,30 +826,30 @@ export default function MedicalRecordModal({
                               </View>
                             </View>
 
-                            <View style={[styles.grid, { gap: 8 }]}>
-                              <View style={{ width: 125, marginBottom: 8 }}>
-                                <Text style={styles.gridLabel}>BP (mmHg)</Text>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <View style={[styles.grid, { gap: 4 }]}>
+                              <View style={{ width: 110, marginBottom: 8 }}>
+                                <Text style={[styles.gridLabel, { fontSize: 10.5 }]}>BP (mmHg)</Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                                   <TextInput 
-                                    style={[styles.gridInputSm, { width: 52 }]} 
+                                    style={[styles.gridInputSm, { width: 45, paddingHorizontal: 4 }]} 
                                     value={rec.vitals?.systolic_bp?.toString() || '--'} 
                                     editable={false} 
                                   />
-                                  <Text style={{ color: '#94a3b8', fontWeight: '900' }}>/</Text>
+                                  <Text style={{ color: '#94a3b8', fontWeight: '900', fontSize: 10 }}>/</Text>
                                   <TextInput 
-                                    style={[styles.gridInputSm, { width: 52 }]} 
+                                    style={[styles.gridInputSm, { width: 45, paddingHorizontal: 4 }]} 
                                     value={(rec.vitals?.diastolic_bp || rec.vitals?.diacholic_bp)?.toString() || '--'} 
                                     editable={false} 
                                   />
                                 </View>
                               </View>
-                              <View style={{ width: 72, marginBottom: 8 }}>
-                                <Text style={styles.gridLabel}>HR (bpm)</Text>
-                                <TextInput style={styles.gridInputSm} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
+                              <View style={{ width: 62, marginBottom: 8 }}>
+                                <Text style={[styles.gridLabel, { fontSize: 10.5 }]}>HR (bpm)</Text>
+                                <TextInput style={[styles.gridInputSm, { paddingHorizontal: 4 }]} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
                               </View>
-                              <View style={{ width: 72, marginBottom: 8 }}>
-                                <Text style={styles.gridLabel}>RR (b/min)</Text>
-                                <TextInput style={styles.gridInputSm} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
+                              <View style={{ width: 62, marginBottom: 8 }}>
+                                <Text style={[styles.gridLabel, { fontSize: 10.5 }]}>RR (b/min)</Text>
+                                <TextInput style={[styles.gridInputSm, { paddingHorizontal: 4 }]} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
                               </View>
                             </View>
 
@@ -1070,22 +1070,22 @@ export default function MedicalRecordModal({
 
 
 
-              <View style={[styles.grid, { gap: 8 }]}>
-                {/* Row 2: BP, HR, RR - Balanced width */}
-                <View style={{ width: 125, marginBottom: 8 }}>
-                  <Text style={styles.gridLabel}>BP (mmHg)</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={[styles.grid, { gap: 4 }]}>
+                {/* Row 2: BP, HR, RR - PRECISION SQUEEZE for Android */}
+                <View style={{ width: 110, marginBottom: 8 }}>
+                  <Text style={[styles.gridLabel, { fontSize: 10.5 }]}>BP (mmHg)</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                     <TextInput
-                      style={[styles.gridInputSm, { width: 52 }]}
+                      style={[styles.gridInputSm, { width: 45, paddingHorizontal: 4 }]}
                       keyboardType="numeric"
                       placeholder="Sys"
                       value={recordData.vitals.systolic_bp}
                       onChangeText={val => updateVitals('systolic_bp', val)}
                       editable={user?.role !== 'DOCTOR'}
                     />
-                    <Text style={{ color: '#94a3b8', fontWeight: '900' }}>/</Text>
+                    <Text style={{ color: '#94a3b8', fontWeight: '900', fontSize: 10 }}>/</Text>
                     <TextInput
-                      style={[styles.gridInputSm, { width: 52 }]}
+                      style={[styles.gridInputSm, { width: 45, paddingHorizontal: 4 }]}
                       keyboardType="numeric"
                       placeholder="Dia"
                       value={recordData.vitals.diastolic_bp}
@@ -1094,20 +1094,20 @@ export default function MedicalRecordModal({
                     />
                   </View>
                 </View>
-                <View style={{ width: 72, marginBottom: 8 }}>
-                  <Text style={styles.gridLabel}>HR (bpm)</Text>
+                <View style={{ width: 62, marginBottom: 8 }}>
+                  <Text style={[styles.gridLabel, { fontSize: 10.5 }]}>HR (bpm)</Text>
                   <TextInput
-                    style={styles.gridInputSm}
+                    style={[styles.gridInputSm, { paddingHorizontal: 4 }]}
                     keyboardType="numeric"
                     value={recordData.vitals.heart_rate_bpm}
                     onChangeText={val => updateVitals('heart_rate_bpm', val)}
                     editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
-                <View style={{ width: 72, marginBottom: 8 }}>
-                  <Text style={styles.gridLabel}>RR (b/min)</Text>
+                <View style={{ width: 62, marginBottom: 8 }}>
+                  <Text style={[styles.gridLabel, { fontSize: 10.5 }]}>RR (b/min)</Text>
                   <TextInput
-                    style={styles.gridInputSm}
+                    style={[styles.gridInputSm, { paddingHorizontal: 4 }]}
                     keyboardType="numeric"
                     value={recordData.vitals.respiratory_rate_bpm}
                     onChangeText={val => updateVitals('respiratory_rate_bpm', val)}
