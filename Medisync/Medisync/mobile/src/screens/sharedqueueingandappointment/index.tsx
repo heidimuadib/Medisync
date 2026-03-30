@@ -1218,37 +1218,7 @@ const PatientInfoStepper: React.FC<PatientInfoStepperProps> = ({ mode, visible, 
           paddingTop: Platform.OS !== 'web' ? insets.top : 0,
           paddingBottom: Platform.OS !== 'web' ? insets.bottom : 0,
         }}>
-          {/* Header with back button */}
-          <View style={{
-            backgroundColor: '#fff',
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingHorizontal: 16,
-            paddingVertical: 12,
-            borderBottomWidth: 1,
-            borderBottomColor: '#e5e7eb',
-          }}>
-            <TouchableOpacity
-              onPress={() => {
-                if (!emailExists) {
-                  setCreateStep('forms');
-                } else if (appointmentTarget === 'SELF') {
-                  setCreateStep('emailConfirmation');
-                } else if (appointmentTarget === 'DEPENDENT') {
-                  if (selectedDependentId) {
-                    setCreateStep('dependentSelection');
-                  } else {
-                    setCreateStep('forms');
-                  }
-                } else {
-                  setCreateStep('email');
-                }
-              }}
-              style={{ paddingVertical: 8, paddingRight: 12 }}
-            >
-              <Text style={{ fontSize: 18, fontWeight: '600', color: '#2563EB' }}>← Back</Text>
-            </TouchableOpacity>
-          </View>
+
           {renderCurrentStep()}
         </View>
       );

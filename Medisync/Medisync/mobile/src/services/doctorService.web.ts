@@ -62,6 +62,12 @@ export const fetchAllPatients = async (search?: string, page: number = 1, limit:
   }
 };
 
+export const fetchPatientAppointments = async (patientId: string) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.get(getApiUrl(`/doctor/patients/${patientId}/appointments`), headers);
+  return response.data;
+};
+
 export const fetchPatientMedicalRecords = async (patientId: string, page: number = 1, limit: number = 20) => {
   const headers = await getAuthHeaders();
   const params = new URLSearchParams();

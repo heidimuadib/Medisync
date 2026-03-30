@@ -315,12 +315,7 @@ export default function StaffAppointmentScreen() {
                 <Text style={styles.pageTitle}>Appointment Management</Text>
                 <Text style={styles.pageSubtitle}>Monitor and manage upcoming consultations</Text>
               </View>
-              <View style={styles.dateBadge}>
-                <Calendar size={12} {...({ color: '#4F46E5' } as any)} />
-                <Text style={styles.dateBadgeText}>
-                  {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                </Text>
-              </View>
+
             </View>
 
             {/* Stats Overview */}
@@ -521,20 +516,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     marginTop: 6,
   },
-  dateBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(79, 70, 229, 0.1)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    gap: 6,
-  },
-  dateBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#4F46E5',
-  },
+
 
   fixedFilters: {
     backgroundColor: 'transparent',

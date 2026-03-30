@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,8 +11,10 @@ import {
   ActivityIndicator,
   Platform,
   KeyboardAvoidingView,
+  StatusBar,
   Image,
   Linking,
+  Pressable,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { fetchLatestPatientVitals } from '../../../../services/staffService';
@@ -25,7 +27,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import ICDAutocomplete from './ICDAutocomplete';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
-import { fetchPatientMedicalRecords } from '../../../../services/doctorService';
+import { fetchPatientMedicalRecords, fetchPatientAppointments } from '../../../../services/doctorService';
 import { Asset } from 'expo-asset';
 import { getBackendUrl } from '../../../../utils/networkConfig';
 
@@ -207,6 +209,7 @@ export default function MedicalRecordModal({
   const [showOptionalVitals, setShowOptionalVitals] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     if (visible && patient?.id) {
@@ -269,39 +272,86 @@ export default function MedicalRecordModal({
     return { text: 'Obese', color: '#ef4444' };
   }, [bmi]);
 
+  const [patientAllAppointments, setPatientAllAppointments] = useState<any[]>([]);
+
+  useEffect(() => {
+    const loadAllAppointments = async () => {
+      if (visible && patient?.id) {
+        try {
+          const apps = await fetchPatientAppointments(patient.id);
+          setPatientAllAppointments(apps || []);
+        } catch (error) {
+          console.error('[MedicalRecordModal] Error fetching patient appointments:', error);
+        }
+      }
+    };
+    loadAllAppointments();
+  }, [visible, patient?.id]);
+
   const handleSubmit = async () => {
     if (!recordData.chief_complaint.trim()) {
-      Alert.alert('Error', 'Chief Complaint is required.');
+      Alert.alert('Required', 'Please enter a Chief Complaint.');
       return;
     }
-    
-    // Prepare data for submission
-    const submissionData = { 
-      ...recordData,
-      record_id: editingRecordId 
-    };
-    const files = recordData.attachments;
-    delete (submissionData as any).attachments;
 
-    await onSubmit(submissionData, files);
-    
-    // Reset form after submit
-    setRecordData({
-      doctor_id: recordData.doctor_id,
-      visit_date: new Date().toISOString().split('T')[0],
-      chief_complaint: '',
-      subjective: '',
-      objective: '',
-      assessment: '',
-      plan_diagnostics: '',
-      plan_medications: '',
-      plan_instructions: '',
-      plan_notes: '',
-      diagnosis_icd_codes: [],
-      vitals: {},
-      follow_up_date: '',
-      attachments: [],
-    });
+    // [VALIDATION] Check for duplicate patient appointments (Past AND Future)
+    if (recordData.follow_up_date) {
+      const selectedDate = dayjs(recordData.follow_up_date).format('YYYY-MM-DD');
+      
+      // Check History
+      const historyConflict = recordHistory?.some(rec => 
+        dayjs(rec.visit_date).format('YYYY-MM-DD') === selectedDate
+      );
+
+      // Check Future/All Appointments
+      const futureConflict = patientAllAppointments?.some(app => 
+         dayjs(app.visit_date || app.appointment_date).format('YYYY-MM-DD') === selectedDate && 
+         app.status !== 'CANCELLED'
+      );
+
+      if (historyConflict || futureConflict) {
+        Alert.alert(
+          'Appointment Conflict',
+          `Patient already has a record or appointment on ${dayjs(selectedDate).format('MMMM DD, YYYY')}. Please choose a different date.`,
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+    }
+
+    // Prepare data for submission
+    const { attachments, ...rest } = recordData;
+    const submissionData = {
+      ...rest,
+      record_id: editingRecordId
+    };
+
+    try {
+      await onSubmit(submissionData, attachments);
+      onClose();
+      
+      // Reset form after submit
+      setRecordData({
+        doctor_id: user?.id || '',
+        visit_date: dayjs().format('YYYY-MM-DD'),
+        visit_time: dayjs().format('hh:mm A'),
+        chief_complaint: '',
+        subjective: '',
+        objective: '',
+        assessment: '',
+        plan_diagnostics: '',
+        plan_medications: '',
+        plan_instructions: '',
+        plan_notes: '',
+        diagnosis_icd_codes: [],
+        vitals: {},
+        follow_up_date: '',
+        attachments: [],
+      });
+    } catch (error) {
+      console.error('Error submitting medical record:', error);
+      Alert.alert('Error', 'Failed to save medical record.');
+    }
   };
 
   const pickFiles = async () => {
@@ -558,7 +608,11 @@ export default function MedicalRecordModal({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.container}>
-          <View style={styles.modalHeader}>
+          <View style={[styles.modalHeader, { 
+            paddingTop: Platform.OS === 'ios' ? 12 : (StatusBar.currentHeight || 24) + 12,
+            minHeight: Platform.OS === 'ios' ? 64 : (StatusBar.currentHeight || 24) + 64,
+            height: 'auto'
+          }]}>
             <View style={styles.headerLeft}>
               <TouchableOpacity onPress={onClose} style={styles.headerIconBtn}>
                 <MaterialIcons name="close" size={24} color="#64748b" />
@@ -584,260 +638,250 @@ export default function MedicalRecordModal({
             </View>
           </View>
 
-          <ScrollView 
-            style={styles.content} 
-            keyboardShouldPersistTaps="handled"
-            stickyHeaderIndices={(recordHistory && recordHistory.length > 0 && showHistory) ? [0] : []}
-          >
-            {/* Historical Records Sticky Header */}
-            {recordHistory && recordHistory.length > 0 && (
+          {/* Persistent Historical Records Toggle Bar (Native-Optimized for Small Screens) */}
+          {recordHistory && recordHistory.length > 0 && (
+            <View 
+              key="history-header-persistent-v4" 
+              style={{ 
+                backgroundColor: '#f8fafc',
+                zIndex: 9999, // Highest priority
+                elevation: 10,
+                borderBottomWidth: 1,
+                borderBottomColor: '#e2e8f0',
+                paddingVertical: 4,
+              }}
+              pointerEvents="auto"
+            >
               <TouchableOpacity 
-                style={styles.historyHeaderSticky} 
-                onPress={() => setShowHistory(!showHistory)}
-                activeOpacity={0.9}
+                activeOpacity={0.7}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingHorizontal: 20,
+                  paddingVertical: 14,
+                  backgroundColor: showHistory ? '#eff6ff' : '#ffffff',
+                }}
+                onPress={() => {
+                  const newState = !showHistory;
+                  setShowHistory(newState);
+                  if (!newState) {
+                    // Small delay ensures the history collapses first so the scroll lands exactly 
+                    // on the "Resuming Session" banner and Visit Date/Time.
+                    setTimeout(() => {
+                      // Disabling animation makes it jump instantly to the "Resuming" banner
+                      scrollRef.current?.scrollTo({ y: 0, animated: false });
+                    }, 100);
+                  }
+                }}
               >
-                <View style={styles.historyHeaderInner}>
-                  <View style={styles.historyHeaderLeft}>
-                    <MaterialIcons name="history" size={20} color="#64748b" />
-                    <Text style={styles.historyTitle}>Previous Records ({recordHistory.length})</Text>
-                  </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <MaterialIcons name="history" size={22} color="#3b82f6" />
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#1e293b' }}>
+                    Previous Records ({recordHistory.length})
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontSize: 14, color: '#3b82f6', fontWeight: '700' }}>
+                    {showHistory ? 'HIDE' : 'VIEW'}
+                  </Text>
                   <MaterialIcons 
                     name={showHistory ? "expand-less" : "expand-more"} 
-                    size={24} 
-                    color="#64748b" 
+                    size={26} 
+                    color="#3b82f6" 
                   />
                 </View>
               </TouchableOpacity>
-            )}
+            </View>
+          )}
 
-            {/* Historical Records Content */}
+          <ScrollView 
+            ref={scrollRef}
+            style={styles.content} 
+            keyboardShouldPersistTaps="handled"
+          >
+
+            {/* Historical Records Content (Redesigned to be IDENTICAL to Active Form) */}
             {recordHistory && recordHistory.length > 0 && showHistory && (
-              <View style={styles.historyContentContainer}>
-                <View style={styles.historyContent}>
-                  {recordHistory.map((rec, index) => {
-                    const isLastVisit = index === 0;
-                    return (
-                        <View key={rec.record_id} style={styles.historyCard}>
-                          <View style={[styles.historyCardHeader, { borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 12, marginBottom: 12 }]}>
-                            <View style={styles.historyCardTimeRow}>
-                              <Text style={[styles.historyCardDate, { fontSize: 16 }]}>
-                                {dayjs(rec.visit_date).format('MMMM DD, YYYY')}
-                                {rec.visit_time ? ` @ ${dayjs('2000-01-01T' + rec.visit_time).format('hh:mm A')}` : ''}
-                              </Text>
-                              {isLastVisit && (
-                                <View style={styles.lastVisitBadge}>
-                                  <Text style={styles.lastVisitText}>LAST VISIT</Text>
-                                </View>
-                              )}
-                            </View>
-                            <Text style={styles.historyCardDoctor}>
-                              Dr. {rec.doctor_last_name || 'MD'}
-                            </Text>
-                          </View>
-
-                          {/* Chief Complaint */}
-                          <View style={styles.inputGroup}>
-                            <Text style={styles.label}>Chief Complaint</Text>
-                            <TextInput
-                              style={[styles.input, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
-                              value={rec.chief_complaint || 'N/A'}
-                              editable={false}
-                              multiline
-                            />
-                          </View>
-
-                          {/* Vitals Section */}
-                          <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Vitals & Measurements</Text>
-                          <View style={styles.grid}>
-                            <View style={styles.gridItem}>
-                               <Text style={styles.gridLabel}>Weight (kg)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.weight_kg?.toString() || '--'} editable={false} />
-                            </View>
-                            <View style={styles.gridItem}>
-                               <Text style={styles.gridLabel}>Height (cm)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.height_cm?.toString() || '--'} editable={false} />
-                            </View>
-                            <View style={styles.gridItem}>
-                               <Text style={styles.gridLabel}>BP (mmHg)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.systolic_bp && rec.vitals?.diastolic_bp ? `${rec.vitals.systolic_bp}/${rec.vitals.diastolic_bp}` : '--'} editable={false} />
-                            </View>
-                            <View style={styles.gridItem}>
-                               <Text style={styles.gridLabel}>HR (bpm)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
-                            </View>
-                            <View style={styles.gridItem}>
-                               <Text style={styles.gridLabel}>RR (b/min)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
-                            </View>
-                            <View style={styles.gridItem}>
-                               <Text style={styles.gridLabel}>Temp (°C)</Text>
-                               <TextInput style={[styles.gridInput, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]} value={rec.vitals?.temperature_c?.toString() || '--'} editable={false} />
-                            </View>
-                          </View>
-
-                          {/* SOAP Section */}
-                          <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Clinical (SOAP)</Text>
-                          
-                          <View style={styles.soapGroup}>
-                            <Text style={styles.soapLabel}>S: Subjective</Text>
-                            <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
-                              value={rec.subjective || 'None recorded.'}
-                              editable={false}
-                              multiline
-                            />
-                          </View>
-
-                          <View style={styles.soapGroup}>
-                            <Text style={styles.soapLabel}>O: Objective</Text>
-                            <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
-                              value={rec.objective || 'None recorded.'}
-                              editable={false}
-                              multiline
-                            />
-                          </View>
-
-                          <View style={styles.nestedSection}>
-                            <Text style={styles.sectionTitle}>A: Assessment</Text>
-                            {rec.diagnosis_icd_codes?.map((icd: any, idx: number) => (
-                              <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, padding: 8, backgroundColor: '#eef2ff', borderRadius: 8 }}>
-                                 <MaterialIcons name="local-hospital" size={16} color="#3b82f6" style={{ marginRight: 8 }} />
-                                 <Text style={{ fontWeight: '600', color: '#1e293b' }}>[{icd.code}] {icd.description}</Text>
-                              </View>
-                            ))}
-                            <View style={[styles.soapGroup, { marginBottom: 0, marginTop: rec.diagnosis_icd_codes?.length ? 12 : 0 }]}>
-                              <Text style={styles.label}>Assessment Notes</Text>
-                              <TextInput
-                                style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
-                                value={rec.assessment || 'None recorded.'}
-                                editable={false}
-                                multiline
-                              />
-                            </View>
-                          </View>
-
-                          {/* Plan Section */}
-                          <View style={styles.rowBetween}>
-                            <View style={styles.row}>
-                              <Text style={styles.rxSymbol}>℞</Text>
-                              <Text style={[styles.sectionTitle, { marginTop: 10 }]}>Plan & Management</Text>
-                            </View>
-                            <View style={{ flexDirection: 'row', gap: 8 }}>
-                              <TouchableOpacity 
-                                style={styles.previewBtn} 
-                                onPress={() => handlePrintPrescription('LABS', rec)}
-                              >
-                                <MaterialIcons name="science" size={16} color="#3b82f6" />
-                                <Text style={styles.previewBtnText}>Print Labs</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity 
-                                style={styles.previewBtn} 
-                                onPress={() => handlePrintPrescription('RX', rec)}
-                              >
-                                <MaterialIcons name="medication" size={16} color="#3b82f6" />
-                                <Text style={styles.previewBtnText}>Print Rx</Text>
-                              </TouchableOpacity>
-                            </View>
-                          </View>
-                          
-                          <View style={styles.inputGroup}>
-                            <Text style={styles.planLabel}>DIAGNOSTICS</Text>
-                            <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
-                              value={rec.plan_diagnostics || 'None recorded.'}
-                              editable={false}
-                              multiline
-                            />
-                          </View>
-
-                          <View style={styles.inputGroup}>
-                            <Text style={styles.planLabel}>MEDICATION</Text>
-                            <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
-                              value={rec.plan_medications || 'None recorded.'}
-                              editable={false}
-                              multiline
-                            />
-                          </View>
-
-                          <View style={styles.inputGroup}>
-                            <Text style={styles.label}>Special Instructions</Text>
-                            <TextInput
-                              style={[styles.input, styles.textAreaSm, { backgroundColor: '#f8fafc', color: '#0f172a', borderColor: '#94a3b8', borderWidth: 1 }]}
-                              value={rec.plan_instructions || 'None recorded.'}
-                              editable={false}
-                              multiline
-                            />
-                          </View>
-
-                          {/* Laboratory Results */}
-                          <View style={[styles.inputGroup, { marginTop: 16, backgroundColor: '#f0f9ff', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#bae6fd' }]}>
-                            <View style={[styles.row, { alignItems: 'center', marginBottom: 10 }]}>
-                              <MaterialIcons name="science" size={18} color="#0369a1" style={{ marginRight: 6 }} />
-                              <Text style={[styles.label, { marginBottom: 0, color: '#0369a1' }]}>Laboratory & Diagnostic Results</Text>
-                            </View>
-                            
-                            {(!rec.lab_requests && !rec.document_url && !(rec.attachment_urls?.length > 0)) ? (
-                              <TextInput
-                                style={[styles.input, styles.textAreaSm, { backgroundColor: '#e0f2fe', color: '#0c4a6e', borderColor: '#7dd3fc' }]}
-                                value="None recorded."
-                                editable={false}
-                                multiline
-                              />
-                            ) : (
-                              <>
-                                {rec.lab_requests ? (
-                                  <TextInput
-                                    style={[styles.input, styles.textAreaSm, { backgroundColor: '#e0f2fe', color: '#0c4a6e', borderColor: '#7dd3fc' }]}
-                                    value={rec.lab_requests}
-                                    editable={false}
-                                    multiline
-                                  />
-                                ) : null}
-                                {(rec.document_url || rec.attachment_urls?.length > 0) && (
-                                  <View style={[styles.attachmentsList, rec.lab_requests ? { marginTop: 10 } : {}]}>
-                                    {rec.document_url && (
-                                      <TouchableOpacity 
-                                        style={styles.attachmentChip}
-                                        onPress={() => Linking.openURL(rec.document_url!.startsWith('http') ? rec.document_url! : `${API_URL}/${rec.document_url}`)}
-                                      >
-                                        <MaterialIcons name="insert-drive-file" size={16} color="#3b82f6" />
-                                        <Text style={styles.attachmentText} numberOfLines={1}>Result (Main)</Text>
-                                      </TouchableOpacity>
-                                    )}
-                                    {rec.attachment_urls?.map((url: string, idx: number) => (
-                                      <TouchableOpacity 
-                                        key={idx} 
-                                        style={styles.attachmentChip}
-                                        onPress={() => Linking.openURL(url.startsWith('http') ? url : `${API_URL}/${url}`)}
-                                      >
-                                        <MaterialIcons name="insert-drive-file" size={16} color="#3b82f6" />
-                                        <Text style={styles.attachmentText} numberOfLines={1}>Result {idx + 1}</Text>
-                                      </TouchableOpacity>
-                                    ))}
-                                  </View>
-                                )}
-                              </>
-                            )}
-                          </View>
-
-                          {/* Follow-up */}
-                          {rec.follow_up_date && (
-                            <View style={[styles.inputGroup, { marginTop: 8 }]}>
-                              <Text style={styles.label}>Scheduled Follow-up</Text>
-                              <View style={[styles.input, { backgroundColor: '#eef2ff', borderColor: '#c7d2fe', flexDirection: 'row', alignItems: 'center' }]}>
-                                <MaterialIcons name="event" size={20} color="#6366f1" style={{ marginRight: 8 }} />
-                                <Text style={{ color: '#4338ca', fontWeight: '600' }}>
-                                  {dayjs(rec.follow_up_date).format('MMMM DD, YYYY')}
-                                </Text>
-                              </View>
-                            </View>
-                          )}
+              <View style={{ backgroundColor: '#f1f5f9', paddingBottom: 24 }}>
+                {recordHistory.map((rec, index) => (
+                  <View key={rec.record_id} style={{ marginBottom: 48 }}>
+                    {/* 1. Quick Info Section (History) */}
+                    <View style={styles.section}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <MaterialIcons name="event-available" size={20} color="#3b82f6" />
+                          <Text style={{ fontSize: 16, fontWeight: '900', color: '#1e293b' }}>
+                            {dayjs(rec.visit_date).format('MMMM DD, YYYY')}
+                          </Text>
                         </View>
-                      );
-                  })}
-                </View>
+                        {index === 0 && (
+                          <View style={styles.lastVisitBadge}>
+                            <Text style={styles.lastVisitText}>LAST VISIT</Text>
+                          </View>
+                        )}
+                      </View>
+                      
+                      <View style={styles.grid}>
+                        <View style={styles.gridItem}>
+                          <Text style={styles.label}>Visit Time</Text>
+                          <TextInput 
+                            style={[styles.input, { backgroundColor: '#f8fafc' }]} 
+                            value={rec.visit_time ? dayjs('2000-01-01T' + rec.visit_time).format('hh:mm A') : 'N/A'} 
+                            editable={false} 
+                          />
+                        </View>
+                        <View style={styles.gridItem}>
+                          <Text style={styles.label}>Doctor</Text>
+                          <TextInput 
+                            style={[styles.input, { backgroundColor: '#f8fafc' }]} 
+                            value={rec.doctor_last_name ? `Dr. ${rec.doctor_last_name}` : 'N/A'} 
+                            editable={false} 
+                          />
+                        </View>
+                      </View>
+
+                      <View style={[styles.inputGroup, { marginTop: 16 }]}>
+                        <Text style={styles.label}>Chief Complaint</Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: '#f8fafc' }]}
+                          value={rec.chief_complaint || 'N/A'}
+                          editable={false}
+                          multiline
+                        />
+                      </View>
+                    </View>
+
+                    {/* 2. Vitals Section (Identical to Active Form) */}
+                    <View style={styles.section}>
+                      <Text style={styles.sectionTitle}>Vitals & Measurements</Text>
+                      {(() => {
+                        const h_weight = parseFloat(rec.vitals?.weight_kg?.toString() || '0');
+                        const h_height = parseFloat(rec.vitals?.height_cm?.toString() || '0');
+                        const h_bmi = (h_weight && h_height) ? (h_weight / Math.pow(h_height / 100, 2)).toFixed(1) : '--';
+                        const h_bmi_val = parseFloat(h_bmi as string);
+                        let hb_text = 'Unknown';
+                        let hb_color = '#f1f5f9';
+                        if (h_bmi !== '--') {
+                          if (h_bmi_val < 18.5) { hb_text = 'Underweight'; hb_color = '#fef3c7'; }
+                          else if (h_bmi_val < 25) { hb_text = 'Normal'; hb_color = '#d1fae5'; }
+                          else if (h_bmi_val < 30) { hb_text = 'Overweight'; hb_color = '#ffedd5'; }
+                          else { hb_text = 'Obese'; hb_color = '#fee2e2'; }
+                        }
+                        return (
+                          <>
+                            <View style={styles.grid}>
+                              <View style={styles.gridItem}>
+                                <Text style={styles.gridLabel}>Weight (kg)</Text>
+                                <TextInput style={styles.gridInput} value={rec.vitals?.weight_kg?.toString() || '--'} editable={false} />
+                              </View>
+                              <View style={styles.gridItem}>
+                                <Text style={styles.gridLabel}>Height (cm)</Text>
+                                <TextInput style={styles.gridInput} value={rec.vitals?.height_cm?.toString() || '--'} editable={false} />
+                              </View>
+                              <View style={styles.gridItem}>
+                                <Text style={styles.gridLabel}>BMI</Text>
+                                <View style={[styles.bmiBadge, { backgroundColor: hb_color, height: 42, paddingHorizontal: 6 }]}>
+                                  <Text style={styles.bmiValue}>{h_bmi}</Text>
+                                  {h_bmi !== '--' && <Text style={[styles.bmiText, { fontSize: 8 }]}>{hb_text}</Text>}
+                                </View>
+                              </View>
+                            </View>
+
+                            <View style={styles.grid}>
+                              <View style={styles.gridItem}>
+                                <Text style={styles.gridLabel}>BP (mmHg)</Text>
+                                <TextInput style={styles.gridInput} value={rec.vitals?.systolic_bp && rec.vitals?.diastolic_bp ? `${rec.vitals.systolic_bp}/${rec.vitals.diacholic_bp || rec.vitals.diastolic_bp}` : '--'} editable={false} />
+                              </View>
+                              <View style={styles.gridItem}>
+                                <Text style={styles.gridLabel}>HR (bpm)</Text>
+                                <TextInput style={styles.gridInput} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
+                              </View>
+                              <View style={styles.gridItem}>
+                                <Text style={styles.gridLabel}>RR (b/min)</Text>
+                                <TextInput style={styles.gridInput} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
+                              </View>
+                            </View>
+
+                            <View style={styles.grid}>
+                              <View style={styles.gridItem}>
+                                <Text style={styles.gridLabel}>Temp (°C)</Text>
+                                <TextInput style={styles.gridInput} value={rec.vitals?.temperature_c?.toString() || '--'} editable={false} />
+                              </View>
+                              <View style={styles.gridItem}>
+                                <Text style={styles.gridLabel}>SpO2 (%)</Text>
+                                <TextInput style={styles.gridInput} value={rec.vitals?.oxygen_saturation_pct?.toString() || '--'} editable={false} />
+                              </View>
+                              <View style={styles.gridItem} />
+                            </View>
+                          </>
+                        );
+                      })()}
+                    </View>
+
+                    {/* 3. SOAP Section (Identical Grouping) */}
+                    <View style={styles.section}>
+                      <Text style={styles.sectionTitle}>Clinical (SOAP)</Text>
+                      <View style={styles.soapGroup}>
+                        <Text style={styles.soapLabel}>S: Subjective</Text>
+                        <TextInput style={[styles.input, styles.textAreaSm]} value={rec.subjective || 'None recorded.'} editable={false} multiline />
+                      </View>
+                      <View style={styles.soapGroup}>
+                        <Text style={styles.soapLabel}>O: Objective</Text>
+                        <TextInput style={[styles.input, styles.textAreaSm]} value={rec.objective || 'None recorded.'} editable={false} multiline />
+                      </View>
+                      <View style={styles.nestedSection}>
+                        <Text style={styles.sectionTitle}>A: Assessment</Text>
+                        {rec.diagnosis_icd_codes?.map((icd: any, idx: number) => (
+                          <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, padding: 8, backgroundColor: '#eef2ff', borderRadius: 8 }}>
+                             <MaterialIcons name="local-hospital" size={16} color="#3b82f6" style={{ marginRight: 8 }} />
+                             <Text style={{ fontWeight: '600', color: '#1e293b' }}>[{icd.code}] {icd.description}</Text>
+                          </View>
+                        ))}
+                        <View style={[styles.soapGroup, { marginBottom: 0, marginTop: rec.diagnosis_icd_codes?.length ? 12 : 0 }]}>
+                          <Text style={styles.label}>Assessment Notes</Text>
+                          <TextInput style={[styles.input, styles.textAreaSm]} value={rec.assessment || 'None recorded.'} editable={false} multiline />
+                        </View>
+                      </View>
+                    </View>
+
+                    {/* 4. Plan Section (Identical Print Row Logic) */}
+                    <View style={styles.section}>
+                      <View style={[styles.row, { marginBottom: 16 }]}>
+                        <Text style={styles.rxSymbol}>℞</Text>
+                        <Text style={[styles.sectionTitle, { marginTop: 10 }]}>Plan & Management</Text>
+                      </View>
+                      
+                      <View style={styles.inputGroup}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                          <Text style={[styles.planLabel, { marginBottom: 0 }]}>DIAGNOSTICS</Text>
+                          <TouchableOpacity 
+                            style={[styles.previewBtn, { height: 30, paddingHorizontal: 12 }]} 
+                            onPress={() => handlePrintPrescription('LABS', rec)}
+                          >
+                            <MaterialIcons name="science" size={14} color="#3b82f6" />
+                            <Text style={{ fontSize: 13, color: '#3b82f6', fontWeight: '800' }}>Labs</Text>
+                          </TouchableOpacity>
+                        </View>
+                        <TextInput style={[styles.input, styles.textAreaSm]} value={rec.plan_diagnostics || 'None recorded.'} editable={false} multiline />
+                      </View>
+
+                      <View style={styles.inputGroup}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                          <Text style={[styles.planLabel, { marginBottom: 0 }]}>MEDICATION</Text>
+                          <TouchableOpacity 
+                            style={[styles.previewBtn, { height: 30, paddingHorizontal: 12 }]} 
+                            onPress={() => handlePrintPrescription('RX', rec)}
+                          >
+                            <MaterialIcons name="medication" size={14} color="#3b82f6" />
+                            <Text style={{ fontSize: 13, color: '#3b82f6', fontWeight: '800' }}>Rx</Text>
+                          </TouchableOpacity>
+                        </View>
+                        <TextInput style={[styles.input, styles.textAreaSm]} value={rec.plan_medications || 'None recorded.'} editable={false} multiline />
+                      </View>
+                    </View>
+                  </View>
+                ))}
               </View>
             )}
 
@@ -1080,31 +1124,23 @@ export default function MedicalRecordModal({
 
             {/* Plan Section */}
             <View style={styles.section}>
-              <View style={styles.rowBetween}>
-                <View style={styles.row}>
-                  <Text style={styles.rxSymbol}>℞</Text>
-                  <Text style={styles.sectionTitle}>Plan & Management</Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity 
-                    style={styles.previewBtn} 
-                    onPress={() => { setPrescriptionMode('LABS'); setIsPrescriptionModalOpen(true); }}
-                  >
-                    <MaterialIcons name="science" size={16} color="#3b82f6" />
-                    <Text style={styles.previewBtnText}>A5 Labs</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity 
-                    style={styles.previewBtn} 
-                    onPress={() => { setPrescriptionMode('RX'); setIsPrescriptionModalOpen(true); }}
-                  >
-                    <MaterialIcons name="medication" size={16} color="#3b82f6" />
-                    <Text style={styles.previewBtnText}>A5 Rx</Text>
-                  </TouchableOpacity>
-                </View>
+              {/* Plan Section Header (Clean Title Only) */}
+              <View style={[styles.row, { marginBottom: 12 }]}>
+                <Text style={styles.rxSymbol}>℞</Text>
+                <Text style={[styles.sectionTitle, { marginTop: 10 }]}>Plan & Management</Text>
               </View>
               
               <View style={styles.inputGroup}>
-                <Text style={styles.planLabel}>DIAGNOSTICS</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <Text style={[styles.planLabel, { marginBottom: 0 }]}>DIAGNOSTICS</Text>
+                  <TouchableOpacity 
+                    style={[styles.previewBtn, { paddingVertical: 2, height: 28, paddingHorizontal: 10 }]} 
+                    onPress={() => { setPrescriptionMode('LABS'); setIsPrescriptionModalOpen(true); }}
+                  >
+                    <MaterialIcons name="science" size={14} color="#3b82f6" />
+                    <Text style={{ fontSize: 12, color: '#3b82f6', fontWeight: '700' }}>Labs</Text>
+                  </TouchableOpacity>
+                </View>
                 <TextInput
                   style={[styles.input, styles.textAreaSm]}
                   multiline
@@ -1115,7 +1151,16 @@ export default function MedicalRecordModal({
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.planLabel}>MEDICATION</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <Text style={[styles.planLabel, { marginBottom: 0 }]}>MEDICATION</Text>
+                  <TouchableOpacity 
+                    style={[styles.previewBtn, { paddingVertical: 2, height: 28, paddingHorizontal: 10 }]} 
+                    onPress={() => { setPrescriptionMode('RX'); setIsPrescriptionModalOpen(true); }}
+                  >
+                    <MaterialIcons name="medication" size={14} color="#3b82f6" />
+                    <Text style={{ fontSize: 12, color: '#3b82f6', fontWeight: '700' }}>Rx</Text>
+                  </TouchableOpacity>
+                </View>
                 <TextInput
                   style={[styles.input, styles.textAreaSm]}
                   multiline
@@ -2117,21 +2162,14 @@ const styles = StyleSheet.create({
   },
   historyHeaderSticky: {
     backgroundColor: '#ffffff',
-    marginTop: 16,
-    marginHorizontal: 16,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
     overflow: 'hidden',
-    zIndex: 10,
     shadowColor: '#64748b',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.04,
     shadowRadius: 12,
-    elevation: 2,
   },
   historyHeaderInner: {
     flexDirection: 'row',
@@ -2153,9 +2191,9 @@ const styles = StyleSheet.create({
     marginBottom: 0,
     shadowColor: '#64748b',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.1,
     shadowRadius: 12,
-    elevation: 2,
+    zIndex: 1,
   },
   historyHeader: {
     flexDirection: 'row',
@@ -2269,6 +2307,54 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#059669',
     fontWeight: '600',
+  },
+  bottomCollapseBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    marginTop: 8,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#3b82f6',
+    borderStyle: 'solid',
+    gap: 8,
+    shadowColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  bottomCollapseText: {
+    color: '#3b82f6',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  floatingHistoryToggle: {
+    position: 'absolute',
+    bottom: 24,
+    right: 20,
+    backgroundColor: '#3b82f6',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 30,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 8,
+    zIndex: 9999,
+    gap: 6,
+  },
+  floatingHistoryText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
 });
 

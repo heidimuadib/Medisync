@@ -522,13 +522,7 @@ export default function PatientListScreen() {
             {staffVitalsView.visible && staffVitalsView.patient ? (
               <View style={styles.staffVitalsOverlay}>
                 <View style={styles.staffVitalsContainer}>
-                  <View style={styles.staffVitalsHeader}>
-                    <TouchableOpacity onPress={closeStaffVitals} style={styles.staffVitalsCloseButton}>
-                      <Text style={styles.staffVitalsCloseText}>Back</Text>
-                    </TouchableOpacity>
-                    <Text style={styles.staffVitalsTitle}>Patient Vitals</Text>
-                    <View style={styles.staffVitalsHeaderSpacer} />
-                  </View>
+
                   <StaffPatientVitalsContent patient={staffVitalsView.patient} onBack={closeStaffVitals} />
                 </View>
               </View>
@@ -783,35 +777,5 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 8,
   },
-  staffVitalsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-    backgroundColor: '#ffffff',
-  },
-  staffVitalsCloseButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: 'rgba(148, 163, 184, 0.18)',
-  },
-  staffVitalsCloseText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1e293b',
-    letterSpacing: 0.4,
-  },
-  staffVitalsTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0f172a',
-    letterSpacing: -0.2,
-  },
-  staffVitalsHeaderSpacer: {
-    width: 44,
-  },
+
 });

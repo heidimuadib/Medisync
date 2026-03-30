@@ -1,4 +1,5 @@
 import axios from 'axios';
+
 import { secureStorage } from '../utils/secureStorage';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
@@ -77,6 +78,12 @@ export const fetchAllPatients = async (search?: string, page: number = 1, limit:
     }
     throw err;
   }
+};
+
+export const fetchPatientAppointments = async (patientId: string) => {
+  const headers = await getAuthHeaders();
+  const response = await axios.get(getApiUrl(`/doctor/patients/${patientId}/appointments`), headers);
+  return response.data;
 };
 
 export const fetchPatientMedicalRecords = async (patientId: string, page: number = 1, limit: number = 20) => {
