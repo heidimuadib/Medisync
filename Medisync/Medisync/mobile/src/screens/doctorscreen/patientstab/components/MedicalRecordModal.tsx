@@ -273,6 +273,33 @@ export default function MedicalRecordModal({
   }, [bmi]);
 
   const [patientAllAppointments, setPatientAllAppointments] = useState<any[]>([]);
+  const [dateConflict, setDateConflict] = useState<{ type: 'HISTORY' | 'FUTURE'; date: string } | null>(null);
+
+  // Real-time conflict detection
+  useEffect(() => {
+    if (recordData.follow_up_date) {
+      const selectedDate = dayjs(recordData.follow_up_date).format('YYYY-MM-DD');
+      
+      const historyConflict = recordHistory?.some(rec => 
+        dayjs(rec.visit_date).format('YYYY-MM-DD') === selectedDate
+      );
+
+      const futureConflict = patientAllAppointments?.some(app => 
+         dayjs(app.visit_date || app.appointment_date).format('YYYY-MM-DD') === selectedDate && 
+         app.status !== 'CANCELLED'
+      );
+
+      if (historyConflict) {
+        setDateConflict({ type: 'HISTORY', date: selectedDate });
+      } else if (futureConflict) {
+        setDateConflict({ type: 'FUTURE', date: selectedDate });
+      } else {
+        setDateConflict(null);
+      }
+    } else {
+      setDateConflict(null);
+    }
+  }, [recordData.follow_up_date, recordHistory, patientAllAppointments]);
 
   useEffect(() => {
     const loadAllAppointments = async () => {
@@ -294,29 +321,14 @@ export default function MedicalRecordModal({
       return;
     }
 
-    // [VALIDATION] Check for duplicate patient appointments (Past AND Future)
-    if (recordData.follow_up_date) {
-      const selectedDate = dayjs(recordData.follow_up_date).format('YYYY-MM-DD');
-      
-      // Check History
-      const historyConflict = recordHistory?.some(rec => 
-        dayjs(rec.visit_date).format('YYYY-MM-DD') === selectedDate
+    // [VALIDATION] Check for duplicate patient appointments
+    if (dateConflict) {
+      Alert.alert(
+        'Appointment Conflict',
+        `Patient already has a ${dateConflict.type === 'HISTORY' ? 'medical record' : 'scheduled appointment'} on ${dayjs(dateConflict.date).format('MMMM DD, YYYY')}. Please choose a different date.`,
+        [{ text: 'OK' }]
       );
-
-      // Check Future/All Appointments
-      const futureConflict = patientAllAppointments?.some(app => 
-         dayjs(app.visit_date || app.appointment_date).format('YYYY-MM-DD') === selectedDate && 
-         app.status !== 'CANCELLED'
-      );
-
-      if (historyConflict || futureConflict) {
-        Alert.alert(
-          'Appointment Conflict',
-          `Patient already has a record or appointment on ${dayjs(selectedDate).format('MMMM DD, YYYY')}. Please choose a different date.`,
-          [{ text: 'OK' }]
-        );
-        return;
-      }
+      return;
     }
 
     // Prepare data for submission
@@ -625,9 +637,13 @@ export default function MedicalRecordModal({
             
             <View style={styles.headerRight}>
               <TouchableOpacity 
+                activeOpacity={0.7}
                 onPress={handleSubmit} 
-                style={[styles.modalSaveBtn, (!recordData.chief_complaint.trim() || submitting) && styles.saveBtnDisabled]}
-                disabled={submitting || !recordData.chief_complaint.trim()}
+                style={[
+                  styles.modalSaveBtn, 
+                  (!recordData.chief_complaint.trim() || submitting || !!dateConflict) && styles.saveBtnDisabled
+                ]}
+                disabled={submitting || !recordData.chief_complaint.trim() || !!dateConflict}
               >
                 {submitting ? (
                   <ActivityIndicator size="small" color="#ffffff" />
@@ -638,14 +654,36 @@ export default function MedicalRecordModal({
             </View>
           </View>
 
+          {/* Real-time Conflict Alert (Modern UI) */}
+          {dateConflict && (
+            <View style={{
+              backgroundColor: '#fee2e2',
+              paddingHorizontal: 20,
+              paddingVertical: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: '#fecaca',
+            }}>
+              <MaterialIcons name="warning" size={20} color="#b91c1c" />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: '#991b1b' }}>APPOINTMENT CONFLICT</Text>
+                <Text style={{ fontSize: 13, color: '#b91c1c', marginTop: 1 }}>
+                  Already has a {dateConflict.type === 'HISTORY' ? 'visit record' : 'scheduled booking'} on {dayjs(dateConflict.date).format('MMM DD, YYYY')}.
+                </Text>
+              </View>
+            </View>
+          )}
+
           {/* Persistent Historical Records Toggle Bar (Native-Optimized for Small Screens) */}
           {recordHistory && recordHistory.length > 0 && (
             <View 
               key="history-header-persistent-v4" 
               style={{ 
                 backgroundColor: '#f8fafc',
-                zIndex: 9999, // Highest priority
-                elevation: 10,
+                zIndex: 50, // Lowered to avoid blocking Header
+                elevation: 5,
                 borderBottomWidth: 1,
                 borderBottomColor: '#e2e8f0',
                 paddingVertical: 4,
@@ -1563,7 +1601,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
     width: '100%',
-    zIndex: 1000,
+    zIndex: 999, // Increased to ensure interactive
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.04,
