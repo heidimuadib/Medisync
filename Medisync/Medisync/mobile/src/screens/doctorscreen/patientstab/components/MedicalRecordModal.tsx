@@ -809,48 +809,60 @@ export default function MedicalRecordModal({
                         return (
                           <>
                             <View style={styles.grid}>
-                              <View style={styles.gridItem}>
+                              <View style={styles.responsiveGridItemSm}>
                                 <Text style={styles.gridLabel}>Weight (kg)</Text>
-                                <TextInput style={styles.gridInput} value={rec.vitals?.weight_kg?.toString() || '--'} editable={false} />
+                                <TextInput style={styles.gridInputSm} value={rec.vitals?.weight_kg?.toString() || '--'} editable={false} />
                               </View>
-                              <View style={styles.gridItem}>
+                              <View style={styles.responsiveGridItemSm}>
                                 <Text style={styles.gridLabel}>Height (cm)</Text>
-                                <TextInput style={styles.gridInput} value={rec.vitals?.height_cm?.toString() || '--'} editable={false} />
+                                <TextInput style={styles.gridInputSm} value={rec.vitals?.height_cm?.toString() || '--'} editable={false} />
                               </View>
-                              <View style={styles.gridItem}>
+                              <View style={styles.responsiveGridItemSm}>
                                 <Text style={styles.gridLabel}>BMI</Text>
-                                <View style={[styles.bmiBadge, { backgroundColor: hb_color, height: 42, paddingHorizontal: 6 }]}>
-                                  <Text style={styles.bmiValue}>{h_bmi}</Text>
-                                  {h_bmi !== '--' && <Text style={[styles.bmiText, { fontSize: 8 }]}>{hb_text}</Text>}
+                                <View style={[styles.bmiBadgeSm, { backgroundColor: hb_color }]}>
+                                  <Text style={styles.bmiValueSm}>{h_bmi}</Text>
+                                  {h_bmi !== '--' && <Text style={styles.bmiTextSm} numberOfLines={1}>{hb_text}</Text>}
                                 </View>
                               </View>
                             </View>
 
                             <View style={styles.grid}>
-                              <View style={styles.gridItem}>
+                              <View style={{ width: 140, marginBottom: 8 }}>
                                 <Text style={styles.gridLabel}>BP (mmHg)</Text>
-                                <TextInput style={styles.gridInput} value={rec.vitals?.systolic_bp && rec.vitals?.diastolic_bp ? `${rec.vitals.systolic_bp}/${rec.vitals.diacholic_bp || rec.vitals.diastolic_bp}` : '--'} editable={false} />
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                  <TextInput 
+                                    style={[styles.gridInputSm, { width: 55 }]} 
+                                    value={rec.vitals?.systolic_bp?.toString() || '--'} 
+                                    editable={false} 
+                                  />
+                                  <Text style={{ color: '#94a3b8', fontWeight: '900' }}>/</Text>
+                                  <TextInput 
+                                    style={[styles.gridInputSm, { width: 55 }]} 
+                                    value={(rec.vitals?.diastolic_bp || rec.vitals?.diacholic_bp)?.toString() || '--'} 
+                                    editable={false} 
+                                  />
+                                </View>
                               </View>
-                              <View style={styles.gridItem}>
+                              <View style={styles.responsiveGridItemEqual}>
                                 <Text style={styles.gridLabel}>HR (bpm)</Text>
-                                <TextInput style={styles.gridInput} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
+                                <TextInput style={styles.gridInputSm} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
                               </View>
-                              <View style={styles.gridItem}>
+                              <View style={styles.responsiveGridItemEqual}>
                                 <Text style={styles.gridLabel}>RR (b/min)</Text>
-                                <TextInput style={styles.gridInput} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
+                                <TextInput style={styles.gridInputSm} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
                               </View>
                             </View>
 
                             <View style={styles.grid}>
-                              <View style={styles.gridItem}>
+                              <View style={styles.responsiveGridItemEqual}>
                                 <Text style={styles.gridLabel}>Temp (°C)</Text>
-                                <TextInput style={styles.gridInput} value={rec.vitals?.temperature_c?.toString() || '--'} editable={false} />
+                                <TextInput style={styles.gridInputSm} value={rec.vitals?.temperature_c?.toString() || '--'} editable={false} />
                               </View>
-                              <View style={styles.gridItem}>
+                              <View style={styles.responsiveGridItemEqual}>
                                 <Text style={styles.gridLabel}>SpO2 (%)</Text>
-                                <TextInput style={styles.gridInput} value={rec.vitals?.oxygen_saturation_pct?.toString() || '--'} editable={false} />
+                                <TextInput style={styles.gridInputSm} value={rec.vitals?.oxygen_saturation_pct?.toString() || '--'} editable={false} />
                               </View>
-                              <View style={styles.gridItem} />
+                              <View style={styles.responsiveGridItemEqual} />
                             </View>
                           </>
                         );
@@ -1027,50 +1039,53 @@ export default function MedicalRecordModal({
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Vitals & Measurements</Text>
               <View style={styles.grid}>
-                <View style={styles.gridItem}>
+                <View style={styles.responsiveGridItemSm}>
                   <Text style={styles.gridLabel}>Weight (kg)</Text>
                   <TextInput
-                    style={styles.gridInput}
+                    style={styles.gridInputSm}
                     keyboardType="numeric"
                     value={recordData.vitals.weight_kg}
                     onChangeText={val => updateVitals('weight_kg', val)}
                     editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
-                <View style={styles.gridItem}>
+                <View style={styles.responsiveGridItemSm}>
                   <Text style={styles.gridLabel}>Height (cm)</Text>
                   <TextInput
-                    style={styles.gridInput}
+                    style={styles.gridInputSm}
                     keyboardType="numeric"
                     value={recordData.vitals.height_cm}
                     onChangeText={val => updateVitals('height_cm', val)}
                     editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
-                <View style={styles.gridItem}>
+                <View style={styles.responsiveGridItemSm}>
                   <Text style={styles.gridLabel}>BMI</Text>
-                  <View style={[styles.bmiBadge, { backgroundColor: bmiInterpretation?.color || '#f1f5f9' }]}>
-                    <Text style={styles.bmiValue}>{bmi || '--'}</Text>
-                    {bmiInterpretation && <Text style={styles.bmiText}>{bmiInterpretation.text}</Text>}
+                  <View style={[styles.bmiBadgeSm, { backgroundColor: bmiInterpretation?.color || '#f1f5f9' }]}>
+                    <Text style={styles.bmiValueSm}>{bmi || '--'}</Text>
+                    {bmiInterpretation && <Text style={styles.bmiTextSm} numberOfLines={1}>{bmiInterpretation.text}</Text>}
                   </View>
                 </View>
               </View>
 
+
+
               <View style={styles.grid}>
-                <View style={styles.gridItem}>
+                {/* Row 2: BP, HR, RR */}
+                <View style={{ width: 140, marginBottom: 8 }}>
                   <Text style={styles.gridLabel}>BP (mmHg)</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <TextInput
-                      style={[styles.gridInput, { flex: 1 }]}
+                      style={[styles.gridInputSm, { width: 55 }]}
                       keyboardType="numeric"
                       placeholder="Sys"
                       value={recordData.vitals.systolic_bp}
                       onChangeText={val => updateVitals('systolic_bp', val)}
                       editable={user?.role !== 'DOCTOR'}
                     />
-                    <Text style={{ marginHorizontal: 4, color: '#94a3b8' }}>/</Text>
+                    <Text style={{ color: '#94a3b8', fontWeight: '900' }}>/</Text>
                     <TextInput
-                      style={[styles.gridInput, { flex: 1 }]}
+                      style={[styles.gridInputSm, { width: 55 }]}
                       keyboardType="numeric"
                       placeholder="Dia"
                       value={recordData.vitals.diastolic_bp}
@@ -1079,20 +1094,20 @@ export default function MedicalRecordModal({
                     />
                   </View>
                 </View>
-                <View style={styles.gridItem}>
+                <View style={styles.responsiveGridItemEqual}>
                   <Text style={styles.gridLabel}>HR (bpm)</Text>
                   <TextInput
-                    style={styles.gridInput}
+                    style={styles.gridInputSm}
                     keyboardType="numeric"
                     value={recordData.vitals.heart_rate_bpm}
                     onChangeText={val => updateVitals('heart_rate_bpm', val)}
                     editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
-                <View style={styles.gridItem}>
+                <View style={styles.responsiveGridItemEqual}>
                   <Text style={styles.gridLabel}>RR (b/min)</Text>
                   <TextInput
-                    style={styles.gridInput}
+                    style={styles.gridInputSm}
                     keyboardType="numeric"
                     value={recordData.vitals.respiratory_rate_bpm}
                     onChangeText={val => updateVitals('respiratory_rate_bpm', val)}
@@ -1102,27 +1117,28 @@ export default function MedicalRecordModal({
               </View>
 
               <View style={styles.grid}>
-                <View style={styles.gridItem}>
+                {/* Row 3: Temp, SpO2 */}
+                <View style={styles.responsiveGridItemEqual}>
                   <Text style={styles.gridLabel}>Temp (°C)</Text>
                   <TextInput
-                    style={styles.gridInput}
+                    style={styles.gridInputSm}
                     keyboardType="numeric"
                     value={recordData.vitals.temperature_c}
                     onChangeText={val => updateVitals('temperature_c', val)}
                     editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
-                <View style={styles.gridItem}>
+                <View style={styles.responsiveGridItemEqual}>
                   <Text style={styles.gridLabel}>SpO2 (%)</Text>
                   <TextInput
-                    style={styles.gridInput}
+                    style={styles.gridInputSm}
                     keyboardType="numeric"
                     value={recordData.vitals.oxygen_saturation_pct}
                     onChangeText={val => updateVitals('oxygen_saturation_pct', val)}
                     editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
-                <View style={styles.gridItem} />
+                <View style={styles.responsiveGridItemEqual} />
               </View>
 
               <TouchableOpacity 
@@ -1803,12 +1819,27 @@ const styles = StyleSheet.create({
   gridItem: {
     flex: 1,
   },
+  responsiveGridItem: {
+    flex: 1,
+    minWidth: '45%', // Forces 2 columns on small screens
+    marginBottom: 8,
+  },
+  responsiveGridItemSm: {
+    flex: 1,
+    minWidth: 75, 
+    marginBottom: 8,
+  },
+  responsiveGridItemEqual: {
+    flex: 1,
+    minWidth: 70, 
+    marginBottom: 8,
+  },
   gridLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: '#64748b',
     textTransform: 'uppercase',
-    marginBottom: 6,
+    marginBottom: 4,
     letterSpacing: 0.5,
   },
   gridInput: {
@@ -1822,6 +1853,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#0f172a',
   },
+  gridInputSm: {
+    backgroundColor: '#f8fafc',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0f172a',
+    height: 36,
+  },
   bmiBadge: {
     height: 40,
     borderRadius: 8,
@@ -1830,16 +1873,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     gap: 6,
   },
+  bmiBadgeSm: {
+    height: 36,
+    borderRadius: 8,
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    width: '100%',
+  },
   bmiValue: {
     fontWeight: '800',
     color: '#ffffff',
     fontSize: 14,
+  },
+  bmiValueSm: {
+    fontWeight: '900',
+    color: '#ffffff',
+    fontSize: 13,
+    lineHeight: 14,
   },
   bmiText: {
     color: '#ffffff',
     fontSize: 10,
     fontWeight: '600',
     textTransform: 'uppercase',
+  },
+  bmiTextSm: {
+    color: '#ffffff',
+    fontSize: 8,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    marginTop: 1,
   },
   soapGroup: {
     marginBottom: 20,
