@@ -917,6 +917,65 @@ export default function MedicalRecordModal({
                         </View>
                         <TextInput style={[styles.input, styles.textAreaSm]} value={rec.plan_medications || 'None recorded.'} editable={false} multiline />
                       </View>
+
+                      <View style={styles.inputGroup}>
+                        <Text style={styles.planLabel}>SPECIAL INSTRUCTIONS</Text>
+                        <TextInput style={[styles.input, styles.textAreaSm]} value={rec.plan_instructions || 'None recorded.'} editable={false} multiline />
+                      </View>
+
+                      {/* Laboratory Results (Attachments) - Robust Check */}
+                      <View style={[styles.inputGroup, { marginTop: 16 }]}>
+                        <Text style={styles.planLabel}>LABORATORY RESULTS</Text>
+                        {(() => {
+                          const historyAttachments = rec.attachmentUrls || rec.attachment_urls || rec.attachments || rec.medical_record_attachments || [];
+                          if (historyAttachments.length === 0) {
+                            return <Text style={[styles.historyCardValue, { color: '#94a3b8', fontStyle: 'italic', marginTop: 4 }]}>None recorded.</Text>;
+                          }
+                          
+                          return (
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
+                              {historyAttachments.map((item: any, idx: number) => {
+                                // item could be a string URL or an object with url property
+                                const url = typeof item === 'string' ? item : (item.url || item.attachment_url);
+                                if (!url) return null;
+                                
+                                const fileName = url.split('/').pop() || `Result ${idx + 1}`;
+                                const isImage = /\.(jpg|jpeg|png|webp|gif)$/i.test(url);
+                                
+                                return (
+                                  <TouchableOpacity 
+                                    key={idx} 
+                                    style={styles.attachmentChip}
+                                    onPress={() => Linking.openURL(url.startsWith('http') ? url : `${API_URL}${url}`)}
+                                  >
+                                    <View style={{ width: 24, height: 24, borderRadius: 4, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                                      {isImage ? (
+                                        <Image 
+                                          source={{ uri: url.startsWith('http') ? url : `${API_URL}${url}` }} 
+                                          style={{ width: '100%', height: '100%', resizeMode: 'cover' }} 
+                                        />
+                                      ) : (
+                                        <MaterialIcons name="description" size={14} color="#64748b" />
+                                      )}
+                                    </View>
+                                    <Text style={styles.attachmentBadgeText} numberOfLines={1}>{fileName}</Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
+                          );
+                        })()}
+                      </View>
+
+                      {/* Next Follow-Up Date */}
+                      {rec.follow_up_date && (
+                        <View style={[styles.dateBanner, { marginTop: 24, marginHorizontal: 0, shadowOpacity: 0 }]}>
+                          <MaterialIcons name="event-available" size={18} color="#3b82f6" />
+                          <Text style={styles.dateBannerText}>
+                            Next Follow-up: <Text style={{ fontWeight: '900' }}>{dayjs(rec.follow_up_date).format('MMMM DD, YYYY')}</Text>
+                          </Text>
+                        </View>
+                      )}
                     </View>
                   </View>
                 ))}
@@ -2149,6 +2208,23 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 15,
     elevation: 20,
+  },
+  attachmentBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+    gap: 6,
+  },
+  attachmentBadgeText: {
+    fontSize: 12,
+    color: '#3b82f6',
+    fontWeight: '700',
+    maxWidth: 150,
   },
   previewHeader: {
     flexDirection: 'row',
