@@ -1139,6 +1139,37 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
     }
 
     await client.query('COMMIT');
+
+    // 5. Emit socket event for real-time dashboard/calendar refresh
+    try {
+      const io = (global as any).io;
+      if (io) {
+        // Emit to all relevant doctor rooms to ensure both Dashboard and Calendar refresh
+        const doctorRooms = [
+          `queue:doctor:${doctorUserId}`,
+          `appointment:doctor:${doctorUserId}`,
+          `user:${doctorUserId}`
+        ];
+        
+        doctorRooms.forEach(room => {
+          io.to(room).emit('appointment:created', {
+            patientId,
+            recordId: record.record_id,
+            followUpDate: follow_up_date,
+            message: 'New follow-up appointment created'
+          });
+        });
+        
+        // Also emit global update for any list listeners
+        io.emit('appointment:global_update', {
+          doctorId: actualDoctorId,
+          patientId
+        });
+      }
+    } catch (socketError) {
+      console.error('[Socket] Failed to emit appointment:created:', socketError);
+    }
+
     res.status(201).json(record);
   } catch (error: any) {
     await client.query('ROLLBACK');
@@ -1305,6 +1336,37 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
     }
 
     await client.query('COMMIT');
+
+    // 3. Emit socket event for real-time dashboard/calendar refresh
+    try {
+      const io = (global as any).io;
+      if (io) {
+        // Emit to all relevant doctor rooms to ensure both Dashboard and Calendar refresh
+        const doctorRooms = [
+          `queue:doctor:${doctorUserId}`,
+          `appointment:doctor:${doctorUserId}`,
+          `user:${doctorUserId}`
+        ];
+
+        doctorRooms.forEach(room => {
+          io.to(room).emit('appointment:updated', {
+            patientId,
+            recordId,
+            followUpDate: follow_up_date,
+            message: 'Follow-up appointment updated'
+          });
+        });
+        
+        // Also emit global update for any list listeners
+        io.emit('appointment:global_update', {
+          doctorId: actualDoctorId,
+          patientId
+        });
+      }
+    } catch (socketError) {
+      console.error('[Socket] Failed to emit appointment:updated:', socketError);
+    }
+
     res.status(200).json(updatedRecord);
   } catch (error: any) {
     await client.query('ROLLBACK');
