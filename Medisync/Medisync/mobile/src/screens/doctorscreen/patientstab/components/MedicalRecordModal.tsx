@@ -826,7 +826,7 @@ export default function MedicalRecordModal({
                               </View>
                             </View>
 
-                            <View style={styles.grid}>
+                            <View style={[styles.grid, { gap: 6 }]}>
                               <View style={{ width: 140, marginBottom: 8 }}>
                                 <Text style={styles.gridLabel}>BP (mmHg)</Text>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -843,11 +843,11 @@ export default function MedicalRecordModal({
                                   />
                                 </View>
                               </View>
-                              <View style={styles.responsiveGridItemEqual}>
+                              <View style={{ width: 70, marginBottom: 8 }}>
                                 <Text style={styles.gridLabel}>HR (bpm)</Text>
                                 <TextInput style={styles.gridInputSm} value={rec.vitals?.heart_rate_bpm?.toString() || '--'} editable={false} />
                               </View>
-                              <View style={styles.responsiveGridItemEqual}>
+                              <View style={{ width: 70, marginBottom: 8 }}>
                                 <Text style={styles.gridLabel}>RR (b/min)</Text>
                                 <TextInput style={styles.gridInputSm} value={rec.vitals?.respiratory_rate_bpm?.toString() || '--'} editable={false} />
                               </View>
@@ -1070,8 +1070,8 @@ export default function MedicalRecordModal({
 
 
 
-              <View style={styles.grid}>
-                {/* Row 2: BP, HR, RR */}
+              <View style={[styles.grid, { gap: 6 }]}>
+                {/* Row 2: BP, HR, RR - Compacted for small screens */}
                 <View style={{ width: 140, marginBottom: 8 }}>
                   <Text style={styles.gridLabel}>BP (mmHg)</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -1094,7 +1094,7 @@ export default function MedicalRecordModal({
                     />
                   </View>
                 </View>
-                <View style={styles.responsiveGridItemEqual}>
+                <View style={{ width: 70, marginBottom: 8 }}>
                   <Text style={styles.gridLabel}>HR (bpm)</Text>
                   <TextInput
                     style={styles.gridInputSm}
@@ -1104,7 +1104,7 @@ export default function MedicalRecordModal({
                     editable={user?.role !== 'DOCTOR'}
                   />
                 </View>
-                <View style={styles.responsiveGridItemEqual}>
+                <View style={{ width: 70, marginBottom: 8 }}>
                   <Text style={styles.gridLabel}>RR (b/min)</Text>
                   <TextInput
                     style={styles.gridInputSm}
