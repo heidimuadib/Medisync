@@ -1,5 +1,19 @@
 import { pool } from '../../../config/database.js';
 
+export const fetchPatientAppointments = async (patientId: string) => {
+  const result = await pool.query(
+    `SELECT 
+      id,
+      TO_CHAR(appointment_date, 'YYYY-MM-DD') as visit_date,
+      status
+    FROM appointments
+    WHERE patient_id = $1
+    AND status NOT IN ('CANCELLED', 'REJECTED')`,
+    [patientId]
+  );
+  return result.rows;
+};
+
 export const getDoctorAppointments = async (doctorUserId: string) => {
   const result = await pool.query(
     `SELECT 

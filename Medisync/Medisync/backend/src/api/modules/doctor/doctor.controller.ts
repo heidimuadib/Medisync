@@ -1643,3 +1643,13 @@ export const searchICDCodes = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Failed to search ICD codes', error: error.message });
   }
 };
+
+export const getPatientAppointments = async (req: Request, res: Response) => {
+  try {
+    const { patientId } = req.params;
+    const appointments = await doctorService.fetchPatientAppointments(patientId);
+    res.status(200).json(appointments);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to fetch patient appointments', error: error.message });
+  }
+};
