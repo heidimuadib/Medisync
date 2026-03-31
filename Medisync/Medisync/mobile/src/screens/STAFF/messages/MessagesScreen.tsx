@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, useWindowDimensions, Text } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, Text, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useAuth } from '../../../context/AuthContext';
 import { useContacts } from '../../shared_chat_messages/hooks/useContacts';
@@ -108,7 +109,6 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
 
   const handleBack = () => {
     const contactId = selectedContact?.id;
-    setSelectedContact(null);
     if (contactId) {
       try {
         if (typeof window !== 'undefined') {
@@ -118,6 +118,9 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
         require('react-native').DeviceEventEmitter?.emit?.('chat:closed', { contactId });
       } catch {}
     }
+    
+    // De-select contact so mobile returns to list view
+    setSelectedContact(null);
   };
 
   const handleCamera = () => {
@@ -202,8 +205,41 @@ export default function StaffMessagesScreen({ onNavigateToCall }: StaffMessagesS
     }
   };
 
-  // Mobile: always show messages list (navigation handles chat)
+  // Mobile: always show messages list (unless web mobile and a chat is selected)
   if (isMobile) {
+    if (!navigation && selectedContact) {
+      return (
+        <View style={{ flex: 1, height: '100%', backgroundColor: '#fff' }}>
+          <View style={styles.chatHeader}>
+            <TouchableOpacity style={styles.backButton} onPress={handleBack}>
+              <Ionicons name="arrow-back" size={24} color="#374151" />
+            </TouchableOpacity>
+            <Text style={styles.chatTitle}>{fixedContact?.first_name} {fixedContact?.last_name}</Text>
+          </View>
+          <ChatLayout
+            contactName={`${fixedContact?.first_name} ${fixedContact?.last_name}`}
+            contactEmail={fixedContact?.email || ''}
+            initials={getInitials(fixedContact?.first_name || '', fixedContact?.last_name || '')}
+            userId={user?.id}
+            messages={messages}
+            newMessage={newMessage}
+            loading={chatLoading}
+            isTyping={isTyping}
+            messagesEndRef={messagesEndRef}
+            onBack={handleBack}
+            onVideoCall={handleVideoCall}
+            onAudioCall={handleAudioCall}
+            onChangeMessage={setNewMessage}
+            onSend={sendMessage}
+            formatTime={formatTime}
+            formatDate={formatDate}
+            onAttach={handleAttach}
+            onCamera={handleCamera}
+          />
+        </View>
+      );
+    }
+
     return (
       <View style={styles.container}>
         <MessagesLayout
@@ -297,4 +333,23 @@ const styles = StyleSheet.create({
   },
   emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: '#64748b', fontSize: 18 },
+  chatHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#ffffff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e7eb',
+  },
+  backButton: {
+    padding: 8,
+    marginRight: 12,
+  },
+  chatTitle: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+  },
 });
