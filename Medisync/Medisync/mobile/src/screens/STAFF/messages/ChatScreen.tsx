@@ -178,7 +178,7 @@ export default function StaffChatScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} key={fixedContact?.id}>
       {(uploading || uploadingFile) && (
         <View style={styles.uploadingOverlay}>
           <ActivityIndicator size="large" color="#0084ff" />
@@ -188,7 +188,7 @@ export default function StaffChatScreen() {
         </View>
       )}
       <ChatLayout
-        contactName={`${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`}
+        contactName={fixedContact.name || `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim() || 'Unknown'}
         contactEmail={fixedContact.email}
         initials={`${fixedContact.first_name?.[0] || ''}${fixedContact.last_name?.[0] || ''}`.toUpperCase()}
         userId={user?.id}

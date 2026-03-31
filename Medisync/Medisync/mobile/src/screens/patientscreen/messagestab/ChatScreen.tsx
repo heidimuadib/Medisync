@@ -140,7 +140,7 @@ export default function ChatScreen() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} key={fixedContact?.id}>
       {(uploading || uploadingFile) && (
         <View style={styles.uploadingOverlay}>
           <ActivityIndicator size="large" color="#0084ff" />
@@ -150,7 +150,7 @@ export default function ChatScreen() {
         </View>
       )}
       <ChatLayout
-        contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
+        contactName={fixedContact.name || `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim() || 'Unknown'}
         contactAvatar={fixedContact.avatar}
         initials={getInitials(`${fixedContact.first_name} ${fixedContact.last_name}`)}
         userId={user?.id}

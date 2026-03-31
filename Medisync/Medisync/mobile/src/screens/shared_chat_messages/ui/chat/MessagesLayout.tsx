@@ -180,7 +180,7 @@ export default function MessagesLayout(props: Props) {
                       />
                     </View>
                   </View>
-                  <Text numberOfLines={1} style={styles.carouselName}>{item.first_name || 'Unknown'}</Text>
+                  <Text numberOfLines={1} style={styles.carouselName}>{(item.first_name || 'Unknown').split(' ')[0]}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -234,7 +234,7 @@ export default function MessagesLayout(props: Props) {
                           return showAsUnread ? styles.contactNameUnread : styles.contactNameRead;
                         })()
                     ]} numberOfLines={1}>
-                    {item.first_name || 'Unknown'} {item.last_name || ''}
+                    {item.name || `${item.first_name || 'Unknown'} ${item.last_name || ''}`.trim()}
                   </Text>
                   {item.lastMessage ? (
                     <Text style={(() => {

@@ -17,6 +17,7 @@ import { appointmentService } from '../../shared_appointments/services/appointme
 import ReasonPromptModal from '../../shared_appointments/ui/shared/ReasonPromptModal';
 import { PatientInfoStepper } from '../../sharedqueueingandappointment';
 import AppointmentCalendar from '../../shared_appointments/ui/shared/AppointmentCalendar';
+import MultipleAppointmentsModal from '../../shared_appointments/ui/shared/MultipleAppointmentsModal';
 import { InteractionManager } from 'react-native';
 
 
@@ -53,6 +54,10 @@ export default function StaffAppointmentScreen() {
   const [pendingRejectId, setPendingRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectLoading, setRejectLoading] = useState(false);
+  const [multipleAppointmentsModal, setMultipleAppointmentsModal] = useState<StaffAppointment[] | null>(null);
+  const [multipleAppointmentsDate, setMultipleAppointmentsDate] = useState<string | null>(null);
+  // Track if we came from calendar modal to restore it when closing details
+  const [calendarModalState, setCalendarModalState] = useState<{ appointments: StaffAppointment[]; date: string } | null>(null);
 
   const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
@@ -124,9 +129,18 @@ export default function StaffAppointmentScreen() {
     setSelectedAppointment(null);
   }, []);
 
-  const handleAppointmentPress = useCallback((appointment: StaffAppointment) => {
-    setSelectedAppointment(appointment);
-    setModalVisible(true);
+  const handleAppointmentPress = useCallback((appointment: any) => {
+    // Check if this is multiple appointments from calendar
+    if (appointment._isMultipleAppointments && appointment._allAppointments) {
+      const allAppointments = appointment._allAppointments as StaffAppointment[];
+      // Always show the day's appointment list (card view) when clicked from calendar
+      setMultipleAppointmentsModal(allAppointments);
+      setMultipleAppointmentsDate(appointment.appointmentDate);
+    } else {
+      // Single appointment from list - show modal
+      setSelectedAppointment(appointment as StaffAppointment);
+      setModalVisible(true);
+    }
   }, []);
 
   const handleAppointmentAction = useCallback(async (action: string, appointment: any) => {
@@ -389,11 +403,46 @@ export default function StaffAppointmentScreen() {
         </View>
       </View>
 
+      {/* Multiple Appointments Modal */}
+      <MultipleAppointmentsModal
+        visible={multipleAppointmentsModal !== null}
+        appointments={multipleAppointmentsModal as any}
+        date={multipleAppointmentsDate}
+        onClose={() => {
+          setMultipleAppointmentsModal(null);
+          setMultipleAppointmentsDate(null);
+          setCalendarModalState(null);
+        }}
+        onAppointmentPress={(apt) => {
+          // Save calendar modal state before opening details
+          if (multipleAppointmentsModal && multipleAppointmentsDate) {
+            setCalendarModalState({
+              appointments: multipleAppointmentsModal,
+              date: multipleAppointmentsDate
+            });
+          }
+          // Hide calendar modal temporarily
+          setMultipleAppointmentsModal(null);
+          setMultipleAppointmentsDate(null);
+          // Show appointment details
+          setSelectedAppointment(apt as StaffAppointment);
+          setModalVisible(true);
+        }}
+      />
+
       {/* Appointment Details Modal */}
       <AppointmentDetailsModal
         appointment={selectedAppointment}
         visible={modalVisible}
-        onClose={handleCloseModal}
+        onClose={() => {
+          handleCloseModal();
+          // If we came from calendar modal, restore it
+          if (calendarModalState) {
+            setMultipleAppointmentsModal(calendarModalState.appointments);
+            setMultipleAppointmentsDate(calendarModalState.date);
+            setCalendarModalState(null);
+          }
+        }}
         onStatusUpdate={handleStatusUpdate}
         isUpdatingStatus={isUpdatingStatus}
       />

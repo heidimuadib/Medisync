@@ -96,15 +96,9 @@ export default function AppointmentsScreen() {
       const allAppointments = (appointment as any)._allAppointments as DoctorAppointment[];
       const appointmentCount = allAppointments.length;
 
-      if (appointmentCount === 1) {
-        // Single appointment - show details modal
-        setSelectedAppointment(allAppointments[0]);
-        setModalVisible(true);
-      } else {
-        // Multiple appointments - show enhanced modal
-        setMultipleAppointmentsModal(allAppointments);
-        setMultipleAppointmentsDate(doctorAppointment.appointmentDate);
-      }
+      // Always show the day's appointment list (card view) when clicked from calendar
+      setMultipleAppointmentsModal(allAppointments);
+      setMultipleAppointmentsDate(doctorAppointment.appointmentDate);
     } else {
       // Single appointment from list - show modal
       setSelectedAppointment(doctorAppointment);

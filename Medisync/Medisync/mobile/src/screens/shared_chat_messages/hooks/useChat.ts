@@ -268,18 +268,14 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	useEffect(() => {
 		if (!contact?.id || !roomId) return;
 
-		// Clear messages when selectedStaff changes (for doctors)
-		if (user?.role === 'DOCTOR') {
-			// Clear messages and cache when staff changes
-			setMessages([]);
-			sessionMessageCache.delete(roomId);
-			setHasLoadedOnce(false);
+		// CRITICAL: Clear messages state and session cache whenever contact or room changes.
+		// This prevents "UI leakage" where old messages from a previous chat briefly show for a new contact.
+		setMessages([]);
+		if (roomId) sessionMessageCache.delete(roomId);
+		setHasLoadedOnce(false);
 
-			// Force a refresh of the contacts list to get updated last messages
-			invalidateContactsCache();
-
-
-		}
+		// Force a refresh of the contacts list to update tallies and metadata
+		invalidateContactsCache();
 
 		// Hydrate from cache if available and if we don't have a staff filter
 		// We don't use cache when staff is selected to always get fresh data
