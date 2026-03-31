@@ -141,7 +141,11 @@ router.get('/conversations', protect, async (req, res) => {
 
     // Different logic for different user roles
     if (userRole === 'STAFF') {
-      // STAFF: Only see patients, never doctors - find patients who have messages with this staff
+      // Resolve assigned doctor for this staff member
+      const staffInfo = await pool.query('SELECT assigned_doctor_id FROM staff WHERE user_id = $1', [userId]);
+      const assignedDoctorUserId = staffInfo.rows[0]?.assigned_doctor_id;
+
+      // STAFF: See patient conversations involving (Me OR My Doctor)
       const { rows } = await pool.query(`
         SELECT
           u.id,
@@ -161,21 +165,16 @@ router.get('/conversations', protect, async (req, res) => {
           COALESCE(un.unread_count, 0)::int AS "unreadCount"
         FROM users u
         JOIN patients p ON u.id = p.user_id AND p.relationship_to_user = 'SELF'
-        -- Latest message between this staff and patient (direct or via staff)
+        -- Latest message involving this patient AND (Me OR My Doctor)
         LEFT JOIN LATERAL (
-          SELECT m2.content, m2.image_url, m2.video_url, m2.file_url, m2.audio_url, m2.created_at, m2.sender_id, m2.sent_via_staff_id, m2.image_url as "lastMessageImageUrl", m2.file_url as "lastMessageFileUrl", m2.audio_url as "lastMessageAudioUrl"
+          SELECT m2.content, m2.image_url, m2.video_url, m2.file_url, m2.audio_url, m2.created_at, m2.sender_id, m2.sent_via_staff_id
           FROM messages m2
+          JOIN message_recipients mr2 ON m2.id = mr2.message_id
           WHERE
-            EXISTS (
-              SELECT 1 FROM message_recipients mrp2
-              WHERE mrp2.message_id = m2.id AND mrp2.user_id = u.id
-            )
+            (m2.sender_id = u.id OR mr2.user_id = u.id)
             AND (
-              EXISTS (
-                SELECT 1 FROM message_recipients mrs2
-                WHERE mrs2.message_id = m2.id AND mrs2.user_id = $1
-              )
-              OR m2.sent_via_staff_id = $1
+              m2.sender_id = $1 OR mr2.user_id = $1 OR m2.sent_via_staff_id = $1
+              OR ($2::uuid IS NOT NULL AND (m2.sender_id = $2 OR mr2.user_id = $2))
             )
             AND NOT EXISTS (
               SELECT 1 FROM message_recipients mrdel
@@ -184,13 +183,11 @@ router.get('/conversations', protect, async (req, res) => {
           ORDER BY m2.created_at DESC
           LIMIT 1
         ) lm ON TRUE
-        -- Unread count of messages relevant to this staff–patient pair
-        -- Count messages addressed to ANY staff or involving this staff that are still unread by SOME team member
+        -- Unread count: messages from patient that NO team member has read yet
         LEFT JOIN LATERAL (
-          SELECT COUNT(*)::int AS unread_count
+          SELECT COUNT(DISTINCT m3.id)::int AS unread_count
           FROM messages m3
           WHERE m3.sender_id = u.id
-          -- SHARED READ Logic: Message from patient is unread if NO team member (Staff or Doctor) has read it yet.
           AND NOT EXISTS (
              SELECT 1 FROM message_recipients mrt
              JOIN users ut ON mrt.user_id = ut.id
@@ -202,25 +199,16 @@ router.get('/conversations', protect, async (req, res) => {
 
         WHERE u.role = 'PATIENT' AND u.is_active = true
           AND EXISTS (
-            SELECT 1
-            FROM messages m
-            WHERE
-              EXISTS (
-                SELECT 1 FROM message_recipients mrp
-                WHERE mrp.message_id = m.id AND mrp.user_id = u.id
-              )
-              AND (
-                -- Show if ANY staff member is involved (recipient or sender via staff)
-                EXISTS (
-                  SELECT 1 FROM message_recipients mrs_any
-                  JOIN users u_staff ON mrs_any.user_id = u_staff.id
-                  WHERE mrs_any.message_id = m.id AND u_staff.role = 'STAFF'
-                )
-                OR m.sent_via_staff_id IS NOT NULL
-              )
+             SELECT 1 FROM messages m4
+             JOIN message_recipients mr4 ON m4.id = mr4.message_id
+             WHERE (m4.sender_id = u.id OR mr4.user_id = u.id)
+             AND (
+               m4.sender_id = $1 OR mr4.user_id = $1 OR m4.sent_via_staff_id = $1 
+               OR ($2::uuid IS NOT NULL AND (m4.sender_id = $2 OR mr4.user_id = $2))
+             )
           )
         ORDER BY lm.created_at DESC NULLS LAST, p.first_name ASC
-      `, [userId]);
+      `, [userId, assignedDoctorUserId || null]);
 
       return res.json(rows);
     }

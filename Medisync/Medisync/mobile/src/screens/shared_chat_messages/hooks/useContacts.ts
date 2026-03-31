@@ -12,14 +12,14 @@ export function useContacts(options: ContactsFetchOptions) {
 	const { socket } = useSocket();
 	const { user } = useAuth();
 
-	const [contacts, setContacts] = useState<Contact[]>([]);
-	const contactsRef = useRef<Contact[]>([]);
+	const [contacts, setContacts] = useState<Contact[]>(preloadedData?.contacts || []);
+	const contactsRef = useRef<Contact[]>(preloadedData?.contacts || []);
 
 	useEffect(() => {
 		contactsRef.current = contacts;
 	}, [contacts]);
-	const [conversations, setConversations] = useState<Contact[]>([]);
-	const [loading, setLoading] = useState(true);
+	const [conversations, setConversations] = useState<Contact[]>(preloadedData?.conversations || []);
+	const [loading, setLoading] = useState(!preloadedData);
 	const [searchQuery, setSearchQuery] = useState('');
 	const [internalActiveChatId, setInternalActiveChatId] = useState<string | null>(options.activeChatId || null);
 	const internalActiveChatRef = useRef<string | null>(options.activeChatId || null);
@@ -133,6 +133,11 @@ export function useContacts(options: ContactsFetchOptions) {
 			};
 			setContacts(prev => mergeLists(prev, res.contacts));
 			setConversations(prev => mergeLists(prev, res.conversations));
+			// 💡 Optimization: Persist this fetch result as the new global preload
+			// so that subsequent mounts (back navigation) are INSTANT.
+			if (res && (res.contacts.length > 0 || res.conversations.length > 0)) {
+				preloadedData = res;
+			}
 		} catch (error) {
 			// Don't clear existing data on error - keep the previous data
 			// This prevents the UI from becoming empty on network errors

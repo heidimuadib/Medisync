@@ -258,7 +258,12 @@ export const getMessages = async (req: Request, res: Response) => {
         `;
         queryParams = [currentUserId, targetUserId, maxLimit, offset, sentViaStaffId];
       } else if (currentUserRole === 'STAFF') {
-        // Staff viewing messages with a patient
+        // Resolve assigned doctor for this staff member
+        const staffInfo = await pool.query('SELECT assigned_doctor_id FROM staff WHERE user_id = $1', [currentUserId]);
+        const assignedDoctorUserId = staffInfo.rows[0]?.assigned_doctor_id;
+
+        // Staff viewing messages with a patient:
+        // They should see ANY message between this patient ($2) AND (Me ($1) OR My Doctor)
         query = `
           SELECT DISTINCT
             m.id,
@@ -291,24 +296,24 @@ export const getMessages = async (req: Request, res: Response) => {
           LEFT JOIN staff s_sender ON u_sender.id = s_sender.user_id AND u_sender.role = 'STAFF'
           LEFT JOIN message_recipients mr_staff ON mr_staff.message_id = m.id AND mr_staff.user_id = $1
           WHERE (
-            -- Get all messages where staff is a recipient AND patient is also a recipient
-            mr.user_id IN ($1, $2)
-            AND EXISTS (
-              SELECT 1 FROM message_recipients mr_check
-              WHERE mr_check.message_id = m.id 
-              AND mr_check.user_id = $1
+            -- Message involves the target patient (as sender or recipient)
+            (m.sender_id = $2 OR mr.user_id = $2)
+            AND (
+              -- AND Message involves the staff (as sender or recipient)
+              (m.sender_id = $1 OR mr.user_id = $1)
+              OR 
+              -- OR Message involves the doctor (as sender or recipient) if staff is assigned to one
+              ($5::uuid IS NOT NULL AND (m.sender_id = $5 OR mr.user_id = $5))
+              OR
+              -- OR Message was sent via this staff member
+              (m.sent_via_staff_id = $1)
             )
-            AND EXISTS (
-              SELECT 1 FROM message_recipients mr_check2
-              WHERE mr_check2.message_id = m.id 
-              AND mr_check2.user_id = $2
-            )
-            AND (mr_staff.is_deleted = false OR mr_staff.is_deleted IS NULL)
           )
+          AND (mr_staff.is_deleted = false OR mr_staff.is_deleted IS NULL OR mr_staff.id IS NULL)
           ORDER BY m.created_at DESC
           LIMIT $3 OFFSET $4
         `;
-        queryParams = [currentUserId, targetUserId, maxLimit, offset];
+        queryParams = [currentUserId, targetUserId, maxLimit, offset, assignedDoctorUserId || null];
       } else if (currentUserRole === 'DOCTOR' && sentViaStaffId) {
         // Doctor viewing messages of an assigned staff member
         query = `
@@ -717,26 +722,49 @@ export const sendMessage = async (req: Request, res: Response) => {
           });
         }
 
-        // For staff↔patient conversations, always include the doctor
-        // This ensures doctor can see all messages in staff conversations
+        // ➕ TEAM SYNC: In Medisync, Staff and Doctors work as a team for each patient.
+        
+        // 1. For staff↔patient conversations, always include the doctor assigned to that staff
         if ((senderRole === 'STAFF' && receiverRole === 'PATIENT') ||
           (senderRole === 'PATIENT' && receiverRole === 'STAFF')) {
-          // Find the doctor associated with this staff
-          const doctorQuery = await client.query(`
-            SELECT DISTINCT u.id
-            FROM users u
-            WHERE u.role = 'DOCTOR'
-            LIMIT 1  -- For now, just get first doctor (you might want to link staff to specific doctors)
-          `);
-
-          if (doctorQuery.rows.length > 0) {
-            const doctorId = doctorQuery.rows[0].id;
-            // Only add if not already in recipients
+          const staffUserId = senderRole === 'STAFF' ? senderId : receiverId;
+          // Find the doctor assigned to this staff member
+          const staffWithDoctorRes = await client.query(`
+            SELECT assigned_doctor_id FROM staff WHERE user_id = $1
+          `, [staffUserId]);
+          
+          const doctorId = staffWithDoctorRes.rows[0]?.assigned_doctor_id;
+          if (doctorId) {
             if (!recipients.some(r => r.user_id === doctorId)) {
               recipients.push({
                 user_id: doctorId,
                 role: 'DOCTOR',
-                is_read: isTeamOutgoing // If staff is sending to patient, doctor sees it as "read"
+                is_read: isTeamOutgoing
+              });
+            }
+          } else {
+            // Fallback: If no assigned doctor, find any doctor (legacy behavior)
+            const fallbackDoctorRes = await client.query(`SELECT id FROM users WHERE role = 'DOCTOR' LIMIT 1`);
+            if (fallbackDoctorRes.rowCount && fallbackDoctorRes.rowCount > 0 && !recipients.some(r => r.user_id === fallbackDoctorRes.rows[0].id)) {
+              recipients.push({ user_id: fallbackDoctorRes.rows[0].id, role: 'DOCTOR', is_read: isTeamOutgoing });
+            }
+          }
+        }
+
+        // 2. For doctor↔patient conversations, always include ALL staff assigned to that doctor
+        if ((senderRole === 'DOCTOR' && receiverRole === 'PATIENT') ||
+          (senderRole === 'PATIENT' && receiverRole === 'DOCTOR')) {
+          const doctorUserId = senderRole === 'DOCTOR' ? senderId : receiverId;
+          const staffQuery = await client.query(`
+            SELECT user_id FROM staff WHERE assigned_doctor_id = $1
+          `, [doctorUserId]);
+          
+          for (const row of staffQuery.rows) {
+            if (!recipients.some(r => r.user_id === row.user_id)) {
+              recipients.push({
+                user_id: row.user_id,
+                role: 'STAFF',
+                is_read: isTeamOutgoing
               });
             }
           }
