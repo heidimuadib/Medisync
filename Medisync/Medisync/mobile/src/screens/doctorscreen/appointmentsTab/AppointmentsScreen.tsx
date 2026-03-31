@@ -92,16 +92,21 @@ export default function AppointmentsScreen() {
     // Check if this is a calendar day click (has appointments)
     if (appointment.appointmentDate) {
       const aptDate = appointment.appointmentDate;
-      // Switch to card view and filter by that specific date
-      setFilters(prev => ({
-        ...prev,
-        dateFrom: aptDate,
-        dateTo: aptDate,
-        status: undefined
-      }));
-      setViewMode('card');
+      const appointmentsOnDay = appointments.filter(a => a.appointmentDate === aptDate);
+      
+      if (appointmentsOnDay.length > 1) {
+        setMultipleAppointmentsModal(appointmentsOnDay);
+        setMultipleAppointmentsDate(aptDate);
+      } else if (appointmentsOnDay.length === 1) {
+        setSelectedAppointment(appointmentsOnDay[0] as DoctorAppointment);
+        setModalVisible(true);
+      }
+    } else {
+      // Normal single appointment press from list
+      setSelectedAppointment(appointment as DoctorAppointment);
+      setModalVisible(true);
     }
-  }, []);
+  }, [appointments]);
 
   const handleAppointmentAction = useCallback((action: string, appointment: BaseAppointment) => {
     const doctorAppointment = appointment as DoctorAppointment;

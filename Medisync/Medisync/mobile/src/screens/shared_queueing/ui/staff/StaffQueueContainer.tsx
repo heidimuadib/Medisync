@@ -359,19 +359,7 @@ export default function StaffQueueContainer() {
 
             {/* ── Stat Cards ── */}
             <View style={styles.statsRow}>
-              <StatCard
-                icon={<Activity size={12} strokeWidth={2.5} {...{ color: BRAND.indigo } as any} />}
-                count={stats.active || (stats.waiting + stats.arrived + stats.calling + stats.serving) || 0}
-                label="Active"
-                iconBg={BRAND.indigoLight}
-                iconColor={BRAND.indigo}
-                countColor={BRAND.indigo}
-                onPress={() => {
-                   setStatusFilter(null);
-                   setActiveTab('active');
-                }}
-                isActive={statusFilter === null && activeTab === 'active'}
-              />
+
               <StatCard
                 icon={<Users size={12} strokeWidth={2.5} {...{ color: BRAND.indigo } as any} />}
                 count={stats.total || 0}
