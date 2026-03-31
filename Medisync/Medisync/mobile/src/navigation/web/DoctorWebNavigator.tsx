@@ -330,11 +330,7 @@ function NavigatorInner() {
 }
 
 export default function DoctorWebNavigator() {
-  return (
-    <WebNavProvider>
-      <NavigatorInner />
-    </WebNavProvider>
-  );
+  return <NavigatorInner />;
 }
 
 const styles = StyleSheet.create({

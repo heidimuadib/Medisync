@@ -268,7 +268,7 @@ export default function CallLayout(props: Props) {
                     {isEnding ? 'Call Ended' : (!remoteStream ? (callType === 'video' ? 'Connecting secure video...' : 'Connecting secure audio...') : `Voice Call with ${participantName}`)}
                   </Text>
                   <Text style={styles.noVideoSubText}>
-                    {isEnding ? 'Closing session...' : (!remoteStream ? 'Searching for stable connection' : 'Camera is disabled for this session')}
+                    {isEnding ? 'Closing session...' : (!remoteStream ? 'Establishing connection...' : 'Camera is disabled for this session')}
                   </Text>
                   {remoteMuted && (
                     <View style={styles.remoteMuteIndicator}>

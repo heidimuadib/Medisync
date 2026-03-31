@@ -345,28 +345,7 @@ export default function registerSocketHandlers(io: Server) {
             });
           }
 
-          // For staff↔patient conversations, always include ALL doctors
-          if ((senderRole === 'STAFF' && receiverRole === 'PATIENT') ||
-            (senderRole === 'PATIENT' && receiverRole === 'STAFF')) {
-
-            console.log('👨‍⚕️ Staff-Patient conversation detected, adding ALL doctors as recipients');
-            const doctorsQuery = await client.query(`
-              SELECT u.id
-              FROM users u
-              WHERE u.role = 'DOCTOR' AND u.is_active = true
-            `);
-
-            for (const doc of doctorsQuery.rows) {
-              const doctorId = doc.id;
-              if (!recipients.some(r => r.user_id === doctorId)) {
-                recipients.push({
-                  user_id: doctorId,
-                  role: 'DOCTOR',
-                  is_read: isTeamOutgoing // If team is sending, it's read for all team
-                });
-              }
-            }
-          }
+          // TEAM SYNC read-marking logic starts below...
 
           console.log('👥 Recipients to insert:', recipients);
 

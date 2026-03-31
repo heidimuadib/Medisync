@@ -336,11 +336,7 @@ function NavigatorInner() {
 }
 
 export default function StaffWebNavigator() {
-  return (
-    <WebNavProvider>
-      <NavigatorInner />
-    </WebNavProvider>
-  );
+  return <NavigatorInner />;
 }
 
 const styles = StyleSheet.create({

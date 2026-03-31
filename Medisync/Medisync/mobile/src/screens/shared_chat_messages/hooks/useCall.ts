@@ -174,9 +174,11 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
 
   const onRemoteStreamCallback = useCallback((stream: any) => {
     console.log('[useCall] onRemoteStreamCallback. StreamID:', stream?.id);
-    if (!startTime) setStartTime(Date.now());
+    // 🔑 Only start the timer NOW — when we actually have a media connection.
+    // This prevents the timer from running while the call is still "Connecting...".
+    setStartTime(Date.now());
     setInCall(true);
-  }, [startTime]);
+  }, []);
 
   const onRemoteTrackStateChangeCallback = useCallback((data: { type: 'audio' | 'video'; enabled: boolean }) => {
     console.log('[useCall] onRemoteTrackStateChange:', data);
@@ -323,11 +325,8 @@ export function useCall({ socket, userId, targetId, initialOffer, initialType = 
     }
   }, [socket, targetId, initialOffer, initialType, startAudioSession]);
 
-  useEffect(() => {
-    if (socket && targetId && initialOffer && inCall && !startTime) {
-      setStartTime(Date.now());
-    }
-  }, [socket, targetId, initialOffer, inCall, startTime]);
+  // REMOVED: Do NOT set startTime on offer receipt.
+  // The timer only starts in onRemoteStreamCallback when media is actually connected.
 
   useEffect(() => {
     if (!initialOffer && targetId && socket && !inCall && !hasAutoDialed.current) {

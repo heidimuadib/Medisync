@@ -83,7 +83,7 @@ export default function StaffCallScreen({ route, navigation }: any) {
     <View style={styles.container}>
       <CallLayout
         participantName={targetName}
-        callStatus={isEnding ? 'Ending...' : (localStream ? 'In Call' : 'Connecting...')}
+        callStatus={isEnding ? 'Ending...' : (remoteStream ? 'In Call' : 'Connecting...')}
         isMuted={isMuted}
         isVideoEnabled={isVideoEnabled}
         isSpeakerOn={isSpeakerOn}
