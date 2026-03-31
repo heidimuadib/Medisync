@@ -11,7 +11,7 @@ try {
   // Library not found
 }
 
-export default function LocalPreview({ stream, muted, videoEnabled = true }: StreamComponentProps) {
+export default function LocalPreview({ stream, muted, videoEnabled = true, trackUpdateTrigger }: StreamComponentProps) {
   const streamId = stream?.id || stream?._id;
   const videoTracks = stream ? stream.getVideoTracks() : [];
   const hasVideoTrack = videoTracks.length > 0 && videoTracks[0].enabled && videoTracks[0].readyState === 'live';

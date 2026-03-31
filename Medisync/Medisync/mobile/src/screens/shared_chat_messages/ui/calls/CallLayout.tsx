@@ -241,7 +241,7 @@ export default function CallLayout(props: Props) {
                   stream={remoteStream}
                   muted={remoteMuted}
                   videoEnabled={remoteVideoEnabled}
-                  key={`remote-view-${trackUpdateTrigger}`}
+                  trackUpdateTrigger={trackUpdateTrigger}
                 />
               )}
 
@@ -320,7 +320,7 @@ export default function CallLayout(props: Props) {
             stream={localStream}
             muted={isMuted}
             videoEnabled={isVideoEnabled}
-            key={`local-view-${trackUpdateTrigger}`}
+            trackUpdateTrigger={trackUpdateTrigger}
           />
         </Animated.View>
       )}

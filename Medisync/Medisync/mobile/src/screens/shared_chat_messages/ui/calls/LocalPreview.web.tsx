@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { StreamComponentProps } from './types';
 
-export default function LocalPreview({ stream, muted, videoEnabled = true }: StreamComponentProps) {
+export default function LocalPreview({ stream, muted, videoEnabled = true, trackUpdateTrigger }: StreamComponentProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -12,7 +12,7 @@ export default function LocalPreview({ stream, muted, videoEnabled = true }: Str
     } else if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-  }, [stream, videoEnabled]);
+  }, [stream, videoEnabled, trackUpdateTrigger]);
 
   if (!stream || !videoEnabled) {
     return (

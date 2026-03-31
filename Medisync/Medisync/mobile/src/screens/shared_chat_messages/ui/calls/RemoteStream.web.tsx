@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StreamComponentProps } from './types';
 
-export default function RemoteStream({ stream, muted, videoEnabled = true }: StreamComponentProps) {
+export default function RemoteStream({ stream, muted, videoEnabled = true, trackUpdateTrigger }: StreamComponentProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isAutoplayMuted, setIsAutoplayMuted] = useState(false);
 
@@ -78,7 +78,7 @@ export default function RemoteStream({ stream, muted, videoEnabled = true }: Str
       videoRef.current.srcObject = null;
       setIsAutoplayMuted(false);
     }
-  }, [stream, videoEnabled]); // Keep videoEnabled in deps to trigger re-check if user interaction state changes or UI needs update
+  }, [stream, videoEnabled, trackUpdateTrigger]); // Keep videoEnabled and trackUpdateTrigger in deps to trigger re-check if user interaction state changes or new tracks are added
 
   // Render the persistent media element regardless of video status to ensure audio tracks play
   const mediaElement = (
