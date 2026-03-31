@@ -20,6 +20,7 @@ import {
 import { useAuthForm } from '../sharedlogic/hooks/useAuthForm';
 import { useAuthActions } from '../sharedlogic/hooks/useAuthActions';
 import { useAuth } from '../../../context/AuthContext';
+import { secureStorage } from '../../../utils/secureStorage';
 
 type RootStackParamList = {
   Login: undefined;
@@ -44,6 +45,21 @@ export default function LoginScreen() {
 
   const passwordRef = useRef<TextInput>(null);
 
+  useEffect(() => {
+    const loadSavedEmail = async () => {
+      try {
+        const savedEmail = await secureStorage.getItem('remember_email');
+        if (savedEmail) {
+          updateField('email', savedEmail);
+          setRememberMe(true);
+        }
+      } catch (error) {
+        console.error('Error loading saved email:', error);
+      }
+    };
+    loadSavedEmail();
+  }, []);
+
   useEffect(() => { console.log('LoginScreen rendered'); }, []);
 
   const handleCloseModal = () => { setShowAccountNotExistsModal(false); setUserEmail(''); };
@@ -57,7 +73,16 @@ export default function LoginScreen() {
   const handleSubmit = async () => {
     const validationError = validateForm();
     if (validationError) { if (!isWeb) Alert.alert('Error', validationError); return; }
-    await handleLogin(getFormData());
+    
+    const success = await handleLogin(getFormData());
+    
+    if (success) {
+      if (rememberMe) {
+        await secureStorage.setItem('remember_email', formState.email);
+      } else {
+        await secureStorage.removeItem('remember_email');
+      }
+    }
   };
 
   const handleNavigate = (screen: keyof RootStackParamList) => {

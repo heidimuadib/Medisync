@@ -8,11 +8,11 @@ export const useAuthActions = () => {
   const [error, setError] = useState('');
   const { login, initiateSignup, verifyEmail, completeSignup, requestPasswordReset } = useAuth();
 
-  const handleLogin = async (data: AuthFormData) => {
+  const handleLogin = async (data: AuthFormData): Promise<boolean> => {
     if (!data.password) {
       const errorMsg = 'Password is required';
       setError(errorMsg);
-      return;
+      return false;
     }
 
     setLoading(true);
@@ -41,6 +41,7 @@ export const useAuthActions = () => {
       console.log('Attempting login with:', data.email);
       await login({ email: data.email, password: data.password });
       console.log('Login successful');
+      return true;
     } catch (error: any) {
       // Deeply extract the best possible error message from Axios for the user and developers
       let extractedError = error?.message;
@@ -64,6 +65,7 @@ export const useAuthActions = () => {
       } else {
         setError(error.message || 'Login failed. Please try again.');
       }
+      return false;
     } finally {
       setLoading(false);
     }
