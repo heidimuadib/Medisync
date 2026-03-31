@@ -55,7 +55,9 @@ const calculateQueueStats = (queue: any[]) => {
     arrived: queue.filter(q => q.status === 'ARRIVED').length,
     calling: queue.filter(q => q.status === 'CALLING').length,
     serving: queue.filter(q => q.status === 'SERVING').length,
+    skipped: queue.filter(q => q.status === 'SKIPPED').length,
     done: queue.filter(q => q.status === 'DONE').length,
+    cancelled: queue.filter(q => q.status === 'CANCELLED').length,
     walkInCount: queue.filter(q => q.queue_type === 'walk-in').length,
     scheduledCount: queue.filter(q => q.queue_type === 'appointment').length,
   };
@@ -1335,7 +1337,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
          WHERE doctor_id = $1
            AND patient_id = $2
            AND queue_date = CURRENT_DATE
-           AND status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')
+           AND status IN ('WAITING','ARRIVED','CALLING','SERVING')
          ORDER BY created_at DESC
          LIMIT 1`,
         [actualDoctorId, patientId]
@@ -1351,7 +1353,7 @@ export const createStaffQueue = async (req: Request, res: Response) => {
          LEFT JOIN users u ON p.user_id = u.id
          WHERE q.doctor_id = $1
            AND q.queue_date = CURRENT_DATE
-           AND q.status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')
+           AND q.status IN ('WAITING','ARRIVED','CALLING','SERVING')
            AND (LOWER(p.email::text) = LOWER($2) OR LOWER(u.email) = LOWER($2))
          ORDER BY q.created_at DESC
          LIMIT 1`,
@@ -1927,6 +1929,82 @@ export const getStaffQueue = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Error fetching staff queue:', error);
     res.status(500).json({ message: 'Failed to fetch staff queue', error: error.message });
+  }
+};
+
+export const rejoinQueue = async (req: Request, res: Response) => {
+  try {
+    const { queueId } = req.params;
+    const userId = (req as any).user?.id;
+
+    if (!queueId) {
+      return res.status(400).json({ message: 'Queue ID is required' });
+    }
+
+    // Get the old entry to copy its details
+    const oldEntryResult = await pool.query(
+      'SELECT doctor_id, patient_id, reason_for_visit, queue_type FROM queue WHERE id = $1',
+      [queueId]
+    );
+
+    if (oldEntryResult.rowCount === 0) {
+      return res.status(404).json({ message: 'Original queue entry not found' });
+    }
+
+    const oldEntry = oldEntryResult.rows[0];
+
+    // Create a NEW entry via the queue service
+    // This will generate a NEW sequential queue number for today
+    const newEntry = await queueService.addPatientToQueue(
+      oldEntry.patient_id,
+      oldEntry.doctor_id,
+      oldEntry.queue_type,
+      oldEntry.reason_for_visit
+    );
+
+    // Track who did the rejoining
+    if (userId) {
+      await pool.query(
+        'UPDATE queue SET created_by_staff_id = $1 WHERE id = $2',
+        [userId, newEntry.id]
+      );
+    }
+
+    // Broadcast the update to the doctor and staff
+    const doctorResult = await pool.query('SELECT user_id FROM doctors WHERE id = $1', [oldEntry.doctor_id]);
+    if (doctorResult.rowCount > 0) {
+      const doctorUserId = doctorResult.rows[0].user_id;
+      
+      // Update the full queue list via helper
+      await broadcastQueueUpdate(doctorUserId);
+      
+      // Broadcast specific join event
+      const patientResult = await pool.query('SELECT first_name, last_name FROM patients WHERE id = $1', [oldEntry.patient_id]);
+      const patientName = patientResult.rows[0] ? `${patientResult.rows[0].first_name} ${patientResult.rows[0].last_name}` : 'Patient';
+      
+      socketService.broadcastPatientJoinedQueue({
+        queueId: newEntry.id,
+        patientId: '', // We don't have user_id here easily, but it's okay for staff view
+        doctorId: doctorUserId,
+        queueNumber: newEntry.queue_number,
+        patientName: patientName,
+        doctorName: '', // Optional
+        queueType: oldEntry.queue_type,
+        status: 'WAITING',
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    res.status(201).json({
+      message: 'Patient successfully rejoined the queue with a new number',
+      queueEntry: newEntry
+    });
+  } catch (error: any) {
+    console.error('[QueueController] rejoinQueue error:', error);
+    res.status(500).json({
+      message: 'Failed to rejoin queue',
+      error: error.message
+    });
   }
 };
 

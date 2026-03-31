@@ -471,6 +471,15 @@ router.post('/staff/queue/:queueId/skip', protect, async (req, res) => {
   }
 });
 
+router.post('/staff/queue/:queueId/rejoin', protect, async (req, res) => {
+  try {
+    const { rejoinQueue } = await import('../modules/queue/queue.controller.js');
+    return await rejoinQueue(req, res);
+  } catch (error: any) {
+    res.status(500).json({ message: 'Failed to rejoin queue', error: error.message });
+  }
+});
+
 router.post('/staff/queue/:queueId/start-consultation', protect, async (req, res) => {
   try {
     const { queueId } = req.params;

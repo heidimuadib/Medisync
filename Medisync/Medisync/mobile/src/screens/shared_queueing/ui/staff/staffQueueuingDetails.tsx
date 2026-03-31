@@ -51,6 +51,7 @@ interface StaffQueueuingDetailsProps {
   onRecallPatient: (queueEntryId: string) => Promise<boolean | void> | void;
   onMarkAsNoShow: (queueEntryId: string) => Promise<boolean | void> | void;
   onRemovePatient: (queueEntryId: string) => void;
+  onRejoinPatient?: (queueEntryId: string) => Promise<boolean | void> | void;
 }
 
 export default function StaffQueueuingDetails({
@@ -63,6 +64,7 @@ export default function StaffQueueuingDetails({
   onRecallPatient,
   onMarkAsNoShow,
   onRemovePatient,
+  onRejoinPatient,
 }: StaffQueueuingDetailsProps) {
   if (!selectedEntry) return null;
 
@@ -161,29 +163,40 @@ export default function StaffQueueuingDetails({
           removeAction,
         ];
       case QueueStatus.SKIPPED:
-        return selectedEntry.wasArrivedBeforeSkip
-          ? [
-              {
-                label: 'Call Patient',
-                icon: 'phone',
-                variant: 'primary',
-                onPress: () => handleAction('call', onCallPatient),
-                isLoading: loadingAction === 'call',
-                isDisabled: !!loadingAction,
-              },
-              removeAction,
-            ]
-          : [
-              {
-                label: 'Mark as Arrived',
-                icon: 'check-circle',
-                variant: 'success',
-                onPress: () => handleAction('arrived', onMarkAsArrived),
-                isLoading: loadingAction === 'arrived',
-                isDisabled: !!loadingAction,
-              },
-              removeAction,
-            ];
+        return [
+          ...(selectedEntry.wasArrivedBeforeSkip
+            ? [
+                {
+                  label: 'Call Patient',
+                  icon: 'phone',
+                  variant: 'primary' as const,
+                  onPress: () => handleAction('call', onCallPatient),
+                  isLoading: loadingAction === 'call',
+                  isDisabled: !!loadingAction,
+                },
+              ]
+            : [
+                {
+                  label: 'Mark as Arrived',
+                  icon: 'check-circle',
+                  variant: 'success' as const,
+                  onPress: () => handleAction('arrived', onMarkAsArrived),
+                  isLoading: loadingAction === 'arrived',
+                  isDisabled: !!loadingAction,
+                },
+              ]),
+          ...(onRejoinPatient ? [
+            {
+              label: 'Rejoin Queue',
+              icon: 'refresh',
+              variant: 'primary' as const,
+              onPress: () => handleAction('rejoin', onRejoinPatient),
+              isLoading: loadingAction === 'rejoin',
+              isDisabled: !!loadingAction,
+            }
+          ] : []),
+          removeAction,
+        ];
       case QueueStatus.ARRIVED:
         return [
           {

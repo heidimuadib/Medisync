@@ -99,13 +99,26 @@ interface StatCardProps {
   iconBg: string;
   iconColor: string;
   countColor: string;
+  onPress?: () => void;
+  isActive?: boolean;
 }
-const StatCard = ({ icon, count, label, iconBg, iconColor, countColor }: StatCardProps) => (
-  <View style={styles.statCard}>
+const StatCard = ({ icon, count, label, iconBg, iconColor, countColor, onPress, isActive }: StatCardProps) => (
+  <TouchableOpacity 
+    style={[
+      styles.statCard, 
+      isActive && { 
+        borderColor: iconColor, 
+        borderWidth: 1.5,
+        backgroundColor: iconBg + '50' // 30% opacity of the light bg
+      }
+    ]} 
+    onPress={onPress}
+    activeOpacity={0.7}
+  >
     <View style={[styles.statIconBox, { backgroundColor: iconBg }]}>{icon}</View>
     <Text style={styles.statCount}>{count}</Text>
     <Text style={styles.statLabel}>{label}</Text>
-  </View>
+  </TouchableOpacity>
 );
 
 /* ── Main Component ─────────────────────────────────────────────── */
@@ -120,6 +133,7 @@ export default function StaffQueueContainer() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<'active' | 'history' | 'consultation'>('active');
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [filterDropdownOpen, setFilterDropdownOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<any>(null);
   const [showEntryModal, setShowEntryModal] = useState(false);
@@ -149,14 +163,23 @@ export default function StaffQueueContainer() {
   const arrived = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.ARRIVED), [queue]);
   const finished = useMemo(() => queue.filter((q: any) => q.status === QueueStatus.DONE), [queue]);
 
-  /* Tab filtered queue */
+  /* Tab or Status filtered queue */
   const filteredQueue = useMemo(() => {
     let filtered = [...queue];
 
+    // Priority: Explicit status filter from clicking a stat card
+    if (statusFilter) {
+      return filtered.filter((e: any) => 
+        String(e.status || '').toUpperCase() === statusFilter.toUpperCase()
+      );
+    }
+
+    // Secondary: Tab-based filtering
     if (activeTab === 'active') {
       filtered = filtered.filter((e: any) => {
         const s = String(e.status || '').toUpperCase();
-        return ['WAITING', 'ARRIVED', 'CALLING', 'SERVING', 'SKIPPED'].includes(s);
+        // Skip NAWC (SKIPPED) entries in the main active view per requirements
+        return ['WAITING', 'ARRIVED', 'CALLING', 'SERVING'].includes(s);
       });
     } else if (activeTab === 'history') {
       filtered = filtered.filter((e: any) => {
@@ -170,7 +193,7 @@ export default function StaffQueueContainer() {
       });
     }
     return filtered;
-  }, [queue, activeTab]);
+  }, [queue, activeTab, statusFilter]);
 
   /* Sorted display queue */
   const displayQueue = useMemo(() => {
@@ -234,6 +257,18 @@ export default function StaffQueueContainer() {
   const handleSkipPatient = useCallback(async (id: string) => {
     try { await queueService.skipPatient(id); await refreshQueue(true); }
     catch (e: any) { Alert.alert('Error', `Failed: ${e.message}`); }
+  }, [refreshQueue]);
+
+  const handleRejoinPatient = useCallback(async (id: string) => {
+    try { 
+      await queueService.rejoinQueue(id); 
+      await refreshQueue(true); 
+      // After rejoining, we might want to switch back to ACTIVE view to see the new entry
+      setStatusFilter(null);
+      setActiveTab('active');
+    } catch (e: any) { 
+      Alert.alert('Error', `Failed to rejoin: ${e.message}`); 
+    }
   }, [refreshQueue]);
 
   const handleFinishConsultation = useCallback(async (id: string) => {
@@ -314,6 +349,8 @@ export default function StaffQueueContainer() {
                 iconBg={BRAND.amberLight}
                 iconColor={BRAND.amber}
                 countColor={BRAND.amber}
+                onPress={() => setStatusFilter(statusFilter === 'WAITING' ? null : 'WAITING')}
+                isActive={statusFilter === 'WAITING'}
               />
               <StatCard
                 icon={<Users size={12} strokeWidth={2.5} {...{ color: BRAND.sky } as any} />}
@@ -322,6 +359,8 @@ export default function StaffQueueContainer() {
                 iconBg={BRAND.skyLight}
                 iconColor={BRAND.sky}
                 countColor={BRAND.sky}
+                onPress={() => setStatusFilter(statusFilter === 'ARRIVED' ? null : 'ARRIVED')}
+                isActive={statusFilter === 'ARRIVED'}
               />
 
               <StatCard
@@ -331,6 +370,8 @@ export default function StaffQueueContainer() {
                 iconBg="#fff7ed"
                 iconColor="#f97316"
                 countColor="#f97316"
+                onPress={() => setStatusFilter(statusFilter === 'SKIPPED' ? null : 'SKIPPED')}
+                isActive={statusFilter === 'SKIPPED'}
               />
               <StatCard
                 icon={<CheckCircle2 size={12} strokeWidth={2.5} {...{ color: BRAND.emerald } as any} />}
@@ -339,6 +380,8 @@ export default function StaffQueueContainer() {
                 iconBg={BRAND.emeraldLight}
                 iconColor={BRAND.emerald}
                 countColor={BRAND.emerald}
+                onPress={() => setStatusFilter(statusFilter === 'DONE' ? null : 'DONE')}
+                isActive={statusFilter === 'DONE'}
               />
               <StatCard
                 icon={<XCircle size={12} strokeWidth={2.5} {...{ color: BRAND.red } as any} />}
@@ -347,6 +390,8 @@ export default function StaffQueueContainer() {
                 iconBg={BRAND.redLight}
                 iconColor={BRAND.red}
                 countColor={BRAND.red}
+                onPress={() => setStatusFilter(statusFilter === 'CANCELLED' ? null : 'CANCELLED')}
+                isActive={statusFilter === 'CANCELLED'}
               />
             </View>
           </View>
@@ -612,6 +657,7 @@ export default function StaffQueueContainer() {
             onRecallPatient={handleRecallPatient}
             onMarkAsNoShow={handleMarkAsNoShow}
             onRemovePatient={handleRemovePatient}
+            onRejoinPatient={handleRejoinPatient}
           />
 
           {/* ── Patient Queue Overlay ── */}

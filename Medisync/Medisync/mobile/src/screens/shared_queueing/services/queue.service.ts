@@ -818,6 +818,27 @@ class QueueService {
     }
   }
 
+
+  // Rejoin queue (SKIPPED → WAITING with NEW number)
+  async rejoinQueue(queueId: string): Promise<{ success: boolean; message?: string; data?: any }> {
+    try {
+      const headers = await getAuthHeaders();
+      const response = await axios.post(
+        `${this.baseUrl}/queue/staff/queue/${queueId}/rejoin`,
+        {},
+        headers
+      );
+
+      return { 
+        success: true, 
+        message: response.data.message || 'Patient successfully rejoined',
+        data: response.data 
+      };
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
   // Start consultation
   async startConsultation(queueId: string): Promise<{ success: boolean; message?: string }> {
     try {
@@ -873,6 +894,7 @@ export const {
   callPatient,
   recallPatient,
   skipPatient,
+  rejoinQueue,
   startConsultation,
   finishConsultation,
   markPatientAsNoShow,
