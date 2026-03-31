@@ -474,7 +474,12 @@ export const getPatientQueueStatus = async (req: Request, res: Response) => {
     // IDENTITY RESOLUTION: Determine whose queue status we are checking.
     // 1. If requester is a PATIENT, they check their own status by default.
     // 2. If requester is STAFF/ADMIN, we MUST have email or patientId to check a patient's status.
-    let lookupUserId = user.role === 'PATIENT' ? user.id : undefined;
+    let lookupUserId = (user.role === 'PATIENT' && !email && !patientId) ? user.id : undefined;
+    
+    if (user.role !== 'PATIENT' && !email && !patientId) {
+      // Staff/Admin checking status without any identifiers - return nothing typical of an empty search
+      return res.status(200).json({ joined: false, message: 'Please provide patient identifiers' });
+    }
     
     // For staff, if email is provided, resolve it to a userId if possible (for registered users)
     if (user.role !== 'PATIENT' && email) {
@@ -597,8 +602,13 @@ export const getPatientQueueList = async (req: Request, res: Response) => {
     const { email, patientId } = req.query;
     
     // For patients, prioritize their own ID. 
-    // For staff, they must provide email or patientId.
-    let lookupUserId = user.role === 'PATIENT' ? user.id : undefined;
+    // For staff, they MUST provide email or patientId.
+    let lookupUserId = (user.role === 'PATIENT' && !email && !patientId) ? user.id : undefined;
+    
+    if (user.role !== 'PATIENT' && !email && !patientId) {
+       // Staff checking list without patient ID/Email - return empty
+       return res.status(200).json({ joined: false, queue: [], message: 'Please provide patient identifiers' });
+    }
     
     if (!lookupUserId && email) {
       const userByEmail = await pool.query(
@@ -1111,8 +1121,10 @@ export const createStaffQueue = async (req: Request, res: Response) => {
         }
 
         // PRIORITY 4: Robust De-duplication Fallback (Name + DOB)
-        // If no email match, check if a patient with same name and DOB already exists
-        if (!patientId && primary_first_name && primary_last_name && primary_dob) {
+        // If no email match, check if a patient with same name and DOB already exists.
+        // DANGER: Only match if the DOB is NOT our placeholder '1900-01-01'.
+        // If staff didn't enter a DOB, we should NOT auto-match based on name alone.
+        if (!patientId && primary_first_name && primary_last_name && primary_dob && primary_dob !== '1900-01-01') {
           console.log('[createStaffQueue] Checking name+DOB fallback for:', primary_first_name, primary_last_name, primary_dob);
           const robustMatchRes = await pool.query(
             `SELECT id, user_id FROM patients 
@@ -1315,17 +1327,20 @@ export const createStaffQueue = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Doctor ID not found' });
     }
     // Before creating a new queue entry, check if patient is already in today's queue for this doctor
-    // Check 1: by exact patient_id
-    const existingQueueRes = await pool.query(
-      `SELECT * FROM queue
-       WHERE doctor_id = $1
-         AND patient_id = $2
-         AND queue_date = CURRENT_DATE
-         AND status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')
-       ORDER BY created_at DESC
-       LIMIT 1`,
-      [actualDoctorId, patientId]
-    );
+    // Check 1: by exact patient_id (Only check if patientId is valid to avoid broad NULL matches)
+    let existingQueueRes: any = { rowCount: 0, rows: [] };
+    if (patientId) {
+      existingQueueRes = await pool.query(
+        `SELECT * FROM queue
+         WHERE doctor_id = $1
+           AND patient_id = $2
+           AND queue_date = CURRENT_DATE
+           AND status IN ('WAITING','ARRIVED','CALLING','SERVING','SKIPPED')
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [actualDoctorId, patientId]
+      );
+    }
 
     // Check 2: by email (case-insensitive) — catches cases where patient_id differs but same person
     let existingByEmailRes: any = { rowCount: 0, rows: [] };

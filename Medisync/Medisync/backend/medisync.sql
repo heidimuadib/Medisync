@@ -625,33 +625,19 @@ CREATE INDEX idx_queue_type ON queue(queue_type);
 CREATE INDEX idx_queue_appointment_id ON queue(appointment_id);
 
 -- Function to generate next queue number for a doctor on a specific date
--- This function handles gaps in the sequence for the unified queue table
+-- This function ensures sequential numbering by taking MAX + 1.
+-- It avoids "filling gaps" (e.g., if #1 is deleted, it won't reuse 1) as that is confusing for staff.
 CREATE OR REPLACE FUNCTION get_next_queue_number(doctor_uuid UUID, queue_date_param DATE)
 RETURNS INT AS $$
 DECLARE
-    next_number INT;
     max_number INT;
 BEGIN
-    -- Get the maximum queue number from the unified queue table
     SELECT COALESCE(MAX(queue_number), 0)
     INTO max_number
     FROM queue 
     WHERE doctor_id = doctor_uuid AND queue_date = queue_date_param;
     
-    -- Find the first available number starting from 1
-    next_number := 1;
-    
-    -- Check if number 1 is available
-    WHILE EXISTS (
-        SELECT 1 FROM queue 
-        WHERE doctor_id = doctor_uuid 
-        AND queue_date = queue_date_param 
-        AND queue_number = next_number
-    ) LOOP
-        next_number := next_number + 1;
-    END LOOP;
-    
-    RETURN next_number;
+    RETURN max_number + 1;
 END;
 $$ LANGUAGE plpgsql;
 

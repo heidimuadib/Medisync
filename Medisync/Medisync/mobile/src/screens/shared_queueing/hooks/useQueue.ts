@@ -413,6 +413,15 @@ export const usePatientQueue = (
   // Socket/interval: always ignore old/stale changes
   useEffect(() => { 
     if (initialLoad) {
+      // PROACTIVELY SKIP FETCH if we have NO identifiers and NO data yet.
+      // This usually happens when staff is in 'forms' mode for a new patient.
+      // Fetching without identifiers leads to falling back to the STAFF'S OWN ID in the backend.
+      const hasIdentifiers = !!(patientEmail || patientId || firstName || lastName);
+      if (!hasIdentifiers && !useGlobalContext) {
+        console.log('[usePatientQueue] Skipping initial load - no identifiers provided for patient');
+        return;
+      }
+
       // If we already have data from context, we can skip the initial visible loader refresh
       const shouldSilentRefresh = useGlobalContext && context.patientData?.queue?.length > 0;
       refreshQueue(shouldSilentRefresh); 
