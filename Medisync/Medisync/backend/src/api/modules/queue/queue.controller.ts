@@ -1953,6 +1953,12 @@ export const rejoinQueue = async (req: Request, res: Response) => {
 
     const oldEntry = oldEntryResult.rows[0];
 
+    // Mark the original SKIPPED entry as REJOINED (removes from NAWC stats, but keeps the record)
+    await pool.query(
+      'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2',
+      ['REJOINED', queueId]
+    );
+
     // Create a NEW entry via the queue service
     // This will generate a NEW sequential queue number for today
     const newEntry = await queueService.addPatientToQueue(
