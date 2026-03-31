@@ -343,8 +343,18 @@ export default function StaffQueueContainer() {
             {/* ── Stat Cards ── */}
             <View style={styles.statsRow}>
               <StatCard
+                icon={<Users size={12} strokeWidth={2.5} {...{ color: BRAND.indigo } as any} />}
+                count={stats.total || 0}
+                label="All Today"
+                iconBg={BRAND.indigoLight}
+                iconColor={BRAND.indigo}
+                countColor={BRAND.indigo}
+                onPress={() => setStatusFilter(null)}
+                isActive={statusFilter === null}
+              />
+              <StatCard
                 icon={<Clock size={12} strokeWidth={2.5} {...{ color: BRAND.amber } as any} />}
-                count={waiting.length}
+                count={stats.waiting || 0}
                 label="on queue"
                 iconBg={BRAND.amberLight}
                 iconColor={BRAND.amber}
@@ -354,7 +364,7 @@ export default function StaffQueueContainer() {
               />
               <StatCard
                 icon={<Users size={12} strokeWidth={2.5} {...{ color: BRAND.sky } as any} />}
-                count={arrived.length}
+                count={stats.arrived || 0}
                 label="Arrived"
                 iconBg={BRAND.skyLight}
                 iconColor={BRAND.sky}
@@ -365,7 +375,7 @@ export default function StaffQueueContainer() {
 
               <StatCard
                 icon={<SkipForward size={12} strokeWidth={2.5} {...{ color: "#f97316" } as any} />}
-                count={skipped.length}
+                count={stats.skipped || 0}
                 label="NAWC"
                 iconBg="#fff7ed"
                 iconColor="#f97316"
@@ -375,7 +385,7 @@ export default function StaffQueueContainer() {
               />
               <StatCard
                 icon={<CheckCircle2 size={12} strokeWidth={2.5} {...{ color: BRAND.emerald } as any} />}
-                count={finished.length}
+                count={stats.done || 0}
                 label="Done"
                 iconBg={BRAND.emeraldLight}
                 iconColor={BRAND.emerald}

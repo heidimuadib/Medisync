@@ -1953,10 +1953,11 @@ export const rejoinQueue = async (req: Request, res: Response) => {
 
     const oldEntry = oldEntryResult.rows[0];
 
-    // Mark the original SKIPPED entry as REJOINED (removes from NAWC stats, but keeps the record)
+    // Mark the original SKIPPED entry as CANCELLED (removes from NAWC stats)
+    // We use 'CANCELLED' because 'REJOINED' is not in the queue_status enum
     await pool.query(
       'UPDATE queue SET status = $1, updated_at = NOW() WHERE id = $2',
-      ['REJOINED', queueId]
+      ['CANCELLED', queueId]
     );
 
     // Create a NEW entry via the queue service
