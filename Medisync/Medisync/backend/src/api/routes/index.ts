@@ -406,29 +406,43 @@ router.get('/conversations', protect, async (req, res) => {
             m.file_url,
             m.audio_url,
             m.created_at,
-            -- Determine the "Team Partner" (always STAFF if involved, or the other side)
+            m.sent_via_staff_id,
+            u_sender.role as sender_role,
+            -- Robust Partner ID calculation for Patients
             CASE 
-              WHEN m.sender_id != $1 THEN COALESCE(m.sent_via_staff_id, m.sender_id)
+              -- 1. If I received the message, the partner is either the staff who sent it 
+              --    on behalf of a doctor, or the sender themselves (if they are Staff/Doctor).
+              WHEN m.sender_id != $1 THEN 
+                COALESCE(
+                  (SELECT u_staff.id FROM users u_staff WHERE u_staff.id = m.sent_via_staff_id AND u_staff.role = 'STAFF'),
+                  (SELECT u_sender_check.id FROM users u_sender_check WHERE u_sender_check.id = m.sender_id AND u_sender_check.role IN ('STAFF', 'DOCTOR')),
+                  m.sender_id -- Fallback
+                )
+              -- 2. If I sent the message, the partner is the Staff or Doctor I sent it to.
               ELSE (
                 SELECT mr_o.user_id 
                 FROM message_recipients mr_o 
+                JOIN users u_o ON mr_o.user_id = u_o.id
                 WHERE mr_o.message_id = m.id 
                 AND mr_o.user_id != $1
-                AND mr_o.role IN ('STAFF', 'DOCTOR')
-                ORDER BY CASE WHEN mr_o.role = 'STAFF' THEN 1 ELSE 2 END
+                AND u_o.role IN ('STAFF', 'DOCTOR')
+                ORDER BY CASE WHEN u_o.role = 'STAFF' THEN 1 ELSE 2 END
                 LIMIT 1
               )
             END AS partner_id
           FROM messages m
           JOIN message_recipients mr_me ON m.id = mr_me.message_id
+          JOIN users u_sender ON m.sender_id = u_sender.id
           WHERE (m.sender_id = $1 OR mr_me.user_id = $1)
             AND (mr_me.is_deleted = false OR mr_me.is_deleted IS NULL)
         ),
         conversation_latest_msg AS (
+          -- Extract the ONE latest message per distinct staff/doctor partner
           SELECT DISTINCT ON (partner_id)
             partner_id,
             id as message_id,
             sender_id,
+            sender_role,
             content,
             image_url,
             video_url,
@@ -436,6 +450,7 @@ router.get('/conversations', protect, async (req, res) => {
             audio_url,
             created_at
           FROM recent_messages
+          WHERE partner_id IS NOT NULL AND partner_id != $1 -- CRITICAL: Never chat with yourself
           ORDER BY partner_id, created_at DESC
         )
         SELECT
@@ -465,12 +480,13 @@ router.get('/conversations', protect, async (req, res) => {
           clm.audio_url AS "lastMessageAudioUrl",
           clm.created_at AS "lastMessageTime",
           clm.sender_id AS "lastMessageSenderId",
+          clm.sender_role AS "lastMessageSenderRole",
           COALESCE(un.unread_count, 0)::int AS "unreadCount"
         FROM conversation_latest_msg clm
         JOIN users u ON clm.partner_id = u.id
         LEFT JOIN staff s ON u.id = s.user_id AND u.role = 'STAFF'
         LEFT JOIN doctors d ON u.id = d.user_id AND u.role = 'DOCTOR'
-        -- Compute unread count specifically for this conversation partner chain
+        -- Compute unread count specifically for this conversation partner
         LEFT JOIN LATERAL (
           SELECT COUNT(*)::int AS unread_count
           FROM messages m3
@@ -478,7 +494,8 @@ router.get('/conversations', protect, async (req, res) => {
           WHERE mr3.user_id = $1
             AND mr3.is_read = false
             AND (mr3.is_deleted = false OR mr3.is_deleted IS NULL)
-            AND COALESCE(m3.sent_via_staff_id, m3.sender_id) = clm.partner_id
+            -- Match messages from this partner (either sent by them or via them)
+            AND (m3.sender_id = clm.partner_id OR m3.sent_via_staff_id = clm.partner_id)
         ) un ON TRUE
         WHERE (u.role = 'STAFF' OR u.role = 'DOCTOR')
         ORDER BY clm.created_at DESC

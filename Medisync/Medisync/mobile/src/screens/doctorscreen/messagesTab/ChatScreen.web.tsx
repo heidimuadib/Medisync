@@ -85,6 +85,14 @@ export default function ChatScreen({ onChatModeChange }: Props) {
     activeChatId: fixedContact?.id
   });
 
+function ChatWindow({ 
+  fixedContact, 
+  selectedStaff, 
+  user,
+  onBack,
+  navigation,
+  ...layoutProps 
+}: any) {
   const {
     messages,
     newMessage,
@@ -95,11 +103,63 @@ export default function ChatScreen({ onChatModeChange }: Props) {
     loadMoreMessages,
     isTyping,
     messagesEndRef,
-    handleTyping,
     sendMessage,
     formatTime,
     formatDate,
   } = useChat(fixedContact, selectedStaff);
+
+  const handleVideoCall = () => {
+    if (fixedContact?.id) {
+      try {
+        navigation.navigate('DoctorCall', {
+          targetId: fixedContact.id,
+          targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim(),
+          type: 'video'
+        });
+      } catch (error) {
+        alert('Call feature is not available on web yet. Please use the mobile app.');
+      }
+    }
+  };
+
+  const handleAudioCall = () => {
+    if (fixedContact?.id) {
+      try {
+        navigation.navigate('DoctorCall', {
+          targetId: fixedContact.id,
+          targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim(),
+          type: 'audio'
+        });
+      } catch (error) {
+        alert('Call feature is not available on web yet. Please use the mobile app.');
+      }
+    }
+  };
+
+  return (
+    <ChatLayout
+      contactName={fixedContact.name || `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim() || 'Unknown'}
+      contactEmail={fixedContact.email}
+      initials={`${fixedContact.first_name?.[0] || ''}${fixedContact.last_name?.[0] || ''}`.toUpperCase()}
+      userId={user?.id}
+      messages={messages}
+      newMessage={newMessage}
+      loading={chatLoading}
+      loadingMore={loadingMore}
+      hasMoreMessages={hasMoreMessages}
+      onLoadMore={loadMoreMessages}
+      isTyping={isTyping}
+      messagesEndRef={messagesEndRef}
+      onBack={onBack}
+      onVideoCall={handleVideoCall}
+      onAudioCall={handleAudioCall}
+      onChangeMessage={setNewMessage}
+      onSend={sendMessage}
+      formatTime={formatTime}
+      formatDate={formatDate}
+    />
+  );
+}
 
   const handleSelect = (contact: any) => {
     setSelectedContact(contact);
@@ -138,36 +198,6 @@ export default function ChatScreen({ onChatModeChange }: Props) {
     }
   };
 
-  const handleVideoCall = () => {
-    if (fixedContact?.id) {
-      try {
-        // @ts-ignore
-        navigation.navigate('DoctorCall', {
-          targetId: fixedContact.id,
-          targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
-          type: 'video'
-        });
-      } catch (error) {
-        alert('Call feature is not available on web yet. Please use the mobile app.');
-      }
-    }
-  };
-
-  const handleAudioCall = () => {
-    if (fixedContact?.id) {
-      try {
-        // @ts-ignore
-        navigation.navigate('DoctorCall', {
-          targetId: fixedContact.id,
-          targetName: `${fixedContact.first_name} ${fixedContact.last_name}`,
-          type: 'audio'
-        });
-      } catch (error) {
-        console.error('[ChatScreen.web] Navigation error:', error);
-        alert('Call feature is not available on web yet. Please use the mobile app.');
-      }
-    }
-  };
 
   // Web layout - can show side-by-side for desktop
   if (isMobile) {
@@ -208,26 +238,13 @@ export default function ChatScreen({ onChatModeChange }: Props) {
           onStaffSelect={handleStaffSelect}
           disabled={!!selectedContact}
         />
-        <ChatLayout
-          contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
-          contactEmail={fixedContact.email}
-          initials={getInitials(fixedContact.first_name, fixedContact.last_name)}
-          userId={user?.id}
-          messages={messages}
-          newMessage={newMessage}
-          loading={chatLoading}
-          loadingMore={loadingMore}
-          hasMoreMessages={hasMoreMessages}
-          onLoadMore={loadMoreMessages}
-          isTyping={isTyping}
-          messagesEndRef={messagesEndRef}
+        <ChatWindow
+          key={fixedContact?.id}
+          fixedContact={fixedContact}
+          selectedStaff={selectedStaff}
+          user={user}
           onBack={handleBack}
-          onVideoCall={handleVideoCall}
-          onAudioCall={handleAudioCall}
-          onChangeMessage={setNewMessage}
-          onSend={sendMessage}
-          formatTime={formatTime}
-          formatDate={formatDate}
+          navigation={navigation}
         />
       </View>
     );
@@ -263,25 +280,12 @@ export default function ChatScreen({ onChatModeChange }: Props) {
       </View>
       <View style={styles.rightPanel}>
         {selectedContact ? (
-          <ChatLayout
-            contactName={`${selectedContact.first_name} ${selectedContact.last_name}`}
-            contactEmail={selectedContact.email}
-            initials={getInitials(selectedContact.first_name, selectedContact.last_name)}
-            userId={user?.id}
-            messages={messages}
-            newMessage={newMessage}
-            loading={chatLoading}
-            loadingMore={loadingMore}
-            hasMoreMessages={hasMoreMessages}
-            onLoadMore={loadMoreMessages}
-            isTyping={isTyping}
-            messagesEndRef={messagesEndRef}
-            onVideoCall={handleVideoCall}
-            onAudioCall={handleAudioCall}
-            onChangeMessage={setNewMessage}
-            onSend={sendMessage}
-            formatTime={formatTime}
-            formatDate={formatDate}
+          <ChatWindow
+            key={fixedContact?.id}
+            fixedContact={selectedContact}
+            selectedStaff={selectedStaff}
+            user={user}
+            navigation={navigation}
           />
         ) : (
           <View style={styles.emptyChat}>

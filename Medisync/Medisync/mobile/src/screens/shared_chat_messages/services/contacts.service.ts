@@ -187,24 +187,36 @@ export async function fetchContactsAndConversations(options: ContactsFetchOption
 		};
 	});
 	// Prefer using backend conversations directly to ensure lastMessage is present
-	const conversationsDirect: Contact[] = (Array.isArray(conversationsRaw) ? conversationsRaw : []).map((row: any) => {
-		const roleFromRaw = String(row.role || 'PATIENT').toUpperCase() as ContactRole;
-		const mapped = mapToContact(row, roleFromRaw);
-		// Normalize backend field casings explicitly
-		const lastMessage = row.lastMessage ?? row.lastmessage ?? row.content;
-		const lastMessageTime = row.lastMessageTime ?? row.lastmessagetime ?? row.last_message_time ?? row.created_at;
-		const lastMessageSenderId = row.lastMessageSenderId ?? row.lastmessagesenderid ?? row.last_message_sender_id ?? row.sender_id;
-		const sentViaStaffId = row.sentViaStaffId ?? row.sent_via_staff_id ?? row.sentviastaffid;
-		const unreadCount = Number(row.unreadCount ?? row.unreadcount ?? 0);
-		return {
-			...mapped,
-			lastMessage: lastMessage ?? mapped.lastMessage,
-			lastMessageTime: lastMessageTime ?? mapped.lastMessageTime,
-			lastMessageSenderId: lastMessageSenderId ?? mapped.lastMessageSenderId,
-			sentViaStaffId: sentViaStaffId ?? mapped.sentViaStaffId,
-			unreadCount: Number(unreadCount ?? mapped.unreadCount ?? 0),
-		} as Contact;
-	});
+	const conversationsDirect: Contact[] = (Array.isArray(conversationsRaw) ? conversationsRaw : [])
+		.filter((row: any) => {
+			// CRITICAL: Filter out the current user from being their own conversation partner
+			const partnerId = String(
+				row.user_id ??
+				row.userId ??
+				row.user?.id ??
+				row.id ??
+				''
+			);
+			return !currentUserId || partnerId !== String(currentUserId);
+		})
+		.map((row: any) => {
+			const roleFromRaw = String(row.role || 'PATIENT').toUpperCase() as ContactRole;
+			const mapped = mapToContact(row, roleFromRaw);
+			// Normalize backend field casings explicitly
+			const lastMessage = row.lastMessage ?? row.lastmessage ?? row.content;
+			const lastMessageTime = row.lastMessageTime ?? row.lastmessagetime ?? row.last_message_time ?? row.created_at;
+			const lastMessageSenderId = row.lastMessageSenderId ?? row.lastmessagesenderid ?? row.last_message_sender_id ?? row.sender_id;
+			const sentViaStaffId = row.sentViaStaffId ?? row.sent_via_staff_id ?? row.sentviastaffid;
+			const unreadCount = Number(row.unreadCount ?? row.unreadcount ?? 0);
+			return {
+				...mapped,
+				lastMessage: lastMessage ?? mapped.lastMessage,
+				lastMessageTime: lastMessageTime ?? mapped.lastMessageTime,
+				lastMessageSenderId: lastMessageSenderId ?? mapped.lastMessageSenderId,
+				sentViaStaffId: sentViaStaffId ?? mapped.sentViaStaffId,
+				unreadCount: Number(unreadCount ?? mapped.unreadCount ?? 0),
+			} as Contact;
+		});
 
 	// Fallback to merged contacts when backend conversations are empty
 	const conversationsOnly = conversationsDirect.length > 0

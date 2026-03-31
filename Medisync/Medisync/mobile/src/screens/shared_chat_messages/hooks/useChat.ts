@@ -33,6 +33,32 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 	const markAsReadRef = useRef<Set<string>>(new Set());
 	const clearedUnreadRef = useRef<string | null>(null);
 	const socketInstanceRef = useRef<any>(null);
+	const currentRoomIdRef = useRef<string>('');
+
+	// Stable room id for this chat (patient <-> doctor/staff)
+	// For doctors with selectedStaff, use staff's room to share read receipts
+	// For doctors sending via staff, the room should still be between doctor and patient
+	// The staff context is just for routing/filtering purposes
+	// FIXED: Patients should ALWAYS use their own user.id, not selectedStaff (which doesn't exist for patients)
+	const actualSenderId = useMemo(() => {
+		if (user?.role === 'DOCTOR' && contact?.role === 'PATIENT' && selectedStaff) {
+			return selectedStaff.id;
+		}
+		return user?.id;
+	}, [user?.role, contact?.role, selectedStaff?.id, user?.id]);
+
+	const roomId = useMemo(
+		() => {
+			const rid = (actualSenderId && contact?.id ? buildRoomId(actualSenderId, contact.id) : '');
+			return rid;
+		},
+		[actualSenderId, contact?.id]
+	);
+
+	// Keep currentRoomIdRef in sync
+	useEffect(() => {
+		currentRoomIdRef.current = roomId;
+	}, [roomId]);
 
 	// Emit 'chat:opened' event whenever the contact changes so the conversation list
 	// can clear unread counts immediately.
@@ -61,25 +87,6 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			};
 		}
 	}, [contact?.id]);
-
-	// Stable room id for this chat (patient <-> doctor/staff)
-	// For doctors with selectedStaff, use staff's room to share read receipts
-	// For doctors sending via staff, the room should still be between doctor and patient
-	// The staff context is just for routing/filtering purposes
-	// FIXED: Patients should ALWAYS use their own user.id, not selectedStaff (which doesn't exist for patients)
-	const actualSenderId = useMemo(() => {
-		if (user?.role === 'DOCTOR' && contact?.role === 'PATIENT' && selectedStaff) {
-			return selectedStaff.id;
-		}
-		return user?.id;
-	}, [user?.role, contact?.role, selectedStaff?.id, user?.id]);
-	const roomId = useMemo(
-		() => {
-			const rid = (actualSenderId && contact?.id ? buildRoomId(actualSenderId, contact.id) : '');
-			return rid;
-		},
-		[actualSenderId, contact?.id]
-	);
 
 	// Utility: deduplicate by id with stable order (oldest -> newest)
 	// Backend returns messages in DESC order (newest first), so we reverse to show oldest first
@@ -197,6 +204,9 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			if (append) {
 				// When loading more (older messages), prepend to existing messages
 				setMessages(prev => {
+					// GUARD: Only update if the roomId hasn't changed since request started
+					if (roomId !== currentRoomIdRef.current) return prev;
+					
 					const combined = dedupeAndSort([...sortedMessages, ...prev]);
 					// Update session cache (keep last 100 messages max for performance)
 					const cacheKey = roomId;
@@ -206,23 +216,30 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 					return combined;
 				});
 			} else {
-				// Initial load or refresh - merge with current to avoid losing optimistic messages
-				setMessages(prev => {
-					const combined = dedupeAndSort([...sortedMessages, ...prev]);
-					
-					// Update session cache
-					const cacheKey = roomId;
-					const cacheLimit = 100;
-					const toCache = combined.slice(-cacheLimit);
-					sessionMessageCache.set(cacheKey, toCache);
-					
-					return combined;
-				});
+			// Initial load or refresh - merge with current to avoid losing optimistic messages
+			setMessages(prev => {
+				// GUARD: Only update if the roomId hasn't changed since request started
+				if (roomId !== currentRoomIdRef.current) return prev;
+				
+				const combined = dedupeAndSort([...sortedMessages, ...prev]);
+				
+				// Update session cache
+				const cacheKey = roomId;
+				const cacheLimit = 100;
+				const toCache = combined.slice(-cacheLimit);
+				sessionMessageCache.set(cacheKey, toCache);
+				
+				return combined;
+			});
 			}
 
-			setHasMoreMessages(result.pagination.hasMore);
-			setCurrentPage(page);
-			setHasLoadedOnce(true);
+			// Mark as read after load if still on same chat
+			if (roomId === currentRoomIdRef.current) {
+				setHasMoreMessages(result.pagination.hasMore);
+				setCurrentPage(page);
+				setHasLoadedOnce(true);
+			}
+
 			setTimeout(() => {
 				// Mark as read for incoming messages
 				if (user && newMessages.length > 0) {
@@ -257,7 +274,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 			setLoadingMore(false);
 			setLoading(false);
 		}
-	}, [contact?.id, roomId, dedupeAndSort, user?.role, selectedStaff?.id]);
+	}, [contact?.id, roomId, dedupeAndSort, user?.id, user?.role, selectedStaff?.id, markAsRead]);
 
 	const loadMoreMessages = useCallback(async () => {
 		if (!hasMoreMessages || loadingMore) return;
@@ -330,7 +347,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		return () => {
 			// Cleanup will be handled in the socket useEffect
 		};
-	}, [contact?.id, roomId, loadMessages, user?.role, selectedStaff?.id]);
+	}, [contact?.id, roomId, loadMessages, user?.id, user?.role, selectedStaff?.id, dedupeAndSort]);
 
 	// 🔑 FIX: When socket first connects, mark all currently-loaded unread messages as read.
 	// This covers the race condition where loadMessages finishes BEFORE the socket connects.
@@ -408,6 +425,9 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		}
 
 		const onMessage = (msg: any) => {
+			// GUARD: Only process messages if the roomId matches the one this effect is for
+			if (roomId !== currentRoomIdRef.current) return;
+
 			// Filter messages by staff when doctor is viewing
 			if (user?.role === 'DOCTOR' && selectedStaff) {
 				const msgStaffId = msg.sentViaStaffId || msg.sent_via_staff_id;
@@ -571,15 +591,15 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 		socketInstance.on('chat:deleted', onDeleted);
 
 		return () => {
-			socketInstance.emit('chat:leave', { roomId });
-			if (user?.id) {
-				socketInstance.emit('leave', { room: `user:${user.id}` });
-			}
 			socketInstance.off('chat:message', onMessage);
 			socketInstance.off('chat:typing', onTyping);
 			socketInstance.off('chat:read_receipt', onRead);
 			socketInstance.off('chat:edited', onEdited);
 			socketInstance.off('chat:deleted', onDeleted);
+			socketInstance.emit('chat:leave', { roomId });
+			if (user?.id) {
+				socketInstance.emit('leave', { room: `user:${user.id}` });
+			}
 
 			// Automatically clear active chat state globally when leaving the chat
 			try {
@@ -1110,7 +1130,7 @@ export function useChat(contact: Contact | null, selectedStaff?: Staff | null) {
 				RN.DeviceEventEmitter.emit('chat:opened', { contactId: contact.id });
 			}
 		} catch { }
-	}, [hasLoadedOnce, messages, socketInstance, contact?.id, actualSenderId, markAsRead, user?.role, selectedStaff?.id]);
+	}, [hasLoadedOnce, messages, socketInstance, contact?.id, actualSenderId, markAsRead, user?.id, user?.role, selectedStaff?.id]);
 
 	const formatTime = (t: string | number | null | undefined) => {
 		// Handle empty, null, undefined, or invalid values

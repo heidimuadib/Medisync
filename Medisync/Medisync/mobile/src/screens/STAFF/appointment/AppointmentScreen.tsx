@@ -130,16 +130,18 @@ export default function StaffAppointmentScreen() {
   }, []);
 
   const handleAppointmentPress = useCallback((appointment: any) => {
-    // Check if this is multiple appointments from calendar
-    if (appointment._isMultipleAppointments && appointment._allAppointments) {
-      const allAppointments = appointment._allAppointments as StaffAppointment[];
-      // Always show the day's appointment list (card view) when clicked from calendar
-      setMultipleAppointmentsModal(allAppointments);
-      setMultipleAppointmentsDate(appointment.appointmentDate);
-    } else {
-      // Single appointment from list - show modal
-      setSelectedAppointment(appointment as StaffAppointment);
-      setModalVisible(true);
+    // Check if this is a calendar day click (has appointments)
+    if (appointment.appointmentDate) {
+      const aptDate = appointment.appointmentDate;
+      // Switch to card view and filter by that specific date
+      // This fulfills the "card view inig click ana nga day" requirement
+      setFilters(prev => ({
+        ...prev,
+        dateFrom: aptDate,
+        dateTo: aptDate,
+        status: undefined // Show all statuses for that day
+      }));
+      setViewMode('card');
     }
   }, []);
 

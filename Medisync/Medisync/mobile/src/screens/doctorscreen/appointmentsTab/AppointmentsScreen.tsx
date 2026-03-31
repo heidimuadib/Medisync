@@ -89,20 +89,17 @@ export default function AppointmentsScreen() {
   }, [refreshAppointments]);
 
   const handleAppointmentPress = useCallback((appointment: BaseAppointment) => {
-    const doctorAppointment = appointment as DoctorAppointment;
-
-    // Check if this is multiple appointments from calendar
-    if ((appointment as any)._isMultipleAppointments && (appointment as any)._allAppointments) {
-      const allAppointments = (appointment as any)._allAppointments as DoctorAppointment[];
-      const appointmentCount = allAppointments.length;
-
-      // Always show the day's appointment list (card view) when clicked from calendar
-      setMultipleAppointmentsModal(allAppointments);
-      setMultipleAppointmentsDate(doctorAppointment.appointmentDate);
-    } else {
-      // Single appointment from list - show modal
-      setSelectedAppointment(doctorAppointment);
-      setModalVisible(true);
+    // Check if this is a calendar day click (has appointments)
+    if (appointment.appointmentDate) {
+      const aptDate = appointment.appointmentDate;
+      // Switch to card view and filter by that specific date
+      setFilters(prev => ({
+        ...prev,
+        dateFrom: aptDate,
+        dateTo: aptDate,
+        status: undefined
+      }));
+      setViewMode('card');
     }
   }, []);
 

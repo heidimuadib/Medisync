@@ -279,12 +279,14 @@ export function useContacts(options: ContactsFetchOptions) {
 				else if (receiverRole === 'PATIENT') otherUserId = receiverId;
 			}
 
+			// Final safety: ALWAYS prevent chatting with yourself
 			if (!otherUserId || otherUserId === 'undefined' || otherUserId === 'null' || otherUserId === currentUserId) {
 				otherUserId = senderId === currentUserId ? receiverId : senderId;
 			}
 
-			if (!otherUserId || otherUserId === 'undefined' || otherUserId === 'null') {
-				console.warn('🚫 [useContacts] Routing Failed');
+			// STILL currentUserId? Drop it.
+			if (!otherUserId || otherUserId === 'undefined' || otherUserId === 'null' || otherUserId === currentUserId) {
+				console.warn('🚫 [useContacts] Routing Blocked: Self-chat detected or invalid ID', { otherUserId, currentUserId });
 				return;
 			}
 

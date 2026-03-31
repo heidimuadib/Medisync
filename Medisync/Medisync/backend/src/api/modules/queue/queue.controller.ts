@@ -1751,6 +1751,7 @@ export const getStaffQueue = async (req: Request, res: Response) => {
     let statsQuery = `
       SELECT 
         COUNT(*) as total,
+        COUNT(CASE WHEN status IN ('WAITING', 'ARRIVED', 'CALLING', 'SERVING') THEN 1 END) as active,
         COUNT(CASE WHEN status = 'WAITING' THEN 1 END) as waiting,
         COUNT(CASE WHEN status = 'ARRIVED' THEN 1 END) as arrived,
         COUNT(CASE WHEN status = 'CALLING' THEN 1 END) as calling,

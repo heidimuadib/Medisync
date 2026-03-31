@@ -14,19 +14,24 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import {
-  Clock,
-  Megaphone,
-  SkipForward,
-  CheckCircle2,
-  XCircle,
-  Users,
-  Stethoscope,
-  Plus,
-  ArrowRight,
-  CheckCircle,
+import { 
+  Users, 
+  Clock, 
+  XCircle, 
+  Search, 
+  ChevronRight, 
+  Plus, 
+  RotateCcw, 
+  MoreVertical, 
+  SkipForward, 
   AlertCircle,
+  Bell,
+  Activity,
   Calendar,
+  Megaphone,
+  Stethoscope,
+  ArrowRight,
+  CheckCircle2
 } from 'lucide-react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { useSocket } from '../../../../context/SocketContext';
@@ -178,13 +183,25 @@ export default function StaffQueueContainer() {
     if (activeTab === 'active') {
       filtered = filtered.filter((e: any) => {
         const s = String(e.status || '').toUpperCase();
-        // Skip NAWC (SKIPPED) entries in the main active view per requirements
+        // If we explicilty selected 'SKIPPED' (NAWC) in active tab, allow it
+        if (statusFilter === 'SKIPPED') return s === 'SKIPPED';
+        
+        // If 'All Today' is clicked (statusFilter === null), we show REALLY everything if it's the ALL tab
+        // But in the ACTIVE tab, we still want to skip SKIPPED as per initial requirements
+        // UNLESS we are in a special 'All' view mode.
+        // Actually, let's keep 'active' tab strictly for patients that need action.
+        
+        // Per requirements: Remove them from the active queue [WAITING, CALLING, SERVING]
         return ['WAITING', 'ARRIVED', 'CALLING', 'SERVING'].includes(s);
       });
     } else if (activeTab === 'history') {
+      if (statusFilter === null) {
+        // Show everything for 'All' view
+        return filtered;
+      }
       filtered = filtered.filter((e: any) => {
         const s = String(e.status || '').toUpperCase();
-        return ['DONE', 'CANCELLED'].includes(s);
+        return ['DONE', 'CANCELLED', 'SKIPPED'].includes(s);
       });
     } else if (activeTab === 'consultation') {
       filtered = filtered.filter((e: any) => {
@@ -343,14 +360,30 @@ export default function StaffQueueContainer() {
             {/* ── Stat Cards ── */}
             <View style={styles.statsRow}>
               <StatCard
-                icon={<Users size={12} strokeWidth={2.5} {...{ color: BRAND.indigo } as any} />}
-                count={stats.total || 0}
-                label="All Today"
+                icon={<Activity size={12} strokeWidth={2.5} {...{ color: BRAND.indigo } as any} />}
+                count={stats.active || (stats.waiting + stats.arrived + stats.calling + stats.serving) || 0}
+                label="Active"
                 iconBg={BRAND.indigoLight}
                 iconColor={BRAND.indigo}
                 countColor={BRAND.indigo}
-                onPress={() => setStatusFilter(null)}
-                isActive={statusFilter === null}
+                onPress={() => {
+                   setStatusFilter(null);
+                   setActiveTab('active');
+                }}
+                isActive={statusFilter === null && activeTab === 'active'}
+              />
+              <StatCard
+                icon={<Users size={12} strokeWidth={2.5} {...{ color: BRAND.indigo } as any} />}
+                count={stats.total || 0}
+                label="All"
+                iconBg={BRAND.indigoLight}
+                iconColor={BRAND.indigo}
+                countColor={BRAND.indigo}
+                onPress={() => {
+                   setStatusFilter(null);
+                   setActiveTab('history'); // Show EVERYTHING by switching to history tab
+                }}
+                isActive={statusFilter === null && activeTab === 'history'}
               />
               <StatCard
                 icon={<Clock size={12} strokeWidth={2.5} {...{ color: BRAND.amber } as any} />}
@@ -648,7 +681,7 @@ export default function StaffQueueContainer() {
                       <Text style={[styles.dropdownOptionText, isSelected && styles.dropdownOptionTextSelected]}>
                         {opt.label}
                       </Text>
-                      {isSelected && <CheckCircle size={16} strokeWidth={2.5} {...{ color: BRAND.indigo } as any} />}
+                      {isSelected && <CheckCircle2 size={16} strokeWidth={2.5} {...{ color: BRAND.indigo } as any} />}
                     </TouchableOpacity>
                   );
                 })}

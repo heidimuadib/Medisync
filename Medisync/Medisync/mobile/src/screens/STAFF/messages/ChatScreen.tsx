@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { View, StyleSheet, Text, ActivityIndicator } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { secureStorage } from '../../../utils/secureStorage';
@@ -8,71 +8,13 @@ import { useImagePicker } from '../../shared_chat_messages/hooks/useImagePicker'
 import { useFilePicker } from '../../shared_chat_messages/hooks/useFilePicker';
 import ChatLayout from '../../shared_chat_messages/ui/chat/ChatLayout';
 
-export default function StaffChatScreen() {
-  const { user } = useAuth();
-  const [token, setToken] = useState<string | undefined>();
-
-  useEffect(() => {
-    secureStorage.getItem('access_token').then(t => setToken(t || undefined));
-  }, []);
-
-  // Try to use navigation, but handle case where it might not be available
-  let navigation;
-  try {
-    navigation = useNavigation();
-  } catch (error) {
-    // Navigation not available, use fallback
-    navigation = null;
-  }
-  const route = useRoute();
-
-  // Hide tab bar when chat screen is mounted
-  useEffect(() => {
-    if (!navigation) return;
-
-    try {
-      navigation.getParent()?.setOptions({
-        tabBarStyle: { display: 'none' }
-      });
-    } catch (error) {
-      console.warn('Tab bar hide error:', error);
-    }
-
-    // Restore tab bar when unmounting
-    return () => {
-      try {
-        navigation.getParent()?.setOptions({
-          tabBarStyle: {
-            backgroundColor: '#ffffff',
-            borderTopWidth: 1,
-            borderTopColor: '#e5e7eb',
-            paddingTop: 8,
-            paddingBottom: 8,
-            height: 70,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: -2 },
-            shadowOpacity: 0.1,
-            shadowRadius: 3,
-            elevation: 8,
-          }
-        });
-      } catch (error) {
-        console.warn('Tab bar restore error:', error);
-      }
-    };
-  }, [navigation]);
-
-  // Get contact from navigation params
-  const selectedContact = route.params?.contact || null;
-
-  // PATCH: ensure contact has valid id
-  const fixedContact = selectedContact
-    ? {
-      ...selectedContact,
-      id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
-    }
-    : null;
-
+function ChatWindow({ 
+  fixedContact, 
+  user,
+  onBack,
+  navigation,
+  ...layoutProps 
+}: any) {
   const {
     messages,
     newMessage,
@@ -101,7 +43,7 @@ export default function StaffChatScreen() {
   } = useChat(fixedContact);
 
   const { uploading, showImageOptions } = useImagePicker(
-    token,
+    layoutProps.token,
     (imageUrl) => {
       sendImage(imageUrl);
     },
@@ -114,75 +56,43 @@ export default function StaffChatScreen() {
   );
 
   const { pickDocument, uploadingFile } = useFilePicker(
-    token,
+    layoutProps.token,
     (fileUrl, fileName) => {
       sendFile(fileUrl, fileName);
     }
   );
 
-  const handleBack = () => {
-    if (navigation) {
-      navigation.goBack();
-    } else {
-      // Fallback for web navigator - could implement custom back behavior
-
-    }
-  };
-
-  const handleAttach = () => {
-    pickDocument();
-  };
-
-  const handleCamera = () => {
-    showImageOptions();
-  };
-
   const handleVideoCall = () => {
-    console.log('[StaffChatScreen] Video call button pressed. FixedContact:', fixedContact);
     if (fixedContact?.id && navigation) {
-      console.log('[StaffChatScreen] Navigating to StaffCall with targetId:', fixedContact.id);
       navigation.navigate('StaffCall' as never, {
         targetId: fixedContact.id,
-        targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`,
+        targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim(),
         type: 'video',
         sentViaStaffId: user?.id
       } as never);
-    } else {
-      console.error('[StaffChatScreen] Cannot start call: fixedContact.id or navigation missing', { id: fixedContact?.id, nav: !!navigation });
     }
   };
 
   const handleAudioCall = () => {
-    console.log('[StaffChatScreen] Audio call button pressed. FixedContact:', fixedContact);
     if (fixedContact?.id && navigation) {
-      console.log('[StaffChatScreen] Navigating to StaffCall with targetId:', fixedContact.id);
       navigation.navigate('StaffCall' as never, {
         targetId: fixedContact.id,
-        targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`,
+        targetName: `${fixedContact.first_name || ''} ${fixedContact.last_name || ''}`.trim(),
         type: 'audio',
         sentViaStaffId: user?.id
       } as never);
-    } else {
-      console.error('[StaffChatScreen] Cannot start call: fixedContact.id or navigation missing', { id: fixedContact?.id, nav: !!navigation });
     }
   };
 
-  if (!fixedContact) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.center}>
-          <Text style={styles.text}>No contact selected</Text>
-        </View>
-      </View>
-    );
-  }
+  const handleAttach = () => pickDocument();
+  const handleCamera = () => showImageOptions();
 
   return (
-    <View style={styles.container} key={fixedContact?.id}>
+    <View style={layoutProps.containerStyle}>
       {(uploading || uploadingFile) && (
-        <View style={styles.uploadingOverlay}>
+        <View style={layoutProps.uploadingOverlayStyle}>
           <ActivityIndicator size="large" color="#0084ff" />
-          <Text style={styles.uploadingText}>
+          <Text style={layoutProps.uploadingTextStyle}>
             {uploadingFile ? 'Uploading document...' : 'Uploading...'}
           </Text>
         </View>
@@ -200,7 +110,7 @@ export default function StaffChatScreen() {
         onLoadMore={loadMoreMessages}
         isTyping={isTyping}
         messagesEndRef={messagesEndRef}
-        onBack={handleBack}
+        onBack={onBack}
         onVideoCall={handleVideoCall}
         onAudioCall={handleAudioCall}
         onChangeMessage={setNewMessage}
@@ -211,7 +121,6 @@ export default function StaffChatScreen() {
         formatTime={formatTime}
         formatDate={formatDate}
         hasLoadedOnce={hasLoadedOnce}
-        // Edit/Delete props
         onEdit={startEdit}
         onDeleteForMe={deleteMe}
         onDeleteForEveryone={deleteEveryone}
@@ -220,6 +129,83 @@ export default function StaffChatScreen() {
         onSaveEdit={saveEdit}
       />
     </View>
+  );
+}
+
+export default function StaffChatScreen() {
+  const { user } = useAuth();
+  const [token, setToken] = useState<string | undefined>();
+  const navigation = useNavigation() as any;
+  const route = useRoute();
+
+  useEffect(() => {
+    secureStorage.getItem('access_token').then(t => setToken(t || undefined));
+  }, []);
+
+  // Hide tab bar when chat screen is mounted
+  useEffect(() => {
+    if (!navigation) return;
+    try {
+      navigation.getParent()?.setOptions({ tabBarStyle: { display: 'none' } });
+    } catch {}
+    return () => {
+      try {
+        navigation.getParent()?.setOptions({
+          tabBarStyle: {
+            backgroundColor: '#ffffff',
+            borderTopWidth: 1,
+            borderTopColor: '#e5e7eb',
+            paddingTop: 8,
+            paddingBottom: 8,
+            height: 70,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: -2 },
+            shadowOpacity: 0.1,
+            shadowRadius: 3,
+            elevation: 8,
+          }
+        });
+      } catch {}
+    };
+  }, [navigation]);
+
+  const selectedContact = route.params?.contact || null;
+  const fixedContact = useMemo(() => {
+    if (!selectedContact) return null;
+    return {
+      ...selectedContact,
+      id: selectedContact.id || selectedContact.userId || selectedContact._id || selectedContact.uuid || null,
+    };
+  }, [selectedContact]);
+
+  const handleBack = () => {
+    if (navigation) navigation.goBack();
+  };
+
+  if (!fixedContact) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.center}>
+          <Text style={styles.text}>No contact selected</Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <ChatWindow
+      key={fixedContact.id}
+      fixedContact={fixedContact}
+      user={user}
+      onBack={handleBack}
+      navigation={navigation}
+      token={token}
+      containerStyle={styles.container}
+      centerStyle={styles.center}
+      textStyle={styles.text}
+      uploadingOverlayStyle={styles.uploadingOverlay}
+      uploadingTextStyle={styles.uploadingText}
+    />
   );
 }
 

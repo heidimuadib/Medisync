@@ -127,6 +127,7 @@ export default function MessagesScreen() {
     return (
       <View style={styles.container}>
         <ChatLayout
+          key={fixedContact?.id ? `chat-${fixedContact.id}` : 'chat-none'}
           contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
           contactEmail={fixedContact.email}
           initials={getInitials(fixedContact.first_name, fixedContact.last_name)}
@@ -170,6 +171,7 @@ export default function MessagesScreen() {
         {selectedContact ? (
           <View style={{ flex: 1, height: '100%' }}>
             <ChatLayout
+              key={fixedContact?.id ? `chat-${fixedContact.id}` : 'chat-none'}
               contactName={`${fixedContact.first_name} ${fixedContact.last_name}`}
               contactEmail={fixedContact.email}
               initials={getInitials(fixedContact.first_name, fixedContact.last_name)}
