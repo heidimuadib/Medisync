@@ -28,15 +28,21 @@ export default function AppointmentsScreen() {
     const alreadyHasPrefix = /^dr\.?\s/i.test(full);
     return full ? (alreadyHasPrefix ? full : `Dr. ${full}`) : 'Doctor';
   }, [user]);
-  const [filters, setFilters] = useState<AppointmentFiltersType>({});
+  const now = new Date();
+  const initialYear = now.getFullYear();
+  const initialMonth = now.getMonth();
+  const [filters, setFilters] = useState<AppointmentFiltersType>({
+    dateFrom: `${initialYear}-${String(initialMonth + 1).padStart(2, '0')}-01`,
+    dateTo: new Date(initialYear, initialMonth + 1, 0).toISOString().split('T')[0],
+  });
   const [refreshing, setRefreshing] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<DoctorAppointment | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [multipleAppointmentsModal, setMultipleAppointmentsModal] = useState<DoctorAppointment[] | null>(null);
   const [multipleAppointmentsDate, setMultipleAppointmentsDate] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('card');
-  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
-  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
+  const [viewMode, setViewMode] = useState<'card' | 'calendar'>('calendar');
+  const [currentMonth, setCurrentMonth] = useState(initialMonth);
+  const [currentYear, setCurrentYear] = useState(initialYear);
   // Track if we came from calendar modal to restore it when closing details
   const [calendarModalState, setCalendarModalState] = useState<{ appointments: DoctorAppointment[]; date: string } | null>(null);
 
@@ -214,6 +220,7 @@ export default function AppointmentsScreen() {
               userRole={UserRole.DOCTOR}
               onViewModeChange={handleViewModeChange}
               onMonthYearChange={handleMonthYearChange}
+              viewMode={viewMode}
             />
           </View>
 

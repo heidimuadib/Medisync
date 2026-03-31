@@ -265,7 +265,11 @@ const MyQueueCard: React.FC<MyQueueCardProps> = ({
         <Text style={[styles.statusTitle, { color: statusInfo.color }]}>{statusInfo.title}</Text>
         {isInQueue && displayQueueNumber && (
           <View style={[styles.queueNumberBadge, { backgroundColor: statusInfo.color }]}>
-            <Text style={styles.queueNumberText}>Q-{displayQueueNumber}</Text>
+            <Text style={styles.queueNumberText}>
+              {String(displayQueueNumber).startsWith('MS-') || String(displayQueueNumber).startsWith('Q-')
+                ? displayQueueNumber
+                : `Q-${displayQueueNumber}`}
+            </Text>
           </View>
         )}
       </View>

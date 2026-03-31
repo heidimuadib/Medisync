@@ -84,7 +84,11 @@ export default function PatientQueueCard({ patient, onPress }: PatientQueueCardP
             <View style={styles.queueBadge}>
               <Text style={styles.queueNumberLabel}>Queue No.</Text>
             </View>
-            <Text style={styles.queueNumber}>MS-{patient.queueNumber || patient.queue_number}</Text>
+            <Text style={styles.queueNumber}>
+              {String(patient.queueNumber || patient.queue_number).startsWith('MS-')
+                ? (patient.queueNumber || patient.queue_number)
+                : `MS-${patient.queueNumber || patient.queue_number}`}
+            </Text>
           </View>
           
           <View style={isCalling ? styles.calledStatusBadge : styles.statusBadge}>

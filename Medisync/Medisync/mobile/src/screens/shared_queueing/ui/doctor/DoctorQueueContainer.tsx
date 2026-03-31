@@ -343,7 +343,11 @@ export default function DoctorQueueContainer() {
                         <Text style={styles.patientSummaryName}>
                           {patientToFinish.patient?.firstName} {patientToFinish.patient?.lastName}
                         </Text>
-                        <Text style={styles.patientSummaryQueue}>Queue No. MS-{patientToFinish.queueNumber || patientToFinish.queue_number}</Text>
+                        <Text style={styles.patientSummaryQueue}>
+                          Queue No. {String(patientToFinish.queueNumber || patientToFinish.queue_number).startsWith('MS-') 
+                            ? (patientToFinish.queueNumber || patientToFinish.queue_number) 
+                            : `MS-${patientToFinish.queueNumber || patientToFinish.queue_number}`}
+                        </Text>
                       </View>
                     </View>
                   )}

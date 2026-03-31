@@ -362,7 +362,11 @@ export default function StaffQueueContainer() {
                 <View style={styles.nowServingInfo}>
                   <Text style={styles.nowServingLabel}>Now Serving</Text>
                   <Text style={styles.nowServingNumber}>
-                    {inConsultation.length > 0 ? `MS-${inConsultation[0]?.queueNumber || 'N/A'}` : 'None'}
+                    {inConsultation.length > 0 
+                      ? (String(inConsultation[0]?.queueNumber).startsWith('MS-') 
+                         ? inConsultation[0]?.queueNumber 
+                         : `MS-${inConsultation[0]?.queueNumber}`) 
+                      : 'None'}
                   </Text>
                 </View>
               </View>
@@ -455,7 +459,9 @@ export default function StaffQueueContainer() {
                     <View style={styles.cardTop}>
                       {/* Queue Number */}
                       <View style={[styles.queueNumBadge, { backgroundColor: BRAND.indigoLight }]}>
-                        <Text style={styles.queueNumText}>MS-{entry.queueNumber}</Text>
+                        <Text style={styles.queueNumText}>
+                          {String(entry.queueNumber).startsWith('MS-') ? entry.queueNumber : `MS-${entry.queueNumber}`}
+                        </Text>
                       </View>
 
                       {/* Status Pill */}

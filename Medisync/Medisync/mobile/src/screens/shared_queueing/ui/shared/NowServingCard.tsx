@@ -309,7 +309,9 @@ const NowServingCardComponent = React.memo(function NowServingCard({
             <View style={[styles.queueNumberSection, compact && styles.queueNumberSectionCompact]}>
               <Text style={[styles.queueNumberLabel, compact && styles.queueNumberLabelCompact]}>Queue Number</Text>
               <View style={styles.queueNumberContainer}>
-                <Text style={[styles.queueNumber, compact && styles.queueNumberCompact]}>MS-{displayData}</Text>
+                <Text style={[styles.queueNumber, compact && styles.queueNumberCompact]}>
+                  {String(displayData).startsWith('MS-') ? displayData : `MS-${displayData}`}
+                </Text>
               </View>
             </View>
 

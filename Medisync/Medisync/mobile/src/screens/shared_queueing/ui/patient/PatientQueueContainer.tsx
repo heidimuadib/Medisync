@@ -331,7 +331,9 @@ export default function PatientQueueContainer({ preselectedDoctor, patientInfo, 
           doctorId: q.doctor_id || q.doctorId,
           doctorUserId: q.doctorUserId || data.doctorId,
           queueType: q.queue_type || q.queueType || 'walk-in',
-          queueNumber: `MS-${q.queue_number || q.queueNumber}`,
+          queueNumber: String(q.queue_number || q.queueNumber).startsWith('MS-') 
+            ? String(q.queue_number || q.queueNumber) 
+            : `MS-${q.queue_number || q.queueNumber}`,
           status: q.status || 'WAITING',
           reasonForVisit: q.reason_for_visit || q.reasonForVisit,
           checkInTime: q.check_in_time || q.checkInTime || new Date().toISOString(),

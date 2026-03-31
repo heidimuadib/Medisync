@@ -439,7 +439,9 @@ const NextAndUpcomingCardComponent = React.memo(({
                 <View style={styles.queueNumberContainer}>
                   <Text style={styles.queueNumberLabel}>Queue #</Text>
                 </View>
-                <Text style={styles.queueNumber}>{String(next?.queueNumber)}</Text>
+                <Text style={styles.queueNumber}>
+                  {String(next?.queueNumber).startsWith('MS-') ? next?.queueNumber : `MS-${next?.queueNumber}`}
+                </Text>
                 <View style={styles.statusIndicator}>
                   <Clock size={11} {...({ color: '#0EA5E9' } as any)} style={{ marginRight: 4 }} />
                   <Text style={styles.statusText}>Ready to be called</Text>
@@ -485,7 +487,7 @@ const NextAndUpcomingCardComponent = React.memo(({
                       })}
                     >
                       <Text style={[styles.queueItemNumber, { color: themeColors.primary }]}>
-                        {String(item.queueNumber)}
+                        {String(item.queueNumber).startsWith('MS-') ? item.queueNumber : `MS-${item.queueNumber}`}
                       </Text>
                       <Text style={[styles.queueItemLabel, { color: themeColors.secondary }]}>
                         #{idx + 2}
