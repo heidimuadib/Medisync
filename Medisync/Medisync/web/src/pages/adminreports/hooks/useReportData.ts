@@ -24,9 +24,6 @@ export interface ReportData {
   };
   medicalRecords: {
     total: number;
-    today: number;
-    thisMonth: number;
-    activeDoctorsCount: number;
     recordsPerDoctor: Array<{ name: string; count: number }>;
     monthlyTrend: Array<{ label: string; total: number }>;
     topDiagnoses: Array<{ name: string; count: number }>;

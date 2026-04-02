@@ -235,9 +235,6 @@ export default function AdminReports() {
         ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
         [],
         ['Total Records Created', data.medicalRecords.total, ''],
-        ['Records Today', data.medicalRecords.today, ''],
-        ['Records This Month', data.medicalRecords.thisMonth, ''],
-        ['Active Doctors', data.medicalRecords.activeDoctorsCount, ''],
         [],
         ['Records Per Doctor', 'Count', ''],
         ...data.medicalRecords.recordsPerDoctor.map(d => [d.name, d.count, '']),
@@ -1035,17 +1032,6 @@ export default function AdminReports() {
           <TabPanel value={tab} index={3}>
             <Box sx={{ px: 3, pb: 3 }}>
               <Grid container spacing={3}>
-                {/* KPIs */}
-                <Grid item xs={12} sm={4}>
-                  <MiniStatCard label="Records Today" value={mr.today} icon={<EventIcon fontSize="small" />} color={COLORS.primary} />
-                </Grid>
-                <Grid item xs={12} sm={4}>
-                  <MiniStatCard label="Records This Month" value={mr.thisMonth} icon={<AssessmentIcon fontSize="small" />} color={COLORS.amber} />
-                </Grid>
-                <Grid item xs={12} sm={4}>
-                  <MiniStatCard label="Active Doctors" value={mr.activeDoctorsCount} icon={<LocalHospitalIcon fontSize="small" />} color={COLORS.purple} />
-                </Grid>
-
                 {/* Records Monthly Trend */}
                 <Grid item xs={12} lg={8}>
                   <SectionCard>
