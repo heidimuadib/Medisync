@@ -231,16 +231,23 @@ export default function AdminReports() {
     } else if (tab === 3) { // Medical Records
       filename = `medical_records_report_${range}`;
       csvRows = [
-        ['GSY Pharma - Medical Records Analysis', '', ''],
+        ['GSY Pharma - Medical Records Detailed Analysis', '', ''],
         ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
         [],
-        ['Total Records Created', data.medicalRecords.total, ''],
-        [],
-        ['Records Per Doctor', 'Count', ''],
-        ...data.medicalRecords.recordsPerDoctor.map(d => [d.name, d.count, '']),
-        [],
-        ['Top Diagnoses', 'Frequency', ''],
-        ...data.medicalRecords.topDiagnoses.map(d => [d.name, d.count, ''])
+        ['Record ID', 'Case ID', 'Patient ID', 'Doctor ID', 'Visit Date', 'Visit Time', 'Vitals ID', 'Appointment ID', 'Chief Complaint', 'Subjective', 'Objective', 'Assessment', 'Plan Diagnostics', 'Plan Medications', 'Plan Instructions', 'Plan Notes', 'Diagnosis', 'ICD10 Codes', 'Lab Results', 'Follow Up Date', 'Follow Up Appt ID'],
+        ...data.medicalRecords.records.map(r => [
+          r.record_id, r.case_id, r.patient_id, r.doctor_id, 
+          r.visit_date ? new Date(r.visit_date).toLocaleDateString() : 'N/A', 
+          r.visit_time || 'N/A',
+          r.vitals_id || 'N/A', r.appointment_id || 'N/A',
+          (r.chief_complaint || '').replace(/,/g, ';'), (r.subjective || '').replace(/,/g, ';'), (r.objective || '').replace(/,/g, ';'),
+          (r.assessment || '').replace(/,/g, ';'), (r.plan_diagnostics || '').replace(/,/g, ';'), (r.plan_medications || '').replace(/,/g, ';'),
+          (r.plan_instructions || '').replace(/,/g, ';'), (r.plan_notes || '').replace(/,/g, ';'),
+          (r.diagnosis || '').replace(/,/g, ';'), (r.diagnosis_icd_codes || '').replace(/,/g, ';'),
+          (r.laboratory_results_urls || []).join('; '),
+          r.follow_up_date ? new Date(r.follow_up_date).toLocaleDateString() : 'N/A',
+          r.follow_up_appointment_id || 'N/A'
+        ])
       ];
     } else if (tab === 4) { // Vitals - RAW DATA CSV
       filename = `vitals_raw_export_${range}`;

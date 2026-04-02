@@ -27,6 +27,29 @@ export interface ReportData {
     recordsPerDoctor: Array<{ name: string; count: number }>;
     monthlyTrend: Array<{ label: string; total: number }>;
     topDiagnoses: Array<{ name: string; count: number }>;
+    records: Array<{
+      record_id: string;
+      case_id: string;
+      patient_id: string;
+      doctor_id: string;
+      visit_date: string;
+      visit_time: string;
+      vitals_id: string | null;
+      appointment_id: string | null;
+      chief_complaint: string;
+      subjective: string;
+      objective: string;
+      assessment: string;
+      plan_diagnostics: string;
+      plan_medications: string;
+      plan_instructions: string;
+      plan_notes: string;
+      diagnosis: string;
+      diagnosis_icd_codes: string;
+      laboratory_results_urls: string[];
+      follow_up_date: string | null;
+      follow_up_appointment_id: string | null;
+    }>;
   };
   vitals: {
     total: number;

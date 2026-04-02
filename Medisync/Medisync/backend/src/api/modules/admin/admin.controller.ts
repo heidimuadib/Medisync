@@ -1752,6 +1752,16 @@ export const getReportData = async (req: Request, res: Response) => {
       GROUP BY COALESCE(name, 'Unspecified')
       ORDER BY count DESC LIMIT 8`);
 
+    const mrFullRecords = await pool.query(`
+      SELECT 
+        record_id, case_id, patient_id, doctor_id, visit_date, visit_time, vitals_id, appointment_id, 
+        chief_complaint, subjective, objective, assessment, plan_diagnostics, plan_medications, 
+        plan_instructions, plan_notes, diagnosis, diagnosis_icd_codes, laboratory_results_urls, 
+        follow_up_date, follow_up_appointment_id
+      FROM medical_records
+      WHERE 1=1 ${df('visit_date')}
+      ORDER BY visit_date DESC, visit_time DESC`);
+
     // 5. VITALS
     const vTotal = await pool.query(`SELECT COUNT(*)::int as total FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
     const vMonthly = await pool.query(`
@@ -1826,6 +1836,7 @@ export const getReportData = async (req: Request, res: Response) => {
         recordsPerDoctor: mrRecordsPerDoctor.rows.map(r => ({ name: r.name, count: r.count })),
         monthlyTrend: mrMonthly.rows.map(r => ({ label: r.label, total: r.total })),
         topDiagnoses: topDiag.rows,
+        records: mrFullRecords.rows,
       },
       vitals: {
         total: vTotal.rows[0]?.total||0,
