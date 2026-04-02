@@ -1105,6 +1105,12 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
       currentCaseId = caseResult.rows[0].case_id;
     }
 
+    // Populate legacy diagnosis field from ICD codes if it's empty
+    let finalDiagnosis = diagnosis || '';
+    if (!finalDiagnosis && parsedIcdCodes && parsedIcdCodes.length > 0) {
+      finalDiagnosis = parsedIcdCodes.map((c: any) => c.description).join(', ');
+    }
+
     // Now insert the actual medical record visit entry linked to that case
     const recordResult = await client.query(
       `INSERT INTO medical_records (
@@ -1118,7 +1124,7 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
         currentCaseId, patientId, actualDoctorId, appointment_id || null, vitalsId, visit_date || new Date(), visit_time || null, chief_complaint || '',
         subjective || '', objective || '', assessment || '',
         plan_diagnostics || '', plan_medications || '', plan_instructions || '', plan_notes || '',
-        diagnosis || '', JSON.stringify(parsedIcdCodes || []), attachmentUrls || [], follow_up_date || null
+        finalDiagnosis, JSON.stringify(parsedIcdCodes || []), attachmentUrls || [], follow_up_date || null
       ]
     );
 
@@ -1269,10 +1275,16 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
       updateValues.push(vitalsId);
     }
 
+    // Populate legacy diagnosis field from ICD codes if it's empty
+    let finalDiagnosis = diagnosis;
+    if ((!finalDiagnosis || finalDiagnosis === '') && parsedIcdCodes && parsedIcdCodes.length > 0) {
+      finalDiagnosis = parsedIcdCodes.map((c: any) => c.description).join(', ');
+    }
+
     const fields = {
       visit_date, visit_time, chief_complaint, subjective, objective, assessment,
       plan_diagnostics, plan_medications, plan_instructions, plan_notes,
-      diagnosis, follow_up_date
+      diagnosis: finalDiagnosis, follow_up_date
     };
 
     const clinicalFields = [
