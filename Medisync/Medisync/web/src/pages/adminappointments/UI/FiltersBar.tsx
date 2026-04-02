@@ -20,6 +20,7 @@ interface FiltersBarProps {
   onSearch: (term: string) => void;
   onAddBooking: () => void;
   onRefresh?: () => void;
+  isAdmin?: boolean;
 }
 
 export default function FiltersBar({
@@ -39,6 +40,7 @@ export default function FiltersBar({
   onSearch,
   onAddBooking,
   onRefresh,
+  isAdmin = false,
 }: FiltersBarProps) {
   // Show month/year filters only when on All Appointments tab (viewTab === 1)
   const showMonthYearFilters = viewTab === 1;
@@ -198,65 +200,78 @@ export default function FiltersBar({
 
       <Box sx={{ flex: 1 }} />
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <TextField
-          size="small"
-          placeholder="Search appointments..."
-          value={searchTerm}
-          onChange={(e) => onSearch(e.target.value)}
-          sx={{
-            minWidth: 240,
-            '& .MuiOutlinedInput-root': {
-              borderRadius: '12px',
-              bgcolor: 'rgba(255, 255, 255, 0.6)',
-              '& fieldset': { borderColor: 'rgba(226, 232, 240, 0.8)' },
-              '&:hover fieldset': { borderColor: '#cbd5e1' },
-              '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
-            }
-          }}
+        <DebouncedSearch 
+          value={searchTerm} 
+          onChange={onSearch} 
+          placeholder="Search appointments..." 
         />
-        {onRefresh && (
+        {!isAdmin && (
           <Button
-            variant="outlined"
-            onClick={onRefresh}
-            size="small"
+            variant="contained"
+            onClick={onAddBooking}
             sx={{
               borderRadius: '12px',
+              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
               textTransform: 'none',
-              fontWeight: 600,
-              borderColor: 'rgba(203, 213, 225, 0.8)',
-              color: '#64748b',
-              bgcolor: 'rgba(255, 255, 255, 0.5)',
+              fontWeight: 700,
               height: 40,
+              px: 3,
               '&:hover': {
-                bgcolor: 'rgba(255, 255, 255, 0.8)',
-                borderColor: '#94a3b8'
+                boxShadow: '0 8px 20px rgba(59, 130, 246, 0.4)',
+                transform: 'translateY(-1px)'
               }
             }}
           >
-            Refresh
+            Add Booking
           </Button>
         )}
-        <Button
-          variant="contained"
-          onClick={onAddBooking}
-          sx={{
-            borderRadius: '12px',
-            background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-            boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
-            textTransform: 'none',
-            fontWeight: 700,
-            height: 40,
-            px: 3,
-            '&:hover': {
-              boxShadow: '0 8px 20px rgba(59, 130, 246, 0.4)',
-              transform: 'translateY(-1px)'
-            }
-          }}
-        >
-          Add Booking
-        </Button>
       </Box>
     </Paper>
+  );
+}
+
+// Internal Debounced Search Component that only searches on ENTER or EMPTY
+function DebouncedSearch({ value, onChange, placeholder }: { value: string, onChange: (v: string) => void, placeholder: string }) {
+  const [localValue, setLocalValue] = React.useState(value);
+
+  React.useEffect(() => {
+    setLocalValue(value);
+  }, [value]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      onChange(localValue);
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setLocalValue(val);
+    // If user clears the input, reset search immediately
+    if (val === '') {
+      onChange('');
+    }
+  };
+
+  return (
+    <TextField
+      size="small"
+      placeholder={placeholder}
+      value={localValue}
+      onChange={handleChange}
+      onKeyDown={handleKeyDown}
+      sx={{
+        minWidth: 240,
+        '& .MuiOutlinedInput-root': {
+          borderRadius: '12px',
+          bgcolor: 'rgba(255, 255, 255, 0.6)',
+          '& fieldset': { borderColor: 'rgba(226, 232, 240, 0.8)' },
+          '&:hover fieldset': { borderColor: '#cbd5e1' },
+          '&.Mui-focused fieldset': { borderColor: '#3b82f6' },
+        }
+      }}
+    />
   );
 }
 

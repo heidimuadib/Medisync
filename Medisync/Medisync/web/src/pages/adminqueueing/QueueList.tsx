@@ -25,6 +25,7 @@ interface QueueEntry {
 interface QueueListProps {
   queue: QueueEntry[];
   onAction?: (action: 'markArrived' | 'callPatient' | 'skip' | 'recall' | 'startConsultation' | 'finishConsultation' | 'markAsDone' | 'removePatient', entry: QueueEntry) => Promise<void>;
+  isAdmin?: boolean;
 }
 
 const statusColors: Record<string, "default" | "primary" | "success" | "warning" | "error" | "info"> = {
@@ -46,7 +47,7 @@ const statusLabels: Record<string, string> = {
   SKIPPED: "NAWC",
 };
 
-export default function QueueList({ queue, onAction }: QueueListProps) {
+export default function QueueList({ queue, onAction, isAdmin = false }: QueueListProps) {
   const handleAction = async (action: 'markArrived' | 'callPatient' | 'skip' | 'recall' | 'startConsultation' | 'finishConsultation' | 'markAsDone' | 'removePatient', entry: QueueEntry) => {
     if (onAction) {
       await onAction(action, entry);
@@ -134,7 +135,7 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
             <TableCell>Doctor</TableCell>
             <TableCell>Status</TableCell>
             <TableCell>Arrival</TableCell>
-            <TableCell sx={{ textAlign: "right" }}>Actions</TableCell>
+            {!isAdmin && <TableCell sx={{ textAlign: "right" }}>Actions</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -246,43 +247,45 @@ export default function QueueList({ queue, onAction }: QueueListProps) {
                       {entry.arrivalTime}
                     </Typography>
                   </TableCell>
-                  <TableCell align="right">
-                    <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
-                      {getActionsForStatus(entry).map((actionItem) => (
-                        <Tooltip key={actionItem.action} title={actionItem.tooltip} arrow>
-                          <IconButton
-                            size="small"
-                            onClick={() => handleAction(actionItem.action as any, entry)}
-                            disabled={actionItem.disabled}
-                            sx={{
-                              transition: 'all 0.2s ease',
-                              '&:hover': {
-                                transform: 'scale(1.1)',
-                              },
-                              ...(actionItem.action === 'skip' && {
-                                color: 'warning.main',
-                                '&:hover': { backgroundColor: 'warning.light', color: 'warning.dark' }
-                              }),
-                              ...((actionItem.action === 'finishConsultation' || actionItem.action === 'markAsDone') && {
-                                color: 'success.main',
-                                '&:hover': { backgroundColor: 'success.light', color: 'success.dark' }
-                              }),
-                              ...(actionItem.action === 'callPatient' && {
-                                color: 'primary.main',
-                                '&:hover': { backgroundColor: 'primary.light', color: 'primary.dark' }
-                              }),
-                              ...(actionItem.action === 'removePatient' && {
-                                color: 'error.main',
-                                '&:hover': { backgroundColor: 'error.light', color: 'error.dark' }
-                              }),
-                            }}
-                          >
-                            {actionItem.icon}
-                          </IconButton>
-                        </Tooltip>
-                      ))}
-                    </Box>
-                  </TableCell>
+                  {!isAdmin && (
+                    <TableCell align="right">
+                      <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
+                        {getActionsForStatus(entry).map((actionItem) => (
+                          <Tooltip key={actionItem.action} title={actionItem.tooltip} arrow>
+                            <IconButton
+                              size="small"
+                              onClick={() => handleAction(actionItem.action as any, entry)}
+                              disabled={actionItem.disabled}
+                              sx={{
+                                transition: 'all 0.2s ease',
+                                '&:hover': {
+                                  transform: 'scale(1.1)',
+                                },
+                                ...(actionItem.action === 'skip' && {
+                                  color: 'warning.main',
+                                  '&:hover': { backgroundColor: 'warning.light', color: 'warning.dark' }
+                                }),
+                                ...((actionItem.action === 'finishConsultation' || actionItem.action === 'markAsDone') && {
+                                  color: 'success.main',
+                                  '&:hover': { backgroundColor: 'success.light', color: 'success.dark' }
+                                }),
+                                ...(actionItem.action === 'callPatient' && {
+                                  color: 'primary.main',
+                                  '&:hover': { backgroundColor: 'primary.light', color: 'primary.dark' }
+                                }),
+                                ...(actionItem.action === 'removePatient' && {
+                                  color: 'error.main',
+                                  '&:hover': { backgroundColor: 'error.light', color: 'error.dark' }
+                                }),
+                              }}
+                            >
+                              {actionItem.icon}
+                            </IconButton>
+                          </Tooltip>
+                        ))}
+                      </Box>
+                    </TableCell>
+                  )}
                 </TableRow>
               </Fade>
             ))

@@ -670,151 +670,255 @@ export default function POSSales() {
           </Typography>
           <Grid container spacing={3}>
             {user?.role !== 'SUPERADMIN' && (
-              <Grid item xs={12} sm={6} md={3}>
-                <Card elevation={0} sx={{
-                  borderRadius: '20px',
-                  background: 'rgba(255, 255, 255, 0.7)',
-                  backdropFilter: 'blur(12px)',
-                  border: '1px solid rgba(255, 255, 255, 0.6)',
-                  boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
-                  height: '100%',
-                  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                  '&:hover': {
-                    transform: 'translateY(-4px)',
-                    boxShadow: '0 12px 24px rgba(0,0,0,0.06)',
-                    background: 'rgba(255, 255, 255, 0.9)',
-                  }
-                }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-                      <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              <Grid item xs={12} sm={6} md={2.4}>
+                <Paper
+                  elevation={0}
+                  sx={{
+                    p: 2.5,
+                    borderRadius: 5,
+                    background: 'linear-gradient(135deg, #22c55e 0%, #16a34a 50%, #15803d 100%)',
+                    color: 'white',
+                    boxShadow: '0 8px 32px rgba(34, 197, 94, 0.4), 0 4px 16px rgba(34, 197, 94, 0.2)',
+                    position: 'relative',
+                    overflow: 'hidden',
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    transition: 'all 0.3s ease',
+                    '&::before': {
+                      content: '""',
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, transparent 50%, rgba(255, 255, 255, 0.08) 100%)',
+                      pointerEvents: 'none',
+                    },
+                    '&:hover': {
+                      transform: 'translateY(-4px)',
+                      boxShadow: '0 12px 40px rgba(34, 197, 94, 0.55), 0 6px 20px rgba(34, 197, 94, 0.35)',
+                    },
+                  }}
+                >
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
+                    <Box>
+                      <Typography variant="body2" sx={{ opacity: 0.9, mb: 0.5, fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                         Today's Sales
                       </Typography>
-                      <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(16, 185, 129, 0.1)', display: 'flex' }}>
-                        <AttachMoneyIcon sx={{ color: '#10b981', fontSize: 20 }} />
-                      </Box>
+                      <Typography variant="h5" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.4rem' }}>
+                        {formatCurrency(stats.today.sales)}
+                      </Typography>
+                      <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.65rem', fontWeight: 500 }}>
+                        {stats.today.transactions} {stats.today.transactions === 1 ? 'transaction' : 'transactions'}
+                      </Typography>
                     </Box>
-                    <Typography variant="h5" sx={{ fontWeight: 800, color: '#10b981', mb: 0.5 }}>
-                      {formatCurrency(stats.today.sales)}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: '#64748b' }}>
-                      {stats.today.transactions} {stats.today.transactions === 1 ? 'transaction' : 'transactions'}
-                    </Typography>
-                  </CardContent>
-                </Card>
+                    <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.24)', borderRadius: 2, p: 1, display: 'flex', backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                      <AttachMoneyIcon sx={{ fontSize: 20 }} />
+                    </Box>
+                  </Box>
+                </Paper>
               </Grid>
             )}
 
-            <Grid item xs={12} sm={6} md={3}>
-              <Card elevation={0} sx={{
-                borderRadius: '20px',
-                background: 'rgba(255, 255, 255, 0.7)',
-                backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(255, 255, 255, 0.6)',
-                boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
-                height: '100%',
-                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                '&:hover': {
-                  transform: 'translateY(-4px)',
-                  boxShadow: '0 12px 24px rgba(0,0,0,0.06)',
-                  background: 'rgba(255, 255, 255, 0.9)',
-                }
-              }}>
-                <CardContent sx={{ p: 2.5 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            <Grid item xs={12} sm={6} md={user?.role === 'SUPERADMIN' ? 3 : 2.4}>
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2.5,
+                  borderRadius: 5,
+                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%)',
+                  color: 'white',
+                  boxShadow: '0 8px 32px rgba(59, 130, 246, 0.4), 0 4px 16px rgba(59, 130, 246, 0.2)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  transition: 'all 0.3s ease',
+                  '&::before': {
+                    content: '""',
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, transparent 50%, rgba(255, 255, 255, 0.08) 100%)',
+                    pointerEvents: 'none',
+                  },
+                  '&:hover': {
+                    transform: 'translateY(-4px)',
+                    boxShadow: '0 12px 40px rgba(59, 130, 246, 0.55), 0 6px 20px rgba(59, 130, 246, 0.35)',
+                  },
+                }}
+              >
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9, mb: 0.5, fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       This Month
                     </Typography>
-                    <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(59, 130, 246, 0.1)', display: 'flex' }}>
-                      <TrendingUpIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
-                    </Box>
-                  </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#3b82f6', mb: 0.5 }}>
-                    {formatCurrency(stats.thisMonth.sales)}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748b' }}>
-                    {stats.thisMonth.transactions} {stats.thisMonth.transactions === 1 ? 'transaction' : 'transactions'}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{
-                bgcolor: 'rgba(255, 255, 255, 0.8)',
-                backdropFilter: 'blur(20px)',
-                border: '1px solid rgba(0, 0, 0, 0.1)',
-                borderRadius: 2,
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
-                height: '100%',
-              }}>
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                      Total Transactions
+                    <Typography variant="h5" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.4rem' }}>
+                      {formatCurrency(stats.thisMonth.sales)}
                     </Typography>
-                    <ReceiptIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                    <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.65rem', fontWeight: 500 }}>
+                      {stats.thisMonth.transactions} txns
+                    </Typography>
                   </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', mb: 0.5 }}>
-                    {stats.overall.totalTransactions}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748b' }}>
-                    {formatCurrency(stats.overall.totalSales)} total revenue
-                  </Typography>
-                </CardContent>
-              </Card>
+                  <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.24)', borderRadius: 2, p: 1, display: 'flex', backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                    <TrendingUpIcon sx={{ fontSize: 20 }} />
+                  </Box>
+                </Box>
+              </Paper>
             </Grid>
 
-            <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{
-                bgcolor: 'rgba(255, 255, 255, 0.8)',
-                backdropFilter: 'blur(20px)',
-                border: '1px solid rgba(0, 0, 0, 0.1)',
-                borderRadius: 2,
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
-                height: '100%',
-              }}>
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            <Grid item xs={12} sm={6} md={user?.role === 'SUPERADMIN' ? 3 : 2.4}>
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2.5,
+                  borderRadius: 5,
+                  background: 'linear-gradient(135deg, #06b6d4 0%, #0891b2 50%, #0e7490 100%)',
+                  color: 'white',
+                  boxShadow: '0 8px 32px rgba(6, 182, 212, 0.4), 0 4px 16px rgba(6, 182, 212, 0.2)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  transition: 'all 0.3s ease',
+                  '&::before': {
+                    content: '""',
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, transparent 50%, rgba(255, 255, 255, 0.08) 100%)',
+                    pointerEvents: 'none',
+                  },
+                  '&:hover': {
+                    transform: 'translateY(-4px)',
+                    boxShadow: '0 12px 40px rgba(6, 182, 212, 0.55), 0 6px 20px rgba(6, 182, 212, 0.35)',
+                  },
+                }}
+              >
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9, mb: 0.5, fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Transactions
+                    </Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.4rem' }}>
+                      {stats.overall.totalTransactions}
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.62rem', fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                      {formatCurrency(stats.overall.totalSales)} total
+                    </Typography>
+                  </Box>
+                  <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.24)', borderRadius: 2, p: 1, display: 'flex', backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                    <ReceiptIcon sx={{ fontSize: 20 }} />
+                  </Box>
+                </Box>
+              </Paper>
+            </Grid>
+
+            <Grid item xs={12} sm={6} md={user?.role === 'SUPERADMIN' ? 3 : 2.4}>
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2.5,
+                  borderRadius: 5,
+                  background: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%)',
+                  color: 'white',
+                  boxShadow: '0 8px 32px rgba(139, 92, 246, 0.4), 0 4px 16px rgba(139, 92, 246, 0.2)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  transition: 'all 0.3s ease',
+                  '&::before': {
+                    content: '""',
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, transparent 50%, rgba(255, 255, 255, 0.08) 100%)',
+                    pointerEvents: 'none',
+                  },
+                  '&:hover': {
+                    transform: 'translateY(-4px)',
+                    boxShadow: '0 12px 40px rgba(139, 92, 246, 0.55), 0 6px 20px rgba(139, 92, 246, 0.35)',
+                  },
+                }}
+              >
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9, mb: 0.5, fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       Average Sale
                     </Typography>
-                    <TrendingUpIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                    <Typography variant="h5" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.4rem' }}>
+                      {formatCurrency(stats.overall.averageSale)}
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.62rem', fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                      Range: {formatCurrency(stats.overall.minSale)}-{formatCurrency(stats.overall.maxSale)}
+                    </Typography>
                   </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', mb: 0.5 }}>
-                    {formatCurrency(stats.overall.averageSale)}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748b' }}>
-                    Min: {formatCurrency(stats.overall.minSale)} • Max: {formatCurrency(stats.overall.maxSale)}
-                  </Typography>
-                </CardContent>
-              </Card>
+                  <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.24)', borderRadius: 2, p: 1, display: 'flex', backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                    <TrendingUpIcon sx={{ fontSize: 20 }} />
+                  </Box>
+                </Box>
+              </Paper>
             </Grid>
 
-            <Grid item xs={12} sm={6} md={3}>
-              <Card sx={{
-                bgcolor: 'rgba(255, 255, 255, 0.8)',
-                backdropFilter: 'blur(20px)',
-                border: '1px solid rgba(0, 0, 0, 0.1)',
-                borderRadius: 2,
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
-                height: '100%',
-              }}>
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            <Grid item xs={12} sm={6} md={user?.role === 'SUPERADMIN' ? 3 : 2.4}>
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2.5,
+                  borderRadius: 5,
+                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%)',
+                  color: 'white',
+                  boxShadow: '0 8px 32px rgba(245, 158, 11, 0.4), 0 4px 16px rgba(245, 158, 11, 0.2)',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  transition: 'all 0.3s ease',
+                  '&::before': {
+                    content: '""',
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, transparent 50%, rgba(255, 255, 255, 0.08) 100%)',
+                    pointerEvents: 'none',
+                  },
+                  '&:hover': {
+                    transform: 'translateY(-4px)',
+                    boxShadow: '0 12px 40px rgba(245, 158, 11, 0.55), 0 6px 20px rgba(245, 158, 11, 0.35)',
+                  },
+                }}
+              >
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9, mb: 0.5, fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       Items Sold
                     </Typography>
-                    <InventoryIcon sx={{ color: '#3b82f6', fontSize: 20 }} />
+                    <Typography variant="h5" sx={{ fontWeight: 900, mb: 0.5, fontSize: '1.4rem' }}>
+                      {(stats.overall.itemsSold ?? 0).toLocaleString()} <Typography component="span" variant="caption" sx={{ fontSize: '0.8rem', fontWeight: 600 }}>units</Typography>
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.65rem', fontWeight: 500 }}>
+                      In selected period
+                    </Typography>
                   </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b', mb: 0.5 }}>
-                    {(stats.overall.itemsSold ?? 0).toLocaleString()} units
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748b' }}>
-                    In selected period
-                  </Typography>
-                </CardContent>
-              </Card>
+                  <Box sx={{ bgcolor: 'rgba(255, 255, 255, 0.24)', borderRadius: 2, p: 1, display: 'flex', backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                    <InventoryIcon sx={{ fontSize: 20 }} />
+                  </Box>
+                </Box>
+              </Paper>
             </Grid>
           </Grid>
 
@@ -834,97 +938,140 @@ export default function POSSales() {
               {/* Top Products */}
               {stats.topProducts.length > 0 && (
                 <Grid item xs={12} md={isAdmin && stats.cashierStats.length > 0 ? 6 : 12}>
-                  <Card sx={{
-                    bgcolor: 'rgba(255, 255, 255, 0.8)',
-                    backdropFilter: 'blur(20px)',
-                    border: '1px solid rgba(0, 0, 0, 0.1)',
-                    borderRadius: 2,
-                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
-                    height: '100%',
-                  }}>
-                    <CardContent>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', mb: 2 }}>
-                        Top Selling Products
-                      </Typography>
-                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                        {stats.topProducts.map((product, index) => (
-                          <Box
-                            key={index}
-                            sx={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              p: 1.5,
-                              borderRadius: 1.5,
-                              bgcolor: index === 0 ? 'rgba(59, 130, 246, 0.05)' : 'transparent',
-                              border: index === 0 ? '1px solid rgba(59, 130, 246, 0.2)' : 'none',
-                            }}
-                          >
-                            <Box>
-                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b' }}>
-                                {product.productName}
-                              </Typography>
-                              <Typography variant="caption" sx={{ color: '#64748b' }}>
-                                {product.totalQuantity} units • {product.timesSold} {product.timesSold === 1 ? 'sale' : 'sales'}
-                              </Typography>
-                            </Box>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#059669' }}>
-                              {formatCurrency(product.totalRevenue)}
+                  <Paper
+                    elevation={0}
+                    sx={{
+                      p: 3,
+                      borderRadius: 5,
+                      background: 'rgba(255, 255, 255, 0.7)',
+                      backdropFilter: 'blur(20px) saturate(180%)',
+                      border: '1px solid rgba(255, 255, 255, 0.5)',
+                      boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
+                      height: '100%',
+                      transition: 'all 0.3s ease',
+                      '&:hover': {
+                        transform: 'translateY(-4px)',
+                        boxShadow: '0 12px 40px rgba(31, 38, 135, 0.12)',
+                      },
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+                      <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', display: 'flex' }}>
+                        <TrendingUpIcon sx={{ fontSize: 22 }} />
+                      </Box>
+                      <Box>
+                        <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '0.85rem' }}>
+                          Top Selling Products
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
+                          Best performing items
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                      {stats.topProducts.map((product, index) => (
+                        <Box
+                          key={index}
+                          sx={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            p: 2,
+                            borderRadius: 3,
+                            bgcolor: index === 0 ? 'rgba(59, 130, 246, 0.05)' : 'rgba(255, 255, 255, 0.3)',
+                            border: index === 0 ? '1px solid rgba(59, 130, 246, 0.2)' : '1px solid rgba(0, 0, 0, 0.02)',
+                            transition: 'all 0.2s ease',
+                            '&:hover': {
+                              bgcolor: index === 0 ? 'rgba(59, 130, 246, 0.08)' : 'rgba(255, 255, 255, 0.6)',
+                              transform: 'translateX(4px)'
+                            }
+                          }}
+                        >
+                          <Box>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e293b' }}>
+                              {product.productName}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                              {product.totalQuantity} units • {product.timesSold} {product.timesSold === 1 ? 'sale' : 'sales'}
                             </Typography>
                           </Box>
-                        ))}
-                      </Box>
-                    </CardContent>
-                  </Card>
+                          <Typography variant="body2" sx={{ fontWeight: 900, color: '#059669', fontSize: '1rem' }}>
+                            {formatCurrency(product.totalRevenue)}
+                          </Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                  </Paper>
                 </Grid>
               )}
 
               {/* Cashier Stats (Admin Only) */}
               {isAdmin && stats.cashierStats.length > 0 && (
                 <Grid item xs={12} md={stats.topProducts.length > 0 ? 6 : 12}>
-                  <Card sx={{
-                    bgcolor: 'rgba(255, 255, 255, 0.8)',
-                    backdropFilter: 'blur(20px)',
-                    border: '1px solid rgba(0, 0, 0, 0.1)',
-                    borderRadius: 2,
-                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
-                    height: '100%',
-                  }}>
-                    <CardContent>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <PeopleIcon sx={{ fontSize: 20, color: '#3b82f6' }} />
-                        Cashier Performance
-                      </Typography>
-                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                        {stats.cashierStats.map((cashier, index) => (
-                          <Box
-                            key={cashier.cashierId}
-                            sx={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              p: 1.5,
-                              borderRadius: 1.5,
-                              bgcolor: index === 0 ? 'rgba(59, 130, 246, 0.05)' : 'transparent',
-                              border: index === 0 ? '1px solid rgba(59, 130, 246, 0.2)' : 'none',
-                            }}
-                          >
-                            <Box>
-                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b' }}>
-                                {cashier.cashierName}
-                              </Typography>
-                              <Typography variant="caption" sx={{ color: '#64748b' }}>
-                                {cashier.transactionCount} {cashier.transactionCount === 1 ? 'transaction' : 'transactions'}
-                              </Typography>
-                            </Box>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#3b82f6' }}>
-                              {formatCurrency(cashier.totalSales)}
+                  <Paper
+                    elevation={0}
+                    sx={{
+                      p: 3,
+                      borderRadius: 5,
+                      background: 'rgba(255, 255, 255, 0.7)',
+                      backdropFilter: 'blur(20px) saturate(180%)',
+                      border: '1px solid rgba(255, 255, 255, 0.5)',
+                      boxShadow: '0 8px 32px rgba(31, 38, 135, 0.07)',
+                      height: '100%',
+                      transition: 'all 0.3s ease',
+                      '&:hover': {
+                        transform: 'translateY(-4px)',
+                        boxShadow: '0 12px 40px rgba(31, 38, 135, 0.12)',
+                      },
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+                      <Box sx={{ p: 1, borderRadius: '12px', bgcolor: 'rgba(139, 92, 246, 0.1)', color: '#8b5cf6', display: 'flex' }}>
+                        <PeopleIcon sx={{ fontSize: 22 }} />
+                      </Box>
+                      <Box>
+                        <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '0.85rem' }}>
+                          Cashier Performance
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
+                          Staff contribution
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                      {stats.cashierStats.map((cashier, index) => (
+                        <Box
+                          key={cashier.cashierId}
+                          sx={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            p: 2,
+                            borderRadius: 3,
+                            bgcolor: index === 0 ? 'rgba(139, 92, 246, 0.05)' : 'rgba(255, 255, 255, 0.3)',
+                            border: index === 0 ? '1px solid rgba(139, 92, 246, 0.2)' : '1px solid rgba(0, 0, 0, 0.02)',
+                            transition: 'all 0.2s ease',
+                            '&:hover': {
+                              bgcolor: index === 0 ? 'rgba(139, 92, 246, 0.08)' : 'rgba(255, 255, 255, 0.6)',
+                              transform: 'translateX(4px)'
+                            }
+                          }}
+                        >
+                          <Box>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e293b' }}>
+                              {cashier.cashierName}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+                              {cashier.transactionCount} {cashier.transactionCount === 1 ? 'transaction' : 'transactions'}
                             </Typography>
                           </Box>
-                        ))}
-                      </Box>
-                    </CardContent>
-                  </Card>
+                          <Typography variant="body2" sx={{ fontWeight: 900, color: '#3b82f6', fontSize: '1rem' }}>
+                            {formatCurrency(cashier.totalSales)}
+                          </Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                  </Paper>
                 </Grid>
               )}
               </Grid>

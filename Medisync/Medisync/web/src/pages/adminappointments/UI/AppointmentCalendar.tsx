@@ -3,7 +3,7 @@ import React, { useMemo, useCallback } from 'react';
 import { Calendar, dateFnsLocalizer, ToolbarProps } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { enUS } from 'date-fns/locale';
-import { Box, Paper, Typography, Chip } from '@mui/material';
+import { Box, Paper, Typography, Chip, TextField, MenuItem, Button } from '@mui/material';
 import { AppointmentStatus } from '../../../types/appointment.types';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 
@@ -40,6 +40,22 @@ interface AppointmentCalendarProps {
   onEventSelect?: (appointment: any) => void;
   onNavigate?: (date: Date) => void;
   loading?: boolean;
+  doctors?: any[];
+  selectedDoctorId?: string;
+  selectedStatus?: AppointmentStatus | 'ALL';
+  searchTerm?: string;
+  onDoctorChange?: (id: string | 'ALL') => void;
+  onStatusChange?: (status: AppointmentStatus | 'ALL') => void;
+  onSearchChange?: (term: string) => void;
+  onAddBooking?: () => void;
+  onRefresh?: () => void;
+  isAdmin?: boolean;
+  selectedMonth?: string;
+  selectedYear?: string;
+  availableMonths?: { key: string; label: string }[];
+  availableYears?: string[];
+  onMonthChange?: (month: string) => void;
+  onYearChange?: (year: string) => void;
 }
 
 export default function AppointmentCalendar({
@@ -49,6 +65,22 @@ export default function AppointmentCalendar({
   onEventSelect,
   onNavigate,
   loading = false,
+  doctors = [],
+  selectedDoctorId = 'ALL',
+  selectedStatus = 'ALL',
+  searchTerm = '',
+  onDoctorChange,
+  onStatusChange,
+  onSearchChange,
+  onAddBooking,
+  onRefresh,
+  isAdmin = false,
+  selectedMonth = 'ALL',
+  selectedYear = 'ALL',
+  availableMonths = [],
+  availableYears = [],
+  onMonthChange,
+  onYearChange,
 }: AppointmentCalendarProps) {
   // Convert appointments to calendar events
   const events: CalendarAppointment[] = useMemo(() => {
@@ -215,37 +247,87 @@ export default function AppointmentCalendar({
           justifyContent: 'space-between',
           alignItems: 'center',
           p: 2,
-          borderBottom: 1,
-          borderColor: 'divider',
+          borderBottom: '1px solid rgba(0,0,0,0.05)',
           flexWrap: 'wrap',
-          gap: 1,
+          gap: 2,
+          background: 'rgba(255,255,255,0.4)'
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography variant="h6" sx={{ fontWeight: 600 }}>
-            {label()}
-          </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+          {/* Main Filters */}
+          <TextField
+            select
+            size="small"
+            value={selectedDoctorId}
+            onChange={(e) => onDoctorChange?.(e.target.value)}
+            sx={{ minWidth: 160, '& .MuiOutlinedInput-root': { borderRadius: '10px', height: 38, fontSize: '0.85rem' } }}
+          >
+            <MenuItem value="ALL">All Doctors</MenuItem>
+            {doctors.map((d: any) => (
+              <MenuItem key={d.id} value={d.id}>{d.first_name} {d.last_name}</MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            select
+            size="small"
+            value={selectedStatus}
+            onChange={(e) => onStatusChange?.(e.target.value as AppointmentStatus | 'ALL')}
+            sx={{ minWidth: 140, '& .MuiOutlinedInput-root': { borderRadius: '10px', height: 38, fontSize: '0.85rem' } }}
+          >
+            <MenuItem value="ALL">All Statuses</MenuItem>
+            <MenuItem value={AppointmentStatus.PENDING}>Pending</MenuItem>
+            <MenuItem value={AppointmentStatus.APPROVED}>Approved</MenuItem>
+            <MenuItem value={AppointmentStatus.COMPLETED}>Completed</MenuItem>
+            <MenuItem value={AppointmentStatus.CANCELLED}>Cancelled</MenuItem>
+          </TextField>
+
+          {/* Month/Year Filters - Now integrated into Calendar too */}
+          <TextField
+            select
+            size="small"
+            value={selectedMonth}
+            onChange={(e) => onMonthChange?.(e.target.value)}
+            sx={{ minWidth: 160, '& .MuiOutlinedInput-root': { borderRadius: '10px', height: 38, fontSize: '0.85rem' } }}
+          >
+            <MenuItem value="ALL">All Months</MenuItem>
+            {availableMonths.map((m) => (
+              <MenuItem key={m.key} value={m.key}>{m.label}</MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            select
+            size="small"
+            value={selectedYear}
+            onChange={(e) => onYearChange?.(e.target.value)}
+            disabled={selectedMonth !== 'ALL'}
+            sx={{ minWidth: 120, '& .MuiOutlinedInput-root': { borderRadius: '10px', height: 38, fontSize: '0.85rem' } }}
+          >
+            <MenuItem value="ALL">All Years</MenuItem>
+            {availableYears.map((y) => (
+              <MenuItem key={y} value={y}>{y}</MenuItem>
+            ))}
+          </TextField>
+
+          <DebouncedSearch 
+            value={searchTerm} 
+            onChange={(v) => onSearchChange?.(v)} 
+            placeholder="Search..." 
+          />
         </Box>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-          <Chip
-            label="Today"
-            onClick={goToToday}
-            size="small"
-            sx={{ cursor: 'pointer' }}
-          />
-          <Chip
-            label="‹"
-            onClick={goToBack}
-            size="small"
-            sx={{ cursor: 'pointer', minWidth: 40 }}
-          />
-          <Chip
-            label="›"
-            onClick={goToNext}
-            size="small"
-            sx={{ cursor: 'pointer', minWidth: 40 }}
-          />
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          {!isAdmin && (
+            <Button
+              variant="contained"
+              size="small"
+              onClick={onAddBooking}
+              sx={{ borderRadius: '10px', textTransform: 'none', fontWeight: 700, height: 38, px: 2 }}
+            >
+              Add Booking
+            </Button>
+          )}
         </Box>
       </Box>
     );
@@ -363,6 +445,48 @@ export default function AppointmentCalendar({
         </Box>
       </Box>
     </Paper>
+  );
+}
+
+// Internal Debounced Search Component that only searches on ENTER or EMPTY
+function DebouncedSearch({ value, onChange, placeholder }: { value: string, onChange: (v: string) => void, placeholder: string }) {
+  const [localValue, setLocalValue] = React.useState(value);
+
+  React.useEffect(() => {
+    setLocalValue(value);
+  }, [value]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      onChange(localValue);
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setLocalValue(val);
+    // If user clears the input, reset search immediately
+    if (val === '') {
+      onChange('');
+    }
+  };
+
+  return (
+    <TextField
+      size="small"
+      placeholder={placeholder}
+      value={localValue}
+      onChange={handleChange}
+      onKeyDown={handleKeyDown}
+      sx={{ 
+        minWidth: 180, 
+        '& .MuiOutlinedInput-root': { 
+          borderRadius: '10px', 
+          height: 38, 
+          fontSize: '0.85rem' 
+        } 
+      }}
+    />
   );
 }
 

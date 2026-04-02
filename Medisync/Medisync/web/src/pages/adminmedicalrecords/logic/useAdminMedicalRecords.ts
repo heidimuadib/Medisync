@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../services/api';
+import { useSocket } from '../../../context/SocketContext';
 
 export interface AdminPatientSummary {
   id: string;
@@ -63,6 +64,18 @@ export interface MedicalRecord {
   doctor_first_name?: string;
   doctor_middle_name?: string;
   doctor_last_name?: string;
+  // Patient fields for global view
+  patient_first_name?: string;
+  patient_last_name?: string;
+  patient_gender?: string;
+  patient_dob?: string;
+}
+
+export interface MedicalRecordSummary {
+  recordsToday: number;
+  totalRecords: number;
+  uniquePatients: number;
+  updatedToday: number;
 }
 
 export interface MedicalVitals {
@@ -109,12 +122,41 @@ export type SortOrder = 'asc' | 'desc';
 
 export function useAdminMedicalRecords() {
   const queryClient = useQueryClient();
+  const { socket, isConnected } = useSocket();
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<MedicalRecord | null>(null);
   const [patientSearchTerm, setPatientSearchTerm] = useState('');
   const [recordSearchTerm, setRecordSearchTerm] = useState('');
   const [recordSortOrder, setRecordSortOrder] = useState<SortOrder>('desc');
+
+  // Filters for Superadmin Audit
+  const [auditDoctorId, setAuditDoctorId] = useState<string>('ALL');
+  const [auditDateFrom, setAuditDateFrom] = useState<string | null>(null);
+  const [auditDateTo, setAuditDateTo] = useState<string | null>(null);
+  const [auditPage, setAuditPage] = useState(1);
+
+  // Listen for real-time Audit updates
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    const handleRecordUpdate = () => {
+      console.log('[AuditRecords] Received update, refetching...');
+      queryClient.invalidateQueries({ queryKey: ['amr-all-records'] });
+      queryClient.invalidateQueries({ queryKey: ['amr-summary'] });
+      if (selectedPatientId) {
+        queryClient.invalidateQueries({ queryKey: ['amr-records', selectedPatientId] });
+      }
+    };
+
+    socket.on('medical_record:created', handleRecordUpdate);
+    socket.on('medical_record:updated', handleRecordUpdate);
+
+    return () => {
+      socket.off('medical_record:created', handleRecordUpdate);
+      socket.off('medical_record:updated', handleRecordUpdate);
+    };
+  }, [socket, isConnected, queryClient, selectedPatientId]);
 
   // Patients list
   const { data: patients = [], isLoading: loadingPatients, error: patientsError } = useQuery({
@@ -179,6 +221,37 @@ export function useAdminMedicalRecords() {
     },
   });
 
+  // Global Records for Superadmin Audit
+  const { data: allRecordsData, isLoading: loadingAllRecords } = useQuery({
+    queryKey: ['amr-all-records', auditDoctorId, auditDateFrom, auditDateTo, recordSearchTerm, auditPage],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (auditDoctorId && auditDoctorId !== 'ALL') params.append('doctorId', auditDoctorId);
+      if (auditDateFrom && auditDateFrom.trim() !== '') params.append('dateFrom', auditDateFrom);
+      if (auditDateTo && auditDateTo.trim() !== '') params.append('dateTo', auditDateTo);
+      if (recordSearchTerm && recordSearchTerm.trim() !== '') params.append('search', recordSearchTerm);
+      params.append('page', String(auditPage));
+      params.append('limit', '50');
+
+      const { data } = await api.get(`/admin/medical-records?${params.toString()}`);
+      return data as { records: MedicalRecord[], pagination: any };
+    },
+  });
+
+  // Summary statistics for Audit Cards
+  const { data: summary, isLoading: loadingSummary } = useQuery({
+    queryKey: ['amr-summary'],
+    queryFn: async () => {
+      const { data } = await api.get('/admin/dashboard/stats');
+      return {
+        recordsToday: data.todayMedicalRecords || 0,
+        totalRecords: data.totalMedicalRecords || 0,
+        uniquePatients: data.totalPatients || 0, 
+        updatedToday: data.todayMedicalRecords || 0 
+      } as MedicalRecordSummary;
+    }
+  });
+
   // Mutations
   const createRecordMutation = useMutation({
     mutationFn: async (payload: { patientId: string; data: CreateRecordData }) => {
@@ -200,6 +273,8 @@ export function useAdminMedicalRecords() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['amr-records', selectedPatientId] });
+      queryClient.invalidateQueries({ queryKey: ['amr-all-records'] });
+      queryClient.invalidateQueries({ queryKey: ['amr-summary'] });
       setIsFormOpen(false);
       setEditingRecord(null);
     }
@@ -225,6 +300,8 @@ export function useAdminMedicalRecords() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['amr-records', selectedPatientId] });
+      queryClient.invalidateQueries({ queryKey: ['amr-all-records'] });
+      queryClient.invalidateQueries({ queryKey: ['amr-summary'] });
       setIsFormOpen(false);
       setEditingRecord(null);
     }
@@ -236,6 +313,8 @@ export function useAdminMedicalRecords() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['amr-records', selectedPatientId] });
+      queryClient.invalidateQueries({ queryKey: ['amr-all-records'] });
+      queryClient.invalidateQueries({ queryKey: ['amr-summary'] });
     }
   });
 
@@ -381,8 +460,20 @@ export function useAdminMedicalRecords() {
     handleOpenCreate,
     handleOpenEdit,
     handleCloseForm,
+
+    // Audit state & handlers
+    allRecords: allRecordsData?.records || [],
+    pagination: allRecordsData?.pagination,
+    loadingAllRecords,
+    summary,
+    loadingSummary,
+    auditDoctorId,
+    setAuditDoctorId,
+    auditDateFrom,
+    setAuditDateFrom,
+    auditDateTo,
+    setAuditDateTo,
+    auditPage,
+    setAuditPage
   };
 }
-
-
-

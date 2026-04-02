@@ -11,6 +11,16 @@ export interface DashboardStats {
   completedAppointments: number;
   thisWeekAppointments: number;
   thisMonthAppointments: number;
+  todayUsers: number;
+  thisWeekUsers: number;
+  thisMonthUsers: number;
+  todayPatients: number;
+  thisWeekPatients: number;
+  thisMonthPatients: number;
+  totalStaff: number;
+  totalMedicalRecords: number;
+  todayMedicalRecords: number;
+  todayVitals: number;
   appointmentsByStatus?: Record<string, number>;
   queueStats?: {
     joinedQueue: number;
@@ -48,6 +58,16 @@ export function useAdminDashboard(filters: {doctorId?: string, month?: number, y
     completedAppointments: 0,
     thisWeekAppointments: 0,
     thisMonthAppointments: 0,
+    todayUsers: 0,
+    thisWeekUsers: 0,
+    thisMonthUsers: 0,
+    todayPatients: 0,
+    thisWeekPatients: 0,
+    thisMonthPatients: 0,
+    totalStaff: 0,
+    totalMedicalRecords: 0,
+    todayMedicalRecords: 0,
+    todayVitals: 0,
     appointmentsByStatus: {}
   });
   const [recentUsers, setRecentUsers] = useState<AdminUserRow[]>([]);

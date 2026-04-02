@@ -30,6 +30,7 @@ interface AppointmentListProps {
   onEditAppointment?: (appointment: any) => void;
   onCancelAppointment?: (appointment: any) => void;
   onApproveAppointment?: (appointment: any) => void;
+  isAdmin?: boolean;
 }
 
 export default function AppointmentList({
@@ -40,6 +41,7 @@ export default function AppointmentList({
   onEditAppointment,
   onCancelAppointment,
   onApproveAppointment,
+  isAdmin = false,
 }: AppointmentListProps) {
   // Filter appointments for selected date
   const filteredAppointments = useMemo(() => {
@@ -284,51 +286,53 @@ export default function AppointmentList({
                 </Box>
               </Box>
 
-              <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2, pt: 2, borderTop: '1px solid rgba(226, 232, 240, 0.6)' }}>
-                {status === AppointmentStatus.PENDING && onApproveAppointment && (
-                  <Button
-                    size="small"
-                    startIcon={<CheckCircleIcon />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onApproveAppointment(appointment);
-                    }}
-                    sx={{
-                      color: '#16a34a',
-                      borderColor: 'rgba(22, 163, 74, 0.2)',
-                      '&:hover': { bgcolor: 'rgba(22, 163, 74, 0.05)', borderColor: '#16a34a' }
-                    }}
-                    variant="outlined"
-                  >
-                    Approve
-                  </Button>
+                {!isAdmin && (
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2, pt: 2, borderTop: '1px solid rgba(226, 232, 240, 0.6)' }}>
+                    {status === AppointmentStatus.PENDING && onApproveAppointment && (
+                      <Button
+                        size="small"
+                        startIcon={<CheckCircleIcon />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onApproveAppointment(appointment);
+                        }}
+                        sx={{
+                          color: '#16a34a',
+                          borderColor: 'rgba(22, 163, 74, 0.2)',
+                          '&:hover': { bgcolor: 'rgba(22, 163, 74, 0.05)', borderColor: '#16a34a' }
+                        }}
+                        variant="outlined"
+                      >
+                        Approve
+                      </Button>
+                    )}
+                    {onEditAppointment && (
+                      <IconButton
+                        size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditAppointment(appointment);
+                        }}
+                        sx={{ color: '#64748b', '&:hover': { color: '#3b82f6', bgcolor: 'rgba(59, 130, 246, 0.1)' } }}
+                      >
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                    )}
+                    {onCancelAppointment && status !== AppointmentStatus.CANCELLED && status !== AppointmentStatus.COMPLETED && (
+                      <IconButton
+                        size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onCancelAppointment(appointment);
+                        }}
+                        sx={{ color: '#94a3b8', '&:hover': { color: '#ef4444', bgcolor: 'rgba(239, 68, 68, 0.1)' } }}
+                      >
+                        <CancelIcon fontSize="small" />
+                      </IconButton>
+                    )}
+                  </Box>
                 )}
-                {onEditAppointment && (
-                  <IconButton
-                    size="small"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onEditAppointment(appointment);
-                    }}
-                    sx={{ color: '#64748b', '&:hover': { color: '#3b82f6', bgcolor: 'rgba(59, 130, 246, 0.1)' } }}
-                  >
-                    <EditIcon fontSize="small" />
-                  </IconButton>
-                )}
-                {onCancelAppointment && status !== AppointmentStatus.CANCELLED && status !== AppointmentStatus.COMPLETED && (
-                  <IconButton
-                    size="small"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onCancelAppointment(appointment);
-                    }}
-                    sx={{ color: '#94a3b8', '&:hover': { color: '#ef4444', bgcolor: 'rgba(239, 68, 68, 0.1)' } }}
-                  >
-                    <CancelIcon fontSize="small" />
-                  </IconButton>
-                )}
-              </Box>
-            </Paper>
+              </Paper>
           );
         })}
       </Box>

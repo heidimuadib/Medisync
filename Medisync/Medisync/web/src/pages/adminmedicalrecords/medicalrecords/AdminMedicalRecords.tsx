@@ -1,18 +1,34 @@
-import React, { useState } from 'react';
-import { Box, Container } from '@mui/material';
+import React, { useState, useMemo } from 'react';
+import { Box, Container, Grid, Typography, Paper, Stack, TextField, MenuItem, IconButton, Tooltip, InputAdornment, Fade, CircularProgress, Button, Divider } from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import CloseIcon from '@mui/icons-material/Close';
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
+import MedicalServicesIcon from '@mui/icons-material/MedicalServices';
+import HistoryToggleOffIcon from '@mui/icons-material/HistoryToggleOff';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import FilterAltIcon from '@mui/icons-material/FilterAlt';
+
 import { useAdminMedicalRecords, CreateRecordData, MedicalRecord } from '../logic/useAdminMedicalRecords';
+import { useAdminDoctors } from '../../adminsharedqueueingandappointment/hooks/useAdminDoctors';
 import PatientsList from '../UI/PatientsList';
 import RecordsList from '../UI/RecordsList';
 import RecordForm from '../UI/RecordForm';
+import AuditRecordsTable from '../UI/AuditRecordsTable';
+import AuditRecordDrawer from '../UI/AuditRecordDrawer';
 import ConsultationPrintTemplate from '../UI/ConsultationPrintTemplate';
+import { useAuth } from '../../../context/AuthContext';
 
 export default function AdminMedicalRecords() {
+  const { user } = useAuth();
+  const isSuperadmin = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN';
+
   const {
     patients,
     loadingPatients,
-    rawRecords,
     records,
     loadingRecords,
+    allRecords,
+    loadingAllRecords,
     selectedPatientId,
     selectedPatient,
     isFormOpen,
@@ -20,6 +36,12 @@ export default function AdminMedicalRecords() {
     patientSearchTerm,
     recordSearchTerm,
     recordSortOrder,
+    auditDoctorId,
+    setAuditDoctorId,
+    auditDateFrom,
+    setAuditDateFrom,
+    auditDateTo,
+    setAuditDateTo,
     createRecordMutation,
     updateRecordMutation,
     deleteRecordMutation,
@@ -33,7 +55,10 @@ export default function AdminMedicalRecords() {
     handleCloseForm,
   } = useAdminMedicalRecords();
 
+  const { doctors = [] } = useAdminDoctors();
   const [printableRecord, setPrintableRecord] = useState<MedicalRecord | null>(null);
+  const [selectedAuditRecord, setSelectedAuditRecord] = useState<MedicalRecord | null>(null);
+  const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false);
 
   const calculateAge = (dob?: string) => {
     if (!dob) return undefined;
@@ -54,6 +79,11 @@ export default function AdminMedicalRecords() {
     }, 500);
   };
 
+  const handleViewAuditDetail = (record: MedicalRecord) => {
+    setSelectedAuditRecord(record);
+    setIsAuditDrawerOpen(true);
+  };
+
   return (
     <Container
       maxWidth="xl"
@@ -68,10 +98,10 @@ export default function AdminMedicalRecords() {
         minHeight: 0,
         overflow: 'hidden',
         position: 'relative',
-        background: '#f0f4f8', // Fallback
+        background: '#f8fafc',
       }}
     >
-      {/* Futuristic Animated Background */}
+      {/* Dynamic Background Effects */}
       <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
         <Box sx={{
           position: 'absolute',
@@ -80,9 +110,8 @@ export default function AdminMedicalRecords() {
           width: '60%',
           height: '60%',
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(59,130,246,0.15) 0%, rgba(59,130,246,0) 70%)',
+          background: 'radial-gradient(circle, rgba(59,130,246,0.08) 0%, rgba(59,130,246,0) 70%)',
           filter: 'blur(60px)',
-          animation: 'float 20s infinite ease-in-out',
         }} />
         <Box sx={{
           position: 'absolute',
@@ -91,116 +120,251 @@ export default function AdminMedicalRecords() {
           width: '60%',
           height: '60%',
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(14,165,233,0.15) 0%, rgba(14,165,233,0) 70%)',
+          background: 'radial-gradient(circle, rgba(14,165,233,0.08) 0%, rgba(14,165,233,0) 70%)',
           filter: 'blur(60px)',
-          animation: 'float 25s infinite ease-in-out reverse',
-        }} />
-        <Box sx={{
-          position: 'absolute',
-          top: '40%',
-          left: '40%',
-          width: '40%',
-          height: '40%',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(139,92,246,0.1) 0%, rgba(139,92,246,0) 70%)',
-          filter: 'blur(50px)',
-          animation: 'pulse 15s infinite ease-in-out',
         }} />
       </Box>
 
-      <style>
-        {`
-          @keyframes float {
-            0%, 100% { transform: translate(0, 0); }
-            50% { transform: translate(30px, 20px); }
-          }
-          @keyframes pulse {
-            0%, 100% { transform: scale(1); opacity: 0.5; }
-            50% { transform: scale(1.1); opacity: 0.8; }
-          }
-        `}
-      </style>
+      {!isSuperadmin && (
+        <Box sx={{ 
+          position: 'sticky', 
+          top: 0, 
+          zIndex: 1000, 
+          mb: 4, 
+          pt: 1, 
+          pb: 1,
+          transition: 'all 0.3s ease'
+        }}>
+          <Paper sx={{
+            p: { xs: 2.5, md: 3 },
+            borderRadius: '24px',
+            bgcolor: 'rgba(255, 255, 255, 0.8)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.6)',
+            boxShadow: '0 4px 24px -1px rgba(0, 0, 0, 0.05)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}>
+            <Box>
+              <Typography variant="h4" sx={{ fontWeight: 900, color: '#0f172a', letterSpacing: '-0.03em', mb: 0.5 }}>
+                Medical Records Center
+              </Typography>
+              <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981', boxShadow: '0 0 12px #10b981' }} />
+                Manage and review patient clinical history and encounters.
+              </Typography>
+            </Box>
+          </Paper>
+        </Box>
+      )}
 
-      <Box
-        sx={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: { xs: 'column', md: 'row' },
-          gap: { xs: 2.5, md: 3 }, // Increased gap for better separation
-          height: '100%',
-          overflow: 'hidden',
-          zIndex: 1, // Ensure content is above background
-          position: 'relative',
-        }}
-      >
+      {/* SUPERADMIN UI: UNIFIED AUDIT CONSOLE */}
+      {isSuperadmin ? (
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4, position: 'relative', zIndex: 1, overflow: 'hidden' }}>
+          
+          <Paper sx={{
+            p: { xs: 3, md: 4 },
+            borderRadius: '28px',
+            bgcolor: 'rgba(255, 255, 255, 0.85)',
+            backdropFilter: 'blur(24px)',
+            border: '1px solid rgba(255, 255, 255, 0.6)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.06)',
+            position: 'sticky',
+            top: 0,
+            zIndex: 1000,
+          }}>
+            {/* Console Header Info */}
+            <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <Box>
+                <Typography variant="h4" sx={{ fontWeight: 900, color: '#0f172a', letterSpacing: '-0.03em', mb: 0.5 }}>
+                  Medical Records Audit Console
+                </Typography>
+                <Typography variant="subtitle2" sx={{ color: '#64748b', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981', boxShadow: '0 0 12px #10b981' }} />
+                  Unified administrative monitoring and oversight of clinical record activity.
+                </Typography>
+              </Box>
+            </Box>
+
+            <Divider sx={{ mb: 4, opacity: 0.6 }} />
+
+            {/* Audit Filter Row */}
+            <Box sx={{ display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, alignItems: 'center', gap: 3 }}>
+              <Stack direction="row" spacing={1.5} alignItems="center" sx={{ color: '#64748b', minWidth: 140 }}>
+                <FilterAltIcon fontSize="small" />
+                <Typography variant="body2" sx={{ fontWeight: 900, letterSpacing: '0.05em' }}>AUDIT FILTERS</Typography>
+              </Stack>
+
+              <Grid container spacing={2} alignItems="center">
+                <Grid item xs={12} sm={4}>
+                  <TextField
+                    fullWidth
+                    placeholder="Search Patient or Doctor..."
+                    value={recordSearchTerm}
+                    onChange={(e) => handleRecordSearch(e.target.value)}
+                    size="small"
+                    InputProps={{
+                      startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" sx={{ color: '#94a3b8' }} /></InputAdornment>,
+                      sx: { borderRadius: '12px', bgcolor: 'white' }
+                    }}
+                  />
+                </Grid>
+                <Grid item xs={12} sm={3}>
+                  <TextField
+                    select
+                    fullWidth
+                    size="small"
+                    label="Filter by Doctor"
+                    value={auditDoctorId}
+                    onChange={(e) => setAuditDoctorId(e.target.value)}
+                    InputProps={{ sx: { borderRadius: '12px', bgcolor: 'white' } }}
+                  >
+                    <MenuItem value="ALL">All Doctors</MenuItem>
+                    {doctors.map((d: any) => (
+                      <MenuItem key={d.id} value={d.id}>Dr. {d.first_name} {d.last_name}</MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} sm={5}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <TextField
+                      type="date"
+                      size="small"
+                      label="From"
+                      value={auditDateFrom || ''}
+                      onChange={(e) => setAuditDateFrom(e.target.value)}
+                      InputLabelProps={{ shrink: true }}
+                      InputProps={{ sx: { borderRadius: '12px', bgcolor: 'white' } }}
+                    />
+                    <TextField
+                      type="date"
+                      size="small"
+                      label="To"
+                      value={auditDateTo || ''}
+                      onChange={(e) => setAuditDateTo(e.target.value)}
+                      InputLabelProps={{ shrink: true }}
+                      InputProps={{ sx: { borderRadius: '12px', bgcolor: 'white', minWidth: 150 } }}
+                    />
+                    {(auditDoctorId !== 'ALL' || auditDateFrom || auditDateTo || recordSearchTerm) && (
+                      <Tooltip title="Clear Filters">
+                        <IconButton onClick={() => {
+                          setAuditDoctorId('ALL');
+                          setAuditDateFrom(null);
+                          setAuditDateTo(null);
+                          handleRecordSearch('');
+                        }} sx={{ color: '#ef4444' }}>
+                          <CloseIcon />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </Stack>
+                </Grid>
+              </Grid>
+            </Box>
+          </Paper>
+
+          {/* Audit Results Table */}
+          <Box sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <AuditRecordsTable 
+              records={allRecords} 
+              onView={handleViewAuditDetail}
+              loading={loadingAllRecords}
+            />
+          </Box>
+
+          {/* Audit Detail Drawer */}
+          <AuditRecordDrawer 
+            open={isAuditDrawerOpen} 
+            onClose={() => setIsAuditDrawerOpen(false)} 
+            record={selectedAuditRecord} 
+          />
+        </Box>
+      ) : (
+        /* DOCTOR/STAFF UI: PATIENT LIST + TIMELINE (ORIGINAL WORKFLOW) */
         <Box
           sx={{
-            flexShrink: 0,
-            width: { xs: '100%', md: 380, lg: 420 },
+            flex: 1,
             display: 'flex',
-            flexDirection: 'column',
+            flexDirection: { xs: 'column', md: 'row' },
+            gap: 3,
             height: '100%',
-            minHeight: 0,
             overflow: 'hidden',
+            zIndex: 1,
+            position: 'relative',
           }}
         >
-          <PatientsList
-            patients={patients}
-            selectedPatientId={selectedPatientId}
-            searchTerm={patientSearchTerm}
-            onSearch={setPatientSearchTerm}
-            onSelect={handleSelectPatient}
-            onClearSelection={handleClearSelection}
-            loading={loadingPatients}
-          />
+          <Box
+            sx={{
+              flexShrink: 0,
+              width: { xs: '100%', md: 380, lg: 420 },
+              display: 'flex',
+              flexDirection: 'column',
+              height: '100%',
+              minHeight: 0,
+              overflow: 'hidden',
+            }}
+          >
+            <PatientsList
+              patients={patients}
+              selectedPatientId={selectedPatientId}
+              searchTerm={patientSearchTerm}
+              onSearch={setPatientSearchTerm}
+              onSelect={handleSelectPatient}
+              onClearSelection={handleClearSelection}
+              loading={loadingPatients}
+            />
+          </Box>
+          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+            <RecordsList
+              records={records}
+              rawRecordsCount={records.length}
+              selectedPatientName={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : undefined}
+              selectedPatient={selectedPatient}
+              onCreate={handleOpenCreate}
+              onEdit={handleOpenEdit}
+              onDelete={(r) => deleteRecordMutation.mutate({ patientId: r.patient_id, recordId: r.record_id })}
+              onPrint={handlePrint}
+              onSearch={handleRecordSearch}
+              searchTerm={recordSearchTerm}
+              sortOrder={recordSortOrder}
+              onSortChange={handleRecordSortChange}
+              loading={loadingRecords}
+            />
+          </Box>
         </Box>
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-          <RecordsList
-            records={records}
-            rawRecordsCount={rawRecords.length}
-            selectedPatientName={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : undefined}
-            selectedPatient={selectedPatient}
-            onCreate={handleOpenCreate}
-            onEdit={handleOpenEdit}
-            onDelete={(r) => deleteRecordMutation.mutate({ patientId: r.patient_id, recordId: r.record_id })}
-            onPrint={handlePrint}
-            onSearch={handleRecordSearch}
-            searchTerm={recordSearchTerm}
-            sortOrder={recordSortOrder}
-            onSortChange={handleRecordSortChange}
-            loading={loadingRecords}
-          />
-        </Box>
-      </Box>
+      )}
 
-      <RecordForm
-        open={isFormOpen}
-        record={editingRecord}
-        patientName={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : undefined}
-        patientDob={selectedPatient?.dateOfBirth}
-        pastRecords={rawRecords}
-        onClose={handleCloseForm}
-        onSubmit={async (data) => {
-          if (!selectedPatientId) return;
-          if (editingRecord) {
-            updateRecordMutation.mutate({ patientId: selectedPatientId, recordId: editingRecord.record_id, data });
-          } else {
-            createRecordMutation.mutate({ patientId: selectedPatientId, data: data as CreateRecordData });
-          }
-        }}
-      />
+      {/* Read-Only Forms and Components for Non-Audit Views */}
+      {!isSuperadmin && (
+        <RecordForm
+          open={isFormOpen}
+          record={editingRecord}
+          patientName={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : undefined}
+          patientDob={selectedPatient?.dateOfBirth}
+          onClose={handleCloseForm}
+          onSubmit={async (data) => {
+            if (!selectedPatientId) return;
+            if (editingRecord) {
+              updateRecordMutation.mutate({ patientId: selectedPatientId, recordId: editingRecord.record_id, data });
+            } else {
+              createRecordMutation.mutate({ patientId: selectedPatientId, data: data as CreateRecordData });
+            }
+          }}
+        />
+      )}
 
       {printableRecord && (
         <ConsultationPrintTemplate 
           record={printableRecord}
           patientName={selectedPatient ? `${selectedPatient.firstName} ${selectedPatient.lastName}` : undefined}
           patientAge={selectedPatient?.dateOfBirth ? calculateAge(selectedPatient.dateOfBirth) : undefined}
-          doctorName={printableRecord.doctor_first_name ? `${printableRecord.doctor_first_name} ${printableRecord.doctor_last_name}` : undefined}
         />
       )}
     </Container>
   );
 }
+
 
 
 

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { startOfDay, endOfDay } from "date-fns";
 import QueueFilters from "./QueueFilters";
 import QueueList from "./QueueList";
 import ManualBookingDrawer from "../adminsharedqueueingandappointment/components/SharedManualDrawer";
@@ -6,11 +7,14 @@ import { Box, Container, Grid, Typography, Paper, CircularProgress, Fade } from 
 import { useAdminDoctors } from "../adminsharedqueueingandappointment/hooks/useAdminDoctors";
 import { useAdminQueue } from "../adminsharedqueueingandappointment/hooks/useAdminQueue";
 import PeopleIcon from "@mui/icons-material/People";
-import AccessTimeIcon from "@mui/icons-material/AccessTime";
-import LocalHospitalIcon from "@mui/icons-material/LocalHospital";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-
+import NextPlanIcon from "@mui/icons-material/NextPlan";
+import CancelIcon from "@mui/icons-material/Cancel";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import { useAuth } from "../../context/AuthContext";
 export default function AdminQueueing() {
+  const { user } = useAuth();
+  const isSuperadmin = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN';
   const [isManualDrawerOpen, setIsManualDrawerOpen] = useState(false);
   const [selectedDoctor, setSelectedDoctor] = useState("ALL");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
@@ -19,13 +23,18 @@ export default function AdminQueueing() {
   const doctors = doctorsFromHook ?? [];
 
   // Fetch queue data with filters
-  const queueFilters = useMemo(() => ({
-    status: selectedStatus !== "ALL" ? selectedStatus : undefined,
-    doctorId: selectedDoctor !== "ALL" ? selectedDoctor : undefined,
-    doctorName: selectedDoctor !== "ALL" ? (
-      (doctors.find(d => d.id === selectedDoctor)?.first_name || '') + ' ' + (doctors.find(d => d.id === selectedDoctor)?.last_name || '')
-    ).trim() || undefined : undefined,
-  }), [selectedDoctor, selectedStatus, doctors]);
+  const queueFilters = useMemo(() => {
+    const today = new Date();
+    return {
+      status: selectedStatus !== "ALL" ? selectedStatus : undefined,
+      doctorId: selectedDoctor !== "ALL" ? selectedDoctor : undefined,
+      dateFrom: startOfDay(today).toISOString(),
+      dateTo: endOfDay(today).toISOString(),
+      doctorName: selectedDoctor !== "ALL" ? (
+        (doctors.find(d => d.id === selectedDoctor)?.first_name || '') + ' ' + (doctors.find(d => d.id === selectedDoctor)?.last_name || '')
+      ).trim() || undefined : undefined,
+    };
+  }, [selectedDoctor, selectedStatus, doctors]);
 
   const { queue, isLoading: loadingQueue, refetch, skipQueue, startConsultation, finishConsultation, recallQueue, markArrived, callPatient, markAsNoShow } = useAdminQueue(queueFilters);
 
@@ -90,392 +99,170 @@ export default function AdminQueueing() {
 
   // Calculate statistics
   const stats = useMemo(() => {
-    const total = transformedQueue.length;
-    const waiting = transformedQueue.filter(q => q.status === 'WAITING').length;
-    const inProgress = transformedQueue.filter(q => ['ARRIVED', 'CALLING', 'SERVING'].includes(q.status)).length;
-    const completed = transformedQueue.filter(q => q.status === 'DONE').length;
-    return { total, waiting, inProgress, completed };
+    const served = transformedQueue.filter(q => q.status === 'DONE').length;
+    const inQueue = transformedQueue.filter(q => ['WAITING', 'ARRIVED', 'CALLING', 'SERVING'].includes(q.status)).length;
+    const skipped = transformedQueue.filter(q => q.status === 'SKIPPED').length;
+    const cancelled = transformedQueue.filter(q => q.status === 'CANCELLED').length;
+    return { served, inQueue, skipped, cancelled };
   }, [transformedQueue]);
 
   return (
     <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      {/* Unified Compact Command Console */}
+      <Paper sx={{
+        p: 2.5,
+        mb: 4,
+        borderRadius: '24px',
+        bgcolor: 'rgba(255, 255, 255, 0.6)',
+        backdropFilter: 'blur(24px)',
+        border: '1px solid rgba(255, 255, 255, 0.9)',
+        boxShadow: '0 10px 40px rgba(0,0,0,0.03)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: 2
+      }}>
+        {/* Title Section */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Box>
-            <Typography
-              variant="h4"
-              sx={{
-                fontWeight: 800,
-                background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                mb: 0.5,
-                letterSpacing: '-0.02em',
-              }}
-            >
+            <Typography variant="h5" sx={{ 
+              fontWeight: 900, 
+              background: 'linear-gradient(135deg, #0f172a 0%, #334155 100%)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              letterSpacing: '-0.02em',
+            }}>
               Queue Management
             </Typography>
-            <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
-              Monitor and manage today's patient queue.
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.5,
-              bgcolor: 'rgba(99, 102, 241, 0.08)',
-              color: '#4f46e5',
-              px: 2.5,
-              py: 1,
-              borderRadius: 3,
-              border: '1px solid rgba(99, 102, 241, 0.2)',
-              boxShadow: '0 2px 10px rgba(0,0,0,0.02)'
-            }}
-          >
-            <AccessTimeIcon sx={{ fontSize: 20 }} />
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, letterSpacing: '0.01em' }}>
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+            <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+              <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#3b82f6', boxShadow: '0 0 10px rgba(59, 130, 246, 0.5)', animation: 'pulse 2s infinite' }} />
+              Live Patient Floor
             </Typography>
           </Box>
         </Box>
 
-      <Box sx={{ mb: 4 }}>
-        <QueueFilters
-          selectedDoctor={selectedDoctor}
-          setSelectedDoctor={setSelectedDoctor}
-          selectedStatus={selectedStatus}
-          setSelectedStatus={setSelectedStatus}
-          onAddQueue={() => setIsManualDrawerOpen(true)}
-          loadingDoctors={loadingDoctors}
-          doctors={doctors}
-        />
-      </Box>
+        <Box sx={{ flex: 1 }} />
+
+        {/* Filters & Actions Section */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              bgcolor: 'rgba(99, 102, 241, 0.08)',
+              color: '#4f46e5',
+              px: 2,
+              py: '7px',
+              borderRadius: '12px',
+              border: '1px solid rgba(99, 102, 241, 0.2)',
+            }}
+          >
+            <AccessTimeIcon sx={{ fontSize: 16 }} />
+            <Typography variant="subtitle2" sx={{ fontWeight: 800, letterSpacing: '0.01em', fontSize: '0.75rem', textTransform: 'uppercase' }}>
+              {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+            </Typography>
+          </Box>
+
+          <QueueFilters
+            selectedDoctor={selectedDoctor}
+            setSelectedDoctor={setSelectedDoctor}
+            selectedStatus={selectedStatus}
+            setSelectedStatus={setSelectedStatus}
+            onAddQueue={() => setIsManualDrawerOpen(true)}
+            loadingDoctors={loadingDoctors}
+            doctors={doctors}
+            isAdmin={isSuperadmin}
+          />
+        </Box>
+      </Paper>
 
       {/* Statistics Cards */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={6} md={3}>
-          <Fade in={true} timeout={300}>
-            <Paper
-              sx={{
-                p: 3,
-                borderRadius: 3,
-                background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%)',
-                color: 'white',
-                boxShadow: '0 8px 32px rgba(14, 165, 233, 0.4), 0 4px 16px rgba(14, 165, 233, 0.2)',
-                position: 'relative',
-                overflow: 'hidden',
-                transition: 'all 0.3s ease',
-                '&::before': {
-                  content: '""',
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  background:
-                    'linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%)',
-                  pointerEvents: 'none',
-                },
-                '&:hover': {
-                  transform: 'translateY(-4px)',
-                  boxShadow:
-                    '0 12px 40px rgba(14, 165, 233, 0.5), 0 6px 20px rgba(14, 165, 233, 0.3)',
-                },
-              }}
-            >
-              <Box
+        {[
+          { label: 'Patients Served', value: stats.served, subtext: 'Served patients', bg: 'linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%)', boxShadow: 'rgba(16, 185, 129, 0.4)', icon: <CheckCircleIcon sx={{ fontSize: 32 }} />, delay: 300 },
+          { label: 'Currently in Queue', value: stats.inQueue, subtext: 'Waiting or serving', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 50%, #0369a1 100%)', boxShadow: 'rgba(14, 165, 233, 0.4)', icon: <PeopleIcon sx={{ fontSize: 32 }} />, delay: 400 },
+          { label: 'Skipped / NAWC', value: stats.skipped, subtext: 'Not around when called', bg: 'linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%)', boxShadow: 'rgba(245, 158, 11, 0.4)', icon: <NextPlanIcon sx={{ fontSize: 32 }} />, delay: 500 },
+          { label: 'Cancelled', value: stats.cancelled, subtext: 'Queue cancelled', bg: 'linear-gradient(135deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)', boxShadow: 'rgba(239, 68, 68, 0.4)', icon: <CancelIcon sx={{ fontSize: 32 }} />, delay: 600 }
+        ].map((stat, idx) => (
+          <Grid item xs={12} sm={6} md={3} key={idx}>
+            <Fade in={true} timeout={stat.delay}>
+              <Paper
                 sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                  mb: 2,
+                  p: 3,
+                  borderRadius: 3,
+                  background: stat.bg,
+                  color: 'white',
+                  boxShadow: `0 8px 32px ${stat.boxShadow}, 0 4px 16px ${stat.boxShadow.replace('0.4', '0.2')}`,
                   position: 'relative',
-                  zIndex: 1,
+                  overflow: 'hidden',
+                  transition: 'all 0.3s ease',
+                  '&::before': {
+                    content: '""',
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background:
+                      'linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%)',
+                    pointerEvents: 'none',
+                  },
+                  '&:hover': {
+                    transform: 'translateY(-4px)',
+                    boxShadow: `0 12px 40px ${stat.boxShadow.replace('0.4', '0.5')}, 0 6px 20px ${stat.boxShadow.replace('0.4', '0.3')}`,
+                  },
                 }}
               >
-                <Box>
-                  <Typography
-                    variant="body2"
-                    sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}
-                  >
-                    Total on queue
-                  </Typography>
-                  <Typography
-                    variant="h4"
-                    sx={{
-                      fontWeight: 900,
-                      mb: 0.5,
-                      fontSize: '2rem',
-                      letterSpacing: '-0.02em',
-                    }}
-                  >
-                    {stats.total}
-                  </Typography>
-                  <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.75rem' }}>
-                    All queue entries
-                  </Typography>
-                </Box>
                 <Box
                   sx={{
-                    bgcolor: 'rgba(255, 255, 255, 0.25)',
-                    borderRadius: 2,
-                    p: 1.5,
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backdropFilter: 'blur(10px)',
-                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    mb: 2,
+                    position: 'relative',
+                    zIndex: 1,
                   }}
                 >
-                  <PeopleIcon sx={{ fontSize: 32 }} />
-                </Box>
-              </Box>
-            </Paper>
-          </Fade>
-        </Grid>
-
-        <Grid item xs={12} sm={6} md={3}>
-          <Fade in={true} timeout={400}>
-            <Paper
-              sx={{
-                p: 3,
-                borderRadius: 3,
-                background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%)',
-                color: 'white',
-                boxShadow: '0 8px 32px rgba(245, 158, 11, 0.4), 0 4px 16px rgba(245, 158, 11, 0.2)',
-                position: 'relative',
-                overflow: 'hidden',
-                transition: 'all 0.3s ease',
-                '&::before': {
-                  content: '""',
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  background:
-                    'linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%)',
-                  pointerEvents: 'none',
-                },
-                '&:hover': {
-                  transform: 'translateY(-4px)',
-                  boxShadow:
-                    '0 12px 40px rgba(245, 158, 11, 0.5), 0 6px 20px rgba(245, 158, 11, 0.3)',
-                },
-              }}
-            >
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                  mb: 2,
-                  position: 'relative',
-                  zIndex: 1,
-                }}
-              >
-                <Box>
-                  <Typography
-                    variant="body2"
-                    sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}
-                  >
-                    on queue
-                  </Typography>
-                  <Typography
-                    variant="h4"
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}>
+                      {stat.label}
+                    </Typography>
+                    <Typography
+                      variant="h4"
+                      sx={{
+                        fontWeight: 900,
+                        mb: 0.5,
+                        fontSize: '2rem',
+                        letterSpacing: '-0.02em',
+                      }}
+                    >
+                      {stat.value}
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.75rem' }}>
+                      {stat.subtext}
+                    </Typography>
+                  </Box>
+                  <Box
                     sx={{
-                      fontWeight: 900,
-                      mb: 0.5,
-                      fontSize: '2rem',
-                      letterSpacing: '-0.02em',
+                      bgcolor: 'rgba(255, 255, 255, 0.25)',
+                      borderRadius: 2,
+                      p: 1.5,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backdropFilter: 'blur(10px)',
+                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
                     }}
                   >
-                    {stats.waiting}
-                  </Typography>
-                  <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.75rem' }}>
-                    Patients on queue
-                  </Typography>
+                    {stat.icon}
+                  </Box>
                 </Box>
-                <Box
-                  sx={{
-                    bgcolor: 'rgba(255, 255, 255, 0.25)',
-                    borderRadius: 2,
-                    p: 1.5,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backdropFilter: 'blur(10px)',
-                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                  }}
-                >
-                  <AccessTimeIcon sx={{ fontSize: 32 }} />
-                </Box>
-              </Box>
-            </Paper>
-          </Fade>
-        </Grid>
-
-        <Grid item xs={12} sm={6} md={3}>
-          <Fade in={true} timeout={500}>
-            <Paper
-              sx={{
-                p: 3,
-                borderRadius: 3,
-                background: 'linear-gradient(135deg, #14b8a6 0%, #0d9488 50%, #0f766e 100%)',
-                color: 'white',
-                boxShadow: '0 8px 32px rgba(20, 184, 166, 0.4), 0 4px 16px rgba(20, 184, 166, 0.2)',
-                position: 'relative',
-                overflow: 'hidden',
-                transition: 'all 0.3s ease',
-                '&::before': {
-                  content: '""',
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  background:
-                    'linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%)',
-                  pointerEvents: 'none',
-                },
-                '&:hover': {
-                  transform: 'translateY(-4px)',
-                  boxShadow:
-                    '0 12px 40px rgba(20, 184, 166, 0.5), 0 6px 20px rgba(20, 184, 166, 0.3)',
-                },
-              }}
-            >
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                  mb: 2,
-                  position: 'relative',
-                  zIndex: 1,
-                }}
-              >
-                <Box>
-                  <Typography
-                    variant="body2"
-                    sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}
-                  >
-                    In Progress
-                  </Typography>
-                  <Typography
-                    variant="h4"
-                    sx={{
-                      fontWeight: 900,
-                      mb: 0.5,
-                      fontSize: '2rem',
-                      letterSpacing: '-0.02em',
-                    }}
-                  >
-                    {stats.inProgress}
-                  </Typography>
-                  <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.75rem' }}>
-                    Currently serving
-                  </Typography>
-                </Box>
-                <Box
-                  sx={{
-                    bgcolor: 'rgba(255, 255, 255, 0.25)',
-                    borderRadius: 2,
-                    p: 1.5,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backdropFilter: 'blur(10px)',
-                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                  }}
-                >
-                  <LocalHospitalIcon sx={{ fontSize: 32 }} />
-                </Box>
-              </Box>
-            </Paper>
-          </Fade>
-        </Grid>
-
-        <Grid item xs={12} sm={6} md={3}>
-          <Fade in={true} timeout={600}>
-            <Paper
-              sx={{
-                p: 3,
-                borderRadius: 3,
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%)',
-                color: 'white',
-                boxShadow: '0 8px 32px rgba(16, 185, 129, 0.4), 0 4px 16px rgba(16, 185, 129, 0.2)',
-                position: 'relative',
-                overflow: 'hidden',
-                transition: 'all 0.3s ease',
-                '&::before': {
-                  content: '""',
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  background:
-                    'linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 50%, rgba(255, 255, 255, 0.05) 100%)',
-                  pointerEvents: 'none',
-                },
-                '&:hover': {
-                  transform: 'translateY(-4px)',
-                  boxShadow:
-                    '0 12px 40px rgba(16, 185, 129, 0.5), 0 6px 20px rgba(16, 185, 129, 0.3)',
-                },
-              }}
-            >
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                  mb: 2,
-                  position: 'relative',
-                  zIndex: 1,
-                }}
-              >
-                <Box>
-                  <Typography
-                    variant="body2"
-                    sx={{ opacity: 0.95, mb: 0.5, fontWeight: 600, fontSize: '0.875rem' }}
-                  >
-                    Completed
-                  </Typography>
-                  <Typography
-                    variant="h4"
-                    sx={{
-                      fontWeight: 900,
-                      mb: 0.5,
-                      fontSize: '2rem',
-                      letterSpacing: '-0.02em',
-                    }}
-                  >
-                    {stats.completed}
-                  </Typography>
-                  <Typography variant="caption" sx={{ opacity: 0.85, fontSize: '0.75rem' }}>
-                    Served patients
-                  </Typography>
-                </Box>
-                <Box
-                  sx={{
-                    bgcolor: 'rgba(255, 255, 255, 0.25)',
-                    borderRadius: 2,
-                    p: 1.5,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backdropFilter: 'blur(10px)',
-                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                  }}
-                >
-                  <CheckCircleIcon sx={{ fontSize: 32 }} />
-                </Box>
-              </Box>
-            </Paper>
-          </Fade>
-        </Grid>
+              </Paper>
+            </Fade>
+          </Grid>
+        ))}
       </Grid>
 
       {/* Queue List */}
@@ -485,7 +272,7 @@ export default function AdminQueueing() {
             <CircularProgress size={48} />
           </Box>
         ) : (
-          <QueueList queue={transformedQueue} onAction={async (action, entry) => {
+          <QueueList queue={transformedQueue} isAdmin={isSuperadmin} onAction={async (action, entry) => {
             try {
               switch (action) {
                 case 'markArrived':

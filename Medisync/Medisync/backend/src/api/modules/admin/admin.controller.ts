@@ -146,6 +146,22 @@ export const getDashboardStats = async (req: Request, res: Response) => {
     }
     // Doctors: DO NOT filter by gender
     doctors = await pool.query(`SELECT COUNT(*) as count FROM users WHERE role = 'DOCTOR' AND is_active = true`);
+
+    const staff = await pool.query(`SELECT COUNT(*) as count FROM users WHERE role = 'STAFF' AND is_active = true`);
+    
+    // Medical Records and Vitals
+    const totalMedicalRecords = await pool.query(`SELECT COUNT(*) as count FROM medical_records`);
+    const todayMedicalRecords = await pool.query(`SELECT COUNT(*) as count FROM medical_records WHERE DATE(created_at) = CURRENT_DATE`);
+    const todayVitals = await pool.query(`SELECT COUNT(*) as count FROM patient_vitals WHERE DATE(created_at) = CURRENT_DATE`);
+
+    // Range-based User counts
+    const todayUsers = await pool.query(`SELECT COUNT(*) as count FROM users WHERE is_active = true AND DATE(created_at) = CURRENT_DATE`);
+    const thisWeekUsers = await pool.query(`SELECT COUNT(*) as count FROM users WHERE is_active = true AND created_at >= DATE_TRUNC('week', CURRENT_DATE)`);
+    const thisMonthUsers = await pool.query(`SELECT COUNT(*) as count FROM users WHERE is_active = true AND created_at >= DATE_TRUNC('month', CURRENT_DATE)`);
+
+    const todayPatients = await pool.query(`SELECT COUNT(*) as count FROM users WHERE role = 'PATIENT' AND is_active = true AND DATE(created_at) = CURRENT_DATE`);
+    const thisWeekPatients = await pool.query(`SELECT COUNT(*) as count FROM users WHERE role = 'PATIENT' AND is_active = true AND created_at >= DATE_TRUNC('week', CURRENT_DATE)`);
+    const thisMonthPatients = await pool.query(`SELECT COUNT(*) as count FROM users WHERE role = 'PATIENT' AND is_active = true AND created_at >= DATE_TRUNC('month', CURRENT_DATE)`);
     
     // Queue statistics with filters
     // Get all queue entries for the month (for joined count)
@@ -306,12 +322,22 @@ export const getDashboardStats = async (req: Request, res: Response) => {
       totalUsers: parseInt(users.rows[0].count),
       totalDoctors: parseInt(doctors.rows[0].count),
       totalPatients: parseInt(patients.rows[0].count),
+      totalStaff: parseInt(staff.rows[0].count),
+      totalMedicalRecords: parseInt(totalMedicalRecords.rows[0].count),
+      todayMedicalRecords: parseInt(todayMedicalRecords.rows[0].count),
+      todayVitals: parseInt(todayVitals.rows[0].count),
       totalAppointments: parseInt(appointments.rows[0].count),
       pendingAppointments: parseInt(pendingAppointments.rows[0].count),
       todayAppointments: parseInt(todayAppointments.rows[0].count),
       completedAppointments: parseInt(completedAppointments.rows[0].count),
       thisWeekAppointments: parseInt(thisWeekAppointments.rows[0].count),
       thisMonthAppointments: parseInt(thisMonthAppointments.rows[0].count),
+      todayUsers: parseInt(todayUsers.rows[0].count),
+      thisWeekUsers: parseInt(thisWeekUsers.rows[0].count),
+      thisMonthUsers: parseInt(thisMonthUsers.rows[0].count),
+      todayPatients: parseInt(todayPatients.rows[0].count),
+      thisWeekPatients: parseInt(thisWeekPatients.rows[0].count),
+      thisMonthPatients: parseInt(thisMonthPatients.rows[0].count),
       appointmentsByStatus: statusSummary,
       queueStats: {
         joinedQueue: parseInt(queueStats.rows[0].total_joined || 0),
@@ -1291,6 +1317,69 @@ export const getAllPatients = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('Error in getAllPatients:', error);
     res.status(500).json({ message: 'Failed to fetch patients', error: error.message });
+  }
+};
+
+export const getAllMedicalRecords = async (req: Request, res: Response) => {
+  try {
+    const { page = 1, limit = 50, search, doctorId, dateFrom, dateTo } = req.query;
+    
+    const pageNum = Number(page);
+    const limitNum = Number(limit);
+    const offset = (pageNum - 1) * limitNum;
+    
+    let whereClause = '1=1';
+    const params: any[] = [];
+    let paramIndex = 1;
+
+    if (doctorId && doctorId !== 'ALL') {
+      whereClause += ` AND mr.doctor_id = $${paramIndex++}`;
+      params.push(doctorId);
+    }
+    if (dateFrom) {
+      whereClause += ` AND mr.visit_date >= $${paramIndex++}`;
+      params.push(dateFrom);
+    }
+    if (dateTo) {
+      whereClause += ` AND mr.visit_date <= $${paramIndex++}`;
+      params.push(dateTo);
+    }
+    if (search) {
+      whereClause += ` AND (p.first_name ILIKE $${paramIndex} OR p.last_name ILIKE $${paramIndex} OR d.first_name ILIKE $${paramIndex} OR d.last_name ILIKE $${paramIndex} OR mr.chief_complaint ILIKE $${paramIndex} OR mr.diagnosis ILIKE $${paramIndex})`;
+      params.push(`%${search}%`);
+      paramIndex++;
+    }
+
+    const countResult = await pool.query(
+      `SELECT COUNT(*) as total FROM medical_records mr JOIN patients p ON mr.patient_id = p.id JOIN doctors d ON mr.doctor_id = d.id WHERE ${whereClause}`,
+      params
+    );
+    const total = parseInt(countResult.rows[0].total);
+
+    const result = await pool.query(
+      `SELECT 
+        mr.record_id, mr.patient_id, mr.doctor_id, mr.appointment_id, mr.visit_date,
+        mr.chief_complaint, mr.diagnosis, mr.treatment_prescription, mr.lab_requests, mr.notes, mr.document_url,
+        mr.subjective, mr.objective, mr.assessment, mr.plan_diagnostics, mr.plan_medications, mr.plan_instructions,
+        mr.plan_notes, mr.diagnosis_icd_codes, mr.follow_up_date, mr.created_at, mr.updated_at,
+        d.first_name as doctor_first_name, d.middle_name as doctor_middle_name, d.last_name as doctor_last_name,
+        p.first_name as patient_first_name, p.last_name as patient_last_name, p.gender as patient_gender, p.date_of_birth as patient_dob
+      FROM medical_records mr
+      JOIN doctors d ON mr.doctor_id = d.id
+      JOIN patients p ON mr.patient_id = p.id
+      WHERE ${whereClause}
+      ORDER BY mr.created_at DESC
+      LIMIT $${paramIndex++} OFFSET $${paramIndex++}`,
+      [...params, limitNum, offset]
+    );
+
+    res.status(200).json({
+      records: result.rows,
+      pagination: { page: pageNum, limit: limitNum, total, totalPages: Math.ceil(total / limitNum) },
+    });
+  } catch (error: any) {
+    console.error('Error in getAllMedicalRecords:', error);
+    res.status(500).json({ message: 'Failed to fetch global medical records', error: error.message });
   }
 };
 

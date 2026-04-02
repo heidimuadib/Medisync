@@ -28,6 +28,7 @@ interface AppointmentDetailsModalProps {
   appointment: any | null;
   onClose: () => void;
   onUpdate?: () => void;
+  isAdmin?: boolean;
 }
 
 export default function AppointmentDetailsModal({
@@ -35,6 +36,7 @@ export default function AppointmentDetailsModal({
   appointment,
   onClose,
   onUpdate,
+  isAdmin = false,
 }: AppointmentDetailsModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -230,7 +232,7 @@ export default function AppointmentDetailsModal({
         </Grid>
       </DialogContent>
       <DialogActions>
-        {status === AppointmentStatus.PENDING && (
+        {!isAdmin && status === AppointmentStatus.PENDING && (
           <Button
             variant="contained"
             color="success"
@@ -241,7 +243,7 @@ export default function AppointmentDetailsModal({
             Approve
           </Button>
         )}
-        {status !== AppointmentStatus.CANCELLED && status !== AppointmentStatus.COMPLETED && (
+        {!isAdmin && status !== AppointmentStatus.CANCELLED && status !== AppointmentStatus.COMPLETED && (
           <Button
             variant="outlined"
             color="error"
