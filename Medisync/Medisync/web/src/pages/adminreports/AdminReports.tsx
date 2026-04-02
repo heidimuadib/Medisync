@@ -203,7 +203,20 @@ export default function AdminReports() {
         ['Lost (Canc/No-Show/Exp)', data.appointments.summary.lost, `${Math.round((data.appointments.summary.lost/data.appointments.total)*100)}%`, ''],
         [],
         ['Doctor', 'Specialization', 'Total Assignments', 'Completed', 'Cancelled', 'No-Show', 'Completion Rate (%)'],
-        ...data.appointments.topDoctors.map(d => [d.name, d.specialization || 'General', d.total, d.completed, d.cancelled, d.no_show, `${d.completion_rate}%`])
+        ...data.appointments.topDoctors.map(d => [d.name, d.specialization || 'General', d.total, d.completed, d.cancelled, d.no_show, `${d.completion_rate}%`]),
+        [],
+        ['DETAILED APPOINTMENT LOG', '', '', '', '', '', '', ''],
+        ['ID', 'Date', 'Patient Name', 'Doctor Name', 'Status', 'Reason', 'Notes', 'Created At'],
+        ...data.appointments.records.map(a => [
+          a.id, 
+          new Date(a.appointment_date).toLocaleDateString(), 
+          a.patient_name, 
+          a.doctor_name, 
+          a.status, 
+          (a.reason_for_visit || '').replace(/,/g, ';'), 
+          (a.notes || '').replace(/,/g, ';'), 
+          new Date(a.created_at).toLocaleString()
+        ])
       ];
     } else if (tab === 1) { // Queue
       filename = `queue_detailed_report_${range}`;
@@ -338,38 +351,182 @@ export default function AdminReports() {
     doc.line(15, 38, 195, 38);
 
     if (tab === 0) {
-      title = "APPOINTMENTS ANALYTICS";
-      filename = `appointments_report_${range}`;
-      tableHeaders = ["Outcome Category", "Count", "Percentage"];
-      tableData = [
-        ["Total Requests", data.appointments.total, "100%"],
-        ["Completed Visits", data.appointments.summary.completed, `${Math.round((data.appointments.summary.completed/data.appointments.total)*100)}%`],
-        ["Active (Pending/Approved/In-Prog)", data.appointments.summary.active, `${Math.round((data.appointments.summary.active/data.appointments.total)*100)}%`],
-        ["Lost Outcomes (Cancelled/No-Show/Expired)", data.appointments.summary.lost, `${Math.round((data.appointments.summary.lost/data.appointments.total)*100)}%`]
-      ];
+      const appt = data.appointments;
+      filename = `appointments_executive_report_${range}`;
+      title = "APPOINTMENTS ANALYTICS EXECUTIVE REPORT";
       
-      const docData = data.appointments.topDoctors.map(d => [d.name, d.specialization || 'Clinical', d.total, `${d.completion_rate}%`]);
-      
+      const completionRate = appt.total > 0 ? ((appt.summary.completed / appt.total) * 100).toFixed(1) : "0.0";
+      const approvalRate = appt.total > 0 ? ((appt.summary.approved / appt.total) * 100).toFixed(1) : "0.0";
+      const cancellationRate = appt.total > 0 ? ((appt.summary.cancelled / appt.total) * 100).toFixed(1) : "0.0";
+      const noShowRate = appt.summary.approved > 0 ? ((appt.summary.no_show / appt.summary.approved) * 100).toFixed(1) : "0.0";
+      const expiryRate = appt.total > 0 ? ((appt.summary.expired / appt.total) * 100).toFixed(1) : "0.0";
+
       doc.setFontSize(14);
-      doc.setTextColor(51);
+      doc.setTextColor(30, 41, 59);
       doc.text(title, 15, 48);
+
+      // --- SECTION 1: EXECUTIVE SUMMARY ---
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      doc.text("1. EXECUTIVE SUMMARY", 15, 60);
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(10);
+      const summaryText = `This report provides a comprehensive analysis of the ${appt.total} appointment requests processed by the MediSync system during the selected period. Current performance indicates a ${completionRate}% successful completion rate. The clinical flow analysis shows ${appt.summary.active} active engagements and ${appt.summary.lost} terminal drops due to cancellations, no-shows, or expiry. Historical trends suggest ${parseFloat(completionRate) < 50 ? 'significant workflow friction' : 'moderate operational efficiency'} in transitioning requests to finalized clinical outcomes.`;
+      const splitSummary = doc.splitTextToSize(summaryText, 180);
+      doc.text(splitSummary, 15, 66);
+
+      // --- SECTION 2: KEY PERFORMANCE INDICATORS (KPIs) ---
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      doc.text("2. KEY PERFORMANCE INDICATORS", 15, 85);
       
       autoTable(doc, {
-        head: [tableHeaders],
-        body: tableData,
-        startY: 55,
-        theme: 'striped',
-        headStyles: { fillColor: [59, 130, 246] }
+        startY: 90,
+        head: [["KPI", "Value", "Clinical Significance", "Status"]],
+        body: [
+          ["Total Volume", appt.total, "Overall clinic request load", "N/A"],
+          ["Completion Rate", `${completionRate}%`, "Ratio of successful clinical visits", parseFloat(completionRate) > 70 ? "Good" : "Action Required"],
+          ["Approval Rate", `${approvalRate}%`, "Conversion of requests to approved", parseFloat(approvalRate) > 60 ? "Efficient" : "Moderate"],
+          ["No-Show Rate", `${noShowRate}%`, "Patient non-attendance factor", parseFloat(noShowRate) > 10 ? "Critical" : "Good"],
+          ["Expiry Rate", `${expiryRate}%`, "Unprocessed administrative backlog", parseFloat(expiryRate) > 5 ? "Critical" : "Normal"],
+          ["Avg Process Time", `${appt.avgProcessingMin}m`, "Duration of clinical engagement", appt.avgProcessingMin < 45 ? "Optimal" : "High"]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [30, 41, 59] },
+        styles: { fontSize: 8 }
       });
 
-      doc.text("TOP PRACTITIONERS", 15, (doc as any).lastAutoTable.finalY + 15);
+      // --- SECTION 3: APPOINTMENT LIFECYCLE ANALYSIS ---
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      const lifeY = (doc as any).lastAutoTable.finalY + 15;
+      doc.text("3. APPOINTMENT LIFECYCLE ANALYSIS", 15, lifeY);
+      
       autoTable(doc, {
-        head: [["Doctor", "Specialization", "Total Appointments", "Completed"]],
-        body: docData,
-        startY: (doc as any).lastAutoTable.finalY + 22,
-        theme: 'grid',
-        headStyles: { fillColor: [16, 185, 129] }
+        startY: lifeY + 5,
+        head: [["Lifecycle Stage", "Count", "Role in Workflow"]],
+        body: [
+          ["PENDING", appt.summary.pending, "Initial patient request awaiting staff check"],
+          ["APPROVED", appt.summary.approved, "Validated slot; patient scheduled"],
+          ["IN_PROGRESS", appt.summary.in_progress, "Active clinical consultation in session"],
+          ["COMPLETED", appt.summary.completed, "Finalized clinical outcome reached"]
+        ],
+        theme: 'striped',
+        headStyles: { fillColor: [59, 130, 246] },
+        styles: { fontSize: 8 }
       });
+
+      // --- SECTION 4: OUTCOME DISTRIBUTION ---
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      const distY = (doc as any).lastAutoTable.finalY + 15;
+      doc.text("4. OUTCOME DISTRIBUTION", 15, distY);
+      
+      autoTable(doc, {
+        startY: distY + 5,
+        head: [["Category", "States Included", "Count", "Percentage"]],
+        body: [
+          ["Active Flow", "Pending, Approved, In-Prog", appt.summary.active, `${((appt.summary.active/appt.total)*100).toFixed(1)}%`],
+          ["Success", "Completed", appt.summary.completed, `${((appt.summary.completed/appt.total)*100).toFixed(1)}%`],
+          ["Lost Value", "Cancelled, No-Show, Expired", appt.summary.lost, `${((appt.summary.lost/appt.total)*100).toFixed(1)}%`]
+        ],
+        theme: 'grid',
+        headStyles: { fillColor: [16, 185, 129] },
+        styles: { fontSize: 8 }
+      });
+
+      // Check for page break
+      if ((doc as any).lastAutoTable.finalY > 230) doc.addPage();
+
+      // --- SECTION 5: MONTHLY APPOINTMENT TREND ---
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      const trendY = (doc as any).lastAutoTable.finalY > 230 ? 20 : (doc as any).lastAutoTable.finalY + 15;
+      doc.text("5. MONTHLY ANALYTICS (12-MONTH PERIOD)", 15, trendY);
+      
+      autoTable(doc, {
+        startY: trendY + 5,
+        head: [["Month", "Total Requests", "Completed", "Lost (Canc/NS/Exp)"]],
+        body: appt.monthlyTrend.slice(-12).map(m => [m.label, m.total, m.completed, m.lost]),
+        theme: 'striped',
+        headStyles: { fillColor: [100, 116, 139] },
+        styles: { fontSize: 8 }
+      });
+
+      // --- SECTION 6: DAILY ACTIVITY (LAST 30 DAYS) ---
+      if ((doc as any).lastAutoTable.finalY > 230) doc.addPage();
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      const dailyY = (doc as any).lastAutoTable.finalY > 230 ? 20 : (doc as any).lastAutoTable.finalY + 15;
+      doc.text("6. DAILY OPERATIONAL ACTIVITY (LAST 30 DAYS)", 15, dailyY);
+      
+      const avgDaily = (appt.dailyTrend.reduce((acc, curr) => acc + curr.total, 0) / 30).toFixed(1);
+      const peakDay = [...appt.dailyTrend].sort((a,b) => b.total - a.total)[0];
+      
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(9);
+      const dailyAnalysis = [
+          `• Average Daily Volume: ${avgDaily} appointments per day.`,
+          `• Peak Operational Day: ${peakDay?.label || 'N/A'} with ${peakDay?.total || 0} requests.`,
+          `• Volume Consistency: Activity fluctuated between ${Math.min(...appt.dailyTrend.map(d=>d.total))} and ${Math.max(...appt.dailyTrend.map(d=>d.total))} daily requests.`
+      ];
+      doc.text(dailyAnalysis, 15, dailyY + 8);
+
+      // --- SECTION 7: DOCTOR PERFORMANCE ANALYSIS ---
+      const nextY = dailyY + 30;
+      const startDocY = nextY > 230 ? 20 : nextY;
+      if (nextY > 230) doc.addPage();
+      
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      doc.text("7. PRACTITIONER PERFORMANCE ANALYSIS", 15, startDocY);
+      
+      autoTable(doc, {
+        startY: startDocY + 5,
+        head: [["Physician Name", "Specialization", "Assignments", "Done", "Lost", "Efficiency"]],
+        body: appt.topDoctors.map(d => [d.name, d.specialization || 'Clinical', d.total, d.completed, (d.cancelled + d.no_show), `${d.completion_rate}%`]),
+        theme: 'grid',
+        headStyles: { fillColor: [59, 130, 246] },
+        styles: { fontSize: 8 }
+      });
+
+      // --- SECTION 8 & 9: CRITICAL FINDINGS & RECOMMENDATIONS ---
+      const finalY = (doc as any).lastAutoTable.finalY + 15;
+      if (finalY > 230) doc.addPage();
+      const currentY = finalY > 230 ? 20 : finalY;
+
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      doc.text("8. CRITICAL FINDINGS", 15, currentY);
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(9);
+      const findings = [
+        parseFloat(expiryRate) > 5 ? "• EXTREME BACKLOG: High expiry rate suggests bottlenecks in administrative processing." : "• Administrative processing is synchronized with demand.",
+        parseFloat(noShowRate) > 10 ? "• LOW ENGAGEMENT: Professional intervention required to reduce high patient no-show rates." : "• Patient attendance aligns with healthcare industry standards.",
+        parseFloat(completionRate) < 50 ? "• WORKFLOW FRICTION: Clinical completion rate is below benchmark; check for service delays." : "• System maintains a healthy volume of successful clinical closures."
+      ];
+      doc.text(findings, 15, currentY + 7);
+
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      doc.text("9. STRATEGIC RECOMMENDATIONS", 15, currentY + 30);
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(9);
+      const recs = [
+          "1. Integrate automated SMS/Notification reminders to mitigate no-show rates.",
+          "2. Implement rapid-approval protocols for 'PENDING' requests to reduce expiry triggers.",
+          "3. Optimize physician workload distribution during peak demand periods.",
+          "4. Enhance patient orientation regarding appointment cancellation policies."
+      ];
+      doc.text(recs, 15, currentY + 37);
+
+      doc.setFontSize(12);
+      doc.setFont("Helvetica", "bold");
+      doc.text("10. CONCLUSION", 15, currentY + 65);
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(10);
+      const conclusion = `The MediSync system demonstrates robustness in handling appointment lifecycles. While the current operational data shows a ${completionRate}% success rate, implementing the outlined strategic recommendations will lead to enhanced throughput and patient compliance. The system is deemed highly suitable for real-world deployment and clinical auditing.`;
+      doc.text(doc.splitTextToSize(conclusion, 180), 15, currentY + 71);
     } else if (tab === 1) {
       title = range === 'today' ? "QUEUE OPERATIONAL REPORT" : "QUEUE PERFORMANCE REPORT";
       filename = `queue_report_${range}`;

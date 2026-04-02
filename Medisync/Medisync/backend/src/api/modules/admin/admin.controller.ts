@@ -1704,6 +1704,18 @@ export const getReportData = async (req: Request, res: Response) => {
       ORDER BY completed DESC
       LIMIT 10`);
 
+    const apptFullRecords = await pool.query(`
+      SELECT 
+        a.id, a.patient_id, a.doctor_id, a.appointment_date, a.status, 
+        a.reason_for_visit, a.notes, a.created_at,
+        p.first_name||' '||p.last_name as patient_name,
+        d.first_name||' '||d.last_name as doctor_name
+      FROM appointments a
+      JOIN patients p ON a.patient_id = p.id
+      JOIN doctors d ON a.doctor_id = d.id
+      WHERE 1=1 ${df('a.appointment_date')}
+      ORDER BY a.appointment_date DESC, a.created_at DESC`);
+
     const apptProcessing = await pool.query(`
       SELECT AVG(EXTRACT(EPOCH FROM (consultation_end_time - check_in_time))/60)::numeric(10,2) as avg_min
       FROM queue WHERE status='DONE' AND appointment_id IS NOT NULL ${df('queue_date')}`);
@@ -1867,6 +1879,7 @@ export const getReportData = async (req: Request, res: Response) => {
         dailyTrend: apptDaily.rows.map(r => ({ date: r.date, label: r.label, total: r.total, completed: r.completed, lost: r.lost })),
         topDoctors: topDocs.rows,
         avgProcessingMin: parseFloat(apptProcessing.rows[0]?.avg_min || '0'),
+        records: apptFullRecords.rows
       },
       queue: {
         summary: { 

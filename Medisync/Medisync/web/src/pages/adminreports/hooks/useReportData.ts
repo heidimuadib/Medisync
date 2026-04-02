@@ -22,6 +22,7 @@ export interface ReportData {
     dailyTrend: Array<{ date: string; label: string; total: number; completed: number; lost: number }>;
     topDoctors: Array<{ name: string; specialization: string; total: number; completed: number; cancelled: number; no_show: number; completion_rate: number }>;
     avgProcessingMin: number;
+    records: any[];
   };
   queue: {
     summary: { 
