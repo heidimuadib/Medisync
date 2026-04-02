@@ -12,9 +12,35 @@ export interface ReportData {
     topDoctors: Array<{ name: string; specialization: string; appointment_count: number; completed_count: number }>;
   };
   queue: {
-    summary: { totalEntries: number; served: number; waiting: number; inProgress: number; skipped: number; avgWaitMin: number };
+    summary: { 
+      totalEntries: number; 
+      served: number; 
+      waiting: number; 
+      arrived: number;
+      serving: number;
+      cancelled: number;
+      skipped: number;
+      inProgress: number; 
+      avgWaitMin: number 
+    };
     dailyTrend: Array<{ date: string; label: string; joined: number; served: number; skipped: number }>;
     peakHours: Array<{ hour: number; count: number }>;
+    records: Array<{
+      id: string;
+      patient_id: string;
+      doctor_id: string;
+      appointment_id: string;
+      queue_type: string;
+      status: string;
+      handled_by_staff_id: string;
+      created_by_staff_id: string;
+      queue_date: string;
+      queue_number: number;
+      reason_for_visit: string;
+      check_in_time: string;
+      consultation_start_time: string;
+      consultation_end_time: string;
+    }>;
   };
   users: {
     total: number;

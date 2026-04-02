@@ -1,12 +1,11 @@
 import React from 'react';
 import {
   Box, Typography, Grid, Paper, Button, Menu, MenuItem,
-  LinearProgress, Tabs, Tab, Chip, IconButton, Tooltip, Divider
+  LinearProgress, Tabs, Tab, Chip, IconButton, Tooltip
 } from '@mui/material';
 import {
   XAxis, YAxis, CartesianGrid, Tooltip as RTooltip, Legend,
-  ResponsiveContainer, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
-  LineChart, Line
+  ResponsiveContainer, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell
 } from 'recharts';
 import DownloadIcon from '@mui/icons-material/Download';
 import FilterListIcon from '@mui/icons-material/FilterList';
@@ -30,6 +29,9 @@ import PersonIcon from '@mui/icons-material/Person';
 import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import AssessmentIcon from '@mui/icons-material/Assessment';
+import LocationOnIcon from '@mui/icons-material/LocationOn';
+import RecordVoiceOverIcon from '@mui/icons-material/RecordVoiceOver';
+import FastForwardIcon from '@mui/icons-material/FastForward';
 import { useReportData } from './hooks/useReportData';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -203,18 +205,24 @@ export default function AdminReports() {
         ...data.appointments.topDoctors.map(d => [d.name, d.specialization, d.appointment_count, d.completed_count])
       ];
     } else if (tab === 1) { // Queue
-      filename = `queue_report_${range}`;
+      filename = `queue_detailed_report_${range}`;
       csvRows = [
-        ['GSY Pharma - Queueing Report', '', ''],
+        ['GSY Pharma - Queueing Detailed Activity Report', '', ''],
         ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
         [],
-        ['Metric', 'Value', 'Details'],
-        ['Total Entries', data.queue.summary.totalEntries, ''],
-        ['Total Served', data.queue.summary.served, ''],
-        ['Total Waiting', data.queue.summary.waiting, ''],
-        ['In Progress', data.queue.summary.inProgress, ''],
-        ['Skipped', data.queue.summary.skipped, ''],
-        ['Average Wait Time', `${data.queue.summary.avgWaitMin}m`, '']
+        ['ID', 'Patient ID', 'Doctor ID', 'Appt ID', 'Type', 'Status', 'Staff ID', 'Created By', 'Queue Date', 'Number', 'Reason', 'Checked In', 'Start Time', 'End Time'],
+        ...data.queue.records.map(q => [
+          q.id, q.patient_id, q.doctor_id, q.appointment_id || 'N/A', 
+          q.queue_type, q.status, 
+          q.handled_by_staff_id || 'N/A', 
+          q.created_by_staff_id || 'N/A', 
+          new Date(q.queue_date).toLocaleDateString(), 
+          q.queue_number, 
+          (q.reason_for_visit || '').replace(/,/g, ' '),
+          q.check_in_time ? new Date(q.check_in_time).toLocaleString() : 'N/A',
+          q.consultation_start_time ? new Date(q.consultation_start_time).toLocaleString() : 'N/A',
+          q.consultation_end_time ? new Date(q.consultation_end_time).toLocaleString() : 'N/A'
+        ])
       ];
     } else if (tab === 2) { // Users
       filename = `users_detailed_report_${range}`;
@@ -357,25 +365,106 @@ export default function AdminReports() {
         headStyles: { fillColor: [16, 185, 129] }
       });
     } else if (tab === 1) {
-      title = "QUEUEING PERFORMANCE";
+      title = range === 'today' ? "QUEUE OPERATIONAL REPORT" : "QUEUE PERFORMANCE REPORT";
       filename = `queue_report_${range}`;
-      tableHeaders = ["Metric", "Value"];
-      tableData = [
-        ["Total Entries", data.queue.summary.totalEntries],
-        ["Served Patients", data.queue.summary.served],
-        ["Waiting", data.queue.summary.waiting],
-        ["In Progress", data.queue.summary.inProgress],
-        ["Skipped/Cancelled", data.queue.summary.skipped],
-        ["Avg Wait Time", `${data.queue.summary.avgWaitMin} min`]
-      ];
+      const q = data.queue;
+      const sr = q.summary.totalEntries > 0 ? Math.round((q.summary.served / q.summary.totalEntries) * 100) : 0;
+      
       doc.setFontSize(14);
+      doc.setTextColor(51);
       doc.text(title, 15, 48);
-      autoTable(doc, { 
-        head: [tableHeaders], 
-        body: tableData, 
-        startY: 55,
-        headStyles: { fillColor: [139, 92, 246] } 
+
+      // Section 1: Summary Context
+      doc.setFontSize(11);
+      doc.setTextColor(100);
+      doc.text(`Queue analytics context: ${range === 'today' ? 'Live operational flow and current states' : 'Historical performance and outcome analysis'}.`, 15, 54);
+      
+      doc.setFontSize(12);
+      doc.setTextColor(51);
+      doc.text(range === 'today' ? "CURRENT QUEUE STATUS" : "QUEUE SUMMARY", 15, 65);
+      
+      const summaryBody = range === 'today' ? [
+        ["Waiting", q.summary.waiting],
+        ["Arrived", q.summary.arrived],
+        ["Serving", q.summary.serving],
+        ["Served", q.summary.served],
+        ["Skipped", q.summary.skipped],
+        ["Cancelled", q.summary.cancelled]
+      ] : [
+        ["Total Queue Entries", q.summary.totalEntries],
+        ["Total Served", q.summary.served],
+        ["Total Skipped", q.summary.skipped],
+        ["Total Cancelled", q.summary.cancelled]
+      ];
+
+      autoTable(doc, {
+        head: [["METRIC", "VALUE"]],
+        body: summaryBody,
+        startY: 70,
+        theme: 'striped',
+        headStyles: { fillColor: [139, 92, 246] },
+        styles: { fontSize: 9 }
       });
+
+      // Section 2: Performance Metrics (Always)
+      const perfY = (doc as any).lastAutoTable.finalY + 15;
+      doc.setFontSize(12);
+      doc.text("PERFORMANCE METRICS", 15, perfY);
+      
+      autoTable(doc, {
+        head: [["PERFORMANCE INDICATOR", "RESULT"]],
+        body: [
+          ["Average Wait Time", `${q.summary.avgWaitMin} minutes`],
+          ["Service Rate", `${sr}% (${q.summary.served} of ${q.summary.totalEntries} served)`]
+        ],
+        startY: perfY + 5,
+        theme: 'grid',
+        headStyles: { fillColor: [59, 130, 246] },
+        styles: { fontSize: 9 }
+      });
+
+      // Section 3: Peak Hours
+      const peakY = (doc as any).lastAutoTable.finalY + 15;
+      doc.setFontSize(12);
+      doc.text("PEAK ARRIVAL ANALYSIS", 15, peakY);
+      
+      const sortedPeak = [...q.peakHours].sort((a,b) => b.count - a.count).slice(0, 3);
+      const peakText = sortedPeak.length > 0 
+        ? sortedPeak.map(p => `${p.hour}:00 (${p.count} entries)`).join(", ")
+        : "No significant peak data for this period.";
+      
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text(`Identified Peak Hours: ${peakText}`, 15, peakY + 8);
+
+      // Section 4: Interpretation
+      const interpY = peakY + 22;
+      doc.setFontSize(12);
+      doc.setTextColor(51);
+      doc.text("ADMINISTRATIVE INTERPRETATION", 15, interpY);
+      
+      doc.setFontSize(10);
+      doc.setTextColor(80);
+      let interpretation = "";
+      if (range === 'today') {
+        interpretation = `Real-time data indicates that queue activity is ongoing for ${rangeLabel}. With ${q.summary.waiting} patients waiting and ${q.summary.serving} currently being served, staff should monitor wait times to maintain a high service rate.`;
+      } else {
+        interpretation = `Historical analysis for ${rangeLabel} shows a total volume of ${q.summary.totalEntries} entries. The service rate of ${sr}% reflects the operational efficiency of the clinic during this timeframe. `;
+        if (sr > 80) interpretation += "The high service rate indicates excellent patient throughput. ";
+        else if (sr < 50) interpretation += "The service rate suggests potential bottlenecks in patient processing or high cancellation rates. ";
+        interpretation += "Wait time averages are consistent with resource allocation for this period.";
+      }
+      
+      const splitText = doc.splitTextToSize(interpretation, 180);
+      doc.text(splitText, 15, interpY + 8);
+
+      // Notes & Disclaimer
+      const discY = Math.max(interpY + 35, (doc as any).lastAutoTable.finalY + 25); // Dynamic positioning
+      doc.setFontSize(9);
+      doc.setTextColor(150);
+      doc.text("NOTES & DISCLAIMER", 15, discY);
+      doc.text("This report summarizes queue activity based on the selected timeframe. Real-time states (Waiting, Arrived, Serving)", 15, discY + 5);
+      doc.text("are only included for current-day reports, while historical reports focus exclusively on completed outcomes.", 15, discY + 10);
     } else if (tab === 2) {
       title = "USERS DISTRIBUTION REPORT";
       filename = `users_distribution_report_${range}`;
@@ -946,31 +1035,64 @@ export default function AdminReports() {
           {/* ═══════════ TAB 1: QUEUEING ═══════════ */}
           <TabPanel value={tab} index={1}>
             <Box sx={{ px: 3, pb: 3 }}>
+              <Typography variant="h6" sx={{ fontWeight: 800, color: COLORS.slate[700], mb: 2.5 }}>
+                {range === 'today' ? 'Operational Real-Time Flow' : 'Queue Performance & Outcomes'}
+              </Typography>
+
               <Grid container spacing={3}>
-                {/* Queue KPIs */}
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Total" value={queue.summary.totalEntries} icon={<QueueIcon fontSize="small" />} color={COLORS.primary} />
-                </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Served" value={queue.summary.served} icon={<CheckCircleIcon fontSize="small" />} color={COLORS.green} />
-                </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Waiting" value={queue.summary.waiting} icon={<HourglassEmptyIcon fontSize="small" />} color={COLORS.amber} />
-                </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="In Progress" value={queue.summary.inProgress} icon={<AccessTimeIcon fontSize="small" />} color={COLORS.cyan} />
-                </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Skipped" value={queue.summary.skipped} icon={<CancelIcon fontSize="small" />} color={COLORS.red} />
-                </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Avg Wait" value={`${queue.summary.avgWaitMin}m`} icon={<AccessTimeIcon fontSize="small" />} color={COLORS.purple} />
-                </Grid>
+                {range === 'today' ? (
+                  <>
+                    <Grid item xs={6} sm={4} md={2}>
+                      <MiniStatCard label="Waiting" value={queue.summary.waiting} icon={<HourglassEmptyIcon fontSize="small" />} color={COLORS.amber} />
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                      <MiniStatCard label="Arrived" value={queue.summary.arrived} icon={<LocationOnIcon fontSize="small" />} color={COLORS.purple} />
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                      <MiniStatCard label="Serving" value={queue.summary.serving} icon={<RecordVoiceOverIcon fontSize="small" />} color={COLORS.cyan} />
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                      <MiniStatCard label="Served" value={queue.summary.served} icon={<CheckCircleIcon fontSize="small" />} color={COLORS.green} />
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                      <MiniStatCard label="Skipped" value={queue.summary.skipped} icon={<FastForwardIcon fontSize="small" />} color={COLORS.red} />
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={2}>
+                      <MiniStatCard label="Cancelled" value={queue.summary.cancelled} icon={<CancelIcon fontSize="small" />} color={COLORS.slate[400]} />
+                    </Grid>
+                  </>
+                ) : (
+                  <>
+                    {/* Outcome Group */}
+                    <Grid item xs={12}><Typography variant="overline" sx={{ fontWeight: 800, color: COLORS.slate[400] }}>Volume & Outcomes</Typography></Grid>
+                    <Grid item xs={6} sm={4} md={3}>
+                      <MiniStatCard label="Queue Entries" value={queue.summary.totalEntries} icon={<QueueIcon fontSize="small" />} color={COLORS.primary} />
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={3}>
+                      <MiniStatCard label="Served" value={queue.summary.served} icon={<CheckCircleIcon fontSize="small" />} color={COLORS.green} />
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={3}>
+                      <MiniStatCard label="Skipped" value={queue.summary.skipped} icon={<FastForwardIcon fontSize="small" />} color={COLORS.red} />
+                    </Grid>
+                    <Grid item xs={6} sm={4} md={3}>
+                      <MiniStatCard label="Cancelled" value={queue.summary.cancelled} icon={<CancelIcon fontSize="small" />} color={COLORS.slate[400]} />
+                    </Grid>
+                    
+                    {/* Performance Group */}
+                    <Grid item xs={12}><Typography variant="overline" sx={{ fontWeight: 800, color: COLORS.slate[400], mt: 2 }}>Efficiency Metrics</Typography></Grid>
+                    <Grid item xs={12} sm={6} md={3}>
+                      <MiniStatCard label="Service Rate" value={`${queue.summary.totalEntries > 0 ? Math.round((queue.summary.served/queue.summary.totalEntries)*100) : 0}%`} icon={<AssessmentIcon fontSize="small" />} color={COLORS.purple} />
+                    </Grid>
+                    <Grid item xs={12} sm={6} md={3}>
+                      <MiniStatCard label="Avg Wait Time" value={`${queue.summary.avgWaitMin}m`} icon={<AccessTimeIcon fontSize="small" />} color={COLORS.amber} />
+                    </Grid>
+                  </>
+                )}
 
                 {/* Queue Daily Trend */}
-                <Grid item xs={12} lg={8}>
+                <Grid item xs={12} lg={8} sx={{ mt: 2 }}>
                   <SectionCard>
-                    <SectionTitle icon={<TrendingUpIcon />} title="Queue Throughput" subtitle="Daily joined vs served (30 days)" color={COLORS.purple} />
+                    <SectionTitle icon={<TrendingUpIcon />} title="Queue Throughput" subtitle="Daily joined vs served patterns" color={COLORS.purple} />
                     <Box sx={{ height: 320 }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={queue.dailyTrend} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -988,7 +1110,7 @@ export default function AdminReports() {
                           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 10 }} interval={4} dy={10} />
                           <YAxis axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 11 }} />
                           <RTooltip content={<ChartTooltip />} cursor={{ stroke: '#cbd5e1', strokeDasharray: '4 4' }} />
-                          <Legend />
+                          <Legend verticalAlign="top" height={36}/>
                           <Area type="monotone" dataKey="joined" stroke={COLORS.purple} strokeWidth={2.5} fill="url(#gJoined)" name="Joined" />
                           <Area type="monotone" dataKey="served" stroke={COLORS.green} strokeWidth={2.5} fill="url(#gServed)" name="Served" />
                           <Area type="monotone" dataKey="skipped" stroke={COLORS.red} strokeWidth={1.5} fill="none" strokeDasharray="4 4" name="Skipped" />
@@ -999,9 +1121,9 @@ export default function AdminReports() {
                 </Grid>
 
                 {/* Peak Hours */}
-                <Grid item xs={12} lg={4}>
+                <Grid item xs={12} lg={4} sx={{ mt: 2 }}>
                   <SectionCard sx={{ height: '100%' }}>
-                    <SectionTitle icon={<AccessTimeIcon />} title="Peak Hours" subtitle="When patients check in" color={COLORS.amber} />
+                    <SectionTitle icon={<AccessTimeIcon />} title="Peak Check-in Hours" subtitle="Patient arrival distribution" color={COLORS.amber} />
                     <Box sx={{ height: 320 }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={queue.peakHours.map(h => ({ ...h, label: `${h.hour}:00` }))} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>

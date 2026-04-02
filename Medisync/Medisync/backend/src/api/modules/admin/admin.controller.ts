@@ -1682,10 +1682,15 @@ export const getReportData = async (req: Request, res: Response) => {
 
     // 2. QUEUE
     const qSummary = await pool.query(`
-      SELECT COUNT(*)::int as total_entries, COUNT(CASE WHEN status='DONE' THEN 1 END)::int as served,
+      SELECT 
+        COUNT(*)::int as total_entries, 
+        COUNT(CASE WHEN status='DONE' THEN 1 END)::int as served,
         COUNT(CASE WHEN status='WAITING' THEN 1 END)::int as waiting,
+        COUNT(CASE WHEN status='ARRIVED' THEN 1 END)::int as arrived,
+        COUNT(CASE WHEN status='SERVING' THEN 1 END)::int as serving,
+        COUNT(CASE WHEN status='CANCELLED' THEN 1 END)::int as cancelled,
+        COUNT(CASE WHEN status='SKIPPED' THEN 1 END)::int as skipped,
         COUNT(CASE WHEN status IN ('SERVING','CALLING') THEN 1 END)::int as in_progress,
-        COUNT(CASE WHEN status IN ('CANCELLED','SKIPPED') THEN 1 END)::int as skipped,
         ROUND(AVG(CASE WHEN status='DONE' AND consultation_end_time IS NOT NULL AND check_in_time IS NOT NULL
           THEN EXTRACT(EPOCH FROM (consultation_end_time - check_in_time))/60 ELSE NULL END)::numeric,1) as avg_wait_min
       FROM queue WHERE 1=1 ${df('queue_date')}`);
@@ -1699,6 +1704,14 @@ export const getReportData = async (req: Request, res: Response) => {
       SELECT EXTRACT(HOUR FROM check_in_time)::int as hour, COUNT(*)::int as count
       FROM queue WHERE check_in_time IS NOT NULL ${df('queue_date')}
       GROUP BY EXTRACT(HOUR FROM check_in_time) ORDER BY hour`);
+
+    const qFullRecords = await pool.query(`
+      SELECT id, patient_id, doctor_id, appointment_id, queue_type, status, 
+             handled_by_staff_id, created_by_staff_id, queue_date, queue_number, 
+             reason_for_visit, check_in_time, consultation_start_time, consultation_end_time
+      FROM queue
+      WHERE 1=1 ${df('queue_date')}
+      ORDER BY queue_date DESC, queue_number ASC`);
 
     // 3. USERS
     const uByRole = await pool.query(`SELECT role, COUNT(*)::int as count FROM users WHERE is_active=true ${df('created_at')} GROUP BY role ORDER BY count DESC`);
@@ -1827,9 +1840,20 @@ export const getReportData = async (req: Request, res: Response) => {
         topDoctors: topDocs.rows,
       },
       queue: {
-        summary: { totalEntries: qSummary.rows[0]?.total_entries||0, served: qSummary.rows[0]?.served||0, waiting: qSummary.rows[0]?.waiting||0, inProgress: qSummary.rows[0]?.in_progress||0, skipped: qSummary.rows[0]?.skipped||0, avgWaitMin: parseFloat(qSummary.rows[0]?.avg_wait_min)||0 },
+        summary: { 
+          totalEntries: qSummary.rows[0]?.total_entries||0, 
+          served: qSummary.rows[0]?.served||0, 
+          waiting: qSummary.rows[0]?.waiting||0, 
+          arrived: qSummary.rows[0]?.arrived||0,
+          serving: qSummary.rows[0]?.serving||0,
+          cancelled: qSummary.rows[0]?.cancelled||0,
+          skipped: qSummary.rows[0]?.skipped||0,
+          inProgress: qSummary.rows[0]?.in_progress||0, 
+          avgWaitMin: parseFloat(qSummary.rows[0]?.avg_wait_min)||0 
+        },
         dailyTrend: qDaily.rows.map(r => ({ date: r.date, label: r.label, joined: r.joined, served: r.served, skipped: r.skipped })),
         peakHours: qByHour.rows.map(r => ({ hour: r.hour, count: r.count })),
+        records: qFullRecords.rows,
       },
       users: {
         total: uTotal.rows[0]?.total||0,
