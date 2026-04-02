@@ -1068,25 +1068,6 @@ export default function AdminReports() {
                   </SectionCard>
                 </Grid>
 
-                {/* Summary Card */}
-                <Grid item xs={12}>
-                  <SectionCard sx={{ background: 'linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #f0f9ff 100%)', border: '1px solid #d1fae5' }}>
-                    <Grid container spacing={3} alignItems="center">
-                      <Grid item xs={12} md={3}>
-                        <Box sx={{ textAlign: 'center' }}>
-                          <Typography variant="h2" sx={{ fontWeight: 900, color: COLORS.green, letterSpacing: '-0.03em' }}>{mr.total.toLocaleString()}</Typography>
-                          <Typography variant="subtitle1" sx={{ color: COLORS.slate[500], fontWeight: 600 }}>Total Records</Typography>
-                        </Box>
-                      </Grid>
-                      <Grid item xs={12} md={9}>
-                        <Typography variant="body1" sx={{ color: COLORS.slate[600], lineHeight: 1.8 }}>
-                          The medical records system has captured <strong>{mr.total.toLocaleString()}</strong> clinical consultation entries across all practitioners.
-                          {mr.topDiagnoses.length > 0 && <> The most frequent diagnosis is <strong>{mr.topDiagnoses[0].name}</strong> with {mr.topDiagnoses[0].count} documented cases.</>}
-                        </Typography>
-                      </Grid>
-                    </Grid>
-                  </SectionCard>
-                </Grid>
               </Grid>
             </Box>
           </TabPanel>
@@ -1177,13 +1158,6 @@ export default function AdminReports() {
                       ))}
                     </Box>
 
-                    <Divider sx={{ my: 3 }} />
-
-                    {/* Total vitals summary */}
-                    <Box sx={{ textAlign: 'center', p: 2, borderRadius: '16px', bgcolor: COLORS.slate[50] }}>
-                      <Typography variant="h3" sx={{ fontWeight: 900, color: COLORS.red, letterSpacing: '-0.02em' }}>{vitals.total.toLocaleString()}</Typography>
-                      <Typography variant="body2" sx={{ color: COLORS.slate[500], fontWeight: 600 }}>Total Vitals Recorded</Typography>
-                    </Box>
                   </SectionCard>
                 </Grid>
               </Grid>

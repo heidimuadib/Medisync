@@ -1718,9 +1718,27 @@ export const getReportData = async (req: Request, res: Response) => {
       FROM medical_records WHERE created_at >= NOW()-INTERVAL '12 months'
       GROUP BY DATE_TRUNC('month',created_at) ORDER BY sort_date`);
     const topDiag = await pool.query(`
-      SELECT COALESCE(NULLIF(diagnosis,''),'Unspecified') as name, COUNT(*)::int as count
-      FROM medical_records WHERE diagnosis IS NOT NULL AND diagnosis!='' ${df('created_at')}
-      GROUP BY COALESCE(NULLIF(diagnosis,''),'Unspecified') ORDER BY count DESC LIMIT 8`);
+      WITH record_diags AS (
+        SELECT 
+          COALESCE(
+            (icd->>'description'), 
+            NULLIF(diagnosis, '')
+          ) as name
+        FROM medical_records mr
+        LEFT JOIN LATERAL jsonb_array_elements(
+          CASE 
+            WHEN diagnosis_icd_codes IS NOT NULL AND diagnosis_icd_codes::text LIKE '[{%]' 
+            THEN diagnosis_icd_codes::jsonb 
+            ELSE '[{}]'::jsonb 
+          END
+        ) as icd ON true
+        WHERE 1=1 ${df('mr.created_at')}
+      )
+      SELECT COALESCE(name, 'Unspecified') as name, COUNT(*)::int as count
+      FROM record_diags
+      WHERE name IS NOT NULL
+      GROUP BY COALESCE(name, 'Unspecified')
+      ORDER BY count DESC LIMIT 8`);
 
     // 5. VITALS
     const vTotal = await pool.query(`SELECT COUNT(*)::int as total FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
