@@ -1358,8 +1358,8 @@ export const getAllMedicalRecords = async (req: Request, res: Response) => {
 
     const result = await pool.query(
       `SELECT 
-        mr.record_id, mr.patient_id, mr.doctor_id, mr.appointment_id, mr.visit_date,
-        mr.chief_complaint, mr.diagnosis, mr.treatment_prescription, mr.lab_requests, mr.notes, mr.document_url,
+        mr.record_id, mr.patient_id, mr.doctor_id, mr.appointment_id, mr.visit_date, mr.visit_time,
+        mr.chief_complaint, mr.diagnosis, mr.laboratory_results_urls as attachment_urls,
         mr.subjective, mr.objective, mr.assessment, mr.plan_diagnostics, mr.plan_medications, mr.plan_instructions,
         mr.plan_notes, mr.diagnosis_icd_codes, mr.follow_up_date, mr.created_at, mr.updated_at,
         d.first_name as doctor_first_name, d.middle_name as doctor_middle_name, d.last_name as doctor_last_name,
@@ -1411,12 +1411,13 @@ export const getAdminPatientMedicalRecords = async (req: Request, res: Response)
         mr.doctor_id, 
         mr.appointment_id, 
         mr.visit_date, 
+        mr.visit_time,
         mr.chief_complaint, 
         mr.diagnosis, 
-        mr.treatment_prescription, 
-        mr.lab_requests, 
-        mr.notes, 
-        mr.document_url, 
+        mr.laboratory_results_urls as attachment_urls, 
+        mr.subjective, mr.objective, mr.assessment,
+        mr.plan_diagnostics, mr.plan_medications, mr.plan_instructions, mr.plan_notes,
+        mr.diagnosis_icd_codes,
         mr.created_at, 
         mr.updated_at,
         d.first_name as doctor_first_name,

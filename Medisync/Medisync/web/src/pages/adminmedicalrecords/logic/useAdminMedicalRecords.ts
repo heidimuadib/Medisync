@@ -222,7 +222,7 @@ export function useAdminMedicalRecords() {
   });
 
   // Global Records for Superadmin Audit
-  const { data: allRecordsData, isLoading: loadingAllRecords } = useQuery({
+  const { data: allRecordsData, isLoading: loadingAllRecords, error: allRecordsError } = useQuery({
     queryKey: ['amr-all-records', auditDoctorId, auditDateFrom, auditDateTo, recordSearchTerm, auditPage],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -465,6 +465,7 @@ export function useAdminMedicalRecords() {
     allRecords: allRecordsData?.records || [],
     pagination: allRecordsData?.pagination,
     loadingAllRecords,
+    allRecordsError,
     summary,
     loadingSummary,
     auditDoctorId,
