@@ -1729,12 +1729,26 @@ export const getReportData = async (req: Request, res: Response) => {
       FROM patient_vitals WHERE created_at >= NOW()-INTERVAL '12 months'
       GROUP BY DATE_TRUNC('month',created_at) ORDER BY sort_date`);
     const vAvg = await pool.query(`
-      SELECT ROUND(AVG(NULLIF(systolic_bp,0))::numeric,1) as avg_systolic,
+      SELECT 
+        ROUND(AVG(NULLIF(systolic_bp,0))::numeric,1) as avg_systolic,
+        MIN(NULLIF(systolic_bp,0)) as min_systolic, MAX(NULLIF(systolic_bp,0)) as max_systolic,
         ROUND(AVG(NULLIF(diastolic_bp,0))::numeric,1) as avg_diastolic,
+        MIN(NULLIF(diastolic_bp,0)) as min_diastolic, MAX(NULLIF(diastolic_bp,0)) as max_diastolic,
         ROUND(AVG(NULLIF(heart_rate_bpm,0))::numeric,1) as avg_heart_rate,
+        MIN(NULLIF(heart_rate_bpm,0)) as min_heart_rate, MAX(NULLIF(heart_rate_bpm,0)) as max_heart_rate,
         ROUND(AVG(NULLIF(respiratory_rate_bpm,0))::numeric,1) as avg_resp_rate,
+        MIN(NULLIF(respiratory_rate_bpm,0)) as min_resp_rate, MAX(NULLIF(respiratory_rate_bpm,0)) as max_resp_rate,
         ROUND(AVG(NULLIF(temperature_c,0))::numeric,1) as avg_temperature,
+        MIN(NULLIF(temperature_c,0)) as min_temperature, MAX(NULLIF(temperature_c,0)) as max_temperature,
         ROUND(AVG(NULLIF(oxygen_saturation_pct,0))::numeric,1) as avg_spo2,
+        MIN(NULLIF(oxygen_saturation_pct,0)) as min_spo2, MAX(NULLIF(oxygen_saturation_pct,0)) as max_spo2,
+        ROUND(AVG(NULLIF(weight_kg,0))::numeric,1) as avg_weight,
+        MIN(NULLIF(weight_kg,0)) as min_weight, MAX(NULLIF(weight_kg,0)) as max_weight,
+        ROUND(AVG(NULLIF(height_cm,0))::numeric,1) as avg_height,
+        MIN(NULLIF(height_cm,0)) as min_height, MAX(NULLIF(height_cm,0)) as max_height,
+        ROUND(AVG(NULLIF(weight_kg,0) / POWER(NULLIF(height_cm,0)/100.0, 2))::numeric,1) as avg_bmi,
+        ROUND(MIN(NULLIF(weight_kg,0) / POWER(NULLIF(height_cm,0)/100.0, 2))::numeric,1) as min_bmi,
+        ROUND(MAX(NULLIF(weight_kg,0) / POWER(NULLIF(height_cm,0)/100.0, 2))::numeric,1) as max_bmi,
         COUNT(CASE WHEN systolic_bp>140 OR diastolic_bp>90 THEN 1 END)::int as high_bp,
         COUNT(CASE WHEN heart_rate_bpm>100 THEN 1 END)::int as tachycardia,
         COUNT(CASE WHEN oxygen_saturation_pct<95 AND oxygen_saturation_pct>0 THEN 1 END)::int as low_spo2
@@ -1769,7 +1783,17 @@ export const getReportData = async (req: Request, res: Response) => {
       vitals: {
         total: vTotal.rows[0]?.total||0,
         monthlyTrend: vMonthly.rows.map(r => ({ label: r.label, total: r.total })),
-        averages: { systolic: vAvg.rows[0]?.avg_systolic||0, diastolic: vAvg.rows[0]?.avg_diastolic||0, heartRate: vAvg.rows[0]?.avg_heart_rate||0, respRate: vAvg.rows[0]?.avg_resp_rate||0, temperature: vAvg.rows[0]?.avg_temperature||0, spo2: vAvg.rows[0]?.avg_spo2||0 },
+        averages: {
+          systolic: vAvg.rows[0]?.avg_systolic||0, minSystolic: vAvg.rows[0]?.min_systolic||0, maxSystolic: vAvg.rows[0]?.max_systolic||0,
+          diastolic: vAvg.rows[0]?.avg_diastolic||0, minDiastolic: vAvg.rows[0]?.min_diastolic||0, maxDiastolic: vAvg.rows[0]?.max_diastolic||0,
+          heartRate: vAvg.rows[0]?.avg_heart_rate||0, minHeartRate: vAvg.rows[0]?.min_heart_rate||0, maxHeartRate: vAvg.rows[0]?.max_heart_rate||0,
+          respRate: vAvg.rows[0]?.avg_resp_rate||0, minRespRate: vAvg.rows[0]?.min_resp_rate||0, maxRespRate: vAvg.rows[0]?.max_resp_rate||0,
+          temperature: vAvg.rows[0]?.avg_temperature||0, minTemp: vAvg.rows[0]?.min_temperature||0, maxTemp: vAvg.rows[0]?.max_temperature||0,
+          spo2: vAvg.rows[0]?.avg_spo2||0, minSpo2: vAvg.rows[0]?.min_spo2||0, maxSpo2: vAvg.rows[0]?.max_spo2||0,
+          weight: vAvg.rows[0]?.avg_weight||0, minWeight: vAvg.rows[0]?.min_weight||0, maxWeight: vAvg.rows[0]?.max_weight||0,
+          height: vAvg.rows[0]?.avg_height||0, minHeight: vAvg.rows[0]?.min_height||0, maxHeight: vAvg.rows[0]?.max_height||0,
+          bmi: vAvg.rows[0]?.avg_bmi||0, minBmi: vAvg.rows[0]?.min_bmi||0, maxBmi: vAvg.rows[0]?.max_bmi||0
+        },
         alerts: { highBP: vAvg.rows[0]?.high_bp||0, tachycardia: vAvg.rows[0]?.tachycardia||0, lowSpO2: vAvg.rows[0]?.low_spo2||0 },
       },
     });

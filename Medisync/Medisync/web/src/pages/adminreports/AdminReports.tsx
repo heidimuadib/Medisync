@@ -31,6 +31,8 @@ import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import { useReportData } from './hooks/useReportData';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 // ─── DESIGN TOKENS ──────────────────────────────────────────
 const COLORS = {
@@ -182,6 +184,335 @@ export default function AdminReports() {
   const [tab, setTab] = React.useState(0);
   const { data, loading, error, refetch } = useReportData(range);
 
+  const handleExportCSV = () => {
+    if (!data) return;
+    
+    let csvRows: any[][] = [];
+    let filename = `gsy_report_${range}`;
+
+    if (tab === 0) { // Appointments
+      filename = `appointments_report_${range}`;
+      csvRows = [
+        ['GSY Pharma - Appointments Report', '', '', ''],
+        ['Generated At:', new Date().toLocaleString(), 'Range:', range],
+        [],
+        ['Status', 'Count', 'Percentage', ''],
+        ...data.appointments.byStatus.map(s => [s.status, s.count, `${Math.round((s.count/data.appointments.total)*100)}%`, '']),
+        [],
+        ['Top Doctors', 'Specialization', 'Appointments', 'Completed'],
+        ...data.appointments.topDoctors.map(d => [d.name, d.specialization, d.appointment_count, d.completed_count])
+      ];
+    } else if (tab === 1) { // Queue
+      filename = `queue_report_${range}`;
+      csvRows = [
+        ['GSY Pharma - Queueing Report', '', ''],
+        ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
+        [],
+        ['Metric', 'Value', 'Details'],
+        ['Total Entries', data.queue.summary.totalEntries, ''],
+        ['Total Served', data.queue.summary.served, ''],
+        ['Total Waiting', data.queue.summary.waiting, ''],
+        ['In Progress', data.queue.summary.inProgress, ''],
+        ['Skipped', data.queue.summary.skipped, ''],
+        ['Average Wait Time', `${data.queue.summary.avgWaitMin}m`, '']
+      ];
+    } else if (tab === 2) { // Users
+      filename = `users_report_${range}`;
+      csvRows = [
+        ['GSY Pharma - User Demographics', '', ''],
+        ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
+        [],
+        ['Role', 'Count', 'Percentage'],
+        ...data.users.byRole.map(r => [r.role, r.count, `${Math.round((r.count/data.users.total)*100)}%`]),
+        [],
+        ['Gender (Patients)', 'Count', ''],
+        ...data.users.genderDistribution.map(g => [g.gender, g.count, ''])
+      ];
+    } else if (tab === 3) { // Medical Records
+      filename = `medical_records_report_${range}`;
+      csvRows = [
+        ['GSY Pharma - Medical Records Analysis', '', ''],
+        ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
+        [],
+        ['Total Records Created', data.medicalRecords.total, ''],
+        [],
+        ['Top Diagnoses', 'Frequency', ''],
+        ...data.medicalRecords.topDiagnoses.map(d => [d.name, d.count, ''])
+      ];
+    } else if (tab === 4) { // Vitals
+      filename = `vitals_report_${range}`;
+      csvRows = [
+        ['GSY Pharma - Clinical Vitals Report', '', ''],
+        ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
+        [],
+        ['Metric', 'Average Value', 'Clinical Status'],
+        ['Systolic BP', data.vitals.averages.systolic, ''],
+        ['Diastolic BP', data.vitals.averages.diastolic, ''],
+        ['Heart Rate', `${data.vitals.averages.heartRate} bpm`, ''],
+        ['Resp Rate', `${data.vitals.averages.respRate} br/m`, ''],
+        ['Temperature', `${data.vitals.averages.temperature} °C`, ''],
+        ['SpO2', `${data.vitals.averages.spo2} %`, ''],
+        [],
+        ['Alert Category', 'Total Detections', 'Threshold'],
+        ['High Blood Pressure', data.vitals.alerts.highBP, '>140/90'],
+        ['Tachycardia', data.vitals.alerts.tachycardia, '>100bpm'],
+        ['Low SpO2', data.vitals.alerts.lowSpO2, '<95%']
+      ];
+    }
+    
+    const csvString = csvRows.map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+    const blob = new Blob([csvString], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('hidden', '');
+    a.setAttribute('href', url);
+    a.setAttribute('download', `${filename}_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const handleExportPDF = () => {
+    if (!data) return;
+    
+    const doc = new jsPDF();
+    const timestamp = new Date().toLocaleString();
+    let title = "GSY PHARMA - CLINICAL REPORT";
+    let filename = `gsy_report_${range}`;
+    let tableData: any[][] = [];
+    let tableHeaders: string[] = [];
+
+    // Header
+    doc.setFontSize(22);
+    doc.setTextColor(59, 130, 246); // Primary blue
+    doc.text("GSY PHARMA", 15, 20);
+    
+    doc.setFontSize(10);
+    doc.setTextColor(100);
+    doc.text(`Generated: ${timestamp}`, 15, 28);
+    doc.text(`Filter Range: ${range.toUpperCase()}`, 15, 33);
+    doc.setDrawColor(226, 232, 240);
+    doc.line(15, 38, 195, 38);
+
+    if (tab === 0) {
+      title = "APPOINTMENTS ANALYTICS";
+      filename = `appointments_report_${range}`;
+      tableHeaders = ["Status", "Count", "Percentage"];
+      tableData = data.appointments.byStatus.map(s => [s.status, s.count, `${Math.round((s.count/data.appointments.total)*100)}%`]);
+      
+      const docData = data.appointments.topDoctors.map(d => [d.name, d.specialization, d.appointment_count, d.completed_count]);
+      
+      doc.setFontSize(14);
+      doc.setTextColor(51);
+      doc.text(title, 15, 48);
+      
+      autoTable(doc, {
+        head: [tableHeaders],
+        body: tableData,
+        startY: 55,
+        theme: 'striped',
+        headStyles: { fillColor: [59, 130, 246] }
+      });
+
+      doc.text("TOP PRACTITIONERS", 15, (doc as any).lastAutoTable.finalY + 15);
+      autoTable(doc, {
+        head: [["Doctor", "Specialization", "Total Appointments", "Completed"]],
+        body: docData,
+        startY: (doc as any).lastAutoTable.finalY + 22,
+        theme: 'grid',
+        headStyles: { fillColor: [16, 185, 129] }
+      });
+    } else if (tab === 1) {
+      title = "QUEUEING PERFORMANCE";
+      filename = `queue_report_${range}`;
+      tableHeaders = ["Metric", "Value"];
+      tableData = [
+        ["Total Entries", data.queue.summary.totalEntries],
+        ["Served Patients", data.queue.summary.served],
+        ["Waiting", data.queue.summary.waiting],
+        ["In Progress", data.queue.summary.inProgress],
+        ["Skipped/Cancelled", data.queue.summary.skipped],
+        ["Avg Wait Time", `${data.queue.summary.avgWaitMin} min`]
+      ];
+      doc.setFontSize(14);
+      doc.text(title, 15, 48);
+      autoTable(doc, { 
+        head: [tableHeaders], 
+        body: tableData, 
+        startY: 55,
+        headStyles: { fillColor: [139, 92, 246] } 
+      });
+    } else if (tab === 2) {
+      title = "USER DEMOGRAPHICS";
+      filename = `users_report_${range}`;
+      tableData = data.users.byRole.map(r => [r.role, r.count, `${Math.round((r.count/data.users.total)*100)}%`]);
+      doc.setFontSize(14);
+      doc.text(title, 15, 48);
+      autoTable(doc, { 
+        head: [["Role", "Count", "Percentage"]], 
+        body: tableData, 
+        startY: 55,
+        headStyles: { fillColor: [6, 182, 212] }
+      });
+    } else if (tab === 3) {
+      title = "MEDICAL RECORDS SUMMARY";
+      filename = `records_report_${range}`;
+      tableData = data.medicalRecords.topDiagnoses.map(d => [d.name, d.count]);
+      doc.setFontSize(14);
+      doc.text(title, 15, 48);
+      doc.text(`Total Records: ${data.medicalRecords.total}`, 15, 55);
+      autoTable(doc, { 
+        head: [["Diagnosis", "Frequency"]], 
+        body: tableData, 
+        startY: 62,
+        headStyles: { fillColor: [16, 185, 129] }
+      });
+    } else if (tab === 4) {
+      const v = data.vitals;
+      const avg = v.averages;
+      const alerts = v.alerts;
+      title = "CLINICAL VITALS REPORT";
+      filename = `clinical_vitals_report_${range}`;
+      
+      const isSingle = v.total === 1;
+      const hasAbnormalities = (alerts.highBP + alerts.tachycardia + alerts.lowSpO2) > 0;
+      const overallStatus = hasAbnormalities 
+        ? "ABNORMALITIES DETECTED" 
+        : "WITHIN NORMAL CLINICAL THRESHOLDS";
+      
+      doc.setFontSize(14);
+      doc.setTextColor(hasAbnormalities ? 220 : 51);
+      doc.text(title, 15, 48);
+      
+      doc.setFontSize(11);
+      doc.setTextColor(100);
+      doc.text(`Overall Status: ${overallStatus}`, 15, 56);
+      doc.text(`Total Records Analyzed: ${v.total}`, 15, 62);
+      
+      const formatStatus = (val: number, low: number, high: number, lowLabel: string, highLabel: string) => {
+        return val > high ? highLabel : val < low ? lowLabel : "Normal";
+      };
+
+      const sysStatus = formatStatus(avg.systolic, 90, 140, "Low", "Elevated");
+      const diaStatus = formatStatus(avg.diastolic, 60, 90, "Low", "Elevated");
+      let bpStatus = "Normal";
+      if (sysStatus === "Elevated" || diaStatus === "Elevated") bpStatus = "Elevated";
+      else if (sysStatus === "Low" || diaStatus === "Low") bpStatus = "Low";
+      
+      const hrStatus = formatStatus(avg.heartRate, 60, 100, "Bradycardia", "Tachycardia");
+      const rrStatus = formatStatus(avg.respRate, 12, 20, "Bradypnea", "Tachypnea");
+      const tempStatus = formatStatus(avg.temperature, 36.1, 37.5, "Hypothermic", "Febrile");
+      const spo2Status = avg.spo2 < 95 ? "Hypoxia Risk" : "Normal";
+      
+      const getBmiStatus = (bmi: number) => {
+        if (!bmi || bmi === 0) return "Not Recorded";
+        if (bmi < 18.5) return "Underweight";
+        if (bmi >= 25 && bmi < 30) return "Overweight";
+        if (bmi >= 30) return "Obese";
+        return "Normal";
+      };
+      const bmiStatus = getBmiStatus(avg.bmi);
+
+      if (isSingle) {
+        const singleRows = [
+          ["Blood Pressure", `${avg.systolic}/${avg.diastolic} mmHg`, bpStatus],
+          ["Heart Rate", `${avg.heartRate} bpm`, hrStatus],
+          ["Respiratory Rate", `${avg.respRate} breaths/min`, rrStatus],
+          ["Temperature", `${avg.temperature} °C`, tempStatus],
+          ["Oxygen Saturation", `${avg.spo2}%`, spo2Status],
+          ["Weight", `${avg.weight} kg`, "-"],
+          ["Height", `${avg.height} cm`, "-"],
+          ["BMI", `${avg.bmi}`, bmiStatus]
+        ];
+
+        autoTable(doc, {
+          head: [["Metric", "Value", "Status"]],
+          body: singleRows,
+          startY: 70,
+          theme: 'grid',
+          headStyles: { fillColor: [239, 68, 68] },
+          styles: { fontSize: 10 },
+          didParseCell: (data) => {
+            if (data.column.index === 2 && !["Normal", "-", "Not Recorded"].includes(data.cell.text[0])) {
+              data.cell.styles.textColor = [220, 38, 38];
+              data.cell.styles.fontStyle = 'bold';
+            }
+          }
+        });
+      } else {
+        const aggregatedRows = [
+          ["Systolic BP", `${avg.systolic} mmHg`, avg.minSystolic, avg.maxSystolic, sysStatus],
+          ["Diastolic BP", `${avg.diastolic} mmHg`, avg.minDiastolic, avg.maxDiastolic, diaStatus],
+          ["Heart Rate", `${avg.heartRate} bpm`, avg.minHeartRate, avg.maxHeartRate, hrStatus],
+          ["Respiratory Rate", `${avg.respRate} breaths/min`, avg.minRespRate, avg.maxRespRate, rrStatus],
+          ["Temperature", `${avg.temperature} °C`, avg.minTemp, avg.maxTemp, tempStatus],
+          ["Oxygen Saturation", `${avg.spo2}%`, avg.minSpo2, avg.maxSpo2, spo2Status],
+          ["Weight", `${avg.weight} kg`, avg.minWeight, avg.maxWeight, "-"],
+          ["Height", `${avg.height} cm`, avg.minHeight, avg.maxHeight, "-"],
+          ["BMI", `${avg.bmi}`, avg.minBmi, avg.maxBmi, bmiStatus]
+        ];
+
+        autoTable(doc, {
+          head: [["Metric", "Average", "Min", "Max", "Status"]],
+          body: aggregatedRows,
+          startY: 70,
+          theme: 'grid',
+          headStyles: { fillColor: [239, 68, 68] },
+          styles: { fontSize: 9 },
+          didParseCell: (data) => {
+            if (data.column.index === 4 && data.cell.text[0] !== "Normal") {
+              data.cell.styles.textColor = [220, 38, 38];
+              data.cell.styles.fontStyle = 'bold';
+            }
+          }
+        });
+      }
+
+      const finalY = (doc as any).lastAutoTable.finalY + 15;
+      doc.setFontSize(12);
+      doc.setTextColor(51);
+      doc.text("CLINICAL INTERPRETATION", 15, finalY);
+      
+      doc.setFontSize(10);
+      doc.setTextColor(80);
+      
+      let interpretation = "";
+      if (isSingle) {
+        if (!hasAbnormalities) {
+          interpretation = "The recorded vital signs are within normal clinical thresholds. No abnormalities were observed in the recorded data.";
+        } else {
+          interpretation = "This patient record indicates readings outside of normal clinical thresholds. Clinical review is recommended.";
+        }
+      } else {
+        if (!hasAbnormalities) {
+          interpretation = "The aggregated vital signs across the selected period are within normal clinical thresholds. No widespread abnormalities were observed in the dataset.";
+        } else {
+          interpretation = "The aggregated vital signs highlight several metrics outside standard thresholds.";
+          if (alerts.highBP > 0) interpretation += " Elevated blood pressure observations warrant follow-up.";
+          if (alerts.lowSpO2 > 0) interpretation += " Low oxygen saturation levels were detected; clinical review is recommended.";
+          if (alerts.tachycardia > 0) interpretation += " Cardiovascular variability (tachycardia) was identified in a subset of the data.";
+        }
+      }
+      
+      const splitText = doc.splitTextToSize(interpretation, 180);
+      doc.text(splitText, 15, finalY + 8);
+
+      const disclaimerY = finalY + 30;
+      doc.setFontSize(9);
+      doc.setTextColor(150);
+      doc.text("NOTES & DISCLAIMER", 15, disclaimerY);
+      if (isSingle) {
+        doc.text("This report provides a clinical snapshot of a single patient vitals record.", 15, disclaimerY + 5);
+        doc.text("It is intended for administrative and clinical review, and does not replace medical diagnosis.", 15, disclaimerY + 10);
+      } else {
+        doc.text("This report is based on recorded patient vitals within the selected timeframe. Values represent aggregated", 15, disclaimerY + 5);
+        doc.text("statistics and may include outliers. This is for administrative oversight and does not replace medical diagnosis.", 15, disclaimerY + 10);
+      }
+    }
+
+    doc.save(`${filename}_${new Date().toISOString().split('T')[0]}.pdf`);
+  };
+
   const rangeLabel = RANGE_OPTIONS.find(r => r.value === range)?.label || 'All Time';
 
   if (loading) {
@@ -218,6 +549,17 @@ export default function AdminReports() {
       overflowY: 'auto', overflowX: 'hidden',
       '&::-webkit-scrollbar': { display: 'none' }, scrollbarWidth: 'none', pb: 8
     }}>
+      <style>
+        {`
+          @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; }
+            .MuiPaper-root { box-shadow: none !important; border: 1px solid #eee !important; page-break-inside: avoid; }
+            .recharts-responsive-container { width: 100% !important; height: 300px !important; }
+            .MuiTabs-root { display: none !important; }
+          }
+        `}
+      </style>
       {/* ─── PREMIUM HEADER ─────────────────────────────── */}
       <Box sx={{ position: 'sticky', top: 24, zIndex: 1000, mx: 3, mt: 3, mb: 4 }}>
         <Box sx={{
@@ -240,7 +582,7 @@ export default function AdminReports() {
               GSY Pharma · Comprehensive clinical performance metrics
             </Typography>
           </Box>
-          <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+          <Box className="no-print" sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
             <Tooltip title="Refresh data">
               <IconButton onClick={refetch} sx={{
                 bgcolor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px',
@@ -274,8 +616,19 @@ export default function AdminReports() {
             </Menu>
             <Button
               startIcon={<DownloadIcon />}
+              onClick={handleExportCSV}
+              sx={{
+                borderRadius: '12px', textTransform: 'none', border: '1px solid #e2e8f0',
+                color: COLORS.slate[600], fontWeight: 700, bgcolor: 'white', px: 2,
+                '&:hover': { bgcolor: COLORS.slate[50], borderColor: COLORS.slate[300] }
+              }}
+            >
+              CSV
+            </Button>
+            <Button
+              startIcon={<AssessmentIcon />}
               variant="contained"
-              onClick={() => window.print()}
+              onClick={handleExportPDF}
               sx={{
                 borderRadius: '12px', textTransform: 'none',
                 background: `linear-gradient(135deg, ${COLORS.primary} 0%, ${COLORS.primaryDark} 100%)`,
@@ -283,7 +636,7 @@ export default function AdminReports() {
                 '&:hover': { boxShadow: `0 8px 24px ${COLORS.primary}50` }
               }}
             >
-              Export
+              PDF
             </Button>
           </Box>
         </Box>
@@ -727,24 +1080,29 @@ export default function AdminReports() {
           <TabPanel value={tab} index={4}>
             <Box sx={{ px: 3, pb: 3 }}>
               <Grid container spacing={3}>
-                {/* Vitals Averages */}
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Avg Systolic" value={`${vitals.averages.systolic}`} icon={<BloodtypeIcon fontSize="small" />} color={COLORS.red} />
+                <Grid item xs={6} sm={4} md={3} xl={3}>
+                  <MiniStatCard label="Avg Blood Pressure" value={`${vitals.averages.systolic || '-'}/${vitals.averages.diastolic || '-'}`} icon={<BloodtypeIcon fontSize="small" />} color={COLORS.red} />
                 </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Avg Diastolic" value={`${vitals.averages.diastolic}`} icon={<BloodtypeIcon fontSize="small" />} color={COLORS.pink} />
+                <Grid item xs={6} sm={4} md={3} xl={3}>
+                  <MiniStatCard label="Avg Heart Rate" value={`${vitals.averages.heartRate || '-'}`} icon={<FavoriteIcon fontSize="small" />} color={COLORS.purple} />
                 </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Avg Heart Rate" value={`${vitals.averages.heartRate}`} icon={<FavoriteIcon fontSize="small" />} color={COLORS.purple} />
+                <Grid item xs={6} sm={4} md={3} xl={3}>
+                  <MiniStatCard label="Avg Resp Rate" value={`${vitals.averages.respRate || '-'}`} icon={<AirIcon fontSize="small" />} color={COLORS.cyan} />
                 </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Avg Resp Rate" value={`${vitals.averages.respRate}`} icon={<AirIcon fontSize="small" />} color={COLORS.cyan} />
+                <Grid item xs={6} sm={4} md={3} xl={3}>
+                  <MiniStatCard label="Avg Temp (°C)" value={`${vitals.averages.temperature || '-'}`} icon={<ThermostatIcon fontSize="small" />} color={COLORS.amber} />
                 </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Avg Temp (°C)" value={`${vitals.averages.temperature}`} icon={<ThermostatIcon fontSize="small" />} color={COLORS.amber} />
+                <Grid item xs={6} sm={4} md={3} xl={3}>
+                  <MiniStatCard label="Avg SpO2 %" value={`${vitals.averages.spo2 || '-'}`} icon={<MonitorHeartIcon fontSize="small" />} color={COLORS.green} />
                 </Grid>
-                <Grid item xs={6} sm={4} md={2}>
-                  <MiniStatCard label="Avg SpO2 %" value={`${vitals.averages.spo2}`} icon={<MonitorHeartIcon fontSize="small" />} color={COLORS.green} />
+                <Grid item xs={6} sm={4} md={3} xl={3}>
+                  <MiniStatCard label="Avg Weight (kg)" value={`${vitals.averages.weight || '-'}`} icon={<PersonIcon fontSize="small" />} color={COLORS.indigo} />
+                </Grid>
+                <Grid item xs={6} sm={4} md={3} xl={3}>
+                  <MiniStatCard label="Avg Height (cm)" value={`${vitals.averages.height || '-'}`} icon={<PersonIcon fontSize="small" />} color={COLORS.cyanDark} />
+                </Grid>
+                <Grid item xs={6} sm={4} md={3} xl={3}>
+                  <MiniStatCard label="Avg BMI" value={`${vitals.averages.bmi || '-'}`} icon={<AssignmentIcon fontSize="small" />} color={COLORS.purpleDark} />
                 </Grid>
 
                 {/* Vitals Trend */}

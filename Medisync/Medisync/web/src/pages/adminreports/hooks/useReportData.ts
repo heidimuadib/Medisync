@@ -30,7 +30,17 @@ export interface ReportData {
   vitals: {
     total: number;
     monthlyTrend: Array<{ label: string; total: number }>;
-    averages: { systolic: number; diastolic: number; heartRate: number; respRate: number; temperature: number; spo2: number };
+    averages: {
+      systolic: number; minSystolic: number; maxSystolic: number;
+      diastolic: number; minDiastolic: number; maxDiastolic: number;
+      heartRate: number; minHeartRate: number; maxHeartRate: number;
+      respRate: number; minRespRate: number; maxRespRate: number;
+      temperature: number; minTemp: number; maxTemp: number;
+      spo2: number; minSpo2: number; maxSpo2: number;
+      weight: number; minWeight: number; maxWeight: number;
+      height: number; minHeight: number; maxHeight: number;
+      bmi: number; minBmi: number; maxBmi: number;
+    };
     alerts: { highBP: number; tachycardia: number; lowSpO2: number };
   };
 }
