@@ -6,10 +6,22 @@ export interface ReportData {
   range: string;
   appointments: {
     total: number;
-    byStatus: Array<{ status: string; count: number }>;
-    monthlyTrend: Array<{ label: string; total: number; completed: number; cancelled: number; noShow: number; pending: number }>;
-    dailyTrend: Array<{ date: string; label: string; total: number; completed: number; cancelled: number }>;
-    topDoctors: Array<{ name: string; specialization: string; appointment_count: number; completed_count: number }>;
+    summary: {
+      total: number;
+      active: number;
+      completed: number;
+      lost: number;
+      pending: number;
+      approved: number;
+      in_progress: number;
+      cancelled: number;
+      no_show: number;
+      expired: number;
+    };
+    monthlyTrend: Array<{ label: string; total: number; completed: number; lost: number }>;
+    dailyTrend: Array<{ date: string; label: string; total: number; completed: number; lost: number }>;
+    topDoctors: Array<{ name: string; specialization: string; total: number; completed: number; cancelled: number; no_show: number; completion_rate: number }>;
+    avgProcessingMin: number;
   };
   queue: {
     summary: { 

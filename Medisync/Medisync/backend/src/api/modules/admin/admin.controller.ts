@@ -1660,25 +1660,53 @@ export const getReportData = async (req: Request, res: Response) => {
     };
 
     // 1. APPOINTMENTS
-    const apptStatus = await pool.query(`SELECT status, COUNT(*)::int as count FROM appointments WHERE 1=1 ${df('appointment_date')} GROUP BY status ORDER BY count DESC`);
-    const apptTotal = await pool.query(`SELECT COUNT(*)::int as total FROM appointments WHERE 1=1 ${df('appointment_date')}`);
+    const apptSummary = await pool.query(`
+      SELECT 
+        COUNT(*)::int as total,
+        COUNT(CASE WHEN status IN ('PENDING', 'APPROVED', 'IN_PROGRESS') THEN 1 END)::int as active,
+        COUNT(CASE WHEN status = 'COMPLETED' THEN 1 END)::int as completed,
+        COUNT(CASE WHEN status IN ('CANCELLED', 'NO_SHOW', 'EXPIRED') THEN 1 END)::int as lost,
+        COUNT(CASE WHEN status = 'PENDING' THEN 1 END)::int as pending,
+        COUNT(CASE WHEN status = 'APPROVED' THEN 1 END)::int as approved,
+        COUNT(CASE WHEN status = 'IN_PROGRESS' THEN 1 END)::int as in_progress,
+        COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END)::int as cancelled,
+        COUNT(CASE WHEN status = 'NO_SHOW' THEN 1 END)::int as no_show,
+        COUNT(CASE WHEN status = 'EXPIRED' THEN 1 END)::int as expired
+      FROM appointments WHERE 1=1 ${df('appointment_date')}`);
+
     const apptMonthly = await pool.query(`
       SELECT TO_CHAR(DATE_TRUNC('month', appointment_date), 'Mon YYYY') as label, DATE_TRUNC('month', appointment_date) as sort_date,
-        COUNT(*)::int as total, COUNT(CASE WHEN status='COMPLETED' THEN 1 END)::int as completed,
-        COUNT(CASE WHEN status='CANCELLED' THEN 1 END)::int as cancelled, COUNT(CASE WHEN status='NO_SHOW' THEN 1 END)::int as no_show,
-        COUNT(CASE WHEN status='PENDING' THEN 1 END)::int as pending
-      FROM appointments WHERE appointment_date >= NOW() - INTERVAL '12 months' GROUP BY DATE_TRUNC('month', appointment_date) ORDER BY sort_date`);
+        COUNT(*)::int as total, 
+        COUNT(CASE WHEN status='COMPLETED' THEN 1 END)::int as completed,
+        COUNT(CASE WHEN status IN ('CANCELLED', 'NO_SHOW', 'EXPIRED') THEN 1 END)::int as lost
+      FROM appointments WHERE appointment_date >= NOW() - INTERVAL '12 months' 
+      GROUP BY DATE_TRUNC('month', appointment_date) 
+      ORDER BY sort_date`);
+
     const apptDaily = await pool.query(`
       WITH ds AS (SELECT generate_series(CURRENT_DATE - INTERVAL '29 days', CURRENT_DATE, '1 day'::interval)::date as date)
       SELECT ds.date, TO_CHAR(ds.date, 'Mon DD') as label, COALESCE(COUNT(a.id),0)::int as total,
         COALESCE(COUNT(CASE WHEN a.status='COMPLETED' THEN 1 END),0)::int as completed,
-        COALESCE(COUNT(CASE WHEN a.status='CANCELLED' THEN 1 END),0)::int as cancelled
-      FROM ds LEFT JOIN appointments a ON ds.date = a.appointment_date::date GROUP BY ds.date ORDER BY ds.date`);
+        COALESCE(COUNT(CASE WHEN a.status IN ('CANCELLED', 'NO_SHOW', 'EXPIRED') THEN 1 END),0)::int as lost
+      FROM ds LEFT JOIN appointments a ON ds.date = a.appointment_date::date 
+      GROUP BY ds.date ORDER BY ds.date`);
+
     const topDocs = await pool.query(`
       SELECT d.first_name||' '||d.last_name as name, d.specialization,
-        COUNT(a.id)::int as appointment_count, COUNT(CASE WHEN a.status='COMPLETED' THEN 1 END)::int as completed_count
-      FROM appointments a JOIN doctors d ON a.doctor_id=d.id WHERE 1=1 ${df('a.appointment_date')}
-      GROUP BY d.id,d.first_name,d.last_name,d.specialization ORDER BY appointment_count DESC LIMIT 5`);
+        COUNT(a.id)::int as total, 
+        COUNT(CASE WHEN a.status='COMPLETED' THEN 1 END)::int as completed,
+        COUNT(CASE WHEN a.status='CANCELLED' THEN 1 END)::int as cancelled,
+        COUNT(CASE WHEN a.status='NO_SHOW' THEN 1 END)::int as no_show,
+        CASE WHEN COUNT(a.id) > 0 THEN ROUND((COUNT(CASE WHEN a.status='COMPLETED' THEN 1 END) * 100.0 / COUNT(a.id)), 1) ELSE 0 END as completion_rate
+      FROM appointments a JOIN doctors d ON a.doctor_id=d.id 
+      WHERE 1=1 ${df('a.appointment_date')}
+      GROUP BY d.id, d.first_name, d.last_name, d.specialization
+      ORDER BY completed DESC
+      LIMIT 10`);
+
+    const apptProcessing = await pool.query(`
+      SELECT AVG(EXTRACT(EPOCH FROM (consultation_end_time - check_in_time))/60)::numeric(10,2) as avg_min
+      FROM queue WHERE status='DONE' AND appointment_id IS NOT NULL ${df('queue_date')}`);
 
     // 2. QUEUE
     const qSummary = await pool.query(`
@@ -1833,11 +1861,12 @@ export const getReportData = async (req: Request, res: Response) => {
       generatedAt: new Date().toISOString(),
       range: range || 'all',
       appointments: {
-        total: apptTotal.rows[0]?.total || 0,
-        byStatus: apptStatus.rows,
-        monthlyTrend: apptMonthly.rows.map(r => ({ label: r.label, total: r.total, completed: r.completed, cancelled: r.cancelled, noShow: r.no_show, pending: r.pending })),
-        dailyTrend: apptDaily.rows.map(r => ({ date: r.date, label: r.label, total: r.total, completed: r.completed, cancelled: r.cancelled })),
+        total: apptSummary.rows[0]?.total || 0,
+        summary: apptSummary.rows[0],
+        monthlyTrend: apptMonthly.rows.map(r => ({ label: r.label, total: r.total, completed: r.completed, lost: r.lost })),
+        dailyTrend: apptDaily.rows.map(r => ({ date: r.date, label: r.label, total: r.total, completed: r.completed, lost: r.lost })),
         topDoctors: topDocs.rows,
+        avgProcessingMin: parseFloat(apptProcessing.rows[0]?.avg_min || '0'),
       },
       queue: {
         summary: { 

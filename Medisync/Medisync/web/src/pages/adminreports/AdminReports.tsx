@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Box, Typography, Grid, Paper, Button, Menu, MenuItem,
-  LinearProgress, Tabs, Tab, Chip, IconButton, Tooltip
+  LinearProgress, Tabs, Tab, Chip, IconButton, Tooltip, Divider
 } from '@mui/material';
 import {
   XAxis, YAxis, CartesianGrid, Tooltip as RTooltip, Legend,
@@ -29,6 +29,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import AssessmentIcon from '@mui/icons-material/Assessment';
+import PieChartIcon from '@mui/icons-material/PieChart';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import RecordVoiceOverIcon from '@mui/icons-material/RecordVoiceOver';
 import FastForwardIcon from '@mui/icons-material/FastForward';
@@ -62,14 +63,11 @@ const COLORS = {
 const STATUS_COLORS: Record<string, string> = {
   COMPLETED: COLORS.green,
   APPROVED: COLORS.primary,
-  SCHEDULED: COLORS.primary,
-  CONFIRMED: COLORS.primary,
   PENDING: COLORS.amber,
   IN_PROGRESS: COLORS.cyan,
   CANCELLED: COLORS.red,
-  REJECTED: COLORS.red,
-  NO_SHOW: COLORS.pink,
-  RESCHEDULED: COLORS.purple,
+  NO_SHOW: COLORS.slate[400],
+  EXPIRED: COLORS.slate[800],
 };
 
 const PIE_PALETTE = [COLORS.primary, COLORS.green, COLORS.amber, COLORS.purple, COLORS.red, COLORS.cyan, COLORS.pink, COLORS.indigo];
@@ -198,11 +196,14 @@ export default function AdminReports() {
         ['GSY Pharma - Appointments Report', '', '', ''],
         ['Generated At:', new Date().toLocaleString(), 'Range:', range],
         [],
-        ['Status', 'Count', 'Percentage', ''],
-        ...data.appointments.byStatus.map(s => [s.status, s.count, `${Math.round((s.count/data.appointments.total)*100)}%`, '']),
+        ['Outcome Group', 'Count', 'Percentage', ''],
+        ['Total Visits', data.appointments.total, '100%', ''],
+        ['Successfully Completed', data.appointments.summary.completed, `${Math.round((data.appointments.summary.completed/data.appointments.total)*100)}%`, ''],
+        ['Active (Pending/Appr/In-Prog)', data.appointments.summary.active, `${Math.round((data.appointments.summary.active/data.appointments.total)*100)}%`, ''],
+        ['Lost (Canc/No-Show/Exp)', data.appointments.summary.lost, `${Math.round((data.appointments.summary.lost/data.appointments.total)*100)}%`, ''],
         [],
-        ['Top Doctors', 'Specialization', 'Appointments', 'Completed'],
-        ...data.appointments.topDoctors.map(d => [d.name, d.specialization, d.appointment_count, d.completed_count])
+        ['Doctor', 'Specialization', 'Total Assignments', 'Completed', 'Cancelled', 'No-Show', 'Completion Rate (%)'],
+        ...data.appointments.topDoctors.map(d => [d.name, d.specialization || 'General', d.total, d.completed, d.cancelled, d.no_show, `${d.completion_rate}%`])
       ];
     } else if (tab === 1) { // Queue
       filename = `queue_detailed_report_${range}`;
@@ -339,10 +340,15 @@ export default function AdminReports() {
     if (tab === 0) {
       title = "APPOINTMENTS ANALYTICS";
       filename = `appointments_report_${range}`;
-      tableHeaders = ["Status", "Count", "Percentage"];
-      tableData = data.appointments.byStatus.map(s => [s.status, s.count, `${Math.round((s.count/data.appointments.total)*100)}%`]);
+      tableHeaders = ["Outcome Category", "Count", "Percentage"];
+      tableData = [
+        ["Total Requests", data.appointments.total, "100%"],
+        ["Completed Visits", data.appointments.summary.completed, `${Math.round((data.appointments.summary.completed/data.appointments.total)*100)}%`],
+        ["Active (Pending/Approved/In-Prog)", data.appointments.summary.active, `${Math.round((data.appointments.summary.active/data.appointments.total)*100)}%`],
+        ["Lost Outcomes (Cancelled/No-Show/Expired)", data.appointments.summary.lost, `${Math.round((data.appointments.summary.lost/data.appointments.total)*100)}%`]
+      ];
       
-      const docData = data.appointments.topDoctors.map(d => [d.name, d.specialization, d.appointment_count, d.completed_count]);
+      const docData = data.appointments.topDoctors.map(d => [d.name, d.specialization || 'Clinical', d.total, `${d.completion_rate}%`]);
       
       doc.setFontSize(14);
       doc.setTextColor(51);
@@ -762,8 +768,8 @@ export default function AdminReports() {
 
   const { appointments: appt, queue, users, medicalRecords: mr, vitals } = data;
 
-  // Compute completion rate
-  const completionRate = appt.total > 0 ? Math.round(((appt.byStatus.find(s => s.status === 'COMPLETED')?.count || 0) / appt.total) * 100) : 0;
+  // Compute key rates for executive summary
+  const completionRate = appt.total > 0 ? Math.round((appt.summary.completed / appt.total) * 100) : 0;
   const serveRate = queue.summary.totalEntries > 0 ? Math.round((queue.summary.served / queue.summary.totalEntries) * 100) : 0;
 
   return (
@@ -915,122 +921,199 @@ export default function AdminReports() {
           {/* ═══════════ TAB 0: APPOINTMENTS ═══════════ */}
           <TabPanel value={tab} index={0}>
             <Box sx={{ px: 3, pb: 3 }}>
-              <Grid container spacing={3}>
-                {/* Monthly Trend */}
-                <Grid item xs={12} lg={8}>
-                  <SectionCard>
-                    <SectionTitle icon={<TrendingUpIcon />} title="Appointment Volume Trend" subtitle="Monthly breakdown over last 12 months" color={COLORS.primary} />
-                    <Box sx={{ height: 340 }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={appt.monthlyTrend} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                          <defs>
-                            <linearGradient id="gTotal" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor={COLORS.primary} stopOpacity={0.25} />
-                              <stop offset="95%" stopColor={COLORS.primary} stopOpacity={0} />
-                            </linearGradient>
-                            <linearGradient id="gCompleted" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor={COLORS.green} stopOpacity={0.25} />
-                              <stop offset="95%" stopColor={COLORS.green} stopOpacity={0} />
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 11 }} dy={10} />
-                          <YAxis axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 11 }} />
-                          <RTooltip content={<ChartTooltip />} cursor={{ stroke: '#cbd5e1', strokeDasharray: '4 4' }} />
-                          <Legend />
-                          <Area type="monotone" dataKey="total" stroke={COLORS.primary} strokeWidth={2.5} fill="url(#gTotal)" name="Total" />
-                          <Area type="monotone" dataKey="completed" stroke={COLORS.green} strokeWidth={2.5} fill="url(#gCompleted)" name="Completed" />
-                          <Area type="monotone" dataKey="cancelled" stroke={COLORS.red} strokeWidth={2} fill="none" strokeDasharray="4 4" name="Cancelled" />
-                        </AreaChart>
-                      </ResponsiveContainer>
+              {/* 1. Core KPIs - Performance Derived */}
+              <Grid container spacing={2} sx={{ mb: 4 }}>
+                {[
+                  { label: 'Completion Rate', value: `${appt.total > 0 ? Math.round((appt.summary.completed/appt.total)*100) : 0}%`, sub: 'Target: >85%', color: COLORS.green },
+                  { label: 'Approval Rate', value: `${(appt.summary.approved + appt.summary.pending) > 0 ? Math.round((appt.summary.approved/(appt.summary.approved + appt.summary.pending))*100) : 0}%`, sub: 'Requests vs Approved', color: COLORS.primary },
+                  { label: 'No-Show Rate', value: `${appt.summary.approved > 0 ? Math.round((appt.summary.no_show/appt.summary.approved)*100) : 0}%`, sub: 'Approved missed visits', color: COLORS.red },
+                  { label: 'Expiry Rate', value: `${appt.total > 0 ? Math.round((appt.summary.expired/appt.total)*100) : 0}%`, sub: 'Unprocessed visits', color: COLORS.amber },
+                  { label: 'Avg Clinic Time', value: `${appt.avgProcessingMin}m`, sub: 'Check-in to Finished', color: COLORS.purple }
+                ].map((kpi, i) => (
+                  <Grid item xs={6} md={2.4} key={i}>
+                    <Box sx={{ p: 2, borderRadius: '16px', bgcolor: `${kpi.color}08`, border: `1px solid ${kpi.color}15`, textAlign: 'center' }}>
+                      <Typography variant="h5" sx={{ fontWeight: 900, color: kpi.color }}>{kpi.value}</Typography>
+                      <Typography variant="caption" sx={{ fontWeight: 800, color: COLORS.slate[700], display: 'block' }}>{kpi.label}</Typography>
+                      <Typography variant="caption" sx={{ color: COLORS.slate[400] }}>{kpi.sub}</Typography>
                     </Box>
-                  </SectionCard>
-                </Grid>
+                  </Grid>
+                ))}
+              </Grid>
 
-                {/* Status Breakdown Donut */}
-                <Grid item xs={12} lg={4}>
-                  <SectionCard sx={{ height: '100%' }}>
-                    <SectionTitle icon={<AssessmentIcon />} title="Status Breakdown" color={COLORS.purple} />
-                    <Box sx={{ height: 240, position: 'relative' }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie data={appt.byStatus.map(s => ({ ...s, name: s.status }))} cx="50%" cy="50%"
-                            innerRadius={55} outerRadius={90} paddingAngle={3} dataKey="count">
-                            {appt.byStatus.map((s, i) => (
-                              <Cell key={i} fill={STATUS_COLORS[s.status] || PIE_PALETTE[i % PIE_PALETTE.length]} strokeWidth={0} />
-                            ))}
-                          </Pie>
-                          <RTooltip content={<ChartTooltip />} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <Box sx={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
-                        <Typography variant="h4" sx={{ fontWeight: 900, color: COLORS.slate[800] }}>{appt.total}</Typography>
-                        <Typography variant="caption" sx={{ color: COLORS.slate[400], fontWeight: 600 }}>Total</Typography>
+              {/* High Expiry Warning */}
+              {appt.total > 0 && (appt.summary.expired / appt.total) > 0.15 && (
+                <Box sx={{ mb: 3, p: 2, borderRadius: '12px', bgcolor: '#fff7ed', border: '1px solid #ffedd5', display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <WarningAmberIcon sx={{ color: COLORS.amber, fontSize: 20 }} />
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#9a3412' }}>
+                    ⚠ High Expiry Rate Detected – Indicates a significant number of unprocessed or unclosed appointments.
+                  </Typography>
+                </Box>
+              )}
+
+              <Grid container spacing={3}>
+                {/* Lifecycle Funnel */}
+                <Grid item xs={12}>
+                  <SectionCard sx={{ bgcolor: COLORS.slate[50], border: 'none' }}>
+                    <SectionTitle icon={<TrendingUpIcon />} title="Appointment Lifecycle Funnel" subtitle="Transition volume from request to completion" color={COLORS.primary} />
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 4, py: 2, flexWrap: { xs: 'wrap', md: 'nowrap' }, gap: 2 }}>
+                      {[
+                        { label: 'Pending', count: appt.summary.pending, color: COLORS.amber },
+                        { label: 'Approved', count: appt.summary.approved, color: COLORS.primary },
+                        { label: 'In-Progress', count: appt.summary.in_progress, color: COLORS.cyan },
+                        { label: 'Completed', count: appt.summary.completed, color: COLORS.green }
+                      ].map((step, i, arr) => (
+                        <React.Fragment key={i}>
+                          <Box sx={{ textAlign: 'center', flex: 1, minWidth: 80 }}>
+                            <Box sx={{ width: 64, height: 64, borderRadius: '50%', bgcolor: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto', mb: 1, boxShadow: '0 4px 12px rgba(0,0,0,0.05)', border: `2px solid ${step.color}` }}>
+                              <Typography variant="h6" sx={{ fontWeight: 900, color: step.color }}>{step.count}</Typography>
+                            </Box>
+                            <Typography variant="caption" sx={{ fontWeight: 800, color: COLORS.slate[600] }}>{step.label}</Typography>
+                          </Box>
+                          {i < arr.length - 1 && (
+                            <Box sx={{ width: { xs: 20, md: 40 }, height: 2, bgcolor: COLORS.slate[200], position: 'relative', display: { xs: 'none', md: 'block' } }}>
+                              <Box sx={{ position: 'absolute', top: -3, right: -2, width: 8, height: 8, borderTop: '2px solid', borderRight: '2px solid', transform: 'rotate(45deg)', color: COLORS.slate[300] }} />
+                            </Box>
+                          )}
+                        </React.Fragment>
+                      ))}
+                      <Divider orientation="vertical" flexItem sx={{ mx: 4, height: 60, display: { xs: 'none', md: 'block' } }} />
+                      <Box sx={{ textAlign: 'center', minWidth: 80 }}>
+                        <Box sx={{ width: 64, height: 64, borderRadius: '50%', bgcolor: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto', mb: 1, boxShadow: '0 4px 12px rgba(0,0,0,0.05)', border: `2px dashed ${COLORS.red}` }}>
+                          <Typography variant="h6" sx={{ fontWeight: 900, color: COLORS.red }}>{appt.summary.lost}</Typography>
+                        </Box>
+                        <Typography variant="caption" sx={{ fontWeight: 800, color: COLORS.red }}>Lost / Failed</Typography>
                       </Box>
                     </Box>
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2 }}>
-                      {appt.byStatus.map((s, i) => (
-                        <Chip key={i} size="small" label={`${s.status}: ${s.count}`}
-                          sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: `${STATUS_COLORS[s.status] || PIE_PALETTE[i]}12`, color: STATUS_COLORS[s.status] || PIE_PALETTE[i], border: `1px solid ${STATUS_COLORS[s.status] || PIE_PALETTE[i]}20` }}
-                        />
-                      ))}
-                    </Box>
                   </SectionCard>
                 </Grid>
-
-                {/* Daily 30-Day Trend */}
-                <Grid item xs={12} lg={8}>
-                  <SectionCard>
-                    <SectionTitle icon={<AssessmentIcon />} title="Daily Activity (Last 30 Days)" color={COLORS.cyan} />
-                    <Box sx={{ height: 280 }}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={appt.dailyTrend} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 10 }} interval={4} dy={10} />
-                          <YAxis axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 11 }} />
-                          <RTooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(59,130,246,0.04)' }} />
-                          <Legend />
-                          <Bar dataKey="total" fill={COLORS.primary} radius={[4, 4, 0, 0]} barSize={12} name="Total" />
-                          <Bar dataKey="completed" fill={COLORS.green} radius={[4, 4, 0, 0]} barSize={12} name="Completed" />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </Box>
-                  </SectionCard>
-                </Grid>
-
-                {/* Top Doctors */}
-                <Grid item xs={12} lg={4}>
-                  <SectionCard sx={{ height: '100%' }}>
-                    <SectionTitle icon={<LocalHospitalIcon />} title="Top Doctors" subtitle="By appointment volume" color={COLORS.green} />
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      {appt.topDoctors.length === 0 && <Typography variant="body2" sx={{ color: COLORS.slate[400] }}>No data available</Typography>}
-                      {appt.topDoctors.map((doc, i) => {
-                        const pct = appt.topDoctors[0]?.appointment_count ? Math.round((doc.appointment_count / appt.topDoctors[0].appointment_count) * 100) : 0;
-                        return (
-                          <Box key={i}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                              <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 700, color: COLORS.slate[700] }}>Dr. {doc.name}</Typography>
-                                <Typography variant="caption" sx={{ color: COLORS.slate[400] }}>{doc.specialization || 'General'}</Typography>
-                              </Box>
-                              <Box sx={{ textAlign: 'right' }}>
-                                <Typography variant="body2" sx={{ fontWeight: 800, color: COLORS.primary }}>{doc.appointment_count}</Typography>
-                                <Typography variant="caption" sx={{ color: COLORS.green, fontWeight: 600 }}>{doc.completed_count} done</Typography>
-                              </Box>
-                            </Box>
-                            <LinearProgress variant="determinate" value={pct}
-                              sx={{ height: 6, borderRadius: 3, bgcolor: COLORS.slate[100],
-                                '& .MuiLinearProgress-bar': { borderRadius: 3, bgcolor: PIE_PALETTE[i % PIE_PALETTE.length] }
-                              }} />
-                          </Box>
-                        );
-                      })}
-                    </Box>
-                  </SectionCard>
-                </Grid>
+              {/* Monthly Trend - Terminal vs Success */}
+              <Grid item xs={12} lg={8}>
+                <SectionCard>
+                  <SectionTitle icon={<TrendingUpIcon />} title="Appointment Performance Trend" subtitle="Success vs Lost outcomes (12 Months)" color={COLORS.primary} />
+                  <Box sx={{ height: 340 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={appt.monthlyTrend} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="gTotal" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor={COLORS.primary} stopOpacity={0.15} />
+                            <stop offset="95%" stopColor={COLORS.primary} stopOpacity={0} />
+                          </linearGradient>
+                          <linearGradient id="gCompleted" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor={COLORS.green} stopOpacity={0.25} />
+                            <stop offset="95%" stopColor={COLORS.green} stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                        <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 11 }} dy={10} />
+                        <YAxis axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 11 }} />
+                        <RTooltip content={<ChartTooltip />} cursor={{ stroke: '#cbd5e1', strokeDasharray: '4 4' }} />
+                        <Legend verticalAlign="top" height={36} />
+                        <Area type="monotone" dataKey="total" stroke={COLORS.primary} strokeWidth={2} fill="url(#gTotal)" name="Total Requests" />
+                        <Area type="monotone" dataKey="completed" stroke={COLORS.green} strokeWidth={3} fill="url(#gCompleted)" name="Completed Visits" />
+                        <Area type="monotone" dataKey="lost" stroke={COLORS.red} strokeWidth={2} fill="none" strokeDasharray="4 4" name="Lost (Canc/No-Show/Exp)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </Box>
+                </SectionCard>
               </Grid>
-            </Box>
-          </TabPanel>
+
+              {/* Terminal Breakdown */}
+              <Grid item xs={12} lg={4}>
+                <SectionCard sx={{ height: '100%' }}>
+                  <SectionTitle icon={<AssessmentIcon />} title="Outcome Analysis" color={COLORS.purple} />
+                  <Box sx={{ height: 260, position: 'relative' }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie 
+                          data={[
+                            { name: 'Completed', value: appt.summary.completed },
+                            { name: 'Active', value: appt.summary.active },
+                            { name: 'Lost', value: appt.summary.lost }
+                          ]} 
+                          cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={5} dataKey="value"
+                        >
+                          <Cell fill={COLORS.green} strokeWidth={0} />
+                          <Cell fill={COLORS.amber} strokeWidth={0} />
+                          <Cell fill={COLORS.red} strokeWidth={0} />
+                        </Pie>
+                        <RTooltip content={<ChartTooltip />} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <Box sx={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
+                      <Typography variant="h5" sx={{ fontWeight: 900, color: COLORS.slate[800] }}>
+                        {appt.total > 0 ? Math.round((appt.summary.completed/appt.total)*100) : 0}%
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: COLORS.slate[400], fontWeight: 700 }}>Success</Typography>
+                    </Box>
+                  </Box>
+                  <Box sx={{ mt: 1 }}>
+                    <Typography variant="overline" sx={{ fontWeight: 800, color: COLORS.slate[400] }}>Status Groups</Typography>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 1 }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between' }}><Typography variant="caption" sx={{ fontWeight: 700 }}>Active Tier</Typography><Typography variant="caption" sx={{ fontWeight: 800, color: COLORS.amber }}>{appt.summary.active}</Typography></Box>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between' }}><Typography variant="caption" sx={{ fontWeight: 700 }}>Completed Tier</Typography><Typography variant="caption" sx={{ fontWeight: 800, color: COLORS.green }}>{appt.summary.completed}</Typography></Box>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between' }}><Typography variant="caption" sx={{ fontWeight: 700 }}>Lost Tier</Typography><Typography variant="caption" sx={{ fontWeight: 800, color: COLORS.red }}>{appt.summary.lost}</Typography></Box>
+                    </Box>
+                  </Box>
+                </SectionCard>
+              </Grid>
+
+              {/* Daily 30-Day Activity */}
+              <Grid item xs={12} lg={8}>
+                <SectionCard>
+                  <SectionTitle icon={<AssessmentIcon />} title="Daily Operational Volume" subtitle="Last 30 days of clinic activity" color={COLORS.cyan} />
+                  <Box sx={{ height: 280 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={appt.dailyTrend} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                        <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 10 }} interval={4} dy={10} />
+                        <YAxis axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 11 }} />
+                        <RTooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(59,130,246,0.04)' }} />
+                        <Legend verticalAlign="top" height={36} />
+                        <Bar dataKey="total" fill={COLORS.primary} radius={[4, 4, 0, 0]} barSize={12} name="Total Visits" />
+                        <Bar dataKey="completed" fill={COLORS.green} radius={[4, 4, 0, 0]} barSize={12} name="Successfully Completed" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </Box>
+                </SectionCard>
+              </Grid>
+
+              {/* Top Doctor Performance - Detailed Analytics */}
+              <Grid item xs={12} lg={4}>
+                <SectionCard sx={{ height: '100%' }}>
+                  <SectionTitle icon={<LocalHospitalIcon />} title="Doctor Performance" subtitle="By completion efficiency" color={COLORS.green} />
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                    {appt.topDoctors.length === 0 && <Typography variant="body2" sx={{ color: COLORS.slate[400] }}>No clinical data for this period</Typography>}
+                    {appt.topDoctors.map((doc, i) => (
+                      <Box key={i} sx={{ p: 1.5, borderRadius: '12px', bgcolor: COLORS.slate[50], border: '1px solid #e2e8f0' }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1.5 }}>
+                          <Box>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: COLORS.slate[800] }}>Dr. {doc.name}</Typography>
+                            <Typography variant="caption" sx={{ color: COLORS.primary, fontWeight: 700 }}>{doc.specialization || 'Clinical'}</Typography>
+                          </Box>
+                          <Box sx={{ textAlign: 'right' }}>
+                            <Typography variant="h6" sx={{ fontWeight: 900, color: COLORS.slate[800], lineHeight: 1 }}>{doc.completion_rate}%</Typography>
+                            <Typography variant="caption" sx={{ color: COLORS.slate[400], fontWeight: 600 }}>Effectiveness</Typography>
+                          </Box>
+                        </Box>
+                        
+                        <Grid container spacing={1} sx={{ mb: 1.5 }}>
+                          <Grid item xs={4}><Typography variant="caption" sx={{ display: 'block', color: COLORS.slate[400] }}>Total</Typography><Typography variant="body2" sx={{ fontWeight: 800 }}>{doc.total}</Typography></Grid>
+                          <Grid item xs={4}><Typography variant="caption" sx={{ display: 'block', color: COLORS.slate[400] }}>Done</Typography><Typography variant="body2" sx={{ fontWeight: 800, color: COLORS.green }}>{doc.completed}</Typography></Grid>
+                          <Grid item xs={4}><Typography variant="caption" sx={{ display: 'block', color: COLORS.slate[400] }}>Lost</Typography><Typography variant="body2" sx={{ fontWeight: 800, color: COLORS.red }}>{doc.no_show + doc.cancelled}</Typography></Grid>
+                        </Grid>
+
+                        <LinearProgress variant="determinate" value={doc.completion_rate}
+                          sx={{ height: 6, borderRadius: 3, bgcolor: 'rgba(0,0,0,0.05)',
+                            '& .MuiLinearProgress-bar': { borderRadius: 3, bgcolor: doc.completion_rate > 70 ? COLORS.green : doc.completion_rate > 40 ? COLORS.amber : COLORS.red }
+                          }} />
+                      </Box>
+                    ))}
+                  </Box>
+                </SectionCard>
+              </Grid>
+            </Grid>
+          </Box>
+        </TabPanel>
 
           {/* ═══════════ TAB 1: QUEUEING ═══════════ */}
           <TabPanel value={tab} index={1}>
@@ -1065,16 +1148,13 @@ export default function AdminReports() {
                   <>
                     {/* Outcome Group */}
                     <Grid item xs={12}><Typography variant="overline" sx={{ fontWeight: 800, color: COLORS.slate[400] }}>Volume & Outcomes</Typography></Grid>
-                    <Grid item xs={6} sm={4} md={3}>
-                      <MiniStatCard label="Queue Entries" value={queue.summary.totalEntries} icon={<QueueIcon fontSize="small" />} color={COLORS.primary} />
-                    </Grid>
-                    <Grid item xs={6} sm={4} md={3}>
+                    <Grid item xs={6} sm={4} md={4}>
                       <MiniStatCard label="Served" value={queue.summary.served} icon={<CheckCircleIcon fontSize="small" />} color={COLORS.green} />
                     </Grid>
-                    <Grid item xs={6} sm={4} md={3}>
+                    <Grid item xs={6} sm={4} md={4}>
                       <MiniStatCard label="Skipped" value={queue.summary.skipped} icon={<FastForwardIcon fontSize="small" />} color={COLORS.red} />
                     </Grid>
-                    <Grid item xs={6} sm={4} md={3}>
+                    <Grid item xs={6} sm={4} md={4}>
                       <MiniStatCard label="Cancelled" value={queue.summary.cancelled} icon={<CancelIcon fontSize="small" />} color={COLORS.slate[400]} />
                     </Grid>
                     
