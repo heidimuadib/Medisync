@@ -288,14 +288,14 @@ export const getDashboardStats = async (req: Request, res: Response) => {
           CURRENT_DATE - INTERVAL '29 days',
           CURRENT_DATE,
           '1 day'::interval
-        )::date as date
+        ) as date
       )
       SELECT 
         ds.date::date as date,
         COALESCE(COUNT(q.id), 0) as joined,
         COALESCE(COUNT(CASE WHEN q.status = 'DONE' THEN 1 END), 0) as served
       FROM date_series ds
-      LEFT JOIN queue q ON ds.date = q.queue_date::date
+      LEFT JOIN queue q ON ds.date = q.queue_date
     `;
     
     let queueTrendParams: any[] = [];
@@ -1644,17 +1644,20 @@ export const getReportData = async (req: Request, res: Response) => {
   try {
     const { range } = req.query as { range?: string };
 
-    let dateFloor: string | null = null;
-    switch (range) {
-      case 'today': dateFloor = `CURRENT_DATE`; break;
-      case 'week': dateFloor = `DATE_TRUNC('week', CURRENT_DATE)`; break;
-      case 'month': dateFloor = `DATE_TRUNC('month', CURRENT_DATE)`; break;
-      case 'quarter': dateFloor = `DATE_TRUNC('quarter', CURRENT_DATE)`; break;
-      case 'year': dateFloor = `DATE_TRUNC('year', CURRENT_DATE)`; break;
-      default: dateFloor = null;
-    }
+    // We assume the user is in +08:00 (Asia/Manila/Singapore) based on the environment context.
+    // We use a robust local date anchor to ensure "Today" means Today in their local time.
+    const localToday = `(CURRENT_TIMESTAMP AT TIME ZONE 'UTC' + INTERVAL '8 hours')::date`;
 
-    const df = (col: string) => dateFloor ? ` AND ${col} >= ${dateFloor}` : '';
+    const df = (col: string) => {
+      switch (range) {
+        case 'today': return ` AND ${col}::date = ${localToday}`;
+        case 'week': return ` AND ${col}::date >= DATE_TRUNC('week', ${localToday})::date`;
+        case 'month': return ` AND ${col}::date >= DATE_TRUNC('month', ${localToday})::date`;
+        case 'quarter': return ` AND ${col}::date >= DATE_TRUNC('quarter', ${localToday})::date`;
+        case 'year': return ` AND ${col}::date >= DATE_TRUNC('year', ${localToday})::date`;
+        default: return '';
+      }
+    };
 
     // 1. APPOINTMENTS
     const apptStatus = await pool.query(`SELECT status, COUNT(*)::int as count FROM appointments WHERE 1=1 ${df('appointment_date')} GROUP BY status ORDER BY count DESC`);
@@ -1712,12 +1715,12 @@ export const getReportData = async (req: Request, res: Response) => {
       GROUP BY COALESCE(gender::text,'Unknown') ORDER BY count DESC`);
 
     // 4. MEDICAL RECORDS
-    const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('visit_date::date')}`);
+    const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('visit_date')}`);
     const mrRecordsPerDoctor = await pool.query(`
       SELECT d.first_name || ' ' || COALESCE(d.last_name, '') as name, COUNT(mr.record_id)::int as count
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
-      WHERE 1=1 ${df('mr.visit_date::date')}
+      WHERE 1=1 ${df('mr.visit_date')}
       GROUP BY d.id, d.first_name, d.last_name
       ORDER BY count DESC
     `);
@@ -1741,7 +1744,7 @@ export const getReportData = async (req: Request, res: Response) => {
             ELSE '[{}]'::jsonb 
           END
         ) as icd ON true
-        WHERE 1=1 ${df('mr.visit_date::date')}
+        WHERE 1=1 ${df('mr.visit_date')}
       )
       SELECT COALESCE(name, 'Unspecified') as name, COUNT(*)::int as count
       FROM record_diags
@@ -1750,7 +1753,7 @@ export const getReportData = async (req: Request, res: Response) => {
       ORDER BY count DESC LIMIT 8`);
 
     // 5. VITALS
-    const vTotal = await pool.query(`SELECT COUNT(*)::int as total FROM patient_vitals WHERE 1=1 ${df('created_at::date')}`);
+    const vTotal = await pool.query(`SELECT COUNT(*)::int as total FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
     const vMonthly = await pool.query(`
       SELECT TO_CHAR(DATE_TRUNC('month',created_at),'Mon YYYY') as label, DATE_TRUNC('month',created_at) as sort_date, COUNT(*)::int as total
       FROM patient_vitals WHERE created_at >= NOW()-INTERVAL '12 months'
@@ -1779,7 +1782,7 @@ export const getReportData = async (req: Request, res: Response) => {
         COUNT(CASE WHEN systolic_bp>140 OR diastolic_bp>90 THEN 1 END)::int as high_bp,
         COUNT(CASE WHEN heart_rate_bpm>100 THEN 1 END)::int as tachycardia,
         COUNT(CASE WHEN oxygen_saturation_pct<95 AND oxygen_saturation_pct>0 THEN 1 END)::int as low_spo2
-      FROM patient_vitals WHERE 1=1 ${df('created_at::date')}`);
+      FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
 
     const vRecords = await pool.query(`
       SELECT 
@@ -1793,7 +1796,7 @@ export const getReportData = async (req: Request, res: Response) => {
       LEFT JOIN users u ON v.recorded_by_user_id = u.id
       LEFT JOIN doctors d ON u.id = d.user_id
       LEFT JOIN staff s ON u.id = s.user_id
-      WHERE 1=1 ${df('v.created_at::date')}
+      WHERE 1=1 ${df('v.created_at')}
       ORDER BY v.recorded_at DESC
       LIMIT 1000`);
 
