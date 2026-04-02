@@ -129,18 +129,23 @@ const SectionTitle = ({ icon, title, subtitle, color }: { icon: React.ReactNode;
 const KPICard = ({ label, value, icon, color, gradient, subtitle }: { label: string; value: string | number; icon: React.ReactNode; color: string; gradient: string; subtitle?: string }) => (
   <Paper elevation={0} sx={{
     p: 3, borderRadius: '22px', background: gradient, color: 'white',
-    position: 'relative', overflow: 'hidden',
+    position: 'relative', overflow: 'hidden', height: '100%',
+    minHeight: '160px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start',
     boxShadow: `0 8px 24px ${color}30`,
     transition: 'all 0.3s cubic-bezier(0.4,0,0.2,1)',
     '&:hover': { transform: 'translateY(-4px) scale(1.01)', boxShadow: `0 16px 36px ${color}40` }
   }}>
-    <Box sx={{ position: 'relative', zIndex: 1 }}>
-      <Box sx={{ display: 'inline-flex', p: 1.2, borderRadius: '12px', bgcolor: 'rgba(255,255,255,0.2)', backdropFilter: 'blur(10px)', mb: 2 }}>
+    <Box sx={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ display: 'inline-flex', p: 1.2, borderRadius: '12px', bgcolor: 'rgba(255,255,255,0.2)', backdropFilter: 'blur(10px)', mb: 2, width: 'fit-content' }}>
         {icon}
       </Box>
-      <Typography variant="h3" sx={{ fontWeight: 900, mb: 0.5, letterSpacing: '-0.03em', lineHeight: 1 }}>{typeof value === 'number' ? value.toLocaleString() : value}</Typography>
-      <Typography variant="body2" sx={{ opacity: 0.9, fontWeight: 600 }}>{label}</Typography>
-      {subtitle && <Typography variant="caption" sx={{ opacity: 0.7, fontWeight: 500, display: 'block', mt: 0.5 }}>{subtitle}</Typography>}
+      <Box sx={{ mt: 'auto' }}>
+        <Typography variant="h3" sx={{ fontWeight: 900, mb: 0.5, letterSpacing: '-0.03em', lineHeight: 1 }}>{typeof value === 'number' ? value.toLocaleString() : value}</Typography>
+        <Typography variant="body2" sx={{ opacity: 0.9, fontWeight: 600 }}>{label}</Typography>
+        <Box sx={{ minHeight: '1.5rem', mt: 0.5 }}>
+          {subtitle && <Typography variant="caption" sx={{ opacity: 0.7, fontWeight: 500, display: 'block' }}>{subtitle}</Typography>}
+        </Box>
+      </Box>
     </Box>
     <Box sx={{ position: 'absolute', right: -15, bottom: -15, opacity: 0.1, transform: 'rotate(-12deg) scale(1.3)' }}>
       {React.cloneElement(icon as React.ReactElement, { sx: { fontSize: 100 } })}
@@ -287,7 +292,7 @@ export default function AdminReports() {
       <Box sx={{ px: { xs: 3, md: 4 }, display: 'flex', flexDirection: 'column', gap: 4 }}>
 
         {/* ─── EXECUTIVE KPI CARDS ───────────────────────── */}
-        <Grid container spacing={2.5}>
+        <Grid container spacing={2.5} alignItems="stretch">
           <Grid item xs={12} sm={6} md={4} lg={2.4}>
             <KPICard label="Appointments" value={appt.total} icon={<EventIcon />}
               color={COLORS.primary} gradient={`linear-gradient(135deg, ${COLORS.primary} 0%, ${COLORS.primaryDark} 100%)`}
@@ -300,11 +305,13 @@ export default function AdminReports() {
           </Grid>
           <Grid item xs={12} sm={6} md={4} lg={2.4}>
             <KPICard label="Registered Users" value={users.total} icon={<PeopleIcon />}
-              color={COLORS.cyan} gradient={`linear-gradient(135deg, ${COLORS.cyan} 0%, ${COLORS.cyanDark} 100%)`} />
+              color={COLORS.cyan} gradient={`linear-gradient(135deg, ${COLORS.cyan} 0%, ${COLORS.cyanDark} 100%)`}
+              subtitle="Active portal accounts" />
           </Grid>
           <Grid item xs={12} sm={6} md={4} lg={2.4}>
             <KPICard label="Medical Records" value={mr.total} icon={<MedicalInformationIcon />}
-              color={COLORS.green} gradient={`linear-gradient(135deg, ${COLORS.green} 0%, ${COLORS.greenDark} 100%)`} />
+              color={COLORS.green} gradient={`linear-gradient(135deg, ${COLORS.green} 0%, ${COLORS.greenDark} 100%)`}
+              subtitle="Consultation entries" />
           </Grid>
           <Grid item xs={12} sm={6} md={4} lg={2.4}>
             <KPICard label="Vitals Captured" value={vitals.total} icon={<MonitorHeartIcon />}
