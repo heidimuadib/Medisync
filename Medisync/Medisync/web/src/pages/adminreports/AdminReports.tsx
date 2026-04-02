@@ -239,25 +239,40 @@ export default function AdminReports() {
         ['Top Diagnoses', 'Frequency', ''],
         ...data.medicalRecords.topDiagnoses.map(d => [d.name, d.count, ''])
       ];
-    } else if (tab === 4) { // Vitals
-      filename = `vitals_report_${range}`;
+    } else if (tab === 4) { // Vitals - RAW DATA CSV
+      filename = `vitals_raw_export_${range}`;
       csvRows = [
-        ['GSY Pharma - Clinical Vitals Report', '', ''],
-        ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
-        [],
-        ['Metric', 'Average Value', 'Clinical Status'],
-        ['Systolic BP', data.vitals.averages.systolic, ''],
-        ['Diastolic BP', data.vitals.averages.diastolic, ''],
-        ['Heart Rate', `${data.vitals.averages.heartRate} bpm`, ''],
-        ['Resp Rate', `${data.vitals.averages.respRate} br/m`, ''],
-        ['Temperature', `${data.vitals.averages.temperature} °C`, ''],
-        ['SpO2', `${data.vitals.averages.spo2} %`, ''],
-        [],
-        ['Alert Category', 'Total Detections', 'Threshold'],
-        ['High Blood Pressure', data.vitals.alerts.highBP, '>140/90'],
-        ['Tachycardia', data.vitals.alerts.tachycardia, '>100bpm'],
-        ['Low SpO2', data.vitals.alerts.lowSpO2, '<95%']
+        ['Recorded At', 'Recorded By', 'Patient ID', 'Systolic BP', 'Diastolic BP', 'Heart Rate', 'Respiratory Rate', 'Temperature', 'Oxygen Saturation', 'Weight', 'Height', 'BMI']
       ];
+      
+      data.vitals.records.forEach(r => {
+        csvRows.push([
+          new Date(r.recorded_at).toISOString().replace('T', ' ').split('.')[0],
+          r.recorded_by || 'N/A',
+          r.patient_id || 'N/A',
+          r.systolic_bp || 0,
+          r.diastolic_bp || 0,
+          r.heart_rate_bpm || 0,
+          r.respiratory_rate_bpm || 0,
+          r.temperature_c || 0,
+          r.oxygen_saturation_pct || 0,
+          r.weight_kg || 0,
+          r.height_cm || 0,
+          r.bmi || 0
+        ]);
+      });
+
+      // If multiple records exist, add a footer section for summary aggregation (machine friendly)
+      if (data.vitals.total > 1) {
+        csvRows.push([]);
+        csvRows.push(['Summary Statistics (Aggregated)']);
+        csvRows.push(['Metric', 'Average', 'Minimum', 'Maximum', 'Status']);
+        const avg = data.vitals.averages;
+        csvRows.push(['Systolic BP', avg.systolic, avg.minSystolic, avg.maxSystolic, avg.systolic > 140 ? 'Elevated' : 'Normal']);
+        csvRows.push(['Diastolic BP', avg.diastolic, avg.minDiastolic, avg.maxDiastolic, avg.diastolic > 90 ? 'Elevated' : 'Normal']);
+        csvRows.push(['Heart Rate', avg.heartRate, avg.minHeartRate, avg.maxHeartRate, avg.heartRate > 100 ? 'Tachycardia' : 'Normal']);
+        csvRows.push(['Oxygen Saturation', avg.spo2, avg.minSpo2, avg.maxSpo2, avg.spo2 < 95 ? 'Low' : 'Normal']);
+      }
     }
     
     const csvString = csvRows.map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
@@ -415,14 +430,14 @@ export default function AdminReports() {
 
       if (isSingle) {
         const singleRows = [
-          ["Blood Pressure", `${avg.systolic}/${avg.diastolic} mmHg`, bpStatus],
-          ["Heart Rate", `${avg.heartRate} bpm`, hrStatus],
-          ["Respiratory Rate", `${avg.respRate} breaths/min`, rrStatus],
-          ["Temperature", `${avg.temperature} °C`, tempStatus],
-          ["Oxygen Saturation", `${avg.spo2}%`, spo2Status],
-          ["Weight", `${avg.weight} kg`, "-"],
-          ["Height", `${avg.height} cm`, "-"],
-          ["BMI", `${avg.bmi}`, bmiStatus]
+          ["Blood Pressure", `${avg.systolic || '-'}/${avg.diastolic || '-'} mmHg`, bpStatus],
+          ["Heart Rate", `${avg.heartRate || '-'} bpm`, hrStatus],
+          ["Respiratory Rate", `${avg.respRate || '-'} breaths/min`, rrStatus],
+          ["Temperature", `${avg.temperature || '-'} °C`, tempStatus],
+          ["Oxygen Saturation", `${avg.spo2 || '-'}%`, spo2Status],
+          ["Weight", `${avg.weight ? `${avg.weight} kg` : '-'}`, "-"],
+          ["Height", `${avg.height ? `${avg.height} cm` : '-'}`, "-"],
+          ["BMI", `${avg.bmi || '-'}`, bmiStatus]
         ];
 
         autoTable(doc, {
@@ -441,15 +456,15 @@ export default function AdminReports() {
         });
       } else {
         const aggregatedRows = [
-          ["Systolic BP", `${avg.systolic} mmHg`, avg.minSystolic, avg.maxSystolic, sysStatus],
-          ["Diastolic BP", `${avg.diastolic} mmHg`, avg.minDiastolic, avg.maxDiastolic, diaStatus],
-          ["Heart Rate", `${avg.heartRate} bpm`, avg.minHeartRate, avg.maxHeartRate, hrStatus],
-          ["Respiratory Rate", `${avg.respRate} breaths/min`, avg.minRespRate, avg.maxRespRate, rrStatus],
-          ["Temperature", `${avg.temperature} °C`, avg.minTemp, avg.maxTemp, tempStatus],
-          ["Oxygen Saturation", `${avg.spo2}%`, avg.minSpo2, avg.maxSpo2, spo2Status],
-          ["Weight", `${avg.weight} kg`, avg.minWeight, avg.maxWeight, "-"],
-          ["Height", `${avg.height} cm`, avg.minHeight, avg.maxHeight, "-"],
-          ["BMI", `${avg.bmi}`, avg.minBmi, avg.maxBmi, bmiStatus]
+          ["Systolic BP", `${avg.systolic || '-'} mmHg`, avg.minSystolic || '-', avg.maxSystolic || '-', sysStatus],
+          ["Diastolic BP", `${avg.diastolic || '-'} mmHg`, avg.minDiastolic || '-', avg.maxDiastolic || '-', diaStatus],
+          ["Heart Rate", `${avg.heartRate || '-'} bpm`, avg.minHeartRate || '-', avg.maxHeartRate || '-', hrStatus],
+          ["Respiratory Rate", `${avg.respRate || '-'} breaths/min`, avg.minRespRate || '-', avg.maxRespRate || '-', rrStatus],
+          ["Temperature", `${avg.temperature || '-'} °C`, avg.minTemp || '-', avg.maxTemp || '-', tempStatus],
+          ["Oxygen Saturation", `${avg.spo2 || '-'}%`, avg.minSpo2 || '-', avg.maxSpo2 || '-', spo2Status],
+          ["Weight", `${avg.weight ? `${avg.weight} kg` : '-'}`, avg.minWeight || '-', avg.maxWeight || '-', "-"],
+          ["Height", `${avg.height ? `${avg.height} cm` : '-'}`, avg.minHeight || '-', avg.maxHeight || '-', "-"],
+          ["BMI", `${avg.bmi || '-'}`, avg.minBmi || '-', avg.maxBmi || '-', bmiStatus]
         ];
 
         autoTable(doc, {

@@ -42,6 +42,20 @@ export interface ReportData {
       bmi: number; minBmi: number; maxBmi: number;
     };
     alerts: { highBP: number; tachycardia: number; lowSpO2: number };
+    records: Array<{
+      recorded_at: string;
+      recorded_by: string;
+      patient_id: string;
+      systolic_bp: number;
+      diastolic_bp: number;
+      heart_rate_bpm: number;
+      respiratory_rate_bpm: number;
+      temperature_c: number;
+      oxygen_saturation_pct: number;
+      weight_kg: number;
+      height_cm: number;
+      bmi: number;
+    }>;
   };
 }
 

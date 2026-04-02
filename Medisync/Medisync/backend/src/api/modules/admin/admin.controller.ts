@@ -1754,6 +1754,20 @@ export const getReportData = async (req: Request, res: Response) => {
         COUNT(CASE WHEN oxygen_saturation_pct<95 AND oxygen_saturation_pct>0 THEN 1 END)::int as low_spo2
       FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
 
+    const vRecords = await pool.query(`
+      SELECT 
+        v.recorded_at, 
+        u.full_name as recorded_by,
+        v.patient_id,
+        v.systolic_bp, v.diastolic_bp, v.heart_rate_bpm, v.respiratory_rate_bpm,
+        v.temperature_c, v.oxygen_saturation_pct, v.weight_kg, v.height_cm,
+        ROUND((v.weight_kg / POWER(v.height_cm/100.0, 2))::numeric, 2) as bmi
+      FROM patient_vitals v
+      LEFT JOIN users u ON v.recorded_by_user_id = u.id
+      WHERE 1=1 ${df('v.created_at')}
+      ORDER BY v.recorded_at DESC
+      LIMIT 1000`);
+
     res.json({
       generatedAt: new Date().toISOString(),
       range: range || 'all',
@@ -1795,6 +1809,7 @@ export const getReportData = async (req: Request, res: Response) => {
           bmi: vAvg.rows[0]?.avg_bmi||0, minBmi: vAvg.rows[0]?.min_bmi||0, maxBmi: vAvg.rows[0]?.max_bmi||0
         },
         alerts: { highBP: vAvg.rows[0]?.high_bp||0, tachycardia: vAvg.rows[0]?.tachycardia||0, lowSpO2: vAvg.rows[0]?.low_spo2||0 },
+        records: vRecords.rows
       },
     });
   } catch (error: any) {
