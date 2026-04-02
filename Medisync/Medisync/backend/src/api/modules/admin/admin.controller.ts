@@ -1731,13 +1731,13 @@ export const getReportData = async (req: Request, res: Response) => {
     const vAvg = await pool.query(`
       SELECT ROUND(AVG(NULLIF(systolic_bp,0))::numeric,1) as avg_systolic,
         ROUND(AVG(NULLIF(diastolic_bp,0))::numeric,1) as avg_diastolic,
-        ROUND(AVG(NULLIF(heart_rate,0))::numeric,1) as avg_heart_rate,
-        ROUND(AVG(NULLIF(respiratory_rate,0))::numeric,1) as avg_resp_rate,
-        ROUND(AVG(NULLIF(temperature,0))::numeric,1) as avg_temperature,
-        ROUND(AVG(NULLIF(oxygen_saturation,0))::numeric,1) as avg_spo2,
+        ROUND(AVG(NULLIF(heart_rate_bpm,0))::numeric,1) as avg_heart_rate,
+        ROUND(AVG(NULLIF(respiratory_rate_bpm,0))::numeric,1) as avg_resp_rate,
+        ROUND(AVG(NULLIF(temperature_c,0))::numeric,1) as avg_temperature,
+        ROUND(AVG(NULLIF(oxygen_saturation_pct,0))::numeric,1) as avg_spo2,
         COUNT(CASE WHEN systolic_bp>140 OR diastolic_bp>90 THEN 1 END)::int as high_bp,
-        COUNT(CASE WHEN heart_rate>100 THEN 1 END)::int as tachycardia,
-        COUNT(CASE WHEN oxygen_saturation<95 AND oxygen_saturation>0 THEN 1 END)::int as low_spo2
+        COUNT(CASE WHEN heart_rate_bpm>100 THEN 1 END)::int as tachycardia,
+        COUNT(CASE WHEN oxygen_saturation_pct<95 AND oxygen_saturation_pct>0 THEN 1 END)::int as low_spo2
       FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
 
     res.json({
