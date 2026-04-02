@@ -1707,9 +1707,9 @@ export const getReportData = async (req: Request, res: Response) => {
       FROM users WHERE is_active=true AND created_at >= NOW()-INTERVAL '12 months'
       GROUP BY DATE_TRUNC('month',created_at) ORDER BY sort_date`);
     const genderDist = await pool.query(`
-      SELECT COALESCE(p.gender,'Unknown') as gender, COUNT(*)::int as count
-      FROM users u LEFT JOIN patients p ON u.id=p.user_id
-      WHERE u.role='PATIENT' AND u.is_active=true GROUP BY p.gender ORDER BY count DESC`);
+      SELECT COALESCE(gender::text,'Unknown') as gender, COUNT(*)::int as count
+      FROM patients WHERE user_id IN (SELECT id FROM users WHERE role='PATIENT' AND is_active=true)
+      GROUP BY COALESCE(gender::text,'Unknown') ORDER BY count DESC`);
 
     // 4. MEDICAL RECORDS
     const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('created_at')}`);
@@ -1720,7 +1720,7 @@ export const getReportData = async (req: Request, res: Response) => {
     const topDiag = await pool.query(`
       SELECT COALESCE(NULLIF(diagnosis,''),'Unspecified') as name, COUNT(*)::int as count
       FROM medical_records WHERE diagnosis IS NOT NULL AND diagnosis!='' ${df('created_at')}
-      GROUP BY diagnosis ORDER BY count DESC LIMIT 8`);
+      GROUP BY COALESCE(NULLIF(diagnosis,''),'Unspecified') ORDER BY count DESC LIMIT 8`);
 
     // 5. VITALS
     const vTotal = await pool.query(`SELECT COUNT(*)::int as total FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
