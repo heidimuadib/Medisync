@@ -1713,6 +1713,18 @@ export const getReportData = async (req: Request, res: Response) => {
 
     // 4. MEDICAL RECORDS
     const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('created_at')}`);
+    const mrToday = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE DATE(created_at) = CURRENT_DATE ${df('created_at')}`);
+    const mrThisMonth = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE DATE_TRUNC('month', created_at) = DATE_TRUNC('month', CURRENT_DATE) ${df('created_at')}`);
+    const mrRecordsPerDoctor = await pool.query(`
+      SELECT d.first_name || ' ' || COALESCE(d.last_name, '') as name, COUNT(mr.record_id)::int as count
+      FROM medical_records mr
+      JOIN doctors d ON mr.doctor_id = d.id
+      WHERE 1=1 ${df('mr.created_at')}
+      GROUP BY d.id, d.first_name, d.last_name
+      ORDER BY count DESC
+    `);
+    const mrActiveDoctorsCount = mrRecordsPerDoctor.rows.length;
+
     const mrMonthly = await pool.query(`
       SELECT TO_CHAR(DATE_TRUNC('month',created_at),'Mon YYYY') as label, DATE_TRUNC('month',created_at) as sort_date, COUNT(*)::int as total
       FROM medical_records WHERE created_at >= NOW()-INTERVAL '12 months'
@@ -1811,6 +1823,10 @@ export const getReportData = async (req: Request, res: Response) => {
       },
       medicalRecords: {
         total: mrTotal.rows[0]?.total||0,
+        today: mrToday.rows[0]?.total||0,
+        thisMonth: mrThisMonth.rows[0]?.total||0,
+        activeDoctorsCount: mrActiveDoctorsCount,
+        recordsPerDoctor: mrRecordsPerDoctor.rows.map(r => ({ name: r.name, count: r.count })),
         monthlyTrend: mrMonthly.rows.map(r => ({ label: r.label, total: r.total })),
         topDiagnoses: topDiag.rows,
       },

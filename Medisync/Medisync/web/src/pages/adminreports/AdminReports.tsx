@@ -235,6 +235,12 @@ export default function AdminReports() {
         ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
         [],
         ['Total Records Created', data.medicalRecords.total, ''],
+        ['Records Today', data.medicalRecords.today, ''],
+        ['Records This Month', data.medicalRecords.thisMonth, ''],
+        ['Active Doctors', data.medicalRecords.activeDoctorsCount, ''],
+        [],
+        ['Records Per Doctor', 'Count', ''],
+        ...data.medicalRecords.recordsPerDoctor.map(d => [d.name, d.count, '']),
         [],
         ['Top Diagnoses', 'Frequency', ''],
         ...data.medicalRecords.topDiagnoses.map(d => [d.name, d.count, ''])
@@ -373,14 +379,27 @@ export default function AdminReports() {
       title = "MEDICAL RECORDS SUMMARY";
       filename = `records_report_${range}`;
       tableData = data.medicalRecords.topDiagnoses.map(d => [d.name, d.count]);
+      const doctorData = data.medicalRecords.recordsPerDoctor.map(d => [d.name, d.count]);
+      
       doc.setFontSize(14);
       doc.text(title, 15, 48);
-      doc.text(`Total Records: ${data.medicalRecords.total}`, 15, 55);
+      doc.setFontSize(11);
+      doc.text(`Records summary for the selected period`, 15, 55);
+      
       autoTable(doc, { 
         head: [["Diagnosis", "Frequency"]], 
         body: tableData, 
-        startY: 62,
+        startY: 60,
         headStyles: { fillColor: [16, 185, 129] }
+      });
+      
+      doc.text("RECORDS BY DOCTOR", 15, (doc as any).lastAutoTable.finalY + 15);
+      
+      autoTable(doc, {
+        head: [["Doctor", "Records Created"]],
+        body: doctorData,
+        startY: (doc as any).lastAutoTable.finalY + 20,
+        headStyles: { fillColor: [59, 130, 246] }
       });
     } else if (tab === 4) {
       const v = data.vitals;
@@ -1016,6 +1035,17 @@ export default function AdminReports() {
           <TabPanel value={tab} index={3}>
             <Box sx={{ px: 3, pb: 3 }}>
               <Grid container spacing={3}>
+                {/* KPIs */}
+                <Grid item xs={12} sm={4}>
+                  <MiniStatCard label="Records Today" value={mr.today} icon={<EventIcon fontSize="small" />} color={COLORS.primary} />
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  <MiniStatCard label="Records This Month" value={mr.thisMonth} icon={<AssessmentIcon fontSize="small" />} color={COLORS.amber} />
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  <MiniStatCard label="Active Doctors" value={mr.activeDoctorsCount} icon={<LocalHospitalIcon fontSize="small" />} color={COLORS.purple} />
+                </Grid>
+
                 {/* Records Monthly Trend */}
                 <Grid item xs={12} lg={8}>
                   <SectionCard>
@@ -1060,6 +1090,34 @@ export default function AdminReports() {
                             <LinearProgress variant="determinate" value={pct}
                               sx={{ height: 6, borderRadius: 3, bgcolor: COLORS.slate[100],
                                 '& .MuiLinearProgress-bar': { borderRadius: 3, bgcolor: PIE_PALETTE[i % PIE_PALETTE.length] }
+                              }} />
+                          </Box>
+                        );
+                      })}
+                    </Box>
+                  </SectionCard>
+                </Grid>
+
+                {/* Records per Doctor */}
+                <Grid item xs={12} lg={4}>
+                  <SectionCard sx={{ height: '100%' }}>
+                    <SectionTitle icon={<LocalHospitalIcon />} title="Records per Doctor" color={COLORS.cyan} />
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      {mr.recordsPerDoctor.length === 0 && <Typography variant="body2" sx={{ color: COLORS.slate[400] }}>No data</Typography>}
+                      {mr.recordsPerDoctor.map((d, i) => {
+                        const maxCount = mr.recordsPerDoctor[0]?.count || 1;
+                        const pct = Math.round((d.count / maxCount) * 100);
+                        return (
+                          <Box key={i}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                              <Typography variant="body2" sx={{ fontWeight: 600, color: COLORS.slate[600] }}>
+                                Dr. {d.name}
+                              </Typography>
+                              <Typography variant="body2" sx={{ fontWeight: 800, color: COLORS.cyan }}>{d.count}</Typography>
+                            </Box>
+                            <LinearProgress variant="determinate" value={pct}
+                              sx={{ height: 6, borderRadius: 3, bgcolor: COLORS.slate[100],
+                                '& .MuiLinearProgress-bar': { borderRadius: 3, bgcolor: COLORS.cyan }
                               }} />
                           </Box>
                         );
