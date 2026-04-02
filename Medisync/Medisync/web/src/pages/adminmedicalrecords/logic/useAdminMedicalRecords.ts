@@ -51,7 +51,7 @@ export interface MedicalRecord {
   plan_notes?: string;
   // Others
   diagnosis?: string;
-  diagnosis_icd_codes?: string[]; 
+  diagnosis_icd_codes?: (string | any)[]; 
   treatment_prescription?: string;
   lab_requests?: string;
   notes?: string;
@@ -60,6 +60,16 @@ export interface MedicalRecord {
   follow_up_appointment_id?: string;
   created_at: string;
   updated_at: string;
+  // Vitals joined fields
+  weight_kg?: number;
+  height_cm?: number;
+  systolic_bp?: number;
+  diastolic_bp?: number;
+  temperature_c?: number;
+  heart_rate_bpm?: number;
+  respiratory_rate_bpm?: number;
+  oxygen_saturation_pct?: number;
+  vitals_notes?: string;
   // Joined fields
   doctor_first_name?: string;
   doctor_middle_name?: string;

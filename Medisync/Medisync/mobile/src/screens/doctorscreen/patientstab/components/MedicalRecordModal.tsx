@@ -37,6 +37,7 @@ const API_URL = getBackendUrl();
 const clinicLogoPng = require('../../../../../assets/clinic_logo.png');
 
 interface Vitals {
+  id?: string;
   weight_kg?: string;
   height_cm?: string;
   systolic_bp?: string;
@@ -53,6 +54,7 @@ interface Vitals {
 interface MedicalRecordData {
   doctor_id: string;
   appointment_id?: string;
+  vitals_id?: string;
   visit_date: string;
   visit_time?: string;
   chief_complaint: string;
@@ -102,8 +104,10 @@ export default function MedicalRecordModal({
             const v = data.vitals;
             setRecordData(prev => ({
               ...prev,
+              vitals_id: v.id ? String(v.id) : '',
               vitals: {
                 ...prev.vitals,
+                id: v.id ? String(v.id) : '',
                 weight_kg: v.weight_kg != null ? String(v.weight_kg) : '',
                 height_cm: v.height_cm != null ? String(v.height_cm) : '',
                 systolic_bp: v.systolic_bp != null ? String(v.systolic_bp) : '',
@@ -140,8 +144,10 @@ export default function MedicalRecordModal({
         
         setRecordData(prev => ({
           ...prev,
+          vitals_id: v.id ? String(v.id) : '',
           vitals: {
             ...prev.vitals,
+            id: v.id ? String(v.id) : '',
             weight_kg: v.weight_kg != null ? String(v.weight_kg) : '',
             height_cm: v.height_cm != null ? String(v.height_cm) : '',
             systolic_bp: v.systolic_bp != null ? String(v.systolic_bp) : '',
@@ -180,6 +186,7 @@ export default function MedicalRecordModal({
       setRecordData(prev => ({
         ...prev,
         record_id: initialData?.record_id || '', // Maintain the ID for threading
+        vitals_id: initialData?.vitals_id || prev.vitals_id || '',
         doctor_id: user?.id || '',
         visit_date: dayjs().format('YYYY-MM-DD'),
         visit_time: dayjs().format('hh:mm A'),
@@ -227,6 +234,7 @@ export default function MedicalRecordModal({
   const [recordData, setRecordData] = useState<MedicalRecordData>({
     doctor_id: user?.id || '',
     appointment_id: '',
+    vitals_id: '',
     visit_date: new Date().toISOString().split('T')[0],
     visit_time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
     chief_complaint: '',
@@ -345,6 +353,7 @@ export default function MedicalRecordModal({
       // Reset form after submit
       setRecordData({
         doctor_id: user?.id || '',
+        vitals_id: '',
         visit_date: dayjs().format('YYYY-MM-DD'),
         visit_time: dayjs().format('hh:mm A'),
         chief_complaint: '',

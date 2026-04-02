@@ -1027,6 +1027,7 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
       notes,
       // Vitals
       vitals,
+      vitals_id, // Added this
       // Follow-up
       follow_up_date,
       // Threading
@@ -1046,7 +1047,7 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
     await client.query('BEGIN');
 
     // 1. Handle Vitals if provided
-    let vitalsId = null;
+    let vitalsId = vitals_id || null;
     let parsedVitals = vitals;
     if (typeof vitals === 'string') {
       try { parsedVitals = JSON.parse(vitals); } catch (e) { parsedVitals = null; }
@@ -1057,22 +1058,28 @@ export const addPatientMedicalRecord = async (req: Request, res: Response) => {
       try { parsedIcdCodes = JSON.parse(diagnosis_icd_codes); } catch (e) { parsedIcdCodes = []; }
     }
 
-    if (parsedVitals && Object.keys(parsedVitals).length > 0) {
-      const vitalsResult = await client.query(
-        `INSERT INTO patient_vitals (
-          patient_id, recorded_by_user_id, weight_kg, height_cm, systolic_bp, diastolic_bp, 
-          temperature_c, heart_rate_bpm, respiratory_rate_bpm, oxygen_saturation_pct, 
-          pain_scale, blood_glucose, notes
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-        [
-          patientId, doctorUserId, parsedVitals.weight_kg || null, parsedVitals.height_cm || null, 
-          parsedVitals.systolic_bp || null, parsedVitals.diastolic_bp || null, parsedVitals.temperature_c || null, 
-          parsedVitals.heart_rate_bpm || null, parsedVitals.respiratory_rate_bpm || null, 
-          parsedVitals.oxygen_saturation_pct || null, parsedVitals.pain_scale || null, 
-          parsedVitals.blood_glucose || null, parsedVitals.notes || null
-        ]
-      );
-      vitalsId = vitalsResult.rows[0].id;
+    // Only create NEW if vitals_id NOT provided AND vitals object HAS actual data
+    if (!vitalsId && parsedVitals && Object.keys(parsedVitals).length > 0) {
+      // Check if it has actual data (not just zeros or empty strings)
+      const hasActualData = Object.values(parsedVitals).some(v => v !== null && v !== 0 && v !== '');
+      
+      if (hasActualData) {
+        const vitalsResult = await client.query(
+          `INSERT INTO patient_vitals (
+            patient_id, recorded_by_user_id, weight_kg, height_cm, systolic_bp, diastolic_bp, 
+            temperature_c, heart_rate_bpm, respiratory_rate_bpm, oxygen_saturation_pct, 
+            pain_scale, blood_glucose, notes
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+          [
+            patientId, doctorUserId, parsedVitals.weight_kg || null, parsedVitals.height_cm || null, 
+            parsedVitals.systolic_bp || null, parsedVitals.diastolic_bp || null, parsedVitals.temperature_c || null, 
+            parsedVitals.heart_rate_bpm || null, parsedVitals.respiratory_rate_bpm || null, 
+            parsedVitals.oxygen_saturation_pct || null, parsedVitals.pain_scale || null, 
+            parsedVitals.blood_glucose || null, parsedVitals.notes || null
+          ]
+        );
+        vitalsId = vitalsResult.rows[0].id;
+      }
     }
 
     // 2. Handle Attachments
@@ -1192,6 +1199,7 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
       diagnosis, diagnosis_icd_codes,
       treatment_prescription, lab_requests, notes,
       vitals,
+      vitals_id, // Added this
       follow_up_date
     } = req.body;
     
@@ -1222,28 +1230,33 @@ export const updatePatientMedicalRecord = async (req: Request, res: Response) =>
       newAttachmentUrls.push(req.file.path);
     }
 
-    let vitalsId = null;
+    let vitalsId = vitals_id || null;
     let parsedVitals = vitals;
     if (typeof vitals === 'string') {
       try { parsedVitals = JSON.parse(vitals); } catch (e) { parsedVitals = null; }
     }
     
-    if (parsedVitals && Object.keys(parsedVitals).length > 0) {
-      const vitalsResult = await client.query(
-        `INSERT INTO patient_vitals (
-          patient_id, recorded_by_user_id, weight_kg, height_cm, systolic_bp, diastolic_bp, 
-          temperature_c, heart_rate_bpm, respiratory_rate_bpm, oxygen_saturation_pct, 
-          pain_scale, blood_glucose, notes
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-        [
-          patientId, doctorUserId, parsedVitals.weight_kg || null, parsedVitals.height_cm || null, 
-          parsedVitals.systolic_bp || null, parsedVitals.diastolic_bp || null, parsedVitals.temperature_c || null, 
-          parsedVitals.heart_rate_bpm || null, parsedVitals.respiratory_rate_bpm || null, 
-          parsedVitals.oxygen_saturation_pct || null, parsedVitals.pain_scale || null, 
-          parsedVitals.blood_glucose || null, parsedVitals.notes || null
-        ]
-      );
-      vitalsId = vitalsResult.rows[0].id;
+    if (!vitalsId && parsedVitals && Object.keys(parsedVitals).length > 0) {
+      // Check if it has actual data before creating new vitals
+      const hasActualData = Object.values(parsedVitals).some(v => v !== null && v !== 0 && v !== '');
+      
+      if (hasActualData) {
+        const vitalsResult = await client.query(
+          `INSERT INTO patient_vitals (
+            patient_id, recorded_by_user_id, weight_kg, height_cm, systolic_bp, diastolic_bp, 
+            temperature_c, heart_rate_bpm, respiratory_rate_bpm, oxygen_saturation_pct, 
+            pain_scale, blood_glucose, notes
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+          [
+            patientId, doctorUserId, parsedVitals.weight_kg || null, parsedVitals.height_cm || null, 
+            parsedVitals.systolic_bp || null, parsedVitals.diastolic_bp || null, parsedVitals.temperature_c || null, 
+            parsedVitals.heart_rate_bpm || null, parsedVitals.respiratory_rate_bpm || null, 
+            parsedVitals.oxygen_saturation_pct || null, parsedVitals.pain_scale || null, 
+            parsedVitals.blood_glucose || null, parsedVitals.notes || null
+          ]
+        );
+        vitalsId = vitalsResult.rows[0].id;
+      }
     }
 
     const updateFields = [] as string[]; 

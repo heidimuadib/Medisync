@@ -1358,15 +1358,17 @@ export const getAllMedicalRecords = async (req: Request, res: Response) => {
 
     const result = await pool.query(
       `SELECT 
-        mr.record_id, mr.patient_id, mr.doctor_id, mr.appointment_id, mr.visit_date, mr.visit_time,
+        mr.record_id, mr.patient_id, mr.doctor_id, mr.appointment_id, mr.vitals_id, mr.visit_date, mr.visit_time,
         mr.chief_complaint, mr.diagnosis, mr.laboratory_results_urls as attachment_urls,
         mr.subjective, mr.objective, mr.assessment, mr.plan_diagnostics, mr.plan_medications, mr.plan_instructions,
         mr.plan_notes, mr.diagnosis_icd_codes, mr.follow_up_date, mr.created_at, mr.updated_at,
         d.first_name as doctor_first_name, d.middle_name as doctor_middle_name, d.last_name as doctor_last_name,
-        p.first_name as patient_first_name, p.last_name as patient_last_name, p.gender as patient_gender, p.date_of_birth as patient_dob
+        p.first_name as patient_first_name, p.last_name as patient_last_name, p.gender as patient_gender, p.date_of_birth as patient_dob,
+        v.weight_kg, v.height_cm, v.systolic_bp, v.diastolic_bp, v.temperature_c, v.heart_rate_bpm, v.respiratory_rate_bpm, v.oxygen_saturation_pct, v.notes as vitals_notes
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
       JOIN patients p ON mr.patient_id = p.id
+      LEFT JOIN vitals v ON mr.vitals_id = v.id
       WHERE ${whereClause}
       ORDER BY mr.created_at DESC
       LIMIT $${paramIndex++} OFFSET $${paramIndex++}`,
@@ -1410,6 +1412,7 @@ export const getAdminPatientMedicalRecords = async (req: Request, res: Response)
         mr.patient_id, 
         mr.doctor_id, 
         mr.appointment_id, 
+        mr.vitals_id,
         mr.visit_date, 
         mr.visit_time,
         mr.chief_complaint, 
@@ -1422,9 +1425,11 @@ export const getAdminPatientMedicalRecords = async (req: Request, res: Response)
         mr.updated_at,
         d.first_name as doctor_first_name,
         d.middle_name as doctor_middle_name,
-        d.last_name as doctor_last_name
+        d.last_name as doctor_last_name,
+        v.weight_kg, v.height_cm, v.systolic_bp, v.diastolic_bp, v.temperature_c, v.heart_rate_bpm, v.respiratory_rate_bpm, v.oxygen_saturation_pct, v.notes as vitals_notes
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
+      LEFT JOIN vitals v ON mr.vitals_id = v.id
       WHERE mr.patient_id = $1
       ORDER BY mr.visit_date DESC, mr.created_at DESC
       LIMIT $2 OFFSET $3`,
