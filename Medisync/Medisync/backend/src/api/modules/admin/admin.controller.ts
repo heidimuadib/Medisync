@@ -1698,8 +1698,8 @@ export const getReportData = async (req: Request, res: Response) => {
       GROUP BY EXTRACT(HOUR FROM check_in_time) ORDER BY hour`);
 
     // 3. USERS
-    const uByRole = await pool.query(`SELECT role, COUNT(*)::int as count FROM users WHERE is_active=true GROUP BY role ORDER BY count DESC`);
-    const uTotal = await pool.query(`SELECT COUNT(*)::int as total FROM users WHERE is_active=true`);
+    const uByRole = await pool.query(`SELECT role, COUNT(*)::int as count FROM users WHERE is_active=true ${df('created_at')} GROUP BY role ORDER BY count DESC`);
+    const uTotal = await pool.query(`SELECT COUNT(*)::int as total FROM users WHERE is_active=true ${df('created_at')}`);
     const uMonthly = await pool.query(`
       SELECT TO_CHAR(DATE_TRUNC('month',created_at),'Mon YYYY') as label, DATE_TRUNC('month',created_at) as sort_date,
         COUNT(*)::int as total, COUNT(CASE WHEN role='PATIENT' THEN 1 END)::int as patients,
@@ -1712,12 +1712,12 @@ export const getReportData = async (req: Request, res: Response) => {
       GROUP BY COALESCE(gender::text,'Unknown') ORDER BY count DESC`);
 
     // 4. MEDICAL RECORDS
-    const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('created_at')}`);
+    const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('created_at::date')}`);
     const mrRecordsPerDoctor = await pool.query(`
       SELECT d.first_name || ' ' || COALESCE(d.last_name, '') as name, COUNT(mr.record_id)::int as count
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
-      WHERE 1=1 ${df('mr.created_at')}
+      WHERE 1=1 ${df('mr.created_at::date')}
       GROUP BY d.id, d.first_name, d.last_name
       ORDER BY count DESC
     `);
@@ -1741,7 +1741,7 @@ export const getReportData = async (req: Request, res: Response) => {
             ELSE '[{}]'::jsonb 
           END
         ) as icd ON true
-        WHERE 1=1 ${df('mr.created_at')}
+        WHERE 1=1 ${df('mr.created_at::date')}
       )
       SELECT COALESCE(name, 'Unspecified') as name, COUNT(*)::int as count
       FROM record_diags
@@ -1750,7 +1750,7 @@ export const getReportData = async (req: Request, res: Response) => {
       ORDER BY count DESC LIMIT 8`);
 
     // 5. VITALS
-    const vTotal = await pool.query(`SELECT COUNT(*)::int as total FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
+    const vTotal = await pool.query(`SELECT COUNT(*)::int as total FROM patient_vitals WHERE 1=1 ${df('created_at::date')}`);
     const vMonthly = await pool.query(`
       SELECT TO_CHAR(DATE_TRUNC('month',created_at),'Mon YYYY') as label, DATE_TRUNC('month',created_at) as sort_date, COUNT(*)::int as total
       FROM patient_vitals WHERE created_at >= NOW()-INTERVAL '12 months'
@@ -1779,7 +1779,7 @@ export const getReportData = async (req: Request, res: Response) => {
         COUNT(CASE WHEN systolic_bp>140 OR diastolic_bp>90 THEN 1 END)::int as high_bp,
         COUNT(CASE WHEN heart_rate_bpm>100 THEN 1 END)::int as tachycardia,
         COUNT(CASE WHEN oxygen_saturation_pct<95 AND oxygen_saturation_pct>0 THEN 1 END)::int as low_spo2
-      FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
+      FROM patient_vitals WHERE 1=1 ${df('created_at::date')}`);
 
     const vRecords = await pool.query(`
       SELECT 
@@ -1793,7 +1793,7 @@ export const getReportData = async (req: Request, res: Response) => {
       LEFT JOIN users u ON v.recorded_by_user_id = u.id
       LEFT JOIN doctors d ON u.id = d.user_id
       LEFT JOIN staff s ON u.id = s.user_id
-      WHERE 1=1 ${df('v.created_at')}
+      WHERE 1=1 ${df('v.created_at::date')}
       ORDER BY v.recorded_at DESC
       LIMIT 1000`);
 
