@@ -43,7 +43,7 @@ export default function PatientListPanel({
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        gap: 3,
+        gap: 2.5,
         borderRadius: '32px',
         border: '1px solid rgba(255, 255, 255, 0.4)',
         background: 'rgba(255, 255, 255, 0.3)',
@@ -52,11 +52,14 @@ export default function PatientListPanel({
       }}
     >
       <Box>
-        <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: '-0.02em', color: '#0f172a' }}>
+        <Typography variant="overline" sx={{ fontWeight: 800, color: '#3b82f6', letterSpacing: '0.1em' }}>
+          PATIENT DIRECTORY
+        </Typography>
+        <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em', color: '#0f172a', mt: 0.5 }}>
           Patients
         </Typography>
-        <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
-          {loading ? 'Loading...' : `${patients.length} patient${patients.length === 1 ? '' : 's'}`}
+        <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 600 }}>
+          {loading ? 'Refreshing...' : `${patients.length} active records`}
         </Typography>
 
         <TextField
@@ -75,16 +78,15 @@ export default function PatientListPanel({
             mt: 2.5,
             width: '100%',
             '& .MuiOutlinedInput-root': {
-              borderRadius: '20px',
+              borderRadius: '16px',
               bgcolor: 'rgba(255, 255, 255, 0.5)',
               backdropFilter: 'blur(10px)',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.03)',
-              border: '1px solid rgba(255,255,255,0.6)',
-              transition: 'all 0.3s ease',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.02)',
+              border: '1px solid rgba(226, 232, 240, 0.8)',
+              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
               '& fieldset': { border: 'none' },
               '&:hover': {
                 bgcolor: 'rgba(255, 255, 255, 0.7)',
-                boxShadow: '0 6px 16px rgba(0,0,0,0.06)',
                 transform: 'translateY(-1px)'
               },
               '&.Mui-focused': {
@@ -96,8 +98,6 @@ export default function PatientListPanel({
         />
       </Box>
 
-      <Divider sx={{ borderColor: 'rgba(255, 255, 255, 0.4)' }} />
-
       <Box sx={{
         flex: 1,
         display: 'flex',
@@ -105,18 +105,14 @@ export default function PatientListPanel({
         overflow: 'hidden',
         mx: -1,
         px: 1,
-        '&::-webkit-scrollbar': { display: 'none' },
-        scrollbarWidth: 'none',
-        msOverflowStyle: 'none'
       }}>
         {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 4 }}>
-            <CircularProgress size={24} />
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 8 }}>
+            <CircularProgress size={24} sx={{ color: '#3b82f6' }} />
           </Box>
         ) : patients.length === 0 ? (
-          <Box sx={{ py: 8, textAlign: 'center', color: '#94a3b8' }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>No patients found</Typography>
-            <Typography variant="body2">Try adjusting your search filters.</Typography>
+          <Box sx={{ py: 8, textAlign: 'center', opacity: 0.5 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>No patients found</Typography>
           </Box>
         ) : (
           <List sx={{
@@ -126,6 +122,7 @@ export default function PatientListPanel({
             display: 'flex',
             flexDirection: 'column',
             gap: 1.5,
+            pt: 0,
             '&::-webkit-scrollbar': { display: 'none' },
             scrollbarWidth: 'none',
             msOverflowStyle: 'none'
@@ -138,94 +135,96 @@ export default function PatientListPanel({
                   selected={isSelected}
                   onClick={() => onSelect(patient.id)}
                   sx={{
-                    borderRadius: '20px',
+                    borderRadius: '24px',
                     border: '1px solid',
-                    borderColor: isSelected ? 'rgba(59, 130, 246, 0.5)' : 'rgba(255, 255, 255, 0.4)',
-                    bgcolor: isSelected ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 255, 255, 0.3)',
-                    backdropFilter: 'blur(8px)',
-                    boxShadow: isSelected ? '0 8px 24px rgba(59, 130, 246, 0.15)' : 'none',
+                    borderColor: isSelected ? '#3b82f620' : 'transparent',
+                    bgcolor: isSelected ? '#fff' : 'transparent',
+                    boxShadow: isSelected ? '0 10px 20px -5px rgba(59, 130, 246, 0.12)' : 'none',
                     transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                     p: 2,
-                    alignItems: 'flex-start',
+                    alignItems: 'center',
+                    gap: 2,
                     '&:hover': {
-                      bgcolor: 'rgba(255, 255, 255, 0.6)',
+                      bgcolor: isSelected ? '#fff' : 'rgba(255, 255, 255, 0.4)',
                       transform: 'translateY(-2px) scale(1.01)',
-                      boxShadow: '0 10px 20px rgba(0, 0, 0, 0.05)',
-                      borderColor: 'rgba(59, 130, 246, 0.3)',
                     },
                     '&.Mui-selected': {
-                      bgcolor: 'rgba(255, 255, 255, 0.9)',
-                      '&:hover': { bgcolor: 'rgba(255, 255, 255, 1)' },
+                      bgcolor: '#fff',
+                      '&:hover': { bgcolor: '#fff' },
                     },
                   }}
                 >
-                  <ListItemAvatar>
+                  <ListItemAvatar sx={{ minWidth: 0 }}>
                     <Avatar
                       sx={{
                         background: isSelected
                           ? 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)'
-                          : 'linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%)',
-                        color: isSelected ? '#fff' : '#475569',
-                        fontWeight: 700,
-                        width: 48,
-                        height: 48,
+                          : 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)',
+                        color: isSelected ? '#fff' : '#64748b',
+                        fontWeight: 900,
+                        width: 52,
+                        height: 52,
                         fontSize: '1rem',
-                        boxShadow: isSelected ? '0 4px 12px rgba(59, 130, 246, 0.4)' : 'none',
-                        transition: 'all 0.3s ease',
+                        boxShadow: isSelected ? '0 8px 16px -4px rgba(59, 130, 246, 0.5)' : 'none',
+                        border: isSelected ? 'none' : '1px solid #e2e8f0',
                       }}
                     >
                       {initialsFromName(patient.first_name, patient.last_name)}
                     </Avatar>
                   </ListItemAvatar>
+                  
                   <ListItemText
                     primary={
-                      <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1e293b', mb: 0.5 }}>
+                      <Typography variant="subtitle1" sx={{ 
+                        fontWeight: 800, 
+                        color: isSelected ? '#1e293b' : '#334155',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}>
                         {getPatientDisplayName(patient)}
                       </Typography>
                     }
                     secondary={
-                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                        {patient.email ? (
-                          <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.8rem' }}>
-                            {patient.email}
-                          </Typography>
-                        ) : null}
+                      <Box sx={{ mt: 0.5 }}>
                         {(() => {
                           const relationshipLabel = getPatientRelationshipLabel(patient);
-                          if (!relationshipLabel) return null;
+                          if (!relationshipLabel) {
+                            return (
+                              <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 600 }}>
+                                Primary Account
+                              </Typography>
+                            );
+                          }
 
                           return (
                             <Typography variant="caption" sx={{
-                              color: '#3b82f6',
-                              fontWeight: 700,
-                              bgcolor: 'rgba(59, 130, 246, 0.1)',
+                              color: isSelected ? '#3b82f6' : '#64748b',
+                              fontWeight: 800,
+                              bgcolor: isSelected ? '#3b82f610' : '#f1f5f9',
                               px: 1,
-                              py: 0.25,
-                              borderRadius: '6px',
-                              width: 'fit-content',
-                              fontSize: '0.7rem'
+                              py: 0.4,
+                              borderRadius: '8px',
+                              fontSize: '0.65rem',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.02em'
                             }}>
                               {relationshipLabel}
                             </Typography>
                           );
                         })()}
-                        {patient.relationship_to_user && patient.relationship_to_user !== 'SELF' && patient.primary_email ? (
-                          <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block' }}>
-                            Primary: {patient.primary_email}
-                          </Typography>
-                        ) : null}
                       </Box>
                     }
                   />
+
                   {isSelected && (
-                    <Box sx={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
+                    <Box sx={{ 
+                      width: 6, 
+                      height: 24, 
+                      borderRadius: '10px', 
                       bgcolor: '#3b82f6',
-                      boxShadow: '0 0 10px #3b82f6',
-                      ml: 1,
-                      mt: 1
+                      boxShadow: '0 0 12px #3b82f6',
+                      ml: 'auto'
                     }} />
                   )}
                 </ListItemButton>

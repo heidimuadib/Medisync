@@ -27,3 +27,8 @@ export const getAllDoctors = async () => {
   const response = await api.get('/users/doctors');
   return response.data.doctors;
 };
+
+export const getReportData = async (range: string = 'all') => {
+  const response = await api.get(`/admin/reports/data?range=${range}`);
+  return response.data;
+};

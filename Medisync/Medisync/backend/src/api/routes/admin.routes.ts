@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability, getAllPatients, getAdminPatientMedicalRecords, getAllMedicalRecords, getMedicalCaseHistory, createAdminPatientMedicalRecord, updateAdminPatientMedicalRecord, deleteAdminPatientMedicalRecord, setUserActiveStatus } from '../modules/admin/admin.controller.js';
+import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability, getAllPatients, getAdminPatientMedicalRecords, getAllMedicalRecords, getMedicalCaseHistory, createAdminPatientMedicalRecord, updateAdminPatientMedicalRecord, deleteAdminPatientMedicalRecord, setUserActiveStatus, getReportData } from '../modules/admin/admin.controller.js';
 import { protect } from '../middleware/auth.middleware.js';
 
 const router = Router();
@@ -34,5 +34,8 @@ router.get('/icd/search', protect, (req, res, next) => {
   // Use the controller from doctor module
   import('../modules/doctor/doctor.controller.js').then(m => m.searchICDCodes(req, res)).catch(next);
 });
+
+// Reports
+router.get('/reports/data', protect, getReportData);
 
 export default router;

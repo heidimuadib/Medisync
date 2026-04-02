@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Alert,
   Box,
-  Button,
   CircularProgress,
   Divider,
   Grid,
@@ -11,23 +10,30 @@ import {
   Paper,
   TextField,
   Typography,
+  Stack,
+  Chip,
+  Button,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
 import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
+import HistoryIcon from '@mui/icons-material/History';
+import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
+import DeviceThermostatIcon from '@mui/icons-material/DeviceThermostat';
+import FavoriteIcon from '@mui/icons-material/Favorite';
+import BloodtypeIcon from '@mui/icons-material/Bloodtype';
 
 import { AdminPatientVital, AdminVitalsPatient } from '../../../services/adminVitals.service';
 import { formatRelativeTime, vitalsMetricRows, VitalsMetricRow } from '../vitalsUtils';
 import { getPatientDisplayName, getPatientRelationshipLabel } from '../utils';
+import VitalsDetailDrawer from './VitalsDetailDrawer';
 
 export interface VitalsHistoryPanelProps {
   patient: AdminVitalsPatient | undefined;
   vitals: AdminPatientVital[];
   loading: boolean;
   error: string | null;
-  onAddVitals: () => void;
   onRefresh: () => void;
 }
 
@@ -36,364 +42,311 @@ export default function VitalsHistoryPanel({
   vitals,
   loading,
   error,
-  onAddVitals,
   onRefresh,
 }: VitalsHistoryPanelProps) {
   const [search, setSearch] = React.useState('');
+  const [selectedVital, setSelectedVital] = React.useState<AdminPatientVital | null>(null);
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
 
   const filteredVitals = React.useMemo(() => {
     const term = search.toLowerCase().trim();
     if (!term) return vitals;
-    const dateTokens = (value?: string | null) => {
-      if (!value) return [] as string[];
-      const d = new Date(value);
-      if (isNaN(d.getTime())) return [] as string[];
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const m = String(d.getMonth() + 1);
-      const dd = String(d.getDate()).padStart(2, '0');
-      const d1 = String(d.getDate());
-      const yyyy = d.getFullYear();
-      const shortMonth = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(d); // Nov
-      const longMonth = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(d); // November
-      return [
-        `${mm}/${dd}/${yyyy}`, // 11/16/2025
-        `${m}/${d1}/${yyyy}`,  // 11/6/2025
-        `${shortMonth} ${d1}, ${yyyy}`, // Nov 16, 2025
-        `${shortMonth} ${d1} ${yyyy}`,  // Nov 16 2025
-        `${longMonth} ${d1}, ${yyyy}`,  // November 16, 2025
-        `${longMonth} ${d1} ${yyyy}`,   // November 16 2025
-        `${yyyy}-${mm}-${dd}`,          // 2025-11-16
-      ].map((s) => s.toLowerCase());
-    };
     return vitals.filter((v) => {
-      const tokens = [
-        v.notes,
-        v.recorded_by_first_name,
-        v.recorded_by_last_name,
-        // raw timestamps
-        v.recorded_at,
-        v.created_at,
-        v.updated_at,
-        v.weight_kg,
-        v.height_cm,
-        v.systolic_bp,
-        v.diastolic_bp,
-        v.temperature_c,
-        v.heart_rate_bpm,
-        v.respiratory_rate_bpm,
-        v.oxygen_saturation_pct,
-      ]
-        .map((x) => (x == null ? '' : String(x)));
-
-      // Add friendly date formats for search
-      dateTokens(v.recorded_at).forEach((s) => tokens.push(s));
-      dateTokens(v.created_at).forEach((s) => tokens.push(s));
-      dateTokens(v.updated_at).forEach((s) => tokens.push(s));
-
-      const blob = tokens.join(' ').toLowerCase();
-      return blob.includes(term);
+      const tokens = [v.notes, v.recorded_by_first_name, v.recorded_by_last_name].map(x => String(x || '').toLowerCase());
+      return tokens.some(t => t.includes(term));
     });
   }, [vitals, search]);
 
+  const latestVital = vitals.length > 0 ? vitals[0] : null;
+  const historicalVitals = filteredVitals; // We show all in history but highlight latest separately
+
   if (!patient) {
     return (
-      <Paper sx={{ p: 4, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>
+      <Paper sx={{ p: 4, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0, borderRadius: '32px' }}>
         <Box textAlign="center">
-          <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
-            Select a patient to view vitals
-          </Typography>
-          <Typography variant="body2" sx={{ color: '#64748b' }}>
-            Choose a patient from the list to view recorded vitals and add new measurements.
-          </Typography>
+          <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>Select a patient to view vitals</Typography>
+          <Typography variant="body2" sx={{ color: '#64748b' }}>Choose a patient from the list to view measurement history.</Typography>
         </Box>
       </Paper>
     );
   }
 
-  const patientName = getPatientDisplayName(patient);
-  const relationshipText = getPatientRelationshipLabel(patient);
+  const handleOpenDetail = (vital: AdminPatientVital) => {
+    setSelectedVital(vital);
+    setDrawerOpen(true);
+  };
 
   return (
-    <Paper
-      elevation={0}
-      sx={{
-        p: 3,
-        height: '100%',
-        display: 'flex',
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 3, minHeight: 0 }}>
+      {/* Latest Vitals Card - TOP PRIORITY */}
+      {latestVital && (
+        <Paper elevation={0} sx={{ 
+          p: 3, 
+          borderRadius: '32px', 
+          background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 10px 25px -5px rgba(0,0,0,0.05)'
+        }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
+            <Box>
+              <Typography variant="overline" sx={{ color: '#3b82f6', fontWeight: 800, letterSpacing: '0.1em' }}>MOST RECENT SUMMARY</Typography>
+              <Typography variant="h5" sx={{ fontWeight: 800, color: '#1e293b' }}>Latest Measurements</Typography>
+            </Box>
+            <Box sx={{ textAlign: 'right' }}>
+              <Chip 
+                icon={<RefreshIcon />} 
+                label={`Captured ${formatRelativeTime(latestVital.recorded_at || latestVital.created_at)}`} 
+                onClick={onRefresh}
+                sx={{ bgcolor: '#eff6ff', color: '#3b82f6', fontWeight: 700, borderRadius: '12px' }}
+              />
+            </Box>
+          </Box>
+
+          <Grid container spacing={2}>
+            <VitalsSummaryItem 
+              label="BP" 
+              value={latestVital.systolic_bp && latestVital.diastolic_bp ? `${latestVital.systolic_bp}/${latestVital.diastolic_bp}` : 'N/A'} 
+              unit="mmHg" 
+              icon={<MonitorHeartIcon />} 
+              color="#ef4444" 
+              status={latestVital.systolic_bp && latestVital.systolic_bp > 140 ? 'Elevated' : 'Normal'}
+            />
+            <VitalsSummaryItem 
+              label="Temp" 
+              value={latestVital.temperature_c ?? 'N/A'} 
+              unit="°C" 
+              icon={<DeviceThermostatIcon />} 
+              color="#f59e0b" 
+              status={latestVital.temperature_c && latestVital.temperature_c > 37.5 ? 'Fever' : 'Normal'}
+            />
+            <VitalsSummaryItem 
+              label="BPM" 
+              value={latestVital.heart_rate_bpm ?? 'N/A'} 
+              unit="bpm" 
+              icon={<FavoriteIcon />} 
+              color="#ec4899" 
+            />
+            <VitalsSummaryItem 
+              label="Glucose" 
+              value={latestVital.blood_glucose ?? 'N/A'} 
+              unit="mg/dL" 
+              icon={<BloodtypeIcon />} 
+              color="#8b5cf6" 
+            />
+          </Grid>
+          
+          <Divider sx={{ my: 2.5, opacity: 0.5 }} />
+          
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Box sx={{ display: 'flex', gap: 2 }}>
+              <Box>
+                <Typography variant="caption" sx={{ color: '#94a3b8', fontWeight: 700, display: 'block' }}>RECORDED BY</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700, color: '#475569' }}>
+                  Dr. {[latestVital.recorded_by_first_name, latestVital.recorded_by_last_name].filter(Boolean).join(' ') || 'Staff'}
+                </Typography>
+              </Box>
+            </Box>
+            <Button 
+              variant="text" 
+              endIcon={<ArrowForwardIosIcon sx={{ fontSize: '10px !important' }} />}
+              onClick={() => handleOpenDetail(latestVital)}
+              sx={{ fontWeight: 800, textTransform: 'none', borderRadius: '12px' }}
+            >
+              Full Details
+            </Button>
+          </Box>
+        </Paper>
+      )}
+
+      {/* Vitals History Timeline */}
+      <Paper elevation={0} sx={{ 
+        flex: 1, 
+        p: 3, 
+        borderRadius: '32px', 
+        border: '1px solid #e2e8f0', 
+        display: 'flex', 
         flexDirection: 'column',
-        borderRadius: '32px',
-        border: '1px solid rgba(255, 255, 255, 0.4)',
-        background: 'rgba(255, 255, 255, 0.3)',
-        backdropFilter: 'blur(24px)',
-        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.05)',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 3 }}>
-        <Box>
-          <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em', color: '#0f172a' }}>
-            {patientName ? `${patientName}'s Vitals` : 'Vitals History'}
-          </Typography>
-          {relationshipText && (
-            <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500, mt: 0.5 }}>
-              {relationshipText}
-            </Typography>
+        minHeight: 0,
+        overflow: 'hidden'
+      }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
+          <HistoryIcon sx={{ color: '#64748b' }} />
+          <Typography variant="h6" sx={{ fontWeight: 800 }}>Vitals Audit Trail</Typography>
+          <Box sx={{ flex: 1 }} />
+          <TextField
+            placeholder="Search history..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            size="small"
+            InputProps={{
+              startAdornment: <SearchIcon fontSize="small" sx={{ color: '#94a3b8', mr: 1 }} />,
+              endAdornment: search && <IconButton size="small" onClick={() => setSearch('')}><ClearIcon fontSize="small" /></IconButton>
+            }}
+            sx={{ width: 240, '& .MuiOutlinedInput-root': { borderRadius: '12px' } }}
+          />
+        </Box>
+
+        {loading ? (
+          <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}><CircularProgress /></Box>
+        ) : historicalVitals.length === 0 ? (
+          <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', opacity: 0.5 }}>
+            <Typography>No historical data recorded</Typography>
+          </Box>
+        ) : (
+          <Box sx={{ 
+            flex: 1, 
+            overflowY: 'auto', 
+            mx: -2, 
+            px: 2,
+            '&::-webkit-scrollbar': { display: 'none' }
+          }}>
+            <Stack spacing={1.5}>
+              {historicalVitals.map((vital) => (
+                <HistoryRow key={vital.id} vital={vital} onClick={() => handleOpenDetail(vital)} />
+              ))}
+            </Stack>
+          </Box>
+        )}
+      </Paper>
+
+      <VitalsDetailDrawer 
+        open={drawerOpen} 
+        onClose={() => setDrawerOpen(false)} 
+        vital={selectedVital} 
+      />
+    </Box>
+  );
+}
+
+function VitalsSummaryItem({ label, value, unit, icon, color, status, trend }: { label: string, value: string | number, unit: string, icon: React.ReactNode, color: string, status?: string, trend?: 'up' | 'down' }) {
+  return (
+    <Grid item xs={6} sm={3}>
+      <Box sx={{ 
+        p: 2.5, 
+        borderRadius: '24px', 
+        bgcolor: '#fff', 
+        border: '1px solid #f1f5f9', 
+        display: 'flex', 
+        flexDirection: 'column', 
+        gap: 1.5,
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        '&:hover': {
+          transform: 'translateY(-4px)',
+          boxShadow: '0 12px 20px -5px rgba(0,0,0,0.05)',
+          borderColor: color + '40'
+        }
+      }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Box sx={{ p: 1, borderRadius: '12px', bgcolor: `${color}10`, color: color, display: 'flex' }}>{icon}</Box>
+          {status && (
+            <Chip 
+              label={status} 
+              size="small" 
+              sx={{ 
+                height: 20, 
+                fontSize: '0.65rem', 
+                fontWeight: 800, 
+                bgcolor: status === 'Normal' ? '#ecfdf5' : '#fff1f2', 
+                color: status === 'Normal' ? '#059669' : '#e11d48',
+                border: `1px solid ${status === 'Normal' ? '#10b98120' : '#f43f5e20'}`
+              }} 
+            />
           )}
         </Box>
-        <Box sx={{ display: 'flex', gap: 1.5 }}>
-          <IconButton
-            onClick={onRefresh}
-            size="small"
-            sx={{
-              bgcolor: 'rgba(255, 255, 255, 0.5)',
-              backdropFilter: 'blur(4px)',
-              border: '1px solid rgba(255, 255, 255, 0.6)',
-              borderRadius: '12px',
-              transition: 'all 0.2s',
-              '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.8)', borderColor: '#cbd5e1' }
-            }}
-          >
-            <RefreshIcon fontSize="small" sx={{ color: '#64748b' }} />
-          </IconButton>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={onAddVitals}
-            sx={{
-              borderRadius: '14px',
-              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
-              textTransform: 'none',
-              fontWeight: 700,
-              px: 3,
-              py: 1,
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              '&:hover': {
-                boxShadow: '0 8px 20px rgba(59, 130, 246, 0.4)',
-                transform: 'translateY(-1px)'
-              }
-            }}
-          >
-            Record Vitals
-          </Button>
+        
+        <Box>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5, mt: 0.5 }}>
+            <Typography variant="h4" sx={{ fontWeight: 900, color: '#1e293b', letterSpacing: '-0.02em' }}>{value}</Typography>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: '#94a3b8' }}>{unit}</Typography>
+          </Box>
         </Box>
       </Box>
+    </Grid>
+  );
+}
 
-      <Divider sx={{ mb: 3, borderColor: 'rgba(255, 255, 255, 0.4)' }} />
+function HistoryRow({ vital, onClick }: { vital: AdminPatientVital, onClick: () => void }) {
+  const recordedAt = vital.recorded_at || vital.created_at;
+  const dateObj = new Date(recordedAt);
+  const recorderName = [vital.recorded_by_first_name, vital.recorded_by_last_name].filter(Boolean).join(' ') || 'Staff';
 
-      <Box sx={{ mb: 3 }}>
-        <TextField
-          placeholder="Search vitals by metric, value, or notes…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          size="small"
-          fullWidth
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon fontSize="small" sx={{ color: '#94a3b8' }} />
-              </InputAdornment>
-            ),
-            endAdornment: search ? (
-              <InputAdornment position="end">
-                <IconButton size="small" onClick={() => setSearch('')}>
-                  <ClearIcon fontSize="small" />
-                </IconButton>
-              </InputAdornment>
-            ) : undefined,
-          }}
-          sx={{
-            '& .MuiOutlinedInput-root': {
-              borderRadius: '20px',
-              bgcolor: 'rgba(255, 255, 255, 0.5)',
-              backdropFilter: 'blur(10px)',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.03)',
-              border: '1px solid rgba(255,255,255,0.6)',
-              transition: 'all 0.3s ease',
-              '& fieldset': { border: 'none' },
-              '&:hover': {
-                bgcolor: 'rgba(255, 255, 255, 0.7)',
-                boxShadow: '0 6px 16px rgba(0,0,0,0.06)',
-              },
-              '&.Mui-focused': {
-                bgcolor: 'rgba(255, 255, 255, 0.9)',
-                boxShadow: '0 0 0 2px rgba(59, 130, 246, 0.5)',
-              },
-            }
-          }}
-        />
-      </Box>
-
-      {error ? (
-        <Alert severity="error" sx={{ mb: 2, borderRadius: '12px' }}>{error}</Alert>
-      ) : null}
-
-      {loading ? (
-        <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-          <CircularProgress />
-        </Box>
-      ) : vitals.length === 0 ? (
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 2, opacity: 0.7 }}>
-          <Box sx={{
-            width: 80,
-            height: 80,
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, rgba(241, 245, 249, 0.8) 0%, rgba(241, 245, 249, 0.4) 100%)',
-            backdropFilter: 'blur(10px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.05)',
-            border: '1px solid rgba(255, 255, 255, 0.6)'
-          }}>
-            <MonitorHeartIcon sx={{ fontSize: 40, color: '#94a3b8' }} />
-          </Box>
-          <Box>
-            <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b' }}>No vitals recorded yet</Typography>
-            <Typography variant="body2" sx={{ color: '#64748b' }}>
-              Click "Record Vitals" to capture the first set of measurements.
-            </Typography>
-          </Box>
-        </Box>
-      ) : filteredVitals.length === 0 ? (
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 2 }}>
-          <Box sx={{
-            width: 80,
-            height: 80,
-            borderRadius: '50%',
-            bgcolor: 'rgba(59, 130, 246, 0.1)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-            <SearchIcon sx={{ fontSize: 40, color: '#3b82f6' }} />
-          </Box>
-          <Box>
-            <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b' }}>No vitals match your search</Typography>
-            <Typography variant="body2" sx={{ color: '#64748b' }}>
-              Try a different keyword or clear the search.
-            </Typography>
-          </Box>
-        </Box>
-      ) : (
-        <Box sx={{
-          flex: 1,
-          overflowY: 'auto',
-          pr: 1,
-          mx: -1,
-          px: 1,
-          minHeight: 0,
-          '&::-webkit-scrollbar': { display: 'none' },
-          scrollbarWidth: 'none',
-          msOverflowStyle: 'none'
+  return (
+    <Paper 
+      onClick={onClick}
+      elevation={0} 
+      sx={{ 
+        p: 2.5, 
+        borderRadius: '24px', 
+        border: '1px solid #f1f5f9', 
+        cursor: 'pointer',
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        bgcolor: '#fff',
+        '&:hover': { 
+          bgcolor: '#f8fafc', 
+          borderColor: '#3b82f640', 
+          transform: 'scale(1.01) translateX(8px)',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+        }
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+        {/* Date Marker */}
+        <Box sx={{ 
+          display: 'flex', 
+          flexDirection: 'column', 
+          alignItems: 'center', 
+          minWidth: 60,
+          p: 1.5,
+          borderRadius: '16px',
+          bgcolor: '#f8fafc',
+          border: '1px solid #e2e8f0'
         }}>
-          {filteredVitals.map((vital) => {
-            const recordedAt = vital.recorded_at || vital.created_at;
-            const recordedDate = recordedAt ? new Date(recordedAt) : null;
-            const formattedDate = recordedDate ? recordedDate.toLocaleString() : 'Unknown time';
-            const relative = formatRelativeTime(recordedAt);
-            const recorderName = [vital.recorded_by_first_name, vital.recorded_by_last_name]
-              .filter(Boolean)
-              .join(' ');
-
-            return (
-              <Paper
-                key={vital.id}
-                elevation={0}
-                sx={{
-                  p: 3,
-                  mb: 2.5,
-                  borderRadius: '24px',
-                  border: '1px solid rgba(255, 255, 255, 0.6)',
-                  bgcolor: 'rgba(255, 255, 255, 0.5)',
-                  backdropFilter: 'blur(12px)',
-                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                  boxShadow: '0 4px 6px rgba(0, 0, 0, 0.02)',
-                  '&:hover': {
-                    boxShadow: '0 20px 40px -5px rgba(0, 0, 0, 0.05)',
-                    transform: 'translateY(-4px) scale(1.005)',
-                    borderColor: 'rgba(59, 130, 246, 0.4)',
-                    bgcolor: 'rgba(255, 255, 255, 0.8)',
-                  }
-                }}
-              >
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 2 }}>
-                  <Box>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b' }}>
-                      Recorded {formattedDate}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>
-                      {relative}
-                    </Typography>
-                  </Box>
-                  {recorderName && (
-                    <Typography variant="body2" sx={{ color: '#64748b', bgcolor: 'rgba(255, 255, 255, 0.5)', px: 1.5, py: 0.5, borderRadius: '12px', height: 'fit-content', border: '1px solid rgba(226, 232, 240, 0.8)' }}>
-                      By {recorderName}
-                      {vital.recorded_by_role ? ` (${vital.recorded_by_role})` : ''}
-                    </Typography>
-                  )}
-                </Box>
-
-                <Grid container spacing={2}>
-                  {vitalsMetricRows(vital).map((metric: VitalsMetricRow) => (
-                    <Grid key={metric.label} item xs={12} sm={6} md={4}>
-                      <Box sx={{
-                        display: 'flex',
-                        gap: 2,
-                        alignItems: 'center',
-                        p: 1.5,
-                        borderRadius: '16px',
-                        bgcolor: 'rgba(255, 255, 255, 0.4)',
-                        border: '1px solid rgba(255, 255, 255, 0.6)',
-                        transition: 'all 0.2s',
-                        '&:hover': {
-                          bgcolor: 'rgba(255, 255, 255, 0.8)',
-                          transform: 'translateY(-1px)',
-                          boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
-                        }
-                      }}>
-                        <Box sx={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: '14px',
-                          background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: '#3b82f6',
-                          boxShadow: '0 2px 8px rgba(59, 130, 246, 0.15)'
-                        }}>
-                          {metric.icon}
-                        </Box>
-                        <Box>
-                          <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em' }}>
-                            {metric.label}
-                          </Typography>
-                          <Typography variant="h6" sx={{ fontWeight: 800, color: '#1e293b', lineHeight: 1.2 }}>
-                            {metric.value}
-                            {metric.unit ? <Typography component="span" variant="caption" sx={{ ml: 0.5, color: '#94a3b8', fontWeight: 600 }}>{metric.unit}</Typography> : ''}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    </Grid>
-                  ))}
-                </Grid>
-                {vital.notes ? (
-                  <Box sx={{ mt: 2.5, p: 2, borderRadius: '16px', bgcolor: 'rgba(248, 250, 252, 0.6)', border: '1px solid rgba(226, 232, 240, 0.8)' }}>
-                    <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: 1 }}>
-                      Notes
-                    </Typography>
-                    <Typography variant="body2" sx={{ mt: 0.5, color: '#334155', lineHeight: 1.6 }}>
-                      {vital.notes}
-                    </Typography>
-                  </Box>
-                ) : null}
-              </Paper>
-            );
-          })}
+          <Typography variant="caption" sx={{ fontWeight: 800, color: '#334155', textTransform: 'uppercase' }}>
+            {dateObj.toLocaleString('en-US', { month: 'short' })}
+          </Typography>
+          <Typography variant="h6" sx={{ fontWeight: 900, color: '#1e293b', lineHeight: 1 }}>
+            {dateObj.getDate()}
+          </Typography>
         </Box>
-      )}
+
+        {/* Content */}
+        <Box sx={{ flex: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b' }}>
+              {vital.systolic_bp}/{vital.diastolic_bp} <Typography component="span" variant="caption" sx={{ fontWeight: 700, color: '#94a3b8' }}>mmHg</Typography>
+            </Typography>
+            <Box sx={{ width: 4, height: 4, borderRadius: '50%', bgcolor: '#cbd5e1' }} />
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b' }}>
+              {vital.temperature_c}°C
+            </Typography>
+            <Box sx={{ width: 4, height: 4, borderRadius: '50%', bgcolor: '#cbd5e1' }} />
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b' }}>
+              {vital.heart_rate_bpm} <Typography component="span" variant="caption" sx={{ fontWeight: 700, color: '#94a3b8' }}>bpm</Typography>
+            </Typography>
+          </Box>
+          
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+              Recorded {dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • By Dr. {recorderName}
+            </Typography>
+          </Box>
+        </Box>
+
+        <Box sx={{ 
+          width: 32, 
+          height: 32, 
+          borderRadius: '10px', 
+          bgcolor: '#f1f5f9', 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: 'center',
+          color: '#3b82f6',
+          transition: 'all 0.2s'
+        }}>
+          <ArrowForwardIosIcon sx={{ fontSize: 12 }} />
+        </Box>
+      </Box>
     </Paper>
   );
 }

@@ -1637,4 +1637,146 @@ export const deleteAdminPatientMedicalRecord = async (req: Request, res: Respons
   }
 };
 
+// ============================================================
+// REPORTS ENDPOINT – Comprehensive analytics for superadmin
+// ============================================================
+export const getReportData = async (req: Request, res: Response) => {
+  try {
+    const { range } = req.query as { range?: string };
+
+    let dateFloor: string | null = null;
+    switch (range) {
+      case 'today': dateFloor = `CURRENT_DATE`; break;
+      case 'week': dateFloor = `DATE_TRUNC('week', CURRENT_DATE)`; break;
+      case 'month': dateFloor = `DATE_TRUNC('month', CURRENT_DATE)`; break;
+      case 'quarter': dateFloor = `DATE_TRUNC('quarter', CURRENT_DATE)`; break;
+      case 'year': dateFloor = `DATE_TRUNC('year', CURRENT_DATE)`; break;
+      default: dateFloor = null;
+    }
+
+    const df = (col: string) => dateFloor ? ` AND ${col} >= ${dateFloor}` : '';
+
+    // 1. APPOINTMENTS
+    const apptStatus = await pool.query(`SELECT status, COUNT(*)::int as count FROM appointments WHERE 1=1 ${df('appointment_date')} GROUP BY status ORDER BY count DESC`);
+    const apptTotal = await pool.query(`SELECT COUNT(*)::int as total FROM appointments WHERE 1=1 ${df('appointment_date')}`);
+    const apptMonthly = await pool.query(`
+      SELECT TO_CHAR(DATE_TRUNC('month', appointment_date), 'Mon YYYY') as label, DATE_TRUNC('month', appointment_date) as sort_date,
+        COUNT(*)::int as total, COUNT(CASE WHEN status='COMPLETED' THEN 1 END)::int as completed,
+        COUNT(CASE WHEN status='CANCELLED' THEN 1 END)::int as cancelled, COUNT(CASE WHEN status='NO_SHOW' THEN 1 END)::int as no_show,
+        COUNT(CASE WHEN status='PENDING' THEN 1 END)::int as pending
+      FROM appointments WHERE appointment_date >= NOW() - INTERVAL '12 months' GROUP BY DATE_TRUNC('month', appointment_date) ORDER BY sort_date`);
+    const apptDaily = await pool.query(`
+      WITH ds AS (SELECT generate_series(CURRENT_DATE - INTERVAL '29 days', CURRENT_DATE, '1 day'::interval)::date as date)
+      SELECT ds.date, TO_CHAR(ds.date, 'Mon DD') as label, COALESCE(COUNT(a.id),0)::int as total,
+        COALESCE(COUNT(CASE WHEN a.status='COMPLETED' THEN 1 END),0)::int as completed,
+        COALESCE(COUNT(CASE WHEN a.status='CANCELLED' THEN 1 END),0)::int as cancelled
+      FROM ds LEFT JOIN appointments a ON ds.date = a.appointment_date::date GROUP BY ds.date ORDER BY ds.date`);
+    const topDocs = await pool.query(`
+      SELECT d.first_name||' '||d.last_name as name, d.specialization,
+        COUNT(a.id)::int as appointment_count, COUNT(CASE WHEN a.status='COMPLETED' THEN 1 END)::int as completed_count
+      FROM appointments a JOIN doctors d ON a.doctor_id=d.id WHERE 1=1 ${df('a.appointment_date')}
+      GROUP BY d.id,d.first_name,d.last_name,d.specialization ORDER BY appointment_count DESC LIMIT 5`);
+
+    // 2. QUEUE
+    const qSummary = await pool.query(`
+      SELECT COUNT(*)::int as total_entries, COUNT(CASE WHEN status='DONE' THEN 1 END)::int as served,
+        COUNT(CASE WHEN status='WAITING' THEN 1 END)::int as waiting,
+        COUNT(CASE WHEN status IN ('SERVING','CALLING') THEN 1 END)::int as in_progress,
+        COUNT(CASE WHEN status IN ('CANCELLED','SKIPPED') THEN 1 END)::int as skipped,
+        ROUND(AVG(CASE WHEN status='DONE' AND consultation_end_time IS NOT NULL AND check_in_time IS NOT NULL
+          THEN EXTRACT(EPOCH FROM (consultation_end_time - check_in_time))/60 ELSE NULL END)::numeric,1) as avg_wait_min
+      FROM queue WHERE 1=1 ${df('queue_date')}`);
+    const qDaily = await pool.query(`
+      WITH ds AS (SELECT generate_series(CURRENT_DATE - INTERVAL '29 days', CURRENT_DATE, '1 day'::interval)::date as date)
+      SELECT ds.date, TO_CHAR(ds.date,'Mon DD') as label, COALESCE(COUNT(q.id),0)::int as joined,
+        COALESCE(COUNT(CASE WHEN q.status='DONE' THEN 1 END),0)::int as served,
+        COALESCE(COUNT(CASE WHEN q.status IN ('CANCELLED','SKIPPED') THEN 1 END),0)::int as skipped
+      FROM ds LEFT JOIN queue q ON ds.date=q.queue_date::date GROUP BY ds.date ORDER BY ds.date`);
+    const qByHour = await pool.query(`
+      SELECT EXTRACT(HOUR FROM check_in_time)::int as hour, COUNT(*)::int as count
+      FROM queue WHERE check_in_time IS NOT NULL ${df('queue_date')}
+      GROUP BY EXTRACT(HOUR FROM check_in_time) ORDER BY hour`);
+
+    // 3. USERS
+    const uByRole = await pool.query(`SELECT role, COUNT(*)::int as count FROM users WHERE is_active=true GROUP BY role ORDER BY count DESC`);
+    const uTotal = await pool.query(`SELECT COUNT(*)::int as total FROM users WHERE is_active=true`);
+    const uMonthly = await pool.query(`
+      SELECT TO_CHAR(DATE_TRUNC('month',created_at),'Mon YYYY') as label, DATE_TRUNC('month',created_at) as sort_date,
+        COUNT(*)::int as total, COUNT(CASE WHEN role='PATIENT' THEN 1 END)::int as patients,
+        COUNT(CASE WHEN role='DOCTOR' THEN 1 END)::int as doctors, COUNT(CASE WHEN role='STAFF' THEN 1 END)::int as staff
+      FROM users WHERE is_active=true AND created_at >= NOW()-INTERVAL '12 months'
+      GROUP BY DATE_TRUNC('month',created_at) ORDER BY sort_date`);
+    const genderDist = await pool.query(`
+      SELECT COALESCE(p.gender,'Unknown') as gender, COUNT(*)::int as count
+      FROM users u LEFT JOIN patients p ON u.id=p.user_id
+      WHERE u.role='PATIENT' AND u.is_active=true GROUP BY p.gender ORDER BY count DESC`);
+
+    // 4. MEDICAL RECORDS
+    const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('created_at')}`);
+    const mrMonthly = await pool.query(`
+      SELECT TO_CHAR(DATE_TRUNC('month',created_at),'Mon YYYY') as label, DATE_TRUNC('month',created_at) as sort_date, COUNT(*)::int as total
+      FROM medical_records WHERE created_at >= NOW()-INTERVAL '12 months'
+      GROUP BY DATE_TRUNC('month',created_at) ORDER BY sort_date`);
+    const topDiag = await pool.query(`
+      SELECT COALESCE(NULLIF(diagnosis,''),'Unspecified') as name, COUNT(*)::int as count
+      FROM medical_records WHERE diagnosis IS NOT NULL AND diagnosis!='' ${df('created_at')}
+      GROUP BY diagnosis ORDER BY count DESC LIMIT 8`);
+
+    // 5. VITALS
+    const vTotal = await pool.query(`SELECT COUNT(*)::int as total FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
+    const vMonthly = await pool.query(`
+      SELECT TO_CHAR(DATE_TRUNC('month',created_at),'Mon YYYY') as label, DATE_TRUNC('month',created_at) as sort_date, COUNT(*)::int as total
+      FROM patient_vitals WHERE created_at >= NOW()-INTERVAL '12 months'
+      GROUP BY DATE_TRUNC('month',created_at) ORDER BY sort_date`);
+    const vAvg = await pool.query(`
+      SELECT ROUND(AVG(NULLIF(systolic_bp,0))::numeric,1) as avg_systolic,
+        ROUND(AVG(NULLIF(diastolic_bp,0))::numeric,1) as avg_diastolic,
+        ROUND(AVG(NULLIF(heart_rate,0))::numeric,1) as avg_heart_rate,
+        ROUND(AVG(NULLIF(respiratory_rate,0))::numeric,1) as avg_resp_rate,
+        ROUND(AVG(NULLIF(temperature,0))::numeric,1) as avg_temperature,
+        ROUND(AVG(NULLIF(oxygen_saturation,0))::numeric,1) as avg_spo2,
+        COUNT(CASE WHEN systolic_bp>140 OR diastolic_bp>90 THEN 1 END)::int as high_bp,
+        COUNT(CASE WHEN heart_rate>100 THEN 1 END)::int as tachycardia,
+        COUNT(CASE WHEN oxygen_saturation<95 AND oxygen_saturation>0 THEN 1 END)::int as low_spo2
+      FROM patient_vitals WHERE 1=1 ${df('created_at')}`);
+
+    res.json({
+      generatedAt: new Date().toISOString(),
+      range: range || 'all',
+      appointments: {
+        total: apptTotal.rows[0]?.total || 0,
+        byStatus: apptStatus.rows,
+        monthlyTrend: apptMonthly.rows.map(r => ({ label: r.label, total: r.total, completed: r.completed, cancelled: r.cancelled, noShow: r.no_show, pending: r.pending })),
+        dailyTrend: apptDaily.rows.map(r => ({ date: r.date, label: r.label, total: r.total, completed: r.completed, cancelled: r.cancelled })),
+        topDoctors: topDocs.rows,
+      },
+      queue: {
+        summary: { totalEntries: qSummary.rows[0]?.total_entries||0, served: qSummary.rows[0]?.served||0, waiting: qSummary.rows[0]?.waiting||0, inProgress: qSummary.rows[0]?.in_progress||0, skipped: qSummary.rows[0]?.skipped||0, avgWaitMin: parseFloat(qSummary.rows[0]?.avg_wait_min)||0 },
+        dailyTrend: qDaily.rows.map(r => ({ date: r.date, label: r.label, joined: r.joined, served: r.served, skipped: r.skipped })),
+        peakHours: qByHour.rows.map(r => ({ hour: r.hour, count: r.count })),
+      },
+      users: {
+        total: uTotal.rows[0]?.total||0,
+        byRole: uByRole.rows,
+        monthlyTrend: uMonthly.rows.map(r => ({ label: r.label, total: r.total, patients: r.patients, doctors: r.doctors, staff: r.staff })),
+        genderDistribution: genderDist.rows,
+      },
+      medicalRecords: {
+        total: mrTotal.rows[0]?.total||0,
+        monthlyTrend: mrMonthly.rows.map(r => ({ label: r.label, total: r.total })),
+        topDiagnoses: topDiag.rows,
+      },
+      vitals: {
+        total: vTotal.rows[0]?.total||0,
+        monthlyTrend: vMonthly.rows.map(r => ({ label: r.label, total: r.total })),
+        averages: { systolic: vAvg.rows[0]?.avg_systolic||0, diastolic: vAvg.rows[0]?.avg_diastolic||0, heartRate: vAvg.rows[0]?.avg_heart_rate||0, respRate: vAvg.rows[0]?.avg_resp_rate||0, temperature: vAvg.rows[0]?.avg_temperature||0, spo2: vAvg.rows[0]?.avg_spo2||0 },
+        alerts: { highBP: vAvg.rows[0]?.high_bp||0, tachycardia: vAvg.rows[0]?.tachycardia||0, lowSpO2: vAvg.rows[0]?.low_spo2||0 },
+      },
+    });
+  } catch (error: any) {
+    console.error('Error fetching report data:', error);
+    res.status(500).json({ message: 'Failed to generate report data', error: error.message });
+  }
+};
+
 
