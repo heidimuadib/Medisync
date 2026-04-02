@@ -1712,20 +1712,20 @@ export const getReportData = async (req: Request, res: Response) => {
       GROUP BY COALESCE(gender::text,'Unknown') ORDER BY count DESC`);
 
     // 4. MEDICAL RECORDS
-    const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('created_at::date')}`);
+    const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('visit_date::date')}`);
     const mrRecordsPerDoctor = await pool.query(`
       SELECT d.first_name || ' ' || COALESCE(d.last_name, '') as name, COUNT(mr.record_id)::int as count
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
-      WHERE 1=1 ${df('mr.created_at::date')}
+      WHERE 1=1 ${df('mr.visit_date::date')}
       GROUP BY d.id, d.first_name, d.last_name
       ORDER BY count DESC
     `);
 
     const mrMonthly = await pool.query(`
-      SELECT TO_CHAR(DATE_TRUNC('month',created_at),'Mon YYYY') as label, DATE_TRUNC('month',created_at) as sort_date, COUNT(*)::int as total
-      FROM medical_records WHERE created_at >= NOW()-INTERVAL '12 months'
-      GROUP BY DATE_TRUNC('month',created_at) ORDER BY sort_date`);
+      SELECT TO_CHAR(DATE_TRUNC('month',visit_date),'Mon YYYY') as label, DATE_TRUNC('month',visit_date) as sort_date, COUNT(*)::int as total
+      FROM medical_records WHERE visit_date >= NOW()-INTERVAL '12 months'
+      GROUP BY DATE_TRUNC('month',visit_date) ORDER BY sort_date`);
     const topDiag = await pool.query(`
       WITH record_diags AS (
         SELECT 
@@ -1741,7 +1741,7 @@ export const getReportData = async (req: Request, res: Response) => {
             ELSE '[{}]'::jsonb 
           END
         ) as icd ON true
-        WHERE 1=1 ${df('mr.created_at::date')}
+        WHERE 1=1 ${df('mr.visit_date::date')}
       )
       SELECT COALESCE(name, 'Unspecified') as name, COUNT(*)::int as count
       FROM record_diags
