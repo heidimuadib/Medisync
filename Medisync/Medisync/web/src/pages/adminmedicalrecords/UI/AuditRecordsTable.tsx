@@ -20,6 +20,18 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { format } from 'date-fns';
 import { MedicalRecord } from '../logic/useAdminMedicalRecords';
 
+// Safe date formatter to prevent RangeError: Invalid time value
+const safeFormat = (dateValue: any, formatStr: string, fallback: string = 'N/A') => {
+  if (!dateValue) return fallback;
+  try {
+    const date = new Date(dateValue);
+    if (isNaN(date.getTime())) return fallback;
+    return format(date, formatStr);
+  } catch (e) {
+    return fallback;
+  }
+};
+
 type AuditRecordsTableProps = {
   records: MedicalRecord[];
   onView: (record: MedicalRecord) => void;
@@ -124,7 +136,7 @@ export default function AuditRecordsTable({ records, onView, loading }: AuditRec
                   {record.patient_first_name} {record.patient_last_name}
                 </Typography>
                 <Typography variant="caption" sx={{ color: '#64748b' }}>
-                  {record.patient_gender} • {record.patient_dob ? format(new Date(record.patient_dob), 'MMM d, yyyy') : 'No DOB'}
+                  {record.patient_gender} • {safeFormat(record.patient_dob, 'MMM d, yyyy', 'No DOB')}
                 </Typography>
               </TableCell>
               <TableCell>
@@ -157,12 +169,12 @@ export default function AuditRecordsTable({ records, onView, loading }: AuditRec
               </TableCell>
               <TableCell>
                 <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
-                  {record.visit_date ? format(new Date(record.visit_date), 'MMM d, yyyy') : 'No Date'}
+                  {safeFormat(record.visit_date, 'MMM d, yyyy', 'No Date')}
                 </Typography>
               </TableCell>
               <TableCell>
                 <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block' }}>
-                  {record.case_created_at ? format(new Date(record.case_created_at), 'MMM d, yyyy') : 'No Date'}
+                  {safeFormat(record.case_created_at, 'MMM d, yyyy', 'No Date')}
                 </Typography>
               </TableCell>
               <TableCell align="right">

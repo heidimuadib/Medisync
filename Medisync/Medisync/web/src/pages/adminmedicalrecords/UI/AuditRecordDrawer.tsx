@@ -34,6 +34,18 @@ type AuditRecordDrawerProps = {
   fetchCaseHistory: (caseId: string) => Promise<MedicalRecord[]>;
 };
 
+// Safe date formatter to prevent RangeError: Invalid time value
+const safeFormat = (dateValue: any, formatStr: string, fallback: string = 'N/A') => {
+  if (!dateValue) return fallback;
+  try {
+    const date = new Date(dateValue);
+    if (isNaN(date.getTime())) return fallback;
+    return format(date, formatStr);
+  } catch (e) {
+    return fallback;
+  }
+};
+
 export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHistory }: AuditRecordDrawerProps) {
   const [showSensitive, setShowSensitive] = useState(false);
   const [history, setHistory] = useState<MedicalRecord[]>([]);
@@ -61,12 +73,17 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
   // Use the currently selected visit record for details, fallback to the summary record
   const current = activeRecord || record;
 
-  const hasSoap = current.subjective || current.objective || current.assessment || current.plan_diagnostics || current.plan_medications || current.plan_instructions || current.plan_notes;
-  const hasDiagnosis = current.diagnosis || (current.diagnosis_icd_codes && current.diagnosis_icd_codes.length > 0);
-  const hasAttachments = current.attachment_urls && current.attachment_urls.length > 0;
-  const hasVitals = current.systolic_bp || current.diastolic_bp || current.temperature_c || current.heart_rate_bpm || current.respiratory_rate_bpm || current.weight_kg || current.height_cm || current.oxygen_saturation_pct;
+  // Ensure we check for clinical data reliably
+  const hasSoap = !!(current.subjective || current.objective || current.assessment || current.plan_diagnostics || current.plan_medications || current.plan_instructions || current.plan_notes);
+  const hasDiagnosis = !!(current.diagnosis || (current.diagnosis_icd_codes && Array.isArray(current.diagnosis_icd_codes) && current.diagnosis_icd_codes.length > 0));
   
-  const hasSensitiveData = hasSoap || hasDiagnosis || hasAttachments || current.follow_up_date || hasVitals || current.chief_complaint;
+  // Backend returns laboratory_results_urls, frontend uses attachment_urls. Check both.
+  const attachments = current.laboratory_results_urls || current.attachment_urls;
+  const hasAttachments = !!(attachments && Array.isArray(attachments) && attachments.length > 0);
+  
+  const hasVitals = !!(current.systolic_bp || current.diastolic_bp || current.temperature_c || current.heart_rate_bpm || current.respiratory_rate_bpm || current.weight_kg || current.height_cm || current.oxygen_saturation_pct);
+  
+  const hasSensitiveData = hasSoap || hasDiagnosis || hasAttachments || !!current.follow_up_date || hasVitals || !!current.chief_complaint;
 
   return (
     <Drawer
@@ -147,7 +164,7 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
                     {i === history.length - 1 ? 'INITIAL VISIT' : `FOLLOW-UP #${history.length - 1 - i}`}
                   </Typography>
                   <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                    {format(new Date(h.visit_date), 'MMM d, yyyy')}
+                    {safeFormat(h.visit_date, 'MMM d, yyyy')}
                   </Typography>
                 </Button>
               ))}
@@ -166,7 +183,7 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
               <LabelValue label="CONSULTING DOCTOR" value={`Dr. ${current.doctor_first_name} ${current.doctor_last_name}`} bold />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <LabelValue label="VISIT TIMESTAMP" value={`${format(new Date(current.visit_date), 'MMM d, yyyy')} ${current.visit_time || ''}`} icon={<CalendarMonthIcon fontSize="small" sx={{ color: '#94a3b8' }} />} />
+              <LabelValue label="VISIT TIMESTAMP" value={`${safeFormat(current.visit_date, 'MMM d, yyyy')} ${current.visit_time || ''}`} icon={<CalendarMonthIcon fontSize="small" sx={{ color: '#94a3b8' }} />} />
             </Grid>
             <Grid item xs={12} sm={6}>
               <LabelValue label="RECORD ID" value={`#${current.record_id.slice(0, 8)}`} />
@@ -327,7 +344,7 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
                     <AuditSectionHeader icon={<DescriptionIcon sx={{ color: '#64748b' }} />} title="Clinical Attachments" />
                     <Paper elevation={0} sx={{ p: 2, mb: 4, borderRadius: '24px', border: '1px solid #e2e8f0', bgcolor: 'white' }}>
                       <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                        {current.attachment_urls?.map((url, i) => (
+                        {(attachments || []).map((url: string, i: number) => (
                            <Button 
                             key={i} 
                             variant="outlined" 
@@ -350,7 +367,7 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
                    {current.follow_up_date ? (
                       <Box>
                          <Typography variant="body2" sx={{ color: '#1e293b', fontWeight: 700, mb: 0.5 }}>
-                            {format(new Date(current.follow_up_date), 'MMMM d, yyyy')}
+                            {safeFormat(current.follow_up_date, 'MMMM d, yyyy')}
                          </Typography>
                          <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
                             Follow-up appointment is provisioned for this date.
@@ -373,12 +390,12 @@ export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHist
           <Stack spacing={2}>
             <Stack direction="row" justifyContent="space-between">
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b' }}>CREATED AT</Typography>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: '#1e293b' }}>{format(new Date(current.created_at), 'MMM d, yyyy • h:mm a')}</Typography>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: '#1e293b' }}>{safeFormat(current.created_at, 'MMM d, yyyy • h:mm a')}</Typography>
             </Stack>
             <Divider />
             <Stack direction="row" justifyContent="space-between">
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b' }}>LAST UPDATED</Typography>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: '#1e293b' }}>{format(new Date(current.updated_at), 'MMM d, yyyy • h:mm a')}</Typography>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: '#1e293b' }}>{safeFormat(current.updated_at, 'MMM d, yyyy • h:mm a')}</Typography>
             </Stack>
           </Stack>
         </Paper>

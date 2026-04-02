@@ -56,6 +56,7 @@ export interface MedicalRecord {
   lab_requests?: string;
   notes?: string;
   attachment_urls?: string[];
+  laboratory_results_urls?: string[];
   follow_up_date?: string;
   follow_up_appointment_id?: string;
   created_at: string;

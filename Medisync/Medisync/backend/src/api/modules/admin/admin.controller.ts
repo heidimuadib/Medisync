@@ -1418,7 +1418,7 @@ export const getMedicalCaseHistory = async (req: Request, res: Response) => {
         v.weight_kg, v.height_cm, v.systolic_bp, v.diastolic_bp, v.temperature_c, v.heart_rate_bpm, v.respiratory_rate_bpm, v.oxygen_saturation_pct, v.notes as vitals_notes
       FROM medical_records mr
       JOIN doctors d ON mr.doctor_id = d.id
-      LEFT JOIN vitals v ON mr.vitals_id = v.id
+      LEFT JOIN patient_vitals v ON mr.vitals_id = v.id
       WHERE mr.case_id = $1
       ORDER BY mr.visit_date DESC, mr.created_at DESC`,
       [case_id]
