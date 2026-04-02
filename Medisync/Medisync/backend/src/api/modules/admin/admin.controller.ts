@@ -1711,8 +1711,14 @@ export const getReportData = async (req: Request, res: Response) => {
       GROUP BY DATE_TRUNC('month',created_at) ORDER BY sort_date`);
     const genderDist = await pool.query(`
       SELECT COALESCE(gender::text,'Unknown') as gender, COUNT(*)::int as count
-      FROM patients WHERE user_id IN (SELECT id FROM users WHERE role='PATIENT' AND is_active=true)
+      FROM patients WHERE user_id IN (SELECT id FROM users WHERE role='PATIENT' AND is_active=true ${df('created_at')})
       GROUP BY COALESCE(gender::text,'Unknown') ORDER BY count DESC`);
+
+    const uFullRecords = await pool.query(`
+      SELECT id, email, role, is_active, is_email_verified, auth_provider, profile_completed
+      FROM users
+      WHERE 1=1 ${df('created_at')}
+      ORDER BY created_at DESC`);
 
     // 4. MEDICAL RECORDS
     const mrTotal = await pool.query(`SELECT COUNT(*)::int as total FROM medical_records WHERE 1=1 ${df('visit_date')}`);
@@ -1830,6 +1836,7 @@ export const getReportData = async (req: Request, res: Response) => {
         byRole: uByRole.rows,
         monthlyTrend: uMonthly.rows.map(r => ({ label: r.label, total: r.total, patients: r.patients, doctors: r.doctors, staff: r.staff })),
         genderDistribution: genderDist.rows,
+        records: uFullRecords.rows,
       },
       medicalRecords: {
         total: mrTotal.rows[0]?.total||0,

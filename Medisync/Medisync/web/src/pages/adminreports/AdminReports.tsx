@@ -217,16 +217,19 @@ export default function AdminReports() {
         ['Average Wait Time', `${data.queue.summary.avgWaitMin}m`, '']
       ];
     } else if (tab === 2) { // Users
-      filename = `users_report_${range}`;
+      filename = `users_detailed_report_${range}`;
       csvRows = [
-        ['GSY Pharma - User Demographics', '', ''],
+        ['GSY Pharma - User Accounts Detailed Report', '', ''],
         ['Generated At:', new Date().toLocaleString(), `Range: ${range}`],
         [],
-        ['Role', 'Count', 'Percentage'],
-        ...data.users.byRole.map(r => [r.role, r.count, `${Math.round((r.count/data.users.total)*100)}%`]),
-        [],
-        ['Gender (Patients)', 'Count', ''],
-        ...data.users.genderDistribution.map(g => [g.gender, g.count, ''])
+        ['User ID', 'Email Address', 'Role', 'Active', 'Email Verified', 'Auth Provider', 'Profile Completed'],
+        ...data.users.records.map(u => [
+          u.id, u.email, u.role, 
+          u.is_active ? 'YES' : 'NO', 
+          u.is_email_verified ? 'YES' : 'NO', 
+          u.auth_provider, 
+          u.profile_completed ? 'YES' : 'NO'
+        ])
       ];
     } else if (tab === 3) { // Medical Records
       filename = `medical_records_report_${range}`;
@@ -240,10 +243,16 @@ export default function AdminReports() {
           r.visit_date ? new Date(r.visit_date).toLocaleDateString() : 'N/A', 
           r.visit_time || 'N/A',
           r.vitals_id || 'N/A', r.appointment_id || 'N/A',
-          (r.chief_complaint || '').replace(/,/g, ';'), (r.subjective || '').replace(/,/g, ';'), (r.objective || '').replace(/,/g, ';'),
-          (r.assessment || '').replace(/,/g, ';'), (r.plan_diagnostics || '').replace(/,/g, ';'), (r.plan_medications || '').replace(/,/g, ';'),
-          (r.plan_instructions || '').replace(/,/g, ';'), (r.plan_notes || '').replace(/,/g, ';'),
-          (r.diagnosis || '').replace(/,/g, ';'), (r.diagnosis_icd_codes || '').replace(/,/g, ';'),
+          String(r.chief_complaint || '').replace(/,/g, ';'), 
+          String(r.subjective || '').replace(/,/g, ';'), 
+          String(r.objective || '').replace(/,/g, ';'),
+          String(r.assessment || '').replace(/,/g, ';'), 
+          String(r.plan_diagnostics || '').replace(/,/g, ';'), 
+          String(r.plan_medications || '').replace(/,/g, ';'),
+          String(r.plan_instructions || '').replace(/,/g, ';'), 
+          String(r.plan_notes || '').replace(/,/g, ';'),
+          String(r.diagnosis || '').replace(/,/g, ';'), 
+          (typeof r.diagnosis_icd_codes === 'string' ? r.diagnosis_icd_codes : JSON.stringify(r.diagnosis_icd_codes || [])).replace(/,/g, ';'),
           (r.laboratory_results_urls || []).join('; '),
           r.follow_up_date ? new Date(r.follow_up_date).toLocaleDateString() : 'N/A',
           r.follow_up_appointment_id || 'N/A'
@@ -368,35 +377,122 @@ export default function AdminReports() {
         headStyles: { fillColor: [139, 92, 246] } 
       });
     } else if (tab === 2) {
-      title = "USER DEMOGRAPHICS";
-      filename = `users_report_${range}`;
-      tableData = data.users.byRole.map(r => [r.role, r.count, `${Math.round((r.count/data.users.total)*100)}%`]);
-      doc.setFontSize(14);
-      doc.text(title, 15, 48);
-      autoTable(doc, { 
-        head: [["Role", "Count", "Percentage"]], 
-        body: tableData, 
-        startY: 55,
-        headStyles: { fillColor: [6, 182, 212] }
-      });
-    } else if (tab === 3) {
-      title = "MEDICAL RECORDS SUMMARY";
-      filename = `records_report_${range}`;
-      tableData = data.medicalRecords.topDiagnoses.map(d => [d.name, d.count]);
-      const doctorData = data.medicalRecords.recordsPerDoctor.map(d => [d.name, d.count]);
+      title = "USERS DISTRIBUTION REPORT";
+      filename = `users_distribution_report_${range}`;
+      const u = data.users;
       
       doc.setFontSize(14);
+      doc.setTextColor(51);
       doc.text(title, 15, 48);
+
+      // Summary Header
       doc.setFontSize(11);
-      doc.text(`Records summary for the selected period`, 15, 55);
+      doc.setTextColor(100);
+      doc.text(`User registration and distribution summary for the ${rangeLabel} period.`, 15, 54);
+      doc.setFontSize(12);
+      doc.setTextColor(51);
+      doc.text(`TOTAL NEW REGISTRATIONS: ${u.total}`, 15, 62);
       
+      // User Role Distribution Table
+      const roleData = u.byRole.map(r => [r.role, r.count]);
       autoTable(doc, { 
-        head: [["Diagnosis", "Frequency"]], 
-        body: tableData, 
-        startY: 60,
-        headStyles: { fillColor: [16, 185, 129] }
+        head: [["USER ROLE", "COUNT"]], 
+        body: roleData, 
+        startY: 70,
+        theme: 'striped',
+        headStyles: { fillColor: [6, 182, 212] },
+        styles: { fontSize: 9 }
       });
       
+      // Patient Demographics Table
+      const genderData = u.genderDistribution.map(g => {
+        const total = u.genderDistribution.reduce((s, x) => s + x.count, 0);
+        const pct = total > 0 ? `${Math.round((g.count / total) * 100)}%` : '0%';
+        return [g.gender, g.count, pct];
+      });
+      
+      doc.setFontSize(12);
+      doc.setTextColor(51);
+      doc.text("PATIENT DEMOGRAPHICS", 15, (doc as any).lastAutoTable.finalY + 15);
+      
+      autoTable(doc, {
+        head: [["GENDER", "COUNT", "PERCENTAGE"]],
+        body: genderData,
+        startY: (doc as any).lastAutoTable.finalY + 20,
+        theme: 'grid',
+        headStyles: { fillColor: [236, 72, 153] },
+        styles: { fontSize: 9 }
+      });
+
+      // Interpretation Section
+      const finalY = (doc as any).lastAutoTable.finalY + 15;
+      doc.setFontSize(12);
+      doc.setTextColor(51);
+      doc.text("ADMINISTRATIVE INTERPRETATION", 15, finalY);
+      
+      doc.setFontSize(10);
+      doc.setTextColor(80);
+      
+      let interpretation = "";
+      if (u.total === 0) {
+        interpretation = `During the ${rangeLabel} period, no new user registrations were recorded. Registration velocity is currently stable with no new growth.`;
+      } else {
+        const topRole = u.byRole[0]?.role || "N/A";
+        const totalGender = u.genderDistribution.reduce((s, x) => s + x.count, 0);
+        const topGender = u.genderDistribution[0]?.gender || "N/A";
+        
+        interpretation = `For the ${rangeLabel} period, the system captured ${u.total} new registrations. `;
+        if (u.byRole.length > 0) {
+          interpretation += `The registration trend is primarily driven by the ${topRole} role, indicating a targeted expansion in this user segment. `;
+        }
+        if (totalGender > 0) {
+          interpretation += `Demographic data highlights that ${topGender} users represent the largest percentage of new patient registrations. `;
+        }
+        interpretation += "The data suggests a balanced growth pattern across the Medisync ecosystem for the highlighted timeframe.";
+      }
+      
+      const splitText = doc.splitTextToSize(interpretation, 180);
+      doc.text(splitText, 15, finalY + 8);
+
+      // Disclaimer
+      const disclaimerY = Math.max(finalY + 35, (doc as any).lastAutoTable.finalY + 45);
+      doc.setFontSize(9);
+      doc.setTextColor(150);
+      doc.text("NOTES & DISCLAIMER", 15, disclaimerY);
+      doc.text("This report summarizes user distribution, registration trends, and demographic insights based on the selected ", 15, disclaimerY + 5);
+      doc.text("timeframe. It is intended for administrative use and does not contain sensitive user metadata or PII.", 15, disclaimerY + 10);
+    } else if (tab === 3) {
+      title = "MEDICAL RECORDS REPORT";
+      filename = `medical_records_report_${range}`;
+      const mr = data.medicalRecords;
+      
+      doc.setFontSize(14);
+      doc.setTextColor(51);
+      doc.text(title, 15, 48);
+
+      // Summary
+      doc.setFontSize(11);
+      doc.setTextColor(100);
+      doc.text(`Medical record activity summary for the ${rangeLabel} period.`, 15, 54);
+      doc.setFontSize(12);
+      doc.setTextColor(51);
+      doc.text(`TOTAL RECORDS CREATED: ${mr.total}`, 15, 62);
+      
+      // Top Diagnoses Table
+      const diagData = mr.topDiagnoses.slice(0, 10).map(d => [d.name, d.count]);
+      autoTable(doc, { 
+        head: [["DIAGNOSIS", "COUNT"]], 
+        body: diagData, 
+        startY: 70,
+        theme: 'striped',
+        headStyles: { fillColor: [16, 185, 129] },
+        styles: { fontSize: 9 }
+      });
+      
+      // Records per Doctor Table
+      const doctorData = mr.recordsPerDoctor.map(d => [d.name, d.count]);
+      doc.setFontSize(12);
+      doc.setTextColor(51);
       doc.text("RECORDS BY DOCTOR", 15, (doc as any).lastAutoTable.finalY + 15);
       
       autoTable(doc, {
@@ -931,15 +1027,15 @@ export default function AdminReports() {
           <TabPanel value={tab} index={2}>
             <Box sx={{ px: 3, pb: 3 }}>
               <Grid container spacing={3}>
-                {/* Role Distribution */}
+                {/* 1. Role Distribution - PRIMARY */}
                 <Grid item xs={12} md={4}>
                   <SectionCard sx={{ height: '100%' }}>
-                    <SectionTitle icon={<PeopleIcon />} title="User Breakdown" subtitle="Active account roles" color={COLORS.cyan} />
-                    <Box sx={{ height: 220, position: 'relative' }}>
+                    <SectionTitle icon={<PeopleIcon />} title="User Distribution" subtitle="Active account roles in selected period" color={COLORS.cyan} />
+                    <Box sx={{ height: 260, position: 'relative' }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie data={users.byRole.map(r => ({ ...r, name: r.role }))} cx="50%" cy="50%"
-                            innerRadius={50} outerRadius={80} paddingAngle={4} dataKey="count">
+                            innerRadius={60} outerRadius={100} paddingAngle={4} dataKey="count">
                             {users.byRole.map((_, i) => (
                               <Cell key={i} fill={PIE_PALETTE[i % PIE_PALETTE.length]} strokeWidth={0} />
                             ))}
@@ -948,87 +1044,68 @@ export default function AdminReports() {
                         </PieChart>
                       </ResponsiveContainer>
                       <Box sx={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
-                        <Typography variant="h5" sx={{ fontWeight: 900, color: COLORS.slate[800] }}>{users.total}</Typography>
-                        <Typography variant="caption" sx={{ color: COLORS.slate[400], fontWeight: 600 }}>Total</Typography>
+                        <Typography variant="h4" sx={{ fontWeight: 900, color: COLORS.slate[800] }}>{users.total}</Typography>
+                        <Typography variant="caption" sx={{ color: COLORS.slate[400], fontWeight: 700, textTransform: 'uppercase' }}>Filtered Total</Typography>
                       </Box>
                     </Box>
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2, justifyContent: 'center' }}>
                       {users.byRole.map((r, i) => (
                         <Chip key={i} size="small" label={`${r.role}: ${r.count}`}
-                          sx={{ fontWeight: 700, fontSize: '0.7rem', bgcolor: `${PIE_PALETTE[i]}12`, color: PIE_PALETTE[i], border: `1px solid ${PIE_PALETTE[i]}20` }}
+                          sx={{ fontWeight: 800, fontSize: '0.75rem', bgcolor: `${PIE_PALETTE[i % PIE_PALETTE.length]}12`, color: PIE_PALETTE[i % PIE_PALETTE.length], border: `1px solid ${PIE_PALETTE[i % PIE_PALETTE.length]}20` }}
                         />
                       ))}
                     </Box>
                   </SectionCard>
                 </Grid>
 
-                {/* Registration Trend */}
+                {/* 2. Registration Trend - HISTORICAL */}
                 <Grid item xs={12} md={8}>
-                  <SectionCard>
-                    <SectionTitle icon={<TrendingUpIcon />} title="User Registration Trend" subtitle="New accounts per month" color={COLORS.primary} />
-                    <Box sx={{ height: 320 }}>
+                  <SectionCard sx={{ height: '100%' }}>
+                    <SectionTitle icon={<TrendingUpIcon />} title="Registration Velocity" subtitle="New accounts created over last 12 months" color={COLORS.primary} />
+                    <Box sx={{ height: 340 }}>
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={users.monthlyTrend} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                        <BarChart data={users.monthlyTrend} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                           <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 11 }} dy={10} />
                           <YAxis axisLine={false} tickLine={false} tick={{ fill: COLORS.slate[400], fontSize: 11 }} />
                           <RTooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(59,130,246,0.04)' }} />
-                          <Legend />
-                          <Bar dataKey="patients" fill={COLORS.primary} radius={[4, 4, 0, 0]} stackId="a" name="Patients" />
-                          <Bar dataKey="doctors" fill={COLORS.green} radius={[0, 0, 0, 0]} stackId="a" name="Doctors" />
-                          <Bar dataKey="staff" fill={COLORS.purple} radius={[4, 4, 0, 0]} stackId="a" name="Staff" />
+                          <Legend wrapperStyle={{ paddingTop: 20 }} />
+                          <Bar dataKey="patients" fill={COLORS.primary} radius={[4, 4, 0, 0]} name="New Patients" barSize={20} />
+                          <Bar dataKey="doctors" fill={COLORS.green} radius={[4, 4, 0, 0]} name="New Doctors" barSize={20} />
+                          <Bar dataKey="staff" fill={COLORS.purple} radius={[4, 4, 0, 0]} name="New Staff" barSize={20} />
                         </BarChart>
                       </ResponsiveContainer>
                     </Box>
                   </SectionCard>
                 </Grid>
 
-                {/* Gender Distribution */}
-                <Grid item xs={12} md={4}>
+                {/* 3. Patient Demographics - FILTERED */}
+                <Grid item xs={12} md={6}>
                   <SectionCard>
-                    <SectionTitle icon={<PersonIcon />} title="Patient Demographics" subtitle="Gender distribution" color={COLORS.pink} />
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+                    <SectionTitle icon={<PersonIcon />} title="Patient Demographics" subtitle={`Gender distribution for ${rangeLabel}`} color={COLORS.pink} />
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, mt: 2, pb: 2 }}>
+                      {users.genderDistribution.length === 0 && <Typography variant="body2" sx={{ color: COLORS.slate[400], textAlign: 'center' }}>No patient data in this period</Typography>}
                       {users.genderDistribution.map((g, i) => {
                         const total = users.genderDistribution.reduce((s, x) => s + x.count, 0);
                         const pct = total > 0 ? Math.round((g.count / total) * 100) : 0;
                         const gColor = g.gender === 'Male' ? COLORS.primary : g.gender === 'Female' ? COLORS.pink : COLORS.slate[400];
                         return (
                           <Box key={i}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 700, color: COLORS.slate[600] }}>{g.gender}</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: 800, color: gColor }}>{g.count} ({pct}%)</Typography>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: gColor }} />
+                                <Typography variant="body2" sx={{ fontWeight: 800, color: COLORS.slate[700] }}>{g.gender}</Typography>
+                              </Box>
+                              <Typography variant="body2" sx={{ fontWeight: 900, color: gColor }}>{g.count} users ({pct}%)</Typography>
                             </Box>
                             <LinearProgress variant="determinate" value={pct}
-                              sx={{ height: 8, borderRadius: 4, bgcolor: COLORS.slate[100],
-                                '& .MuiLinearProgress-bar': { borderRadius: 4, bgcolor: gColor }
+                              sx={{ height: 10, borderRadius: 5, bgcolor: COLORS.slate[100],
+                                '& .MuiLinearProgress-bar': { borderRadius: 5, bgcolor: gColor }
                               }} />
                           </Box>
                         );
                       })}
                     </Box>
-                  </SectionCard>
-                </Grid>
-
-                {/* Quick Stats */}
-                <Grid item xs={12} md={8}>
-                  <SectionCard>
-                    <SectionTitle icon={<AssessmentIcon />} title="Role Overview" color={COLORS.indigo} />
-                    <Grid container spacing={2}>
-                      {users.byRole.map((r, i) => {
-                        const icons: Record<string, React.ReactNode> = {
-                          PATIENT: <PeopleIcon fontSize="small" />,
-                          DOCTOR: <LocalHospitalIcon fontSize="small" />,
-                          STAFF: <AssignmentIcon fontSize="small" />,
-                          ADMIN: <PersonIcon fontSize="small" />,
-                          SUPERADMIN: <PersonIcon fontSize="small" />,
-                        };
-                        return (
-                          <Grid item xs={6} sm={4} md={3} key={i}>
-                            <MiniStatCard label={r.role} value={r.count} icon={icons[r.role] || <PersonIcon fontSize="small" />} color={PIE_PALETTE[i]} />
-                          </Grid>
-                        );
-                      })}
-                    </Grid>
                   </SectionCard>
                 </Grid>
               </Grid>

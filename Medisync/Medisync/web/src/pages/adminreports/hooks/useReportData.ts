@@ -21,6 +21,15 @@ export interface ReportData {
     byRole: Array<{ role: string; count: number }>;
     monthlyTrend: Array<{ label: string; total: number; patients: number; doctors: number; staff: number }>;
     genderDistribution: Array<{ gender: string; count: number }>;
+    records: Array<{
+      id: string;
+      email: string;
+      role: string;
+      is_active: boolean;
+      is_email_verified: boolean;
+      auth_provider: string;
+      profile_completed: boolean;
+    }>;
   };
   medicalRecords: {
     total: number;
