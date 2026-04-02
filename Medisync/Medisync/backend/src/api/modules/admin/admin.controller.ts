@@ -1757,13 +1757,15 @@ export const getReportData = async (req: Request, res: Response) => {
     const vRecords = await pool.query(`
       SELECT 
         v.recorded_at, 
-        u.full_name as recorded_by,
+        COALESCE(d.first_name || ' ' || d.last_name, s.first_name || ' ' || s.last_name, u.email) as recorded_by,
         v.patient_id,
         v.systolic_bp, v.diastolic_bp, v.heart_rate_bpm, v.respiratory_rate_bpm,
         v.temperature_c, v.oxygen_saturation_pct, v.weight_kg, v.height_cm,
         ROUND((v.weight_kg / POWER(v.height_cm/100.0, 2))::numeric, 2) as bmi
       FROM patient_vitals v
       LEFT JOIN users u ON v.recorded_by_user_id = u.id
+      LEFT JOIN doctors d ON u.id = d.user_id
+      LEFT JOIN staff s ON u.id = s.user_id
       WHERE 1=1 ${df('v.created_at')}
       ORDER BY v.recorded_at DESC
       LIMIT 1000`);
