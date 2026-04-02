@@ -31,26 +31,42 @@ type AuditRecordDrawerProps = {
   open: boolean;
   onClose: () => void;
   record: MedicalRecord | null;
+  fetchCaseHistory: (caseId: string) => Promise<MedicalRecord[]>;
 };
 
-export default function AuditRecordDrawer({ open, onClose, record }: AuditRecordDrawerProps) {
+export default function AuditRecordDrawer({ open, onClose, record, fetchCaseHistory }: AuditRecordDrawerProps) {
   const [showSensitive, setShowSensitive] = useState(false);
+  const [history, setHistory] = useState<MedicalRecord[]>([]);
+  const [activeRecord, setActiveRecord] = useState<MedicalRecord | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   useEffect(() => {
-    if (!open) {
+    if (open && record?.case_id) {
+       setLoadingHistory(true);
+       fetchCaseHistory(record.case_id)
+         .then(data => {
+            setHistory(data);
+            setActiveRecord(data[0] || null); // Default to newest
+         })
+         .finally(() => setLoadingHistory(false));
+    } else if (!open) {
       setShowSensitive(false);
+      setHistory([]);
+      setActiveRecord(null);
     }
-  }, [open, record]);
+  }, [open, record, fetchCaseHistory]);
 
   if (!record) return null;
 
-  const hasSoap = record.subjective || record.objective || record.assessment || record.plan_diagnostics || record.plan_medications || record.plan_instructions || record.plan_notes;
-  const hasDiagnosis = record.diagnosis || (record.diagnosis_icd_codes && record.diagnosis_icd_codes.length > 0);
-  const hasAttachments = record.attachment_urls && record.attachment_urls.length > 0;
-  // Check if any vitals field is populated
-  const hasVitals = record.systolic_bp || record.diastolic_bp || record.temperature_c || record.heart_rate_bpm || record.respiratory_rate_bpm || record.weight_kg || record.height_cm || record.oxygen_saturation_pct;
+  // Use the currently selected visit record for details, fallback to the summary record
+  const current = activeRecord || record;
+
+  const hasSoap = current.subjective || current.objective || current.assessment || current.plan_diagnostics || current.plan_medications || current.plan_instructions || current.plan_notes;
+  const hasDiagnosis = current.diagnosis || (current.diagnosis_icd_codes && current.diagnosis_icd_codes.length > 0);
+  const hasAttachments = current.attachment_urls && current.attachment_urls.length > 0;
+  const hasVitals = current.systolic_bp || current.diastolic_bp || current.temperature_c || current.heart_rate_bpm || current.respiratory_rate_bpm || current.weight_kg || current.height_cm || current.oxygen_saturation_pct;
   
-  const hasSensitiveData = hasSoap || hasDiagnosis || hasAttachments || record.follow_up_date || hasVitals || record.chief_complaint;
+  const hasSensitiveData = hasSoap || hasDiagnosis || hasAttachments || current.follow_up_date || hasVitals || current.chief_complaint;
 
   return (
     <Drawer
@@ -59,7 +75,7 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
       onClose={onClose}
       PaperProps={{
         sx: { 
-          width: { xs: '100%', sm: 620 },
+          width: { xs: '100%', sm: 650 },
           bgcolor: '#f8fafc',
           borderLeft: '1px solid #e2e8f0',
           boxShadow: '-20px 0 60px rgba(0,0,0,0.1)'
@@ -77,10 +93,10 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
               </Typography>
             </Stack>
             <Typography variant="h4" sx={{ fontWeight: 900, color: '#0f172a', letterSpacing: '-0.02em' }}>
-              Record Detail
+              {record.case_title || 'Clinical Case Detail'}
             </Typography>
             <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
-               Viewing permanent medical record activity metadata.
+               Viewing permanent medical problem thread and visit history.
             </Typography>
           </Box>
           <IconButton 
@@ -93,26 +109,72 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
 
         <Divider sx={{ mb: 4 }} />
 
-        {/* Section: Patient Summary */}
-        <AuditSectionHeader icon={<PersonIcon sx={{ color: '#3b82f6' }} />} title="Patient & Medical Metadata" />
+        {/* 1. Case Timeline Selection */}
+        <AuditSectionHeader icon={<HistoryToggleOffIcon sx={{ color: '#3b82f6' }} />} title="Case Visit Timeline" />
+        <Paper elevation={0} sx={{ p: 2, mb: 4, borderRadius: '24px', border: '1px solid #e2e8f0', bgcolor: 'rgba(255, 255, 255, 0.6)' }}>
+          {loadingHistory ? (
+             <Typography variant="caption" sx={{ color: '#94a3b8', p: 2, display: 'block', textAlign: 'center' }}>Loading case history...</Typography>
+          ) : (
+            <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', pb: 1, px: 1, '&::-webkit-scrollbar': { height: 4 }, '&::-webkit-scrollbar-thumb': { bgcolor: '#e2e8f0', borderRadius: 2 } }}>
+              {history.map((h, i) => (
+                <Button
+                  key={h.record_id}
+                  onClick={() => {
+                    setActiveRecord(h);
+                    setShowSensitive(false); // Reset reveal when switching visit
+                  }}
+                  variant={activeRecord?.record_id === h.record_id ? "contained" : "outlined"}
+                  sx={{
+                    flexShrink: 0,
+                    borderRadius: '16px',
+                    px: 3,
+                    py: 1,
+                    minWidth: 140,
+                    textAlign: 'left',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    textTransform: 'none',
+                    bgcolor: activeRecord?.record_id === h.record_id ? '#1e293b' : 'white',
+                    color: activeRecord?.record_id === h.record_id ? 'white' : '#64748b',
+                    borderColor: activeRecord?.record_id === h.record_id ? '#1e293b' : '#e2e8f0',
+                    '&:hover': {
+                      bgcolor: activeRecord?.record_id === h.record_id ? '#0f172a' : '#f1f5f9',
+                    }
+                  }}
+                >
+                  <Typography variant="caption" sx={{ fontWeight: 900, opacity: 0.8 }}>
+                    {i === history.length - 1 ? 'INITIAL VISIT' : `FOLLOW-UP #${history.length - 1 - i}`}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                    {format(new Date(h.visit_date), 'MMM d, yyyy')}
+                  </Typography>
+                </Button>
+              ))}
+            </Stack>
+          )}
+        </Paper>
+
+        {/* 2. Patient & Metadata for current visit */}
+        <AuditSectionHeader icon={<PersonIcon sx={{ color: '#3b82f6' }} />} title="Visit Context Metadata" />
         <Paper elevation={0} sx={{ p: 3, mb: 4, borderRadius: '24px', border: '1px solid #e2e8f0', bgcolor: 'white' }}>
           <Grid container spacing={3}>
             <Grid item xs={12} sm={6}>
               <LabelValue label="PATIENT NAME" value={`${record.patient_first_name} ${record.patient_last_name}`} bold />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <LabelValue label="CONSULTING DOCTOR" value={`Dr. ${record.doctor_first_name} ${record.doctor_last_name}`} bold />
+              <LabelValue label="CONSULTING DOCTOR" value={`Dr. ${current.doctor_first_name} ${current.doctor_last_name}`} bold />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <LabelValue label="VISIT DATE" value={format(new Date(record.visit_date), 'MMM d, yyyy')} icon={<CalendarMonthIcon fontSize="small" sx={{ color: '#94a3b8' }} />} />
+              <LabelValue label="VISIT TIMESTAMP" value={`${format(new Date(current.visit_date), 'MMM d, yyyy')} ${current.visit_time || ''}`} icon={<CalendarMonthIcon fontSize="small" sx={{ color: '#94a3b8' }} />} />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <LabelValue label="RECORD ID" value={`#${record.record_id.slice(0, 8)}`} />
+              <LabelValue label="RECORD ID" value={`#${current.record_id.slice(0, 8)}`} />
             </Grid>
           </Grid>
         </Paper>
 
-        {/* GATED SECTION: SENSITIVE CLINICAL DATA */}
+        {/* 3. GATED SECTION: SENSITIVE CLINICAL DATA */}
         {hasSensitiveData && (
           <>
             {!showSensitive ? (
@@ -136,10 +198,10 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
                 </Box>
                 <Box>
                   <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1e293b' }}>
-                    Clinical Content Gated
+                    Consultation Content Gated
                   </Typography>
                   <Typography variant="body2" sx={{ color: '#64748b', mb: 3 }}>
-                    Chief complaint, vitals, analysis, diagnosis, and treatment plans are hidden for privacy.
+                    Audit trail for this specific visit is protected for privacy.
                   </Typography>
                 </Box>
                 <Button 
@@ -155,11 +217,11 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
                     '&:hover': { bgcolor: '#0f172a' }
                   }}
                 >
-                  Reveal Clinical Details
+                  Reveal Clinical Audit
                 </Button>
               </Paper>
             ) : (
-              <Box sx={{ animation: 'fadeIn 0.4s ease' }}>
+              <Box sx={{ animation: 'fadeIn 0.3s ease' }}>
                 <style>{`
                   @keyframes fadeIn {
                     from { opacity: 0; transform: translateY(10px); }
@@ -171,7 +233,7 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
                 <AuditSectionHeader icon={<AssignmentIcon sx={{ color: '#3b82f6' }} />} title="Chief Complaint & Reason" />
                 <Paper elevation={0} sx={{ p: 3, mb: 4, borderRadius: '24px', border: '1px solid #e2e8f0', bgcolor: 'white' }}>
                    <Typography variant="body1" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
-                      {record.chief_complaint || 'General Consultation'}
+                      {current.chief_complaint || 'General Consultation'}
                    </Typography>
                 </Paper>
 
@@ -181,26 +243,26 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
                    {hasVitals ? (
                      <Grid container spacing={3}>
                         <Grid item xs={6} sm={4}>
-                           <LabelValue label="BLOOD PRESSURE" value={record.systolic_bp ? `${record.systolic_bp}/${record.diastolic_bp} mmHg` : 'Not taken'} bold />
+                           <LabelValue label="BLOOD PRESSURE" value={current.systolic_bp ? `${current.systolic_bp}/${current.diastolic_bp} mmHg` : 'Not taken'} bold />
                         </Grid>
                         <Grid item xs={6} sm={4}>
-                           <LabelValue label="HEART RATE" value={record.heart_rate_bpm ? `${record.heart_rate_bpm} bpm` : 'Not taken'} bold />
+                           <LabelValue label="HEART RATE" value={current.heart_rate_bpm ? `${current.heart_rate_bpm} bpm` : 'Not taken'} bold />
                         </Grid>
                         <Grid item xs={6} sm={4}>
-                           <LabelValue label="TEMPERATURE" value={record.temperature_c ? `${record.temperature_c} °C` : 'Not taken'} bold />
+                           <LabelValue label="TEMPERATURE" value={current.temperature_c ? `${current.temperature_c} °C` : 'Not taken'} bold />
                         </Grid>
                         <Grid item xs={6} sm={4}>
-                           <LabelValue label="RESPIRATORY" value={record.respiratory_rate_bpm ? `${record.respiratory_rate_bpm} breath/min` : 'Not taken'} />
+                           <LabelValue label="RESPIRATORY" value={current.respiratory_rate_bpm ? `${current.respiratory_rate_bpm} breath/min` : 'Not taken'} />
                         </Grid>
                         <Grid item xs={6} sm={4}>
-                           <LabelValue label="SPO2" value={record.oxygen_saturation_pct ? `${record.oxygen_saturation_pct}%` : 'Not taken'} />
+                           <LabelValue label="SPO2" value={current.oxygen_saturation_pct ? `${current.oxygen_saturation_pct}%` : 'Not taken'} />
                         </Grid>
                         <Grid item xs={6} sm={4}>
-                           <LabelValue label="WEIGHT/HEIGHT" value={record.weight_kg ? `${record.weight_kg}kg / ${record.height_cm}cm` : 'Not recorded'} />
+                           <LabelValue label="WEIGHT/HEIGHT" value={current.weight_kg ? `${current.weight_kg}kg / ${current.height_cm}cm` : 'Not recorded'} />
                         </Grid>
-                        {record.vitals_notes && (
+                        {current.vitals_notes && (
                           <Grid item xs={12}>
-                             <LabelValue label="VITALS NOTES" value={record.vitals_notes} multiline />
+                             <LabelValue label="VITALS NOTES" value={current.vitals_notes} multiline />
                           </Grid>
                         )}
                      </Grid>
@@ -217,18 +279,17 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
                     <AuditSectionHeader icon={<DescriptionIcon sx={{ color: '#8b5cf6' }} />} title="Clinical Analysis (SOAP)" />
                     <Paper elevation={0} sx={{ p: 4, mb: 4, borderRadius: '24px', border: '1px solid #e2e8f0', bgcolor: 'white' }}>
                       <Stack spacing={4}>
-                        {record.subjective && <LabelValue label="SUBJECTIVE" value={record.subjective} multiline />}
-                        {record.objective && <LabelValue label="OBJECTIVE" value={record.objective} multiline />}
+                        {current.subjective && <LabelValue label="SUBJECTIVE" value={current.subjective} multiline />}
+                        {current.objective && <LabelValue label="OBJECTIVE" value={current.objective} multiline />}
                         
-                        {/* THE 'A' IN SOAP: ASSESSMENT & DIAGNOSIS */}
                         <Divider sx={{ my: 1, borderStyle: 'dashed' }} />
                         <Stack spacing={2}>
                           <Typography variant="caption" sx={{ fontWeight: 900, color: '#ef4444', letterSpacing: '0.1em' }}>ASSESSMENT & DIAGNOSIS</Typography>
-                          {record.diagnosis_icd_codes && record.diagnosis_icd_codes.length > 0 && (
+                          {current.diagnosis_icd_codes && current.diagnosis_icd_codes.length > 0 && (
                             <Box>
                               <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 800, mb: 1, display: 'block' }}>ICD CODES</Typography>
                               <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
-                                  {record.diagnosis_icd_codes.map((item, i) => {
+                                  {current.diagnosis_icd_codes.map((item, i) => {
                                     let label = String(item);
                                     if (typeof item === 'object' && item !== null) {
                                       const obj = item as any;
@@ -243,18 +304,17 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
                               </Stack>
                             </Box>
                           )}
-                          {record.assessment && <LabelValue label="ASSESSMENT NOTES" value={record.assessment} multiline bold />}
-                          {record.diagnosis && <LabelValue label="FINAL DIAGNOSIS" value={record.diagnosis} bold />}
+                          {current.assessment && <LabelValue label="ASSESSMENT NOTES" value={current.assessment} multiline bold />}
+                          {current.diagnosis && <LabelValue label="FINAL DIAGNOSIS" value={current.diagnosis} bold />}
                         </Stack>
 
-                        {/* THE 'P' IN SOAP: THE PLAN */}
                         <Divider sx={{ my: 1, borderStyle: 'dashed' }} />
                         <Stack spacing={2}>
                           <Typography variant="caption" sx={{ fontWeight: 900, color: '#10b981', letterSpacing: '0.1em' }}>PLAN & TREATMENT</Typography>
-                          {record.plan_medications && <LabelValue label="MEDICATIONS" value={record.plan_medications} multiline bold />}
-                          {record.plan_diagnostics && <LabelValue label="DIAGNOSTICS" value={record.plan_diagnostics} multiline />}
-                          {record.plan_instructions && <LabelValue label="INSTRUCTIONS" value={record.plan_instructions} multiline />}
-                          {record.plan_notes && <LabelValue label="PLAN NOTES" value={record.plan_notes} multiline />}
+                          {current.plan_medications && <LabelValue label="MEDICATIONS" value={current.plan_medications} multiline bold />}
+                          {current.plan_diagnostics && <LabelValue label="DIAGNOSTICS" value={current.plan_diagnostics} multiline />}
+                          {current.plan_instructions && <LabelValue label="INSTRUCTIONS" value={current.plan_instructions} multiline />}
+                          {current.plan_notes && <LabelValue label="PLAN NOTES" value={current.plan_notes} multiline />}
                         </Stack>
                       </Stack>
                     </Paper>
@@ -267,7 +327,7 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
                     <AuditSectionHeader icon={<DescriptionIcon sx={{ color: '#64748b' }} />} title="Clinical Attachments" />
                     <Paper elevation={0} sx={{ p: 2, mb: 4, borderRadius: '24px', border: '1px solid #e2e8f0', bgcolor: 'white' }}>
                       <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                        {record.attachment_urls?.map((url, i) => (
+                        {current.attachment_urls?.map((url, i) => (
                            <Button 
                             key={i} 
                             variant="outlined" 
@@ -287,13 +347,13 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
                 {/* Section: Follow Up */}
                 <AuditSectionHeader icon={<EventRepeatIcon sx={{ color: '#f59e0b' }} />} title="Scheduled Follow-Up" />
                 <Paper elevation={0} sx={{ p: 3, mb: 4, borderRadius: '24px', border: '1px solid #e2e8f0', bgcolor: 'white' }}>
-                   {record.follow_up_date ? (
+                   {current.follow_up_date ? (
                       <Box>
                          <Typography variant="body2" sx={{ color: '#1e293b', fontWeight: 700, mb: 0.5 }}>
-                            {format(new Date(record.follow_up_date), 'MMMM d, yyyy')}
+                            {format(new Date(current.follow_up_date), 'MMMM d, yyyy')}
                          </Typography>
                          <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-                            Patients are informed and appointment is automatically provisioned for this date.
+                            Follow-up appointment is provisioned for this date.
                          </Typography>
                       </Box>
                    ) : (
@@ -313,12 +373,12 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
           <Stack spacing={2}>
             <Stack direction="row" justifyContent="space-between">
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b' }}>CREATED AT</Typography>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: '#1e293b' }}>{format(new Date(record.created_at), 'MMM d, yyyy • h:mm a')}</Typography>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: '#1e293b' }}>{format(new Date(current.created_at), 'MMM d, yyyy • h:mm a')}</Typography>
             </Stack>
             <Divider />
             <Stack direction="row" justifyContent="space-between">
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b' }}>LAST UPDATED</Typography>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: '#1e293b' }}>{format(new Date(record.updated_at), 'MMM d, yyyy • h:mm a')}</Typography>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: '#1e293b' }}>{format(new Date(current.updated_at), 'MMM d, yyyy • h:mm a')}</Typography>
             </Stack>
           </Stack>
         </Paper>
@@ -330,7 +390,7 @@ export default function AuditRecordDrawer({ open, onClose, record }: AuditRecord
             onClick={onClose}
             sx={{ borderRadius: '12px', py: 1.5, fontWeight: 700, borderColor: '#e2e8f0', color: '#64748b' }}
            >
-             Close View
+             Close Audit View
            </Button>
         </Box>
       </Box>

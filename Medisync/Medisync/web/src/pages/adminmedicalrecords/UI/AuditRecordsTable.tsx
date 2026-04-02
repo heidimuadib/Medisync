@@ -100,17 +100,18 @@ export default function AuditRecordsTable({ records, onView, loading }: AuditRec
         <TableHead sx={{ bgcolor: '#f8fafc' }}>
           <TableRow>
             <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Patient Name</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Consulting Doctor</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Visit Date</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Record Type</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Created At</TableCell>
-            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }} align="right">Audit Activity</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Recent Doctor</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Medical Problem / Case</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Visits</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Latest Visit</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Case Created</TableCell>
+            <TableCell sx={{ fontWeight: 800, color: '#475569', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }} align="right">Actions</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {records.map((record) => (
             <TableRow
-              key={record.record_id}
+              key={record.case_id || record.record_id}
               sx={{
                 '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.02)' },
                 transition: 'background-color 0.2s',
@@ -132,27 +133,36 @@ export default function AuditRecordsTable({ records, onView, loading }: AuditRec
                 </Typography>
               </TableCell>
               <TableCell>
-                <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
-                  {format(new Date(record.visit_date), 'MMM d, yyyy')}
+                <Typography variant="body2" noWrap sx={{ fontWeight: 800, color: '#1e293b', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {record.case_title || record.chief_complaint || 'General Consultation'}
                 </Typography>
+                {record.diagnosis && (
+                  <Typography variant="caption" sx={{ color: '#2563eb', fontWeight: 600, display: 'block' }}>
+                    {record.diagnosis}
+                  </Typography>
+                )}
               </TableCell>
               <TableCell>
                 <Chip
-                  label={record.chief_complaint || 'General Consultation'}
+                  label={`${record.total_visits || 1} visit${(record.total_visits || 1) > 1 ? 's' : ''}`}
                   size="small"
                   sx={{
                     bgcolor: 'rgba(59, 130, 246, 0.08)',
                     color: '#2563eb',
                     fontWeight: 700,
                     borderRadius: '8px',
-                    fontSize: '0.75rem',
-                    maxWidth: 180
+                    fontSize: '0.7rem',
                   }}
                 />
               </TableCell>
               <TableCell>
+                <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>
+                  {record.visit_date ? format(new Date(record.visit_date), 'MMM d, yyyy') : 'No Date'}
+                </Typography>
+              </TableCell>
+              <TableCell>
                 <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block' }}>
-                  {format(new Date(record.created_at), 'MMM d, yyyy • h:mm a')}
+                  {record.case_created_at ? format(new Date(record.case_created_at), 'MMM d, yyyy') : 'No Date'}
                 </Typography>
               </TableCell>
               <TableCell align="right">

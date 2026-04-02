@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability, getAllPatients, getAdminPatientMedicalRecords, getAllMedicalRecords, createAdminPatientMedicalRecord, updateAdminPatientMedicalRecord, deleteAdminPatientMedicalRecord, setUserActiveStatus } from '../modules/admin/admin.controller.js';
+import { getDashboardStats, getRecentUsers, getAllUsers, createUser, updateUser, deleteUser, getUserById, getDoctorAvailability, toggleDoctorAvailability, batchUpdateDoctorAvailability, getAllPatients, getAdminPatientMedicalRecords, getAllMedicalRecords, getMedicalCaseHistory, createAdminPatientMedicalRecord, updateAdminPatientMedicalRecord, deleteAdminPatientMedicalRecord, setUserActiveStatus } from '../modules/admin/admin.controller.js';
 import { protect } from '../middleware/auth.middleware.js';
 
 const router = Router();
@@ -20,6 +20,7 @@ router.get('/patients', protect, getAllPatients);
 
 // Medical records routes
 router.get('/medical-records', protect, getAllMedicalRecords);
+router.get('/medical-cases/:case_id/history', protect, getMedicalCaseHistory);
 router.get('/medical-records/patients/:patientId/records', protect, getAdminPatientMedicalRecords);
 router.post('/medical-records/patients/:patientId/records', protect, createAdminPatientMedicalRecord);
 router.put('/medical-records/patients/:patientId/records/:recordId', protect, updateAdminPatientMedicalRecord);

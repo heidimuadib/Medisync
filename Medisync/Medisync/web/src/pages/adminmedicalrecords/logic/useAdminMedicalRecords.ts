@@ -60,6 +60,12 @@ export interface MedicalRecord {
   follow_up_appointment_id?: string;
   created_at: string;
   updated_at: string;
+  // Case / Problem Thread fields
+  case_id?: string;
+  case_title?: string;
+  case_status?: string;
+  case_created_at?: string;
+  total_visits?: number;
   // Vitals joined fields
   weight_kg?: number;
   height_cm?: number;
@@ -485,6 +491,10 @@ export function useAdminMedicalRecords() {
     auditDateTo,
     setAuditDateTo,
     auditPage,
-    setAuditPage
+    setAuditPage,
+    fetchCaseHistory: async (caseId: string) => {
+      const response = await api.get(`/admin/medical-cases/${caseId}/history`);
+      return response.data as MedicalRecord[];
+    }
   };
 }

@@ -53,6 +53,7 @@ export default function AdminMedicalRecords() {
     handleOpenCreate,
     handleOpenEdit,
     handleCloseForm,
+    fetchCaseHistory,
   } = useAdminMedicalRecords();
 
   const { doctors = [] } = useAdminDoctors();
@@ -278,6 +279,7 @@ export default function AdminMedicalRecords() {
             open={isAuditDrawerOpen} 
             onClose={() => setIsAuditDrawerOpen(false)} 
             record={selectedAuditRecord} 
+            fetchCaseHistory={fetchCaseHistory}
           />
         </Box>
       ) : (

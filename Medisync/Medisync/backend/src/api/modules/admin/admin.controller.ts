@@ -1358,19 +1358,37 @@ export const getAllMedicalRecords = async (req: Request, res: Response) => {
 
     const result = await pool.query(
       `SELECT 
-        mr.record_id, mr.patient_id, mr.doctor_id, mr.appointment_id, mr.vitals_id, mr.visit_date, mr.visit_time,
-        mr.chief_complaint, mr.diagnosis, mr.laboratory_results_urls as attachment_urls,
-        mr.subjective, mr.objective, mr.assessment, mr.plan_diagnostics, mr.plan_medications, mr.plan_instructions,
-        mr.plan_notes, mr.diagnosis_icd_codes, mr.follow_up_date, mr.created_at, mr.updated_at,
-        d.first_name as doctor_first_name, d.middle_name as doctor_middle_name, d.last_name as doctor_last_name,
-        p.first_name as patient_first_name, p.last_name as patient_last_name, p.gender as patient_gender, p.date_of_birth as patient_dob,
-        v.weight_kg, v.height_cm, v.systolic_bp, v.diastolic_bp, v.temperature_c, v.heart_rate_bpm, v.respiratory_rate_bpm, v.oxygen_saturation_pct, v.notes as vitals_notes
-      FROM medical_records mr
-      JOIN doctors d ON mr.doctor_id = d.id
-      JOIN patients p ON mr.patient_id = p.id
-      LEFT JOIN vitals v ON mr.vitals_id = v.id
-      WHERE ${whereClause}
-      ORDER BY mr.created_at DESC
+        mc.case_id,
+        mc.title as case_title,
+        mc.status as case_status,
+        mc.created_at as case_created_at,
+        p.id as patient_id,
+        p.first_name as patient_first_name,
+        p.last_name as patient_last_name,
+        p.gender as patient_gender,
+        p.date_of_birth as patient_dob,
+        latest_mr.record_id,
+        latest_mr.doctor_id,
+        latest_mr.visit_date,
+        latest_mr.visit_time,
+        latest_mr.chief_complaint,
+        latest_mr.diagnosis,
+        latest_mr.diagnosis_icd_codes,
+        d.first_name as doctor_first_name,
+        d.last_name as doctor_last_name,
+        (SELECT COUNT(*) FROM medical_records WHERE case_id = mc.case_id) as total_visits
+      FROM medical_cases mc
+      JOIN patients p ON mc.patient_id = p.id
+      -- Join the latest record for this case
+      LEFT JOIN LATERAL (
+        SELECT * FROM medical_records 
+        WHERE case_id = mc.case_id 
+        ORDER BY visit_date DESC, created_at DESC 
+        LIMIT 1
+      ) latest_mr ON true
+      LEFT JOIN doctors d ON latest_mr.doctor_id = d.id
+      WHERE ${whereClause.replace(/mr\./g, 'latest_mr.')}
+      ORDER BY latest_mr.visit_date DESC NULLS LAST, mc.created_at DESC
       LIMIT $${paramIndex++} OFFSET $${paramIndex++}`,
       [...params, limitNum, offset]
     );
@@ -1385,6 +1403,34 @@ export const getAllMedicalRecords = async (req: Request, res: Response) => {
   }
 };
 
+/**
+ * Fetches the full history / timeline of a specific medical case
+ */
+export const getMedicalCaseHistory = async (req: Request, res: Response) => {
+  try {
+    const { case_id } = req.params;
+    if (!case_id) return res.status(400).json({ message: 'case_id is required' });
+
+    const result = await pool.query(
+      `SELECT 
+        mr.*,
+        d.first_name as doctor_first_name, d.middle_name as doctor_middle_name, d.last_name as doctor_last_name,
+        v.weight_kg, v.height_cm, v.systolic_bp, v.diastolic_bp, v.temperature_c, v.heart_rate_bpm, v.respiratory_rate_bpm, v.oxygen_saturation_pct, v.notes as vitals_notes
+      FROM medical_records mr
+      JOIN doctors d ON mr.doctor_id = d.id
+      LEFT JOIN vitals v ON mr.vitals_id = v.id
+      WHERE mr.case_id = $1
+      ORDER BY mr.visit_date DESC, mr.created_at DESC`,
+      [case_id]
+    );
+
+    res.status(200).json(result.rows);
+  } catch (error: any) {
+    console.error('Error in getMedicalCaseHistory:', error);
+    res.status(500).json({ message: 'Failed to fetch case history', error: error.message });
+  }
+};
+
 export const getAdminPatientMedicalRecords = async (req: Request, res: Response) => {
   try {
     const { patientId } = req.params;
@@ -1396,42 +1442,39 @@ export const getAdminPatientMedicalRecords = async (req: Request, res: Response)
     const limitNum = Number(limit);
     const offset = (pageNum - 1) * limitNum;
     
-    // Get total count
+    // Total count of unique CASES for this patient
     const countResult = await pool.query(
       `SELECT COUNT(*) as total
-       FROM medical_records mr
-       WHERE mr.patient_id = $1`,
+       FROM medical_cases mc
+       WHERE mc.patient_id = $1`,
       [patientId]
     );
     const total = parseInt(countResult.rows[0].total);
     
-    // Get paginated records
+    // Get paginated cases for patient
     const result = await pool.query(
       `SELECT 
-        mr.record_id, 
-        mr.patient_id, 
-        mr.doctor_id, 
-        mr.appointment_id, 
-        mr.vitals_id,
-        mr.visit_date, 
-        mr.visit_time,
-        mr.chief_complaint, 
-        mr.diagnosis, 
-        mr.laboratory_results_urls as attachment_urls, 
-        mr.subjective, mr.objective, mr.assessment,
-        mr.plan_diagnostics, mr.plan_medications, mr.plan_instructions, mr.plan_notes,
-        mr.diagnosis_icd_codes,
-        mr.created_at, 
-        mr.updated_at,
+        mc.case_id,
+        mc.title as case_title,
+        mc.status as case_status,
+        mc.created_at as case_created_at,
+        latest_mr.record_id,
+        latest_mr.doctor_id,
+        latest_mr.visit_date,
+        latest_mr.diagnosis,
         d.first_name as doctor_first_name,
-        d.middle_name as doctor_middle_name,
         d.last_name as doctor_last_name,
-        v.weight_kg, v.height_cm, v.systolic_bp, v.diastolic_bp, v.temperature_c, v.heart_rate_bpm, v.respiratory_rate_bpm, v.oxygen_saturation_pct, v.notes as vitals_notes
-      FROM medical_records mr
-      JOIN doctors d ON mr.doctor_id = d.id
-      LEFT JOIN vitals v ON mr.vitals_id = v.id
-      WHERE mr.patient_id = $1
-      ORDER BY mr.visit_date DESC, mr.created_at DESC
+        (SELECT COUNT(*) FROM medical_records WHERE case_id = mc.case_id) as total_visits
+      FROM medical_cases mc
+      LEFT JOIN LATERAL (
+        SELECT * FROM medical_records 
+        WHERE case_id = mc.case_id 
+        ORDER BY visit_date DESC, created_at DESC 
+        LIMIT 1
+      ) latest_mr ON true
+      LEFT JOIN doctors d ON latest_mr.doctor_id = d.id
+      WHERE mc.patient_id = $1
+      ORDER BY latest_mr.visit_date DESC NULLS LAST, mc.created_at DESC
       LIMIT $2 OFFSET $3`,
       [patientId, limitNum, offset]
     );
