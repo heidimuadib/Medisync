@@ -226,13 +226,13 @@ export const getCashiers = async (req: Request, res: Response) => {
     }
     
     const cashiersQuery = `
-      SELECT 
+      SELECT DISTINCT
         u.id,
-        COALESCE(NULLIF(TRIM(st.first_name || ' ' || st.last_name), ''), u.email) as name,
+        COALESCE(st.first_name || ' ' || st.last_name, u.email) as name,
         u.email
       FROM users u
       LEFT JOIN staff st ON u.id = st.user_id
-      WHERE u.id IN (SELECT DISTINCT created_by FROM pos_sales)
+      WHERE u.id IN (SELECT created_by FROM pos_sales)
       ORDER BY name ASC
     `;
     
