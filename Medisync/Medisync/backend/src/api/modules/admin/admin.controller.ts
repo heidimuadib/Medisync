@@ -877,14 +877,26 @@ export const updateUser = async (req: Request, res: Response) => {
         add('job_title', job_title);
         add('salary', salary);
         add('assigned_doctor_id', assigned_doctor_id);
-        add('employee_id', employee_id);
-        add('hire_date', hire_date);
+        add('employee_id', employee_id || `EMP-${Date.now()}`);
+        add('hire_date', hire_date || new Date().toISOString().split('T')[0]);
         add('gender', gender);
         add('date_of_birth', date_of_birth);
         add('address', address);
 
         if (sets.length > 0) {
-          const sql = `UPDATE staff SET ${sets.join(', ')} WHERE user_id = $${i}`;
+          const columns = sets.map(s => s.split(' = ')[0]).join(', ');
+          const placeholders = sets.map((_, idx) => `$${idx + 1}`).join(', ');
+          const updateSet = sets.map((s, idx) => {
+            const col = s.split(' = ')[0];
+            return `${col} = EXCLUDED.${col}`;
+          }).join(', ');
+
+          const sql = `
+            INSERT INTO staff (user_id, ${columns})
+            VALUES ($${sets.length + 1}, ${placeholders})
+            ON CONFLICT (user_id)
+            DO UPDATE SET ${updateSet}, updated_at = NOW()
+          `;
           await client.query(sql, [...values, id]);
         }
       }

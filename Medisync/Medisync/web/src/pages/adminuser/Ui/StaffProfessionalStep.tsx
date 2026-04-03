@@ -126,39 +126,41 @@ const StaffProfessionalStep: React.FC<Props> = ({ formData, onChange, setFormDat
             }}
           />
         </Grid>
-        <Grid item xs={12} md={6}>
-          <FormControl fullWidth sx={{
-            '& .MuiOutlinedInput-root': {
-              bgcolor: 'white',
-              borderRadius: 2,
-              '&:hover': {
-                '& .MuiOutlinedInput-notchedOutline': {
-                  borderColor: '#0ea5e9'
-                }
-              },
-              '&.Mui-focused': {
-                '& .MuiOutlinedInput-notchedOutline': {
-                  borderColor: '#0ea5e9',
-                  borderWidth: '2px'
+        {formData.role === 'STAFF' && (
+          <Grid item xs={12} md={6}>
+            <FormControl fullWidth sx={{
+              '& .MuiOutlinedInput-root': {
+                bgcolor: 'white',
+                borderRadius: 2,
+                '&:hover': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9'
+                  }
+                },
+                '&.Mui-focused': {
+                  '& .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#0ea5e9',
+                    borderWidth: '2px'
+                  }
                 }
               }
-            }
-          }}>
-            <InputLabel sx={{ fontWeight: 600 }}>Assigned Doctor (Optional)</InputLabel>
-            <Select
-              value={formData.assigned_doctor_id || ''}
-              label="Assigned Doctor (Optional)"
-              onChange={onChange('assigned_doctor_id')}
-            >
-              <MenuItem value="">None / Not assigned</MenuItem>
-              {doctors.map((doc) => (
-                <MenuItem key={doc.id} value={doc.id}>
-                  {doc.first_name} {doc.last_name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Grid>
+            }}>
+              <InputLabel sx={{ fontWeight: 600 }}>Assigned Doctor (Optional)</InputLabel>
+              <Select
+                value={formData.assigned_doctor_id || ''}
+                label="Assigned Doctor (Optional)"
+                onChange={onChange('assigned_doctor_id')}
+              >
+                <MenuItem value="">None / Not assigned</MenuItem>
+                {doctors.map((doc) => (
+                  <MenuItem key={doc.id} value={doc.id}>
+                    {doc.first_name} {doc.last_name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Grid>
+        )}
         <Grid item xs={12} md={6}>
           <TextField
             label="Salary (Optional)"
